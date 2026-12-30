@@ -30,9 +30,3 @@ pub struct AccountInfo {
     pub access_level: i32,
     pub last_server: i32,
 }
-
-impl AccountInfo {
-    pub fn check_pass_hash(&self, hash: &str) -> bool {
-        !self.pass_hash.is_empty() && self.pass_hash == hash
-    }
-}

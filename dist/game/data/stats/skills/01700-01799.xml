@@ -1302,4 +1302,1509 @@
 			</effect>
 		</effects>
 	</skill>
+	<skill id="1770" toLevel="5" name="Stone Shard">
+		<!-- Throws a sharp stone at the enemy, inflicting Earth damage. -->
+		<icon>icon.skill1770</icon>
+		<operateType>A1</operateType>
+		<targetType>
+			<value level="1">ENEMY_ONLY</value>
+			<value level="2">ENEMY</value>
+			<value level="3">ENEMY</value>
+			<value level="4">ENEMY</value>
+			<value level="5">ENEMY</value>
+		</targetType>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<castRange>600</castRange>
+		<effectPoint>
+			<value level="1">-92</value>
+			<value level="2">-106</value>
+			<value level="3">-121</value>
+			<value level="4">-143</value>
+			<value level="5">-162</value>
+		</effectPoint>
+		<effectRange>1100</effectRange>
+		<hitTime>4000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">1</value>
+			<value level="2">7</value>
+			<value level="3">7</value>
+			<value level="4">14</value>
+			<value level="5">14</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">7</value>
+			<value level="2">7</value>
+			<value level="3">8</value>
+			<value level="4">11</value>
+			<value level="5">12</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">2</value>
+			<value level="2">2</value>
+			<value level="3">2</value>
+			<value level="4">3</value>
+			<value level="5">3</value>
+		</mpInitialConsume>
+		<reuseDelay>1200</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>
+					<value level="1">12</value>
+					<value level="2">13</value>
+					<value level="3">15</value>
+					<value level="4">18</value>
+					<value level="5">21</value>
+				</power>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1771" toLevel="8" name="Rock Strike">
+		<!-- Hurls a rock at the enemy, inflicting Earth damage. -->
+		<icon>icon.skill1771</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<castRange>750</castRange>
+		<effectPoint>
+			<value level="1">-182</value>
+			<value level="2">-204</value>
+			<value level="3">-227</value>
+			<value level="4">-243</value>
+			<value level="5">-268</value>
+			<value level="6">-285</value>
+			<value level="7">-313</value>
+			<value level="8">-331</value>
+		</effectPoint>
+		<effectRange>1250</effectRange>
+		<hitTime>4000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">20</value>
+			<value level="2">20</value>
+			<value level="3">25</value>
+			<value level="4">25</value>
+			<value level="5">30</value>
+			<value level="6">30</value>
+			<value level="7">35</value>
+			<value level="8">35</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">14</value>
+			<value level="2">16</value>
+			<value level="3">17</value>
+			<value level="4">18</value>
+			<value level="5">20</value>
+			<value level="6">21</value>
+			<value level="7">23</value>
+			<value level="8">24</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">4</value>
+			<value level="2">4</value>
+			<value level="3">5</value>
+			<value level="4">5</value>
+			<value level="5">5</value>
+			<value level="6">6</value>
+			<value level="7">6</value>
+			<value level="8">6</value>
+		</mpInitialConsume>
+		<reuseDelay>1200</reuseDelay>
+		<effects>
+			<effect name="MagicalDamageRange">
+				<power>
+					<value level="1">23</value>
+					<value level="2">26</value>
+					<value level="3">29</value>
+					<value level="4">32</value>
+					<value level="5">35</value>
+					<value level="6">38</value>
+					<value level="7">42</value>
+					<value level="8">44</value>
+				</power>
+				<shieldDefPercent>40</shieldDefPercent>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1772" toLevel="28" name="Mud Shackle">
+		<!-- Inflicts Earth damage and decreases Speed by 20% for 1 minute. -->
+		<icon>icon.skill1772</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>2</abnormalLevel>
+		<abnormalTime>60</abnormalTime>
+		<abnormalType>SPEED_DOWN</abnormalType>
+		<activateRate>60</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<basicProperty>MAGIC</basicProperty>
+		<castRange>
+			<value fromLevel="1" toLevel="6">600</value>
+			<value fromLevel="7" toLevel="28">900</value>
+		</castRange>
+		<coolTime>200</coolTime>
+		<effectPoint>
+			<value level="1">-106</value>
+			<value level="2">-121</value>
+			<value level="3">-143</value>
+			<value level="4">-162</value>
+			<value level="5">-182</value>
+			<value level="6">-204</value>
+			<value level="7">-227</value>
+			<value level="8">-275</value>
+			<value level="9">-331</value>
+			<value level="10">-360</value>
+			<value level="11">-379</value>
+			<value level="12">-399</value>
+			<value level="13">-418</value>
+			<value level="14">-438</value>
+			<value level="15">-457</value>
+			<value level="16">-477</value>
+			<value level="17">-495</value>
+			<value level="18">-514</value>
+			<value level="19">-532</value>
+			<value level="20">-549</value>
+			<value level="21">-566</value>
+			<value level="22">-582</value>
+			<value level="23">-597</value>
+			<value level="24">-611</value>
+			<value level="25">-624</value>
+			<value level="26">-635</value>
+			<value level="27">-646</value>
+			<value level="28">-655</value>
+		</effectPoint>
+		<effectRange>
+			<value fromLevel="1" toLevel="6">1100</value>
+			<value fromLevel="7" toLevel="28">1400</value>
+		</effectRange>
+		<hitTime>3100</hitTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">7</value>
+			<value level="2">7</value>
+			<value level="3">14</value>
+			<value level="4">14</value>
+			<value level="5">20</value>
+			<value level="6">20</value>
+			<value level="7">25</value>
+			<value level="8">30</value>
+			<value level="9">35</value>
+			<value level="10">40</value>
+			<value level="11">40</value>
+			<value level="12">44</value>
+			<value level="13">44</value>
+			<value level="14">48</value>
+			<value level="15">48</value>
+			<value level="16">52</value>
+			<value level="17">52</value>
+			<value level="18">56</value>
+			<value level="19">56</value>
+			<value level="20">58</value>
+			<value level="21">60</value>
+			<value level="22">62</value>
+			<value level="23">64</value>
+			<value level="24">66</value>
+			<value level="25">68</value>
+			<value level="26">70</value>
+			<value level="27">72</value>
+			<value level="28">74</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">7</value>
+			<value level="2">8</value>
+			<value level="3">11</value>
+			<value level="4">12</value>
+			<value level="5">14</value>
+			<value level="6">16</value>
+			<value level="7">17</value>
+			<value level="8">20</value>
+			<value level="9">24</value>
+			<value level="10">27</value>
+			<value level="11">28</value>
+			<value level="12">30</value>
+			<value level="13">31</value>
+			<value level="14">33</value>
+			<value level="15">35</value>
+			<value level="16">36</value>
+			<value level="17">38</value>
+			<value level="18">39</value>
+			<value level="19">41</value>
+			<value level="20">43</value>
+			<value level="21">44</value>
+			<value level="22">46</value>
+			<value level="23">48</value>
+			<value level="24">49</value>
+			<value level="25">51</value>
+			<value level="26">52</value>
+			<value level="27">53</value>
+			<value level="28">55</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">2</value>
+			<value level="2">2</value>
+			<value level="3">3</value>
+			<value level="4">3</value>
+			<value level="5">4</value>
+			<value level="6">4</value>
+			<value level="7">5</value>
+			<value level="8">5</value>
+			<value level="9">6</value>
+			<value level="10">7</value>
+			<value level="11">7</value>
+			<value level="12">8</value>
+			<value level="13">8</value>
+			<value level="14">9</value>
+			<value level="15">9</value>
+			<value level="16">9</value>
+			<value level="17">10</value>
+			<value level="18">10</value>
+			<value level="19">11</value>
+			<value level="20">11</value>
+			<value level="21">11</value>
+			<value level="22">12</value>
+			<value level="23">12</value>
+			<value level="24">13</value>
+			<value level="25">13</value>
+			<value level="26">13</value>
+			<value level="27">14</value>
+			<value level="28">14</value>
+		</mpInitialConsume>
+		<reuseDelay>
+			<value fromLevel="1" toLevel="6">2000</value>
+			<value fromLevel="7" toLevel="28">1200</value>
+		</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>
+					<value level="1">8</value>
+					<value level="2">9</value>
+					<value level="3">11</value>
+					<value level="4">13</value>
+					<value level="5">14</value>
+					<value level="6">16</value>
+					<value level="7">19</value>
+					<value level="8">23</value>
+					<value level="9">27</value>
+					<value level="10">30</value>
+					<value level="11">31</value>
+					<value level="12">33</value>
+					<value level="13">35</value>
+					<value level="14">37</value>
+					<value level="15">39</value>
+					<value level="16">41</value>
+					<value level="17">43</value>
+					<value level="18">45</value>
+					<value level="19">47</value>
+					<value level="20">49</value>
+					<value level="21">51</value>
+					<value level="22">53</value>
+					<value level="23">56</value>
+					<value level="24">58</value>
+					<value level="25">59</value>
+					<value level="26">61</value>
+					<value level="27">63</value>
+					<value level="28">65</value>
+				</power>
+			</effect>
+			<effect name="Speed">
+				<amount>-20</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1773" toLevel="33" name="Entangling Earth">
+		<!-- The ground holds the target in place for 30 seconds. -->
+		<icon>icon.skill1201</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>30</abnormalTime>
+		<abnormalType>ROOT_MAGICALLY</abnormalType>
+		<abnormalVisualEffect>ROOT</abnormalVisualEffect>
+		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<basicProperty>MAGIC</basicProperty>
+		<castRange>600</castRange>
+		<effectPoint>
+			<value level="1">-227</value>
+			<value level="2">-235</value>
+			<value level="3">-243</value>
+			<value level="4">-268</value>
+			<value level="5">-277</value>
+			<value level="6">-285</value>
+			<value level="7">-313</value>
+			<value level="8">-322</value>
+			<value level="9">-331</value>
+			<value level="10">-360</value>
+			<value level="11">-369</value>
+			<value level="12">-379</value>
+			<value level="13">-399</value>
+			<value level="14">-408</value>
+			<value level="15">-418</value>
+			<value level="16">-438</value>
+			<value level="17">-448</value>
+			<value level="18">-457</value>
+			<value level="19">-477</value>
+			<value level="20">-486</value>
+			<value level="21">-495</value>
+			<value level="22">-514</value>
+			<value level="23">-523</value>
+			<value level="24">-532</value>
+			<value level="25">-549</value>
+			<value level="26">-566</value>
+			<value level="27">-582</value>
+			<value level="28">-597</value>
+			<value level="29">-611</value>
+			<value level="30">-624</value>
+			<value level="31">-635</value>
+			<value level="32">-646</value>
+			<value level="33">-655</value>
+		</effectPoint>
+		<effectRange>1100</effectRange>
+		<hitTime>2500</hitTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<lvlBonusRate>30</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">25</value>
+			<value level="2">25</value>
+			<value level="3">25</value>
+			<value level="4">30</value>
+			<value level="5">30</value>
+			<value level="6">30</value>
+			<value level="7">35</value>
+			<value level="8">35</value>
+			<value level="9">35</value>
+			<value level="10">40</value>
+			<value level="11">40</value>
+			<value level="12">40</value>
+			<value level="13">44</value>
+			<value level="14">44</value>
+			<value level="15">44</value>
+			<value level="16">48</value>
+			<value level="17">48</value>
+			<value level="18">48</value>
+			<value level="19">52</value>
+			<value level="20">52</value>
+			<value level="21">52</value>
+			<value level="22">56</value>
+			<value level="23">56</value>
+			<value level="24">56</value>
+			<value level="25">58</value>
+			<value level="26">60</value>
+			<value level="27">62</value>
+			<value level="28">64</value>
+			<value level="29">66</value>
+			<value level="30">68</value>
+			<value level="31">70</value>
+			<value level="32">72</value>
+			<value level="33">74</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">17</value>
+			<value level="2">17</value>
+			<value level="3">18</value>
+			<value level="4">20</value>
+			<value level="5">21</value>
+			<value level="6">21</value>
+			<value level="7">23</value>
+			<value level="8">24</value>
+			<value level="9">24</value>
+			<value level="10">27</value>
+			<value level="11">27</value>
+			<value level="12">28</value>
+			<value level="13">30</value>
+			<value level="14">30</value>
+			<value level="15">31</value>
+			<value level="16">33</value>
+			<value level="17">34</value>
+			<value level="18">35</value>
+			<value level="19">36</value>
+			<value level="20">37</value>
+			<value level="21">38</value>
+			<value level="22">39</value>
+			<value level="23">40</value>
+			<value level="24">41</value>
+			<value level="25">43</value>
+			<value level="26">44</value>
+			<value level="27">46</value>
+			<value level="28">48</value>
+			<value level="29">49</value>
+			<value level="30">51</value>
+			<value level="31">52</value>
+			<value level="32">53</value>
+			<value level="33">55</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">5</value>
+			<value level="2">5</value>
+			<value level="3">5</value>
+			<value level="4">5</value>
+			<value level="5">6</value>
+			<value level="6">6</value>
+			<value level="7">6</value>
+			<value level="8">6</value>
+			<value level="9">6</value>
+			<value level="10">7</value>
+			<value level="11">7</value>
+			<value level="12">7</value>
+			<value level="13">8</value>
+			<value level="14">8</value>
+			<value level="15">8</value>
+			<value level="16">9</value>
+			<value level="17">9</value>
+			<value level="18">9</value>
+			<value level="19">9</value>
+			<value level="20">10</value>
+			<value level="21">10</value>
+			<value level="22">10</value>
+			<value level="23">10</value>
+			<value level="24">11</value>
+			<value level="25">11</value>
+			<value level="26">11</value>
+			<value level="27">12</value>
+			<value level="28">12</value>
+			<value level="29">13</value>
+			<value level="30">13</value>
+			<value level="31">13</value>
+			<value level="32">14</value>
+			<value level="33">14</value>
+		</mpInitialConsume>
+		<reuseDelay>2000</reuseDelay>
+		<trait>HOLD</trait>
+		<effects>
+			<effect name="Root" />
+			<effect name="DefenceTrait">
+				<HOLD>100</HOLD>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1774" toLevel="28" name="Earthquake">
+		<!-- Shakes the ground under the enemy, inflicting Earth damage. -->
+		<icon>icon.skill1774</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalType>HOLY_ATTACK</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<castRange>900</castRange>
+		<effectPoint>
+			<value level="1">-360</value>
+			<value level="2">-379</value>
+			<value level="3">-399</value>
+			<value level="4">-418</value>
+			<value level="5">-438</value>
+			<value level="6">-457</value>
+			<value level="7">-477</value>
+			<value level="8">-495</value>
+			<value level="9">-514</value>
+			<value level="10">-532</value>
+			<value level="11">-541</value>
+			<value level="12">-549</value>
+			<value level="13">-558</value>
+			<value level="14">-566</value>
+			<value level="15">-574</value>
+			<value level="16">-582</value>
+			<value level="17">-590</value>
+			<value level="18">-597</value>
+			<value level="19">-604</value>
+			<value level="20">-611</value>
+			<value level="21">-617</value>
+			<value level="22">-624</value>
+			<value level="23">-630</value>
+			<value level="24">-635</value>
+			<value level="25">-641</value>
+			<value level="26">-646</value>
+			<value level="27">-650</value>
+			<value level="28">-655</value>
+		</effectPoint>
+		<effectRange>1400</effectRange>
+		<hitTime>4000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">40</value>
+			<value level="2">40</value>
+			<value level="3">44</value>
+			<value level="4">44</value>
+			<value level="5">48</value>
+			<value level="6">48</value>
+			<value level="7">52</value>
+			<value level="8">52</value>
+			<value level="9">56</value>
+			<value level="10">56</value>
+			<value level="11">58</value>
+			<value level="12">58</value>
+			<value level="13">60</value>
+			<value level="14">60</value>
+			<value level="15">62</value>
+			<value level="16">62</value>
+			<value level="17">64</value>
+			<value level="18">64</value>
+			<value level="19">66</value>
+			<value level="20">66</value>
+			<value level="21">68</value>
+			<value level="22">68</value>
+			<value level="23">70</value>
+			<value level="24">70</value>
+			<value level="25">72</value>
+			<value level="26">72</value>
+			<value level="27">74</value>
+			<value level="28">74</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">27</value>
+			<value level="2">28</value>
+			<value level="3">30</value>
+			<value level="4">31</value>
+			<value level="5">33</value>
+			<value level="6">35</value>
+			<value level="7">36</value>
+			<value level="8">38</value>
+			<value level="9">39</value>
+			<value level="10">41</value>
+			<value level="11">42</value>
+			<value level="12">43</value>
+			<value level="13">44</value>
+			<value level="14">44</value>
+			<value level="15">45</value>
+			<value level="16">46</value>
+			<value level="17">47</value>
+			<value level="18">48</value>
+			<value level="19">48</value>
+			<value level="20">49</value>
+			<value level="21">50</value>
+			<value level="22">51</value>
+			<value level="23">51</value>
+			<value level="24">52</value>
+			<value level="25">53</value>
+			<value level="26">53</value>
+			<value level="27">54</value>
+			<value level="28">55</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">7</value>
+			<value level="2">7</value>
+			<value level="3">8</value>
+			<value level="4">8</value>
+			<value level="5">9</value>
+			<value level="6">9</value>
+			<value level="7">9</value>
+			<value level="8">10</value>
+			<value level="9">10</value>
+			<value level="10">11</value>
+			<value level="11">11</value>
+			<value level="12">11</value>
+			<value level="13">11</value>
+			<value level="14">11</value>
+			<value level="15">12</value>
+			<value level="16">12</value>
+			<value level="17">12</value>
+			<value level="18">12</value>
+			<value level="19">12</value>
+			<value level="20">13</value>
+			<value level="21">13</value>
+			<value level="22">13</value>
+			<value level="23">13</value>
+			<value level="24">13</value>
+			<value level="25">14</value>
+			<value level="26">14</value>
+			<value level="27">14</value>
+			<value level="28">14</value>
+		</mpInitialConsume>
+		<reuseDelay>1200</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>
+					<value level="1">49</value>
+					<value level="2">52</value>
+					<value level="3">55</value>
+					<value level="4">58</value>
+					<value level="5">61</value>
+					<value level="6">65</value>
+					<value level="7">68</value>
+					<value level="8">72</value>
+					<value level="9">75</value>
+					<value level="10">78</value>
+					<value level="11">80</value>
+					<value level="12">82</value>
+					<value level="13">84</value>
+					<value level="14">85</value>
+					<value level="15">87</value>
+					<value level="16">89</value>
+					<value level="17">90</value>
+					<value level="18">92</value>
+					<value level="19">94</value>
+					<value level="20">96</value>
+					<value level="21">97</value>
+					<value level="22">99</value>
+					<value level="23">100</value>
+					<value level="24">102</value>
+					<value level="25">104</value>
+					<value level="26">105</value>
+					<value level="27">107</value>
+					<value level="28">108</value>
+				</power>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1775" toLevel="1" name="Earth Skin">
+		<!-- For 20 minutes, life-draining magic used on you cannot restore its caster's HP. -->
+		<icon>icon.skill1775</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>1200</abnormalTime>
+		<abnormalType>EARTH_SKIN</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<effectPoint>379</effectPoint>
+		<hitTime>4000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>40</magicLevel>
+		<mpConsume>28</mpConsume>
+		<mpInitialConsume>7</mpInitialConsume>
+		<reuseDelay>2000</reuseDelay>
+		<effects>
+			<effect name="BlockLifeDrain" />
+		</effects>
+	</skill>
+	<skill id="1776" toLevel="9" name="Rain of Rocks">
+		<!-- Burning rocks rain on the target and nearby enemies, inflicting Earth damage. -->
+		<icon>icon.skill1776</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>100</affectRange>
+		<affectScope>RANGE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<castRange>500</castRange>
+		<effectPoint>
+			<value level="1">-275</value>
+			<value level="2">-283</value>
+			<value level="3">-291</value>
+			<value level="4">-299</value>
+			<value level="5">-306</value>
+			<value level="6">-312</value>
+			<value level="7">-318</value>
+			<value level="8">-323</value>
+			<value level="9">-328</value>
+		</effectPoint>
+		<effectRange>1000</effectRange>
+		<hitTime>5000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">58</value>
+			<value level="2">60</value>
+			<value level="3">62</value>
+			<value level="4">64</value>
+			<value level="5">66</value>
+			<value level="6">68</value>
+			<value level="7">70</value>
+			<value level="8">72</value>
+			<value level="9">74</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">43</value>
+			<value level="2">44</value>
+			<value level="3">46</value>
+			<value level="4">48</value>
+			<value level="5">49</value>
+			<value level="6">51</value>
+			<value level="7">52</value>
+			<value level="8">53</value>
+			<value level="9">55</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">11</value>
+			<value level="2">11</value>
+			<value level="3">12</value>
+			<value level="4">12</value>
+			<value level="5">13</value>
+			<value level="6">13</value>
+			<value level="7">13</value>
+			<value level="8">14</value>
+			<value level="9">14</value>
+		</mpInitialConsume>
+		<reuseDelay>5000</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>
+					<value level="1">41</value>
+					<value level="2">43</value>
+					<value level="3">45</value>
+					<value level="4">46</value>
+					<value level="5">48</value>
+					<value level="6">50</value>
+					<value level="7">51</value>
+					<value level="8">53</value>
+					<value level="9">54</value>
+				</power>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1777" toLevel="1" name="Seed of Earth">
+		<!-- For 10 minutes, increases own Earth attack attribute by 20. -->
+		<icon>icon.skill1777</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>600</abnormalTime>
+		<abnormalType>HOLY_ATTACK</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<basicProperty>NONE</basicProperty>
+		<effectPoint>100</effectPoint>
+		<hitTime>4000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>66</magicLevel>
+		<mpConsume>200</mpConsume>
+		<mpInitialConsume>50</mpInitialConsume>
+		<reuseDelay>2000</reuseDelay>
+		<effects>
+			<effect name="AttackAttribute">
+				<amount>20</amount>
+				<attribute>EARTH</attribute>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1778" toLevel="1" name="Crystal Strike">
+		<!-- Drives crystals into the enemy, inflicting Earth damage with 150 Power added to M. Atk., and decreases HP by 60 per second for 15 seconds. -->
+		<icon>icon.skill1778</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>10</abnormalLevel>
+		<abnormalTime>15</abnormalTime>
+		<abnormalType>DOT_ATTR</abnormalType>
+		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<basicProperty>NONE</basicProperty>
+		<castRange>900</castRange>
+		<effectPoint>-4200</effectPoint>
+		<effectRange>1400</effectRange>
+		<hitTime>4000</hitTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>70</magicLevel>
+		<mpConsume>200</mpConsume>
+		<mpInitialConsume>50</mpInitialConsume>
+		<reuseDelay>300000</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>150</power>
+			</effect>
+			<effect name="DamOverTime">
+				<power>60</power>
+				<ticks>1</ticks>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1779" toLevel="1" name="Earth Vortex">
+		<!-- Inflicts Earth damage; for 30 seconds burns MP and decreases Atk. Spd. by 20%, Casting Spd. by 20% and Earth Resistance by 20. -->
+		<icon>icon.skill1779</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>30</abnormalTime>
+		<abnormalType>MULTI_DEBUFF_EARTH</abnormalType>
+		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<basicProperty>MAGIC</basicProperty>
+		<castRange>900</castRange>
+		<effectPoint>-999</effectPoint>
+		<effectRange>1400</effectRange>
+		<hitTime>6000</hitTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<lvlBonusRate>2</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>77</magicLevel>
+		<mpConsume>84</mpConsume>
+		<mpInitialConsume>21</mpInitialConsume>
+		<reuseDelay>15000</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>140</power>
+				<overHit>true</overHit>
+			</effect>
+			<effect name="ManaDamOverTime">
+				<power>12</power>
+				<ticks>5</ticks>
+			</effect>
+			<effect name="PhysicalAttackSpeed">
+				<amount>-20</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MagicalAttackSpeed">
+				<amount>-20</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>-20</amount>
+				<attribute>EARTH</attribute>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1780" toLevel="1" name="Earth Vortex Crusher">
+		<!-- Inflicts strong Earth damage on a target under Earth Vortex and removes it. -->
+		<icon>icon.skill1780</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<castRange>900</castRange>
+		<effectPoint>-1009</effectPoint>
+		<effectRange>1400</effectRange>
+		<hitTime>2000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>79</magicLevel>
+		<mpConsume>80</mpConsume>
+		<mpInitialConsume>28</mpInitialConsume>
+		<reuseDelay>15000</reuseDelay>
+		<conditions>
+			<condition name="OpCheckAbnormal">
+				<type>MULTI_DEBUFF_EARTH</type>
+				<level>1</level>
+				<hasAbnormal>true</hasAbnormal>
+			</condition>
+		</conditions>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>195</power>
+			</effect>
+			<effect name="DispelBySlot">
+				<dispel>MULTI_DEBUFF_EARTH,9</dispel>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1781" toLevel="1" name="Everest">
+		<!-- Raises a peak at the chosen spot, continuously inflicting powerful Earth damage on enemies there. Consumes 1 Magic Symbol. -->
+		<icon>icon.skill1781</icon>
+		<operateType>CA1</operateType>
+		<targetType>GROUND</targetType>
+		<affectLimit>15-25</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>200</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<blockedInOlympiad>true</blockedInOlympiad>
+		<castRange>900</castRange>
+		<channelingStart>1</channelingStart>
+		<channelingTickInterval>2</channelingTickInterval>
+		<effectPoint>-676</effectPoint>
+		<effectRange>1000</effectRange>
+		<hitCancelTime>4</hitCancelTime>
+		<hitTime>15000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<itemConsumeCount>1</itemConsumeCount>
+		<itemConsumeId>8876</itemConsumeId> <!-- Magic Symbol -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>80</magicLevel>
+		<mpConsume>36</mpConsume>
+		<mpInitialConsume>36</mpInitialConsume>
+		<mpPerChanneling>80</mpPerChanneling>
+		<reuseDelay>1800000</reuseDelay>
+		<staticReuse>true</staticReuse>
+		<channelingEffects>
+			<effect name="MagicalDamage">
+				<power>500</power>
+			</effect>
+		</channelingEffects>
+	</skill>
+	<skill id="1782" toLevel="1" name="Mountain Fall">
+		<!-- Drops a mountain on the target and nearby enemies, inflicting Earth damage and bleeding. -->
+		<icon>icon.skill1782</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
+		<abnormalType>DOT_ATTR</abnormalType>
+		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
+		<activateRate>80</activateRate>
+		<affectLimit>10-10</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>200</affectRange>
+		<affectScope>RANGE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<basicProperty>MAGIC</basicProperty>
+		<castRange>600</castRange>
+		<effectPoint>-679</effectPoint>
+		<effectRange>1100</effectRange>
+		<hitTime>3000</hitTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<lvlBonusRate>30</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>81</magicLevel>
+		<mpInitialConsume>72</mpInitialConsume>
+		<reuseDelay>300000</reuseDelay>
+		<trait>BLEED</trait>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>117</power>
+			</effect>
+			<effect name="DamOverTime">
+				<power>111</power>
+				<ticks>3</ticks>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1783" toLevel="1" name="Earth Armor">
+		<!-- For 20 minutes, increases Earth Resistance by 60 and has a chance to decrease the attacking enemy's Atk. Spd. and Casting Spd. by 10%. -->
+		<icon>icon.skill1783</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>1200</abnormalTime>
+		<abnormalType>ELEMENTAL_ARMOR</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<effectPoint>138</effectPoint>
+		<hitTime>3000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>83</magicLevel>
+		<mpConsume>29</mpConsume>
+		<mpInitialConsume>8</mpInitialConsume>
+		<reuseDelay>2000</reuseDelay>
+		<effects>
+			<effect name="TriggerSkillByDamageReceived">
+				<!-- Earth Armor -->
+				<attackerType>Creature</attackerType>
+				<chance>10</chance>
+				<targetType>TARGET</targetType>
+				<minDamage>1</minDamage>
+				<skillId>1784</skillId> <!-- Earth Armor -->
+				<skillLevel>1</skillLevel>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>60</amount>
+				<attribute>EARTH</attribute>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1784" toLevel="1" name="Earth Armor">
+		<!-- Decreases Atk. Spd. and Casting Spd. by 10% for 1 minute. -->
+		<icon>icon.skill1783</icon>
+		<operateType>A2</operateType>
+		<targetType>TARGET</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>60</abnormalTime>
+		<abnormalType>ATTACK_TIME_UP</abnormalType>
+		<activateRate>100</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>MAGIC</basicProperty>
+		<castRange>400</castRange>
+		<effectRange>900</effectRange>
+		<isDebuff>true</isDebuff>
+		<isMagic>2</isMagic> <!-- Static Skill -->
+		<isTriggeredSkill>true</isTriggeredSkill>
+		<lvlBonusRate>2</lvlBonusRate>
+		<magicCriticalRate>-5</magicCriticalRate>
+		<magicLevel>81</magicLevel>
+		<effects>
+			<effect name="PhysicalAttackSpeed">
+				<amount>-10</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MagicalAttackSpeed">
+				<amount>-10</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1785" toLevel="1" name="Cataclysm">
+		<!-- Rocks rain on the chosen spot, continuously inflicting Earth damage on enemies there. Consumes 5 Spirit Ores. -->
+		<icon>icon.skill11134</icon>
+		<operateType>CA1</operateType>
+		<targetType>GROUND</targetType>
+		<affectLimit>15-25</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>200</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>100</attributeValue>
+		<blockedInOlympiad>true</blockedInOlympiad>
+		<castRange>900</castRange>
+		<channelingStart>1</channelingStart>
+		<channelingTickInterval>2</channelingTickInterval>
+		<effectPoint>-676</effectPoint>
+		<effectRange>1000</effectRange>
+		<hitCancelTime>4</hitCancelTime>
+		<hitTime>12000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<itemConsumeCount>5</itemConsumeCount>
+		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>101</magicLevel>
+		<mpConsume>52</mpConsume>
+		<mpInitialConsume>52</mpInitialConsume>
+		<mpPerChanneling>80</mpPerChanneling>
+		<reuseDelay>120000</reuseDelay>
+		<staticReuse>true</staticReuse>
+		<channelingEffects>
+			<effect name="MagicalDamage">
+				<power>
+					<value fromLevel="1" toLevel="1">860</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1001" toSubLevel="1005">{base + (base / 100 * (1 + 0.4 * (subIndex - 1)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1006" toSubLevel="1006">{base + (base / 100 * (2 + 0.8 * (subIndex - 5)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1007" toSubLevel="1007">{base + (base / 100 * (3 + 0.3 * (subIndex - 6)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1008" toSubLevel="1008">{base + (base / 100 * (3 + 0.3 * (subIndex - 7)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1009" toSubLevel="1011">{base + (base / 100 * (4 + 0.4 * (subIndex - 8)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1012" toSubLevel="1012">{base + (base / 100 * (5 + 0.1 * (subIndex - 11)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1013" toSubLevel="1013">{base + (base / 100 * (5 + 0.5 * (subIndex - 12)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1014" toSubLevel="1014">{base + (base / 100 * (5 + 0.9 * (subIndex - 13)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1015" toSubLevel="1015">{base + (base / 100 * (6 + 0.2 * (subIndex - 14)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1016" toSubLevel="1016">{base + (base / 100 * (6 + 0.6 * (subIndex - 15)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1017" toSubLevel="1017">{base + (base / 100 * (7 + 0.2 * (subIndex - 16)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1018" toSubLevel="1018">{base + (base / 100 * (7 + 0.4 * (subIndex - 17)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1019" toSubLevel="1019">{base + (base / 100 * (7 + 0.7 * (subIndex - 18)))}</value>
+					<value fromLevel="1" toLevel="1" fromSubLevel="1020" toSubLevel="1020">{base + (base / 100 * (8 + 0.1 * (subIndex - 19)))}</value>
+				</power>
+			</effect>
+			<effect name="CallSkill">
+				<!-- Ignite -->
+				<skillId>1786</skillId> <!-- Cataclysm -->
+				<skillLevel>1</skillLevel>
+			</effect>
+		</channelingEffects>
+	</skill>
+	<skill id="1786" toLevel="1" name="Cataclysm">
+		<!-- A falling rock of Cataclysm. -->
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>100</attributeValue>
+		<castRange>900</castRange>
+		<effectPoint>-100</effectPoint>
+		<hitTime>5000</hitTime>
+		<isDebuff>true</isDebuff>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>117</power>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1787" toLevel="11" name="Abyssal Destruction">
+		<!-- Inflicts Dark damage on the target. Decreases M. Def. by 20% and all attribute defenses by 25 for 10 seconds. -->
+		<icon>icon.skill11027</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
+		<abnormalType>BODY_DESTRUCTION</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>DARK</attributeType>
+		<attributeValue>100</attributeValue>
+		<castRange>1100</castRange>
+		<coolTime>1000</coolTime>
+		<effectPoint>
+			<value level="1">-328</value>
+			<value level="2">-692</value>
+			<value level="3">-696</value>
+			<value level="4">-700</value>
+			<value level="5">-704</value>
+			<value level="6">-707</value>
+			<value level="7">-709</value>
+			<value level="8">-712</value>
+			<value level="9">-715</value>
+			<value level="10">-718</value>
+			<value level="11">-721</value>
+		</effectPoint>
+		<effectRange>1400</effectRange>
+		<hitCancelTime>1</hitCancelTime>
+		<hitTime>6080</hitTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>1</isMagic>
+		<magicCriticalRate>
+			<value fromLevel="1" toLevel="11">11</value>
+			<value fromLevel="7" toLevel="11" fromSubLevel="2001" toSubLevel="2020">{base + base / 100 * subIndex}</value>
+		</magicCriticalRate>
+		<magicLevel>
+			<value level="1">85</value>
+			<value level="2">87</value>
+			<value level="3">89</value>
+			<value level="4">91</value>
+			<value level="5">93</value>
+			<value level="6">95</value>
+			<value level="7">97</value>
+			<value level="8">99</value>
+			<value level="9">101</value>
+			<value level="10">103</value>
+			<value level="11">105</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">125</value>
+			<value level="2">130</value>
+			<value level="3">135</value>
+			<value level="4">140</value>
+			<value level="5">146</value>
+			<value level="6">151</value>
+			<value level="7">157</value>
+			<value level="8">163</value>
+			<value level="9">169</value>
+			<value level="10">175</value>
+			<value level="11">181</value>
+		</mpConsume>
+		<reuseDelay>6700</reuseDelay>
+		<reuseDelayGroup>11023</reuseDelayGroup>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>
+					<value level="1">431</value>
+					<value level="2">444</value>
+					<value level="3">457</value>
+					<value level="4">469</value>
+					<value level="5">481</value>
+					<value level="6">493</value>
+					<value level="7">506</value>
+					<value level="8">518</value>
+					<value level="9">529</value>
+					<value level="10">541</value>
+					<value level="11">553</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1001" toSubLevel="1005">{base + base / 100 * (1 + 0.4 * (subIndex - 1))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1006" toSubLevel="1006">{base + base / 100 * (2 + 0.8 * (subIndex - 5))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1007" toSubLevel="1007">{base + base / 100 * (3 + 0.3 * (subIndex - 6))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1008" toSubLevel="1008">{base + base / 100 * (3 + 0.3 * (subIndex - 7))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1009" toSubLevel="1011">{base + base / 100 * (4 + 0.4 * (subIndex - 8))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1012" toSubLevel="1012">{base + base / 100 * (5 + 0.1 * (subIndex - 11))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1013" toSubLevel="1013">{base + base / 100 * (5 + 0.5 * (subIndex - 12))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1014" toSubLevel="1014">{base + base / 100 * (5 + 0.9 * (subIndex - 13))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1015" toSubLevel="1015">{base + base / 100 * (6 + 0.2 * (subIndex - 14))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1016" toSubLevel="1016">{base + base / 100 * (6 + 0.6 * (subIndex - 15))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1017" toSubLevel="1017">{base + base / 100 * (7 + 0.2 * (subIndex - 16))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1018" toSubLevel="1018">{base + base / 100 * (7 + 0.4 * (subIndex - 17))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1019" toSubLevel="1019">{base + base / 100 * (7 + 0.7 * (subIndex - 18))}</value>
+					<value fromLevel="7" toLevel="11" fromSubLevel="1020" toSubLevel="1020">{base + base / 100 * (8 + 0.1 * (subIndex - 19))}</value>
+				</power>
+			</effect>
+			<effect name="MagicalDefence">
+				<amount>-20</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>-25</amount>
+				<attribute>FIRE</attribute>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>-25</amount>
+				<attribute>WATER</attribute>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>-25</amount>
+				<attribute>WIND</attribute>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>-25</amount>
+				<attribute>EARTH</attribute>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>-25</amount>
+				<attribute>DARK</attribute>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>-25</amount>
+				<attribute>HOLY</attribute>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1788" toLevel="3" name="Leaves Wind">
+		<!-- A gust of razor leaves inflicts Earth damage on the target and nearby enemies. -->
+		<icon>icon.skill1788</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>200</affectRange>
+		<affectScope>RANGE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<castRange>500</castRange>
+		<effectPoint>
+			<value level="1">-204</value>
+			<value level="2">-243</value>
+			<value level="3">-285</value>
+		</effectPoint>
+		<effectRange>1000</effectRange>
+		<hitTime>4000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">20</value>
+			<value level="2">25</value>
+			<value level="3">30</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">23</value>
+			<value level="2">27</value>
+			<value level="3">32</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">6</value>
+			<value level="2">7</value>
+			<value level="3">8</value>
+		</mpInitialConsume>
+		<reuseDelay>4000</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>
+					<value level="1">13</value>
+					<value level="2">16</value>
+					<value level="3">19</value>
+				</power>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1789" toLevel="6" name="Stone Strike">
+		<!-- Strikes with a stone, inflicting Earth damage, with a 30% chance to cancel the enemy's target. -->
+		<icon>icon.skill1789</icon>
+		<operateType>A1</operateType>
+		<targetType>ENEMY</targetType>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<castRange>600</castRange>
+		<effectPoint>
+			<value level="1">-143</value>
+			<value level="2">-162</value>
+			<value level="3">-182</value>
+			<value level="4">-204</value>
+			<value level="5">-227</value>
+			<value level="6">-243</value>
+		</effectPoint>
+		<effectRange>1100</effectRange>
+		<hitTime>4000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">14</value>
+			<value level="2">14</value>
+			<value level="3">20</value>
+			<value level="4">20</value>
+			<value level="5">25</value>
+			<value level="6">25</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">20</value>
+			<value level="2">22</value>
+			<value level="3">25</value>
+			<value level="4">28</value>
+			<value level="5">30</value>
+			<value level="6">32</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">5</value>
+			<value level="2">6</value>
+			<value level="3">7</value>
+			<value level="4">7</value>
+			<value level="5">8</value>
+			<value level="6">8</value>
+		</mpInitialConsume>
+		<reuseDelay>3000</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>
+					<value level="1">18</value>
+					<value level="2">21</value>
+					<value level="3">23</value>
+					<value level="4">26</value>
+					<value level="5">29</value>
+					<value level="6">32</value>
+				</power>
+			</effect>
+			<effect name="TargetCancel">
+				<chance>30</chance>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1790" toLevel="19" name="Earth Wave">
+		<!-- A wave of earth rolls out from the caster, inflicting Earth damage on nearby enemies. -->
+		<icon>icon.skill1790</icon>
+		<operateType>A1</operateType>
+		<targetType>SELF</targetType>
+		<affectLimit>6-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>200</affectRange>
+		<affectScope>POINT_BLANK</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<effectPoint>
+			<value level="1">-180</value>
+			<value level="2">-190</value>
+			<value level="3">-200</value>
+			<value level="4">-209</value>
+			<value level="5">-219</value>
+			<value level="6">-229</value>
+			<value level="7">-239</value>
+			<value level="8">-248</value>
+			<value level="9">-257</value>
+			<value level="10">-266</value>
+			<value level="11">-275</value>
+			<value level="12">-283</value>
+			<value level="13">-291</value>
+			<value level="14">-299</value>
+			<value level="15">-306</value>
+			<value level="16">-312</value>
+			<value level="17">-318</value>
+			<value level="18">-323</value>
+			<value level="19">-328</value>
+		</effectPoint>
+		<hitTime>4000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">40</value>
+			<value level="2">40</value>
+			<value level="3">44</value>
+			<value level="4">44</value>
+			<value level="5">48</value>
+			<value level="6">48</value>
+			<value level="7">52</value>
+			<value level="8">52</value>
+			<value level="9">56</value>
+			<value level="10">56</value>
+			<value level="11">58</value>
+			<value level="12">60</value>
+			<value level="13">62</value>
+			<value level="14">64</value>
+			<value level="15">66</value>
+			<value level="16">68</value>
+			<value level="17">70</value>
+			<value level="18">72</value>
+			<value level="19">74</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">40</value>
+			<value level="2">42</value>
+			<value level="3">44</value>
+			<value level="4">47</value>
+			<value level="5">49</value>
+			<value level="6">52</value>
+			<value level="7">54</value>
+			<value level="8">56</value>
+			<value level="9">59</value>
+			<value level="10">61</value>
+			<value level="11">64</value>
+			<value level="12">66</value>
+			<value level="13">69</value>
+			<value level="14">71</value>
+			<value level="15">74</value>
+			<value level="16">76</value>
+			<value level="17">78</value>
+			<value level="18">80</value>
+			<value level="19">82</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">10</value>
+			<value level="2">11</value>
+			<value level="3">11</value>
+			<value level="4">12</value>
+			<value level="5">13</value>
+			<value level="6">13</value>
+			<value level="7">14</value>
+			<value level="8">14</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">17</value>
+			<value level="13">18</value>
+			<value level="14">18</value>
+			<value level="15">19</value>
+			<value level="16">19</value>
+			<value level="17">20</value>
+			<value level="18">20</value>
+			<value level="19">21</value>
+		</mpInitialConsume>
+		<reuseDelay>4000</reuseDelay>
+		<effects>
+			<effect name="MagicalDamage">
+				<power>
+					<value level="1">29</value>
+					<value level="2">30</value>
+					<value level="3">32</value>
+					<value level="4">34</value>
+					<value level="5">36</value>
+					<value level="6">38</value>
+					<value level="7">40</value>
+					<value level="8">42</value>
+					<value level="9">44</value>
+					<value level="10">46</value>
+					<value level="11">48</value>
+					<value level="12">50</value>
+					<value level="13">52</value>
+					<value level="14">55</value>
+					<value level="15">57</value>
+					<value level="16">58</value>
+					<value level="17">60</value>
+					<value level="18">62</value>
+					<value level="19">64</value>
+				</power>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="1791" toLevel="1" name="Curse of Soil">
+		<!-- The soil itself eats at the enemy for 10 seconds, inflicting Earth damage of 173 HP per second. -->
+		<icon>icon.skill1791</icon>
+		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
+		<abnormalType>EARTH_DOT</abnormalType>
+		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
+		<activateRate>80</activateRate>
+		<affectRange>200</affectRange>
+		<affectScope>SINGLE</affectScope>
+		<attributeType>EARTH</attributeType>
+		<attributeValue>20</attributeValue>
+		<basicProperty>MAGIC</basicProperty>
+		<castRange>900</castRange>
+		<effectPoint>-1013</effectPoint>
+		<effectRange>1400</effectRange>
+		<hitTime>4000</hitTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>79</magicLevel>
+		<mpConsume>87</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
+		<reuseDelay>75000</reuseDelay>
+		<effects>
+			<effect name="DamOverTime">
+				<power>173</power>
+				<ticks>5</ticks>
+			</effect>
+		</effects>
+	</skill>
 </list>

@@ -3448,15 +3448,13 @@
 		<!-- For 20 minutes, increases the target's P. Def. against Critical by 30%. When the target receives an attack above a certain amount of damage, increases Critical Damage of standard melee attack for 8 seconds. -->
 		<icon>icon.skill1542</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>1200</abnormalTime>
 		<abnormalType>COUNTER_CRITICAL</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>679</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>

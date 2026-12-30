@@ -203,7 +203,8 @@ mod tests {
                 rest = &tail[end..];
             }
         }
-        assert_eq!(seen, 2027, "the element-text expressions Salvation ships");
+        // 2027 from Salvation, 29 from Cataclysm (1785) and Abyssal Destruction (1787).
+        assert_eq!(seen, 2056, "the element-text expressions the dist ships");
     }
 
     /// Failure modes: the dist's one truncated expression, unknown names,

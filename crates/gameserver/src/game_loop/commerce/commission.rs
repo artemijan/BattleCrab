@@ -588,6 +588,9 @@ fn register_item(
         duration_days,
         discount_percent: discount,
     };
+    // The listing is stored at once, so the seller is first: item, fee and
+    // vouchers have left them.
+    crate::game_loop::net::store_player_now(world, player);
     let _ = world.db.send(db::DbCommand::InsertCommissionItem {
         row: db::CommissionItemRow {
             commission_id: listing.commission_id,
@@ -696,6 +699,7 @@ pub(crate) fn handle_delete(world: &mut World, client_id: u32, body: &[u8]) {
     };
     delete_from_db(world, &listing);
     take_back(world, player, listing.item);
+    crate::game_loop::net::store_player_now(world, player);
     send_sm(
         world,
         client_id,
@@ -749,6 +753,22 @@ pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
     world.commission.remove(commission_id);
     delete_from_db(world, &listing);
 
+    let bought = (
+        listing.item.enchant_level,
+        listing.item.item_id,
+        listing.item.count,
+    );
+    send(
+        world,
+        client_id,
+        sp::ex_response_commission_buy_item(Some(bought)),
+    );
+    // The listing is gone, then the buyer has paid and holds the item, then the
+    // seller gets the money (Java mails the seller first): a crash in between
+    // leaves neither the item nor the adena in two places.
+    take_back(world, player, listing.item);
+    crate::game_loop::net::store_player_now(world, player);
+
     // The fees, in Java's own float arithmetic.
     let discount_fee = listing.discount_percent as f32 / 100.0;
     let sale_fee = (model::MIN_REGISTRATION_AND_SALE_FEE as f64).max(
@@ -768,17 +788,6 @@ pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
         }
         crate::game_loop::mail::deliver(world, message_id);
     }
-    let bought = (
-        listing.item.enchant_level,
-        listing.item.item_id,
-        listing.item.count,
-    );
-    send(
-        world,
-        client_id,
-        sp::ex_response_commission_buy_item(Some(bought)),
-    );
-    take_back(world, player, listing.item);
 }
 
 /// Java `ItemCommissionManager.hasCommissionItems` as `markToDeleteChar`

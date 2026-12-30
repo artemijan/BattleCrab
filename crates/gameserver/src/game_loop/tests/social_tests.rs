@@ -1574,8 +1574,7 @@ fn a_private_store_needs_room_around_it() {
     );
 }
 
-/// `Custom/AllowedPlayerRaces.ini` — every race is allowed on this dist, so the
-/// gate is inert; flipping one off refuses creation with
+/// `Custom/AllowedPlayerRaces.ini` — a race turned off refuses creation with
 /// `CharCreateFail.REASON_CREATION_FAILED`.
 #[test]
 fn a_disallowed_race_cannot_be_created() {

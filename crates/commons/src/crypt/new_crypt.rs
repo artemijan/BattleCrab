@@ -19,10 +19,17 @@ pub struct NewCrypt {
 }
 
 impl NewCrypt {
+    /// For the server's own keys; panics on a length Blowfish cannot take. A
+    /// key from the other side of a connection goes through
+    /// [`try_new`](Self::try_new).
     pub fn new(key: &[u8]) -> Self {
-        Self {
-            cipher: BlowfishLe::new_from_slice(key).expect("invalid blowfish key length"),
-        }
+        Self::try_new(key).expect("invalid blowfish key length")
+    }
+
+    /// `None` for a key outside Blowfish's 4 to 56 bytes.
+    pub fn try_new(key: &[u8]) -> Option<Self> {
+        let cipher = BlowfishLe::new_from_slice(key).ok()?;
+        Some(Self { cipher })
     }
 
     /// Encrypts `data` in-place using 8-byte ECB blocks.
@@ -138,6 +145,14 @@ mod tests {
         data[..12].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
         NewCrypt::append_checksum(&mut data);
         assert!(NewCrypt::verify_checksum(&data));
+    }
+
+    #[test]
+    fn a_key_of_a_bad_length_is_refused() {
+        for (len, ok) in [(0, false), (3, false), (4, true), (56, true), (57, false)] {
+            let key = vec![1; len];
+            assert_eq!(NewCrypt::try_new(&key).is_some(), ok, "{len} bytes");
+        }
     }
 
     #[test]

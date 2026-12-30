@@ -42,5 +42,8 @@
 		<skill skillName="Dimension Spiral" skillId="1558" skillLevel="23" getLevel="84" levelUpSp="8500" />
 		
 		<skill skillName="Dimension Spiral" skillId="1558" skillLevel="24" getLevel="85" levelUpSp="10000" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="83" levelUpSp="8000" />
 	</skillTree>
 </list>

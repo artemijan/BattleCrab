@@ -25,6 +25,12 @@ fn tutorial_packet(opcode: u8, bypass: &str) -> Vec<u8> {
     [vec![opcode], body.into_bytes()].concat()
 }
 
+/// The intro page is open in the tutorial window.
+fn show_intro(world: &World) {
+    let page = dist_page("data/scripts/ai/others/Tutorial/tutorial_01.html", 0);
+    crate::game_loop::helpers::send_to_client(world, 1, server_packets::tutorial_show_html(&page));
+}
+
 /// A character that has not finished the intro gets the window 26 s after
 /// logging in, with the client's tutorial step 5.
 #[test]
@@ -54,6 +60,7 @@ fn the_intro_window_opens_26_seconds_after_login() {
 fn the_chat_window_button_finishes_the_intro() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    show_intro(&world);
     drain(&mut rx);
 
     on_packet(
@@ -98,6 +105,7 @@ fn the_chat_window_button_finishes_the_intro() {
 fn a_tutorial_link_click_is_not_a_bypass_event() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    show_intro(&world);
     drain(&mut rx);
 
     on_packet(

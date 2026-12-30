@@ -347,7 +347,12 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
     // castle takes nothing (`addToTreasuryNoTax` returns false on `_ownerId <= 0`),
     // so the adena the buyer just paid simply leaves the economy.
     if total_price > 0 {
-        crate::game_loop::siege::treasury::add_to_treasury_no_tax(world, manor_id, total_price);
+        crate::game_loop::siege::treasury::add_from_player(
+            world,
+            player_oid,
+            manor_id,
+            total_price,
+        );
         send_sm_to_client(
             world,
             client_id,
@@ -431,6 +436,14 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         send_action_failed(world, client_id);
         return;
     };
+
+    // Java bug, fixed: a request naming one crop stack twice passed the
+    // per-line check below on both lines and was paid for both. It is refused
+    // whole, before any procurement or fee is spent.
+    if crate::game_loop::items::item_lock::names_an_item_twice(items.iter().map(|l| l.0)) {
+        send_action_failed(world, client_id);
+        return;
+    }
 
     // Loop 1: validate every line (any failure rejects the whole packet),
     // adding up the weight and slots of the rewards as Java does — with the

@@ -13,7 +13,7 @@ pub mod packets;
 use std::time::Duration;
 
 use commons::crypt::{GS_STATIC_BLOWFISH_KEY, NewCrypt, RsaPublicModulus, gs_decrypt, gs_encrypt};
-use commons::network::{read_frame, write_frame};
+use commons::network::{MAX_FRAME_PAYLOAD, read_frame, write_frame};
 use commons::util::generate_hex;
 use tokio::io::AsyncWrite;
 use tokio::net::TcpStream;
@@ -150,6 +150,8 @@ pub enum LoginLinkEvent {
     },
     PlayerAuthResponse {
         account: String,
+        /// The key of the request this answers, if the login server sent it.
+        key: Option<SessionKey>,
         authed: bool,
     },
     KickPlayer {
@@ -293,7 +295,7 @@ async fn session(
                     0x03 => { // PlayerAuthResponse
                         if let Some(par) = packets::PlayerAuthResponse::read(body) {
                             let _ = event_tx.send(LoginLinkEvent::PlayerAuthResponse {
-                                account: par.account, authed: par.authed,
+                                account: par.account, key: par.key, authed: par.authed,
                             });
                         }
                     }
@@ -379,10 +381,47 @@ fn status_attributes(cfg: &LoginLinkConfig) -> Vec<(i32, i32)> {
     attrs
 }
 
+/// A packet too long for a frame is logged and left out: an error here would
+/// drop the link, and every player waiting to log in with it. Each packet is
+/// encrypted on its own, so the ones after it still decrypt.
 async fn send<W: AsyncWrite + Unpin>(
     write: &mut W,
     crypt: &NewCrypt,
     body: Vec<u8>,
 ) -> std::io::Result<()> {
-    write_frame(write, &gs_encrypt(crypt, body)).await
+    let opcode = body.first().copied().unwrap_or_default();
+    let frame = gs_encrypt(crypt, body);
+    if frame.len() > MAX_FRAME_PAYLOAD {
+        warn!(
+            "LoginServerThread: packet 0x{opcode:02X} of {} bytes is too long, not sent.",
+            frame.len()
+        );
+        return Ok(());
+    }
+    write_frame(write, &frame).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One oversized packet costs only itself: the link stays up and carries
+    /// the next one.
+    #[tokio::test]
+    async fn a_packet_too_long_for_a_frame_does_not_end_the_link() {
+        let crypt = NewCrypt::new(GS_STATIC_BLOWFISH_KEY);
+        let mut wire: Vec<u8> = Vec::new();
+        send(&mut wire, &crypt, vec![5; MAX_FRAME_PAYLOAD])
+            .await
+            .unwrap();
+        assert!(wire.is_empty());
+
+        send(&mut wire, &crypt, vec![3, 1, 2]).await.unwrap();
+        let mut payload = read_frame(&mut wire.as_slice(), MAX_PAYLOAD)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(gs_decrypt(&crypt, &mut payload));
+        assert_eq!(payload[..3], [3, 1, 2]);
+    }
 }

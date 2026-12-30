@@ -20,5 +20,5 @@
 
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src", "tests", "scripts", "build.ts"]
+  "include": ["src", "tests", "scripts", "build.ts", "security-headers.ts"]
 }

@@ -227,6 +227,55 @@ async fn create_persist_delete_restore() {
         _ => panic!("expected CharactersLoaded"),
     }
 
+    // A select's read runs behind the saves queued before it, and echoes its
+    // request; a character that is not there answers `None`.
+    let ask = |request, char_id| {
+        cmd_tx
+            .send(DbCommand::LoadSelectedCharacter {
+                client_id: 1,
+                request,
+                char_id,
+            })
+            .unwrap();
+    };
+    let selected = || match recv(&event_rx) {
+        DbEvent::SelectedCharacterLoaded { request, chr, .. } => (request, chr),
+        _ => panic!("expected SelectedCharacterLoaded"),
+    };
+    ask(7, char_id);
+    let (request, before) = selected();
+    let before = before.expect("the character is there");
+    assert_eq!((request, before.object_id), (7, char_id));
+    let mut save = save_from(&before);
+    save.base.sp = before.sp + 5;
+    cmd_tx
+        .send(DbCommand::StorePlayer {
+            save: Box::new(save),
+        })
+        .unwrap();
+    ask(8, char_id);
+    let (request, after) = selected();
+    assert_eq!((request, after.unwrap().sp), (8, before.sp + 5));
+    ask(9, 1);
+    let (request, missing) = selected();
+    assert!(request == 9 && missing.is_none());
+
+    // One child table that cannot be read refuses the character: a save of the
+    // rest would replace the rows that were not read. Once it can be, the
+    // character is whole again.
+    use entities::sea_orm::ConnectionTrait;
+    let db = commons::db::connect(&url, 1).await.unwrap();
+    for (from, to, there) in [
+        ("item_variations", "item_variations_away", false),
+        ("item_variations_away", "item_variations", true),
+    ] {
+        db.execute_unprepared(&format!("ALTER TABLE {from} RENAME TO {to}"))
+            .await
+            .unwrap();
+        ask(10, char_id);
+        assert_eq!(selected().1.is_some(), there, "after {from} -> {to}");
+    }
+
     // Mark for deletion (3-day timer) → still listed, now with a delete time.
     let delete_time = commons::util::now_millis() + 3 * 86_400_000;
     cmd_tx
@@ -1211,16 +1260,25 @@ async fn active_buffs_persist_with_frozen_countdown() {
             skill_id: 1204,
             skill_level: 2,
             remaining_time_secs: 1200,
+            suppressed_secs: 0,
         },
         data::model::rows::SkillBuffRow {
             skill_id: 1068,
             skill_level: 3,
             remaining_time_secs: 5,
+            suppressed_secs: 17,
+        },
+        data::model::rows::SkillBuffRow {
+            skill_id: 1040,
+            skill_level: 3,
+            remaining_time_secs: 0,
+            suppressed_secs: 12,
         },
         data::model::rows::SkillBuffRow {
             skill_id: 1085,
             skill_level: 1,
             remaining_time_secs: 0,
+            suppressed_secs: 0,
         },
     ];
     // A cooldown shares the table; it must not come back as a buff.
@@ -1254,7 +1312,7 @@ async fn active_buffs_persist_with_frozen_countdown() {
     match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             let b = &chars[0].skill_buffs;
-            assert_eq!(b.len(), 2, "the zero-remaining buff is filtered on load");
+            assert_eq!(b.len(), 3, "the zero-remaining buff is filtered on load");
             // `buff_index` order is preserved, so the bar comes back as stored.
             assert_eq!(
                 (b[0].skill_id, b[0].skill_level, b[0].remaining_time_secs),
@@ -1263,6 +1321,12 @@ async fn active_buffs_persist_with_frozen_countdown() {
             assert_eq!(
                 (b[1].skill_id, b[1].skill_level, b[1].remaining_time_secs),
                 (1068, 3, 5)
+            );
+            let off: Vec<_> = b.iter().map(|b| (b.skill_id, b.suppressed_secs)).collect();
+            assert_eq!(
+                off,
+                [(1204, 0), (1068, 17), (1040, 12)],
+                "a cancel's countdown is stored too, even past the buff's end"
             );
             let mut r: Vec<_> = chars[0]
                 .skill_reuses
@@ -1384,6 +1448,7 @@ async fn pets_persist() {
         skill_id,
         skill_level: 1,
         remaining_time_secs,
+        suppressed_secs: 0,
     };
     save.summon_effects
         .servitors
@@ -2662,5 +2727,84 @@ async fn a_save_waits_for_a_database_that_takes_no_writes() {
         .unwrap()
         .unwrap();
     other.close().await.unwrap();
+    test_db.remove().await;
+}
+
+/// **An item that changed hands is stored with both players or with neither.**
+/// `StorePlayers` writes its characters in one transaction: the item's row goes
+/// from one to the other under the same object id, and when one character's
+/// rows cannot be written the other's are rolled back as well.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn characters_that_traded_are_stored_together() {
+    let test_db = migration::testing::migrated_db("traded").await;
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&test_db.url);
+    let load = || {
+        cmd_tx
+            .send(DbCommand::LoadCharacters {
+                client_id: 1,
+                account: "acc".into(),
+            })
+            .unwrap();
+        loop {
+            if let DbEvent::CharactersLoaded { chars, .. } = recv(&event_rx) {
+                return chars;
+            }
+        }
+    };
+    for name in ["Giver", "Taker"] {
+        let mut data = new_char(name);
+        data.items = vec![db::NewItem {
+            item_id: 80,
+            count: 1,
+            paperdoll_index: None,
+        }];
+        cmd_tx
+            .send(DbCommand::CreateCharacter { client_id: 1, data })
+            .unwrap();
+        loop {
+            if let DbEvent::CharacterCreated { result, .. } = recv(&event_rx) {
+                assert_eq!(result, CreateResult::Ok);
+                break;
+            }
+        }
+    }
+    let saves = || {
+        let chars = load();
+        let of = |name: &str| save_from(chars.iter().find(|c| c.name == name).unwrap());
+        (of("Giver"), of("Taker"))
+    };
+    let held = || {
+        let (giver, taker) = saves();
+        (giver.items.len(), taker.items.len())
+    };
+    assert_eq!(held(), (1, 1));
+
+    // The taker's half is written first, while the giver's old row is there.
+    let (mut giver, mut taker) = saves();
+    taker.items.append(&mut giver.items);
+    cmd_tx
+        .send(DbCommand::StorePlayers {
+            saves: vec![taker, giver],
+        })
+        .unwrap();
+    assert_eq!(held(), (0, 2), "the item moved");
+
+    // Back again, but the taker's rows name one object id twice and are
+    // refused: the giver's, already written, must not stay.
+    let (mut giver, mut taker) = saves();
+    giver.items.extend(taker.items.pop());
+    taker.items.push(taker.items[0].clone());
+    cmd_tx
+        .send(DbCommand::StorePlayers {
+            saves: vec![giver, taker],
+        })
+        .unwrap();
+    assert_eq!(held(), (0, 2), "neither half was stored");
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
     test_db.remove().await;
 }

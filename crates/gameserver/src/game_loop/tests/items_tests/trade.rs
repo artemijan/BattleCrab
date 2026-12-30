@@ -233,7 +233,8 @@ fn player_trade_swaps_items() {
         world
             .objects
             .get_component::<model::Player>(&9701)
-            .and_then(|p| p.active_requester),
+            .and_then(|p| p.active_request)
+            .map(|r| r.requester),
         Some(9700)
     );
     on_packet(&mut world, 2, one_int(cop::ANSWER_TRADE_REQUEST, 1));

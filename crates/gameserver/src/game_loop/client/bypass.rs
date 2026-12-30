@@ -116,14 +116,15 @@ pub(crate) fn handle_request_bypass_to_server(world: &mut World, client_id: u32,
     } else if first_word.eq_ignore_ascii_case("script") {
         // Bare script link (`bypass -h Script <Name> [<event>]`) — the form
         // the quest/script htmls use. An event resolves its own NPC
-        // (`processScriptEvent`); the chooser and talk forms act on the
-        // bypass origin (`target.asNpc()`), the NPC whose page offered the
-        // button.
+        // (`processScriptEvent`), which has to be the script's own or the
+        // bypass origin; the chooser and talk forms act on the bypass origin
+        // (`target.asNpc()`), the NPC whose page offered the button.
         if let Some((name, event)) = command[first_word.len()..].trim().split_once(' ') {
-            crate::game_loop::quests::process_script_event(
+            crate::game_loop::quests::process_page_event(
                 world,
                 client_id,
                 object_id,
+                bypass_origin,
                 name,
                 event.trim(),
             );
@@ -284,6 +285,24 @@ fn validate_html_action(world: &World, client_id: u32, action: &str) -> i32 {
         .get(&client_id)
         .and_then(|cs| cs.html_actions())
         .map_or(-1, |cache| cache.borrow_mut().validate(action))
+}
+
+/// Whether the page in the player's tutorial window offered `action`, as a
+/// bypass or as a link.
+pub(in crate::game_loop) fn tutorial_page_offers(
+    world: &World,
+    client_id: u32,
+    action: &str,
+) -> bool {
+    let scope = network::html_actions::HtmlActionScope::TutorialHtml;
+    world
+        .clients
+        .get(&client_id)
+        .and_then(|cs| cs.html_actions())
+        .is_some_and(|cache| {
+            let cache = cache.borrow();
+            cache.offered_in(scope, action) || cache.offered_in(scope, &format!("link {action}"))
+        })
 }
 
 /// `LocationUtil.isInsideRangeOfObjectId(player, origin,

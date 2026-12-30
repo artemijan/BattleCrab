@@ -122,3 +122,48 @@ fn on_hwid_received_kicks_a_fingerprint_banned_after_login() {
         "kicked once the fingerprint matched"
     );
 }
+
+/// The hardware id becomes a word of the GM's punishment buttons, so it keeps
+/// only the characters of an id: no space or `$` to reshape the command.
+#[test]
+fn a_hardware_id_is_one_plain_word() {
+    let body = hwinfo_body("x CHARACTER BAN $a \"<b>", "cpu", "vga");
+    let hw = HardwareInfo::read(&body).expect("parses");
+    assert_eq!(hw.mac_address, "x_CHARACTER_BAN__a___b_");
+    let long = HardwareInfo::read(&hwinfo_body(&"a".repeat(4000), "", "")).expect("parses");
+    assert_eq!(long.mac_address.len(), 128);
+}
+
+/// `//hwid` shows what the client reported as text, not as html.
+#[test]
+fn reported_hardware_names_are_text_on_the_gm_page() {
+    const COMMAND: &str = "admin_changelvl P7602 100";
+    let (mut world, ..) = admin_world();
+    world.data.root = data::DIST_GAME.to_string();
+    let mut gm = ingame_player_access(&mut world, 1, 7601, 100);
+    let _pl = ingame_player_access(&mut world, 2, 7602, 0);
+    let link = format!(r#"<a action="bypass {COMMAND}">GPU</a>"#);
+    world.hwids.insert(
+        2,
+        HardwareInfo {
+            mac_address: "AA:BB".into(),
+            cpu_name: link.clone(),
+            vga_name: link.clone(),
+            vga_driver_version: link.clone(),
+            ..Default::default()
+        },
+    );
+    world.objects.add_components(
+        &7601,
+        data::model::components::combat::TargetRef(Some(7602)),
+    );
+    drain(&mut gm);
+    on_packet(&mut world, 1, build_admin("hwid"));
+    let html = drain(&mut gm)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("the hardware page");
+    assert!(html.contains("AA:BB"));
+    assert!(!html.contains(&link), "{html}");
+    assert_eq!(html.matches("&gt;GPU&lt;/a&gt;").count(), 3);
+}

@@ -67,14 +67,15 @@ fn type_name(t: i32) -> Option<&'static str> {
 /// awakened player (`CategoryType.SIXTH_CLASS_GROUP`). The busy-state refusals
 /// live only on the transaction packet, as in Java — `RequestExEnchantSkillInfo`
 /// carries nothing but this class check.
+///
+/// Not in Java: while `AwakeningEnabled` is off nobody can reach a sixth
+/// class, so a 4th class may enchant.
 fn may_enchant(world: &World, object_id: i32) -> bool {
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return false;
     };
-    world
-        .data
-        .categories
-        .contains("SIXTH_CLASS_GROUP", p.class_id)
+    let is = |category| world.data.categories.contains(category, p.class_id);
+    is("SIXTH_CLASS_GROUP") || (!world.cfg.character.awakening_enabled && is("FOURTH_CLASS_GROUP"))
 }
 
 /// `RequestExEnchantSkill.runImpl`'s busy-state refusals, transaction-only:

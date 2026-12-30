@@ -1238,6 +1238,19 @@ fn hero_diary_window_renders_with_the_deed_list() {
         .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
         .expect("the diary page");
     assert_eq!(&html[1..5], &[0, 0, 0, 0]);
+
+    // The hero's words are text: no button, and no page token filled in.
+    world.olympiad.hero_info.get_mut(&100).unwrap().message =
+        r#"<a action="bypass admin_heal">Gondor</a> %list%"#.into();
+    crate::game_loop::olympiad::show_hero_diary(&mut world, 1, "?class=88&page=1");
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("the diary page");
+    assert!(
+        html.contains("&lt;a action=&quot;bypass admin_heal&quot;&gt;Gondor&lt;/a&gt; %list%"),
+        "{html}"
+    );
 }
 
 /// Java `Hero.isHero` is *crowned and claimed*: a hero who has not been to the

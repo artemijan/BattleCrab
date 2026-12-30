@@ -949,6 +949,46 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
     );
 }
 
+/// Soul Guard (1283, real dist data) moves P. Def. and nothing else: switching
+/// it on and off leaves the current and the max MP alone (a toggle takes no
+/// initial MP; its price is the `ManaDamOverTime` tick). The `UserInfo` each
+/// switch sends carries the changed stat's block without the current or max
+/// vitals, so a client has to keep the MP of the last `StatusUpdate`.
+#[test]
+fn soul_guard_switched_on_and_off_leaves_mp_alone() {
+    const SOUL_GUARD: i32 = 1283;
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let mut rx = ingame_player_access(&mut world, 1, 5102, 0);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&5102)
+        .unwrap()
+        .0
+        .insert(SOUL_GUARD, 1);
+    let before = pvit(&world, 5102);
+    let p_def = pcs(&world, 5102).p_def;
+
+    for on in [true, false] {
+        drain(&mut rx);
+        handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(SOUL_GUARD, false));
+        assert_eq!(pbuffs(&world, 5102), usize::from(on), "switched: on = {on}");
+        assert_eq!(pcs(&world, 5102).p_def > p_def, on, "P. Def.: on = {on}");
+        let now = pvit(&world, 5102);
+        assert_eq!(now.cur_mp, before.cur_mp, "current MP: on = {on}");
+        assert_eq!(now.max_mp, before.max_mp, "max MP: on = {on}");
+
+        let packets = drain(&mut rx);
+        let info = packets
+            .iter()
+            .find(|p| p[0] == 0x32)
+            .expect("a UserInfo with the changed stat");
+        // Opcode, object id, size, mask bit count, then the mask bytes.
+        // MAX_HPCPMP is bit 3 and CURRENT_HPMPCP_EXP_SP bit 4, from the top.
+        assert_eq!(info[11] & 0x18, 0, "no vitals in it: on = {on}");
+    }
+}
+
 /// A world whose class table has a second class to take as a subclass.
 fn class_switch_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
@@ -983,6 +1023,7 @@ fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
         skill_id: 9500,
         skill_level: 1,
         remaining_time_secs: 70,
+        suppressed_secs: 0,
     };
     if !world.objects.has_component::<ClassBank>(&3001) {
         world.objects.add_components(&3001, ClassBank::default());

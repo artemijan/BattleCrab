@@ -339,10 +339,11 @@ pub struct Player {
     /// window, G28). Blocks registering for a second event. Transient.
     pub registered_on_event: bool,
     /// Java `Player._activeRequester`: who asked this player to trade,
-    /// befriend, duel, join a command channel or a party room. Read through
+    /// befriend, duel, join a command channel or a party room, and which of
+    /// these it was. Read through
     /// `character::requests::active_requester`, which drops it once the
     /// requester's request has expired. Transient.
-    pub active_requester: Option<i32>,
+    pub active_request: Option<components::social::ActiveRequest>,
     /// Java `Player._requestExpireTime`: the game tick until which this
     /// player's own request is pending (`onTransactionRequest`,
     /// `blockRequest`). Transient.

@@ -1,5 +1,5 @@
 # Shared by deploy.sh and deploy-dashboard.sh: the env file, SSH to each
-# service's host, and the topology — which services share a machine, and the
+# service's host, the user the services run as and their systemd units, and the topology — which services share a machine, and the
 # addresses the internal channels use between them. Sourced, never run.
 #
 # Each service may live on its own host (LOGIN_HOST, GAME_HOST,
@@ -20,37 +20,128 @@
 
 # shellcheck shell=bash
 
+# shellcheck source=deploy-output.sh
+source "$SCRIPT_DIR/deploy-output.sh"
+
+# --- Temporary files, and the output of a run in CI -----------------------------
+# Removed on exit. bash keeps one EXIT trap, so the scripts add their paths here
+# instead of setting their own.
+DEPLOY_TMP="$(mktemp -d)"
+deploy_on_exit() {
+    local status=$?
+    if [[ -n "$DEPLOY_LOG" ]]; then
+        deploy_keep_log "$status" || true
+    fi
+    rm -rf "$DEPLOY_TMP"
+}
+trap deploy_on_exit EXIT
+
+# `deploy_keep_log STATUS`: in CI, says where a failed deploy stopped, and leaves
+# the full output on the server. In REMOTE_USER's home, not in REMOTE_PATH: there
+# a service could have put a link in its place.
+deploy_keep_log() {
+    local status="$1" file
+    file="l2-$(basename "$0" .sh).log"
+    if [[ "$status" != 0 ]]; then
+        say "error: the deploy stopped with status $status at this step: $DEPLOY_STEP"
+        if [[ "$status" == 255 ]]; then
+            say "       255 is from ssh: the host did not answer, refused the key or hung up."
+        fi
+    fi
+    # SSH_OPTS is empty until the settings are read and the host key is known.
+    if [[ -n "${SSH_OPTS[*]:-}" ]]; then
+        SSH_OPTS+=(-o ConnectTimeout=20)
+        # shellcheck disable=SC2016
+        if on "$LOGIN_HOST" sh -c 'umask 077; cat >"$HOME/$1"' _ "$file" <"$DEPLOY_LOG"; then
+            say "    Full output: ~/$file on LOGIN_HOST (REMOTE_HOST unless set), as REMOTE_USER"
+            return
+        fi
+    fi
+    say "    The full output could not be saved on the server. To see it, run the same"
+    say "    script from a workstation."
+}
+
 # --- Env file -------------------------------------------------------------------
 deploy_load_env() {
+    deploy_output_start "$DEPLOY_TMP/output.log"
     ENV_FILE="${1:-$SCRIPT_DIR/deploy.env}"
     if [[ ! -f "$ENV_FILE" ]]; then
-        echo "error: env file not found: $ENV_FILE" >&2
-        echo "create it from deploy.env.example before deploying." >&2
+        say "error: env file not found: $ENV_FILE" >&2
+        say "create it from deploy.env.example before deploying." >&2
         exit 1
     fi
     # shellcheck disable=SC1090
     source "$ENV_FILE"
 
-    : "${REMOTE_USER:?REMOTE_USER must be set in $ENV_FILE}"
-    : "${REMOTE_PATH:?REMOTE_PATH must be set in $ENV_FILE}"
+    local v
+    for v in REMOTE_USER REMOTE_PATH; do
+        if [[ -z "${!v:-}" ]]; then
+            say "error: $v must be set in $ENV_FILE." >&2
+            exit 1
+        fi
+    done
     LOGIN_HOST="${LOGIN_HOST:-${REMOTE_HOST:-}}"
     GAME_HOST="${GAME_HOST:-${REMOTE_HOST:-}}"
     DASHBOARD_HOST="${DASHBOARD_HOST:-${REMOTE_HOST:-}}"
-    local v
     for v in LOGIN_HOST GAME_HOST DASHBOARD_HOST; do
         if [[ -z "${!v}" ]]; then
-            echo "error: $v is not set, and there is no REMOTE_HOST to default it to ($ENV_FILE)." >&2
+            say "error: $v is not set, and there is no REMOTE_HOST to default it to ($ENV_FILE)." >&2
             exit 1
         fi
     done
     SSH_PORT="${SSH_PORT:-22}"
 
-    SSH_OPTS=(-p "$SSH_PORT")
-    RSYNC_SSH="ssh -p $SSH_PORT"
+    # The user the services run as (deploy_service_user).
+    SERVICE_USER="${SERVICE_USER:-l2}"
+    if [[ ! "$SERVICE_USER" =~ ^[a-z_][a-z0-9_-]*$ || "$SERVICE_USER" == root || "$SERVICE_USER" == "$REMOTE_USER" ]]; then
+        say "error: SERVICE_USER = $SERVICE_USER ($ENV_FILE) must be a plain user name, and neither root" >&2
+        say "       nor REMOTE_USER: that one has sudo, and the services face the internet." >&2
+        exit 1
+    fi
+
+    # A host is only talked to when its key is one we already know. Asking the
+    # network for the key at deploy time would accept whoever answers.
+    SSH_OPTS=(-p "$SSH_PORT" -o StrictHostKeyChecking=yes)
+    RSYNC_SSH="ssh -p $SSH_PORT -o StrictHostKeyChecking=yes"
+    local known_hosts=""
+    if [[ -n "${SSH_KNOWN_HOSTS:-}" ]]; then
+        known_hosts="$DEPLOY_TMP/known_hosts"
+        printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' >"$known_hosts"
+        SSH_OPTS+=(-o "UserKnownHostsFile=$known_hosts" -o GlobalKnownHostsFile=/dev/null)
+        RSYNC_SSH="$RSYNC_SSH -o UserKnownHostsFile=$known_hosts -o GlobalKnownHostsFile=/dev/null"
+    fi
+    for v in "$LOGIN_HOST" "$GAME_HOST" "$DASHBOARD_HOST"; do
+        deploy_require_known_host "$v" "$known_hosts"
+    done
     if [[ -n "${SSH_KEY:-}" ]]; then
         SSH_OPTS+=(-i "${SSH_KEY/#\~/$HOME}")
         RSYNC_SSH="$RSYNC_SSH -i ${SSH_KEY/#\~/$HOME}"
     fi
+}
+
+# `deploy_require_known_host HOST FILE`: HOST's key is in FILE, or without one in
+# this machine's own known_hosts.
+deploy_require_known_host() {
+    local name file files=()
+    # What ssh itself will look the key up as: ~/.ssh/config may name the host.
+    name="$(ssh -G -p "$SSH_PORT" "$1" 2>/dev/null | awk '
+        $1 == "hostname" { host = $2 } $1 == "hostkeyalias" { alias = $2 }
+        END { print (alias != "" && alias != "none") ? alias : host }')"
+    [[ "$SSH_PORT" == 22 ]] || name="[$name]:$SSH_PORT"
+    if [[ -n "$2" ]]; then
+        files=("$2")
+    else
+        files=(~/.ssh/known_hosts ~/.ssh/known_hosts2 /etc/ssh/ssh_known_hosts)
+    fi
+    for file in "${files[@]}"; do
+        if [[ -f "$file" ]] && ssh-keygen -F "$name" -f "$file" >/dev/null 2>&1; then
+            return
+        fi
+    done
+    say "error: the SSH host key of $name is not known, so the deploy stops here." >&2
+    say "       Set SSH_KNOWN_HOSTS in $ENV_FILE. How to get the line and check it" >&2
+    say "       against the server itself: deploy.env.example." >&2
+    exit 1
 }
 
 # --- SSH ------------------------------------------------------------------------
@@ -106,7 +197,7 @@ deploy_require_rsync() {
     local host
     for host in "$@"; do
         if ! on "$host" command -v rsync >/dev/null 2>&1; then
-            echo "==> rsync not found on $host, installing"
+            say "==> rsync not found on $host, installing"
             on "$host" sudo apt-get update -qq
             on "$host" sudo apt-get install -y rsync
         fi
@@ -120,7 +211,7 @@ triple_of() {
         x86_64) echo x86_64-unknown-linux-gnu ;;
         aarch64 | arm64) echo aarch64-unknown-linux-gnu ;;
         *)
-            echo "error: cannot map $1's arch '$arch' to a Rust target triple; set TARGET_TRIPLE in $ENV_FILE" >&2
+            say "error: cannot map $1's arch '$arch' to a Rust target triple; set TARGET_TRIPLE in $ENV_FILE" >&2
             return 1
             ;;
     esac
@@ -137,12 +228,173 @@ deploy_resolve_triple() {
         triple="$(triple_of "$host")" || exit 1
         if [[ -z "${TARGET_TRIPLE:-}" ]]; then
             TARGET_TRIPLE="$triple"
-            echo "==> Detected $host -> $TARGET_TRIPLE"
+            say "==> Detected $host -> $TARGET_TRIPLE"
         elif [[ "$triple" != "$TARGET_TRIPLE" ]]; then
-            echo "error: $host is $triple but another host is $TARGET_TRIPLE; one build cannot serve both." >&2
+            say "error: $host is $triple but another host is $TARGET_TRIPLE; one build cannot serve both." >&2
             exit 1
         fi
     done
+}
+
+# --- Service user ---------------------------------------------------------------
+# The services run as SERVICE_USER, a system user without a shell, a home or
+# sudo. REMOTE_USER, who deploys and may use sudo, keeps the binaries, the
+# datapack and the config: a service can read what it runs but not replace it.
+# What the services write themselves is theirs:
+#
+#   salvation.db, metrics.db    and their -wal/-shm files
+#   dist/{login,game}/log       logs and audit records
+#   dist/backup                 the login server's database backups
+#   dist/game/saves             //geosave
+#   dist/game/data/spawns       spawns a GM adds or deletes (shared: also synced)
+#   dist/game/data/zones        zones a GM draws (shared: also synced)
+#   dist/game/config/hexid.txt  the game server's key (shared: also synced)
+#
+# SQLite creates files next to the database, so REMOTE_PATH itself has to be
+# writable for SERVICE_USER. Its sticky bit keeps the rest of it safe: there, a
+# user can only rename or delete files of their own. The other side of it: Linux
+# (fs.protected_regular) then lets nobody else, not even root, open the database
+# the way SQLite does. Whatever uses it runs as SERVICE_USER
+# (deploy_run_as_service).
+
+# `deploy_service_user HOST`: sudo works there, and SERVICE_USER exists.
+deploy_service_user() {
+    local host="$1"
+    if ! on "$host" sudo -n true; then
+        say "error: $REMOTE_USER needs passwordless sudo on $host (docs/RUNNING.md, \"Deploying\")." >&2
+        exit 1
+    fi
+    # shellcheck disable=SC2016
+    on "$host" sudo sh -c '
+        set -eu
+        if ! id -u "$1" >/dev/null 2>&1; then
+            echo "==> Creating the user $1"
+            useradd --system --user-group --no-create-home --home-dir /nonexistent \
+                --shell /usr/sbin/nologin "$1"
+        fi
+        if [ "$(id -u "$1")" = 0 ] || id -nG "$1" | tr " " "\n" | grep -qxE "root|sudo|wheel|admin|docker"; then
+            echo "error: $1 has administrator rights; the services must not run as it." >&2
+            exit 1
+        fi' _ "$SERVICE_USER"
+}
+
+# `deploy_own_synced HOST`: before a sync of dist/game, REMOTE_USER owns the
+# files in it that the game server may have written.
+deploy_own_synced() {
+    # shellcheck disable=SC2016
+    on "$1" sudo sh -c '
+        set -eu
+        for p in "$2/dist/game/data/spawns" "$2/dist/game/data/zones" \
+            "$2/dist/game/config/hexid.txt"; do
+            [ ! -e "$p" ] || chown -hR "$1" "$p"
+        done' _ "$REMOTE_USER" "$REMOTE_PATH"
+}
+
+# `deploy_grant_service HOST PATH...` hands the listed paths, relative to
+# REMOTE_PATH, to SERVICE_USER; missing ones are skipped. Run it while the
+# services that use them are stopped. The group of databases, logs and backups
+# is REMOTE_USER's, who can then read the logs and copy the backups.
+deploy_grant_service() {
+    local host="$1"
+    shift
+    # shellcheck disable=SC2016
+    on "$host" sudo sh -c '
+        set -eu
+        svc=$1 dep=$2 root=$3
+        shift 3
+        group=$(id -gn "$dep")
+        chown "$dep:$svc" "$root"
+        chmod 1770 "$root"
+        for name in "$@"; do
+            p="$root/$name"
+            # Never through a link: a service could have put one there.
+            if [ -L "$p" ] || [ ! -e "$p" ]; then continue; fi
+            case "$name" in
+                dist/game/data/spawns | dist/game/data/zones)
+                    chown -hR "$dep:$svc" "$p"
+                    find "$p" -type d -exec chmod 2775 {} +
+                    find "$p" -type f -exec chmod 664 {} + ;;
+                dist/game/config/hexid.txt)
+                    chown "$dep:$svc" "$p"
+                    chmod 660 "$p" ;;
+                *.db | *.db-wal | *.db-shm | *.db.pre-migrate.bak)
+                    chown "$svc:$group" "$p"
+                    chmod 660 "$p" ;;
+                *)
+                    chown -hR "$svc:$group" "$p"
+                    chmod 2750 "$p" ;;
+            esac
+        done' _ "$SERVICE_USER" "$REMOTE_USER" "$REMOTE_PATH" "$@"
+}
+
+# `deploy_unit_user HOST UNIT` prints the user UNIT runs as; nothing when it is
+# not installed.
+deploy_unit_user() {
+    # shellcheck disable=SC2016
+    on "$1" sh -c '
+        systemctl cat "$1" >/dev/null 2>&1 || exit 0
+        user=$(systemctl show --property=User --value "$1")
+        echo "${user:-root}"' _ "$2"
+}
+
+# The [Service] lines every unit shares. The whole file system is read-only
+# except REMOTE_PATH, where the ownership above decides, and /home is empty
+# but for it: no ~/.ssh, and REMOTE_USER's home can stay closed to others.
+# AF_NETLINK is for listing the network interfaces (ipconfig.xml).
+deploy_unit_sandbox() {
+    cat <<EOF
+User=$SERVICE_USER
+Group=$SERVICE_USER
+UMask=0027
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindPaths=$REMOTE_PATH
+ReadWritePaths=$REMOTE_PATH
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+EOF
+}
+
+# `deploy_run_as_service HOST COMMAND...` runs a command as SERVICE_USER, with
+# the same view of the files as the services. Not `sudo -u`: SERVICE_USER may
+# not be able to enter REMOTE_USER's home, where REMOTE_PATH can be.
+deploy_run_as_service() {
+    local host="$1" line options=(-p "WorkingDirectory=$REMOTE_PATH")
+    shift
+    while IFS= read -r line; do
+        case "$line" in
+            User=* | Group=* | UMask=* | NoNewPrivileges=* | ProtectSystem=* | \
+                ProtectHome=* | BindPaths=* | ReadWritePaths=*) options+=(-p "$line") ;;
+        esac
+    done < <(deploy_unit_sandbox)
+    on "$host" sudo systemd-run --quiet --pipe --wait --collect "${options[@]}" "$@"
+}
+
+# `deploy_install_unit HOST UNIT <FILE` installs and enables a systemd unit. It
+# goes through stdin, not a file in /tmp that another user could have put there.
+deploy_install_unit() {
+    on "$1" sudo install -o root -g root -m 644 /dev/stdin "/etc/systemd/system/$2"
+    on "$1" sudo systemctl daemon-reload
+    on "$1" sudo systemctl enable "$2"
 }
 
 # --- Topology -------------------------------------------------------------------
@@ -172,13 +424,13 @@ require_private_address() {
     local name="$1" why="$2"
     local value="${!name:-}"
     if [[ -z "$value" ]]; then
-        echo "error: $name must be set: $why." >&2
-        echo "       Use that machine's private-network address (LAN, VPC, WireGuard/Tailscale)." >&2
+        say "error: $name must be set: $why." >&2
+        say "       Use that machine's private-network address (LAN, VPC, WireGuard/Tailscale)." >&2
         exit 1
     fi
     if ! is_private_address "$value"; then
-        echo "error: $name = $value is not a private-network address." >&2
-        echo "       The internal ports have no authentication and must never face the internet." >&2
+        say "error: $name = $value is not a private-network address." >&2
+        say "       The internal ports have no authentication and must never face the internet." >&2
         exit 1
     fi
 }
@@ -208,7 +460,7 @@ deploy_resolve_topology() {
     local m
     for m in LOGIN_MACHINE GAME_MACHINE DASHBOARD_MACHINE; do
         if [[ -z "${!m}" ]]; then
-            echo "error: could not identify the machine behind ${m%_MACHINE} (no machine-id or hostname)." >&2
+            say "error: could not identify the machine behind ${m%_MACHINE} (no machine-id or hostname)." >&2
             exit 1
         fi
     done
@@ -249,8 +501,8 @@ deploy_check_database() {
     for f in dist/game/config/Database.ini dist/game/config/Dashboard.ini; do
         url="$(ini_value "$f" URL)"
         if [[ "$url" != "$DB_URL" ]]; then
-            echo "error: $f has URL = $url, but dist/login/config/Database.ini has $DB_URL." >&2
-            echo "       All three services must open the same database." >&2
+            say "error: $f has URL = $url, but dist/login/config/Database.ini has $DB_URL." >&2
+            say "       All three services must open the same database." >&2
             exit 1
         fi
     done
@@ -258,11 +510,11 @@ deploy_check_database() {
     if [[ "$DB_URL" == jdbc:sqlite:* || "$DB_URL" == sqlite:* ]]; then
         DB_IS_SQLITE=1
         if [[ "$LOGIN_MACHINE" != "$GAME_MACHINE" || "$LOGIN_MACHINE" != "$DASHBOARD_MACHINE" ]]; then
-            echo "error: the services are on more than one machine, but the database is SQLite" >&2
-            echo "       ($DB_URL): one file on one disk, which they can only share on one machine" >&2
-            echo "       — SQLite over a network filesystem is not safe. Point URL in" >&2
-            echo "       both Database.ini files and Dashboard.ini at PostgreSQL first" >&2
-            echo "       (docs/DATABASE.md)." >&2
+            say "error: the services are on more than one machine, but the database is SQLite" >&2
+            say "       ($DB_URL): one file on one disk, which they can only share on one machine" >&2
+            say "       — SQLite over a network filesystem is not safe. Point URL in" >&2
+            say "       both Database.ini files and Dashboard.ini at PostgreSQL first" >&2
+            say "       (docs/DATABASE.md)." >&2
             exit 1
         fi
     fi
@@ -300,11 +552,12 @@ deploy_database_env() {
     local host="$1" tmp
     case "${DATABASE_PASSWORD:-}" in
         *"'"*)
-            echo "error: DATABASE_PASSWORD contains a single quote, which the env-file writer cannot escape." >&2
+            say "error: DATABASE_PASSWORD contains a single quote, which the env-file writer cannot escape." >&2
             exit 1
             ;;
     esac
-    tmp="$(mktemp)"
+    tmp="$DEPLOY_TMP/$DATABASE_ENV_FILE_NAME"
+    (umask 077 && : >"$tmp")
     if [[ -n "${DATABASE_PASSWORD:-}" ]]; then
         printf "L2_DATABASE_PASSWORD='%s'\n" "$DATABASE_PASSWORD" >"$tmp"
     fi

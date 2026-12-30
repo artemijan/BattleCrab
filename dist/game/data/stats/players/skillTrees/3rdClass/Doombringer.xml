@@ -31,5 +31,8 @@
 		
 		<skill skillName="Eye for Eye" skillId="948" skillLevel="1" getLevel="83" levelUpSp="9000" />
 		<skill skillName="Disarm" skillId="485" skillLevel="12" getLevel="83" levelUpSp="9000" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="83" levelUpSp="8000" />
 	</skillTree>
 </list>

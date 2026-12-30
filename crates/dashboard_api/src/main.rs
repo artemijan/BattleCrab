@@ -137,40 +137,35 @@ async fn main() {
     let monitor = dashboard_api::monitor::start(&config).await;
     let state = Arc::new(App::new(db, config).with_monitor(monitor));
 
+    // A debug build only warns, so that `cargo run` needs no accounts anywhere.
+    if !cfg!(debug_assertions)
+        && let Err(reason) = state.check_services()
+    {
+        eprintln!("FATAL: {reason}");
+        std::process::exit(1);
+    }
+
     if !state.mailer.is_enabled() {
-        // Not fatal — the API is fully usable without it — but password reset
-        // and email verification silently do nothing useful, so it must not be
-        // discoverable only by a user never receiving mail.
         // Name the variables that are actually missing rather than the whole
         // set: "one of these is unset" is the message that sent the last
         // debugging session looking at the wrong one.
-        let missing: Vec<&str> = [
-            dashboard_api::config::SMTP_HOST_ENV,
-            dashboard_api::config::SMTP_USERNAME_ENV,
-            dashboard_api::config::SMTP_PASSWORD_ENV,
-        ]
-        .into_iter()
-        .filter(|var| std::env::var(var).unwrap_or_default().trim().is_empty())
-        .collect();
-
         tracing::warn!(
-            "email is DISABLED — unset or empty: {}. Password-reset and verification links \
+            "email is DISABLED — unset, empty or off: {}. Password-reset and verification links \
              will be written to this log instead of being sent. Every SMTP setting comes from \
              the environment (systemd EnvironmentFile), never from Dashboard.ini.",
-            missing.join(", "),
+            state.config.missing_smtp_vars().join(", "),
         );
     }
 
     if !state.turnstile.is_enabled() {
-        // Same contract as the mailer: not fatal (a captcha outage must never
-        // be able to brick a deploy), but production should never run this way.
         tracing::warn!(
-            "captcha is DISABLED — ${} is unset or empty. Registration, password-reset \
+            "captcha is DISABLED — ${} is unset, empty or off. Registration, password-reset \
              and throttled logins will not require a Turnstile check. Fine for local \
              dev; production sets it in the systemd EnvironmentFile.",
             dashboard_api::config::TURNSTILE_SECRET_ENV,
         );
     }
+
     let app = dashboard_api::app(state);
 
     let listener = match tokio::net::TcpListener::bind(addr).await {

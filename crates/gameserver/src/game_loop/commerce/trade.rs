@@ -10,6 +10,7 @@ use crate::game_loop::helpers::{self, player_name_or_empty, player_of, send_to_p
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::model::components::commerce::{StoreItem, Trade};
+use data::model::components::social::TransactionKind;
 use data::model::inventory::{Inventory, ItemInstance};
 use network::client_packets as cp;
 use network::server_packets::{self as sp, SmParam, sm_ids};
@@ -23,6 +24,19 @@ fn player(world: &World, oid: i32) -> Option<&data::model::Player> {
 
 fn send_sm(world: &World, oid: i32, id: i16, params: &[SmParam]) {
     send(world, oid, sp::system_message_with(id, params));
+}
+
+/// The partner of `oid`'s open trade.
+fn trade_partner(world: &World, oid: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<Trade>(&oid)
+        .map(|t| t.partner)
+}
+
+/// Whether `partner`'s open trade is the one with `me`.
+fn trades_with(world: &World, partner: i32, me: i32) -> bool {
+    trade_partner(world, partner) == Some(me)
 }
 
 fn within_trade_range(world: &World, a: i32, b: i32) -> bool {
@@ -184,7 +198,7 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
         send_sm(world, me, sm_ids::YOUR_TARGET_IS_OUT_OF_RANGE, &[]);
         return;
     }
-    requests::on_transaction_request(world, me, partner);
+    requests::on_transaction_request(world, me, partner, TransactionKind::Trade);
     send(world, partner, sp::send_trade_request(me));
     send_sm(
         world,
@@ -205,17 +219,33 @@ pub(crate) fn handle_answer(world: &mut World, client_id: u32, body: &[u8]) {
         helpers::send_to_client(world, client_id, sp::action_failed());
         return;
     }
-    let Some(partner) =
-        requests::active_requester(world, me).filter(|&p| player(world, p).is_some())
-    else {
-        // Trade partner not found, cancel trade.
-        send(world, me, sp::trade_done(false));
-        send_sm(world, me, sm_ids::THAT_PLAYER_IS_NOT_ONLINE, &[]);
-        requests::set_active_requester(world, me, None);
+    let Some(partner) = requests::requester_for(world, me, TransactionKind::Trade) else {
+        // Trade partner not found, cancel trade. Java bug, fixed: a pending
+        // request of another kind was answered as a trade; while one waits,
+        // an open trade window stays open.
+        if requests::active_requester(world, me).is_none() || trade_partner(world, me).is_none() {
+            send(world, me, sp::trade_done(false));
+            send_sm(world, me, sm_ids::THAT_PLAYER_IS_NOT_ONLINE, &[]);
+        }
         return;
     };
     if response == 1 && !requests::is_request_expired(world, partner) {
-        start_trade(world, me, partner);
+        // Java bug, fixed: Java replaces the trade either side already has,
+        // and its other partner is left confirming against a different list.
+        if trade_partner(world, me).is_some() {
+            send_sm(world, me, sm_ids::YOU_ARE_ALREADY_TRADING_WITH_SOMEONE, &[]);
+        } else if trade_partner(world, partner).is_some() {
+            let partner_name = player_name_or_empty(world, partner);
+            send(world, me, sp::trade_done(false));
+            send_sm(
+                world,
+                me,
+                sm_ids::C1_IS_ALREADY_TRADING_WITH_ANOTHER_PERSON_PLEASE_TRY_AGAIN_LATER,
+                &[SmParam::Text(partner_name)],
+            );
+        } else {
+            start_trade(world, me, partner);
+        }
     } else {
         let my_name = player_name_or_empty(world, me);
         send_sm(
@@ -225,7 +255,7 @@ pub(crate) fn handle_answer(world: &mut World, client_id: u32, body: &[u8]) {
             &[SmParam::Text(my_name)],
         );
     }
-    requests::set_active_requester(world, me, None);
+    requests::clear_active_request(world, me);
     requests::on_transaction_response(world, partner);
 }
 
@@ -378,6 +408,7 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
     let partner_confirmed = world
         .objects
         .get_component::<Trade>(&partner)
+        .filter(|t| t.partner == me)
         .map(|t| t.confirmed);
     let Some(partner_confirmed) = partner_confirmed.filter(|_| player(world, partner).is_some())
     else {
@@ -547,9 +578,13 @@ fn confirm(world: &mut World, me: i32, partner: i32) {
     let Some(partner_confirmed) = world
         .objects
         .get_component::<Trade>(&partner)
+        .filter(|t| t.partner == me)
         .map(|t| t.confirmed)
     else {
+        // Java only warns and leaves the window open; a trade whose partner
+        // is not in it can never finish, so it closes here.
         tracing::warn!("Trading partner {partner} is invalid in this trade!");
+        cancel_active_trade(world, me);
         return;
     };
     if let Some(t) = world.objects.get_component_mut::<Trade>(&me) {
@@ -653,6 +688,11 @@ fn items_slots(world: &World, lines: &[StoreItem], receiver: i32) -> i64 {
 /// Java `TradeList.doExchange(partnerList)`, run by `owner`'s confirm.
 fn do_exchange(world: &mut World, owner: i32, partner: i32) {
     use crate::game_loop::stats::weight::{validate_capacity, validate_weight};
+    // Each list must have been offered to the other side.
+    if !trades_with(world, partner, owner) || !trades_with(world, owner, partner) {
+        cancel_active_trade(world, owner);
+        return;
+    }
     let mine = offered(world, owner);
     let theirs = offered(world, partner);
     let success = if !validate_weight(world, owner, items_weight(world, &theirs))
@@ -678,6 +718,7 @@ fn do_exchange(world: &mut World, owner: i32, partner: i32) {
         send_sm(world, owner, sm_ids::YOUR_INVENTORY_IS_FULL, &[]);
         false
     } else {
+        world.unsaved_moves.link(owner, partner);
         transfer_items(world, partner, owner, &theirs);
         transfer_items(world, owner, partner, &mine);
         true
@@ -727,7 +768,8 @@ fn on_trade_finish(world: &mut World, oid: i32, success: bool) {
 }
 
 /// Java `Player.cancelActiveTrade()`: both sides' windows close with
-/// "C1 has cancelled the trade", C1 being the one who cancelled.
+/// "C1 has cancelled the trade", C1 being the one who cancelled. A partner
+/// who is by now in a trade with somebody else keeps that one.
 pub(crate) fn cancel_active_trade(world: &mut World, oid: i32) {
     let Some(partner) = world
         .objects
@@ -736,7 +778,9 @@ pub(crate) fn cancel_active_trade(world: &mut World, oid: i32) {
     else {
         return;
     };
-    on_trade_cancel(world, partner, oid);
+    if trades_with(world, partner, oid) {
+        on_trade_cancel(world, partner, oid);
+    }
     on_trade_cancel(world, oid, oid);
 }
 

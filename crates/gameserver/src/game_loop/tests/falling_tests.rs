@@ -205,16 +205,21 @@ fn the_safe_height_is_the_base_class_template_value() {
 fn position_reports_are_swallowed_while_a_fall_is_in_progress() {
     let (mut world, ..) = test_world();
     let mut rx = faller(&mut world, 1000);
+    {
+        let speeds = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+        speeds.run_spd = 120.0;
+        speeds.running = true;
+    }
     zones::revalidate_zone(&mut world, 4001, true);
     drain(&mut rx);
 
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, -DROP, 0));
     drain(&mut rx);
 
-    // Mid-fall, 1 tick later: a 2000-unit jump that would normally snap the
+    // Mid-fall, 1 tick later: a 400-unit drift that would normally snap the
     // server straight onto the client.
     world.tick += 1;
-    handle_validate_position(&mut world, 1, &validate_position_body(3000, 1000, -DROP, 0));
+    handle_validate_position(&mut world, 1, &validate_position_body(1400, 1000, -DROP, 0));
     let pos = *world.objects.get_component::<Position>(&4001).unwrap();
     assert_eq!(
         (pos.x, pos.y),
@@ -225,16 +230,16 @@ fn position_reports_are_swallowed_while_a_fall_is_in_progress() {
         world
             .objects
             .get_component::<ClientPos>(&4001)
-            .is_some_and(|c| c.x != 3000),
+            .is_some_and(|c| c.x != 1400),
         "and it does not even update the client-position mirror"
     );
 
     // The window is 1 s. Past it, the same report reconciles normally.
     world.tick += 10;
-    handle_validate_position(&mut world, 1, &validate_position_body(3000, 1000, -DROP, 0));
+    handle_validate_position(&mut world, 1, &validate_position_body(1400, 1000, -DROP, 0));
     assert_eq!(
         world.objects.get_component::<Position>(&4001).unwrap().x,
-        3000,
+        1400,
         "the latch expires after FALLING_VALIDATION_DELAY"
     );
 }

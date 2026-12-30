@@ -3,6 +3,9 @@
 
 use commons::network::PacketReader;
 
+/// Longest hardware id kept, far past a MAC address or a hash of one.
+const MAX_HARDWARE_ID: usize = 128;
+
 /// A client's hardware fingerprint (Java `ClientHardwareInfoHolder`, G31),
 /// reported by `RequestHardWareInfo`. Keyed off the MAC address for HWID
 /// punishments; the rest is shown by `//hwid`. Only the display-relevant fields
@@ -29,7 +32,19 @@ impl HardwareInfo {
     /// short.
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
-        let mac_address = r.read_string()?;
+        // The key of HWID punishments, and a word of the GM's punishment
+        // buttons (`admin_punishment_add <hwid> HWID …`): a space or a `$` in
+        // it would reshape the command, so only the characters an id is made
+        // of are kept. Java keeps the string as sent.
+        let mac_address = r
+            .read_string()?
+            .chars()
+            .take(MAX_HARDWARE_ID)
+            .map(|c| match c {
+                'a'..='z' | 'A'..='Z' | '0'..='9' | '-' | ':' | '.' | '_' => c,
+                _ => '_',
+            })
+            .collect();
         let windows_platform_id = r.read_i32()?;
         let windows_major_version = r.read_i32()?;
         let windows_minor_version = r.read_i32()?;
@@ -128,6 +143,10 @@ impl ProtocolVersion {
 /// Port of `clientpackets/AuthLogin`. The account name and the two session-key
 /// halves the client echoes from the login handoff. Field order matches
 /// `readImpl`: name, playKey2, playKey1, loginKey1, loginKey2.
+///
+/// A name no account can have (`is_account_name`) fails to parse, where Java
+/// takes any string: it goes on to the login server and into the logs before
+/// anyone has checked it. The authentication deadline closes the connection.
 pub struct AuthLogin {
     pub login_name: String,
     pub play_key1: i32,
@@ -139,7 +158,11 @@ pub struct AuthLogin {
 impl AuthLogin {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
-        let login_name = r.read_string()?.to_lowercase();
+        // Trimmed as the login server does, or its session key is not found.
+        let login_name = commons::crypt::trim_credential(&r.read_string()?).to_lowercase();
+        if !commons::crypt::is_account_name(&login_name) {
+            return None;
+        }
         let play_key2 = r.read_i32()?;
         let play_key1 = r.read_i32()?;
         let login_key1 = r.read_i32()?;
@@ -197,4 +220,32 @@ impl CharacterCreate {
 /// protocol 140) has the same shape, so it reuses this reader too.
 pub fn read_char_slot(body_after_opcode: &[u8]) -> Option<i32> {
     PacketReader::new(body_after_opcode).read_i32()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use commons::network::PacketWriter;
+
+    fn auth_login(name: &str) -> Option<AuthLogin> {
+        let mut w = PacketWriter::new();
+        w.write_string(name);
+        for key in [1, 2, 3, 4] {
+            w.write_i32(key);
+        }
+        AuthLogin::read(&w.into_bytes())
+    }
+
+    /// The name is sent on to the login server and logged before it is checked,
+    /// so one that fills the packet or holds a line break must not get through.
+    #[test]
+    fn auth_login_takes_only_names_an_account_can_have() {
+        assert_eq!(auth_login(" Tester ").unwrap().login_name, "tester");
+        let longest = "a".repeat(64);
+        assert_eq!(auth_login(&longest).unwrap().login_name, longest);
+
+        assert!(auth_login(&"a".repeat(65)).is_none());
+        assert!(auth_login(&"a".repeat(32_000)).is_none());
+        assert!(auth_login("a\nWARN forged line").is_none());
+    }
 }

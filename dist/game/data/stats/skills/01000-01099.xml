@@ -2073,7 +2073,7 @@
 		<!-- Level 2: Increases M. Def. by 30% for 20 minutes. -->
 		<icon>icon.skill1036</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">2</value>
 			<value level="2">3</value>
@@ -2082,12 +2082,10 @@
 		<abnormalType>MD_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">418</value>
 			<value level="2">495</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -2120,7 +2118,7 @@
 		<!-- Level 3: Increases P. Def. by 15% for 20 minutes. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -2130,13 +2128,11 @@
 		<abnormalType>PD_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">121</value>
 			<value level="2">243</value>
 			<value level="3">418</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -2348,7 +2344,7 @@
 		<!-- Level 6: Increases Max HP by 35% for 20 minutes. -->
 		<icon>icon.skill1045</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY_NOT</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -2361,7 +2357,6 @@
 		<abnormalType>MAX_HP_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">418</value>
 			<value level="2">457</value>
@@ -2370,7 +2365,6 @@
 			<value level="5">597</value>
 			<value level="6">646</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -2488,7 +2482,7 @@
 		<!-- Level 6: Increases Max MP by 35% for 20 minutes. -->
 		<icon>icon.skill1048</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY_NOT</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -2501,7 +2495,6 @@
 		<abnormalType>MAX_MP_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">418</value>
 			<value level="2">457</value>
@@ -2510,7 +2503,6 @@
 			<value level="5">582</value>
 			<value level="6">635</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -2662,7 +2654,7 @@
 		</effects>
 	</skill>
 	<skill id="1056" toLevel="12" name="Cancellation">
-		<!-- Removes multiple buffs from the enemy. -->
+		<!-- Suppresses up to 5 of the enemy's buffs for 30 seconds. -->
 		<icon>icon.skill1056</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2744,7 +2736,7 @@
 		<!-- Level 3 - SubLevel 2030: Increases M. Atk. by 75% for 20 minutes. -->
 		<icon>icon.skill1059</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -2754,13 +2746,11 @@
 		<abnormalType>MA_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">243</value>
 			<value level="2">418</value>
 			<value level="3">495</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -2986,7 +2976,7 @@
 		<!-- Level 3: Increases P. Atk. by 15% for 20 minutes. -->
 		<icon>icon.skill1068</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -2996,13 +2986,11 @@
 		<abnormalType>PA_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">121</value>
 			<value level="2">204</value>
 			<value level="3">379</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -3595,7 +3583,7 @@
 		<!-- Level 3: Increases Critical Rate by 30% for 20 minutes. -->
 		<icon>icon.skill1077</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -3605,13 +3593,11 @@
 		<abnormalType>CRITICAL_PROB_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">243</value>
 			<value level="2">418</value>
 			<value level="3">495</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -3651,7 +3637,7 @@
 		<!-- Level 6: Decreases magic cancel rate by 53 for 20 minutes. -->
 		<icon>icon.skill1078</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -3664,7 +3650,6 @@
 		<abnormalType>CANCEL_PROB_DOWN</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">204</value>
 			<value level="2">285</value>
@@ -3673,7 +3658,6 @@
 			<value level="5">566</value>
 			<value level="6">624</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -3884,7 +3868,7 @@
 		<!-- Level 3: Increases Casting Spd. by 30% for 20 minutes. -->
 		<icon>icon.skill1085</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -3894,13 +3878,11 @@
 		<abnormalType>CASTING_TIME_DOWN</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">204</value>
 			<value level="2">331</value>
 			<value level="3">457</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -3936,7 +3918,7 @@
 		<!-- Level 2: Increases Atk. Spd. by 33% for 20 minutes. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -3945,12 +3927,10 @@
 		<abnormalType>ATTACK_TIME_DOWN</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">418</value>
 			<value level="2">495</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>

@@ -4,7 +4,7 @@ use entities::sea_orm::DatabaseConnection;
 
 use crate::auth::SigningKey;
 use crate::auth::ratelimit::RateLimiter;
-use crate::config::DashboardConfig;
+use crate::config::{DashboardConfig, OFF, SMTP_HOST_ENV, TURNSTILE_SECRET_ENV};
 use crate::cors::OriginPolicy;
 use crate::mail::Mailer;
 use crate::turnstile::TurnstileVerifier;
@@ -24,10 +24,17 @@ pub struct App {
     /// unconfigured, so local development needs no mail server.
     pub mailer: Mailer,
     pub login_limiter: RateLimiter,
+    /// Login attempts of one address on one account: what a good login takes
+    /// back, and what is still allowed on an account under attack.
+    pub login_pair_limiter: RateLimiter,
     pub register_limiter: RateLimiter,
     /// Throttles `/auth/forgot-password`, which sends email: without a cap one
     /// host could bomb an inbox and burn the SES sender reputation.
     pub forgot_limiter: RateLimiter,
+    /// Throttle `/auth/resend-verification`, which sends email too: one budget
+    /// per account, and a wider one per address for a caller with many accounts.
+    pub resend_account_limiter: RateLimiter,
+    pub resend_ip_limiter: RateLimiter,
     /// Verifies Turnstile tokens. A pass-everything no-op when the secret is
     /// unconfigured, so local development needs no Cloudflare account.
     pub turnstile: TurnstileVerifier,
@@ -58,11 +65,15 @@ impl App {
         let mailer = Mailer::from_config(&config);
         let login_limiter =
             RateLimiter::new(config.login_rate_limit, config.login_rate_window_secs);
+        // Enough for the owner's typos, little for each address of a botnet.
+        let login_pair_limiter = RateLimiter::new(3, config.login_rate_window_secs);
         // Registration is rarer than login; a tighter budget over a longer
         // window keeps one host from farming accounts.
         let register_limiter = RateLimiter::new(5, 3600);
         // Same shape and rationale as registration: each request sends a mail.
         let forgot_limiter = RateLimiter::new(5, 3600);
+        let resend_account_limiter = RateLimiter::new(3, 3600);
+        let resend_ip_limiter = RateLimiter::new(10, 3600);
         let turnstile = TurnstileVerifier::from_config(&config);
         let secure_cookies = config.public_base_url.starts_with("https://");
         let items = crate::items::Catalog::load(&config.game_data_dir);
@@ -75,12 +86,45 @@ impl App {
             origin_policy,
             mailer,
             login_limiter,
+            login_pair_limiter,
             register_limiter,
             forgot_limiter,
+            resend_account_limiter,
+            resend_ip_limiter,
             turnstile,
             secure_cookies,
             monitor: None,
             log_search,
+        }
+    }
+
+    /// Why this server must not run in production: the captcha or email does not
+    /// work, and nobody said it should be off. `main` asks in release builds; a
+    /// debug build runs without either.
+    pub fn check_services(&self) -> Result<(), String> {
+        let mut problems = Vec::new();
+        if !self.turnstile.is_enabled() && !self.config.captcha_off {
+            problems.push(format!(
+                "The captcha has no secret: ${TURNSTILE_SECRET_ENV} is unset or empty.\n\
+                 Set it, or run without a captcha:  {TURNSTILE_SECRET_ENV}={OFF}"
+            ));
+        }
+        if !self.mailer.is_enabled() && !self.config.email_off {
+            let missing = self.config.missing_smtp_vars();
+            let reason = if missing.is_empty() {
+                "the settings are not valid, see the error in the log".to_string()
+            } else {
+                format!("unset or empty: {}", missing.join(", "))
+            };
+            problems.push(format!(
+                "Email cannot be sent: {reason}.\n\
+                 Set it up, or run without email:  {SMTP_HOST_ENV}={OFF}"
+            ));
+        }
+        if problems.is_empty() {
+            Ok(())
+        } else {
+            Err(problems.join("\n\n"))
         }
     }
 

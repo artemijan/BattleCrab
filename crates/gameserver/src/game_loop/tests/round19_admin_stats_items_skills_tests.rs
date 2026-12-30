@@ -148,7 +148,7 @@ fn create_item_takes_an_enchant() {
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0000..0x4000_0100;
     // Vesper Dual Sword: `enchant_enabled` is set (Java's default is false).
-    gm_cmd(&mut world, "create_item 52 1 5");
+    gm_cmd_confirmed(&mut world, "create_item 52 1 5");
     let inv = world.objects.get_component::<Inventory>(&7901).unwrap();
     let sword = inv
         .items()
@@ -158,7 +158,7 @@ fn create_item_takes_an_enchant() {
     assert_eq!(sword.enchant_level, 5);
 
     drain(&mut gm);
-    gm_cmd(&mut world, "create_item 57 1 3");
+    gm_cmd_confirmed(&mut world, "create_item 57 1 3");
     assert!(
         texts(&drain(&mut gm))
             .contains(&"This item is not enchantable, no enchant applied.".to_string())

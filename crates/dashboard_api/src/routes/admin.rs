@@ -11,9 +11,8 @@
 //!   from banning each other — and, since an admin does not outrank themself,
 //!   it also makes self-ban impossible. Those cases are DB-console territory.
 //!
-//! Every mutation logs who did what to whom, because with shared `accessLevel
-//! = 100` accounts the audit trail in the journal is all the attribution there
-//! is. (There is no audit table: DASHBOARD.md §16.5.)
+//! Every mutation logs who did what to whom. Bans, new GM accounts and password
+//! resets are also records in the GM audit log (DASHBOARD.md §16.5).
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -62,6 +61,21 @@ fn assert_outranks(actor: &Account, target_level: i32) -> ApiResult<()> {
         return Err(ApiError::Forbidden);
     }
     Ok(())
+}
+
+/// The GM audit record of a ban or an unban.
+fn audit_access_level(event: &str, actor: &Account, target: &Account, level: i32) {
+    commons::audit::record(
+        commons::audit::Category::GmAudit,
+        serde_json::json!({
+            "event": event,
+            "source": "dashboard",
+            "admin": actor.subject(),
+            "target": target.login.as_deref().unwrap_or_else(|| target.subject()),
+            "previous_level": target.access_level,
+            "access_level": level,
+        }),
+    );
 }
 
 #[derive(Deserialize)]
@@ -129,15 +143,9 @@ async fn account_detail(
 ) -> ApiResult<Json<AccountDetailResponse>> {
     require_admin(&app, &headers).await?;
 
-    // Through the list query so the detail view carries the same counts and
-    // fields the row it was opened from did — one projection, no drift.
-    let (mut masters, _) =
-        admin::list_masters(&app.db, &email, MasterSort::default(), SortDir::Desc, 1, 0).await?;
-    let master = masters.pop().filter(|m| {
-        // list_masters searches with LIKE; the path names one exact account.
-        m.email.eq_ignore_ascii_case(email.trim())
-    });
-    let master = master.ok_or(ApiError::NotFound)?;
+    let master = admin::master_summary(&app.db, &email)
+        .await?
+        .ok_or(ApiError::NotFound)?;
 
     let game_accounts = admin::game_accounts_for_master(&app.db, &master.email).await?;
     let characters = characters::list_for_master(&app.db, &master.email).await?;
@@ -206,6 +214,7 @@ async fn set_master_access_level(
         level = body.level,
         "admin: set master account access level"
     );
+    audit_access_level("set_master_access_level", &actor, &target, body.level);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -249,9 +258,9 @@ async fn create_game_account(
     let actor = require_admin(&app, &headers).await?;
 
     let login = crate::routes::validate_login(&body.login, &app.config)?;
-    validate_password(&body.password, &app.config)?;
+    let password = validate_password(&body.password, &app.config)?;
 
-    let hash = commons::crypt::hash_password(&body.password);
+    let hash = crate::auth::hash_password(password).await;
     admin::create_gm_game_account(&app.db, &actor, &login, &hash).await?;
     tracing::info!(
         admin = %actor.subject(),
@@ -296,6 +305,7 @@ async fn set_game_account_access_level(
         level = body.level,
         "admin: set game account access level"
     );
+    audit_access_level("set_game_account_access_level", &actor, &target, body.level);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -324,10 +334,10 @@ async fn set_game_account_password(
         .ok_or(ApiError::NotFound)?;
     assert_outranks(&actor, target.access_level)?;
 
-    validate_password(&body.password, &app.config)?;
+    let password = validate_password(&body.password, &app.config)?;
 
     let login = target.login.as_deref().unwrap_or_default();
-    let hash = commons::crypt::hash_password(&body.password);
+    let hash = crate::auth::hash_password(password).await;
     accounts::set_game_account_password(&app.db, login, &hash).await?;
     tracing::info!(
         admin = %actor.subject(),

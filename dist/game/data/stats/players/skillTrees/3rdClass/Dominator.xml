@@ -3,41 +3,29 @@
 	<skillTree type="classSkillTree" classId="115" parentClassId="51">
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="3" getLevel="76" levelUpSp="1500" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="4" getLevel="76" levelUpSp="1500" />
-		<skill skillName="Sigil Mastery" skillId="926" skillLevel="1" getLevel="76" levelUpSp="1500" />
-		<skill skillName="Health" skillId="329" skillLevel="1" getLevel="76" levelUpSp="1500" />
+		<skill skillName="Sigil Mastery" skillId="925" skillLevel="1" getLevel="76" levelUpSp="1500" />
 		<skill skillName="Wisdom" skillId="328" skillLevel="1" getLevel="76" levelUpSp="1500" />
-		<skill skillName="Seal of Disease" skillId="1367" skillLevel="1" getLevel="76" levelUpSp="1500" />
-		
+		<skill skillName="Turn to Stone" skillId="1540" skillLevel="1" getLevel="76" levelUpSp="1500" />
 		<skill skillName="Skill Mastery" skillId="331" skillLevel="1" getLevel="77" levelUpSp="2000" />
-		<skill skillName="Pa'agrio's Eye" skillId="1364" skillLevel="1" getLevel="77" levelUpSp="2000" />
-		<skill skillName="Pa'agrio's Soul" skillId="1365" skillLevel="1" getLevel="77" levelUpSp="2000" />
-		
-		<skill skillName="Divine Lore" skillId="436" skillLevel="1" getLevel="78" levelUpSp="3000" />
-		<skill skillName="Seal of Despair" skillId="1366" skillLevel="1" getLevel="78" levelUpSp="3000" />
-		<skill skillName="Pa'agrio's Emblem" skillId="1415" skillLevel="1" getLevel="78" levelUpSp="3000" />
+		<skill skillName="Earth Vortex" skillId="1779" skillLevel="1" getLevel="77" levelUpSp="2000" />
 		<skill skillName="Arcane Power" skillId="337" skillLevel="1" getLevel="78" levelUpSp="3000" />
-		
-		<skill skillName="Pa'agrio's Fist" skillId="1416" skillLevel="1" getLevel="79" levelUpSp="4000" />
-		<skill skillName="Seal of Blockade" skillId="1462" skillLevel="1" getLevel="79" levelUpSp="4000" />
-		<skill skillName="Victories of Pa'agrio" skillId="1414" skillLevel="1" getLevel="79" levelUpSp="4000" />
-		
-		<skill skillName="Flames of Invincibility" skillId="1427" skillLevel="1" getLevel="80" levelUpSp="5000" />
-		
+		<skill skillName="Arcane Roar" skillId="433" skillLevel="1" getLevel="78" levelUpSp="3000" />
+		<skill skillName="Arcane Chaos" skillId="1338" skillLevel="1" getLevel="78" levelUpSp="3000" />
+		<skill skillName="Earth Tremor" skillId="1922" skillLevel="1" getLevel="78" levelUpSp="3000" />
+		<skill skillName="Earth Vortex Crusher" skillId="1780" skillLevel="1" getLevel="79" levelUpSp="4000" />
+		<skill skillName="Curse of Soil" skillId="1791" skillLevel="1" getLevel="79" levelUpSp="4000" />
+		<skill skillName="Empowering Echo" skillId="1457" skillLevel="1" getLevel="79" levelUpSp="4000" />
+		<skill skillName="Everest" skillId="1781" skillLevel="1" getLevel="80" levelUpSp="5000" />
 		<skill skillName="Magician's Will" skillId="945" skillLevel="1" getLevel="81" levelUpSp="5500" />
-		<skill skillName="Pa'agrio's Fist" skillId="1416" skillLevel="2" getLevel="81" levelUpSp="5500" />
-		<skill skillName="Turn to Stone" skillId="1540" skillLevel="1" getLevel="81" levelUpSp="5500" />
-		<skill skillName="Seal of Blockade" skillId="1462" skillLevel="2" getLevel="81" levelUpSp="5500" />
-		<skill skillName="Seal of Limit" skillId="1509" skillLevel="1" getLevel="81" levelUpSp="5500" />
-		<skill skillName="Enlightenment" skillId="1533" skillLevel="1" getLevel="81" levelUpSp="5500" />
-		
+		<skill skillName="Aura Blast" skillId="1554" skillLevel="1" getLevel="81" levelUpSp="5500" />
+		<skill skillName="Mountain Fall" skillId="1782" skillLevel="1" getLevel="81" levelUpSp="5500" />
+		<skill skillName="Enlightenment" skillId="1532" skillLevel="1" getLevel="81" levelUpSp="5500" />
 		<skill skillName="Protection of Alignment" skillId="757" skillLevel="1" getLevel="82" levelUpSp="6500" />
 		<skill skillName="Protection of Rune" skillId="755" skillLevel="1" getLevel="82" levelUpSp="6500" />
 		<skill skillName="Protection of Elemental" skillId="756" skillLevel="1" getLevel="82" levelUpSp="6500" />
-		
-		<skill skillName="Onslaught of Pa'agrio" skillId="949" skillLevel="1" getLevel="83" levelUpSp="8000" />
-		<skill skillName="Pa'agrio's Fist" skillId="1416" skillLevel="3" getLevel="83" levelUpSp="8000" />
-		<skill skillName="Seal of Blockade" skillId="1462" skillLevel="3" getLevel="83" levelUpSp="8000" />
-		<skill skillName="Seal of Limit" skillId="1509" skillLevel="2" getLevel="83" levelUpSp="8000" />
-		<skill skillName="Chain Heal" skillId="1553" skillLevel="1" getLevel="83" levelUpSp="8000" />
+		<skill skillName="Aura Cannon" skillId="1555" skillLevel="1" getLevel="82" levelUpSp="6500" />
+		<skill skillName="Arcane Shield" skillId="1556" skillLevel="1" getLevel="83" levelUpSp="8000" />
+		<skill skillName="Earth Armor" skillId="1783" skillLevel="1" getLevel="83" levelUpSp="8000" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="83" levelUpSp="8000" />
 	</skillTree>
 </list>

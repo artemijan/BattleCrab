@@ -379,9 +379,7 @@ fn character_select_refuses_a_banned_character() {
         punishment_models::PunishmentType::Ban,
     );
 
-    let mut w = PacketWriter::new();
-    w.write_i32(0); // slot
-    handle_character_select(&mut world, 1, &w.into_bytes());
+    select_unchanged(&mut world, 1, 0);
 
     // `ServerClose` before the close, and no CharSelected.
     assert_eq!(

@@ -236,6 +236,9 @@ const OPERATE_TYPES: &[(&str, usize)] = &[];
 /// ids, 12243 referenced, and no unhandled name in any category. The notes
 /// above are the Interlude history.
 ///
+/// 1860 and 12214 since the solo-class rework: the Overlord line's chants, seals
+/// and drums went and the Earth mage's skills came.
+///
 /// **The gate.** Every entry above is a skill that loads and then behaves
 /// wrongly — an effect that does nothing, or a condition Java would have
 /// refused the cast on. Landing a slice makes this fail; strike the ported
@@ -255,12 +258,12 @@ fn datapack_skill_coverage_census() {
     // so a change here explains changes everywhere else.
     assert_eq!(
         learn.len(),
-        1889,
+        1860,
         "learnable skill ids in data/stats/players/skillTrees/** — the ranking denominator"
     );
     assert_eq!(
         reach.len(),
-        12243,
+        12214,
         "skill ids the datapack references at all (learnable + npc + item + pet)"
     );
 

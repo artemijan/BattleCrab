@@ -82,6 +82,13 @@ pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &
         return;
     }
     s.send(server_packets::char_delete_success());
+    // A select of this character still waiting for its row, read before the
+    // deletion below, must not bring it into the world.
+    if let Some(ClientSession::InLobby(s)) = world.clients.get_mut(&client_id)
+        && s.state.pending_select.is_some_and(|p| p.char_id == char_id)
+    {
+        s.state.pending_select = None;
+    }
     // `LOGGER_ACCOUNTING.info("Delete, " + objectId + ", " + this)`.
     crate::game_loop::net::record_accounting(world, client_id, "char_delete", Some(&char_name));
     crate::game_loop::mail::on_character_deleted(world, &char_name);

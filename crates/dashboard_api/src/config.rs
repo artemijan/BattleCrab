@@ -83,13 +83,29 @@ const DEFAULT_SMTP_FROM: &str = "BattleCrab <no-reply@battlecrab.com>";
 
 /// Cloudflare Turnstile secret key. Environment-only for the same reason as
 /// `SESSION_SECRET_ENV`: `Dashboard.ini` is committed, and a secret placed in
-/// it is one `git add` away from living in history forever. Unset means the
-/// captcha is disabled (`turnstile::TurnstileVerifier` passes everything and
-/// `main` warns at boot).
+/// it is one `git add` away from living in history forever. Without it the
+/// captcha is disabled (`turnstile::TurnstileVerifier` passes everything); see
+/// [`OFF`].
 ///
 /// The matching *site* key is public and lives in the SPA build
 /// (`TURNSTILE_SITE_KEY` → `web/dashboard/build.ts`); the server never needs it.
 pub const TURNSTILE_SECRET_ENV: &str = "DASHBOARD_TURNSTILE_SECRET";
+
+/// The value of `DASHBOARD_TURNSTILE_SECRET` or `DASHBOARD_SMTP_HOST` that runs
+/// a release build without the captcha or without email. A variable that is
+/// only missing stops it (`state::App::check_services`): a lost secret would
+/// otherwise open registration to bots and write reset links to the log.
+pub const OFF: &str = "off";
+
+/// Reads a variable that may say [`OFF`]: its value, and whether it did.
+fn value_or_off(raw: &str) -> (String, bool) {
+    let raw = raw.trim();
+    if raw.eq_ignore_ascii_case(OFF) {
+        (String::new(), true)
+    } else {
+        (raw.to_string(), false)
+    }
+}
 
 /// Environment variable holding the webhook alerts go to (`alerts`): Discord,
 /// Slack or Telegram. Environment-only, because whoever has the address can
@@ -190,8 +206,8 @@ pub struct DashboardConfig {
     pub max_game_accounts: usize,
 
     /// Login attempts per account/IP before the limiter starts rejecting.
-    /// Load-bearing: the password hash is unsalted SHA-1 (see DASHBOARD.md
-    /// §5.2), so throttling is the primary defence against online guessing.
+    /// Load-bearing: throttling is the primary defence against online guessing
+    /// (DASHBOARD.md §5.2).
     pub login_rate_limit: u32,
     pub login_rate_window_secs: u64,
 
@@ -207,6 +223,8 @@ pub struct DashboardConfig {
     /// SES SMTP endpoint, e.g. `email-smtp.eu-west-1.amazonaws.com`. Empty
     /// disables email entirely (links are logged instead — see `mail`).
     pub smtp_host: String,
+    /// `DASHBOARD_SMTP_HOST` is [`OFF`].
+    pub email_off: bool,
     /// 587/25/2587 use STARTTLS; 465/2465 are TLS from the first byte. `mail`
     /// picks the right mode from this number.
     pub smtp_port: u16,
@@ -221,6 +239,8 @@ pub struct DashboardConfig {
     /// From `DASHBOARD_TURNSTILE_SECRET` — never the config file. Empty
     /// disables the captcha entirely (see `turnstile`).
     pub turnstile_secret: String,
+    /// `DASHBOARD_TURNSTILE_SECRET` is [`OFF`].
+    pub captcha_off: bool,
 
     /// From `DASHBOARD_ALERT_WEBHOOK` — never the config file. Empty means no
     /// alerts (see `alerts`).
@@ -268,6 +288,11 @@ impl DashboardConfig {
                 TURNSTILE_SECRET_ENV,
             );
         }
+
+        let (smtp_host, email_off) =
+            value_or_off(&std::env::var(SMTP_HOST_ENV).unwrap_or_default());
+        let (turnstile_secret, captcha_off) =
+            value_or_off(&std::env::var(TURNSTILE_SECRET_ENV).unwrap_or_default());
 
         Self {
             bind_address: p.get_string("BindAddress", "0.0.0.0"),
@@ -336,7 +361,8 @@ impl DashboardConfig {
             admin_access_level: p.get_int("AdminAccessLevel", 100).max(1),
 
             // SMTP is environment-only, all of it — see SMTP_HOST_ENV.
-            smtp_host: std::env::var(SMTP_HOST_ENV).unwrap_or_default(),
+            smtp_host,
+            email_off,
             // A malformed port is not silently coerced to the default: that
             // would turn a typo into a connection failure against the wrong
             // port, diagnosed nowhere.
@@ -355,9 +381,23 @@ impl DashboardConfig {
             smtp_password: std::env::var(SMTP_PASSWORD_ENV).unwrap_or_default(),
 
             // Environment-only, like the session secret. Empty = disabled.
-            turnstile_secret: std::env::var(TURNSTILE_SECRET_ENV).unwrap_or_default(),
+            turnstile_secret,
+            captcha_off,
             alert_webhook: std::env::var(ALERT_WEBHOOK_ENV).unwrap_or_default(),
         }
+    }
+
+    /// The variables without which no email can be sent, of those that are empty.
+    pub fn missing_smtp_vars(&self) -> Vec<&'static str> {
+        [
+            (SMTP_HOST_ENV, &self.smtp_host),
+            (SMTP_USERNAME_ENV, &self.smtp_username),
+            (SMTP_PASSWORD_ENV, &self.smtp_password),
+        ]
+        .into_iter()
+        .filter(|(_, value)| value.trim().is_empty())
+        .map(|(name, _)| name)
+        .collect()
     }
 }
 
@@ -458,6 +498,13 @@ mod secret_tests {
                  environment-only; see ${TURNSTILE_SECRET_ENV}",
             );
         }
+    }
+
+    #[test]
+    fn only_the_word_off_is_off() {
+        assert_eq!(value_or_off(" Off "), (String::new(), true));
+        assert_eq!(value_or_off(""), (String::new(), false));
+        assert_eq!(value_or_off("0x4AAA"), ("0x4AAA".to_string(), false));
     }
 
     #[test]

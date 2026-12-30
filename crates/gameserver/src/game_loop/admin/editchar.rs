@@ -304,10 +304,10 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
         ("mpregen", format!("{mp_regen:?}")),
         ("cpregen", format!("{cp_regen:?}")),
         ("access", access),
-        ("account", p.account.clone()),
+        ("account", helpers::html_text(&p.account)),
         ("ip", ip),
         ("protocol", protocol),
-        ("hwid", hwid),
+        ("hwid", helpers::html_text(&hwid)),
         ("ai", player_intention_name(world, target).into()),
         (
             "autoplay",

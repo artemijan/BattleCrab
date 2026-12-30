@@ -209,3 +209,59 @@ fn petitioner_can_cancel_a_pending_petition() {
     petition::on_request_petition_cancel(&mut world, 1);
     assert_eq!(world.petitions.pending_count(), 0, "cancelled");
 }
+
+/// The page a GM reads petition `content` on, and whether the client would be
+/// allowed to send `bypass` back from it.
+fn viewed_petition(content: &str, bypass: &str) -> (String, bool) {
+    let (mut world, _tx, _rx, _link) = admin_world();
+    world.data.root = data::DIST_GAME.to_string();
+    let _p = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut gm_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    make_gm(&mut world, 3002);
+    petition::on_request_petition(&mut world, 1, &petition_body(content, 3));
+    let id = *world.petitions.pending.keys().next().expect("submitted");
+    drain(&mut gm_rx);
+
+    petition::view_petition(&world, 3002, id);
+    let html = drain(&mut gm_rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("the petition page");
+    let offered = world
+        .clients
+        .get(&2)
+        .and_then(|cs| cs.html_actions())
+        .expect("an in-game client")
+        .borrow_mut()
+        .validate(bypass)
+        >= 0;
+    (html, offered)
+}
+
+/// A button written into a petition stays text: it is no tag on the page, and
+/// the GM's client may not send its command.
+#[test]
+fn a_button_in_a_petition_is_text() {
+    const COMMAND: &str = "admin_changelvl P3001 100";
+    let button = format!(r#"<button value="Accept" action="bypass {COMMAND}">"#);
+    let (html, offered) = viewed_petition(&button, COMMAND);
+    assert!(!offered, "the command is not one the page offers");
+    assert!(!html.contains(&button), "no tag: {html}");
+    assert!(html.contains(&format!(
+        "&lt;button value=&quot;Accept&quot; action=&quot;bypass {COMMAND}&quot;&gt;"
+    )));
+
+    // An edit-box variable would allow every command that starts like this.
+    let (_, offered) = viewed_petition(r#"<a action="bypass admin_$x">hi</a>"#, "admin_shutdown 1");
+    assert!(!offered);
+}
+
+/// Ordinary text is untouched, and neither a page token nor one of the
+/// client's own lookups in it is filled in.
+#[test]
+fn petition_text_reads_as_typed() {
+    let (html, _) = viewed_petition("I'm stuck, 100% sure. Cost: $5", "");
+    assert!(html.contains("I'm stuck, 100% sure. Cost: $5"));
+    let (html, _) = viewed_petition("%petitioner% %text% &#57; &$1;", "");
+    assert!(html.contains("%petitioner% %text% &amp;#57; &amp;$1;"));
+}

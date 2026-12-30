@@ -97,7 +97,7 @@
 		</skill>
 		<skill skillName="Earth Stance" skillId="11010" skillLevel="1" getLevel="85" levelUpSp="10000" />
 		<skill skillName="Dark Stance" skillId="19313" skillLevel="1" getLevel="85" levelUpSp="10000" />
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="1" getLevel="85" levelUpSp="10000">
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="1" getLevel="85" levelUpSp="10000">
 			<removeSkill id="506" /> <!-- Checkmate -->
 			<removeSkill id="1159" /> <!-- Curse Death Link -->
 			<removeSkill id="1439" /> <!-- Curse of Divinity -->
@@ -226,7 +226,7 @@
 		<skill skillName="Elemental Crash" skillId="11017" skillLevel="2" getLevel="86" levelUpSp="50000" />
 		<skill skillName="Elemental Spike" skillId="11011" skillLevel="2" getLevel="86" levelUpSp="50000" />
 		
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="2" getLevel="87" levelUpSp="60000" />
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="2" getLevel="87" levelUpSp="60000" />
 		<skill skillName="Mass Ruin" skillId="11048" skillLevel="2" getLevel="87" levelUpSp="60000" />
 		<skill skillName="Mass Death Fear" skillId="11056" skillLevel="2" getLevel="87" levelUpSp="60000" />
 		<skill skillName="Air Rider" skillId="11062" skillLevel="1" getLevel="87" levelUpSp="60000" />
@@ -241,7 +241,7 @@
 		<skill skillName="Elemental Spike" skillId="11011" skillLevel="3" getLevel="88" levelUpSp="80000" />
 		
 		<skill skillName="Hell Binding" skillId="11050" skillLevel="2" getLevel="89" levelUpSp="100000" />
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="3" getLevel="89" levelUpSp="100000" />
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="3" getLevel="89" levelUpSp="100000" />
 		<skill skillName="Ruin" skillId="11047" skillLevel="3" getLevel="89" levelUpSp="100000" />
 		<skill skillName="Mass Hell Binding" skillId="11052" skillLevel="1" getLevel="89" levelUpSp="100000">
 			<removeSkill id="1298" /> <!-- Mass Slow -->
@@ -273,7 +273,7 @@
 		<skill skillName="Elemental Spike" skillId="11011" skillLevel="4" getLevel="90" levelUpSp="370000" />
 		
 		<skill skillName="Death Breath" skillId="11029" skillLevel="3" getLevel="91" levelUpSp="400000" />
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="4" getLevel="91" levelUpSp="400000" />
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="4" getLevel="91" levelUpSp="400000" />
 		<skill skillName="Mass Death Fear" skillId="11056" skillLevel="4" getLevel="91" levelUpSp="400000" />
 		<skill skillName="Air Rider" skillId="11062" skillLevel="2" getLevel="91" levelUpSp="400000" />
 		<skill skillName="Elemental Final Storm" skillId="11040" skillLevel="4" getLevel="91" levelUpSp="400000" />
@@ -289,7 +289,7 @@
 		<skill skillName="Elemental Spike" skillId="11011" skillLevel="5" getLevel="92" levelUpSp="420000" />
 		
 		<skill skillName="Hell Binding" skillId="11050" skillLevel="3" getLevel="93" levelUpSp="440000" />
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="5" getLevel="93" levelUpSp="440000" />
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="5" getLevel="93" levelUpSp="440000" />
 		<skill skillName="Mass Ruin" skillId="11048" skillLevel="4" getLevel="93" levelUpSp="440000" />
 		<skill skillName="Mass Death Fear" skillId="11056" skillLevel="5" getLevel="93" levelUpSp="440000" />
 		<skill skillName="Magical Charge" skillId="11094" skillLevel="4" getLevel="93" levelUpSp="440000" />
@@ -316,7 +316,7 @@
 		<skill skillName="Superior MP Boost" skillId="11185" skillLevel="3" getLevel="95" levelUpSp="1000000" />
 		<skill skillName="Elemental Burst" skillId="11121" skillLevel="3" getLevel="95" levelUpSp="1000000" />
 		<skill skillName="Burst Casting" skillId="11068" skillLevel="3" getLevel="95" levelUpSp="1000000" />
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="6" getLevel="95" levelUpSp="1000000" />
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="6" getLevel="95" levelUpSp="1000000" />
 		<skill skillName="Ruin" skillId="11047" skillLevel="5" getLevel="95" levelUpSp="1000000" />
 		<skill skillName="Death Lord" skillId="11030" skillLevel="3" getLevel="95" levelUpSp="1000000" />
 		<skill skillName="Mass Hell Binding" skillId="11052" skillLevel="3" getLevel="95" levelUpSp="1000000" />
@@ -345,7 +345,7 @@
 		
 		<skill skillName="Hell Binding" skillId="11050" skillLevel="4" getLevel="97" levelUpSp="4980000" />
 		<skill skillName="Death Breath" skillId="11029" skillLevel="5" getLevel="97" levelUpSp="4980000" />
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="7" getLevel="97" levelUpSp="4980000" />
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="7" getLevel="97" levelUpSp="4980000" />
 		<skill skillName="Elemental Final Storm" skillId="11040" skillLevel="7" getLevel="97" levelUpSp="4980000" />
 		<skill skillName="Crystal Form" skillId="11093" skillLevel="1" getLevel="97" levelUpSp="4980000">
 			<removeSkill id="837" /> <!-- Painkiller -->
@@ -371,7 +371,7 @@
 		<skill skillName="Superior MP Boost" skillId="11185" skillLevel="4" getLevel="99" levelUpSp="5000000" />
 		<skill skillName="Elemental Burst" skillId="11121" skillLevel="4" getLevel="99" levelUpSp="5000000" />
 		<skill skillName="Burst Casting" skillId="11068" skillLevel="4" getLevel="99" levelUpSp="5000000" />
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="8" getLevel="99" levelUpSp="5000000" />
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="8" getLevel="99" levelUpSp="5000000" />
 		<skill skillName="Death Lord" skillId="11030" skillLevel="4" getLevel="99" levelUpSp="5000000" />
 		<skill skillName="Mass Ruin" skillId="11048" skillLevel="6" getLevel="99" levelUpSp="5000000" />
 		<skill skillName="Mass Death Fear" skillId="11056" skillLevel="8" getLevel="99" levelUpSp="5000000" />
@@ -406,7 +406,7 @@
 		<skill skillName="Hell Binding" skillId="11050" skillLevel="5" getLevel="101" levelUpSp="211440000" />
 		<skill skillName="Elemental Burst" skillId="11121" skillLevel="5" getLevel="101" levelUpSp="211440000" />
 		<skill skillName="Ultimate Body To Mind" skillId="11064" skillLevel="9" getLevel="101" levelUpSp="211440000" />
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="9" getLevel="101" levelUpSp="211440000" />
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="9" getLevel="101" levelUpSp="211440000" />
 		<skill skillName="Ruin" skillId="11047" skillLevel="7" getLevel="101" levelUpSp="211440000" />
 		<skill skillName="Mass Hell Binding" skillId="11052" skillLevel="5" getLevel="101" levelUpSp="211440000" />
 		<skill skillName="Mass Ruin" skillId="11048" skillLevel="7" getLevel="101" levelUpSp="211440000" />
@@ -440,7 +440,7 @@
 		<skill skillName="Hell Binding" skillId="11050" skillLevel="6" getLevel="103" levelUpSp="608946501" />
 		<skill skillName="Elemental Burst" skillId="11121" skillLevel="6" getLevel="103" levelUpSp="608946501" />
 		<skill skillName="Ultimate Body To Mind" skillId="11064" skillLevel="10" getLevel="103" levelUpSp="608946501" />
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="10" getLevel="103" levelUpSp="608946501" />
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="10" getLevel="103" levelUpSp="608946501" />
 		<skill skillName="Ruin" skillId="11047" skillLevel="8" getLevel="103" levelUpSp="608946501" />
 		<skill skillName="Mass Hell Binding" skillId="11052" skillLevel="6" getLevel="103" levelUpSp="608946501" />
 		<skill skillName="Mass Ruin" skillId="11048" skillLevel="8" getLevel="103" levelUpSp="608946501" />
@@ -470,7 +470,7 @@
 		<skill skillName="Hell Binding" skillId="11050" skillLevel="7" getLevel="105" levelUpSp="1753765925" />
 		<skill skillName="Elemental Burst" skillId="11121" skillLevel="7" getLevel="105" levelUpSp="1753765925" />
 		<skill skillName="Ultimate Body To Mind" skillId="11064" skillLevel="11" getLevel="105" levelUpSp="1753765925" />
-		<skill skillName="Bedrock Destruction" skillId="11027" skillLevel="11" getLevel="105" levelUpSp="1753765925" />
+		<skill skillName="Abyssal Destruction" skillId="1787" skillLevel="11" getLevel="105" levelUpSp="1753765925" />
 		<skill skillName="Ruin" skillId="11047" skillLevel="9" getLevel="105" levelUpSp="1753765925" />
 		<skill skillName="Mass Hell Binding" skillId="11052" skillLevel="7" getLevel="105" levelUpSp="1753765925" />
 		<skill skillName="Mass Ruin" skillId="11048" skillLevel="9" getLevel="105" levelUpSp="1753765925" />

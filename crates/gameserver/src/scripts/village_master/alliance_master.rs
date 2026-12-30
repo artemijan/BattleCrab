@@ -28,6 +28,9 @@ use crate::scripts::VILLAGE_MASTERS as NPCS;
 
 const MENU: &str = "9001-01.htm";
 const NEED_CLAN: &str = "9001-04.htm";
+/// The pages the menu's buttons open. Java answers with whatever it is asked
+/// for.
+const PAGES: [&str; 3] = [MENU, "9001-02.htm", "9001-03.htm"];
 
 pub struct AllianceMaster;
 
@@ -62,6 +65,6 @@ impl QuestScript for AllianceMaster {
         if event != MENU && !ctx.has_clan() {
             return Some(NEED_CLAN.to_string());
         }
-        Some(event.to_string())
+        PAGES.contains(&event).then(|| event.to_string())
     }
 }

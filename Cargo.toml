@@ -53,6 +53,10 @@ base64 = "0.23.1"
 # Held at 0.8: `rsa` 0.9 hands back 0.8 `BigUint`s (`key.n()`, `key.d()`) that
 # the crypt code stores as-is, so a newer one here is a different type.
 num-bigint-dig = { version = "0.8.6", features = ["rand"] }
+# `rsa` only generates the login protocol's key pairs. Its own decryption and
+# signing are never called: the L2 client sends unpadded blocks, which
+# `commons::crypt` decrypts itself. 0.10 has other number types (`crypto-bigint`)
+# and refuses keys under 1024 bits; the game server link uses 512.
 rsa = "0.9"
 rand = "0.10.3"
 # Java `Say2.checkText` applies each `chatfilter.txt` line as a case-insensitive

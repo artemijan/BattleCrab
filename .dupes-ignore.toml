@@ -19,6 +19,10 @@ fingerprint = "08fca8786246d594"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
+fingerprint = "0b9191ccaad7350b"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
 fingerprint = "15f4a54fa066bb5e"
 reason = "two unrelated listeners; only the accept skeleton matches"
 
@@ -29,6 +33,10 @@ reason = "loaders: one per config or data file; each reads its own file into its
 [[ignore]]
 fingerprint = "2cd36cf2313687ac"
 reason = "loaders: one per config or data file; each reads its own file into its own type"
+
+[[ignore]]
+fingerprint = "35b6834abd3101cb"
+reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "6c51b62961b8c852"
@@ -57,10 +65,6 @@ reason = "different html folders"
 [[ignore]]
 fingerprint = "d97a150e81fb09ab"
 reason = "one router per route module"
-
-[[ignore]]
-fingerprint = "487590f82ad88860"
-reason = "same shape over different components, fields or constants"
 
 [[ignore]]
 fingerprint = "dd0389cbe815153d"
@@ -631,14 +635,6 @@ fingerprint = "7614e0745097bb92"
 reason = "scripts: helpers of the same shape over each script's own ids, zones, pages or state"
 
 [[ignore]]
-fingerprint = "76243acfe19ad5df"
-reason = "server packets: the same field layout; each has its own opcode and fields"
-
-[[ignore]]
-fingerprint = "78151a2faa225fc9"
-reason = "enum tables: each maps its own enum to its own names or ids"
-
-[[ignore]]
 fingerprint = "7875bbcf8dddbdc0"
 reason = "same shape over different components, fields or constants"
 
@@ -839,10 +835,6 @@ fingerprint = "cb0c0bd4a9cfee55"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
-fingerprint = "cbb73d4fdc8543a3"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
 fingerprint = "cd1a08da59cf30e8"
 reason = "same shape over different components, fields or constants"
 
@@ -853,10 +845,6 @@ reason = "closures of the same shape over different components, fields or values
 [[ignore]]
 fingerprint = "d0436f072927ad30"
 reason = "quest engine: one QuestCtx wrapper or event dispatcher per call; each forwards to its own target"
-
-[[ignore]]
-fingerprint = "d304a9546602fa88"
-reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "d45e7c06c3694b41"
@@ -1527,14 +1515,6 @@ fingerprint = "0f626a7e9aaaf892"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
 [[ignore]]
-fingerprint = "dedad5dd60c6f7b2"
-reason = "server packets: the same field layout; each has its own opcode and fields"
-
-[[ignore]]
-fingerprint = "2329ce3c6d9070f4"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
 fingerprint = "80f1d932e62238cb"
 reason = "quest scripts: the same hook shape; each quest has its own NPCs, items, steps and pages"
 
@@ -1585,10 +1565,6 @@ reason = "quest scripts: the same hook shape; each quest has its own NPCs, items
 [[ignore]]
 fingerprint = "7e1dcc1f1e1a81a2"
 reason = "server packets: the same field layout; each has its own opcode and fields"
-
-[[ignore]]
-fingerprint = "480d5cf6d5563d8e"
-reason = "enum tables: each maps its own enum to its own names or ids"
 
 [[ignore]]
 fingerprint = "635e463c3a70d70c"
@@ -1752,10 +1728,6 @@ reason = "quest scripts: the same hook shape; each quest has its own NPCs, items
 
 [[ignore]]
 fingerprint = "df3c04c0161a7384"
-reason = "same shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "972e47d8aca9b495"
 reason = "same shape over different components, fields or constants"
 
 [[ignore]]
@@ -1945,10 +1917,6 @@ reason = "closures of the same shape over different components, fields or values
 [[ignore]]
 fingerprint = "9de9ead28a7f229e"
 reason = "same shape over different components, fields or constants"
-
-[[ignore]]
-fingerprint = "ca9091abe37735f7"
-reason = "database: one statement per table or column set; same shape, different SQL and binds"
 
 [[ignore]]
 fingerprint = "c1ba06ff8b13d5d7"
@@ -2229,10 +2197,6 @@ reason = "stop-on-damage and stop-on-action, each reading its own skill tag"
 [[ignore]]
 fingerprint = "0081004eec24f99d"
 reason = "the HP and MP effect gates: Java's isHpBlocked and isMpBlocked legs"
-
-[[ignore]]
-fingerprint = "47a1f8d16512987f"
-reason = "per-pool setters in two different effects (ticks vs trigger restore)"
 
 [[ignore]]
 fingerprint = "a7cbd7c4cd507ddc"
@@ -2637,3 +2601,31 @@ reason = "server packets: the same field layout; each has its own opcode and fie
 [[ignore]]
 fingerprint = "06093c1143134a4b"
 reason = "server packets: the same field layout; each has its own opcode and fields"
+
+[[ignore]]
+fingerprint = "7ca8f5443910d375"
+reason = "enum tables: each maps its own enum to its own names or ids"
+
+[[ignore]]
+fingerprint = "56aa87bb4a9ca83c"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "2d90ed3cd2a3cd34"
+reason = "enum tables: each maps its own enum to its own names or ids"
+
+[[ignore]]
+fingerprint = "9680d14189dbe124"
+reason = "enum tables: each maps its own enum to its own names or ids"
+
+[[ignore]]
+fingerprint = "03bb3b12b53ed4f3"
+reason = "same shape over different components, fields or constants"
+
+[[ignore]]
+fingerprint = "63173aa17ce5d320"
+reason = "audit records of two programs, each with its own fields"
+
+[[ignore]]
+fingerprint = "dfce5a5e5726bb03"
+reason = "same shape over different components, fields or constants"

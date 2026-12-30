@@ -78,7 +78,7 @@ log/
     enchant.ndjson
     olympiad.ndjson
     gmaudit.ndjson
-    audit.ndjson                (illegal actions — no call site yet)
+    audit.ndjson                (illegal actions)
 ```
 
 Rotation dates the real filenames, so **tail the symlink, not a dated name** —
@@ -119,12 +119,15 @@ panics, and anything written before the subscriber exists:
 journalctl -u l2-gameserver -f
 ```
 
+The services' user owns the log folders there. The user who deploys can read
+them, through the group.
+
 ## What each service has
 
 | | diagnostics | panic hook | audit records | metrics | spans |
 |---|---|---|---|---|---|
 | game server | ✓ | ✓ | 6 categories | ✓ | ✓ per packet |
-| login server | ✓ | ✓ | accounting (every auth attempt) | ✓ | — |
+| login server | ✓ | ✓ | accounting (every auth attempt) + gmaudit (bans) | ✓ | — |
 | dashboard API | ✓ | ✓ | accounting + gmaudit (account lifecycle) | — | — |
 | migration | plain `fmt()` | — | — | — | — |
 
@@ -207,6 +210,16 @@ The same reasoning applies to any future line whose trigger is remote: ask who
 chooses the severity and who chooses the rate. If the answer to either is "the
 client", it belongs in `probes`.
 
+**A logged line break never starts a line.** The rules above are for the call
+sites; this one is not. Every layer writes through `OneLine` in
+`commons::logging`, which escapes what is left of control characters, Unicode
+line separators and text-direction marks in the finished line: `\n` and
+`\u{85}` in plain text, `\u0085` in JSON, where a parser reads the same text
+back. The console keeps the colours the formatter adds, not those in a logged
+value. The audit sink does the same for its records. So a call site needs no
+guard against forged lines, only against length and rate. The price: a message
+with a line break of our own shows it as `\n` too.
+
 ## Correlation spans
 
 Packet handling runs inside a `packet` span carrying `client_id`, `oid` and
@@ -237,8 +250,9 @@ shipper compatibility.
 
 ### `config/General.ini` — which categories record
 
-Ported from the Java server, same key names and same `False` defaults. These are
-operator decisions about disk and retention, not features:
+Ported from the Java server, with the same key names. `False` as there, except
+`GMAudit`, which ships `True`. These are operator decisions about disk and
+retention, not features:
 
 | Key | Effect |
 |---|---|
@@ -283,8 +297,34 @@ switch for them either.
 | `item` | gains (`add`, `transfer`, `enchant_fail`, `pet_death`) and losses (`consume`), signed counts |
 | `enchant` | `kind: "item"` (`LogItemEnchants`) and `kind: "skill"` (`LogSkillEnchants`), one record per attempt |
 | `olympiad` | each match's verdict; at the period's end one `noble` record per ranked noble and one `hero` record per crown |
-| `gmaudit` | every admin command; a GM's own item gains and losses (Java's `ItemManager`); automatic IP bans |
+| `gmaudit` | every admin command that ran; a GM's own item gains and losses (Java's `ItemManager`); every ban, below |
 | `audit` | illegal-action punishments (`moderation::punishment`) |
+
+**An admin command** is recorded as typed, with the GM's name, id, account and
+access level, and the target's name and id. No command takes a password. One
+that ever does must not be recorded whole.
+
+**Bans** are recorded whether `GMAudit` is on or not, placed or lifted, by a GM
+or by the server itself. Java records only the GM ones, and only with `GMAudit`
+on. Each has `event`, `source` (which server or the dashboard) and, except for
+the game server's own `ip_ban`, who did it in `by`:
+
+| `event` | Written by | Fields |
+|---|---|---|
+| `punishment_add`, `punishment_remove`, `punishment_expire` | game server, `moderation::punishment` | `punishment` (BAN, CHAT_BAN, PARTY_BAN, JAIL), `affect` (ACCOUNT, CHARACTER, IP, HWID), `target`, `target_oid`, `expires_at`, `reason` |
+| `access_level` | game server (`//login_ban`, `//login_unban`, `//changelvl`, an illegal action's `KICKBAN`); login server, when a game server asks | `affect`, `target`, `level`: negative is banned |
+| `account_temp_ban` | login server, for a game server | `target`, `ip`, `expires_at` |
+| `ip_ban` | login server (wrong passwords, temp bans); game server (no login in time) | `ip`, `expires_at`, `reason` |
+
+`expires_at` is epoch milliseconds, `null` for a permanent ban. An account ban
+from the game leaves a record on both servers: the game server's says which GM,
+the login server's says that it arrived. A timed IP ban ends without a record.
+
+```bash
+# every ban and unban
+jq -r 'select(.event) | "\(.ts) \(.event) \(.target // .ip) \(.by) \(.reason // "")"' \
+  dist/game/log/audit/gmaudit.ndjson dist/login/log/audit/gmaudit.ndjson
+```
 
 The dashboard also reads two `characters` columns the game server keeps:
 `online` (1 from character select, 2 for an offline shop, 0 on leaving and at

@@ -99,6 +99,9 @@ pub struct SkillBuffRow {
     /// Seconds of buff time left (`remaining_time` column, Java
     /// `BuffInfo.getTime()`).
     pub remaining_time_secs: i32,
+    /// Seconds a cancel still keeps the buff off (`suppressed_time` column,
+    /// not Java's); 0 for a buff that works. Frozen offline like the other.
+    pub suppressed_secs: i32,
 }
 
 /// One `olympiad_nobles_eom` row — the end-of-cycle snapshot the Grand Olympiad

@@ -84,7 +84,12 @@ fn an_access_level_without_transactions_cannot_drop() {
 fn a_pending_trade_blocks_the_drop() {
     let (mut world, mut rx, adena) = world();
     let _q = ingame_player(&mut world, 2, Q, 1010, 1000, -3000);
-    crate::game_loop::character::requests::on_transaction_request(&mut world, Q, P);
+    crate::game_loop::character::requests::on_transaction_request(
+        &mut world,
+        Q,
+        P,
+        model::components::social::TransactionKind::Trade,
+    );
     on_packet(&mut world, 1, drop_packet(adena, 10));
     assert!(has_sm(
         &drain(&mut rx),

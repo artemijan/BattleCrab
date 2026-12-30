@@ -755,8 +755,13 @@ pub fn quest_list(
 /// `BuffInfo` list) — display id/level/sub-level, `AbnormalType` client id,
 /// remaining seconds. `now_tick` is `world.tick` (10 ticks/s) so the
 /// remaining time can be derived from each buff's `expires_at_tick`.
+///
+/// Not Java's: while a cancel keeps some of the buffs `suppressed`, they
+/// follow as a second list of the same shape, whose time is the seconds until
+/// the buff works again. A client that does not know it stops reading before.
 pub fn abnormal_status_update(
     buffs: &data::model::components::skills::Buffs,
+    suppressed: &[data::model::components::skills::SuppressedBuff],
     now_tick: u64,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
@@ -777,6 +782,17 @@ pub fn abnormal_status_update(
         // `skill.getSubLevel()`, and `isAura() || isToggle() ? -1 : getTime()`
         // (a toggle already reads -1: it lands permanent).
         write_spelled_buff(&mut w, buff, now_tick, buff.sub_level, buff.aura);
+    }
+    let held = suppressed.iter().filter(|s| s.buff.on_buff_bar());
+    if held.clone().next().is_some() {
+        w.write_i16(held.clone().count() as i16);
+        for s in held {
+            w.write_i32(s.buff.skill_id);
+            w.write_i16(s.buff.skill_level as i16);
+            w.write_i16(s.buff.sub_level as i16);
+            w.write_i32(s.buff.abnormal_type_client_id);
+            write_optional_int(&mut w, s.secs_left(now_tick));
+        }
     }
     w.into_bytes()
 }

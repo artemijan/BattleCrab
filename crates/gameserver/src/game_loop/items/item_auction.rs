@@ -6,15 +6,17 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::time::MILLIS_PER_MINUTE;
 use data::item_data::ADENA_ID;
-use tracing::info;
+use tracing::{error, info};
 
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client as send_sm};
 use crate::game_loop::npc;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
 use data::model::components::commerce::ItemAuctionPolledAt;
+use data::model::inventory::Inventory;
 use data::model::item_auction::{AuctionState, ExtendState, ItemAuction};
 use db::DbCommand;
 use network::server_packets::{self as sp, SmParam, sm_ids};
@@ -62,10 +64,7 @@ pub(crate) fn on_loaded(world: &mut World, next_auction_id: i32, auctions: Vec<I
         .map(|a| a.auction_id)
         .collect();
     for id in expired {
-        world.item_auctions.auctions.remove(&id);
-        let _ = world
-            .db
-            .send(DbCommand::DeleteItemAuction { auction_id: id });
+        drop_auction(world, id);
     }
 
     // Each auctioneer instance (Java `ItemAuctionInstance`'s constructor tail).
@@ -77,6 +76,49 @@ pub(crate) fn on_loaded(world: &mut World, next_auction_id: i32, auctions: Vec<I
         .collect();
     for instance_id in instance_ids {
         check_and_set_current_and_next(world, instance_id);
+    }
+}
+
+/// Drop an auction with its rows, and pay the bids nobody claimed back.
+///
+/// Java bug, fixed: Java deletes the bids along with the auction, so the adena
+/// of a bidder who lost and did not log in to cancel in time was gone. The
+/// winner of a finished auction has had the item for theirs; an auction that
+/// never finished owes everyone.
+fn drop_auction(world: &mut World, auction_id: i32) {
+    let Some(a) = world.item_auctions.auctions.remove(&auction_id) else {
+        return;
+    };
+    let winner = a
+        .highest_bid()
+        .filter(|_| a.state == AuctionState::Finished)
+        .map(|b| b.player_obj_id);
+    let owed = a
+        .bids
+        .iter()
+        .filter(|b| !b.is_canceled() && Some(b.player_obj_id) != winner);
+    let mut refunds = Vec::new();
+    for bid in owed {
+        let Some(object_id) = world.alloc_object_id() else {
+            // The rows stay, and the next start tries again.
+            error!("ItemAuction: no object ids to refund the bids of auction {auction_id}.");
+            return;
+        };
+        let mut adena = Inventory::default();
+        adena.insert_instance(
+            &world.data.item_data,
+            object_id,
+            ADENA_ID,
+            bid.last_bid,
+            0,
+            -1,
+        );
+        refunds.push((bid.player_obj_id, adena));
+    }
+    // The bids first: a crash in between must not leave one beside its refund.
+    let _ = world.db.send(DbCommand::DeleteItemAuction { auction_id });
+    for (bidder, adena) in refunds {
+        delivery::hand_over(world, bidder, Container::Bag, &adena);
     }
 }
 
@@ -242,9 +284,8 @@ fn reschedule_for_extend(world: &mut World, auction_id: i32) -> bool {
 }
 
 /// Java `onAuctionFinished`: tell every bidder it ended, hand the won item to
-/// the highest bidder's warehouse (online → the live component and a message;
-/// offline → a direct DB insert), then clear the canceled bids. With no bids
-/// the auction simply closes.
+/// the highest bidder's warehouse (with a message for one in the world), then
+/// clear the canceled bids. With no bids the auction simply closes.
 fn on_auction_finished(world: &mut World, auction_id: i32) {
     broadcast_to_bidders(
         world,
@@ -266,38 +307,24 @@ fn on_auction_finished(world: &mut World, auction_id: i32) {
         return;
     };
 
-    // Deliver to the winner's warehouse.
-    if world.objects.has_component::<data::model::Player>(&winner) {
-        // Online: add to the live warehouse component (persists on next flush).
-        if let Some(oid) = world.alloc_object_id() {
-            // Disjoint field borrows: the item catalogue vs. the ECS store.
-            let data = &world.data.item_data;
-            if let Some(wh) = world
-                .objects
-                .get_component_mut::<data::model::inventory::Warehouse>(&winner)
-            {
-                // A freshly created item: Java's `Item` constructor stamps
-                // `_mana = template.getDuration()`, so a shadow prize starts
-                // with its mana (-1 for anything else).
-                let mana = data.get(item_id).map_or(-1, |t| t.duration);
-                wh.0.insert_instance(data, oid, item_id, count, enchant, mana);
-            }
-        }
-        crate::game_loop::helpers::send_sm_bare_to_player(
-            world,
-            winner,
-            sm_ids::YOU_HAVE_BID_THE_HIGHEST_PRICE_AND_HAVE_WON_THE_ITEM_THE_ITEM_CAN_BE_FOUND_IN_YOUR_PERSONAL_WAREHOUSE,
-        );
-    } else if let Some(object_id) = world.alloc_object_id() {
-        // Offline: write the item row directly (Java's offline branch).
-        let _ = world.db.send(DbCommand::StoreOfflineWarehouseItem {
-            owner_id: winner,
-            object_id,
-            item_id,
-            count,
-            enchant,
-        });
+    // Deliver to the winner's warehouse, in the world or not.
+    if let Some(object_id) = world.alloc_object_id() {
+        let catalog = &world.data.item_data;
+        // A freshly created item: Java's `Item` constructor stamps `_mana =
+        // template.getDuration()`, so a shadow prize starts with its mana (-1
+        // for anything else).
+        let mana = catalog.get(item_id).map_or(-1, |t| t.duration);
+        let mut prize = Inventory::default();
+        prize.insert_instance(catalog, object_id, item_id, count, enchant, mana);
+        delivery::hand_over(world, winner, Container::Warehouse, &prize);
+    } else {
+        error!("ItemAuction: no object id for the prize of auction {auction_id} to {winner}.");
     }
+    crate::game_loop::helpers::send_sm_bare_to_player(
+        world,
+        winner,
+        sm_ids::YOU_HAVE_BID_THE_HIGHEST_PRICE_AND_HAVE_WON_THE_ITEM_THE_ITEM_CAN_BE_FOUND_IN_YOUR_PERSONAL_WAREHOUSE,
+    );
     info!("ItemAuction: auction {auction_id} finished; won by {winner}.");
 
     clear_canceled_bids(world, auction_id);
@@ -521,6 +548,9 @@ pub(crate) fn register_bid(
     }
     a.note_bid(player);
     let new_highest_player = a.highest_bid().map(|b| b.player_obj_id);
+    // The bid is stored at once, so the bidder is first: a crash must not leave
+    // a bid to reclaim beside the adena that paid for it.
+    crate::game_loop::net::store_player_now(world, player);
     let _ = world.db.send(DbCommand::StoreItemAuctionBid {
         auction_id,
         player_obj_id: player,
@@ -687,6 +717,8 @@ pub(crate) fn cancel_bid(world: &mut World, auction_id: i32, client_id: u32, pla
             bid: -1,
         });
     }
+    // The bid is gone from the table; now the adena may be the player's.
+    crate::game_loop::net::store_player_now(world, player);
     send_sm(world, client_id, sm_ids::YOU_HAVE_CANCELED_YOUR_BID);
     true
 }

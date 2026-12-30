@@ -16,6 +16,7 @@ use super::send_unread_count;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
 use crate::game_loop::helpers::send_to_player;
+use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
 /// Shared guard chain for the three attachment flows. `peace_sm` differs per
@@ -103,7 +104,8 @@ fn inventory_has_room(world: &World, player: i32, message_id: i32) -> bool {
         && crate::game_loop::stats::weight::validate_weight(world, player, weight)
 }
 
-/// Hand every attachment of `message_id` to `player`, announcing each.
+/// Hand every attachment of `message_id` to `player`, announcing each. The
+/// letter is stored empty here; the caller saves the player after it.
 fn grant_attachments(world: &mut World, player: i32, message_id: i32) {
     let taken: Vec<data::model::inventory::ItemInstance> = world
         .mail
@@ -190,6 +192,20 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
         return;
     }
     let (sender_id, req_adena) = (m.sender_id, m.req_adena);
+    // Whether the sender is in the world decides how they are paid.
+    let sender_online = world.objects.has_component::<Inventory>(&sender_id);
+    let payment = if req_adena > 0 && !sender_online {
+        // Java's new adena `items` row, with its id at hand before the
+        // receiver pays.
+        let Some(oid) = world.alloc_object_id() else {
+            return;
+        };
+        let mut paid = Inventory::default();
+        paid.insert_instance(&world.data.item_data, oid, ADENA_ID, req_adena, 0, -1);
+        Some(paid)
+    } else {
+        None
+    };
 
     if !inventory_has_room(world, player, message_id) {
         send_sm(
@@ -233,10 +249,20 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     grant_attachments(world, player, message_id);
 
     let receiver_name = char_name_by_id(world, player);
+    // The sender is paid whether or not they are online — an offline sender's
+    // adena goes straight into their stored inventory. That is a write of its
+    // own and comes after the payer's save; an online sender is saved with the
+    // payer.
+    if req_adena > 0 && sender_online {
+        world.unsaved_moves.link(player, sender_id);
+        inventory::add_inventory_item(world, sender_id, ADENA_ID, req_adena);
+        inventory::send_inventory_item_list(world, sender_id);
+    }
+    crate::game_loop::net::store_player_now(world, player);
+    if let Some(paid) = payment {
+        delivery::store_absent(world, sender_id, Container::Bag, &paid);
+    }
     if req_adena > 0 {
-        // The sender is paid whether or not they are online — an offline
-        // sender's adena goes straight into their stored inventory.
-        pay_sender(world, sender_id, req_adena);
         send_sm(
             world,
             sender_id,
@@ -262,27 +288,6 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     );
     send_sm(world, player, sm_ids::MAIL_SUCCESSFULLY_RECEIVED, &[]);
     super::handle_received_post_list(world, client_id);
-}
-
-/// Credit adena to a player who may be offline: an online sender's
-/// `addAdena`, else Java's new adena `items` row owned by the sender at
-/// `INVENTORY` (a separate stack, which their next load merges into view).
-fn pay_sender(world: &mut World, sender_id: i32, adena: i64) {
-    if world.objects.has_component::<Inventory>(&sender_id) {
-        inventory::add_inventory_item(world, sender_id, ADENA_ID, adena);
-        inventory::send_inventory_item_list(world, sender_id);
-        return;
-    }
-    let Some(oid) = world.alloc_object_id() else {
-        return;
-    };
-    let mut paid = Inventory::default();
-    paid.insert_instance(&world.data.item_data, oid, ADENA_ID, adena, 0, -1);
-    let _ = world.db.send(db::DbCommand::StoreOfflineItems {
-        owner_id: sender_id,
-        loc: "INVENTORY",
-        items: paid.to_rows(),
-    });
 }
 
 /// ex 0x6C `RequestCancelPostAttachment` — the sender takes it all back.
@@ -370,6 +375,7 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
     );
     // A cancelled mail is gone for both sides — the fee is not refunded.
     delete_message(world, message_id);
+    crate::game_loop::net::store_player_now(world, player);
     send_to_player(
         world,
         player,

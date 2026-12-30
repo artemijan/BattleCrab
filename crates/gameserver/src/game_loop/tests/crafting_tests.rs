@@ -445,6 +445,10 @@ fn manufacture_store_craft_for_customer() {
         1000,
         "manufacturer received fee"
     );
+    assert!(
+        world.unsaved_moves.take(3001).contains(&3002),
+        "saved together"
+    );
     assert_eq!(
         pvit(&world, 3001).cur_mp,
         mp0 - 30.0,

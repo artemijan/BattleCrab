@@ -64,6 +64,7 @@ mod ability_tests;
 mod abnormal_tests;
 mod abnormal_time_change_tests;
 mod absorb_damage_tests;
+mod admin_audit_tests;
 mod admin_tests;
 mod affect_tests;
 mod ai_others_tests;
@@ -200,6 +201,7 @@ mod istina_tests;
 mod item_attribute_tests;
 mod item_auction_tests;
 mod item_condition_tests;
+mod item_crash_tests;
 mod item_link_tests;
 mod item_lock_tests;
 mod item_moving_tests;
@@ -220,6 +222,7 @@ mod limit_mp_tests;
 mod limit_skill_tests;
 mod lindvior_tests;
 mod live_gap_tests;
+mod lobby_select_tests;
 mod lobby_tests;
 mod magic_dot_and_expertise_tests;
 mod magic_resist_tests;
@@ -298,6 +301,8 @@ mod real_damage_tests;
 mod reduce_current_hp_tests;
 mod reflect_tests;
 mod replace_skill_tests;
+mod reported_position_tests;
+mod request_kind_tests;
 mod reset_and_vitality_effect_tests;
 mod resist_and_hp_trigger_tests;
 mod resist_death_fly_tests;
@@ -447,6 +452,7 @@ mod rune_tests;
 mod sailren_tests;
 mod sakum_tests;
 mod sayune_tests;
+mod script_event_guard_tests;
 mod script_hook_tests;
 mod sea_of_spores_tests;
 mod seasonal_event_tests;
@@ -480,6 +486,7 @@ mod social_tests;
 mod solinas_tomb_tests;
 mod special_camera_tests;
 mod spheric_barrier_tests;
+mod starting_gear_tests;
 mod stat_bonus_effect_tests;
 mod stat_effect_parity_tests;
 mod stat_up_tests;
@@ -1823,6 +1830,31 @@ fn lobby_session(
     Session::new(client_id, out_tx, "127.0.0.1:1".parse().unwrap())
         .into_authenticated(account.into(), SessionKey::new(1, 2, 3, 4))
         .into_lobby(chars)
+}
+
+/// The database's answer to the select `client_id` has pending.
+fn answer_select(world: &mut World, client_id: u32, chr: Option<CharData>) {
+    let Some(ClientSession::InLobby(s)) = world.clients.get(&client_id) else {
+        panic!("client {client_id} is not in the lobby");
+    };
+    let request = s.state.pending_select.expect("a select waits").request;
+    crate::game_loop::client::lobby::select::on_selected_character_loaded(
+        world, client_id, request, chr,
+    );
+}
+
+/// `CharacterSelect` whose row in the database is still what the list shows.
+fn select_unchanged(world: &mut World, client_id: u32, slot: i32) {
+    let Some(ClientSession::InLobby(s)) = world.clients.get(&client_id) else {
+        panic!("client {client_id} is not in the lobby");
+    };
+    let chr = s.char_at(slot).cloned();
+    crate::game_loop::client::lobby::select::handle_character_select(
+        world,
+        client_id,
+        &slot.to_le_bytes(),
+    );
+    answer_select(world, client_id, chr);
 }
 
 /// The next rung: entering the world as `bundle`. `chars` only matters to the

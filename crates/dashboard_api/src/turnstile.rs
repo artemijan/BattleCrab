@@ -8,8 +8,8 @@
 //!
 //! **Disabled by default.** With no secret configured every check passes, which
 //! is what makes local development and the test suite work without touching the
-//! network. Production is expected to configure it; `main` warns at boot when
-//! it is not — the same contract as `mail::Mailer`.
+//! network. A release build refuses to start that way unless told to
+//! (`state::App::check_services`) — the same contract as `mail::Mailer`.
 
 use std::time::Duration;
 

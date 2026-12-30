@@ -235,6 +235,7 @@ export function Header({ account }: { account?: Account | null }) {
           {/* Full nav from `sm` up; below that it lives in the hamburger. */}
           <nav className="hidden items-center gap-0.5 sm:flex sm:gap-1">
             <NavItem to="/download">Download</NavItem>
+            <NavItem to="/changes">Changes</NavItem>
             {account ? (
               <>
                 <NavItem to="/account">Account</NavItem>
@@ -314,6 +315,7 @@ export function Header({ account }: { account?: Account | null }) {
               className="glass mx-auto flex max-w-5xl flex-col gap-0.5 rounded-2xl p-2"
             >
               <MenuItem to="/download">Download</MenuItem>
+              <MenuItem to="/changes">Changes</MenuItem>
               {account ? (
                 <>
                   <span

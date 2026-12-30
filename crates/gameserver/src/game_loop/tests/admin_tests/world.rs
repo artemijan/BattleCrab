@@ -559,7 +559,7 @@ fn tradeoff_refuses_trade_requests() {
         world
             .objects
             .get_component::<model::Player>(&7901)
-            .is_some_and(|p| p.active_requester.is_none()),
+            .is_some_and(|p| p.active_request.is_none()),
         "no trade request while refusing"
     );
     assert!(

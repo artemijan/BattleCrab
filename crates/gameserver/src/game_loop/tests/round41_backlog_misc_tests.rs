@@ -258,7 +258,7 @@ fn the_pin_gates_character_select() {
         drain(&mut rx),
         vec![server_packets::ex_2nd_password_ack(0, false)]
     );
-    let hash = commons::crypt::hash_password("246813");
+    let hash = commons::crypt::sha1_password("246813");
     assert_eq!(pin_vars(&mut db_rx), vec![("secauth_pwd".into(), hash)]);
 
     // A set PIN prompts.
@@ -306,7 +306,7 @@ fn the_last_wrong_pin_bans_at_the_login_server() {
     secondary_auth::on_loaded(
         &mut world,
         9,
-        Some(commons::crypt::hash_password("246813")),
+        Some(commons::crypt::sha1_password("246813")),
         Some("1".into()),
     );
     verify(&mut world, "111222");
@@ -378,7 +378,7 @@ fn change_password_goes_to_the_login_server() {
     );
     assert!(drain_rx(&mut link).is_empty());
 
-    say(&mut world, ".changepassword old newpw newpw");
+    say(&mut world, ".changepassword \u{a0}old newpw\u{a0} newpw");
     let sent = drain_rx(&mut link);
     assert!(sent.iter().any(|c| matches!(
         c,

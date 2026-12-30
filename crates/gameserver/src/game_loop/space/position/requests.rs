@@ -10,7 +10,7 @@ use network::client_packets as cp;
 use network::server_packets;
 
 use super::move_to::intention_move_to;
-use super::{maybe_position, pos_of, stop_move_at, take_admin_tele_mode};
+use super::{maybe_position, pos_of, reported, stop_move_at, take_admin_tele_mode};
 use crate::game_loop::net::broadcast;
 
 /// Port of `clientpackets/MoveToLocation.runImpl` +
@@ -390,7 +390,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     }
 
     // "Abnormal z read from client": back to the last server position.
-    if !(-20_000..=20_000).contains(&pkt.z) {
+    if !reported::Z_RANGE.contains(&pkt.z) {
         if let Some(&Player {
             last_server_position: (x, y, z),
             ..
@@ -413,6 +413,20 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
 
     let mut real = pos_of(world, object_id).unwrap_or_default();
 
+    // Not Java: a report is believed only as far as the player can have got
+    // (`reported`). One the blink guard below is about to swallow is neither
+    // judged nor paid for.
+    let report = (pkt.x, pkt.y, pkt.z);
+    let blink = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.blink_active);
+    let refused = if blink {
+        None
+    } else {
+        reported::accept(world, object_id, report).err()
+    };
+
     // Field-level split borrow: `player`+`pos` (mut) + `geo`/`clients` (shared).
     let World {
         clients,
@@ -429,9 +443,9 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         return;
     };
 
-    let dx = (pkt.x - pos.x) as f64;
-    let dy = (pkt.y - pos.y) as f64;
-    let dz = (pkt.z - pos.z) as f64;
+    let dx = f64::from(pkt.x) - f64::from(pos.x);
+    let dy = f64::from(pkt.y) - f64::from(pos.y);
+    let dz = f64::from(pkt.z) - f64::from(pos.z);
     let diff_sq = dx * dx + dy * dy;
 
     let mut correction: Option<Vec<u8>> = None;
@@ -441,7 +455,9 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         // large *horizontal* drift (> 300 units) gets pushed back. Without
         // this branch the geo snap below kept yanking a climbing wyvern down
         // to terrain height.
-        pos.z = pkt.z;
+        if refused.is_none() {
+            pos.z = pkt.z;
+        }
         if diff_sq > 90_000.0 {
             correction = Some(server_packets::validate_location(
                 object_id,
@@ -453,7 +469,11 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         }
     } else if diff_sq < 360_000.0 && (diff_sq > 250_000.0 || dz.abs() > 200.0) {
         // "If too large, messes observation" — moderate drift only.
-        if dz.abs() > 200.0 && dz.abs() < 1500.0 && (pkt.z - client.z).abs() < 800 {
+        if refused.is_none()
+            && dz.abs() > 200.0
+            && dz.abs() < 1500.0
+            && (pkt.z - client.z).abs() < 800
+        {
             // Plausible stairs/slope climb: trust the client's z.
             pos.z = pkt.z;
             real.2 = pkt.z;
@@ -477,11 +497,13 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     // reporting its pre-fly position, and adopting it would undo the slide the
     // server just performed — so such a report is swallowed and the flag is
     // cleared 100 ms later (any report in between is swallowed too).
-    let sdx = (pkt.x - pos.x) as f64;
-    let sdy = (pkt.y - pos.y) as f64;
-    let sdz = (pkt.z - pos.z) as f64;
+    // A refused report leaves the server's position alone.
+    let sdx = f64::from(pkt.x) - f64::from(pos.x);
+    let sdy = f64::from(pkt.y) - f64::from(pos.y);
+    let sdz = f64::from(pkt.z) - f64::from(pos.z);
     let move_speed = speeds.move_speed();
     let mut clear_blink = false;
+    let mut kept = None;
     let zone_cell_before = (
         pos.x >> data::zone_data::ZONE_SHIFT,
         pos.y >> data::zone_data::ZONE_SHIFT,
@@ -489,6 +511,8 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     if (sdx * sdx + sdy * sdy + sdz * sdz).sqrt() > move_speed {
         if player.blink_active {
             clear_blink = true;
+        } else if refused.is_some() {
+            kept = refused;
         } else {
             // F278: Java compares its stale `realZ`, grounding a descending
             // flyer or swimmer; `pos.z` already holds the client's z there.
@@ -508,17 +532,22 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     client.z = pkt.z;
     client.heading = pkt.heading;
 
+    let corrected = correction.is_some();
     if let (Some(pkt_bytes), Some(cs)) = (correction, clients.get(&client_id)) {
         cs.send(pkt_bytes);
+    }
+    if let Some(reason) = kept {
+        keep_server_position(world, client_id, object_id, report, reason, corrected);
     }
 
     // "Check for possible door logout and move over exploit. Also checked at
     // MoveToLocation."
     let instance = crate::game_loop::helpers::instance_of(world, object_id);
-    if !world
-        .geo
-        .doors
-        .check_doors_between(instance, real, (pkt.x, pkt.y, pkt.z), false)
+    if refused.is_none()
+        && !world
+            .geo
+            .doors
+            .check_doors_between(instance, real, report, false)
         && let Some(p) = world.objects.get_component_mut::<Player>(&object_id)
     {
         p.last_server_position = real;
@@ -546,6 +575,39 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
     if zone_cell_after.is_some_and(|c| c != zone_cell_before) {
         crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
     }
+}
+
+/// An out-of-sync report was refused: tell the client where the player really
+/// is (unless this report already got its `ValidateLocation`, or one is not
+/// due), and note it, one line per connection (`report_refused`).
+fn keep_server_position(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    report: (i32, i32, i32),
+    reason: &str,
+    corrected: bool,
+) {
+    let Some(pos) = maybe_position(world, object_id) else {
+        return;
+    };
+    if corrected || !reported::correction_due(world, object_id, report) {
+        return;
+    }
+    helpers::send_to_client(
+        world,
+        client_id,
+        server_packets::validate_location(object_id, pos.x, pos.y, pos.z, pos.heading),
+    );
+    crate::game_loop::client::dispatch::report_refused(
+        world,
+        client_id,
+        "position",
+        &format!(
+            "Character {object_id} at ({}, {}, {}) reported {report:?}: {reason}",
+            pos.x, pos.y, pos.z
+        ),
+    );
 }
 
 /// `StartRotating` (0x5B) — the client turning on the spot with the keyboard,

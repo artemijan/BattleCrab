@@ -73,15 +73,30 @@ pub struct InLobby {
     pub account: String,
     pub session_key: SessionKey,
     /// The characters as last sent in `CharSelectionInfo`; slot = list index.
+    /// For the list only: a character enters the world from the row read back
+    /// at its select, never from this copy, which later saves leave behind.
     pub chars: Vec<CharData>,
     /// The `activeId` the next `CharSelectionInfo` carries: 0 after a
     /// delete or restore (Java passes it), -1 (the most recently played
     /// character) otherwise.
     pub next_active_id: i32,
-    /// A `CharacterSelect` slot waiting on a list reload: the chosen
-    /// character was still in the world (an offline shop, or a disconnect
-    /// that has not left yet) and had to be stored first.
-    pub pending_select: Option<i32>,
+    /// The `CharacterSelect` waiting for its character's row.
+    pub pending_select: Option<PendingSelect>,
+    /// The last `PendingSelect::request` handed out.
+    pub select_requests: u32,
+}
+
+/// A `CharacterSelect` between the packet and the database's answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PendingSelect {
+    /// Repeated by the answer: one to a select since dropped is not taken for
+    /// the current one's.
+    pub request: u32,
+    /// By object id: a list reloaded meanwhile may have moved the slots.
+    pub char_id: i32,
+    /// Items were stored for the character after it was asked for
+    /// (`items::delivery`): the answer may lack them, so it is asked for again.
+    pub outdated: bool,
 }
 
 impl Session<Connecting> {
@@ -138,6 +153,7 @@ impl Session<Authenticated> {
                 chars,
                 next_active_id: -1,
                 pending_select: None,
+                select_requests: 0,
             },
         }
     }
@@ -532,6 +548,11 @@ impl ClientTable {
 
     pub fn values(&self) -> std::collections::hash_map::Values<'_, u32, ClientSession> {
         self.by_client.values()
+    }
+
+    /// [`Self::get_mut`] for every session, with the same restriction.
+    pub fn values_mut(&mut self) -> std::collections::hash_map::ValuesMut<'_, u32, ClientSession> {
+        self.by_client.values_mut()
     }
 
     pub fn iter(&self) -> std::collections::hash_map::Iter<'_, u32, ClientSession> {

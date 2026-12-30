@@ -104,10 +104,12 @@ pub(in crate::game_loop::admin) fn admin_skill_menu(
 }
 
 /// `adminAddSkills`: the races in `PlayerClass.values()` order of first
-/// appearance.
+/// appearance. Only those with a class the menus list (`lists_class`).
 fn skill_list_page(world: &World, client_id: u32) {
     let mut races: Vec<i32> = Vec::new();
-    for class_id in data::model::class_names::all_class_ids() {
+    for class_id in data::model::class_names::all_class_ids()
+        .filter(|&c| crate::game_loop::admin::menu::lists_class(world, c))
+    {
         if let Some(race) = data::model::class_names::class_race(class_id)
             && race >= 0
             && !races.contains(&race)
@@ -137,7 +139,8 @@ fn skill_list_page(world: &World, client_id: u32) {
 fn skill_race_page(world: &World, client_id: u32, race: i32) {
     let mut sb = String::new();
     for class_id in data::model::class_names::all_class_ids() {
-        if data::model::class_names::class_race(class_id) != Some(race)
+        if !crate::game_loop::admin::menu::lists_class(world, class_id)
+            || data::model::class_names::class_race(class_id) != Some(race)
             || world.data.skill_trees.complete_entries(class_id).is_empty()
         {
             continue;

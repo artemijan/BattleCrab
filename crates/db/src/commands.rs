@@ -10,6 +10,7 @@ use super::clean_up_database;
 use super::create_character;
 use super::create_checks;
 use super::health;
+use super::load_character;
 use super::load_next_id;
 use super::reload;
 use super::send_boot_events;
@@ -101,7 +102,10 @@ pub(crate) async fn run(
     let (start, end) = reserve_ids(&mut next_id, ID_BLOCK_SIZE, ids.last_object_id);
     let _ = event_tx.send(DbEvent::IdBlock { start, end });
 
-    send_boot_events(&db, &ground_items, &event_tx).await;
+    if let Err(e) = send_boot_events(&db, &ground_items, &event_tx).await {
+        error!("DB thread: the stored world could not be read, not starting: {e}");
+        return;
+    }
 
     while let Some(cmd) = cmd_rx.recv().await {
         let work = handle(&db, &event_tx, &mut next_id, &ids, max_characters, cmd);
@@ -141,6 +145,24 @@ async fn handle(
         DbCommand::LoadCharacters { client_id, account } => {
             reload(db, event_tx, client_id, account, true).await
         }
+        DbCommand::LoadSelectedCharacter {
+            client_id,
+            request,
+            char_id,
+        } => {
+            let chr = match load_character(db, char_id).await {
+                Ok(chr) => chr.map(Box::new),
+                Err(e) => {
+                    error!("DB thread: character {char_id} could not be read: {e}");
+                    None
+                }
+            };
+            let _ = event_tx.send(DbEvent::SelectedCharacterLoaded {
+                client_id,
+                request,
+                chr,
+            });
+        }
         DbCommand::CreateCharacter { client_id, data } => {
             let result = if *next_id > ids.last_object_id {
                 error!("IdManager: Ran out of valid ids.");
@@ -179,6 +201,7 @@ async fn handle(
         | DbCommand::CheckNameCreatable { .. }
         | DbCommand::DeleteQuestRows { .. }
         | DbCommand::StorePlayer { .. }
+        | DbCommand::StorePlayers { .. }
         | DbCommand::WipeSubclassSlot { .. }
         | DbCommand::DeleteSkillSave { .. }
         | DbCommand::StoreSubClass { .. }
@@ -289,8 +312,7 @@ async fn handle(
         | DbCommand::StoreItemAuction { .. }
         | DbCommand::StoreItemAuctionBid { .. }
         | DbCommand::DeleteItemAuctionBid { .. }
-        | DbCommand::DeleteItemAuction { .. }
-        | DbCommand::StoreOfflineWarehouseItem { .. }) => commerce::handle(db, event_tx, cmd).await,
+        | DbCommand::DeleteItemAuction { .. }) => commerce::handle(db, event_tx, cmd).await,
         cmd @ (DbCommand::StoreCursedWeapon { .. }
         | DbCommand::RemoveCursedWeapon { .. }
         | DbCommand::RestoreOfflineCursedOwner { .. }
@@ -336,6 +358,7 @@ async fn handle(
         | DbCommand::DeletePetRow { .. }
         | DbCommand::StoreGroundItems { .. }
         | DbCommand::ClearGroundItems
+        | DbCommand::DeleteGroundItem { .. }
         | DbCommand::StoreNpcRespawn { .. }
         | DbCommand::DeleteNpcRespawn { .. }
         | DbCommand::InsertInstanceTime { .. }

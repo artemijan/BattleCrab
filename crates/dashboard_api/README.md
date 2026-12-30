@@ -78,9 +78,9 @@ The proxy keeps everything same-origin so the session cookie behaves exactly as 
 
 ## Three things to know before changing this crate
 
-1. **The password hash is not ours to choose.** `accounts.password` is `Base64(SHA1(pw))` because
-   that is what the game client verifies. Changing it produces accounts nobody can log in with.
-   `commons::crypt::hash_password` is the only correct way to write that column.
+1. **The password hash is not ours alone.** The login server verifies the same `accounts.password`,
+   so both use `commons::crypt::password`. Write the column through `auth::hash_password` and compare
+   through `auth::verify_password`, never with `==`: every hash has a salt of its own.
 
 2. **`characters` is read-only.** Live character state is memory-first in the game server and
    flushed on autosave/logout/shutdown; any write here is silently clobbered or resurrects stale
@@ -151,8 +151,9 @@ Password-reset and email-verification links are delivered by `mail.rs` over SMTP
 | `DASHBOARD_SMTP_USERNAME` | environment | SES SMTP username |
 | `DASHBOARD_SMTP_PASSWORD` | environment | SES SMTP password |
 
-Leave `DASHBOARD_SMTP_HOST` unset to disable sending: links are written to the log instead, which is how local
-development works without an SES account. The server warns at boot when email is off.
+In a debug build, leave them unset to disable sending: links are written to the log instead, which is
+how local development works without an SES account. A release build refuses to start then, and needs
+`DASHBOARD_SMTP_HOST=off`. The captcha works the same way, with `DASHBOARD_TURNSTILE_SECRET=off`.
 
 Things that will bite you, roughly in the order they usually do:
 

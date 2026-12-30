@@ -471,6 +471,7 @@ fn private_store_buy(
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&buyer) {
         inv.remove_item(ADENA_ID, total_price);
     }
+    world.unsaved_moves.link(buyer, owner);
     inventory::add_inventory_item(world, owner, ADENA_ID, total_price);
     let buyer_name = crate::game_loop::helpers::player_name_or_empty(world, buyer);
     let mut ok = true;

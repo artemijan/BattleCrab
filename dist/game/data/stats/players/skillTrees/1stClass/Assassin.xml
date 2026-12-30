@@ -127,5 +127,12 @@
 		<skill skillName="Mortal Blow" skillId="16" skillLevel="23" getLevel="36" levelUpSp="13" />
 		<skill skillName="Mortal Blow" skillId="16" skillLevel="24" getLevel="36" levelUpSp="13" />
 		<skill skillName="Power Break" skillId="115" skillLevel="2" getLevel="36" levelUpSp="13" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Might" skillId="1068" skillLevel="2" getLevel="20" levelUpSp="4" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="20" levelUpSp="4" />
+		<skill skillName="Shield" skillId="1040" skillLevel="2" getLevel="25" levelUpSp="6" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="25" levelUpSp="6" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="2" getLevel="30" levelUpSp="9" />
 	</skillTree>
 </list>

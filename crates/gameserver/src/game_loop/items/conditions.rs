@@ -176,6 +176,34 @@ pub(crate) fn unavailable_items<'a>(
         .collect()
 }
 
+/// [`unavailable_items`] of everything `player` carries.
+pub(crate) fn unavailable_in_bag(world: &World, player: i32) -> Vec<i32> {
+    world
+        .objects
+        .get_component::<data::model::inventory::Inventory>(&player)
+        .map(|inv| unavailable_items(world, player, inv.items()))
+        .unwrap_or_default()
+}
+
+/// Send the rows whose "available" byte is no longer what it was in `before`:
+/// armor that opens the cloak slot changes the cloaks in the bag.
+///
+/// J, fixed: Java updates only the items that moved, so a cloak stayed red
+/// until the inventory was opened again.
+pub(crate) fn resend_availability(world: &World, player: i32, before: &[i32]) {
+    let after = unavailable_in_bag(world, player);
+    let mut turned: Vec<i32> = after
+        .iter()
+        .filter(|&oid| !before.contains(oid))
+        .copied()
+        .collect();
+    turned.extend(before.iter().filter(|&oid| !after.contains(oid)));
+    let changes = crate::game_loop::character::inventory::modified_changes(world, player, &turned);
+    if !changes.is_empty() {
+        crate::game_loop::character::inventory::send_inventory_update(world, player, changes);
+    }
+}
+
 /// The [`network::enter_world::OwnerRows`] of `items` held by
 /// `player`: the ones [`is_available`] refuses (the "available" byte) and the
 /// ones whose `Item.getVisualId()` is 0 for the player's race (the FIXED

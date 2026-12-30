@@ -8,7 +8,7 @@
 
 use super::*;
 
-use data::model::components::stats::{StatModifiers, Vitals};
+use data::model::components::stats::{PlayerVitals, StatModifiers, Vitals};
 use data::model::skill::effects::SkillEffect;
 use data::model::stats::Stat;
 
@@ -273,6 +273,82 @@ fn the_absorb_never_overheals_and_is_capped_by_the_victim() {
     world.force_rolls([0]);
     combat::apply_attack_damage(&mut world, ATTACKER, mob, 100.0, false, false, None, 0);
     assert_eq!(hp(&world, ATTACKER), 12.0, "capped at the victim's HP");
+}
+
+/// Earth Skin (1775, not Java's): magic that drains its wearer still hurts but
+/// heals its caster nothing, be it a life drain skill or a vampiric share of a
+/// magic hit. A melee vampire still drinks, nothing is reflected, and the
+/// wearer's own life drain works.
+#[test]
+fn earth_skin_stops_life_drain_magic_from_healing_its_caster() {
+    use crate::game_loop::skills::effects::{apply_continuous_effects, apply_skill_effects};
+    const WEARER: i32 = 4002;
+    let (mut world, _db, _l) = combat_test_world();
+    world.cfg.character.vampiric_attack_works_with_skills = true;
+    world.cfg.character.vampiric_attack_affects_pvp = true;
+    let _a = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+    let _b = ingame_caster(&mut world, 2, WEARER, 50, 0);
+    for oid in [ATTACKER, WEARER] {
+        world
+            .objects
+            .get_component_mut::<PlayerVitals>(&oid)
+            .unwrap()
+            .cur_cp = 0.0;
+    }
+    let touch = world.data.skill_data.get(1147, 1).unwrap().clone();
+    // What one attack gives its caster and takes from its target.
+    // The pool is set each time: a buff landing or ending recalculates it.
+    let reset = |world: &mut World| {
+        for oid in [ATTACKER, WEARER] {
+            let vitals = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+            vitals.max_hp = 100_000;
+            vitals.cur_hp = 5_000.0;
+        }
+    };
+    let drain_life = |world: &mut World, from: i32, to: i32| {
+        reset(world);
+        // No magic crit, then the `MagicFailures` roll lands.
+        world.force_rolls([999_999, 0]);
+        apply_skill_effects(world, from, to, &touch);
+        (hp(world, from) - 5_000.0, 5_000.0 - hp(world, to))
+    };
+    let hit = |world: &mut World, skill_magic: Option<bool>| {
+        reset(world);
+        world.force_rolls([0]);
+        combat::apply_attack_damage(world, ATTACKER, WEARER, 40.0, false, false, skill_magic, 0);
+        hp(world, ATTACKER) - 5_000.0
+    };
+
+    let (healed, bare_damage) = drain_life(&mut world, ATTACKER, WEARER);
+    assert!(healed > 0.0 && bare_damage > 0.0, "a bare target feeds it");
+
+    let skin = dist::skills().get(1775, 1).expect("Earth Skin");
+    apply_continuous_effects(&mut world, WEARER, WEARER, skin, None);
+    let (healed, damage) = drain_life(&mut world, ATTACKER, WEARER);
+    assert_eq!(healed, 0.0, "no HP for the caster");
+    assert!(damage > 0.0, "it still hurts");
+    assert!(
+        drain_life(&mut world, WEARER, ATTACKER).0 > 0.0,
+        "the wearer's own life drain works"
+    );
+
+    // 50 % vampirism, always landing.
+    add_stat(&mut world, ATTACKER, Stat::AbsorbDamagePercent, 0.5);
+    add_stat(&mut world, ATTACKER, Stat::VampiricSum, 5_000.0);
+    assert_eq!(hit(&mut world, Some(true)), 0.0, "a magic hit");
+    assert_eq!(hit(&mut world, Some(false)), 20.0, "a physical skill");
+    assert_eq!(
+        hit(&mut world, None),
+        20.0,
+        "a melee hit, nothing reflected"
+    );
+
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, WEARER, 1775);
+    assert!(
+        drain_life(&mut world, ATTACKER, WEARER).0 > 0.0,
+        "back once the skin is off"
+    );
+    assert_eq!(hit(&mut world, Some(true)), 20.0);
 }
 
 // ---------------------------------------------------------------------------

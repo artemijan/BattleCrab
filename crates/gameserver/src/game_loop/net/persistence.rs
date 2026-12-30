@@ -40,9 +40,7 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // Java cancels only while a requester is still set, which the trade's
     // own acceptance has cleared: an open trade outlived the logout. Here it
     // is cancelled either way.
-    if crate::game_loop::character::requests::active_requester(world, player_object_id).is_some() {
-        crate::game_loop::character::requests::set_active_requester(world, player_object_id, None);
-    }
+    crate::game_loop::character::requests::clear_active_request(world, player_object_id);
     crate::game_loop::commerce::trade::cancel_active_trade(world, player_object_id);
     // The `Item._published` flags of this player's items die with the `Item`
     // instances, so their chat links stop resolving (Java: the objects leave
@@ -110,10 +108,51 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
         // despawns, so a player left in the world keeps receiving broadcasts.
         world.unindex_player(player_object_id);
         world.objects.despawn(&player_object_id);
-        let _ = world.db.send(db::DbCommand::StorePlayer {
-            save: Box::new(save),
-        });
+        store_with_linked(world, save);
     }
+}
+
+/// Queue `save` together with everyone its player exchanged items with since
+/// their last save ([`UnsavedMoves`](super::unsaved_moves::UnsavedMoves)).
+fn store_with_linked(world: &mut World, save: db::PlayerSaveData) {
+    let mut saves = linked_saves(world, save.base.object_id);
+    saves.push(save);
+    send_saves(world, saves);
+}
+
+/// Untie `object_id`'s group and gather the saves of the *other* players in it.
+/// One who is no longer in the world has been saved on the way out, which
+/// untied them.
+fn linked_saves(world: &mut World, object_id: i32) -> Vec<db::PlayerSaveData> {
+    let mut saves = Vec::new();
+    for member in world.unsaved_moves.take(object_id) {
+        // The group also holds the ids of dropped items.
+        if member == object_id || !world.objects.has_component::<data::model::Player>(&member) {
+            continue;
+        }
+        crate::game_loop::servitor::sync_pet_row(world, member);
+        saves.extend(build_save_data(world, member));
+    }
+    saves
+}
+
+/// Queue `saves` as one transaction.
+fn send_saves(world: &World, mut saves: Vec<db::PlayerSaveData>) {
+    let command = match saves.len() {
+        0 => return,
+        1 => db::DbCommand::StorePlayer {
+            save: Box::new(saves.swap_remove(0)),
+        },
+        _ => db::DbCommand::StorePlayers { saves },
+    };
+    let _ = world.db.send(command);
+}
+
+/// Save the players tied to `object_id`, an item on the ground, before the item
+/// itself is stored somewhere.
+pub(crate) fn store_linked_players(world: &mut World, object_id: i32) {
+    let saves = linked_saves(world, object_id);
+    send_saves(world, saves);
 }
 
 /// Gather a player's full persistable state into a [`db::PlayerSaveData`] for a
@@ -280,6 +319,9 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         world
             .objects
             .get_component::<data::model::components::skills::Buffs>(&object_id),
+        world
+            .objects
+            .get_component::<data::model::components::skills::SuppressedBuffs>(&object_id),
     );
 
     let hennas = world
@@ -512,6 +554,7 @@ pub(super) fn reuses_to_save(
 fn buffs_to_save(
     world: &World,
     buffs: Option<&data::model::components::skills::Buffs>,
+    suppressed: Option<&data::model::components::skills::SuppressedBuffs>,
 ) -> Vec<data::model::rows::SkillBuffRow> {
     use data::model::skill::BuffSlot;
     let Some(buffs) = buffs.filter(|_| world.cfg.character.store_skill_cooltime) else {
@@ -522,11 +565,19 @@ fn buffs_to_save(
     buffs
         .0
         .iter()
-        .filter(|b| !b.passive)
-        .filter(|b| b.slot != BuffSlot::Dance || world.cfg.character.alt_store_dances)
-        .filter(|b| b.abnormal_type != "LIFE_FORCE_OTHERS")
-        .filter(|b| b.skill_id != crate::game_loop::clans::CLAN_ADVENT_SKILL_ID)
-        .filter(|b| {
+        .map(|b| (b, 0))
+        // A cancelled buff is still the player's: it is stored with the rest,
+        // and with the time it stays off, or a relog would lift the cancel.
+        .chain(
+            suppressed
+                .into_iter()
+                .flat_map(|s| s.0.iter().map(|s| (&s.buff, s.secs_left(now_tick)))),
+        )
+        .filter(|(b, _)| !b.passive)
+        .filter(|(b, _)| b.slot != BuffSlot::Dance || world.cfg.character.alt_store_dances)
+        .filter(|(b, _)| b.abnormal_type != "LIFE_FORCE_OTHERS")
+        .filter(|(b, _)| b.skill_id != crate::game_loop::clans::CLAN_ADVENT_SKILL_ID)
+        .filter(|(b, _)| {
             let skill = world.data.skill_data.get(b.skill_id, b.skill_level);
             let skipped_toggle = !world.cfg.character.alt_store_toggles
                 && skill.is_some_and(|s| {
@@ -535,7 +586,7 @@ fn buffs_to_save(
                 });
             !skipped_toggle && !skill.is_some_and(|s| s.is_mentoring || s.delete_abnormal_on_leave)
         })
-        .filter_map(|b| {
+        .filter_map(|(b, suppressed_secs)| {
             // `u64::MAX` is the no-expiry sentinel: there is no remaining time,
             // and Java's `getTime()` is negative for such a buff.
             let remaining_time_secs = if b.expires_at_tick == u64::MAX {
@@ -543,13 +594,14 @@ fn buffs_to_save(
             } else {
                 (b.expires_at_tick.saturating_sub(now_tick) / 10) as i32
             };
-            if remaining_time_secs == 0 || !seen.insert(b.skill_id) {
+            if (remaining_time_secs == 0 && suppressed_secs == 0) || !seen.insert(b.skill_id) {
                 return None;
             }
             Some(data::model::rows::SkillBuffRow {
                 skill_id: b.skill_id,
                 skill_level: b.skill_level,
                 remaining_time_secs,
+                suppressed_secs,
             })
         })
         .collect()
@@ -557,15 +609,20 @@ fn buffs_to_save(
 
 /// Flush a player who stays in the world — the periodic autosave and changes
 /// that shouldn't wait for logout (class transfers).
+///
+/// Also the player's half of a move to or from a container that is written the
+/// moment it changes (clan warehouse, mail, auction house, offline freight).
+/// The DB thread runs commands in order, so the order they are sent in decides
+/// what a crash between the two leaves behind: **the side that loses the item
+/// is written first**. Into a container that is this save, out of one it is the
+/// container. The item can then be lost, never doubled.
 pub(crate) fn store_player_now(world: &mut World, player_object_id: i32) {
     // Fold the live pet's state into `PlayerPets` before the snapshot, or the
     // autosave persists the row as it was at summon time and discards
     // everything the pet did this session.
     crate::game_loop::servitor::sync_pet_row(world, player_object_id);
     if let Some(save) = build_save_data(world, player_object_id) {
-        let _ = world.db.send(db::DbCommand::StorePlayer {
-            save: Box::new(save),
-        });
+        store_with_linked(world, save);
     }
 }
 
@@ -593,9 +650,7 @@ pub(crate) fn store_player_for_class_switch(
         save.skill_buffs.clear();
     }
     let written = (save.skill_buffs.clone(), save.skill_reuses.clone());
-    let _ = world.db.send(db::DbCommand::StorePlayer {
-        save: Box::new(save),
-    });
+    store_with_linked(world, save);
     written
 }
 
@@ -613,6 +668,7 @@ pub(crate) fn save_all_players(world: &mut World) {
         .objects
         .for_each_mut::<&data::model::Player>(|p| ids.push(p.object_id));
     let count = ids.len();
+    let mut saves = std::collections::BTreeMap::new();
     for oid in ids {
         // Guarded one by one: a character that cannot be saved must not cost
         // the others their save.
@@ -628,12 +684,17 @@ pub(crate) fn save_all_players(world: &mut World) {
                 crate::game_loop::servitor::pet::mark_pet_for_restore(world, oid);
                 if let Some(mut save) = build_save_data(world, oid) {
                     save.base.online = 0;
-                    let _ = world.db.send(db::DbCommand::StorePlayer {
-                        save: Box::new(save),
-                    });
+                    saves.insert(oid, save);
                 }
             },
         );
+    }
+    while let Some((oid, save)) = saves.pop_first() {
+        let mut together = vec![save];
+        for member in world.unsaved_moves.take(oid) {
+            together.extend(saves.remove(&member));
+        }
+        send_saves(world, together);
     }
     if count > 0 {
         info!("GameLoop: saved {count} online player(s) on shutdown.");

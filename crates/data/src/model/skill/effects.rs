@@ -1650,6 +1650,9 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/IgnoreDeath.java` — raises
     /// [`IGNORE_DEATH`](super::effect_flag::IGNORE_DEATH) while it lasts.
     IgnoreDeath,
+    /// Not Java's: raises
+    /// [`BLOCK_LIFE_DRAIN`](super::effect_flag::BLOCK_LIFE_DRAIN) while it lasts.
+    BlockLifeDrain,
     /// `handlers/skill/effects/ClassChange.java` — the class panel's Class
     /// Change skills (1566–1569): switch to class slot `index`.
     ClassChange {

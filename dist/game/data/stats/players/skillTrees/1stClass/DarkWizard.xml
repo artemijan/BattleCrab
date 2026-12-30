@@ -28,6 +28,7 @@
 		<skill skillName="Higher Mana Gain" skillId="285" skillLevel="1" getLevel="20" levelUpSp="4" />
 		<skill skillName="Higher Mana Gain" skillId="285" skillLevel="2" getLevel="20" levelUpSp="4" />
 		
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="20" levelUpSp="4" />
 		<skill skillName="Anti Magic" skillId="146" skillLevel="7" getLevel="25" levelUpSp="6" />
 		<skill skillName="Anti Magic" skillId="146" skillLevel="8" getLevel="25" levelUpSp="6" />
 		<skill skillName="Fast Mana Recovery" skillId="229" skillLevel="1" getLevel="25" levelUpSp="6" />
@@ -125,5 +126,12 @@
 		<skill skillName="Sleep" skillId="1069" skillLevel="8" getLevel="35" levelUpSp="11" />
 		<skill skillName="Sleep" skillId="1069" skillLevel="9" getLevel="35" levelUpSp="11" />
 		<skill skillName="Poisonous Cloud" skillId="1167" skillLevel="2" getLevel="35" levelUpSp="11" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="20" levelUpSp="4" />
+		<skill skillName="Shield" skillId="1040" skillLevel="2" getLevel="25" levelUpSp="6" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="25" levelUpSp="6" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="2" getLevel="30" levelUpSp="9" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="2" getLevel="35" levelUpSp="11" />
 	</skillTree>
 </list>

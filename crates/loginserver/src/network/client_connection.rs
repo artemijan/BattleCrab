@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use commons::crypt::ScrambledKeyPair;
-use commons::network::{PacketReader, read_frame, write_frame};
+use commons::network::{PacketReader, read_frame};
 use commons::util::rnd;
 use tokio::net::TcpStream;
 use tokio::net::tcp::OwnedWriteHalf;
@@ -19,12 +19,49 @@ use crate::controller::AuthOutcome;
 use crate::enums::{AccountKickedReason, ConnectionState, LoginFailReason, PlayFailReason};
 use crate::network::encryption::LoginEncryption;
 use crate::network::server_packets;
+use crate::send::{SEND_TIMEOUT, write_frame_within};
 use crate::session::SessionKey;
 use commons::network::traffic::note_inbound_frame;
 
 /// `LoginController.LOGIN_TIMEOUT` — 5 minutes.
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(5 * 60);
-const MAX_PAYLOAD: usize = 8192;
+/// The longest packet a client may send. A login, the longest there is, takes
+/// about 300 bytes. Not in Java, whose clients may send 64 KB.
+const MAX_PAYLOAD: usize = 1024;
+/// How many packets a client may send at once, and how long one more takes to
+/// earn. Logging in and choosing a server takes five.
+const PACKET_BURST: u32 = 20;
+const PACKET_REFILL: Duration = Duration::from_millis(500);
+
+/// What is left of a connection's packets. Not in Java, where one connection
+/// can keep the server answering for as long as it likes.
+struct PacketBudget {
+    left: u32,
+    refilled_at: tokio::time::Instant,
+}
+
+impl PacketBudget {
+    fn new(now: tokio::time::Instant) -> Self {
+        Self {
+            left: PACKET_BURST,
+            refilled_at: now,
+        }
+    }
+
+    /// Takes one packet off. `false` when there is none left.
+    fn take(&mut self, now: tokio::time::Instant) -> bool {
+        while self.left < PACKET_BURST && now >= self.refilled_at + PACKET_REFILL {
+            self.left += 1;
+            self.refilled_at += PACKET_REFILL;
+        }
+        if self.left == PACKET_BURST {
+            self.refilled_at = now; // a full budget earns nothing
+        }
+        let allowed = self.left > 0;
+        self.left = self.left.saturating_sub(1);
+        allowed
+    }
+}
 
 pub struct ClientSession {
     pub session_id: i32,
@@ -73,7 +110,10 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
     let mut encryption = LoginEncryption::new(&session.blowfish_key);
     // LoginController.purge: the whole login session may last at most
     // LOGIN_TIMEOUT before the client is dropped.
-    let session_deadline = tokio::time::Instant::now() + LOGIN_TIMEOUT;
+    let connected_at = tokio::time::Instant::now();
+    let session_deadline = connected_at + LOGIN_TIMEOUT;
+    let login_deadline = connected_at + ctx.timeouts.client_login;
+    let mut budget = PacketBudget::new(connected_at);
 
     // LoginClient constructor: banned address → LoginFail(REASON_NOT_AUTHED),
     // no Init.
@@ -101,8 +141,13 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
     }
 
     loop {
+        let deadline = if session.state == ConnectionState::AuthedLogin {
+            session_deadline
+        } else {
+            login_deadline
+        };
         let mut payload = tokio::select! {
-            frame = tokio::time::timeout_at(session_deadline, read_frame(&mut read, MAX_PAYLOAD)) => {
+            frame = tokio::time::timeout_at(deadline, read_frame(&mut read, MAX_PAYLOAD)) => {
                 match frame {
                     Ok(Ok(Some(payload))) => {
                         note_inbound_frame(session.conn.stats(), payload.len());
@@ -131,6 +176,16 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
             }
         };
 
+        if !budget.take(tokio::time::Instant::now()) {
+            info!("Client {} sent too many packets, disconnected.", session.ip);
+            let _ = close(
+                &mut write,
+                &mut encryption,
+                LoginFailReason::ReasonAccessFailed,
+            )
+            .await;
+            break;
+        }
         if !encryption.decrypt(&mut payload) {
             debug!("Checksum/decrypt failure from {}", session.ip);
             break;
@@ -152,10 +207,10 @@ async fn serve(ctx: Arc<LoginContext>, stream: TcpStream, ip: String, conn: crat
     }
 
     // onDisconnection: not joined a GS yet → free the account on the LS.
-    if let Some(account) = session.account.take()
+    if let (Some(account), Some(key)) = (session.account.take(), session.session_key)
         && !session.joined_gs
     {
-        ctx.controller.remove_authed_client(&account).await;
+        ctx.controller.remove_authed_client(&account, key).await;
     }
     debug!("Client {} disconnected", session.ip);
 }
@@ -238,8 +293,8 @@ async fn dispatch(
             let _ = r.read_i32();
             let raw: [u8; 0x80] = r.read_bytes(0x80).unwrap().try_into().unwrap();
             let decrypted = session.keypair.decrypt_raw(&raw);
-            let user = java_trim(&decrypted[0x40..0x40 + 14]);
-            let password = java_trim(&decrypted[0x60..0x60 + 16]);
+            let user = credential(&decrypted[0x40..0x40 + 14]);
+            let password = credential(&decrypted[0x60..0x60 + 16]);
             finish_auth(ctx, session, user, password, write, encryption, kick_tx).await
         }
         // REQUEST_PI_AGREEMENT_CHECK(0x0E, ConnectionState.AUTHED_LOGIN)
@@ -356,15 +411,15 @@ async fn request_auth_login(
         (
             format!(
                 "{}{}",
-                java_trim(&decrypted[0x4E..0x4E + 50]),
-                java_trim(&decrypted[0xCE..0xCE + 14])
+                credential(&decrypted[0x4E..0x4E + 50]),
+                credential(&decrypted[0xCE..0xCE + 14])
             ),
-            java_trim(&decrypted[0xDC..0xDC + 16]),
+            credential(&decrypted[0xDC..0xDC + 16]),
         )
     } else {
         (
-            java_trim(&decrypted[0x5E..0x5E + 14]),
-            java_trim(&decrypted[0x6C..0x6C + 16]),
+            credential(&decrypted[0x5E..0x5E + 14]),
+            credential(&decrypted[0x6C..0x6C + 16]),
         )
     };
 
@@ -386,6 +441,10 @@ async fn finish_auth(
     // (used for the session-key lookup at server-select) matches the controller's
     // lowercase `authed_clients` and the game server's lowercase `PlayerAuthRequest`.
     let user = user.to_lowercase();
+    // The game server refuses such a name too (`AuthLogin::read`).
+    if !commons::crypt::is_account_name(&user) {
+        return close(write, encryption, LoginFailReason::ReasonAccessFailed).await;
+    }
     let outcome = ctx
         .controller
         .try_auth_login(user.clone(), password, session.ip.clone(), kick_tx.clone())
@@ -443,12 +502,10 @@ async fn finish_auth(
     }
 }
 
-/// `new String(bytes, off, len).trim()` — Java's trim strips every char
-/// `<= ' '` from both ends, which is what removes the NUL padding.
-fn java_trim(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes)
-        .trim_matches(|c| c <= ' ')
-        .to_string()
+/// `new String(bytes, off, len).trim()`: drops the NUL padding and the blanks
+/// around the text, more kinds of them than Java (see `trim_credential`).
+fn credential(bytes: &[u8]) -> String {
+    commons::crypt::trim_credential(&String::from_utf8_lossy(bytes)).to_string()
 }
 
 pub async fn send(
@@ -458,7 +515,7 @@ pub async fn send(
 ) -> std::io::Result<()> {
     let encrypted = encryption.encrypt(body);
     crate::metrics::note_outbound_frame(encrypted.len());
-    write_frame(write, &encrypted).await
+    write_frame_within(write, &encrypted, SEND_TIMEOUT).await
 }
 
 /// Java `ServerList`'s char-count wait: poll the controller until every game
@@ -520,5 +577,27 @@ pub async fn accept_loop(ctx: Arc<LoginContext>, listener: tokio::net::TcpListen
                 debug!("accept failed: {e}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_packet_budget_runs_out_and_refills_with_time() {
+        let start = tokio::time::Instant::now();
+        let mut budget = PacketBudget::new(start);
+        for _ in 0..PACKET_BURST {
+            assert!(budget.take(start));
+        }
+        assert!(!budget.take(start), "the burst is spent");
+        assert!(budget.take(start + PACKET_REFILL), "one was earned");
+        assert!(!budget.take(start + PACKET_REFILL));
+
+        // A long silence earns one burst, not more.
+        let later = start + PACKET_REFILL * 1000;
+        let allowed = (0..100).filter(|_| budget.take(later)).count();
+        assert_eq!(allowed, PACKET_BURST as usize);
     }
 }

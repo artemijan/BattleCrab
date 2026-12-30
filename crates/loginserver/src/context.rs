@@ -3,6 +3,7 @@
 //! that part becomes the controller actor in M3).
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use commons::crypt::{RawRsaKeyPair, ScrambledKeyPair};
 use commons::util::rnd;
@@ -16,8 +17,31 @@ const KEYPAIRS: usize = 10;
 const BLOWFISH_KEYS: usize = 20;
 const GS_KEYPAIRS: usize = 10;
 
+/// How long a connection may take to say who it is. Not Java, which has
+/// only the five minutes of a whole login session: a game-server link that
+/// never registered stayed open for good.
+#[derive(Debug, Clone, Copy)]
+pub struct Timeouts {
+    /// From connecting to a good login. The client connects when the player has
+    /// typed the password, so nobody is thinking meanwhile.
+    pub client_login: Duration,
+    /// From connecting to a registered game server. One already registered may
+    /// be silent: with nobody online there is nothing to say.
+    pub game_server_auth: Duration,
+}
+
+impl Default for Timeouts {
+    fn default() -> Self {
+        Self {
+            client_login: Duration::from_secs(30),
+            game_server_auth: Duration::from_secs(30),
+        }
+    }
+}
+
 pub struct LoginContext {
     pub config: LoginConfig,
+    pub timeouts: Timeouts,
     pub db: DatabaseConnection,
     pub controller: ControllerHandle,
     keypairs: Vec<Arc<ScrambledKeyPair>>,
@@ -63,6 +87,7 @@ impl LoginContext {
 
         Self {
             config,
+            timeouts: Timeouts::default(),
             db,
             controller,
             keypairs,

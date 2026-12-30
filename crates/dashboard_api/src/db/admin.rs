@@ -66,6 +66,27 @@ pub struct GameAccountInfo {
     pub characters: i64,
 }
 
+/// The columns of a [`MasterSummary`], for a query on `accounts a`.
+const MASTER_COLUMNS: &str = "a.email, a.is_verified, a.\"accessLevel\" AS access_level, \
+     a.created_time, a.lastactive, \
+     (SELECT COUNT(*) FROM accounts g \
+        WHERE g.login IS NOT NULL AND lower(g.email) = lower(a.email)) AS game_accounts, \
+     (SELECT COUNT(*) FROM characters c WHERE c.deletetime = 0 AND c.account_name IN \
+        (SELECT g.login FROM accounts g \
+           WHERE g.login IS NOT NULL AND lower(g.email) = lower(a.email))) AS characters";
+
+fn to_master(row: &QueryResult) -> Result<MasterSummary, entities::sea_orm::DbErr> {
+    Ok(MasterSummary {
+        email: row.try_get("", "email")?,
+        is_verified: row.try_get::<Option<i32>>("", "is_verified")?.unwrap_or(0) != 0,
+        access_level: row.try_get("", "access_level")?,
+        created_time: row.try_get("", "created_time")?,
+        last_active: row.try_get("", "lastactive")?,
+        game_accounts: row.try_get("", "game_accounts")?,
+        characters: row.try_get("", "characters")?,
+    })
+}
+
 /// Turns user input into a `LIKE` pattern that matches it literally.
 ///
 /// Without the escaping, a search for `%` would match every row — harmless for
@@ -190,37 +211,38 @@ pub async fn list_masters(
         .query_all_raw(portable(
             db,
             &format!(
-                "SELECT a.email, a.is_verified, a.\"accessLevel\" AS access_level, \
-                   a.created_time, a.lastactive, \
-                   (SELECT COUNT(*) FROM accounts g \
-                      WHERE g.login IS NOT NULL AND lower(g.email) = lower(a.email)) AS game_accounts, \
-                   (SELECT COUNT(*) FROM characters c WHERE c.deletetime = 0 AND c.account_name IN \
-                      (SELECT g.login FROM accounts g \
-                         WHERE g.login IS NOT NULL AND lower(g.email) = lower(a.email))) AS characters \
-                 FROM accounts a WHERE {WHERE} \
+                "SELECT {MASTER_COLUMNS} FROM accounts a WHERE {WHERE} \
                  ORDER BY {order} LIMIT ? OFFSET ?"
             ),
             values,
         ))
         .await?;
 
-    let masters = rows
-        .iter()
-        .map(|row| {
-            Ok(MasterSummary {
-                email: row.try_get("", "email")?,
-                is_verified: row.try_get::<Option<i32>>("", "is_verified")?.unwrap_or(0) != 0,
-                access_level: row.try_get("", "access_level")?,
-                created_time: row.try_get("", "created_time")?,
-                last_active: row.try_get("", "lastactive")?,
-                game_accounts: row.try_get("", "game_accounts")?,
-                characters: row.try_get("", "characters")?,
-            })
-        })
-        .collect::<Result<Vec<_>, entities::sea_orm::DbErr>>()?;
+    let masters = rows.iter().map(to_master).collect::<Result<Vec<_>, _>>()?;
 
     Ok((masters, total))
 }
+
+/// The one master account at `email`, with the fields and counts of its row in
+/// [`list_masters`]. Not a search: that also matches longer addresses and game
+/// logins that contain this one.
+pub async fn master_summary(
+    db: &DatabaseConnection,
+    email: &str,
+) -> ApiResult<Option<MasterSummary>> {
+    let row = db
+        .query_one_raw(portable(
+            db,
+            &format!(
+                "SELECT {MASTER_COLUMNS} FROM accounts a \
+                 WHERE a.login IS NULL AND lower(a.email) = lower(?)"
+            ),
+            vec![super::accounts::normalize_email(email).into()],
+        ))
+        .await?;
+    Ok(row.as_ref().map(to_master).transpose()?)
+}
+
 fn to_game_account(row: &QueryResult) -> Result<GameAccountInfo, entities::sea_orm::DbErr> {
     Ok(GameAccountInfo {
         login: row.try_get("", "login")?,

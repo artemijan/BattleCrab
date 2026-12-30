@@ -97,6 +97,7 @@
 		<skill skillName="Death Spike" skillId="1148" skillLevel="2" getLevel="48" levelUpSp="67" />
 		<skill skillName="Poisonous Cloud" skillId="1167" skillLevel="3" getLevel="48" levelUpSp="67" />
 		
+		<skill skillName="Acumen" skillId="1085" skillLevel="3" getLevel="48" levelUpSp="67" />
 		<skill skillName="Anti Magic" skillId="146" skillLevel="22" getLevel="52" levelUpSp="96" />
 		<skill skillName="Anti Magic" skillId="146" skillLevel="23" getLevel="52" levelUpSp="96" />
 		<skill skillName="Anti Magic" skillId="146" skillLevel="24" getLevel="52" levelUpSp="96" />
@@ -430,5 +431,30 @@
 		<skill skillName="Sleep" skillId="1069" skillLevel="42" getLevel="74" levelUpSp="1000" />
 		<skill skillName="Death Spike" skillId="1148" skillLevel="13" getLevel="74" levelUpSp="1000" />
 		<skill skillName="Poisonous Cloud" skillId="1167" skillLevel="6" getLevel="74" levelUpSp="1000" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Shield" skillId="1040" skillLevel="3" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Empower" skillId="1059" skillLevel="2" getLevel="44" levelUpSp="37" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="3" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="2" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Empower" skillId="1059" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="4" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="4" getLevel="56" levelUpSp="105" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="4" getLevel="56" levelUpSp="105" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="5" getLevel="60" levelUpSp="151" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="5" getLevel="62" levelUpSp="200" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="62" levelUpSp="200" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="5" getLevel="64" levelUpSp="210" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="6" getLevel="68" levelUpSp="478" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="6" getLevel="70" levelUpSp="711" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="6" getLevel="70" levelUpSp="711" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="2" getLevel="70" levelUpSp="711" />
 	</skillTree>
 </list>

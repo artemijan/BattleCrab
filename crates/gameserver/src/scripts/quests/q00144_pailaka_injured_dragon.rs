@@ -26,19 +26,20 @@ const MAX_LEVEL: i32 = 77;
 
 /// `Instance.finishInstance()`: the configured time to leave.
 const FINISH_MIN: i32 = 5;
+/// The NPC versions (43xx) of the buffs this server made self-only.
 const BUFFS: [(i32, i32); 12] = [
     (1086, 2),
-    (1204, 2),
-    (1059, 3),
+    (4342, 2),
+    (4356, 3),
     (1085, 3),
     (1078, 6),
-    (1068, 3),
+    (4345, 3),
     (1240, 3),
-    (1077, 3),
-    (1242, 3),
+    (4359, 3),
+    (4360, 3),
     (1062, 2),
     (1268, 4),
-    (1045, 6),
+    (4347, 6),
 ];
 const MAX_BUFFS: i32 = 5;
 /// Round 22: once the officer is spent (script value 1) a buff button does

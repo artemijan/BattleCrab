@@ -164,6 +164,12 @@ fn a_snap_inside_one_zone_cell_does_not_revalidate_zones() {
     use data::model::components::space::ZoneFlags;
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
+    // The fixture's template has no speed, and nobody drifts at speed 0.
+    {
+        let speeds = world.objects.get_component_mut::<Speeds>(&ME).unwrap();
+        speeds.run_spd = 120.0;
+        speeds.running = true;
+    }
     let before = world
         .objects
         .get_component::<ZoneFlags>(&ME)

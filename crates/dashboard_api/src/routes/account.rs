@@ -14,7 +14,7 @@ use axum::response::IntoResponse;
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use crate::auth::{cookie, verify_password};
+use crate::auth::{cookie, hash_password, verify_password};
 use crate::db::{accounts, characters, items};
 use crate::error::{ApiError, ApiResult};
 use crate::routes::{current_account, validate_login, validate_password};
@@ -49,14 +49,16 @@ async fn change_password(
 ) -> ApiResult<impl IntoResponse> {
     let account = current_account(&app, &headers).await?;
 
-    if !verify_password(&body.current_password, &account.password) {
+    if !verify_password(&body.current_password, &account.password).await {
         return Err(ApiError::InvalidCredentials);
     }
-    validate_password(&body.new_password, &app.config)?;
+    let password = validate_password(&body.new_password, &app.config)?;
 
-    let hash = commons::crypt::hash_password(&body.new_password);
+    let hash = hash_password(password).await;
     let subject = account.subject().to_string();
-    accounts::set_master_password(&app.db, &subject, &hash).await?;
+    if !accounts::replace_master_password(&app.db, &subject, &account.password, &hash).await? {
+        return Err(ApiError::InvalidCredentials);
+    }
     tracing::info!("password changed for {subject}");
 
     // The old cookie signed over the old hash and is now dead — including this
@@ -153,11 +155,11 @@ async fn create_game_account(
     }
 
     let login = validate_login(&body.login, &app.config)?;
-    validate_password(&body.password, &app.config)?;
+    let password = validate_password(&body.password, &app.config)?;
 
     // Same hash the login server writes, so the row is indistinguishable from
     // one the game auto-created.
-    let hash = commons::crypt::hash_password(&body.password);
+    let hash = hash_password(password).await;
     let subject = account.subject().to_string();
 
     accounts::create_game_account(

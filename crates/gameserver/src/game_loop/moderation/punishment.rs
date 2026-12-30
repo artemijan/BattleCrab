@@ -68,7 +68,54 @@ pub(crate) fn on_expire(world: &mut World, punishment_id: i32) {
     // `PunishmentTask.run` → `PunishmentManager.stopPunishment`, which lifts a
     // ban's access level too.
     set_ban_access_level(world, &task, 0);
+    record_punishment(world, "punishment_expire", &task, "system");
     end_effect(world, &task);
+}
+
+/// The audit record of a punishment placed or lifted. Not in Java, whose
+/// `GMAudit.logAction` covers the GM commands alone and only with `GMAudit` on:
+/// here every way into the engine is recorded, the automatic ones too, and
+/// always. `target` is a character's name, else the key itself.
+fn record_punishment(world: &World, event: &str, task: &Punishment, by: &str) {
+    let char_id = match task.affect {
+        PunishmentAffect::Character => task.key.parse::<i32>().ok(),
+        _ => None,
+    };
+    let target = char_id
+        .map(|id| crate::game_loop::mail::char_name_by_id(world, id))
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| task.key.clone());
+    commons::audit::record(
+        commons::audit::Category::GmAudit,
+        serde_json::json!({
+            "event": event,
+            "source": "game_server",
+            "by": by,
+            "punishment": task.ptype.as_str(),
+            "affect": task.affect.as_str(),
+            "target": target,
+            "target_oid": char_id,
+            "expires_at": (task.expiration > 0).then_some(task.expiration),
+            "reason": task.reason,
+        }),
+    );
+}
+
+/// The audit record of an access level set outside a punishment: a negative
+/// one is a ban, and any other lifts it. `target` is an account or a
+/// character's name.
+pub(crate) fn record_access_level(affect: PunishmentAffect, target: &str, level: i32, by: &str) {
+    commons::audit::record(
+        commons::audit::Category::GmAudit,
+        serde_json::json!({
+            "event": "access_level",
+            "source": "game_server",
+            "by": by,
+            "affect": affect.as_str(),
+            "target": target,
+            "level": level,
+        }),
+    );
 }
 
 /// `PunishmentManager.startPunishment`/`stopPunishment`'s BAN arm: an account
@@ -157,6 +204,7 @@ pub(crate) fn start_punishment(
         punished_by,
     });
     set_ban_access_level(world, &task, -1);
+    record_punishment(world, "punishment_add", &task, &task.punished_by);
     world
         .punishments
         .add(task.clone(), commons::util::now_millis());
@@ -165,13 +213,25 @@ pub(crate) fn start_punishment(
     true
 }
 
-/// Java `admin_punishment_remove`: drop a punishment, end its row, and run
-/// its onEnd effect. Returns `false` if there was no such punishment.
+/// [`lift_punishment`] by the server itself.
 pub(crate) fn stop_punishment(
     world: &mut World,
     key: &str,
     affect: PunishmentAffect,
     ptype: PunishmentType,
+) -> bool {
+    lift_punishment(world, key, affect, ptype, "system")
+}
+
+/// Java `admin_punishment_remove`: drop a punishment, end its row, and run
+/// its onEnd effect. `by` is who lifts it, for the audit record. Returns
+/// `false` if there was no such punishment.
+pub(crate) fn lift_punishment(
+    world: &mut World,
+    key: &str,
+    affect: PunishmentAffect,
+    ptype: PunishmentType,
+    by: &str,
 ) -> bool {
     let Some(task) = world.punishments.remove(key, affect, ptype) else {
         return false;
@@ -181,6 +241,7 @@ pub(crate) fn stop_punishment(
         at: commons::util::now_millis(),
     });
     set_ban_access_level(world, &task, 0);
+    record_punishment(world, "punishment_remove", &task, by);
     end_effect(world, &task);
     true
 }
@@ -492,12 +553,14 @@ pub(crate) fn stop_character_punishment(
     world: &mut World,
     char_id: i32,
     ptype: PunishmentType,
+    by: &str,
 ) -> bool {
-    stop_punishment(
+    lift_punishment(
         world,
         &char_id.to_string(),
         PunishmentAffect::Character,
         ptype,
+        by,
     )
 }
 
@@ -754,6 +817,9 @@ pub(crate) fn handle_jail_return(world: &mut World, player_oid: i32) {
 // `IllegalPlayerActionTask`, G35)
 // ---------------------------------------------------------------------------
 
+/// Who punishes an illegal action, in the punishment's row and the audit log.
+const ILLEGAL_ACTION: &str = "IllegalPlayerActionTask";
+
 /// [`handle_illegal_player_action`] at the configured severity
 /// (`Config.DefaultPunish`) — what every packet-validation failure wants.
 ///
@@ -806,7 +872,10 @@ pub(crate) fn handle_illegal_player_action(
                     char_id: object_id,
                     level: -1,
                 });
+                let name = crate::game_loop::mail::char_name_by_id(world, object_id);
+                record_access_level(PunishmentAffect::Character, &name, -1, ILLEGAL_ACTION);
                 if let Some(account) = account {
+                    record_access_level(PunishmentAffect::Account, &account, -1, ILLEGAL_ACTION);
                     let _ = world.login.link.send(
                         network::loginlink::LoginLinkCommand::SetAccountAccessLevel {
                             account,
@@ -892,7 +961,7 @@ pub(crate) fn on_illegal_action_punish(
                 PunishmentType::Ban,
                 expiration,
                 message.to_string(),
-                "IllegalPlayerActionTask".to_string(),
+                ILLEGAL_ACTION.to_string(),
             );
             crate::game_loop::helpers::disconnect_player(world, object_id);
         }
@@ -904,7 +973,7 @@ pub(crate) fn on_illegal_action_punish(
                 PunishmentType::Jail,
                 expiration,
                 message.to_string(),
-                "IllegalPlayerActionTask".to_string(),
+                ILLEGAL_ACTION.to_string(),
             );
         }
     }

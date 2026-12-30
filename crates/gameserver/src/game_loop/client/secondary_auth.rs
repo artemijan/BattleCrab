@@ -75,7 +75,7 @@ pub(crate) fn on_loaded(
 
 /// `cryptPassword`: Base64 of the SHA-1 of the UTF-8 bytes.
 fn crypt(password: &str) -> String {
-    commons::crypt::hash_password(password)
+    commons::crypt::sha1_password(password)
 }
 
 /// `validatePassword`: `StringUtil.isNumeric` (every UTF-16 unit a

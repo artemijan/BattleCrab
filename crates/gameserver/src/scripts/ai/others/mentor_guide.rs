@@ -13,6 +13,16 @@ const MENTOR_GUIDE: i32 = 33587;
 const MENTEE_CERT: i32 = 33800;
 const DIPLOMA: i32 = 33805;
 const MAX_LEVEL: i32 = 85;
+/// The pages the guide's buttons open. Java answers with whatever it is asked
+/// for.
+const PAGES: [&str; 6] = [
+    "33587-01.htm",
+    "33587-02.htm",
+    "33587-03.htm",
+    "33587-05.htm",
+    "33587-06.htm",
+    "33587-07.htm",
+];
 
 pub struct MentorGuide;
 
@@ -56,9 +66,6 @@ impl QuestScript for MentorGuide {
             }
             return Some("33587-04.htm".to_string());
         }
-        if event.starts_with("REMOVE_BUFFS") {
-            return None;
-        }
-        Some(event.to_string())
+        PAGES.contains(&event).then(|| event.to_string())
     }
 }

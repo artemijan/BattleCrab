@@ -4,6 +4,7 @@ use super::character_load::{characters_by_id, load_items};
 use entities::entity;
 
 use entities::sea_orm::DatabaseConnection;
+use entities::sea_orm::DbErr;
 use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 /// The whole `clan_notices` table (Java `Clan.restoreNotice`).
@@ -16,11 +17,12 @@ pub(crate) async fn load_clan_notices(db: &DatabaseConnection) -> Vec<(i32, bool
         .map(|n| (n.clan_id, n.enabled.eq_ignore_ascii_case("true"), n.notice))
         .collect()
 }
-pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<data::model::clan::Clan> {
-    let clan_rows = entity::clan_data::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default();
+/// A failed read fails the lot: a clan loaded without its warehouse would have
+/// the stored one replaced by nothing at the next deposit.
+pub(crate) async fn load_clans(
+    db: &DatabaseConnection,
+) -> Result<Vec<data::model::clan::Clan>, DbErr> {
+    let clan_rows = entity::clan_data::Entity::find().all(db).await?;
     let mut out = Vec::with_capacity(clan_rows.len());
     for row in &clan_rows {
         let clan_id = row.clan_id;
@@ -28,18 +30,16 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<data::model::clan
         let member_rows = entity::characters::Entity::find()
             .filter(entity::characters::Column::Clanid.eq(clan_id))
             .all(db)
-            .await
-            .unwrap_or_default();
+            .await?;
         // Clan warehouse contents (`owner_id = clan_id`, `loc = "CLANWH"`).
-        let wh_rows = load_items(db, clan_id).await;
+        let wh_rows = load_items(db, clan_id).await?;
         // Clan skills (Java `Clan.restoreSkills`): `sub_pledge_id = -2` is the
         // main set; the other ids are sorted into `sub_pledge_skills` once the
         // sub-pledges are known (below).
         let skill_rows: Vec<(i32, i32, i32)> = entity::clan_skills::Entity::find()
             .filter(entity::clan_skills::Column::ClanId.eq(clan_id))
             .all(db)
-            .await
-            .unwrap_or_default()
+            .await?
             .into_iter()
             .map(|s| (s.sub_pledge_id, s.skill_id, s.skill_level))
             .collect();
@@ -47,8 +47,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<data::model::clan
         let rank_privs = entity::clan_privs::Entity::find()
             .filter(entity::clan_privs::Column::ClanId.eq(clan_id))
             .all(db)
-            .await
-            .unwrap_or_default()
+            .await?
             .into_iter()
             .map(|r| (r.rank, r.privs))
             .filter(|&(rank, _)| rank != -1)
@@ -71,8 +70,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<data::model::clan
                     c::CLAN_CONTRIBUTION_TOTAL_PREVIOUS,
                 ]))
                 .all(db)
-                .await
-                .unwrap_or_default()
+                .await?
             {
                 let Ok(val) = v.val.trim().parse::<i32>() else {
                     continue;
@@ -91,8 +89,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<data::model::clan
             entity::clan_variables::Entity::find()
                 .filter(entity::clan_variables::Column::ClanId.eq(clan_id))
                 .all(db)
-                .await
-                .unwrap_or_default()
+                .await?
                 .into_iter()
                 .map(|r| (r.var, r.val)),
         );
@@ -101,8 +98,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<data::model::clan
             entity::clan_subpledges::Entity::find()
                 .filter(entity::clan_subpledges::Column::ClanId.eq(clan_id))
                 .all(db)
-                .await
-                .unwrap_or_default()
+                .await?
                 .into_iter()
                 .map(|r| {
                     (
@@ -178,7 +174,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<data::model::clan
                 .collect(),
         });
     }
-    out
+    Ok(out)
 }
 /// `ClanTable.restoreClanWars` — the `clan_wars` table (ids in the varchar
 /// columns, as Java writes them).

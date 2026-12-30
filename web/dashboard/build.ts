@@ -6,6 +6,8 @@
 import { rm } from "node:fs/promises";
 import tailwind from "bun-plugin-tailwind";
 
+import { headersFile } from "./security-headers";
+
 const outdir = "./dist";
 
 // Sourcemaps are opt-in: `dist/` is embedded into the Rust binary, and the map
@@ -87,6 +89,10 @@ if (!(await ogImage.exists())) {
   process.exit(1);
 }
 await Bun.write(`${outdir}/${OG_IMAGE}`, ogImage);
+
+// From the built page, whose inline script the policy allows by its hash.
+const html = await Bun.file(`${outdir}/index.html`).text();
+await Bun.write(`${outdir}/_headers`, headersFile(html, apiBaseUrl));
 
 const total = result.outputs.reduce((sum, output) => sum + output.size, 0);
 console.log(`built ${result.outputs.length} files (${(total / 1024).toFixed(1)} KiB) -> ${outdir}`);

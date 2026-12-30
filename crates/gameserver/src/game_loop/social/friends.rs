@@ -11,7 +11,7 @@ use crate::game_loop::social::chat::block_list;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::char_data::FriendInfo;
-use data::model::components::social::{FriendMemos, Friends};
+use data::model::components::social::{FriendMemos, Friends, TransactionKind};
 use network::client_packets as cp;
 use network::server_packets::{self, FriendEntry, SmParam, friend_status_mode, sm_ids};
 
@@ -270,7 +270,7 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         return;
     }
 
-    requests::on_transaction_request(world, player, friend);
+    requests::on_transaction_request(world, player, friend, TransactionKind::Friend);
     let requestor_name = player_name_or_empty(world, player);
     send_to_player(
         world,
@@ -291,7 +291,7 @@ pub(crate) fn handle_request_answer_friend_invite(world: &mut World, client_id: 
     };
     let response = cp::social::read_friend_answer(body).unwrap_or(0);
 
-    let Some(requestor) = requests::active_requester(world, player) else {
+    let Some(requestor) = requests::requester_for(world, player, TransactionKind::Friend) else {
         return;
     };
     if requestor == player {
@@ -332,7 +332,7 @@ pub(crate) fn handle_request_answer_friend_invite(world: &mut World, client_id: 
             &[],
         );
     }
-    requests::set_active_requester(world, player, None);
+    requests::clear_active_request(world, player);
     requests::on_transaction_response(world, requestor);
 }
 

@@ -98,6 +98,7 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
         | ScheduledTask::EffectPointDespawn { .. }
         | ScheduledTask::RefreshVisuals { .. }
         | ScheduledTask::BuffExpire { .. }
+        | ScheduledTask::SuppressedBuffsReturn { .. }
         | ScheduledTask::AlterSkillReset { .. }
         | ScheduledTask::SkillsReenable { .. }
         | ScheduledTask::CubicAction { .. }
@@ -430,6 +431,9 @@ fn run_skill_task(world: &mut World, task: ScheduledTask) {
                     skills::effects::FinishType::Normal,
                 );
             }
+        }
+        ScheduledTask::SuppressedBuffsReturn { object_id } => {
+            skills::effects::suppress::give_back(world, object_id);
         }
         ScheduledTask::AlterSkillReset { player } => {
             crate::game_loop::skills::alter::reset(world, player);

@@ -161,6 +161,36 @@ fn every_shipped_config_reads_and_is_long_over() {
     }
 }
 
+/// An event's NPC that a GM spawned out of season neither sells nor gives: not
+/// by its buttons, nor by its menu.
+#[test]
+fn an_event_that_is_not_on_answers_no_press() {
+    let (mut world, _db, mut rx) = setup();
+    give(&mut world, ADENA, 10_000);
+    beside(&mut world, 4305);
+    press(&mut world, &mut rx, "LoversJubilee", "50020_6");
+    assert_eq!(count_of(&world, ME, 20906), 0, "never begun");
+    let idx = begin(&mut world, "LoversJubilee");
+    press(&mut world, &mut rx, "LoversJubilee", "50020_6");
+    assert_eq!(count_of(&world, ME, 20906), 10, "on");
+    lte::stop_event(&mut world, idx);
+    press(&mut world, &mut rx, "LoversJubilee", "50020_6");
+    assert_eq!(count_of(&world, ME, 20906), 10, "over");
+    assert_eq!(count_of(&world, ME, ADENA), 5_000);
+
+    let dandy = beside(&mut world, 33930);
+    let scrolls = |world: &World| count_of(world, ME, 38847) + count_of(world, ME, 38848);
+    let ask = |world: &mut World| {
+        let command = "menu_select?ask=-10001001&reply=1";
+        game_loop::quests::dispatch::notify_menu_select(world, 1, ME, dandy, command);
+    };
+    ask(&mut world);
+    assert_eq!(scrolls(&world), 0);
+    begin(&mut world, "DandysDragonWeapons");
+    ask(&mut world);
+    assert_eq!(scrolls(&world), 1);
+}
+
 /// The whole drop path: a monster dies and the event's item is looted.
 #[test]
 fn a_monster_of_an_event_drops_its_item() {
@@ -187,6 +217,7 @@ fn a_monster_of_an_event_drops_its_item() {
 fn the_heavy_medal_game_climbs_and_ends_at_the_wolf() {
     const MEDAL: i32 = 6393;
     let (mut world, _db, mut rx) = setup();
+    begin(&mut world, "HeavyMedal");
     beside(&mut world, 31229);
     give(&mut world, MEDAL, 75);
     for badge in 6399..=6402 {
@@ -206,6 +237,7 @@ fn the_heavy_medal_game_climbs_and_ends_at_the_wolf() {
 #[test]
 fn what_is_daily_has_to_wait() {
     let (mut world, _db, mut rx) = setup();
+    begin(&mut world, "FreyaCelebration");
     beside(&mut world, 13296);
     give(&mut world, ADENA, 1);
     press(&mut world, &mut rx, "FreyaCelebration", "give_potion");
@@ -221,6 +253,7 @@ fn what_is_daily_has_to_wait() {
     assert_eq!(count_of(&world, ME, 15440), 1);
 
     // Master Yogi's 24, at his price and once in six hours.
+    begin(&mut world, "MasterOfEnchanting");
     beside(&mut world, 32599);
     take_items(&mut world, 1, ME, ADENA, 1);
     give(&mut world, ADENA, 10_000_000);
@@ -237,6 +270,7 @@ fn what_is_daily_has_to_wait() {
 #[test]
 fn the_necklaces_of_the_jubilee_come_once_each() {
     let (mut world, _db, mut rx) = setup();
+    begin(&mut world, "LoversJubilee");
     beside(&mut world, 4305);
     let (_, out) = press(&mut world, &mut rx, "LoversJubilee", "50020_6");
     assert!(has_sm(&out, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA));
@@ -257,6 +291,7 @@ fn the_necklaces_of_the_jubilee_come_once_each() {
 #[test]
 fn the_words_of_the_letter_collector() {
     let (mut world, _db, mut rx) = setup();
+    begin(&mut world, "LetterCollector");
     beside(&mut world, 33873);
     for letter in [3887, 3884, 3879, 3877, 3880, 3885] {
         give(&mut world, letter, 1);
@@ -278,6 +313,7 @@ fn a_fairys_blessing_leaves_a_mark_when_borne_to_its_end() {
     const MARK: i32 = 40313;
     const TWO_HOURS: u64 = 72_010;
     let (mut world, _db, mut rx) = setup();
+    begin(&mut world, "HuntForSanta");
     beside(&mut world, 34008);
     press(&mut world, &mut rx, "HuntForSanta", "receiveBuffAll");
     advance_ticks(&mut world, TWO_HOURS);

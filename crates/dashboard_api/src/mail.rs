@@ -6,8 +6,8 @@
 //!
 //! **Disabled by default.** With no SMTP credentials configured the mailer logs
 //! the link instead of sending it, which is what makes local development work
-//! without an SES account. Production is expected to configure it; `main`
-//! warns at boot when it is not.
+//! without an SES account. A release build refuses to start that way unless told
+//! to (`state::App::check_services`).
 
 use lettre::message::{Mailbox, MultiPart, SinglePart, header::ContentType};
 use lettre::transport::smtp::authentication::Credentials;

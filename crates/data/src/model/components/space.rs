@@ -112,6 +112,24 @@ pub struct ClientPos {
     pub heading: i32,
 }
 
+/// How far a player's own position reports may still carry them — no Java
+/// counterpart (Java takes any reported point). Kept by
+/// `space::position::reported`; absent until the first report.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct ReportBudget {
+    /// The last report that was accepted, or where the server last put the
+    /// player, whichever is newer.
+    pub at: (i32, i32, i32),
+    /// Distance the reports may still cover, refilled by the move speed.
+    pub distance: f64,
+    /// The move speed at the last report.
+    pub speed: f64,
+    /// When `distance` was last refilled.
+    pub refilled_tick: u64,
+    /// No correction goes out before this tick.
+    pub quiet_until_tick: u64,
+}
+
 /// `AbstractAI.isFollowing()` — an attack-follow toward `target_object_id` is
 /// registered (Java: the actor sits in `CreatureFollowTaskManager`'s
 /// `ATTACK_FOLLOW_CREATURES` map, put there by `startFollow`, taken out by

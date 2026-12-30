@@ -41,5 +41,8 @@
 		<skill skillName="Raging Force" skillId="346" skillLevel="4" getLevel="83" levelUpSp="9000" />
 		<skill skillName="Force Storm" skillId="35" skillLevel="33" getLevel="83" levelUpSp="9000" />
 		<skill skillName="Rush Impact" skillId="995" skillLevel="1" getLevel="83" levelUpSp="9000" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="83" levelUpSp="8000" />
 	</skillTree>
 </list>

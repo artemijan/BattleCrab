@@ -58,6 +58,7 @@ fn test_config() -> DashboardConfig {
         // Email stays disabled in tests: the mailer then logs instead of
         // sending, so nothing tries to reach an SMTP server.
         smtp_host: String::new(),
+        email_off: false,
         smtp_port: 587,
         smtp_from: "BattleCrab <no-reply@battlecrab.com>".into(),
         smtp_username: String::new(),
@@ -65,6 +66,7 @@ fn test_config() -> DashboardConfig {
         // Captcha stays disabled by default, same rationale as SMTP. Tests
         // that exercise the enabled path swap in `TurnstileVerifier::for_tests`.
         turnstile_secret: String::new(),
+        captcha_off: false,
         alert_webhook: String::new(),
     }
 }
@@ -234,7 +236,7 @@ async fn register_stores_the_hash_the_game_client_expects() {
     assert_eq!(response.status(), StatusCode::CREATED);
 
     // This is the acceptance test for the whole design: the stored value must be
-    // Base64(SHA1(pw)), exactly as the login server writes it — the game
+    // one the login server verifies, salted as it writes them itself — the game
     // accounts created under this master reuse the hash, so a mismatch here
     // produces accounts the real client cannot log into.
     //
@@ -247,7 +249,8 @@ async fn register_stores_the_hash_the_game_client_expects() {
             .unwrap();
     assert_eq!(login, None, "a master account has no game login");
     assert_eq!(email, "alice@example.com");
-    assert_eq!(password, commons::crypt::hash_password("correct-horse"));
+    assert!(commons::crypt::verify_password("correct-horse", &password));
+    assert!(!commons::crypt::password_needs_upgrade(&password));
     assert_eq!(is_verified, Some(0), "a fresh registration is unverified");
 }
 
@@ -603,9 +606,8 @@ async fn a_game_account_is_created_under_the_masters_address() {
             .unwrap();
     assert_eq!(login, "alice1", "logins are stored lowercased");
     assert_eq!(email, "alice@example.com");
-    assert_eq!(
-        password,
-        commons::crypt::hash_password("game-password"),
+    assert!(
+        commons::crypt::verify_password("game-password", &password),
         "must be the game's own hash or the client cannot log in with it"
     );
     assert_eq!(is_verified, None, "a game account is not an identity");
@@ -1074,6 +1076,211 @@ async fn login_is_rate_limited() {
     assert!(saw_rate_limit, "brute force must eventually be throttled");
 }
 
+/// Anyone can type an account's address with a wrong password. That slows down
+/// guessing at the account, from any address, but does not keep its owner out.
+#[tokio::test]
+async fn strangers_cannot_lock_the_owner_out() {
+    let (app, _pool) = test_app().await;
+    let login = |ip: &str, password: &str| {
+        app.clone().oneshot(post_as_ip(
+            "/api/v1/auth/login",
+            ip,
+            serde_json::json!({ "email": "alice@example.com", "password": password }),
+        ))
+    };
+    app.clone()
+        .oneshot(post(
+            "/api/v1/auth/register",
+            serde_json::json!({ "email": "alice@example.com", "password": "correct-horse" }),
+        ))
+        .await
+        .unwrap();
+
+    // Twice the account's budget of 5, each from an address of its own.
+    for i in 0..10 {
+        let response = login(&format!("203.0.113.{i}"), "wrong-horse").await;
+        assert_eq!(response.unwrap().status(), StatusCode::UNAUTHORIZED);
+    }
+    // One address gets three tries now instead of its usual five.
+    for expected in [
+        StatusCode::UNAUTHORIZED,
+        StatusCode::UNAUTHORIZED,
+        StatusCode::UNAUTHORIZED,
+        StatusCode::TOO_MANY_REQUESTS,
+    ] {
+        let response = login("192.0.2.1", "wrong-horse").await.unwrap();
+        assert_eq!(response.status(), expected);
+    }
+
+    let owner = login("198.51.100.2", "correct-horse").await.unwrap();
+    assert_eq!(owner.status(), StatusCode::OK);
+}
+
+/// Signing in to an account of one's own does not refill the address's budget
+/// for guessing at others.
+#[tokio::test]
+async fn a_sign_in_does_not_buy_more_guesses() {
+    let (app, _pool) = test_app().await;
+    let login = |email: String, password: &str| {
+        app.clone().oneshot(post(
+            "/api/v1/auth/login",
+            serde_json::json!({ "email": email, "password": password }),
+        ))
+    };
+    app.clone()
+        .oneshot(post(
+            "/api/v1/auth/register",
+            serde_json::json!({ "email": "mallory@example.com", "password": "correct-horse" }),
+        ))
+        .await
+        .unwrap();
+
+    // Budget 5. A new victim each time, so that only the address adds up.
+    for i in 0..5 {
+        let own = login("mallory@example.com".into(), "correct-horse").await;
+        assert_eq!(own.unwrap().status(), StatusCode::OK, "round {i}");
+        let guess = login(format!("victim{i}@example.com"), "guess").await;
+        assert_eq!(guess.unwrap().status(), StatusCode::UNAUTHORIZED);
+    }
+    let guess = login("victim5@example.com".into(), "guess").await.unwrap();
+    assert_eq!(guess.status(), StatusCode::TOO_MANY_REQUESTS);
+}
+
+/// A master account from before the salted hashes signs in, gets a salted one,
+/// and a session that is good for it.
+#[tokio::test]
+async fn an_old_hash_still_signs_in_and_is_replaced() {
+    let (app, pool) = test_app().await;
+    let old = commons::crypt::sha1_password("correct-horse");
+    q(
+        "INSERT INTO accounts (login, password, email, is_verified, lastactive, \"accessLevel\")
+         VALUES (NULL, ?, 'alice@example.com', 1, 0, 0)",
+    )
+    .bind(old.clone())
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    for (password, expected) in [
+        ("wrong-horse", StatusCode::UNAUTHORIZED),
+        ("correct-horse", StatusCode::OK),
+        ("correct-horse", StatusCode::OK),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(post(
+                "/api/v1/auth/login",
+                serde_json::json!({ "email": "alice@example.com", "password": password }),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), expected);
+        let stored: String = scalar("SELECT password FROM accounts")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        if expected != StatusCode::OK {
+            assert_eq!(stored, old, "only a sign-in replaces it");
+            continue;
+        }
+        assert!(!commons::crypt::password_needs_upgrade(&stored));
+        assert!(commons::crypt::verify_password(password, &stored));
+        let me = app
+            .clone()
+            .oneshot(get_with_cookie(
+                "/api/v1/auth/me",
+                &session_cookie(&response),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(me.status(), StatusCode::OK, "the session is good");
+    }
+}
+
+/// An address no account can have is a failed sign-in like any other, but is not
+/// remembered: it spends no budget.
+#[tokio::test]
+async fn an_over_long_address_is_refused_before_the_limiter() {
+    let (app, _pool) = test_app().await;
+    let login = |email: String| {
+        app.clone().oneshot(post(
+            "/api/v1/auth/login",
+            serde_json::json!({ "email": email, "password": "wrong-horse" }),
+        ))
+    };
+    // Twice the budget of 5.
+    for _ in 0..10 {
+        let response = login(format!("{}@example.com", "a".repeat(243)))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            body_json(response).await["error"]["code"],
+            "invalid_credentials"
+        );
+    }
+    let normal = login("alice@example.com".into()).await.unwrap();
+    assert_eq!(
+        normal.status(),
+        StatusCode::UNAUTHORIZED,
+        "budget untouched"
+    );
+}
+
+/// One address walking through account names leaves no more of them in the
+/// limiter than its own budget allows.
+#[tokio::test]
+async fn an_address_over_its_limit_adds_no_account_keys() {
+    let pool = TestPool::migrated().await;
+    let state = Arc::new(App::new(pool.db.clone(), test_config()));
+    let app = dashboard_api::app(state.clone());
+    for i in 0..6 {
+        let response = app
+            .clone()
+            .oneshot(post(
+                "/api/v1/auth/login",
+                serde_json::json!({ "email": format!("user{i}@example.com"), "password": "x" }),
+            ))
+            .await
+            .unwrap();
+        let expected = if i < 5 {
+            StatusCode::UNAUTHORIZED
+        } else {
+            StatusCode::TOO_MANY_REQUESTS
+        };
+        assert_eq!(response.status(), expected, "attempt {i}");
+    }
+    // The sixth name still has its whole budget, so it was not recorded; the
+    // first one has spent an attempt.
+    for (name, left) in [("user5", 5), ("user0", 4)] {
+        let key = format!("account:{name}@example.com");
+        let passed = (0..6).filter(|_| state.login_limiter.check(&key)).count();
+        assert_eq!(passed, left, "{name}");
+    }
+}
+
+/// The largest honest body fits: the longest address and password, and a
+/// Turnstile token of its maximum 2048 characters. Anything far beyond is
+/// refused unread.
+#[tokio::test]
+async fn request_bodies_are_limited() {
+    let (app, _pool) = test_app().await;
+    let login = |password: String| {
+        app.clone().oneshot(post(
+            "/api/v1/auth/login",
+            serde_json::json!({
+                "email": format!("{}@example.com", "a".repeat(242)),
+                "password": password,
+                "captchaToken": "t".repeat(2048),
+            }),
+        ))
+    };
+    let honest = login("p".repeat(45)).await.unwrap();
+    assert_eq!(honest.status(), StatusCode::UNAUTHORIZED);
+    let huge = login("p".repeat(20_000)).await.unwrap();
+    assert_eq!(huge.status(), StatusCode::PAYLOAD_TOO_LARGE);
+}
+
 #[tokio::test]
 async fn weak_passwords_are_rejected_at_registration() {
     let (app, _pool) = test_app().await;
@@ -1268,6 +1475,35 @@ async fn preflight_from_the_site_is_allowed_with_credentials() {
         .to_ascii_lowercase();
     assert!(allowed.contains("x-requested-with"), "got: {allowed}");
     assert!(allowed.contains("content-type"), "got: {allowed}");
+}
+
+/// One path per method the website uses (`web/dashboard/src/lib/api.ts`).
+#[tokio::test]
+async fn every_method_the_site_uses_passes_the_preflight() {
+    let (app, _pool) = test_app().await;
+
+    for (method, path) in [
+        ("GET", "/api/v1/auth/me"),
+        ("POST", "/api/v1/admin/ip-bans"),
+        ("PUT", "/api/v1/admin/ip-bans/1.2.3.4"),
+        ("DELETE", "/api/v1/admin/ip-bans/1.2.3.4"),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(preflight(path, SITE, method))
+            .await
+            .unwrap();
+        let allowed = response
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_METHODS)
+            .unwrap()
+            .to_str()
+            .unwrap();
+        assert!(
+            allowed.split(',').any(|m| m.trim() == method),
+            "{method} is not in {allowed:?}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -1495,6 +1731,137 @@ async fn the_link_preview_image_is_served_at_a_stable_url() {
 }
 
 // ---------------------------------------------------------------------------
+// Security headers and start-up checks
+// ---------------------------------------------------------------------------
+
+fn header_of(response: &axum::http::Response<Body>, name: &str) -> Option<String> {
+    response
+        .headers()
+        .get(name)
+        .map(|value| value.to_str().unwrap().to_string())
+}
+
+#[tokio::test]
+async fn every_api_answer_carries_the_security_headers() {
+    let pool = TestPool::migrated().await;
+    let mut config = test_config();
+    config.public_base_url = "https://api.battlecrab.com".into();
+    let app = dashboard_api::app(Arc::new(App::new(pool.db.clone(), config)));
+
+    // An answer, a refusal, an unknown route and a preflight.
+    for request in [
+        get_with_cookie("/api/v1/health", ""),
+        get_with_cookie("/api/v1/auth/me", ""),
+        get_with_cookie("/api/v1/nothing-here", ""),
+        preflight("/api/v1/auth/login", SITE, "POST"),
+    ] {
+        let path = request.uri().path().to_string();
+        let response = app.clone().oneshot(request).await.unwrap();
+        for (name, value) in [
+            ("x-content-type-options", "nosniff"),
+            ("x-frame-options", "DENY"),
+            ("referrer-policy", "strict-origin-when-cross-origin"),
+            ("strict-transport-security", "max-age=31536000"),
+            (
+                "content-security-policy",
+                "default-src 'none'; frame-ancestors 'none'",
+            ),
+            ("cache-control", "no-store"),
+        ] {
+            assert_eq!(
+                header_of(&response, name).as_deref(),
+                Some(value),
+                "{name} of {path}"
+            );
+        }
+    }
+}
+
+/// The website's own policy comes from its build. Without one, or with one from
+/// before the build wrote `_headers`, only the fixed headers can be checked.
+#[tokio::test]
+async fn pages_carry_the_security_headers_and_plain_http_no_hsts() {
+    let (app, _pool) = test_app().await;
+    let response = app.oneshot(get_with_cookie("/login", "")).await.unwrap();
+    assert_eq!(
+        header_of(&response, "x-frame-options").as_deref(),
+        Some("DENY")
+    );
+    // `test_config` serves over http.
+    assert_eq!(header_of(&response, "strict-transport-security"), None);
+
+    let built = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../web/dashboard/dist/_headers"
+    );
+    let policy = header_of(&response, "content-security-policy");
+    if std::path::Path::new(built).exists() {
+        let policy = policy.expect("the website's policy");
+        assert!(policy.contains("default-src 'self'"), "{policy}");
+        assert!(policy.contains("challenges.cloudflare.com"), "{policy}");
+    } else {
+        eprintln!("skipped: run `bun run build` in web/dashboard first");
+        // The API's policy would leave a blank page.
+        assert_eq!(policy, None);
+    }
+}
+
+#[tokio::test]
+async fn production_needs_captcha_and_email_or_an_explicit_off() {
+    let pool = TestPool::migrated().await;
+    let check = |change: fn(&mut DashboardConfig)| {
+        let mut config = test_config();
+        change(&mut config);
+        App::new(pool.db.clone(), config).check_services()
+    };
+
+    let nothing_set = check(|_| {}).unwrap_err();
+    for name in [
+        "DASHBOARD_TURNSTILE_SECRET",
+        "DASHBOARD_SMTP_HOST",
+        "DASHBOARD_SMTP_USERNAME",
+        "DASHBOARD_SMTP_PASSWORD",
+    ] {
+        assert!(nothing_set.contains(name), "{name}: {nothing_set}");
+    }
+
+    assert_eq!(
+        check(|c| {
+            c.captcha_off = true;
+            c.email_off = true;
+        }),
+        Ok(())
+    );
+
+    fn configure(c: &mut DashboardConfig) {
+        c.turnstile_secret = "secret".into();
+        c.smtp_host = "smtp.example.com".into();
+        c.smtp_username = "user".into();
+        c.smtp_password = "password".into();
+    }
+    assert_eq!(check(configure), Ok(()));
+
+    // One lost secret is enough, and only that one is named.
+    let no_password = check(|c| {
+        configure(c);
+        c.smtp_password = String::new();
+    })
+    .unwrap_err();
+    assert!(no_password.contains("DASHBOARD_SMTP_PASSWORD"));
+    assert!(!no_password.contains("DASHBOARD_SMTP_USERNAME"));
+    assert!(!no_password.contains("DASHBOARD_TURNSTILE_SECRET"));
+
+    // Everything is set, but the mailer refuses it.
+    assert!(
+        check(|c| {
+            configure(c);
+            c.smtp_from = "nobody".into();
+        })
+        .is_err()
+    );
+}
+
+// ---------------------------------------------------------------------------
 // Admin (DASHBOARD.md §16)
 //
 // The two properties everything below defends: the /admin surface is closed to
@@ -1636,6 +2003,38 @@ async fn admin_account_detail_shows_game_accounts_and_characters() {
         .await
         .unwrap();
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+}
+
+/// The path names one account. A search for it also finds newer accounts whose
+/// address contains this one, and masters of a game account named like it.
+#[tokio::test]
+async fn admin_account_detail_is_not_a_search() {
+    let (app, pool) = test_app().await;
+    let admin = admin_master(&pool, &app, "admin@example.com").await;
+    verified_master(&pool, &app, "alice@example.com").await;
+    verified_master(&pool, &app, "malice@example.com").await;
+
+    for path in ["alice%40example.com", "Alice%40Example.com"] {
+        let detail = app
+            .clone()
+            .oneshot(get_with_cookie(
+                &format!("/api/v1/admin/accounts/{path}"),
+                &admin,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(detail.status(), StatusCode::OK, "{path}");
+        assert_eq!(
+            body_json(detail).await["master"]["email"],
+            "alice@example.com"
+        );
+    }
+
+    let part = app
+        .oneshot(get_with_cookie("/api/v1/admin/accounts/lice", &admin))
+        .await
+        .unwrap();
+    assert_eq!(part.status(), StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
@@ -1832,9 +2231,8 @@ async fn an_admin_resets_a_game_account_password() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(
-        hash,
-        commons::crypt::hash_password("recovered-account"),
+    assert!(
+        commons::crypt::verify_password("recovered-account", &hash),
         "must be the game's own hash or the client cannot use it"
     );
 
@@ -2024,7 +2422,7 @@ async fn an_admin_creates_a_gm_game_account_at_their_own_level() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(hash, commons::crypt::hash_password("supersecret1"));
+    assert!(commons::crypt::verify_password("supersecret1", &hash));
 
     // A taken login conflicts instead of clobbering the existing row.
     let taken = app
@@ -2249,6 +2647,72 @@ async fn forgot_password_requires_a_captcha_and_is_rate_limited() {
         .unwrap();
     assert_eq!(throttled.status(), StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(body_json(throttled).await["error"]["code"], "rate_limited");
+}
+
+/// `/auth/resend-verification` for the session, as the caller behind `ip`.
+async fn resend_as(app: &axum::Router, ip: &str, cookie: &str) -> StatusCode {
+    let mut request = post_as_ip(
+        "/api/v1/auth/resend-verification",
+        ip,
+        serde_json::json!({}),
+    );
+    request
+        .headers_mut()
+        .insert(header::COOKIE, cookie.parse().unwrap());
+    app.clone().oneshot(request).await.unwrap().status()
+}
+
+/// Registers `email` from an address of its own and returns its session cookie.
+async fn register_from(app: &axum::Router, ip: &str, email: &str) -> String {
+    let registered = app
+        .clone()
+        .oneshot(post_as_ip(
+            "/api/v1/auth/register",
+            ip,
+            serde_json::json!({ "email": email, "password": "correct-horse" }),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(registered.status(), StatusCode::CREATED);
+    session_cookie(&registered)
+}
+
+#[tokio::test]
+async fn an_account_can_ask_for_three_verification_mails_an_hour() {
+    let (app, _pool) = test_app().await;
+    let alice = register_from(&app, "198.51.100.1", "alice@example.com").await;
+    let bob = register_from(&app, "198.51.100.2", "bob@example.com").await;
+
+    // A new address each time: the account's own budget is what runs out.
+    for i in 0..3 {
+        let status = resend_as(&app, &format!("203.0.113.{i}"), &alice).await;
+        assert_eq!(status, StatusCode::ACCEPTED);
+    }
+    let throttled = resend_as(&app, "203.0.113.9", &alice).await;
+    assert_eq!(throttled, StatusCode::TOO_MANY_REQUESTS);
+    let other = resend_as(&app, "203.0.113.9", &bob).await;
+    assert_eq!(other, StatusCode::ACCEPTED, "nobody else is held up");
+}
+
+#[tokio::test]
+async fn an_address_can_ask_for_ten_verification_mails_an_hour() {
+    let (app, _pool) = test_app().await;
+    let mut cookies = Vec::new();
+    for i in 0..4 {
+        let ip = format!("198.51.100.{i}");
+        cookies.push(register_from(&app, &ip, &format!("user{i}@example.com")).await);
+    }
+
+    // Three accounts with three mails each, and one more: no account is over
+    // its own budget, the address has spent its ten.
+    for (account, mails) in [(0, 3), (1, 3), (2, 3), (3, 1)] {
+        for _ in 0..mails {
+            let status = resend_as(&app, "203.0.113.7", &cookies[account]).await;
+            assert_eq!(status, StatusCode::ACCEPTED);
+        }
+    }
+    let throttled = resend_as(&app, "203.0.113.7", &cookies[3]).await;
+    assert_eq!(throttled, StatusCode::TOO_MANY_REQUESTS);
 }
 
 #[tokio::test]
@@ -3278,6 +3742,88 @@ async fn a_server_that_is_down_is_named_not_mistaken_for_one_without_logs() {
     assert_eq!(search.status(), StatusCode::BAD_GATEWAY);
 }
 
+/// The GM audit log under `root`, oldest record first. Drop the guard of
+/// `audit::init` before, so that everything is written.
+fn gmaudit_records(root: &ScratchRoot) -> Vec<serde_json::Value> {
+    let file = std::fs::read_dir(root.0.join("log/audit"))
+        .unwrap()
+        .filter_map(Result::ok)
+        .find(|e| {
+            let name = e.file_name().into_string().unwrap();
+            name.starts_with("gmaudit.") && name != "gmaudit.ndjson"
+        })
+        .expect("a gmaudit file");
+    std::fs::read_to_string(file.path())
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect()
+}
+
+#[tokio::test]
+async fn every_ban_is_attributed_in_gmaudit() {
+    let audit_root = ScratchRoot::new("bans-gmaudit");
+    let guard = commons::audit::init(
+        &audit_root.slash(),
+        &commons::audit::AuditConfig::load(&audit_root.slash()),
+    );
+    let (app, pool) = test_app().await;
+    let admin = admin_master(&pool, &app, "admin@example.com").await;
+    verified_master(&pool, &app, "alice@example.com").await;
+    add_game_account(&pool, "alice@example.com", "alice1").await;
+
+    let ban = serde_json::json!({ "ip": "1.2.3.4" });
+    for (method, path, body) in [
+        (
+            "POST",
+            "accounts/alice%40example.com/access-level",
+            Some(serde_json::json!({ "level": -1 })),
+        ),
+        (
+            "POST",
+            "game-accounts/alice1/access-level",
+            Some(serde_json::json!({ "level": -100 })),
+        ),
+        ("POST", "ip-bans", Some(ban.clone())),
+        ("PUT", "ip-bans/1.2.3.4", Some(ban)),
+        ("DELETE", "ip-bans/1.2.3.4", None),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(request_with_cookie(
+                method,
+                &format!("/api/v1/admin/{path}"),
+                &admin,
+                body,
+            ))
+            .await
+            .unwrap();
+        assert!(response.status().is_success(), "{method} {path}");
+    }
+    drop(guard);
+
+    let records = gmaudit_records(&audit_root);
+    let events: Vec<&str> = records
+        .iter()
+        .map(|r| r["event"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        events,
+        [
+            "set_master_access_level",
+            "set_game_account_access_level",
+            "ip_ban",
+            "ip_ban_edit",
+            "ip_unban",
+        ]
+    );
+    assert!(records.iter().all(|r| r["admin"] == "admin@example.com"));
+    assert_eq!(records[0]["target"], "alice@example.com");
+    assert_eq!(records[1]["target"], "alice1");
+    assert_eq!(records[1]["previous_level"], 0);
+    assert_eq!(records[1]["access_level"], -100);
+}
+
 #[tokio::test]
 async fn every_search_is_attributed_in_gmaudit() {
     let audit_root = ScratchRoot::new("logs-gmaudit");
@@ -3299,22 +3845,8 @@ async fn every_search_is_attributed_in_gmaudit() {
     assert_eq!(response.status(), StatusCode::OK);
     drop(guard); // flushes and joins the writer
 
-    let gmaudit = std::fs::read_dir(audit_root.0.join("log/audit"))
-        .unwrap()
-        .filter_map(Result::ok)
-        .find(|e| {
-            let name = e.file_name().into_string().unwrap();
-            name.starts_with("gmaudit.") && name != "gmaudit.ndjson"
-        })
-        .expect("a gmaudit file");
-    let record: serde_json::Value = serde_json::from_str(
-        std::fs::read_to_string(gmaudit.path())
-            .unwrap()
-            .lines()
-            .last()
-            .unwrap(),
-    )
-    .unwrap();
+    let records = gmaudit_records(&audit_root);
+    let record = records.last().unwrap();
     assert_eq!(record["event"], "log_search");
     assert_eq!(record["admin"], "admin@example.com");
     assert_eq!(record["stream"], "audit:chat");

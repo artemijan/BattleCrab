@@ -222,6 +222,7 @@ impl QuestScript for Kaysen {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if event != "KAYSEN_OKAY"
+            || ctx.npc_id != KAYSEN
             || ctx.npc_var_int(SPOKEN_TO) == 1
             || !ctx.in_range_of_npc(ctx.player, NEAR, true)
             || !ctx.npcs_near(PRISON, NEAR).is_empty()

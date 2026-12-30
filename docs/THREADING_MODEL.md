@@ -54,8 +54,8 @@ One channel because the game thread *sleeps on it* — see §2.
 
 **Nothing in that picture shares game state.** The only objects crossing a
 thread boundary by reference are the geodata (`Arc<GeoEngine>`), read-only
-after boot, and two per-connection atomics that carry flow-control counts, not
-game state: the outbound queue-depth estimate and the inbound in-flight
+after boot, and per-connection atomics that carry flow-control counts, not
+game state: the outbound queue's fill level and the inbound in-flight
 permits (§4 rule 3).
 
 Boot order and the channel wiring are in `crates/gameserver/src/main.rs`; the
@@ -192,7 +192,10 @@ These are enforced by structure and checked in review.
      dist sets) the `canBeDropped` packet types — `StatusUpdate`,
      `AutoAttackStart/Stop`, `SocialAction`, `MoveToPawn`, `MoveToLocation` —
      are discarded and counted (`packets_dropped` metric). This is Java's
-     `Client.packetCanBeDropped`, ported. State-bearing packets always queue.
+     `Client.packetCanBeDropped`, ported. State-bearing packets always queue,
+     up to `MAX_QUEUED_BYTES` (8 MiB) per connection. Past that the client has
+     stopped reading, and the connection task closes it, even from inside a
+     socket write that never ends. Java has no such limit.
    - **Inbound** — each connection holds `MAX_PACKETS_IN_FLIGHT` (256)
      semaphore permits; a forwarded packet carries its permit inside the
      event and the game thread releases it by dropping the handled event. At
@@ -235,7 +238,9 @@ These are enforced by structure and checked in review.
    A loop that *hangs* is caught too (`game_loop/watchdog.rs`): the loop beats
    at every step and event, and after 60 s without a beat `main` logs which one
    hangs, flushes the queued database writes and exits nonzero, so systemd
-   restarts the server. Play since the last save is lost.
+   restarts the server. Play since the last save is lost, but no item is
+   doubled: players who passed items to each other since their last save are
+   saved in one transaction (`game_loop/net/unsaved_moves.rs`).
 
    > This is why `panic = "abort"` is **not** set in the release profile. It
    > would turn a single bad packet into a process kill.

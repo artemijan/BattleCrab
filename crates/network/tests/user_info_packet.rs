@@ -39,7 +39,7 @@ async fn user_info_test() {
         on_event: false,
         on_solo_event: false,
         registered_on_event: false,
-        active_requester: None,
+        active_request: None,
         request_expire_tick: 0,
         hennas_by_index: Default::default(),
         shortcuts_by_index: Default::default(),

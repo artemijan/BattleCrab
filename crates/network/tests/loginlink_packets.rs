@@ -26,12 +26,20 @@ fn ls_to_gs_packets_parse() {
     assert_eq!(ar.server_id, 1);
     assert_eq!(ar.server_name, "Bartz");
 
-    // PlayerAuthResponse: account + authed flag.
-    let par = gs::PlayerAuthResponse::read(&ls::player_auth_response("acc", true)[1..]).unwrap();
-    assert_eq!(par.account, "acc");
-    assert!(par.authed);
-    let par = gs::PlayerAuthResponse::read(&ls::player_auth_response("acc", false)[1..]).unwrap();
-    assert!(!par.authed);
+    // PlayerAuthResponse: account + authed flag + the key it is about.
+    let key = loginserver::session::SessionKey {
+        login_ok1: 1,
+        login_ok2: 2,
+        play_ok1: 3,
+        play_ok2: 4,
+    };
+    for authed in [true, false] {
+        let body = ls::player_auth_response("acc", &key, authed);
+        let par = gs::PlayerAuthResponse::read(&body[1..]).unwrap();
+        assert_eq!(par.account, "acc");
+        assert_eq!(par.authed, authed);
+        assert_eq!(par.key, Some(SessionKey::new(1, 2, 3, 4)));
+    }
 
     // KickPlayer / RequestCharacters: a single account string.
     assert_eq!(
@@ -48,6 +56,27 @@ fn ls_to_gs_packets_parse() {
         gs::read_login_server_fail(&ls::login_server_fail(7)[1..]).unwrap(),
         7
     );
+}
+
+/// A login server without the key in its answer: the checksum and padding that
+/// follow in the decrypted packet are not taken for one.
+#[test]
+fn an_answer_without_a_key_has_none() {
+    let crypt = NewCrypt::new(GS_STATIC_BLOWFISH_KEY);
+    // Account names of every length modulo the block size.
+    for len in 1..=8 {
+        let account = "a".repeat(len);
+        let mut w = commons::network::PacketWriter::new();
+        w.write_u8(0x03);
+        w.write_string(&account);
+        w.write_u8(1);
+        let mut packet = gs_encrypt(&crypt, w.into_bytes());
+        assert!(gs_decrypt(&crypt, &mut packet));
+        let par = gs::PlayerAuthResponse::read(&packet[1..]).unwrap();
+        assert_eq!(par.account, account);
+        assert!(par.authed);
+        assert_eq!(par.key, None);
+    }
 }
 
 /// GS→LS `BlowFishKey` RSA block decrypts on the LS side to the original key.

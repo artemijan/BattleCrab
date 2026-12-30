@@ -496,6 +496,20 @@ impl QuestRegistry {
             .is_some_and(|v| v.iter().any(|&i| self.scripts[i].name() == name))
     }
 
+    /// Whether `npc_id` is one the named script talks through: a start, talk
+    /// or first-talk NPC of it.
+    pub fn speaks_through(&self, name: &str, npc_id: i32) -> bool {
+        self.by_name(name).is_some_and(|script| {
+            [
+                script.start_npcs(),
+                script.talk_npcs(),
+                script.first_talk_npcs(),
+            ]
+            .iter()
+            .any(|ids| ids.contains(&npc_id))
+        })
+    }
+
     /// Whether any script starts a quest at `npc_id` (`npc.hasListener(
     /// ON_NPC_QUEST_START)`).
     pub fn has_start_npc(&self, npc_id: i32) -> bool {

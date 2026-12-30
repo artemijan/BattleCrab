@@ -163,6 +163,17 @@ items of old work plans, and the comment itself says what matters. The `F` and
 
 - **Nothing outside the `db` crate does I/O.** Game code sends a `DbCommand` and
   handles the `DbEvent` that comes back.
+- **An item that changes owner must not be stored with both.** A crash can cut
+  the queue of commands anywhere:
+  - From player to player: call `world.unsaved_moves.link(a, b)`. The next save
+    of either writes both in one transaction.
+  - Between a player and something stored at once (clan warehouse, mail, auction
+    house): send the side that **loses** the item first. The player's side is
+    `net::store_player_now`.
+  - For a character who may be offline: hand the items over with
+    `game_loop::items::delivery`. Do not send `StoreOfflineItems` yourself: a
+    character's save replaces all its rows, so rows written while it is being
+    read or entering the world would be lost.
 - **Entities are generated,** not written by hand:
   see [DATABASE.md](DATABASE.md#regenerating-entities).
 - **Table and column names stay as they are** (`charId`, `accessLevel`). The

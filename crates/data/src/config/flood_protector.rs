@@ -1,12 +1,16 @@
 //! `config/FloodProtector.ini` — port of `Config.loadFloodProtectorConfigs` and
 //! `gameserver/util/FloodProtectorConfig.java`.
 //!
-//! Fifteen independent rate limiters, each "one request per N game ticks"
+//! Independent rate limiters, each "one request per N game ticks"
 //! (1 tick = 100 ms, the game loop's own `TICK`). Exceeding the interval drops
 //! the request; exceeding `PunishmentLimit` *within* an interval additionally
 //! kicks / bans the account / jails the character.
 //!
-//! **Four of the fifteen have no `java/` call site** — but they are not all
+//! Fifteen are Java's. Two are not: `Chat` covers every chat line whatever its
+//! channel, and `ClanSearch` the clan entry board. So is the `Burst` key, which
+//! lets a slot take several requests at once before the interval counts.
+//!
+//! **Four of Java's fifteen have no `java/` call site** — but they are not all
 //! dead: `RollDice`, `ItemPetSummon` and `HeroVoice` are called from the
 //! **datapack scripts** (`handlers/itemhandlers/RollingDice.java`,
 //! `SummonItems.java`, `handlers/chathandlers/ChatHeroVoice.java` — the same
@@ -15,14 +19,13 @@
 //! `game_loop::social::chat::channels::hero_voice`; the two item-handler slots await their
 //! handlers. `GlobalChat` alone is unreachable *on this dist*:
 //! `ChatShout`/`ChatTrade` consult it only under `GlobalChatAllowed = global`,
-//! and this dist ships `on` — so shout/trade go un-rate-limited despite the
-//! shipped `FloodProtectorGlobalChatInterval = 5`, exactly as in Java.
+//! and this dist ships `on`. `Chat` is what limits shout and trade there.
 
 use commons::config::PropertiesParser;
 
 pub const FLOOD_PROTECTOR_CONFIG_FILE: &str = "config/FloodProtector.ini";
 
-/// The fifteen protector slots. The discriminant doubles as the index into
+/// The protector slots. The discriminant doubles as the index into
 /// `FloodProtectorsConfig::by_action` and into the per-client runtime state,
 /// so the two arrays cannot drift out of step with this list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -43,6 +46,10 @@ pub enum FloodAction {
     CharacterSelect,
     ItemAuction,
     PlayerAction,
+    /// Not Java's: every chat line, on any channel, and friend messages.
+    Chat,
+    /// Not Java's: the clan entry board's searches and applications.
+    ClanSearch,
 }
 
 /// Every slot, in discriminant order — the loader and the runtime state both
@@ -63,10 +70,12 @@ pub const ALL_FLOOD_ACTIONS: [FloodAction; FloodAction::COUNT] = [
     FloodAction::CharacterSelect,
     FloodAction::ItemAuction,
     FloodAction::PlayerAction,
+    FloodAction::Chat,
+    FloodAction::ClanSearch,
 ];
 
 impl FloodAction {
-    pub const COUNT: usize = 15;
+    pub const COUNT: usize = 17;
 
     pub fn index(self) -> usize {
         self as usize
@@ -90,6 +99,8 @@ impl FloodAction {
             FloodAction::CharacterSelect => "CharacterSelect",
             FloodAction::ItemAuction => "ItemAuction",
             FloodAction::PlayerAction => "PlayerAction",
+            FloodAction::Chat => "Chat",
+            FloodAction::ClanSearch => "ClanSearch",
         }
     }
 
@@ -112,6 +123,8 @@ impl FloodAction {
             FloodAction::CharacterSelect => "CharacterSelectFloodProtector",
             FloodAction::ItemAuction => "ItemAuctionFloodProtector",
             FloodAction::PlayerAction => "PlayerActionFloodProtector",
+            FloodAction::Chat => "ChatFloodProtector",
+            FloodAction::ClanSearch => "ClanSearchFloodProtector",
         }
     }
 
@@ -136,6 +149,19 @@ impl FloodAction {
             FloodAction::CharacterSelect => 30,
             FloodAction::ItemAuction => 9,
             FloodAction::PlayerAction => 3,
+            FloodAction::Chat => 5,
+            FloodAction::ClanSearch => 5,
+        }
+    }
+
+    /// 1, Java's behaviour, for Java's slots, which have no `Burst` key. For the
+    /// two Java lacks, what is used when the key is absent. A chat macro sends its twelve lines at once,
+    /// and the clan entry window asks for several lists as it opens.
+    fn default_burst(self) -> i32 {
+        match self {
+            FloodAction::Chat => 12,
+            FloodAction::ClanSearch => 10,
+            _ => 1,
         }
     }
 }
@@ -180,6 +206,9 @@ pub struct FloodProtectorConfig {
     /// Game ticks (100 ms) in which only one request is allowed. **`0` disables
     /// the protector** — `UseItem` ships `0` "to match retail".
     pub interval: i32,
+    /// Not Java's: requests taken at once before the interval counts. Each
+    /// interval gives one back. 0 and 1 are both Java's one per interval.
+    pub burst: i32,
     pub log_flooding: bool,
     /// Requests inside one interval before the punishment fires. `0` = never
     /// punish, which is what every slot ships on this dist.
@@ -197,9 +226,14 @@ impl FloodProtectorConfig {
     pub fn is_enabled(&self) -> bool {
         self.interval > 0
     }
+
+    /// Ticks of interval a client may run up ahead of time.
+    pub fn burst_ticks(&self) -> i64 {
+        (self.burst as i64 - 1).max(0) * self.interval as i64
+    }
 }
 
-/// All fifteen slots, indexed by [`FloodAction::index`].
+/// All slots, indexed by [`FloodAction::index`].
 #[derive(Debug, Clone)]
 pub struct FloodProtectorsConfig {
     by_action: [FloodProtectorConfig; FloodAction::COUNT],
@@ -207,12 +241,13 @@ pub struct FloodProtectorsConfig {
 
 impl Default for FloodProtectorsConfig {
     /// Java's code defaults (what an absent `FloodProtector.ini` would give):
-    /// every interval at its built-in value, no logging, no punishment.
+    /// every interval and burst at its built-in value, no logging, no punishment.
     fn default() -> Self {
         let mut by_action = [FloodProtectorConfig::default(); FloodAction::COUNT];
         for action in ALL_FLOOD_ACTIONS {
             by_action[action.index()] = FloodProtectorConfig {
                 interval: action.default_interval(),
+                burst: action.default_burst(),
                 ..Default::default()
             };
         }
@@ -237,6 +272,11 @@ impl FloodProtectorsConfig {
                     &format!("FloodProtector{stem}Interval"),
                     action.default_interval(),
                 ),
+                // Only the slots Java lacks have the key.
+                burst: match action.default_burst() {
+                    1 => 1,
+                    burst => p.get_int(&format!("FloodProtector{stem}Burst"), burst),
+                },
                 log_flooding: p.get_bool(&format!("FloodProtector{stem}LogFlooding"), false),
                 punishment_limit: p.get_int(&format!("FloodProtector{stem}PunishmentLimit"), 0),
                 punishment_type: FloodPunishment::parse(
@@ -272,7 +312,7 @@ impl FloodProtectorsConfig {
         }
     }
 
-    /// Turn **one** slot off (interval 0), leaving the other fourteen as they
+    /// Turn **one** slot off (interval 0), leaving the others as they
     /// are — the middle ground between the shipped config and [`disabled`].
     ///
     /// For a test that exercises a real flow through a protector whose only
@@ -338,6 +378,22 @@ mod tests {
             cfg.get(FloodAction::Transaction).punishment_type,
             FloodPunishment::None
         );
+    }
+
+    /// `Burst` is 1 and has no key, so Java's slots keep Java's behaviour. The two
+    /// slots Java lacks are on, with room for a macro, even without their keys:
+    /// a server updated without its ini is protected too.
+    #[test]
+    fn burst_is_one_but_for_the_two_new_slots() {
+        let cfg = FloodProtectorsConfig::from_parser(&parser("FloodProtectorDropItemBurst = 3\n"));
+        assert_eq!(cfg.get(FloodAction::Transaction).burst_ticks(), 0);
+        assert_eq!(cfg.get(FloodAction::DropItem).burst_ticks(), 0);
+        let chat = FloodProtectorsConfig::from_parser(&parser("FloodProtectorChatBurst = 3\n"));
+        assert_eq!(chat.get(FloodAction::Chat).burst_ticks(), 10);
+        for (action, burst) in [(FloodAction::Chat, 12), (FloodAction::ClanSearch, 10)] {
+            let slot = cfg.get(action);
+            assert_eq!((slot.interval, slot.burst), (5, burst));
+        }
     }
 
     /// Java's punishment dispatch is three string equality tests, so an

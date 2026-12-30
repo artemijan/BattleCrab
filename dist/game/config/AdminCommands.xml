@@ -17,7 +17,7 @@
 	<admin command="set_mod" description="Modify server configuration parameters." accessLevel="100" />
 	<admin command="checkolympiad" description="Check Olympiad period end and next weekly change." accessLevel="100" />
 	<admin command="saveolymp" description="Save Olympiad nobles points." accessLevel="100" />
-	<admin command="sethero" description="Set player as hero." accessLevel="100" />
+	<admin command="sethero" description="Set player as hero." accessLevel="100" confirmDlg="true" />
 	<admin command="settruehero" description="Set player as true hero." accessLevel="100" />
 	<admin command="givehero" description="Give unclaimed hero status." accessLevel="100" confirmDlg="true" />
 	<admin command="endolympiad" description="End current Olympiad period." accessLevel="100" confirmDlg="true" />
@@ -63,7 +63,7 @@
 	<admin command="cam3" description="Initiates a third variant of the cinematic camera effect." accessLevel="100" />
 
 	<!-- ADMIN CHANGE ACCESS LEVEL -->
-	<admin command="changelvl" description="Change access level to the target player." accessLevel="100" />
+	<admin command="changelvl" description="Change access level to the target player." accessLevel="100" confirmDlg="true" />
 
 	<!-- ADMIN CH SIEGE -->
 	<admin command="chsiege_siegablehall" description="View information about a siegable clan hall." accessLevel="100" />
@@ -84,7 +84,7 @@
 
 	<!-- ADMIN CREATE ITEM -->
 	<admin command="itemcreate" description="Open item creation menu." accessLevel="100" />
-	<admin command="create_item" description="Create item (ID Amount)." accessLevel="100" />
+	<admin command="create_item" description="Create item (ID Amount)." accessLevel="100" confirmDlg="true" />
 	<admin command="create_coin" description="Create coin (Name Amount)." accessLevel="100" />
 	<admin command="give_item_target" description="Give item to a target player." accessLevel="100" confirmDlg="true" />
 	<admin command="give_item_to_all" description="Give item to all online players." accessLevel="100" confirmDlg="true" />
@@ -141,7 +141,7 @@
 	<admin command="setsex" description="Change the gender of the targeted player." accessLevel="100" />
 	<admin command="setcolor" description="Change player name color." accessLevel="100" />
 	<admin command="settcolor" description="Change player title color." accessLevel="100" />
-	<admin command="setclass" description="Change player class." accessLevel="100" />
+	<admin command="setclass" description="Change player class." accessLevel="100" confirmDlg="true" />
 	<admin command="setpk" description="Set player PK count." accessLevel="100" />
 	<admin command="setpvp" description="Set player PVP count." accessLevel="100" />
 	<admin command="set_pvp_flag" description="Set player PvP flag state." accessLevel="100" />

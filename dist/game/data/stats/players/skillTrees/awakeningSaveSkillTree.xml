@@ -33,6 +33,16 @@
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
 		<skill skillName="Empowering Echo" skillId="1457" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="1" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="1" getLevel="1" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="1" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="170">
 		<skill skillName="Soul Rage" skillId="939" skillLevel="1" getLevel="1" />
@@ -46,6 +56,20 @@
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
 		<skill skillName="Empowering Echo" skillId="1457" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="1" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="1" getLevel="1" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="1" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="168">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -55,6 +79,16 @@
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
 		<skill skillName="Empowering Echo" skillId="1457" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="1" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="1" getLevel="1" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="1" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="167">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -70,6 +104,16 @@
 		<skill skillName="Summon Cursed Ma" skillId="1334" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
 		<skill skillName="Empowering Echo" skillId="1457" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="1" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="1" getLevel="1" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="1" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="169">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -79,6 +123,16 @@
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Empowering Echo" skillId="1457" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="1" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="1" getLevel="1" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="1" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="174">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -86,10 +140,18 @@
 		<skill skillName="Expertise" skillId="239" skillLevel="1" getLevel="1" />
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
-		<skill skillName="Pa'agrio's Fist" skillId="1416" skillLevel="1" getLevel="1" />
-		<skill skillName="Seal of Blockade" skillId="1462" skillLevel="1" getLevel="1" />
-		<skill skillName="Seal of Limit" skillId="1509" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Empowering Echo" skillId="1457" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="1" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="1" getLevel="1" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="1" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="175">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -135,6 +197,16 @@
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Critical Wound" skillId="531" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="161">
 		<skill skillName="Dwarven Craft" skillId="1321" skillLevel="1" getLevel="1" />
@@ -147,6 +219,16 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="160">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -157,6 +239,16 @@
 		<skill skillName="Critical Wound" skillId="531" skillLevel="1" getLevel="1" />
 		<skill skillName="Mortal Strike" skillId="410" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="159">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -167,6 +259,16 @@
 		<skill skillName="Critical Wound" skillId="531" skillLevel="1" getLevel="1" />
 		<skill skillName="Mortal Strike" skillId="410" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="150">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -175,6 +277,18 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Shield" skillId="1243" skillLevel="1" getLevel="1" />
+		<skill skillName="Advanced Block" skillId="1304" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="149">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -183,6 +297,18 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Shield" skillId="1243" skillLevel="1" getLevel="1" />
+		<skill skillName="Advanced Block" skillId="1304" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="148">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -194,6 +320,18 @@
 		<skill skillName="Soul of the Phoenix" skillId="438" skillLevel="1" getLevel="1" />
 		<skill skillName="Mass Shackling" skillId="404" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Shield" skillId="1243" skillLevel="1" getLevel="1" />
+		<skill skillName="Advanced Block" skillId="1304" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="151">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -203,6 +341,18 @@
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Lightning Strike" skillId="279" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Shield" skillId="1243" skillLevel="1" getLevel="1" />
+		<skill skillName="Advanced Block" skillId="1304" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="157">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -216,6 +366,16 @@
 		<skill skillName="Sword Shield" skillId="483" skillLevel="1" getLevel="1" />
 		<skill skillName="Soul Barrier" skillId="1514" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="153">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -227,6 +387,16 @@
 		<skill skillName="Provoke" skillId="286" skillLevel="1" getLevel="1" />
 		<skill skillName="Wrath" skillId="320" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="152">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -239,6 +409,16 @@
 		<skill skillName="Sonic Rage" skillId="345" skillLevel="1" getLevel="1" />
 		<skill skillName="Sonic Storm" skillId="7" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="155">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -250,6 +430,16 @@
 		<skill skillName="Raging Force" skillId="346" skillLevel="1" getLevel="1" />
 		<skill skillName="Force Storm" skillId="35" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="156">
 		<skill skillName="Dwarven Craft" skillId="1321" skillLevel="1" getLevel="1" />
@@ -262,6 +452,16 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="154">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -274,6 +474,16 @@
 		<skill skillName="Rage" skillId="94" skillLevel="1" getLevel="1" />
 		<skill skillName="Guts" skillId="139" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="176">
 		<skill skillName="Summon Kat the Cat" skillId="1111" skillLevel="1" getLevel="1" />
@@ -287,6 +497,16 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="1" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="1" getLevel="1" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="1" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="177">
 		<skill skillName="Summon Boxer the Unicorn" skillId="1226" skillLevel="1" getLevel="1" />
@@ -300,6 +520,16 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="1" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="1" getLevel="1" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="1" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="178">
 		<skill skillName="Summon Shadow" skillId="1128" skillLevel="1" getLevel="1" />
@@ -313,6 +543,16 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="1" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="1" getLevel="1" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="1" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="164">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -321,6 +561,16 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="163">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -329,6 +579,16 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="162">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -337,6 +597,16 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="165">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />
@@ -345,6 +615,16 @@
 		<skill skillName="Create Common Item" skillId="1320" skillLevel="1" getLevel="1" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="1" />
 		<skill skillName="Change Hair Accessory" skillId="17192" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="1" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="1" />
+		<skill skillName="Wind Walk" skillId="1204" skillLevel="1" getLevel="1" />
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="1" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="1" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="1" />
+		<skill skillName="Focus" skillId="1077" skillLevel="1" getLevel="1" />
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="1" />
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="1" />
 	</skillTree>
 	<skillTree type="awakeningSaveSkillTree" classId="188">
 		<skill skillName="Common Craft" skillId="1322" skillLevel="1" getLevel="1" />

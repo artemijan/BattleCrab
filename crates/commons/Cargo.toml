@@ -13,6 +13,11 @@ byteorder.workspace = true
 cipher.workspace = true
 rsa.workspace = true
 sha1.workspace = true
+# The account password hash, PBKDF2-HMAC-SHA256 (`crypt::password`). All three
+# are in the tree through sqlx and the dashboard.
+hmac = "0.13"
+sha2 = "0.11"
+subtle = "2"
 base64.workspace = true
 num-bigint-dig.workspace = true
 rand.workspace = true

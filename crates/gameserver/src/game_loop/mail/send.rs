@@ -350,6 +350,9 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         .objects
         .remove_component::<data::model::components::commerce::ActiveMultisell>(&player);
 
+    // The letter is stored at once, so the sender is first: the attachments and
+    // the fee have left them.
+    crate::game_loop::net::store_player_now(world, player);
     persist_message(world, message_id);
     if !pkt.items.is_empty() {
         persist_attachments(world, message_id);

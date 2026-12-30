@@ -387,7 +387,7 @@ fn admin_changelvl_rejects_unknown_level() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7404, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("changelvl 55"));
+    gm_cmd_confirmed(&mut world, "changelvl 55");
     assert_eq!(
         world
             .objects
@@ -616,10 +616,31 @@ fn admin_setclass_changes_class() {
 
     // `//setclass` acts on the targeted player only.
     world.objects.add_components(&8701, TargetRef(Some(8701)));
-    on_packet(&mut world, 1, build_admin("setclass 1"));
+    gm_cmd_confirmed(&mut world, "setclass 1");
     let p = world.objects.get_component::<Player>(&8701).unwrap();
     assert_eq!(p.class_id, 1, "class changed to 1");
     assert_eq!(p.base_class_id, 1);
+}
+
+/// `Player.getRace()` follows the base class: `//setclass` to another race's
+/// class changes the race with it, but not on a subclass.
+#[test]
+fn admin_setclass_changes_the_race_of_the_base_class_only() {
+    const HUMAN: i32 = 0;
+    const ORC: i32 = 3;
+    const EARTH_LORD: i32 = 115;
+    for (class_index, race) in [(0, ORC), (1, HUMAN)] {
+        let (mut world, ..) = admin_world();
+        world.data.player_templates = dist::player_templates_owned();
+        let _rx = ingame_player_access(&mut world, 1, 8702, 100);
+        world.objects.add_components(&8702, TargetRef(Some(8702)));
+        let p = world.objects.get_component_mut::<Player>(&8702).unwrap();
+        assert_eq!(p.race, HUMAN);
+        p.class_index = class_index;
+        gm_cmd_confirmed(&mut world, &format!("setclass {EARTH_LORD}"));
+        let p = world.objects.get_component::<Player>(&8702).unwrap();
+        assert_eq!((p.class_id, p.race), (EARTH_LORD, race), "{class_index}");
+    }
 }
 
 /// `//setclass` to an advanced class recalculates the skill set: with
@@ -642,7 +663,7 @@ fn admin_setclass_grants_advanced_class_skills() {
 
     // `//setclass` acts on the targeted player only.
     world.objects.add_components(&8703, TargetRef(Some(8703)));
-    on_packet(&mut world, 1, build_admin("setclass 3")); // Warlord (2nd class)
+    gm_cmd_confirmed(&mut world, "setclass 3"); // Warlord (2nd class)
 
     let p = world.objects.get_component::<Player>(&8703).unwrap();
     assert_eq!(p.class_id, 3);
@@ -664,7 +685,7 @@ fn admin_setclass_rejects_unknown() {
 
     // `//setclass` acts on the targeted player only.
     world.objects.add_components(&8702, TargetRef(Some(8702)));
-    on_packet(&mut world, 1, build_admin("setclass 99999"));
+    gm_cmd_confirmed(&mut world, "setclass 99999");
     assert_eq!(
         world
             .objects
@@ -859,11 +880,7 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
         .objects
         .add_components(&7140, HennaSlots([Some(dye_id), None, None, None]));
     world.objects.add_components(&7140, TargetRef(Some(7140)));
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!("setclass {forbidden_class}")),
-    );
+    gm_cmd_confirmed(&mut world, &format!("setclass {forbidden_class}"));
     assert_eq!(
         world.objects.get_component::<HennaSlots>(&7140).unwrap().0[0],
         None,
@@ -1042,4 +1059,69 @@ fn find_character_with_an_empty_quick_box_uses_the_target() {
         !html.contains("P7310"),
         "and only them — not the whole roster: {html}"
     );
+}
+
+/// The class menus of the panel offer what a player can become: no retired
+/// class or race, and the awakened classes only while awakening is open.
+#[test]
+fn the_class_menus_offer_the_classes_that_are_left() {
+    use data::model::class_names::{class_level, is_retired};
+    const RACES: [&str; 9] = [
+        "human_fighter",
+        "human_mage",
+        "elf_fighter",
+        "elf_mage",
+        "dark_elf_fighter",
+        "dark_elf_mage",
+        "orc_fighter",
+        "orc_mage",
+        "dwarf",
+    ];
+    let (mut world, ..) = admin_world();
+    world.data.root = data::DIST_GAME.to_string();
+    world.data.skill_trees = data::SkillTreeData::load_from(data::DIST_GAME).into();
+    let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
+    let mut page = |world: &mut World, command: &str| -> String {
+        drain(&mut rx);
+        on_packet(
+            world,
+            1,
+            [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body(command)].concat(),
+        );
+        drain(&mut rx)
+            .iter()
+            .find_map(|p| decode_npc_html(p))
+            .unwrap_or_else(|| panic!("//{command} opens a page"))
+    };
+
+    for awakening in [false, true] {
+        world.cfg.character.awakening_enabled = awakening;
+        let mut offered: Vec<i32> = Vec::new();
+        for race in RACES {
+            let html = page(&mut world, &format!("html setclass/{race}.htm"));
+            assert!(
+                !html.contains("Kamael") && !html.contains("Ertheia"),
+                "{race}"
+            );
+            offered.extend(html.split("admin_setclass ").skip(1).map(|rest| {
+                let id = rest.split('"').next().unwrap();
+                id.parse::<i32>().unwrap()
+            }));
+        }
+        offered.sort_unstable();
+        let mut left: Vec<i32> = data::model::class_names::all_class_ids()
+            .filter(|&c| !is_retired(c) && data::model::class_names::class_race(c) != Some(-1))
+            .filter(|&c| awakening || class_level(c) < 4)
+            .collect();
+        left.sort_unstable();
+        assert_eq!(offered, left, "awakening {awakening}");
+
+        let races = page(&mut world, "skill_list");
+        assert!(races.contains("ORC"));
+        assert!(!races.contains("KAMAEL") && !races.contains("ERTHEIA"));
+        let orcs = page(&mut world, "skill_race ORC");
+        assert!(orcs.contains("skill_class OVERLORD\""));
+        assert!(!orcs.contains("skill_class WARCRYER\""));
+        assert_eq!(orcs.contains("skill_class ISS_DOMINATOR\""), awakening);
+    }
 }

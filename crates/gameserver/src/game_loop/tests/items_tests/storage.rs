@@ -319,7 +319,18 @@ fn freight_send_delivers_to_an_offline_character() {
     let inv = world.objects.get_component::<Inventory>(&9901).unwrap();
     assert_eq!(inv.count_of(FREIGHTABLE), 6, "4 items left the sender");
     assert_eq!(inv.count_of(57), 4_000, "the 1000-adena fee was charged");
-    let delivered = drain_db(&mut db).into_iter().find_map(|c| match c {
+    let cmds = drain_db(&mut db);
+    let saved = cmds.iter().position(
+        |c| matches!(c, db::DbCommand::StorePlayer { save } if save.base.object_id == 9901),
+    );
+    let sent = cmds
+        .iter()
+        .position(|c| matches!(c, db::DbCommand::AddFreightItems { .. }));
+    assert!(
+        saved.is_some() && saved < sent,
+        "the sender is saved without the items before the recipient has them"
+    );
+    let delivered = cmds.into_iter().find_map(|c| match c {
         db::DbCommand::AddFreightItems {
             owner_id: 9902,
             items,
@@ -393,4 +404,242 @@ fn freight_send_refuses_bad_items_and_strangers() {
     let inv = world.objects.get_component::<Inventory>(&9903).unwrap();
     assert_eq!(inv.count_of(10649), 5, "nothing was sent to a stranger");
     assert_eq!(inv.count_of(57), 5_000, "and no fee was taken");
+}
+
+/// A sender (`sender`, holding `stacks` and 5,000 adena at a freight manager)
+/// with a second character, `sender + 1`, on the account.
+fn freight_sender(
+    sender: i32,
+    stacks: &[(i32, i64)],
+) -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
+    let (mut world, db, _link) = quest_test_world();
+    world.data.item_data = dist::items_owned();
+    world.id_pool = 0x4600_0000..0x4600_0200;
+    let bundle = Player::from_char(&world.data, &dummy_char(sender, "Sender"));
+    let mut rx = ingame_bundle(
+        &mut world,
+        1,
+        vec![dummy_char(sender, "Sender"), dummy_char(sender + 1, "Alt")],
+        bundle,
+    );
+    add_test_npc(&mut world, NPC_OID, 30001, "Warehouse", 70, 0, 0, 0);
+    world.objects.add_components(
+        &sender,
+        data::model::components::player::LastFolkNpc(NPC_OID),
+    );
+    for &(item_id, count) in stacks {
+        inventory::add_inventory_item(&mut world, sender, item_id, count).unwrap();
+    }
+    inventory::add_inventory_item(&mut world, sender, 57, 5_000).unwrap();
+    drain(&mut rx);
+    (world, rx, db)
+}
+
+fn send_package(world: &mut World, recipient: i32, lines: &[(i32, i64)]) {
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::REQUEST_PACKAGE_SEND);
+    w.write_i32(recipient);
+    w.write_i32(lines.len() as i32);
+    for &(object_id, count) in lines {
+        w.write_i32(object_id);
+        w.write_i64(count);
+    }
+    on_packet(world, 1, w.into_bytes());
+}
+
+/// What an `AddFreightItems` for `owner` wrote, as (item id, count).
+fn freight_rows(db: &mut db::CmdRx, owner: i32) -> Vec<(i32, i64)> {
+    drain_db(db)
+        .into_iter()
+        .filter_map(|c| match c {
+            db::DbCommand::AddFreightItems {
+                owner_id, items, ..
+            } if owner_id == owner => Some(items),
+            _ => None,
+        })
+        .flatten()
+        .map(|r| (r.item_id, r.count))
+        .collect()
+}
+
+/// **One stack named on two lines (N-1, then N) is not copied.** Both lines
+/// passed against the untouched stack and an offline recipient was credited
+/// with 2N-1, at once or after the send had waited for the freight preview.
+#[test]
+fn freight_send_refuses_one_stack_named_twice_offline() {
+    let (mut world, _rx, mut db) = freight_sender(9911, &[(10649, 10)]);
+    let feather = item_oid(&world, 9911, 10649);
+    let lines = [(feather, 9), (feather, 10)];
+
+    // Without a preview the send used to be held and run by its arrival.
+    send_package(&mut world, 9912, &lines);
+    warehouse::on_freight_preview(&mut world, 1, 9912, Vec::new());
+    assert!(freight_rows(&mut db, 9912).is_empty(), "held send");
+    // With the preview there it used to run at once.
+    world.tick += 1_000;
+    send_package(&mut world, 9912, &lines);
+    assert!(freight_rows(&mut db, 9912).is_empty(), "direct send");
+
+    let inv = world
+        .objects
+        .get_component::<data::model::inventory::Inventory>(&9911)
+        .unwrap();
+    assert_eq!(inv.count_of(10649), 10, "the stack stays");
+    assert_eq!(inv.count_of(57), 5_000, "no fee");
+}
+
+/// The same request to a recipient who is in game.
+#[test]
+fn freight_send_refuses_one_stack_named_twice_online() {
+    use data::model::inventory::{Freight, Inventory};
+    let (mut world, _rx, _db) = freight_sender(9913, &[(10649, 10)]);
+    let _alt = ingame_player_access(&mut world, 2, 9914, 0);
+    let feather = item_oid(&world, 9913, 10649);
+
+    send_package(&mut world, 9914, &[(feather, 9), (feather, 10)]);
+
+    let freight = world.objects.get_component::<Freight>(&9914).unwrap();
+    assert_eq!(freight.0.count_of(10649), 0, "nothing arrived");
+    let inv = world.objects.get_component::<Inventory>(&9913).unwrap();
+    assert_eq!(inv.count_of(10649), 10, "the stack stays");
+    assert_eq!(inv.count_of(57), 5_000, "no fee");
+
+    // A plain send of the stack still arrives.
+    world.tick += 1_000;
+    send_package(&mut world, 9914, &[(feather, 4)]);
+    let freight = world.objects.get_component::<Freight>(&9914).unwrap();
+    assert_eq!(freight.0.count_of(10649), 4);
+}
+
+/// Two different stacks in one send both go, for a fee each.
+#[test]
+fn freight_send_carries_two_different_items() {
+    let (mut world, _rx, mut db) = freight_sender(9915, &[]);
+    let second = (10650..60_000)
+        .find(|&id| {
+            world
+                .data
+                .item_data
+                .get(id)
+                .is_some_and(|t| t.is_freightable && t.is_stackable)
+        })
+        .expect("a second freightable stack");
+    for id in [10649, second] {
+        inventory::add_inventory_item(&mut world, 9915, id, 10).unwrap();
+    }
+    let lines = [
+        (item_oid(&world, 9915, 10649), 4),
+        (item_oid(&world, 9915, second), 10),
+    ];
+    warehouse::on_freight_preview(&mut world, 1, 9916, Vec::new());
+    send_package(&mut world, 9916, &lines);
+
+    let mut rows = freight_rows(&mut db, 9916);
+    rows.sort_unstable();
+    assert_eq!(rows, [(10649, 4), (second, 10)]);
+    let inv = world
+        .objects
+        .get_component::<data::model::inventory::Inventory>(&9915)
+        .unwrap();
+    assert_eq!((inv.count_of(10649), inv.count_of(second)), (6, 0));
+    assert_eq!(inv.count_of(57), 3_000, "1,000 a line");
+}
+
+/// `remove_inventory_item_change` takes all of `count` or nothing: a caller
+/// that then hands out `count` cannot hand out more than was there.
+#[test]
+fn removing_more_than_the_stack_takes_nothing() {
+    let (mut world, ..) = freight_sender(9917, &[(10649, 10)]);
+    let feather = item_oid(&world, 9917, 10649);
+    assert!(inventory::remove_inventory_item_change(&mut world, 9917, feather, 11).is_none());
+    let held = |w: &World| {
+        w.objects
+            .get_component::<data::model::inventory::Inventory>(&9917)
+            .unwrap()
+            .count_of(10649)
+    };
+    assert_eq!(held(&world), 10);
+    assert!(inventory::remove_inventory_item_change(&mut world, 9917, feather, 10).is_some());
+    assert_eq!(held(&world), 0);
+}
+
+/// What `owner`'s freight holds of an item, in the world.
+fn live_freight(world: &World, owner: i32, item_id: i32) -> i64 {
+    world
+        .objects
+        .get_component::<data::model::inventory::Freight>(&owner)
+        .map_or(0, |f| f.0.count_of(item_id))
+}
+
+/// A recipient without a client may still be in the world: a disconnect waiting
+/// out its combat time, an unattended shop. Rows written past them went with
+/// their next save.
+#[test]
+fn freight_reaches_a_recipient_who_is_here_without_a_client() {
+    let (mut world, _rx, mut db) = freight_sender(9918, &[(10649, 10)]);
+    let feather = item_oid(&world, 9918, 10649);
+    let _alt = ingame_player(&mut world, 2, 9919, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<model::components::combat::AttackState>(&9919)
+        .unwrap()
+        .stance_until_tick = world.tick + 100;
+    on_disconnect(&mut world, 2);
+    assert!(world.objects.has_component::<Player>(&9919), "lingers");
+    drain_db(&mut db);
+
+    send_package(&mut world, 9919, &[(feather, 4)]);
+
+    assert_eq!(live_freight(&world, 9919, 10649), 4);
+    assert_eq!(item_count(&world, 9918, 10649), 6);
+    assert!(
+        freight_rows(&mut db, 9919).is_empty(),
+        "stored with the recipient, not beside them"
+    );
+}
+
+/// The same for one whose client is loading the world: the rows are written and
+/// the waiting character has the items as well.
+#[test]
+fn freight_reaches_a_recipient_who_is_entering() {
+    let (mut world, _rx, mut db) = freight_sender(9921, &[(10649, 10)]);
+    let feather = item_oid(&world, 9921, 10649);
+    let _alt = entering_player(&mut world, 2, 9922, 0, 0, 0);
+    drain_db(&mut db);
+
+    send_package(&mut world, 9922, &[(feather, 4)]);
+
+    let cmds = drain_db(&mut db);
+    let sender = cmds.iter().position(|c| match c {
+        db::DbCommand::StorePlayer { save } => save.base.object_id == 9921,
+        _ => false,
+    });
+    let stored = cmds.iter().position(|c| {
+        matches!(
+            c,
+            db::DbCommand::StoreOfflineItems {
+                owner_id: 9922,
+                loc: "FREIGHT",
+                ..
+            }
+        )
+    });
+    assert!(sender.is_some() && sender < stored, "the sender is first");
+    handle_enter_world(&mut world, 2);
+    assert_eq!(live_freight(&world, 9922, 10649), 4);
+}
+
+/// Without object ids for the parcel nothing leaves the sender.
+#[test]
+fn freight_without_object_ids_moves_nothing() {
+    let (mut world, _rx, _db) = freight_sender(9923, &[(10649, 10)]);
+    let feather = item_oid(&world, 9923, 10649);
+    let _alt = ingame_player(&mut world, 2, 9924, 0, 0, 0);
+    world.id_pool = 0..0;
+
+    send_package(&mut world, 9924, &[(feather, 4)]);
+
+    assert_eq!(item_count(&world, 9923, 10649), 10);
+    assert_eq!(item_count(&world, 9923, 57), 5_000, "no fee either");
+    assert_eq!(live_freight(&world, 9924, 10649), 0);
 }

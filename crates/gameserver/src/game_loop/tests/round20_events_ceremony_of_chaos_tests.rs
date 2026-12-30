@@ -4,7 +4,7 @@
 //! `world.forced_now_millis`.
 
 use super::arena_event_tests::{ceremony, join};
-use super::seasonal_event_tests::{beside, give, press, setup};
+use super::seasonal_event_tests::{begin, beside, give, press, setup};
 use super::tvt_tests::{adena_count, fighting_arena, started_with_players};
 use super::*;
 use crate::game_loop::character::inventory::count_of;
@@ -31,6 +31,9 @@ const NOON: i64 = 20_811 * DAY + 12 * HOUR;
 #[test]
 fn a_page_off_the_scripts_list_answers_nothing() {
     let (mut world, _db, mut rx) = setup();
+    for event in ["RedLibra", "BirthOfDraco", "Halloween", "GiftOfVitality"] {
+        begin(&mut world, event);
+    }
     beside(&mut world, 34211);
     let (html, _) = press(&mut world, &mut rx, "RedLibra", "34211-2.htm");
     assert!(!html.is_empty(), "a listed page opens");
@@ -53,6 +56,7 @@ fn a_page_off_the_scripts_list_answers_nothing() {
 #[test]
 fn heavy_medal_wins_on_fifty() {
     let (mut world, _db, mut rx) = setup();
+    begin(&mut world, "HeavyMedal");
     beside(&mut world, 31229);
     give(&mut world, 6393, 5);
     world.force_roll(50);
@@ -64,6 +68,7 @@ fn heavy_medal_wins_on_fifty() {
 #[test]
 fn freyas_potion_waits_on_the_games_clock() {
     let (mut world, _db, mut rx) = setup();
+    begin(&mut world, "FreyaCelebration");
     beside(&mut world, 13296);
     give(&mut world, 57, 3);
     world.forced_now_millis = Some(NOON);

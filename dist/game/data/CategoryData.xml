@@ -93,7 +93,6 @@
 		<id>171</id> <!-- Iss Hierophant -->
 		<id>172</id> <!-- Iss Sword Muse -->
 		<id>173</id> <!-- Iss Spectral Dancer -->
-		<id>174</id> <!-- Iss Dominator -->
 		<id>175</id> <!-- Iss Doomcryer -->
 		<id>182</id> <!-- Ertheia Fighter -->
 		<id>184</id> <!-- Marauder -->
@@ -156,6 +155,7 @@
 		<id>185</id> <!-- Cloud Breaker -->
 		<id>187</id> <!-- Stratomancer -->
 		<id>189</id> <!-- Sayha's Seer -->
+		<id>174</id> <!-- Feoh Earth Lord -->
 	</category>
 	<category name="WIZARD_GROUP">
 		<id>10</id> <!-- mage -->
@@ -198,6 +198,7 @@
 		<id>185</id> <!-- Cloud Breaker -->
 		<id>187</id> <!-- Stratomancer -->
 		<id>189</id> <!-- Sayha's Seer -->
+		<id>174</id> <!-- Feoh Earth Lord -->
 	</category>
 	<category name="CLERIC_GROUP">
 		<id>10</id> <!-- mage -->
@@ -285,7 +286,6 @@
 		<id>171</id> <!-- Iss Hierophant -->
 		<id>172</id> <!-- Iss Sword Muse -->
 		<id>173</id> <!-- Iss Spectral Dancer -->
-		<id>174</id> <!-- Iss Dominator -->
 		<id>175</id> <!-- Iss Doomcryer -->
 		<id>182</id> <!-- Ertheia Fighter -->
 		<id>184</id> <!-- Marauder -->
@@ -363,26 +363,19 @@
 		<id>12</id> <!-- sorcerer -->
 		<id>13</id> <!-- necromancer -->
 		<id>14</id> <!-- warlock -->
-		<id>16</id> <!-- bishop -->
-		<id>17</id> <!-- prophet -->
 		<id>20</id> <!-- temple_knight -->
-		<id>21</id> <!-- swordsinger -->
 		<id>23</id> <!-- plains_walker -->
 		<id>24</id> <!-- silver_ranger -->
 		<id>27</id> <!-- spellsinger -->
 		<id>28</id> <!-- elemental_summoner -->
-		<id>30</id> <!-- elder -->
 		<id>33</id> <!-- shillien_knight -->
-		<id>34</id> <!-- bladedancer -->
 		<id>36</id> <!-- abyss_walker -->
 		<id>37</id> <!-- phantom_ranger -->
 		<id>40</id> <!-- spellhowler -->
 		<id>41</id> <!-- phantom_summoner -->
-		<id>43</id> <!-- shillien_elder -->
 		<id>46</id> <!-- destroyer -->
 		<id>48</id> <!-- tyrant -->
 		<id>51</id> <!-- overlord -->
-		<id>52</id> <!-- warcryer -->
 		<id>55</id> <!-- bounty_hunter -->
 		<id>57</id> <!-- warsmith -->
 		<id>127</id> <!-- berserker -->
@@ -654,12 +647,12 @@
 		<id>168</id> <!-- Feoh Mystic Muse -->
 		<id>169</id> <!-- Feoh Storm Screamer -->
 		<id>170</id> <!-- Feoh Soul Hound -->
+		<id>174</id> <!-- Feoh Earth Lord -->
 	</category>
 	<category name="SIXTH_IS_GROUP">
 		<id>171</id> <!-- Iss Hierophant -->
 		<id>172</id> <!-- Iss Sword Muse -->
 		<id>173</id> <!-- Iss Spectral Dancer -->
-		<id>174</id> <!-- Iss Dominator -->
 		<id>175</id> <!-- Iss Doomcryer -->
 	</category>
 	<category name="SIXTH_WYNN_GROUP">
@@ -1806,7 +1799,6 @@
 		<id>15</id> <!-- cleric -->
 		<id>29</id> <!-- oracle -->
 		<id>42</id> <!-- shillien_oracle -->
-		<id>50</id> <!-- orc_shaman -->
 	</category>
 	<category name="ASSIST_MAGIC_GROUP">
 		<id>15</id> <!-- cleric -->
@@ -2046,6 +2038,8 @@
 		<id>94</id> <!-- archmage -->
 		<id>103</id> <!-- mystic_muse -->
 		<id>110</id> <!-- storm_screamer -->
+		<id>51</id> <!-- Earth Bender -->
+		<id>115</id> <!-- Earth Lord -->
 	</category>
 	<category name="HUMAN_FALL_CLASS">
 		<id>0</id> <!-- fighter -->
@@ -2493,10 +2487,10 @@
 		<id>103</id> <!-- mystic_muse -->
 		<id>110</id> <!-- storm_screamer -->
 		<id>95</id> <!-- soultaker -->
+		<id>115</id> <!-- Earth Lord -->
 	</category>
 	<category name="BUFF_MASTER">
 		<id>98</id> <!-- hierophant -->
-		<id>115</id> <!-- dominator -->
 		<id>116</id> <!-- doomcryer -->
 		<id>136</id> <!-- judicator -->
 	</category>
@@ -2953,14 +2947,14 @@
 		<id>173</id> <!-- Iss Spectral Dancer -->
 		<id>174</id> <!-- Iss Dominator -->
 		<id>175</id> <!-- Iss Doomcryer -->
+		<id>51</id> <!-- Earth Bender -->
+		<id>115</id> <!-- Earth Lord -->
 	</category>
 	<category name="BUFF_MASTER2_3">
 		<id>135</id> <!-- inspector -->
 		<id>17</id> <!-- prophet -->
-		<id>51</id> <!-- overlord -->
 		<id>52</id> <!-- warcryer -->
 		<id>98</id> <!-- hierophant -->
-		<id>115</id> <!-- dominator -->
 		<id>116</id> <!-- doomcryer -->
 		<id>136</id> <!-- judicator -->
 		<id>143</id> <!-- feoh_wizard -->
@@ -3164,6 +3158,9 @@
 		<id>168</id> <!-- Feoh Mystic Muse -->
 		<id>169</id> <!-- Feoh Storm Screamer -->
 		<id>170</id> <!-- Feoh Soul Hound -->
+		<id>51</id> <!-- Earth Bender -->
+		<id>115</id> <!-- Earth Lord -->
+		<id>174</id> <!-- Feoh Earth Lord -->
 	</category>
 	<category name="SUB_GROUP_HEALER">
 		<id>16</id> <!-- bishop -->
@@ -3414,7 +3411,6 @@
 		<id>171</id> <!-- Iss Hierophant -->
 		<id>172</id> <!-- Iss Sword Muse -->
 		<id>173</id> <!-- Iss Spectral Dancer -->
-		<id>174</id> <!-- Iss Dominator -->
 		<id>175</id> <!-- Iss Doomcryer -->
 		<id>182</id> <!-- Ertheia Fighter -->
 		<id>184</id> <!-- Marauder -->
@@ -4648,6 +4644,7 @@
 		<id>110</id> <!-- storm_screamer -->
 		<id>132</id> <!-- m_soul_hound -->
 		<id>133</id> <!-- f_soul_hound -->
+		<id>115</id> <!-- Earth Lord -->
 	</category>
 	<category name="SUMMONER_CATEGORY">
 		<id>96</id> <!-- arcana_lord -->
@@ -4664,7 +4661,6 @@
 		<id>100</id> <!-- sword_muse -->
 		<id>107</id> <!-- spectral_dancer -->
 		<id>116</id> <!-- doomcryer -->
-		<id>115</id> <!-- dominator -->
 		<id>136</id> <!-- judicator -->
 	</category>
 	<category name="RUMBLE_MONSTERS">
@@ -4759,7 +4755,6 @@
 		<id>47</id> <!-- orc_monk -->
 		<id>125</id> <!-- trooper -->
 		<id>126</id> <!-- warder -->
-		<id>50</id> <!-- orc_shaman -->
 		<id>54</id> <!-- scavenger -->
 		<id>56</id> <!-- artisan -->
 	</category>
@@ -4767,6 +4762,7 @@
 		<id>11</id> <!-- wizard -->
 		<id>26</id> <!-- elven_wizard -->
 		<id>39</id> <!-- dark_wizard -->
+		<id>50</id> <!-- Earth Wizard -->
 	</category>
 	<category name="APM_1ST_HEALER_GROUP">
 		<id>15</id> <!-- cleric -->
@@ -4801,6 +4797,7 @@
 		<id>27</id> <!-- spellsinger -->
 		<id>40</id> <!-- spellhowler -->
 		<id>13</id> <!-- necromancer -->
+		<id>51</id> <!-- Earth Bender -->
 	</category>
 	<category name="APM_2ND_ARCHER_GROUP">
 		<id>9</id> <!-- hawkeye -->
@@ -4823,7 +4820,6 @@
 		<id>34</id> <!-- bladedancer -->
 		<id>43</id> <!-- shillien_elder -->
 		<id>21</id> <!-- swordsinger -->
-		<id>51</id> <!-- overlord -->
 	</category>
 	<category name="APM_3RD_KNIGHT_GROUP">
 		<id>90</id> <!-- phoenix_knight -->
@@ -4854,6 +4850,7 @@
 		<id>103</id> <!-- mystic_muse -->
 		<id>110</id> <!-- storm_screamer -->
 		<id>95</id> <!-- soultaker -->
+		<id>115</id> <!-- Earth Lord -->
 	</category>
 	<category name="APM_3RD_ARCHER_GROUP">
 		<id>92</id> <!-- sagittarius -->
@@ -4864,7 +4861,6 @@
 	<category name="APM_3RD_BUFFER_GROUP">
 		<id>116</id> <!-- doomcryer -->
 		<id>98</id> <!-- hierophant -->
-		<id>115</id> <!-- dominator -->
 	</category>
 	<category name="APM_3RD_SUMMONER_GROUP">
 		<id>96</id> <!-- arcana_lord -->
@@ -4951,6 +4947,9 @@
 		<id>167</id> <!-- Feoh Soultaker -->
 		<id>168</id> <!-- Feoh Mystic Muse -->
 		<id>169</id> <!-- Feoh Storm Screamer -->
+		<id>51</id> <!-- Earth Bender -->
+		<id>115</id> <!-- Earth Lord -->
+		<id>174</id> <!-- Feoh Earth Lord -->
 	</category>
 	<category name="SUBCLASS_SUMMON">
 		<id>14</id> <!-- warlock -->
@@ -4985,16 +4984,13 @@
 		<id>116</id> <!-- doomcryer -->
 		<id>100</id> <!-- sword_muse -->
 		<id>107</id> <!-- spectral_dancer -->
-		<id>115</id> <!-- dominator -->
 		<id>144</id> <!-- is_enchanter -->
 		<id>171</id> <!-- Iss Hierophant -->
 		<id>172</id> <!-- Iss Sword Muse -->
 		<id>173</id> <!-- Iss Spectral Dancer -->
-		<id>174</id> <!-- Iss Dominator -->
 		<id>175</id> <!-- Iss Doomcryer -->
 	</category>
 	<category name="SUBCLASS_SPEACIAL">
-		<id>51</id> <!-- overlord -->
 		<id>57</id> <!-- warsmith -->
 	</category>
 	<category name="SUBCLASS_KAMAEL">
@@ -5260,6 +5256,9 @@
 		<id>168</id> <!-- Feoh Mystic Muse -->
 		<id>169</id> <!-- Feoh Storm Screamer -->
 		<id>170</id> <!-- Feoh Soul Hound -->
+		<id>51</id> <!-- Earth Bender -->
+		<id>115</id> <!-- Earth Lord -->
+		<id>174</id> <!-- Feoh Earth Lord -->
 	</category>
 	<category name="DIVISION_SUMMON">
 		<id>14</id> <!-- warlock -->
@@ -5279,18 +5278,15 @@
 		<id>34</id> <!-- bladedancer -->
 		<id>52</id> <!-- warcryer -->
 		<id>135</id> <!-- inspector -->
-		<id>51</id> <!-- overlord -->
 		<id>98</id> <!-- hierophant -->
 		<id>116</id> <!-- doomcryer -->
 		<id>100</id> <!-- sword_muse -->
 		<id>107</id> <!-- spectral_dancer -->
-		<id>115</id> <!-- dominator -->
 		<id>136</id> <!-- judicator -->
 		<id>144</id> <!-- is_enchanter -->
 		<id>171</id> <!-- Iss Hierophant -->
 		<id>172</id> <!-- Iss Sword Muse -->
 		<id>173</id> <!-- Iss Spectral Dancer -->
-		<id>174</id> <!-- Iss Dominator -->
 		<id>175</id> <!-- Iss Doomcryer -->
 	</category>
 	<category name="DIVISION_HEAL">
@@ -5612,11 +5608,7 @@
 		<id>155</id> <!-- Tyrr Grand Khavatari -->
 		<id>156</id> <!-- Tyrr Maestro -->
 		<id>157</id> <!-- Tyrr Doombringer -->
-		<id>49</id> <!-- orc_mage -->
-		<id>50</id> <!-- orc_shaman -->
-		<id>51</id> <!-- overlord -->
 		<id>52</id> <!-- warcryer -->
-		<id>115</id> <!-- dominator -->
 		<id>116</id> <!-- doomcryer -->
 	</category>
 	<category name="LIGHT_ARMOR_CLASS">
@@ -5730,6 +5722,11 @@
 		<id>185</id> <!-- Cloud Breaker -->
 		<id>187</id> <!-- Stratomancer -->
 		<id>189</id> <!-- Sayha's Seer -->
+		<id>49</id> <!-- Orc Mystic -->
+		<id>50</id> <!-- Earth Wizard -->
+		<id>51</id> <!-- Earth Bender -->
+		<id>115</id> <!-- Earth Lord -->
+		<id>174</id> <!-- Feoh Earth Lord -->
 	</category>
 	<category name="ALLOWED_BALTHUS_CLASSES">
 		<id>139</id> <!-- SIGEL_KNIGHT -->

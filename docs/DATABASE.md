@@ -47,7 +47,9 @@ l2r-migrate up -u jdbc:sqlite:salvation.db
 That creates all tables and indexes and the starting rows. Some tables belong to
 features this server does not have, and stay empty. Add the one row the login server
 needs to know about a game server — either through the server's own
-registration handshake, or by hand:
+registration handshake, which needs `AcceptNewGameServer` on for the first start
+([RUNNING.md](RUNNING.md#3-start-the-servers)), or by hand, with the `HexID` from
+`dist/game/config/hexid.txt`:
 
 ```sql
 INSERT INTO gameservers (server_id, hexid, host) VALUES (1, '<hexid>', '127.0.0.1');
@@ -148,20 +150,25 @@ three backups below use SQLite's `VACUUM INTO` and check the result
 |---|---|---|
 | Login server (`BackupDatabase` in `dist/login/config/Database.ini`) | every `BackupIntervalHours` (24), and at every shutdown or restart | `dist/backup/salvation.db.<unix seconds>.bak`, kept `BackupDays` (30) |
 | `deploy.sh` | before each migration | `salvation.db.pre-migrate.bak`, one, replaced |
-| By hand: `l2r-migrate backup -u jdbc:sqlite:salvation.db -o FILE` | any time, servers running or not | `FILE` |
+| By hand: `l2r-migrate backup -u jdbc:sqlite:salvation.db -o FILE` | any time, servers running or not; on a deployed host as the services' user ([RUNNING.md](RUNNING.md#deploying)) | `FILE` |
 
 They are all on the database's own disk. Copy `dist/backup/` to another machine
 to survive losing the host.
 
 To restore: stop the login server, the game server and the dashboard, delete
 `salvation.db-wal` and `salvation.db-shm`, put the backup in place of
-`salvation.db`, and start them again.
+`salvation.db`, and start them again. On a deployed host the file must belong to
+the services' user: `sudo chown l2 salvation.db`.
 
 To go back a
 step, `l2r-migrate down -n 1`; to go back to a known-good file, stop the
 services and restore the copy. Note that rolling back
 `m20260801_000003_master_accounts` **drops every master account** — they have no
 `login`, and the pre-dashboard schema has nowhere to put them.
+
+**Servers from before the salted password hashes** (2026-12-30) cannot check
+them. An account that has logged in since, or was made since, is locked out
+there until its password is set again or the backup from before is restored.
 
 ## PostgreSQL
 

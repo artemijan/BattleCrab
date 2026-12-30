@@ -176,6 +176,11 @@ pub(crate) fn apply_continuous_effects(
         aura: skill.is_aura(),
         effects: buff_effects,
     };
+    // A buff whose type a cancel holds down waits with it: a re-cast must not
+    // be a way around the suppression.
+    if super::suppress::joins_suppressed(world, target_oid, skill, &buff) {
+        return false;
+    }
     // Java `Skill.applyEffects`, inside the `if (addContinuousEffects)` branch
     // and immediately after `EffectList.add(info)`: "Check for mesmerizing
     // debuffs and increase resist level." Position matters — it is on the
@@ -398,6 +403,7 @@ fn lands_without_modifiers(skill: &Skill) -> bool {
             | SkillEffect::TriggerSkillByHpPercent { .. }
             | SkillEffect::EnableCloak
             | SkillEffect::IgnoreDeath
+            | SkillEffect::BlockLifeDrain
             | SkillEffect::CrystalGradeModify { .. }
             | SkillEffect::Disarmor { .. }
             | SkillEffect::Compelling
@@ -577,7 +583,12 @@ fn land_roll_resists(world: &mut World, caster_oid: i32, target_oid: i32, skill:
 /// The `EffectList.add`/`addActive` gates that refuse a buff before it lands:
 /// a dead target, a debuff block, Duelist's Fury, a buff block and a blocked
 /// abnormal slot.
-fn landing_refused(world: &World, caster_oid: i32, target_oid: i32, skill: &Skill) -> bool {
+pub(super) fn landing_refused(
+    world: &World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+) -> bool {
     // `EffectList.add`'s first gate: nothing lands on the dead but a skill
     // that stays after death ("Even in retail if you are dead with Lv. 3
     // Shillien's Breath, it will disappear instead of going 1 level down").
@@ -985,22 +996,32 @@ fn land_on_player(
 ///
 /// A row whose skill no longer exists (datapack change, skill removed) is
 /// dropped silently, like Java's `skill == null` continue.
+///
+/// Those a cancel had switched off (not Java) come first, so that they push no
+/// working buff over the slot cap, and go off again for the time left.
 pub(crate) fn restore_persisted_buffs(
     world: &mut World,
     object_id: i32,
     rows: &[data::model::rows::SkillBuffRow],
 ) {
-    for row in rows {
+    let (off, on) = rows
+        .iter()
+        .partition::<Vec<&data::model::rows::SkillBuffRow>, _>(|r| r.suppressed_secs > 0);
+    for row in off.into_iter().chain(on) {
         let Some(skill) = skills::skill_by_id(world, row.skill_id, row.skill_level) else {
             continue;
         };
+        let ran_out = row.remaining_time_secs == 0;
         apply_continuous_effects(
             world,
             object_id,
             object_id,
             &skill,
-            Some(row.remaining_time_secs),
+            Some(if ran_out { 1 } else { row.remaining_time_secs }),
         );
+        if row.suppressed_secs > 0 {
+            super::suppress::resume(world, object_id, skill.id, row.suppressed_secs, ran_out);
+        }
     }
 }
 

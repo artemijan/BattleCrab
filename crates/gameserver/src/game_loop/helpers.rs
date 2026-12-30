@@ -13,7 +13,7 @@ mod lookup;
 mod send;
 mod vitals;
 
-pub(crate) use html::{read_htm_for, read_htm_for_client};
+pub(crate) use html::{html_text, read_htm_for, read_htm_for_client};
 pub(crate) use lookup::{
     account_var, allows_transaction, client_for_player, format_amount, get_others_in_matching_room,
     has_item_request, instance_of, is_gm, is_npc, is_playable, is_teleporting, level_of,

@@ -303,3 +303,108 @@ fn raina_upgrades_a_subclass_to_dual_and_will_not_replace_it() {
         "a forged replace is refused"
     );
 }
+
+fn know(world: &mut World, skill: i32, level: i32) {
+    world
+        .objects
+        .get_component_mut::<data::model::components::skills::SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(skill, level);
+}
+
+fn knows(world: &World, skill: i32) -> bool {
+    world
+        .objects
+        .get_component::<data::model::components::skills::SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .contains_key(&skill)
+}
+
+/// A retired support class changes once for free; the skills only it taught go
+/// and their SP comes back.
+#[test]
+fn raina_changes_a_retired_support_class_once() {
+    const BISHOP: i32 = 16;
+    const SORCERER: i32 = 12;
+    const PEACE: i32 = 1075;
+    const ANTI_MAGIC: i32 = 146;
+    let (mut world, mut rx, raina) = raina_world(60, HUMAN, BISHOP);
+    know(&mut world, PEACE, 1);
+    know(&mut world, ANTI_MAGIC, 5);
+    let cost: i64 = world
+        .data
+        .skill_trees
+        .complete_entries(BISHOP)
+        .iter()
+        .filter(|e| e.skill_id == PEACE && e.skill_level == 1)
+        .map(|e| e.level_up_sp)
+        .sum();
+    assert!(cost > 0, "sanity: a Bishop buys Peace");
+    let sp = player(&world, PLAYER).sp;
+
+    event(&mut world, raina, "freeClassChange");
+    let html = served_html(&mut rx).expect("the class list");
+    assert!(html.contains("freeClassChange_12"), "{html}");
+    assert!(!html.contains("freeClassChange_17"), "Prophet is gone too");
+    assert!(!html.contains("freeClassChange_5\""), "no fighter class");
+
+    event(&mut world, raina, "freeClassChange_12");
+    let p = player(&world, PLAYER);
+    assert_eq!((p.class_id, p.base_class_id), (SORCERER, SORCERER));
+    assert_eq!(p.level, 60);
+    assert_eq!(p.sp, sp + cost, "Peace refunded, nothing else");
+    assert!(!knows(&world, PEACE));
+    assert!(knows(&world, ANTI_MAGIC), "both classes teach it");
+
+    drain(&mut rx);
+    event(&mut world, raina, "freeClassChange_13");
+    assert_eq!(player(&world, PLAYER).class_id, SORCERER, "only once");
+}
+
+/// A class id the list does not offer is refused, and so is a class that is
+/// still taught.
+#[test]
+fn raina_refuses_a_forged_free_change() {
+    let (mut world, mut rx, raina) = raina_world(60, HUMAN, 16);
+    event(&mut world, raina, "freeClassChange");
+    drain(&mut rx);
+    for forged in [
+        "freeClassChange_5",
+        "freeClassChange_94",
+        "freeClassChange_x",
+    ] {
+        event(&mut world, raina, forged);
+        assert_eq!(player(&world, PLAYER).class_id, 16, "{forged}");
+    }
+    let (mut world, _rx, raina) = raina_world(60, HUMAN, GLADIATOR);
+    event(&mut world, raina, "freeClassChange");
+    event(&mut world, raina, "freeClassChange_3");
+    assert_eq!(player(&world, PLAYER).class_id, GLADIATOR);
+}
+
+/// An awakened support lands on an awakened class of the same line.
+#[test]
+fn raina_changes_an_awakened_support() {
+    const ISS_HIEROPHANT: i32 = 171;
+    const FEOH_ARCHMAGE: i32 = 166;
+    let (mut world, mut rx, raina) = raina_world(90, HUMAN, ISS_HIEROPHANT);
+    event(&mut world, raina, "freeClassChange");
+    drain(&mut rx);
+    event(&mut world, raina, "freeClassChange_166");
+    assert_eq!(player(&world, PLAYER).class_id, FEOH_ARCHMAGE);
+}
+
+/// No menu of hers offers a retired class.
+#[test]
+fn raina_offers_no_retired_class() {
+    use data::model::class_names::is_retired;
+    let (mut world, mut rx, raina) = raina_world(85, HUMAN, PHOENIX_KNIGHT);
+    complete(&mut world, Q10385);
+    event(&mut world, raina, "addSubclass");
+    let html = served_html(&mut rx).expect("the class list");
+    for c in data::model::class_names::all_class_ids().filter(|&c| is_retired(c)) {
+        assert!(!offers(&html, 0, c), "class {c}");
+    }
+}

@@ -38,6 +38,13 @@ pub enum DbEvent {
         chars: Vec<CharData>,
         send_list: bool,
     },
+    /// `DbCommand::LoadSelectedCharacter`'s answer; `None` when the row is
+    /// gone or could not be read.
+    SelectedCharacterLoaded {
+        client_id: u32,
+        request: u32,
+        chr: Option<Box<CharData>>,
+    },
     CharacterCreated {
         client_id: u32,
         result: CreateResult,

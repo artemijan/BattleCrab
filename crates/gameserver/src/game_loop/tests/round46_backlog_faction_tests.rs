@@ -273,7 +273,6 @@ fn a_player_of_a_side_logs_in_in_its_colours() {
 /// `ExceededOnlineLimit.htm`.
 #[test]
 fn the_crowded_side_waits_at_the_character_list() {
-    use crate::game_loop::client::lobby::select::handle_character_select;
     for enabled in [false, true] {
         let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
         world.data.root = data::DIST_GAME.to_string();
@@ -287,9 +286,7 @@ fn the_crowded_side_waits_at_the_character_list() {
             1,
             ClientSession::InLobby(lobby_session(1, out_tx, "bob", vec![chr])),
         );
-        let mut w = PacketWriter::new();
-        w.write_i32(0);
-        handle_character_select(&mut world, 1, &w.into_bytes());
+        select_unchanged(&mut world, 1, 0);
         let pages: Vec<String> = drain(&mut out_rx)
             .iter()
             .filter_map(|p| decode_npc_html(p))

@@ -98,13 +98,6 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
             player_obj_id,
         } => delete_item_auction_bid(db, auction_id, player_obj_id).await,
         DbCommand::DeleteItemAuction { auction_id } => delete_item_auction(db, auction_id).await,
-        DbCommand::StoreOfflineWarehouseItem {
-            owner_id,
-            object_id,
-            item_id,
-            count,
-            enchant,
-        } => store_offline_warehouse_item(db, owner_id, object_id, item_id, count, enchant).await,
         _ => unreachable!("`db::commands::handle` routed a non-commerce command here"),
     }
 }
@@ -475,42 +468,6 @@ pub(super) async fn delete_item_auction(db: &DatabaseConnection, auction_id: i32
             .filter(entity::item_auction_bid::Column::AuctionId.eq(auction_id))
             .exec(db)
             .await,
-    );
-}
-
-pub(super) async fn store_offline_warehouse_item(
-    db: &DatabaseConnection,
-    owner_id: i32,
-    object_id: i32,
-    item_id: i32,
-    count: i64,
-    enchant: i32,
-) {
-    warn_err(
-        entity::items::Entity::insert(entity::items::ActiveModel {
-            owner_id: Set(Some(owner_id)),
-            object_id: Set(object_id),
-            item_id: Set(Some(item_id)),
-            count: Set(count),
-            enchant_level: Set(Some(enchant)),
-            loc: Set(Some("WAREHOUSE".to_string())),
-            loc_data: Set(Some(0)),
-            ..Default::default()
-        })
-        .on_conflict(
-            OnConflict::column(entity::items::Column::ObjectId)
-                .update_columns([
-                    entity::items::Column::OwnerId,
-                    entity::items::Column::ItemId,
-                    entity::items::Column::Count,
-                    entity::items::Column::EnchantLevel,
-                    entity::items::Column::Loc,
-                    entity::items::Column::LocData,
-                ])
-                .to_owned(),
-        )
-        .exec(db)
-        .await,
     );
 }
 

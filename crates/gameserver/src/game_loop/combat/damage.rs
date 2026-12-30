@@ -289,6 +289,12 @@ fn absorb_damage_to_hp(
     if skill_magic.is_some() && !world.cfg.character.vampiric_attack_works_with_skills {
         return;
     }
+    // Earth Skin, not Java's.
+    if skill_magic == Some(true)
+        && crate::game_loop::skills::effects::blocks_life_drain(world, target)
+    {
+        return;
+    }
     // `isPvP` here is Java's narrow one: a *playable* hitting a *playable*
     // (a pet or servitor counts) or a fake player.
     // `target.isFakePlayer()` counts as a playable target.

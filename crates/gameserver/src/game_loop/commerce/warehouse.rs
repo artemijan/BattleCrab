@@ -13,6 +13,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
+use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
@@ -454,7 +455,7 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
         if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player_oid) {
             inv.remove_item(ADENA_ID, moved_lines * 30);
         }
-        persist_target(world, player_oid);
+        persist_target(world, player_oid, true);
     }
     inventory::send_inventory_item_list(world, player_oid);
 }
@@ -582,7 +583,7 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
         moved |= transfer(world, player_oid, obj_id, count, false);
     }
     if moved {
-        persist_target(world, player_oid);
+        persist_target(world, player_oid, false);
     }
     inventory::send_inventory_item_list(world, player_oid);
 }
@@ -723,9 +724,19 @@ fn apply_move(
 /// its own DB path (a shared, possibly-offline owner); the personal warehouse
 /// and freight ride the player's memory-first autosave, so they need no
 /// immediate flush here.
-fn persist_target(world: &World, player_oid: i32) {
-    if let WhTarget::Clan(clan_id) = target(world, player_oid) {
+///
+/// The player is saved along with the clan warehouse, the side the items left
+/// first (see `net::store_player_now`).
+fn persist_target(world: &mut World, player_oid: i32, deposit: bool) {
+    let WhTarget::Clan(clan_id) = target(world, player_oid) else {
+        return;
+    };
+    if deposit {
+        crate::game_loop::net::store_player_now(world, player_oid);
         persist_clan_warehouse(world, clan_id);
+    } else {
+        persist_clan_warehouse(world, clan_id);
+        crate::game_loop::net::store_player_now(world, player_oid);
     }
 }
 
@@ -775,7 +786,7 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
         .objects
         .remove_component::<FreightPreview>(&player_oid);
     if recipient != player_oid
-        && crate::game_loop::helpers::client_for_player(world, recipient).is_none()
+        && freight_of(world, recipient).is_none()
         && account_chars(world, client_id)
             .iter()
             .any(|(id, _)| *id == recipient)
@@ -819,9 +830,11 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
 /// *before* anything moves.
 ///
 /// The recipient is usually **offline**, so the items are written straight to
-/// their `items` rows (`loc = FREIGHT`) through the DB thread. When they happen
-/// to be online, their live `Freight` component is updated instead — writing
-/// both would double the delivery, since a component flushes on its own.
+/// their `items` rows (`loc = FREIGHT`) through the DB thread. When they are in
+/// the world, their live `Freight` component is updated instead — writing
+/// both would double the delivery, since a component flushes on its own. An
+/// unattended shop or a disconnect waiting out its combat time is in the world
+/// too: rows written past it went with its next save.
 ///
 /// An offline recipient's rows are only on disk. Opening the send window for
 /// them reads the rows ahead ([`FreightPreview`]), so a full freight is
@@ -893,6 +906,12 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
+    // Java bug, fixed: Java checks each line against the stack as it was, so
+    // a request naming one stack twice (N-1, then N) credited the recipient
+    // with 2N-1. A repeat drops the whole send, before the fee.
+    if crate::game_loop::items::item_lock::names_an_item_twice(lines.iter().map(|&(id, _)| id)) {
+        return;
+    }
     // `checkItemManipulation(objectId, count, "freight")`: one bad line
     // drops the whole send.
     if lines.iter().any(|&(object_id, count)| {
@@ -936,10 +955,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     // An offline recipient whose stored rows have not been read yet: read
     // them, and hold the send until they are here, so the capacity check runs
     // before anything moves.
-    if preview.is_none()
-        && recipient != player_oid
-        && crate::game_loop::helpers::client_for_player(world, recipient).is_none()
-    {
+    if preview.is_none() && recipient != player_oid && freight_of(world, recipient).is_none() {
         world.objects.add_components(
             &player_oid,
             PendingFreightSend {
@@ -956,14 +972,12 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
 
     // Slot check against the destination freight, then the fee.
     // `PlayerFreight.validateCapacity`: `getSize() + slots <=
-    // ALT_FREIGHT_SLOTS` — what the freight already holds counts. Only an
-    // online recipient's freight is in memory; for an offline one this is the
+    // ALT_FREIGHT_SLOTS` — what the freight already holds counts. Only a
+    // recipient who is here has it in memory; for an offline one this is the
     // preview of their rows, and `AddFreightItems` checks again with the rows.
     let slots = destination_slots(world, recipient, preview.as_deref(), &moving);
-    let held = world
-        .objects
-        .get_component::<Freight>(&recipient)
-        .map(|f| f.0.items().len() as i32)
+    let held = freight_of(world, recipient)
+        .map(|f| f.items().len() as i32)
         .or(preview.as_ref().map(|ids| ids.len() as i32))
         .unwrap_or(0);
     if held + slots > world.cfg.character.freight_slots {
@@ -988,13 +1002,21 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         send_sm_bare_to_client(world, client_id, sp::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
         return;
     }
+    // The ids the items arrive under, before anything leaves the sender.
+    let Some(new_oids) = moving
+        .iter()
+        .map(|_| world.alloc_object_id())
+        .collect::<Option<Vec<i32>>>()
+    else {
+        return;
+    };
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player_oid) {
         inv.remove_item(ADENA_ID, fee);
     }
 
     // Move the items out of the sender…
-    let mut rows = Vec::new();
-    for &(object_id, _, count, _) in &moving {
+    let mut parcel = Inventory::new();
+    for (&(object_id, _, count, _), new_oid) in moving.iter().zip(new_oids) {
         let Some(src) = world
             .objects
             .get_component::<Inventory>(&player_oid)
@@ -1005,32 +1027,20 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         if inventory::remove_inventory_item_change(world, player_oid, object_id, count).is_none() {
             continue;
         }
-        rows.push((src, count));
+        // The item moves whole (Java `transferItem`).
+        parcel.insert_moved(&world.data.item_data, new_oid, &src, count);
     }
-    // …and into the recipient's freight, live if they're online, else on disk.
-    let online = crate::game_loop::helpers::client_for_player(world, recipient).is_some();
-    if online {
-        for (src, count) in &rows {
-            let Some(new_oid) = world.alloc_object_id() else {
-                break;
-            };
-            let World { objects, data, .. } = world;
-            if let Some(freight) = objects.get_component_mut::<Freight>(&recipient) {
-                // The item moves whole (Java `transferItem`).
-                freight
-                    .0
-                    .insert_moved(&data.item_data, new_oid, src, *count);
-            }
-        }
+    // …and into the recipient's freight: live if they are in the world, with a
+    // client or without; into the character waiting for its `EnterWorld`; else
+    // on disk.
+    if delivery::put_live(world, recipient, Container::Freight, &parcel) {
+        world.unsaved_moves.link(player_oid, recipient);
+    } else if delivery::entering(world, recipient).is_some() {
+        // The rows are stored at once, so the sender is first.
+        crate::game_loop::net::store_player_now(world, player_oid);
+        delivery::store_absent(world, recipient, Container::Freight, &parcel);
     } else {
-        let mut moved = Inventory::new();
-        for (src, count) in &rows {
-            let Some(object_id) = world.alloc_object_id() else {
-                break;
-            };
-            moved.insert_moved(&world.data.item_data, object_id, src, *count);
-        }
-        let items = moved.to_rows();
+        let items = parcel.to_rows();
         let stackable: Vec<i32> = items
             .iter()
             .map(|r| r.item_id)
@@ -1054,6 +1064,8 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
                 }
             }
         }
+        // The rows are stored at once, so the sender is first.
+        crate::game_loop::net::store_player_now(world, player_oid);
         let _ = world.db.send(db::DbCommand::AddFreightItems {
             owner_id: recipient,
             items,
@@ -1062,6 +1074,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
             sender_id: player_oid,
             fee,
         });
+        delivery::outdate_select(world, recipient);
     }
     inventory::send_inventory_item_list(world, player_oid);
 }
@@ -1108,42 +1121,33 @@ pub(crate) fn on_freight_refused(
     items: Vec<data::model::char_data::ItemRow>,
     fee: i64,
 ) {
-    if world.objects.has_component::<Inventory>(&sender_id) {
-        for row in &items {
-            let src = ItemInstance::from_row(row);
-            let World { objects, data, .. } = world;
-            if let Some(inv) = objects.get_component_mut::<Inventory>(&sender_id) {
-                inv.insert_moved(&data.item_data, row.object_id, &src, row.count);
-            }
-        }
-        if fee > 0 {
-            inventory::add_inventory_item(world, sender_id, ADENA_ID, fee);
-        }
-        if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, sender_id) {
-            send_sm_bare_to_client(
-                world,
-                client_id,
-                sp::sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED,
-            );
-        }
-        inventory::send_inventory_item_list(world, sender_id);
-        return;
-    }
-    // The sender left meanwhile: park the rows with them, as a mail payout to
-    // an offline character is (their next load merges the stacks).
-    let mut rows = items;
+    let mut parcel = Inventory::from_rows(&items);
     if fee > 0
         && let Some(oid) = world.alloc_object_id()
     {
-        let mut paid = Inventory::default();
-        paid.insert_instance(&world.data.item_data, oid, ADENA_ID, fee, 0, -1);
-        rows.extend(paid.to_rows());
+        parcel.insert_instance(&world.data.item_data, oid, ADENA_ID, fee, 0, -1);
     }
-    let _ = world.db.send(db::DbCommand::StoreOfflineItems {
-        owner_id: sender_id,
-        loc: "INVENTORY",
-        items: rows,
-    });
+    // The send saved the sender without them, and they are stored nowhere
+    // else. The sender may have left meanwhile, or be on the way back in.
+    delivery::hand_over(world, sender_id, Container::Bag, &parcel);
+    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, sender_id) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::YOU_HAVE_EXCEEDED_THE_QUANTITY_THAT_CAN_BE_INPUTTED,
+        );
+        inventory::send_inventory_item_list(world, sender_id);
+    }
+}
+
+/// The freight of a character that is in memory: in the world, or read and
+/// waiting for its `EnterWorld`.
+fn freight_of(world: &World, owner: i32) -> Option<&Inventory> {
+    world
+        .objects
+        .get_component::<Freight>(&owner)
+        .map(|f| &f.0)
+        .or_else(|| delivery::entering(world, owner).map(|c| &c.freight.0))
 }
 
 /// `RequestPackageSend`'s body: the recipient's object id, then `(objectId,
@@ -1177,11 +1181,11 @@ fn destination_slots(
     preview: Option<&[i32]>,
     moving: &[(i32, i32, i64, i32)],
 ) -> i32 {
-    let existing = world.objects.get_component::<Freight>(&recipient);
+    let existing = freight_of(world, recipient);
     // `warehouse.getItemByItemId(id) == null`, against the live freight or
     // the offline one's stored rows.
     let holds = |item_id: i32| match existing {
-        Some(f) => f.0.count_of(item_id) > 0,
+        Some(f) => f.count_of(item_id) > 0,
         None => preview.is_some_and(|ids| ids.contains(&item_id)),
     };
     let mut slots = 0;

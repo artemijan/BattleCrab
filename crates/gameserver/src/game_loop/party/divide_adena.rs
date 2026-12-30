@@ -217,6 +217,7 @@ pub(crate) fn handle_request_divide_adena(world: &mut World, client_id: u32, bod
         if share > 0
             && let Some(added) = inventory::add_inventory_item_tracked(world, t, ADENA_ID, share)
         {
+            world.unsaved_moves.link(player, t);
             let changes = inventory::added_changes(world, t, &added);
             inventory::send_inventory_update(world, t, changes);
         }

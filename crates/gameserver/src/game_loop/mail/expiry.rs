@@ -3,8 +3,8 @@
 
 use super::delete_message;
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
+use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::world::World;
-use data::model::inventory::Inventory;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::sm_ids;
 // ---------------------------------------------------------------------------
@@ -53,6 +53,11 @@ pub(crate) fn handle_expiry(world: &mut World, message_id: i32) {
         return;
     }
     let (sender_id, receiver_id, has_attachments) = (m.sender_id, m.receiver_id, m.has_attachments);
+    let parcel = world.mail.attachments.remove(&message_id);
+    // The letter's rows go before the owner's are written: a crash in between
+    // must not leave the parcel in both. No `ExUnReadMailCount` here: Java
+    // sends it only at login and arrival.
+    delete_message(world, message_id);
 
     if has_attachments {
         // Java returns the items to the sender's *warehouse* — no inventory
@@ -67,8 +72,9 @@ pub(crate) fn handle_expiry(world: &mut World, message_id: i32) {
         } else {
             sender_id
         };
-        if let Some(container) = world.mail.attachments.remove(&message_id) {
-            return_to_warehouse(world, owner_id, container);
+        // Java `Mail.returnToWh`.
+        if let Some(parcel) = parcel {
+            delivery::hand_over(world, owner_id, Container::Warehouse, &parcel);
         }
         for who in [sender_id, receiver_id] {
             send_sm(
@@ -79,41 +85,4 @@ pub(crate) fn handle_expiry(world: &mut World, message_id: i32) {
             );
         }
     }
-    // No `ExUnReadMailCount` here: Java sends it only at login and arrival.
-    delete_message(world, message_id);
-}
-
-/// Move a message's leftover attachments into a warehouse — Java
-/// `Mail.returnToWh` — the sender's, or the receiver's for system mail. The
-/// warehouse is used rather than the inventory because it has no capacity
-/// gate to fail against and the owner is usually offline.
-fn return_to_warehouse(world: &mut World, sender_id: i32, container: Inventory) {
-    let rows = container.to_rows();
-    if rows.is_empty() {
-        return;
-    }
-    if world
-        .objects
-        .has_component::<data::model::inventory::Warehouse>(&sender_id)
-    {
-        // Online: into the live container, persisted with the owner. Each
-        // item moves whole.
-        for src in container.items() {
-            let catalog = &world.data.item_data;
-            if let Some(wh) = world
-                .objects
-                .get_component_mut::<data::model::inventory::Warehouse>(&sender_id)
-            {
-                wh.0.insert_moved(catalog, src.object_id, src, src.count);
-            }
-        }
-        return;
-    }
-    // Offline: park the rows at the warehouse location directly. Additive, so
-    // it cannot clobber the rest of their warehouse.
-    let _ = world.db.send(db::DbCommand::StoreOfflineItems {
-        owner_id: sender_id,
-        loc: "WAREHOUSE",
-        items: rows,
-    });
 }

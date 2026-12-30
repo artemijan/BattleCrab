@@ -204,3 +204,26 @@ fn stay_after_death_buffs_survive_an_unblessed_death() {
         "only the ordinary buff was stripped"
     );
 }
+
+/// `Creature.doDie`'s `setTarget(null)` tells the dead player's client, or it
+/// keeps showing a target the server no longer has (`//kill` after a death:
+/// "Invalid target").
+#[test]
+fn death_clears_the_target_on_the_client_too() {
+    let (mut world, _db, _l) = death_buff_world();
+    let mut victim = ingame_caster(&mut world, VICTIM_CID, VICTIM, 0, 0);
+    let _k = ingame_caster(&mut world, KILLER_CID, KILLER, 50, 0);
+    let current = crate::game_loop::combat::target::current;
+    crate::game_loop::combat::target::set_target(&mut world, VICTIM_CID, VICTIM, Some(KILLER));
+    assert_eq!(current(&world, VICTIM), Some(KILLER));
+    drain(&mut victim);
+
+    death::player_do_die(&mut world, VICTIM, KILLER);
+
+    assert_eq!(current(&world, VICTIM), None);
+    let cleared = drain(&mut victim)
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::TARGET_UNSELECTED)
+        .count();
+    assert_eq!(cleared, 1, "the client is told once");
+}

@@ -71,7 +71,7 @@
 		<!-- Level 2: For 20 minutes, increases by 20 the damage rate of magic. -->
 		<icon>icon.skill1303</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -80,12 +80,10 @@
 		<abnormalType>MAGIC_CRITICAL_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">582</value>
 			<value level="2">635</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -118,7 +116,7 @@
 		<!-- Level 3: Increases Shield Defense by 50% for 20 minutes. -->
 		<icon>icon.skill1304</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -128,13 +126,11 @@
 		<abnormalType>SHIELD_DEFENCE_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">549</value>
 			<value level="2">611</value>
 			<value level="3">646</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>

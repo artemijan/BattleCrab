@@ -2,7 +2,8 @@
 //! `ValidatePosition`) and the path-worker reply handler (`handle_path_result`).
 //! This file holds the position primitives (read, set, stop, region cell,
 //! obstacles) and the GM tele-mode latch; the client's movement packets are in
-//! `requests`, moving toward a point and the path-worker reply in `move_to`.
+//! `requests`, how far they are believed in `reported`, moving toward a point and
+//! the path-worker reply in `move_to`.
 
 use crate::game_loop::helpers;
 use data::model::components;
@@ -16,6 +17,7 @@ use crate::game_loop::net::broadcast;
 use data::model;
 
 pub(crate) mod move_to;
+pub(crate) mod reported;
 pub(crate) mod requests;
 
 /// The GM click-to-move latch (`Player.getTeleMode()`) armed from the
@@ -269,6 +271,7 @@ pub(crate) fn set_position(world: &mut World, object_id: i32, (x, y, z): (i32, i
         p.y = y;
         p.z = z;
     }
+    reported::placed_by_server(world, object_id, (x, y, z));
 }
 
 /// [`set_position`] that also faces the object — Java's
@@ -289,6 +292,7 @@ pub(crate) fn set_position_heading(
         p.z = z;
         p.heading = heading;
     }
+    reported::placed_by_server(world, object_id, (x, y, z));
 }
 
 /// Halt a creature mid-path and tell everyone where it stopped — Java

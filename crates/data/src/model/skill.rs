@@ -821,6 +821,7 @@ impl Skill {
                 SkillEffect::Faceoff => effect_flag::FACEOFF,
                 SkillEffect::DuelistFury => effect_flag::DUELIST_FURY,
                 SkillEffect::IgnoreDeath => effect_flag::IGNORE_DEATH,
+                SkillEffect::BlockLifeDrain => effect_flag::BLOCK_LIFE_DRAIN,
                 SkillEffect::CheapShot => effect_flag::CHEAPSHOT,
                 SkillEffect::HpCpHealCritical => effect_flag::HPCPHEAL_CRITICAL,
                 SkillEffect::ProtectDeathPenalty => effect_flag::PROTECT_DEATH_PENALTY,

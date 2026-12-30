@@ -61,6 +61,7 @@
 		<skill skillName="Hamstring" skillId="127" skillLevel="1" getLevel="43" levelUpSp="31" />
 		<skill skillName="Focus Mind" skillId="191" skillLevel="2" getLevel="43" levelUpSp="31" />
 		
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="44" levelUpSp="37" />
 		<skill skillName="Ultimate Defense" skillId="110" skillLevel="2" getLevel="46" levelUpSp="51" />
 		<skill skillName="Aggression" skillId="28" skillLevel="19" getLevel="46" levelUpSp="51" />
 		<skill skillName="Aggression" skillId="28" skillLevel="20" getLevel="46" levelUpSp="51" />
@@ -152,6 +153,7 @@
 		<skill skillName="Hamstring" skillId="127" skillLevel="4" getLevel="52" levelUpSp="79" />
 		<skill skillName="Horror" skillId="65" skillLevel="3" getLevel="52" levelUpSp="79" />
 		
+		<skill skillName="Haste" skillId="1086" skillLevel="2" getLevel="52" levelUpSp="96" />
 		<skill skillName="Aggression" skillId="28" skillLevel="28" getLevel="55" levelUpSp="89" />
 		<skill skillName="Aggression" skillId="28" skillLevel="29" getLevel="55" levelUpSp="89" />
 		<skill skillName="Aggression" skillId="28" skillLevel="30" getLevel="55" levelUpSp="89" />
@@ -421,5 +423,37 @@
 		<skill skillName="Summon Dark Panther" skillId="283" skillLevel="7" getLevel="74" levelUpSp="1428" />
 		<skill skillName="Hamstring" skillId="127" skillLevel="14" getLevel="74" levelUpSp="1428" />
 		<skill skillName="Horror" skillId="65" skillLevel="13" getLevel="74" levelUpSp="1428" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Might" skillId="1068" skillLevel="3" getLevel="40" levelUpSp="30" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="40" levelUpSp="30" />
+		<skill skillName="Blessed Shield" skillId="1243" skillLevel="1" getLevel="40" levelUpSp="30" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Shield" skillId="1040" skillLevel="3" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Focus" skillId="1077" skillLevel="2" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Blessed Shield" skillId="1243" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="2" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Focus" skillId="1077" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="4" getLevel="56" levelUpSp="105" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="4" getLevel="56" levelUpSp="105" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="3" getLevel="56" levelUpSp="105" />
+		<skill skillName="Blessed Shield" skillId="1243" skillLevel="3" getLevel="56" levelUpSp="105" />
+		<skill skillName="Advanced Block" skillId="1304" skillLevel="1" getLevel="58" levelUpSp="121" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="5" getLevel="62" levelUpSp="200" />
+		<skill skillName="Blessed Shield" skillId="1243" skillLevel="4" getLevel="62" levelUpSp="200" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="5" getLevel="64" levelUpSp="210" />
+		<skill skillName="Blessed Shield" skillId="1243" skillLevel="5" getLevel="66" levelUpSp="310" />
+		<skill skillName="Advanced Block" skillId="1304" skillLevel="2" getLevel="66" levelUpSp="310" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="6" getLevel="70" levelUpSp="711" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="6" getLevel="70" levelUpSp="711" />
+		<skill skillName="Blessed Shield" skillId="1243" skillLevel="6" getLevel="70" levelUpSp="711" />
+		<skill skillName="Advanced Block" skillId="1304" skillLevel="3" getLevel="72" levelUpSp="748" />
 	</skillTree>
 </list>

@@ -173,7 +173,7 @@
 		<!-- Level 2: Increases Speed by 33 for 20 minutes. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -182,12 +182,10 @@
 		<abnormalType>SPEED_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">204</value>
 			<value level="2">285</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -4548,7 +4546,7 @@
 		<!-- Level 3: Increases Critical Damage by 35% for 20 minutes. -->
 		<icon>icon.skill1242</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -4558,13 +4556,11 @@
 		<abnormalType>CRITICAL_DMG_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">379</value>
 			<value level="2">457</value>
 			<value level="3">532</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
@@ -4604,7 +4600,7 @@
 		<!-- Level 6: Increases Shield Defense by 30% for 20 minutes. -->
 		<icon>icon.skill1243</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
@@ -4617,7 +4613,6 @@
 		<abnormalType>SHIELD_PROB_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
 		<effectPoint>
 			<value level="1">379</value>
 			<value level="2">457</value>
@@ -4626,7 +4621,6 @@
 			<value level="5">611</value>
 			<value level="6">635</value>
 		</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>5</magicCriticalRate>

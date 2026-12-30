@@ -69,17 +69,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         gs_table,
     );
     let bind = format!("{}:{}", config.login_bind_address, config.port_login);
-    let gs_host = if config.game_server_login_host == "*" {
-        "0.0.0.0"
-    } else {
-        &config.game_server_login_host
-    };
-    let gs_bind = format!("{}:{}", gs_host, config.game_server_login_port);
+    let gs_port = config.game_server_login_port;
+    let gs_host =
+        loginserver::gs_link::listener::bind_host(&config.game_server_login_host, gs_port)?
+            .to_string();
     let ctx = Arc::new(LoginContext::new(config, db, controller.clone()));
 
     // GameServerListener.
-    let gs_listener = tokio::net::TcpListener::bind(&gs_bind).await?;
-    info!("Listening for GameServers on {gs_bind}");
+    let gs_listener = tokio::net::TcpListener::bind((gs_host.as_str(), gs_port)).await?;
+    info!("Listening for GameServers on {gs_host}:{gs_port}");
     tokio::spawn(loginserver::gs_link::listener::accept_loop(
         ctx.clone(),
         gs_listener,

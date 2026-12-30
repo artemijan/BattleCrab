@@ -26,7 +26,7 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use crate::game_loop::{combat, helpers, party};
 use data::model::Player;
-use data::model::components::social::DuelRef;
+use data::model::components::social::{DuelRef, TransactionKind};
 use data::model::components::space::Position;
 use data::model::components::stats::{PlayerVitals, Vitals};
 use data::model::ticks::ms_to_ticks;
@@ -454,7 +454,7 @@ pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body:
             );
             return;
         }
-        requests::on_transaction_request(world, challenger, target);
+        requests::on_transaction_request(world, challenger, target, TransactionKind::Duel);
         helpers::send_to_player(
             world,
             target,
@@ -530,7 +530,7 @@ pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body:
         );
         return;
     }
-    requests::on_transaction_request(world, challenger, leader_b);
+    requests::on_transaction_request(world, challenger, leader_b, TransactionKind::PartyDuel);
     helpers::send_to_player(
         world,
         leader_b,
@@ -566,7 +566,14 @@ pub(crate) fn handle_request_duel_answer(world: &mut World, client_id: u32, body
     let Some(responder) = world.player_oid(client_id) else {
         return;
     };
-    let Some(challenger) = requests::active_requester(world, responder) else {
+    // Java bug, fixed: Java accepts the duel the answer names, so a challenge
+    // to one player could be accepted as one between the two parties.
+    let kind = if party_duel == 1 {
+        TransactionKind::PartyDuel
+    } else {
+        TransactionKind::Duel
+    };
+    let Some(challenger) = requests::requester_for(world, responder, kind) else {
         return;
     };
     let challenger_name = helpers::player_name_or_empty(world, challenger);
@@ -636,7 +643,7 @@ pub(crate) fn handle_request_duel_answer(world: &mut World, client_id: u32, body
             &[SmParam::PlayerName(responder_name)],
         );
     }
-    requests::set_active_requester(world, responder, None);
+    requests::clear_active_request(world, responder);
     requests::on_transaction_response(world, challenger);
 }
 

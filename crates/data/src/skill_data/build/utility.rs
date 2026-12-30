@@ -42,6 +42,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TeleportToTarget" => vec![skill::effects::SkillEffect::TeleportToTarget],
         "EnableCloak" => vec![skill::effects::SkillEffect::EnableCloak],
         "IgnoreDeath" => vec![skill::effects::SkillEffect::IgnoreDeath],
+        "BlockLifeDrain" => vec![skill::effects::SkillEffect::BlockLifeDrain],
         "ClassChange" => vec![skill::effects::SkillEffect::ClassChange {
             index: cx.int_param("index", 0),
         }],

@@ -655,7 +655,7 @@ async fn full_login_to_character_create() {
             // The one protector this scripted client cannot satisfy: it re-selects
             // its character milliseconds after the first select, and the 3-second
             // `CharacterSelect` window silently swallows that (see the re-select
-            // below). Only this slot is turned off; the other fourteen still gate
+            // below). Only this slot is turned off; the others still gate
             // the flow.
             cfg.flood_protector
                 .disable(data::config::flood_protector::FloodAction::CharacterSelect);
@@ -944,23 +944,23 @@ fn check_enter_world_user_info(ui: &[u8], data: &data::GameData) {
     // The enter-world UserInfo STATS block, worked by hand from Salvation's
     // finalizers for a level-1 Human Mystic (STR 38 → 0.699, WIT 78 → 1.197,
     // CHA 41 → 1.002, level mod (1 + 89)/100 = 0.9) in its starting gear:
-    // - p_atk: Apprentice's Wand 5 · 0.699 · 0.9 · 1.002 = 3.15 → 3;
-    // - p_def: tunic 17 + stockings 10 + the template's head 12, feet 7,
-    //   gloves 8, underwear 3, cloak 1 = 58, · 0.9 · 1.002 = 52.3 → 52;
+    // - p_atk: Mage Staff 30 · 0.699 · 0.9 · 1.002 = 18.9 → 18;
+    // - p_def: tunic 34 + stockings 21 + helmet 26 + boots 17 + bracer 17 +
+    //   underwear 9 + the template's cloak 1 = 125, · 0.9 · 1.002 = 112.7 → 112;
     // - casting speed: 333 · 1.197 · 1.002 · Spellcraft's +50 % in a MAGIC
     //   robe = 599.09 → 599.
     let (p_atk, p_def, cast_speed) = parse_userinfo_stats(ui);
     assert_eq!(
         (p_atk, p_def, cast_speed),
-        (3, 52, 599),
+        (18, 112, 599),
         "enter-world UserInfo STATS block"
     );
     // Walk the masked blocks to MAX_HPCPMP and check the computed HP/MP match the
     // model (base level-table HP/MP × CON/MEN bonus, truncated like Java).
     let (max_hp, max_mp) = parse_userinfo_hpmp(ui);
     let mystic = data.player_templates.get(10).unwrap();
-    // The Human Mystic enters world wearing its initial gear (Apprentice's
-    // Tunic +19 MP, Stockings +10 MP), so the enter-world UserInfo Max MP is
+    // The Human Mystic enters world wearing its initial gear (Tunic of
+    // Magic +86 MP, Stockings of Magic +54 MP), so the enter-world UserInfo Max MP is
     // the base finalizer value *plus* those equipped bonuses. Sum them the same
     // way the server does rather than hardcoding, so the check tracks the data.
     let gear_bonus = |stat: data::model::stats::Stat| -> f64 {
@@ -1075,13 +1075,13 @@ async fn check_enter_world_burst(g2: &mut GameClient, ui_opcode: u8) {
     ]);
     assert_eq!(shortcut_count, 5, "Human Mystic starting panel");
 
-    // The Human Mystic's starting gear (initialEquipment.xml classId=10: wand,
-    // tunic, stockings, all equipped) shows up in ItemList and the paperdoll.
+    // The Human Mystic's starting gear (initialEquipment.xml classId=10: staff,
+    // robe, jewels, all equipped) shows up in ItemList and the paperdoll.
     let item_list = item_list_pkt.expect("ItemList packet");
     let item_count = i32::from_le_bytes(item_list[2..6].try_into().unwrap());
     assert!(
-        item_count >= 3,
-        "Human Mystic should start with at least 3 items, got {item_count}"
+        item_count >= 13,
+        "Human Mystic should start with at least 13 items, got {item_count}"
     );
 
     let equip_slot = equip_slot_pkt.expect("ExUserInfoEquipSlot packet");
@@ -1095,7 +1095,7 @@ async fn check_enter_world_burst(g2: &mut GameClient, ui_opcode: u8) {
             .try_into()
             .unwrap(),
     );
-    assert_eq!(rhand_item_id, 6, "Apprentice's Wand equipped in RHand");
+    assert_eq!(rhand_item_id, 177, "Mage Staff equipped in RHand");
 }
 
 // ---------------------------------------------------------------------------

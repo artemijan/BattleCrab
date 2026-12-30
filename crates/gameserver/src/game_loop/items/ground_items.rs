@@ -308,6 +308,13 @@ pub(crate) fn spawn_ground_item_carrying(
     };
     let object_id = world.next_npc_object_id;
     world.next_npc_object_id += 1;
+    // Until the dropper is saved their stored rows still hold the item.
+    if world
+        .objects
+        .has_component::<data::model::Player>(&dropper_oid)
+    {
+        world.unsaved_moves.link(dropper_oid, object_id);
+    }
     let region = region_of(x, y, z);
     world.ground_item_regions.insert(region, object_id);
     world.objects.spawn(
@@ -501,6 +508,11 @@ pub(crate) fn despawn_ground_item(
     crate::game_loop::combat::players_forget_object(world, item_oid, region);
     world.objects.despawn(&item_oid);
     world.ground_item_regions.remove(&region, item_oid);
+    // Its stored row goes before any save of whoever takes it, or the next
+    // start would put it back on the ground.
+    if let Some(object_id) = world.stored_ground_items.remove(&item_oid) {
+        let _ = world.db.send(db::DbCommand::DeleteGroundItem { object_id });
+    }
     crate::game_loop::combat::target::release_target_holders_around(world, item_oid, region);
     broadcast::broadcast_near_region_in(
         world,
@@ -508,6 +520,25 @@ pub(crate) fn despawn_ground_item(
         instance,
         &server_packets::delete_object(item_oid),
     );
+}
+
+/// `looter` takes up `ground_oid`: if the player who dropped it has not been
+/// saved since, the two are saved together from now on. The party may share the
+/// item out, so its members are tied in as well.
+pub(crate) fn link_pickup(world: &mut World, ground_oid: i32, looter: i32) {
+    if !world.unsaved_moves.contains(ground_oid) {
+        return;
+    }
+    let party = world
+        .objects
+        .get_component::<data::model::components::social::PartyRef>(&looter)
+        .and_then(|party| world.parties.get(&party.0))
+        .map(|party| party.members.clone())
+        .unwrap_or_default();
+    world.unsaved_moves.link(ground_oid, looter);
+    for member in party {
+        world.unsaved_moves.link(ground_oid, member);
+    }
 }
 
 /// What lies in an instance goes with it.
@@ -671,6 +702,7 @@ pub(crate) fn pickup_ground_item(
             .objects
             .remove_component::<data::model::components::commerce::ActiveMultisell>(&player_oid);
     }
+    link_pickup(world, item_oid, player_oid);
     // A cursed weapon lying on the ground curses whoever grabs it — route into
     // the cursed-weapon pickup path (its own get-item broadcast + despawn +
     // activation) instead of the plain give. Java reaches it through
@@ -1308,6 +1340,7 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[db::GroundItemRow]) -> 
         // it (or be despawned by the next NPC that takes it). Round 13.
         let object_id = world.next_npc_object_id;
         world.next_npc_object_id += 1;
+        world.stored_ground_items.insert(object_id, row.object_id);
         // `load`'s recycle step: with `DestroyPlayerDroppedItem` on, a
         // protected row (`-1`) is restamped now, equipable ones only with
         // `DestroyEquipableItem`, so it decays like a fresh drop. Round 13.
@@ -1407,5 +1440,14 @@ pub(crate) fn store_all(world: &mut World) {
             .get(row.item_id)
             .is_some_and(|t| t.is_equipable());
     }
+    // An item whose dropper is still unsaved would be stored here and in their
+    // rows: save them first.
+    for row in &items {
+        crate::game_loop::net::store_linked_players(world, row.object_id);
+    }
+    world.stored_ground_items = items
+        .iter()
+        .map(|row| (row.object_id, row.object_id))
+        .collect();
     let _ = world.db.send(db::DbCommand::StoreGroundItems { items });
 }

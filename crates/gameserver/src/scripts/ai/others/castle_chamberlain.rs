@@ -12,9 +12,9 @@ use crate::game_loop::helpers::format_amount;
 use crate::game_loop::manor::{castle_owner_clan_id, chamberlain_castle_id};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::siege::treasury::{
-    add_to_treasury_no_tax, banish_foreigners, castle_function, door_upgrade_ratio,
-    remove_castle_function, set_door_upgrade, set_trap_upgrade, trap_upgrade_level, treasury,
-    update_castle_function,
+    add_from_player, add_to_treasury_no_tax, banish_foreigners, castle_function,
+    door_upgrade_ratio, remove_castle_function, set_door_upgrade, set_trap_upgrade,
+    trap_upgrade_level, treasury, update_castle_function,
 };
 use data::item_data::ADENA_ID;
 use data::model::Player;
@@ -221,7 +221,7 @@ fn deposit(ctx: &mut QuestCtx, amount: i64) -> Option<String> {
         if ctx.quest_items_count(ADENA_ID) >= amount {
             ctx.take_items(ADENA_ID, amount);
             if let Some(castle_id) = chamberlain_castle_id(ctx.npc_id) {
-                add_to_treasury_no_tax(ctx.world, castle_id, amount);
+                add_from_player(ctx.world, ctx.player, castle_id, amount);
             }
         } else {
             crate::game_loop::helpers::send_sm_bare_to_client(

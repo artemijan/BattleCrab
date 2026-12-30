@@ -41,5 +41,8 @@
 		<skill skillName="Curse Gloom" skillId="1263" skillLevel="17" getLevel="83" levelUpSp="8000" />
 		<skill skillName="Servitor Share" skillId="1557" skillLevel="1" getLevel="83" levelUpSp="8000" />
 		<skill skillName="Vampiric Mist" skillId="1495" skillLevel="1" getLevel="83" levelUpSp="8000" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="83" levelUpSp="8000" />
 	</skillTree>
 </list>

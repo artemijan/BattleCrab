@@ -474,6 +474,13 @@ function UnverifiedEmailBanner() {
         <span>
           Confirm {me.data.email} to secure your account — without it you can't reset your password.
         </span>
+        {resend.isError && (
+          <span className="text-sm font-medium">
+            {resend.error instanceof ApiError && resend.error.code === "rate_limited"
+              ? "Too many links sent. Try again in an hour."
+              : "The link could not be sent. Try again."}
+          </span>
+        )}
         {resend.isSuccess ? (
           <span className="text-sm font-medium">Sent — check your inbox.</span>
         ) : (

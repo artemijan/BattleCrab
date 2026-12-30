@@ -1,7 +1,7 @@
 //! Byte-for-byte parity tests against vectors dumped from the Java
 //! `loginserver/crypt` classes (`tools/vector-dump/VectorDump.java`).
 
-use commons::crypt::{NewCrypt, ScrambledKeyPair, hash_password};
+use commons::crypt::{NewCrypt, ScrambledKeyPair, sha1_password};
 use num_bigint_dig::BigUint;
 
 fn vectors() -> serde_json::Value {
@@ -87,7 +87,7 @@ fn raw_rsa_decrypt_matches_java() {
 fn password_hash_matches_java() {
     let v = vectors();
     assert_eq!(
-        hash_password(v["password_plain"].as_str().unwrap()),
+        sha1_password(v["password_plain"].as_str().unwrap()),
         v["password_hash"].as_str().unwrap()
     );
 }

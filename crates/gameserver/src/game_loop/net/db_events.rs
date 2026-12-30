@@ -14,6 +14,7 @@ use tracing::warn;
 pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
     match event {
         event @ (DbEvent::CharactersLoaded { .. }
+        | DbEvent::SelectedCharacterLoaded { .. }
         | DbEvent::CharacterCreated { .. }
         | DbEvent::CharCount { .. }
         | DbEvent::FreightPreviewLoaded { .. }
@@ -75,6 +76,18 @@ fn on_query_result(world: &mut World, event: DbEvent) {
             send_list,
         } => {
             on_characters_loaded(world, client_id, account, chars, send_list);
+        }
+        DbEvent::SelectedCharacterLoaded {
+            client_id,
+            request,
+            chr,
+        } => {
+            crate::game_loop::client::lobby::select::on_selected_character_loaded(
+                world,
+                client_id,
+                request,
+                chr.map(|c| *c),
+            );
         }
         DbEvent::CharacterCreated { client_id, result } => {
             use db::CreateResult::*;
@@ -267,6 +280,7 @@ fn on_player_data_loaded(world: &mut World, event: DbEvent) {
         DbEvent::OfflineTradersLoaded { traders } => {
             // `GameServer.main`'s `OfflineTraderTable.restoreOfflineTraders()`.
             crate::game_loop::commerce::offline_trade::restore_offline_traders(world, traders);
+            world.boot_deliveries = Vec::new();
             // The offline traders are the last boot-load data (static datapack
             // already loaded synchronously at startup); release the login-link
             // task to connect now that the world is fully populated

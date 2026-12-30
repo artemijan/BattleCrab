@@ -1,6 +1,7 @@
 //! What a creature knows and what is currently on it: the skill book, its
 //! enchant/clan/option overlays, hennas, reuses and active buffs.
 
+use crate::model::skill::active_buff::ActiveBuff;
 use bevy_ecs::component::Component;
 use rustc_hash::FxHashMap;
 
@@ -351,3 +352,30 @@ pub struct DisabledSkills(pub FxHashMap<i32, u64>);
 /// `Scheduler` (`ScheduledTask::BuffExpire`), not by anything here.
 #[derive(Component, Debug, Clone, Default)]
 pub struct Buffs(pub Vec<crate::model::skill::active_buff::ActiveBuff>);
+
+/// A buff a cancel switched off for a while: the `BuffInfo` as it was, and the
+/// tick it may come back. Its own `expires_at_tick` keeps counting meanwhile.
+#[derive(Debug, Clone)]
+pub struct SuppressedBuff {
+    pub buff: ActiveBuff,
+    pub until_tick: u64,
+}
+
+impl SuppressedBuff {
+    /// Seconds until it works again, rounded up.
+    pub fn secs_left(&self, now_tick: u64) -> i32 {
+        self.until_tick.saturating_sub(now_tick).div_ceil(10) as i32
+    }
+}
+
+/// The buffs a creature has but may not use yet — not in Java: on this server
+/// a cancel suppresses instead of removing (`skills::effects::suppress`).
+#[derive(Component, Debug, Clone, Default)]
+pub struct SuppressedBuffs(pub Vec<SuppressedBuff>);
+
+impl SuppressedBuffs {
+    /// Whether a cancel keeps this skill's buff off.
+    pub fn holds(&self, skill_id: i32) -> bool {
+        self.0.iter().any(|s| s.buff.skill_id == skill_id)
+    }
+}

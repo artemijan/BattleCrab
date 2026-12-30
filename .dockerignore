@@ -1,0 +1,11 @@
+# What must not reach an image build: secrets, databases, logs, build output.
+.git
+target
+deploy.env
+deploy.env.*
+dist/backup
+dist/game/config/hexid.txt
+**/log
+**/*.db
+**/*.db-*
+**/node_modules

@@ -1,19 +1,25 @@
 //! The `LoginController` actor: single owner of all mutable login state
 //! (authed clients, failed-login counters, IP bans), per the concurrency
 //! model. Connection tasks talk to it via messages; DB work runs inside the
-//! actor (acceptable at login rates, see PLAN_LOGIN_SERVER.md §5).
+//! actor (acceptable at login rates, see PLAN_LOGIN_SERVER.md §5). Password
+//! hashing does not: it is slow on purpose, so [`ControllerHandle`] does it in
+//! the caller's task and sends the result along.
 
 use crate::gs_table;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::dao;
 use crate::enums::LoginFailReason;
+use crate::failed_logins::FailedLogins;
 
-use crate::session::SessionKey;
-use commons::crypt::hash_password;
+use crate::session::{AccountInfo, SessionKey};
+use commons::crypt::{
+    hash_password, password_needs_upgrade, run_password_hashing, trim_credential, verify_password,
+};
 use commons::util;
 use entities::sea_orm::DatabaseConnection;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{Semaphore, mpsc, oneshot};
 use tracing::{info, warn};
 
 /// `LoginResult` outcomes seen by `RequestAuthLogin`.
@@ -90,20 +96,53 @@ pub struct GsRegistration {
     pub server_name: String,
 }
 
+/// A typed password, already compared with the stored one.
+pub struct CheckedPassword {
+    /// The hash it was compared with, `None` when there was no such account.
+    stored: Option<String>,
+    matches: bool,
+    /// What to store now: for an account to create, or in place of a verified
+    /// hash of the old kind.
+    new_hash: Option<String>,
+}
+
+impl CheckedPassword {
+    async fn new(typed: &str, stored: Option<String>, may_create: bool) -> Self {
+        let typed = typed.to_string();
+        run_password_hashing(move || {
+            let matches = verify_password(&typed, stored.as_deref().unwrap_or_default());
+            let store = match &stored {
+                Some(stored) => matches && password_needs_upgrade(stored),
+                None => may_create,
+            };
+            let new_hash = store.then(|| hash_password(&typed));
+            Self {
+                stored,
+                matches,
+                new_hash,
+            }
+        })
+        .await
+    }
+}
+
 pub enum Msg {
     IsBanned {
         ip: String,
         reply: oneshot::Sender<bool>,
     },
+    /// Answers `None` when the stored password is no longer the one `password`
+    /// was compared with.
     TryAuthLogin {
         login: String,
-        password: String,
+        password: CheckedPassword,
         ip: String,
         kick: mpsc::Sender<LoginFailReason>,
-        reply: oneshot::Sender<AuthOutcome>,
+        reply: oneshot::Sender<Option<AuthOutcome>>,
     },
     RemoveAuthedClient {
         account: String,
+        key: SessionKey,
     },
     GetSessionKey {
         account: String,
@@ -174,12 +213,12 @@ pub enum Msg {
         ip: String,
         ban_time: i64,
     },
-    /// ChangePassword (0x0B) — full flow incl. the response to the right GS.
+    /// ChangePassword (0x0B) — the update and the response to the right GS.
     ChangePassword {
         account: String,
         character_name: String,
-        current_password: String,
-        new_password: String,
+        /// The verified old hash and the new one; `None` for a wrong password.
+        hashes: Option<(String, String)>,
     },
 }
 
@@ -195,7 +234,7 @@ struct Controller {
     settings: ControllerSettings,
     db: DatabaseConnection,
     authed_clients: HashMap<String, AuthedEntry>,
-    failed_login_attempts: HashMap<String, i32>,
+    failed_logins: FailedLogins,
     gs: gs_table::GameServerTable,
     /// `LoginServer._loginStatus` — global override (STATUS_NORMAL default).
     login_status: i32,
@@ -204,6 +243,11 @@ struct Controller {
 #[derive(Clone)]
 pub struct ControllerHandle {
     tx: mpsc::Sender<Msg>,
+    db: DatabaseConnection,
+    auto_create_accounts: bool,
+    /// One `.changepassword` at a time, so that they cannot take every hashing
+    /// slot from the logins.
+    password_changes: Arc<Semaphore>,
 }
 
 pub fn spawn(
@@ -212,11 +256,17 @@ pub fn spawn(
     gs: gs_table::GameServerTable,
 ) -> ControllerHandle {
     let (tx, mut rx) = mpsc::channel(256);
+    let handle = ControllerHandle {
+        tx,
+        db: db.clone(),
+        auto_create_accounts: settings.auto_create_accounts,
+        password_changes: Arc::new(Semaphore::new(1)),
+    };
     let mut controller = Controller {
+        failed_logins: FailedLogins::new(settings.login_block_after_ban_ms),
         settings,
         db,
         authed_clients: HashMap::new(),
-        failed_login_attempts: HashMap::new(),
         gs,
         login_status: gs_table::server_status::STATUS_NORMAL,
     };
@@ -225,7 +275,7 @@ pub fn spawn(
             controller.handle(msg).await;
         }
     });
-    ControllerHandle { tx }
+    handle
 }
 
 impl ControllerHandle {
@@ -241,6 +291,17 @@ impl ControllerHandle {
         rx.await.unwrap_or(false)
     }
 
+    /// Checks the password, then has the controller log the account in, and
+    /// records the outcome of every attempt.
+    ///
+    /// This is the login server's whole `accounting` story: who got in, who did
+    /// not, and from where. Recording here rather than at each `return` below is
+    /// deliberate — there are many exit points, and one added later would
+    /// silently escape the audit.
+    ///
+    /// Ungated and never dropped, like the game server's accounting records:
+    /// Java has no config switch for these either, and a failed-login pattern is
+    /// exactly what someone opens this file to reconstruct.
     pub async fn try_auth_login(
         &self,
         login: String,
@@ -248,25 +309,84 @@ impl ControllerHandle {
         ip: String,
         kick: mpsc::Sender<LoginFailReason>,
     ) -> AuthOutcome {
-        let (reply, rx) = oneshot::channel();
-        let _ = self
-            .tx
-            .send(Msg::TryAuthLogin {
-                login,
-                password,
-                ip,
-                kick,
-                reply,
-            })
-            .await;
-        rx.await.unwrap_or(AuthOutcome::InvalidPassword)
+        // Accounts are case-insensitive: the login server works entirely in
+        // lowercase (Java `AccountInfo._login = login.toLowerCase()`). This must
+        // match the game server, which lowercases the account in `AuthLogin`;
+        // otherwise the `PlayerAuthRequest` handoff misses `authed_clients` and
+        // the player never reaches character selection.
+        let account = login.to_lowercase();
+        let outcome = self.check_and_log_in(&account, &password, &ip, &kick).await;
+        let result = match &outcome {
+            AuthOutcome::Success { .. } => "success",
+            AuthOutcome::AccessFailed => "access_failed",
+            AuthOutcome::InvalidPassword => "invalid_password",
+            AuthOutcome::AccountBanned => "account_banned",
+            AuthOutcome::AlreadyOnLs => "already_on_ls",
+            AuthOutcome::AlreadyOnGs => "already_on_gs",
+        };
+        commons::audit::record(
+            commons::audit::Category::Accounting,
+            serde_json::json!({
+                "event": "login_attempt",
+                "account": account,
+                "ip": ip,
+                "result": result,
+            }),
+        );
+        outcome
     }
 
-    pub async fn remove_authed_client(&self, account: &str) {
+    async fn check_and_log_in(
+        &self,
+        login: &str,
+        password: &str,
+        ip: &str,
+        kick: &mpsc::Sender<LoginFailReason>,
+    ) -> AuthOutcome {
+        // A connection from before the ban gets no more guesses, and no more of
+        // the processor.
+        if self.is_banned(ip).await {
+            return AuthOutcome::AccessFailed;
+        }
+        // Not Java: a new name is one word. The GM pages' account buttons pass
+        // it as a command's argument, which ends at a space.
+        let may_create = self.auto_create_accounts && !login.contains(char::is_whitespace);
+        // The stored password can change while this one is hashed, by another
+        // login's upgrade for one. Then it is checked again, but not forever.
+        for _ in 0..3 {
+            let stored = match entities::repo::accounts::find(&self.db, login).await {
+                Ok(row) => row.map(|row| row.password.unwrap_or_default()),
+                Err(e) => {
+                    warn!("Could not look up account '{login}': {e}");
+                    return AuthOutcome::AccessFailed;
+                }
+            };
+            let (reply, rx) = oneshot::channel();
+            let _ = self
+                .tx
+                .send(Msg::TryAuthLogin {
+                    login: login.to_string(),
+                    password: CheckedPassword::new(password, stored, may_create).await,
+                    ip: ip.to_string(),
+                    kick: kick.clone(),
+                    reply,
+                })
+                .await;
+            if let Some(outcome) = rx.await.unwrap_or(Some(AuthOutcome::InvalidPassword)) {
+                return outcome;
+            }
+        }
+        AuthOutcome::AccessFailed
+    }
+
+    /// The connection that logged in with `key` is gone. A newer login on the
+    /// account has another key and stays.
+    pub async fn remove_authed_client(&self, account: &str, key: SessionKey) {
         let _ = self
             .tx
             .send(Msg::RemoveAuthedClient {
                 account: account.to_string(),
+                key,
             })
             .await;
     }
@@ -437,23 +557,48 @@ impl ControllerHandle {
             .await;
     }
 
-    pub async fn change_password(
+    /// `ChangePassword.java`. Runs in a task of its own: the caller is the game
+    /// server's link, and every other packet on it would wait for the hashing.
+    pub fn change_password(
         &self,
         account: String,
         character_name: String,
         current: String,
         new: String,
     ) {
-        let _ = self
-            .tx
-            .send(Msg::ChangePassword {
-                account,
-                character_name,
-                current_password: current,
-                new_password: new,
+        let controller = self.clone();
+        tokio::spawn(async move {
+            let _turn = controller.password_changes.acquire().await;
+            let stored = entities::repo::accounts::find(&controller.db, &account)
+                .await
+                .ok()
+                .flatten()
+                .and_then(|row| row.password)
+                .unwrap_or_default();
+            let hashes = run_password_hashing(move || {
+                // Trimmed as at the login, or the new password could not be
+                // typed there.
+                verify_password(trim_credential(&current), &stored)
+                    .then(|| (stored, hash_password(trim_credential(&new))))
             })
             .await;
+            let _ = controller
+                .tx
+                .send(Msg::ChangePassword {
+                    account,
+                    character_name,
+                    hashes,
+                })
+                .await;
+        });
     }
+}
+
+/// The audit record of a ban placed or lifted here, in the GM file like those
+/// of the game server and the dashboard. Java keeps none.
+pub(crate) fn record_ban(mut record: serde_json::Value) {
+    record["source"] = "login_server".into();
+    commons::audit::record(commons::audit::Category::GmAudit, record);
 }
 
 /// `InetAddress.getByName(host).getAddress()` — accepts an IP literal or a
@@ -485,11 +630,17 @@ impl Controller {
                 kick,
                 reply,
             } => {
-                let outcome = self.try_auth_login(login, password, ip, kick).await;
+                let outcome = self.try_auth_login(&login, password, &ip, kick).await;
                 let _ = reply.send(outcome);
             }
-            Msg::RemoveAuthedClient { account } => {
-                self.authed_clients.remove(&account);
+            Msg::RemoveAuthedClient { account, key } => {
+                if self
+                    .authed_clients
+                    .get(&account)
+                    .is_some_and(|e| e.key == key)
+                {
+                    self.authed_clients.remove(&account);
+                }
             }
             Msg::GetSessionKey { account, reply } => {
                 let _ = reply.send(self.authed_clients.get(&account).map(|e| e.key));
@@ -552,7 +703,10 @@ impl Controller {
                 if let Some(entry) = self.gs.servers.get_mut(&server_id) {
                     entry.accounts.remove(&account);
                 }
-                self.authed_clients.remove(&account);
+                // `authed_clients` is left alone, as in Java: a login that
+                // reached the game server left it at `PlayerAuthRequest`, so an
+                // entry here is somebody else's. The game server also sends this
+                // for a client it turned away, who may have named any account.
             }
             Msg::PlayerAuthRequest {
                 account,
@@ -619,13 +773,23 @@ impl Controller {
                 ban_time,
             } => {
                 // insert_or_update_account_data (SQLite dialect).
-                let _ = entities::repo::account_data::set(
+                match entities::repo::account_data::set(
                     &self.db,
                     &account,
                     "ban_temp",
                     &ban_time.to_string(),
                 )
-                .await;
+                .await
+                {
+                    Ok(()) => record_ban(serde_json::json!({
+                        "event": "account_temp_ban",
+                        "by": "game_server",
+                        "target": account,
+                        "ip": ip,
+                        "expires_at": ban_time,
+                    })),
+                    Err(e) => warn!("Could not ban account '{account}': {e}"),
+                }
                 // Java passes the *absolute* ban-end timestamp to
                 // addBanForAddress as a duration, which bans for decades. The
                 // ban list shows its end date now, so it gets the end the game
@@ -640,11 +804,9 @@ impl Controller {
             Msg::ChangePassword {
                 account,
                 character_name,
-                current_password,
-                new_password,
+                hashes,
             } => {
-                self.change_password(account, character_name, current_password, new_password)
-                    .await;
+                self.change_password(account, character_name, hashes).await;
             }
             Msg::StatusSnapshot { reply } => {
                 let mut out: Vec<GameServerStatus> = self
@@ -727,6 +889,10 @@ impl Controller {
             }
             None => {
                 if !self.settings.accept_new_gameserver {
+                    warn!(
+                        "Refused game server {desired_id}: it is not in the gameservers table \
+                         and AcceptNewGameServer is off (docs/RUNNING.md, \"Start the servers\")."
+                    );
                     return Err(gs_table::login_server_fail::REASON_WRONG_HEXID);
                 }
                 self.gs.servers.insert(
@@ -765,14 +931,13 @@ impl Controller {
         })
     }
 
-    /// `ChangePassword.java`: verify against the stored hash, update, and
-    /// report the result to the GS hosting the account.
+    /// `ChangePassword.java`'s second half: update, and report the result to
+    /// the GS hosting the account.
     async fn change_password(
         &mut self,
         account: String,
         character_name: String,
-        current: String,
-        new: String,
+        hashes: Option<(String, String)>,
     ) {
         let Some(link) = self
             .gs
@@ -788,26 +953,21 @@ impl Controller {
             message: message.to_string(),
         };
 
-        let stored = entities::repo::accounts::find(&self.db, &account)
-            .await
-            .ok()
-            .flatten()
-            .and_then(|row| row.password)
-            .unwrap_or_default();
-
-        if hash_password(&current) != stored {
+        let Some((old, new)) = hashes else {
             let _ = link.try_send(respond(
                 "The typed current password doesn't match with your current one.",
             ));
             return;
-        }
+        };
 
-        let updated =
-            entities::repo::accounts::set_password(&self.db, &account, &hash_password(&new))
-                .await
-                .unwrap_or(false);
-        info!("The password for account {account} has been changed.");
+        let updated = entities::repo::accounts::replace_password(&self.db, &account, &old, &new)
+            .await
+            .unwrap_or_else(|e| {
+                warn!("Could not change the password of '{account}': {e}");
+                false
+            });
         if updated {
+            info!("The password for account {account} has been changed.");
             let _ = link.try_send(respond("You have successfully changed your password!"));
         } else {
             let _ = link.try_send(respond("The password change was unsuccessful!"));
@@ -819,13 +979,17 @@ impl Controller {
             .first()
             .map(|(_, host)| host.clone())
             .unwrap_or_default();
-        let _ = entities::repo::gameservers::register(
+        // Without the row it is refused at its next connect after a restart.
+        if let Err(e) = entities::repo::gameservers::register(
             &self.db,
             id,
             &gs_table::hexid_to_string(hex_id),
             &external_host,
         )
-        .await;
+        .await
+        {
+            warn!("Could not save game server {id}: {e}");
+        }
     }
 
     /// `ServerStatus` packet application.
@@ -897,110 +1061,96 @@ impl Controller {
         entries
     }
 
-    /// Records the outcome of every authentication attempt, then delegates.
-    ///
-    /// This is the login server's whole `accounting` story: who got in, who did
-    /// not, and from where. Wrapping rather than recording at each `return` is
-    /// deliberate — the inner function has eight exit points, and a ninth added
-    /// later would silently escape the audit.
-    ///
-    /// Ungated and never dropped, like the game server's accounting records:
-    /// Java has no config switch for these either, and a failed-login pattern is
-    /// exactly what someone opens this file to reconstruct.
+    /// `RequestAuthLogin.run` DB half: `retriveAccountInfo` + `tryCheckinAccount`.
+    /// `None` when the stored password is not the one `password` was compared
+    /// with any more.
     async fn try_auth_login(
         &mut self,
-        login: String,
-        password: String,
-        ip: String,
+        login: &str,
+        password: CheckedPassword,
+        ip: &str,
         kick: mpsc::Sender<LoginFailReason>,
-    ) -> AuthOutcome {
-        // Lowercased to match how the account is stored and looked up, so a
-        // record joins against the game server's accounting records.
-        let account = login.to_lowercase();
-        let outcome = self
-            .try_auth_login_inner(login, password, ip.clone(), kick)
-            .await;
-        let result = match &outcome {
-            AuthOutcome::Success { .. } => "success",
-            AuthOutcome::AccessFailed => "access_failed",
-            AuthOutcome::InvalidPassword => "invalid_password",
-            AuthOutcome::AccountBanned => "account_banned",
-            AuthOutcome::AlreadyOnLs => "already_on_ls",
-            AuthOutcome::AlreadyOnGs => "already_on_gs",
-        };
-        commons::audit::record(
-            commons::audit::Category::Accounting,
-            serde_json::json!({
-                "event": "login_attempt",
-                "account": account,
-                "ip": ip,
-                "result": result,
-            }),
-        );
-        outcome
-    }
-
-    /// `RequestAuthLogin.run` DB half: `retriveAccountInfo` + `tryCheckinAccount`.
-    async fn try_auth_login_inner(
-        &mut self,
-        login: String,
-        password: String,
-        ip: String,
-        kick: mpsc::Sender<LoginFailReason>,
-    ) -> AuthOutcome {
-        // Accounts are case-insensitive: the login server works entirely in
-        // lowercase (Java `AccountInfo._login = login.toLowerCase()`). This must
-        // match the game server, which lowercases the account in `AuthLogin`;
-        // otherwise the `PlayerAuthRequest` handoff misses `authed_clients` and
-        // the player never reaches character selection.
-        let login = login.to_lowercase();
-        let hash = hash_password(&password);
+    ) -> Option<AuthOutcome> {
         let now = util::now_millis();
+        let info = dao::select_account_info(&self.db, login, now).await;
+        if info.as_ref().map(|acc| &acc.pass_hash) != password.stored.as_ref() {
+            return None;
+        }
 
         // retriveAccountInfo
-        let mut info = dao::select_account_info(&self.db, &login, now).await;
-        match &info {
-            Some(acc) if !acc.check_pass_hash(&hash) => {
-                self.record_failed_login_attempt(&ip).await;
-                return AuthOutcome::AccessFailed;
+        let info = match info {
+            Some(_) if !password.matches => {
+                self.record_failed_login_attempt(ip, login).await;
+                return Some(AuthOutcome::AccessFailed);
             }
-            Some(_) => self.clear_failed_login_attempts(&ip),
-            None => {
-                if !self.settings.auto_create_accounts {
-                    self.record_failed_login_attempt(&ip).await;
-                    return AuthOutcome::AccessFailed;
+            Some(acc) => {
+                self.failed_logins.logged_in(ip, login);
+                if let Some(new_hash) = &password.new_hash {
+                    self.upgrade_password(&acc, new_hash).await;
                 }
+                acc
+            }
+            None => {
+                let Some(hash) = &password.new_hash else {
+                    self.record_failed_login_attempt(ip, login).await;
+                    return Some(AuthOutcome::AccessFailed);
+                };
                 if let Err(e) =
-                    entities::repo::accounts::create(&self.db, &login, &hash, now, &ip).await
+                    entities::repo::accounts::create(&self.db, login, hash, now, ip).await
                 {
                     warn!("Exception while auto creating account for '{login}': {e}");
-                    return AuthOutcome::AccessFailed;
+                    return Some(AuthOutcome::AccessFailed);
                 }
                 info!("Auto created account '{login}'.");
-                info = dao::select_account_info(&self.db, &login, now).await;
-                if info.is_none() {
-                    return AuthOutcome::AccessFailed;
+                match dao::select_account_info(&self.db, login, now).await {
+                    Some(acc) => acc,
+                    None => return Some(AuthOutcome::AccessFailed),
                 }
             }
-        }
-        let info = info.unwrap();
+        };
+        Some(self.check_in(info, ip, now, kick).await)
+    }
 
-        // tryCheckinAccount
+    /// Stores a verified password anew, salted. A failure only means that the
+    /// next login tries again.
+    async fn upgrade_password(&self, account: &AccountInfo, new_hash: &str) {
+        let login = &account.login;
+        match entities::repo::accounts::replace_password(
+            &self.db,
+            login,
+            &account.pass_hash,
+            new_hash,
+        )
+        .await
+        {
+            Ok(_) => info!("Account '{login}' now has a salted password hash."),
+            Err(e) => warn!("Could not store the salted password hash of '{login}': {e}"),
+        }
+    }
+
+    /// `tryCheckinAccount`, for an account whose password was right.
+    async fn check_in(
+        &mut self,
+        info: AccountInfo,
+        ip: &str,
+        now: i64,
+        kick: mpsc::Sender<LoginFailReason>,
+    ) -> AuthOutcome {
         if info.access_level < 0 {
             return AuthOutcome::AccountBanned;
         }
 
         // canCheckin: accounts_ipauth white/black lists + lastactive/lastIP update.
         let (white, black) = dao::select_ipauth(&self.db, &info.login).await;
-        if (!white.is_empty() && !white.contains(&ip)) || (!black.is_empty() && black.contains(&ip))
-        {
+        let listed = |list: &[String]| list.iter().any(|listed| listed == ip);
+        if (!white.is_empty() && !listed(&white)) || listed(&black) {
             warn!(
                 "Account checkin attempt from address({ip}) blocked by ipauth for account '{}'.",
                 info.login
             );
             return AuthOutcome::InvalidPassword;
         }
-        dao::update_account_info(&self.db, &info.login, &ip, now).await;
+        dao::update_account_info(&self.db, &info.login, ip, now).await;
 
         // ALREADY_ON_GS: kick from the game server (RequestAuthLogin does
         // gsi.getGameServerThread().kickPlayer(login)).
@@ -1062,29 +1212,17 @@ impl Controller {
         }
     }
 
-    async fn record_failed_login_attempt(&mut self, ip: &str) {
-        let attempts = self
-            .failed_login_attempts
-            .entry(ip.to_string())
-            .or_insert(0);
-        *attempts += 1;
-        if *attempts >= self.settings.login_try_before_ban {
-            let count = *attempts;
-            self.failed_login_attempts.remove(ip);
+    async fn record_failed_login_attempt(&mut self, ip: &str, account: &str) {
+        let now = util::now_millis();
+        let count = self.failed_logins.record(ip, account, now);
+        if count as i64 >= i64::from(self.settings.login_try_before_ban) {
+            self.failed_logins.forget(ip);
             let block = self.settings.login_block_after_ban_ms;
-            let expires_at = if block > 0 {
-                util::now_millis() + block
-            } else {
-                0
-            };
+            let expires_at = if block > 0 { now + block } else { 0 };
             let reason = format!("automatic: {count} wrong passwords");
             self.add_ban_for_address(ip, expires_at, &reason).await;
             warn!("Added banned address {ip}! Too many login attempts.");
         }
-    }
-
-    fn clear_failed_login_attempts(&mut self, ip: &str) {
-        self.failed_login_attempts.remove(ip);
     }
 
     /// `addBanForAddress`, onto the IP ban list (`ip_bans`) so it outlives a
@@ -1092,7 +1230,7 @@ impl Controller {
     /// permanent. Never shortens a ban already in force on the address.
     async fn add_ban_for_address(&self, ip: &str, expires_at: i64, reason: &str) {
         let now = util::now_millis();
-        if let Err(e) = entities::repo::ip_bans::ban_at_least(
+        match entities::repo::ip_bans::ban_at_least(
             &self.db,
             ip,
             expires_at,
@@ -1102,7 +1240,15 @@ impl Controller {
         )
         .await
         {
-            warn!("Could not ban {ip}: {e}");
+            Ok(true) => record_ban(serde_json::json!({
+                "event": "ip_ban",
+                "by": "login_server",
+                "ip": ip,
+                "expires_at": (expires_at > 0).then_some(expires_at),
+                "reason": reason,
+            })),
+            Ok(false) => {} // A longer ban is in force already.
+            Err(e) => warn!("Could not ban {ip}: {e}"),
         }
     }
 

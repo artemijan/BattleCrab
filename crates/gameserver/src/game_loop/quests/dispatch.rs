@@ -19,7 +19,7 @@ use std::sync::Arc;
 use tracing::warn;
 /// The `ScriptLink` bypass handler: `Script` (chooser), `Script <Name>`
 /// (talk), `Script <Name> <event>` (html-button event, through
-/// [`process_script_event`], which picks its own NPC). `command` is the full
+/// [`process_page_event`], which picks its own NPC). `command` is the full
 /// bypass command starting with `Script`; `npc_oid` is the bypass target.
 pub(crate) fn quest_link(
     world: &mut World,
@@ -35,7 +35,7 @@ pub(crate) fn quest_link(
     if rest.is_empty() {
         show_quest_window_all(world, client_id, player, npc_oid);
     } else if let Some((name, event)) = rest.split_once(' ') {
-        process_script_event(world, client_id, player, name, event.trim());
+        process_page_event(world, client_id, player, npc_oid, name, event.trim());
     } else {
         show_quest_window(world, client_id, player, npc_oid, rest);
     }
@@ -344,9 +344,7 @@ fn show_quest_window(
     helpers::send_action_failed(world, client_id);
 }
 
-/// `Player.processScriptEvent`: the event goes to the last folk NPC when it
-/// is within 2D interaction distance, else to the last quest-talk NPC under
-/// the same range check, else nowhere. The bypass's own NPC plays no part.
+/// [`process_page_event`] for an event no NPC's page offered.
 pub(crate) fn process_script_event(
     world: &mut World,
     client_id: u32,
@@ -354,7 +352,41 @@ pub(crate) fn process_script_event(
     name: &str,
     event: &str,
 ) {
-    if event.is_empty() || world.quests.by_name(name).is_none() {
+    process_page_event(world, client_id, player, 0, name, event);
+}
+
+/// `Player.processScriptEvent`: the event goes to the last folk NPC when it
+/// is within 2D interaction distance, else to the last quest-talk NPC under
+/// the same range check, else nowhere. `page_npc` is the NPC whose page
+/// offered the button, 0 for none.
+///
+/// Deliberate differences from Java, which hands any script's event to
+/// whatever NPC was clicked last:
+/// - The NPC has to be the script's own ([`QuestRegistry::speaks_through`]) or
+///   `page_npc`. The second half is for the pages that carry another script's
+///   button: the instance entrances on quest pages, the default chat pages.
+///   The first of the two in range that qualifies is taken, and `page_npc`
+///   itself after them.
+/// - A seasonal event's script answers only while the event is on. Its NPCs
+///   are gone outside it, but one a GM spawned would still trade.
+/// - An event that is a piece of html or a path is dropped
+///   ([`is_plain_event`]): many scripts answer with the event's own text, as
+///   the page to show.
+///
+/// [`QuestRegistry::speaks_through`]: super::QuestRegistry::speaks_through
+pub(crate) fn process_page_event(
+    world: &mut World,
+    client_id: u32,
+    player: i32,
+    page_npc: i32,
+    name: &str,
+    event: &str,
+) {
+    if event.is_empty()
+        || !is_plain_event(event)
+        || world.quests.by_name(name).is_none()
+        || is_event_over(world, name)
+    {
         return;
     }
     let in_range = |world: &World, npc: i32| {
@@ -374,12 +406,36 @@ pub(crate) fn process_script_event(
         .objects
         .get_component::<LastQuestNpc>(&player)
         .map(|&LastQuestNpc(npc)| npc);
-    let npc = match (folk, quest_npc) {
-        (Some(npc), _) if in_range(world, npc) => npc,
-        (_, Some(npc)) if npc > 0 && in_range(world, npc) => npc,
-        _ => return,
+    let answers = |world: &World, oid: i32| {
+        oid > 0
+            && in_range(world, oid)
+            && (oid == page_npc
+                || npc::npc_id_of(world, oid)
+                    .is_some_and(|npc_id| world.quests.speaks_through(name, npc_id)))
+    };
+    let Some(npc) = [folk, quest_npc, Some(page_npc)]
+        .into_iter()
+        .flatten()
+        .find(|&oid| answers(world, oid))
+    else {
+        return;
     };
     process_quest_event(world, client_id, player, npc, name, event);
+}
+
+/// Whether an event a client sent is only a name with its arguments: no html
+/// and no way out of the script's page folder. No page of the datapack sends
+/// one with any of these.
+fn is_plain_event(event: &str) -> bool {
+    !event.contains(['<', '>', '/', '\\']) && !event.contains("..")
+}
+
+/// Whether `script` belongs to a seasonal event that is not on now. False for
+/// every other script, those of the `events` folder that run all year round
+/// (birthdays, the town shrines) among them.
+fn is_event_over(world: &World, script: &str) -> bool {
+    crate::game_loop::events::long_time_event::EVENT_SCRIPTS.contains(&script)
+        && !world.long_time_events.is_event_period(script)
 }
 
 /// `Quest.notifyEvent` → `onEvent`. Also the engine's own notifications
@@ -842,6 +898,12 @@ pub(crate) fn notify_item_talk(world: &mut World, client_id: u32, player: i32, i
 /// (`tutorial_close`, `Script <Name> <event>`, `Link`, `player_help`, …).
 /// Only the bypass press (`fire_bypass_event`) then notifies the
 /// `ON_PLAYER_BYPASS` listeners.
+///
+/// Deliberate difference from Java, which runs whatever these packets carry:
+/// the press must be one the open tutorial page offered, and it charges the
+/// `ServerBypass` flood slot like any other button. `tutorial_close` needs no
+/// page: it only shuts the player's own window, and the scripts drop the
+/// page's actions before the client has shut it.
 pub(crate) fn handle_tutorial_bypass(
     world: &mut World,
     client_id: u32,
@@ -851,6 +913,18 @@ pub(crate) fn handle_tutorial_bypass(
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
+    if bypass != "tutorial_close"
+        && !crate::game_loop::client::bypass::tutorial_page_offers(world, client_id, bypass)
+    {
+        return;
+    }
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        data::config::flood_protector::FloodAction::ServerBypass,
+    ) {
+        return;
+    }
     if bypass.starts_with("admin_") {
         crate::game_loop::admin::use_admin_command(world, client_id, bypass, true);
     } else {
@@ -1080,6 +1154,9 @@ pub(crate) fn notify_menu_select(
         return;
     };
     for script in scripts {
+        if is_event_over(world, script.name()) {
+            continue;
+        }
         let mut ctx = QuestCtx::new(world, client_id, player_oid, npc_oid, script.clone());
         script.on_menu_select(&mut ctx, ask, reply);
     }

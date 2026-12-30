@@ -40,6 +40,19 @@ const CLIPS_ORNAMENTS: [[i32; 5]; 4] = [
     [14905, 14921, 14920, 14919, 14918], // ornament S
 ];
 
+/// The pages the two Olfs' buttons open. Java answers with whatever it is
+/// asked for.
+const PAGES: [&str; 8] = [
+    "32610-2.htm",
+    "32610-3.htm",
+    "32610-4.htm",
+    "32610-5.htm",
+    "32612-2.htm",
+    "32612-3.htm",
+    "32612-4.htm",
+    "32612-5.htm",
+];
+
 const ADENA: i32 = 57;
 const WHAT_A_PREDICAMENT_MY_ATTEMPTS_WERE_UNSUCCESSFUL: i32 = 1300162;
 
@@ -88,7 +101,7 @@ impl QuestScript for WeaverOlf {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !event.contains("_grade_") {
-            return Some(event.to_string());
+            return PAGES.contains(&event).then(|| event.to_string());
         }
         let (price, items) = unseal_row(event)?;
         if ctx.quest_items_count(items[0]) == 0 {

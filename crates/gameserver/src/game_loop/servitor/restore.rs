@@ -327,6 +327,7 @@ fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<data::model::rows::Skil
                     skill_id: buf.skill_id,
                     skill_level: buf.skill_level,
                     remaining_time_secs: ((buf.expires_at_tick - now) / TICKS_PER_SECOND) as i32,
+                    suppressed_secs: 0,
                 })
                 .collect()
         })

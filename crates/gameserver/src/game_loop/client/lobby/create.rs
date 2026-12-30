@@ -62,6 +62,10 @@ fn is_valid_char_name(world: &World, name: &str) -> bool {
 }
 
 /// Port of `NewCharacter.runImpl`: offer the creatable templates that exist.
+///
+/// Deliberate difference: Java lists every race whatever
+/// `Custom/AllowedPlayerRaces.ini` says. Here a race that is off is left out,
+/// and our client shows only the races and classes of this list.
 pub(crate) fn handle_new_character(world: &mut World, client_id: u32) {
     if !matches!(
         world.clients.get(&client_id),
@@ -71,6 +75,7 @@ pub(crate) fn handle_new_character(world: &mut World, client_id: u32) {
     }
     let templates: Vec<_> = data::player_template::CREATABLE_CLASSES
         .iter()
+        .filter(|(_, race, _)| world.cfg.allowed_races.allows(race.ordinal()))
         .filter_map(|(class_id, race, _)| {
             world
                 .data
@@ -176,8 +181,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     // `Custom/AllowedPlayerRaces.ini` — Java's per-race `switch` in
     // `CharacterCreate`, each arm sending `REASON_CREATION_FAILED`. It
     // switches on the race the client sent, and its Ertheia arm also refuses
-    // a male character. Every race is allowed on this dist, so only the
-    // Ertheia rule bites unless an operator turns one off.
+    // a male character. The dist turns Kamael and Ertheia off.
     if !world.cfg.allowed_races.allows(pkt.race) || (pkt.race == 6 && !pkt.is_female) {
         return refuse(world, account, pkt.name);
     }

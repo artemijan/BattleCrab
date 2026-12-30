@@ -17,6 +17,8 @@ import { ForgotPassword, ResetPassword } from "./pages/PasswordReset";
 import { VerifyEmail } from "./pages/VerifyEmail";
 import { Landing } from "./pages/Landing";
 import { Download } from "./pages/Download";
+import { Changes } from "./pages/Changes";
+import { SkillCatalogue } from "./pages/SkillCatalogue";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -89,6 +91,8 @@ function Shell() {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/download" element={<Download />} />
+        <Route path="/changes" element={<Changes />} />
+        <Route path="/changes/skills" element={<SkillCatalogue />} />
         <Route
           path="/login"
           element={

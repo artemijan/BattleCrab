@@ -574,7 +574,7 @@ fn product_slots(world: &World, item_id: i32) -> Option<([i32; 2], i32)> {
 }
 
 /// The window shows the paired item's options on the row, and the product
-/// inherits what the client echoes back.
+/// inherits them.
 #[test]
 fn a_maintain_enchantment_upgrade_carries_the_soul_crystals() {
     const TALLUM_DLE: i32 = 6580;
@@ -618,11 +618,11 @@ fn an_echo_missing_an_option_is_refused() {
     assert_eq!(count(&world, ARCANA_MACE), 1, "nothing traded");
 }
 
-/// **Java's one-way match, kept:** an echo with an extra option passes, and
-/// the product gets the extra too. The Helios Shaper has two regular slots,
-/// so Focus lands even though the mace never had it.
+/// J, fixed on purpose: an echo with an extra option passes, as in Java, but
+/// buys nothing. The Helios Shaper has two regular slots, so Java files Focus
+/// on it even though the mace never had it.
 #[test]
-fn an_echo_with_an_extra_option_passes_and_the_product_gets_it() {
+fn an_echo_with_an_extra_option_adds_no_soul_crystal() {
     let (mut world, mut rx) = ensoul_world();
     open_upgrade(&mut world, &mut rx, HELIOS_SHAPER);
     crate::game_loop::commerce::multisell::handle_multi_sell_choose(
@@ -633,8 +633,42 @@ fn an_echo_with_an_extra_option_passes_and_the_product_gets_it() {
     assert_eq!(count(&world, ARCANA_MACE), 0);
     assert_eq!(
         product_slots(&world, HELIOS_SHAPER),
-        Some(([MIGHT, FOCUS], ENSOULED_SPECIAL))
+        Some(([MIGHT, 0], ENSOULED_SPECIAL)),
+        "the mace's own and no more"
     );
+}
+
+/// A plain window on the same list pairs no item, so nothing checks the echo:
+/// a bare mace stays bare and an ensouled one keeps its crystals.
+#[test]
+fn a_plain_maintain_window_carries_only_the_items_own_soul_crystals() {
+    for ensouled in [false, true] {
+        let (mut world, _rx) = ensoul_world();
+        upgrade_list(&mut world, HELIOS_SHAPER);
+        give_ensouled_mace(&mut world);
+        if !ensouled {
+            world
+                .objects
+                .get_component_mut::<Inventory>(&PLAYER)
+                .unwrap()
+                .set_ensoul_options(MACE_OID, [0, 0], 0);
+        }
+        crate::game_loop::commerce::multisell::separate_and_send(
+            &mut world, CID, PLAYER, None, MS_LIST, false,
+        );
+        crate::game_loop::commerce::multisell::handle_multi_sell_choose(
+            &mut world,
+            CID,
+            &choose_with_options(&[FOCUS], &[ENSOULED_SPECIAL]),
+        );
+        assert_eq!(count(&world, ARCANA_MACE), 0, "traded in");
+        let own = if ensouled {
+            ([MIGHT, 0], ENSOULED_SPECIAL)
+        } else {
+            ([0, 0], 0)
+        };
+        assert_eq!(product_slots(&world, HELIOS_SHAPER), Some(own));
+    }
 }
 
 /// An echoed id that names no option aborts before anything else.

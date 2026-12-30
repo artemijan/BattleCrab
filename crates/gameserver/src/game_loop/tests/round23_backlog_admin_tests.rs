@@ -1,5 +1,6 @@
 //! Round 23 backlog: the admin slice.
 
+use super::round18_admin_characters_tests::gm_cmd_confirmed;
 use super::*;
 
 use crate::game_loop::npc::bosses::antharas;
@@ -275,7 +276,7 @@ fn setclass_clears_the_learned_skills() {
         .0
         .insert(90_003, 1);
     aim(&mut world, GM);
-    gm_cmd(&mut world, "setclass 1");
+    gm_cmd_confirmed(&mut world, "setclass 1");
     assert_eq!(player(&world, GM).class_id, 1);
     assert!(
         !world

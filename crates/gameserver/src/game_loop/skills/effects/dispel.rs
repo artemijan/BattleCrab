@@ -53,6 +53,7 @@ pub(crate) fn dispel_all(world: &mut World, target_oid: i32) {
 /// [`dispel_all`] sparing the skills in `keep` (Kamaloka's newbie-buff
 /// whitelist).
 pub(crate) fn dispel_all_except(world: &mut World, target_oid: i32, keep: &[i32]) {
+    super::suppress::forget(world, target_oid, |b| !keep.contains(&b.skill_id));
     let candidates: Vec<(i32, i32, bool)> = buffs_snapshot(world, target_oid, |b| {
         Some((b.skill_id, b.skill_level, b.passive))
     });
@@ -94,7 +95,12 @@ pub(crate) fn dispel_by_category(
     if is_dead(world, target_oid) || crate::game_loop::npc::is_raid_npc(world, target_oid) {
         return;
     }
-    for skill_id in cancel_steal_effects(world, target_oid, skill, slot, rate, max) {
+    let picked = cancel_steal_effects(world, target_oid, skill, slot, rate, max);
+    if *slot == DispelSlot::Buff && super::suppress::is_cancel(skill) {
+        super::suppress::suppress(world, target_oid, &picked);
+        return;
+    }
+    for skill_id in picked {
         handle_buff_expire(world, target_oid, skill_id);
     }
 }

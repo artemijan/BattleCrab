@@ -157,6 +157,7 @@ fn dwarves(ctx: &QuestCtx, world: i32) -> Vec<i32> {
 fn call(ctx: &mut QuestCtx) {
     const JUDICATOR: i32 = 136;
     if ctx.world.cfg.character.disable_tutorial
+        || !ctx.world.cfg.character.awakening_enabled
         || ctx.player_level() <= 84
         || !ctx.is_in_category("FOURTH_CLASS_GROUP")
         || ctx.is_subclass_active()
@@ -318,6 +319,9 @@ impl QuestScript for MemoryOfDisaster {
     }
 
     fn on_call_to_change_class(&self, ctx: &mut QuestCtx) {
+        if !ctx.world.cfg.character.awakening_enabled {
+            return;
+        }
         ctx.enter_instance(TEMPLATE_ID);
     }
 

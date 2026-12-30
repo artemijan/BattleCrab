@@ -14,6 +14,9 @@ pub struct LoginConfig {
 
     pub login_try_before_ban: i32,
     pub login_block_after_ban: i32,
+    /// `AcceptNewGameServer` — whether a game server the database does not know
+    /// may register. Off unless set, where Java's default is on: such a server
+    /// is sent players and may set access levels and passwords.
     pub accept_new_gameserver: bool,
 
     pub enable_flood_protection: bool,
@@ -84,7 +87,7 @@ impl LoginConfig {
 
             login_try_before_ban: p.get_int("LoginTryBeforeBan", 5),
             login_block_after_ban: p.get_int("LoginBlockAfterBan", 900),
-            accept_new_gameserver: p.get_bool("AcceptNewGameServer", true),
+            accept_new_gameserver: p.get_bool("AcceptNewGameServer", false),
 
             enable_flood_protection: p.get_bool("EnableFloodProtection", true),
             fast_connection_limit: p.get_int("FastConnectionLimit", 15),
@@ -107,6 +110,26 @@ impl LoginConfig {
             backup_path: db.get_string("BackupPath", "../backup/"),
             backup_days: db.get_int("BackupDays", 30),
             backup_interval_hours: db.get_int("BackupIntervalHours", 24),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What a fresh checkout runs with: game servers on this machine only, and
+    /// none that the database does not know.
+    #[test]
+    fn the_shipped_config_keeps_the_game_server_port_closed() {
+        let shipped = include_str!("../../../dist/login/config/Server.ini");
+        for server_ini in [shipped, ""] {
+            let config = LoginConfig::from_parsers(
+                &PropertiesParser::from_content("Server.ini", server_ini),
+                &PropertiesParser::from_content("Database.ini", ""),
+            );
+            assert_eq!(config.game_server_login_host, "127.0.0.1");
+            assert!(!config.accept_new_gameserver);
         }
     }
 }

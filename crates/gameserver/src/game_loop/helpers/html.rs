@@ -6,6 +6,23 @@ use super::lookup::is_gm;
 use super::send::send_to_player;
 use data::htm_cache::read_htm;
 
+/// Text a player (or their client) wrote, for an html page: `& < > "` become
+/// the entities the client turns back **after** it has split the page into
+/// tags, so the text reads as typed and cannot open a tag, close an attribute
+/// or start one of the client's `&$n;` / `&@n;` / `&#n;` lookups.
+///
+/// Not in Java, which pastes such text raw: a petition holding a `<button
+/// action="bypass admin_…">` ran that command with the rights of the GM who
+/// clicked it. Names need none of this (`is_alpha_numeric` at creation). Put
+/// the result in **after** the page's other `%token%`s, or a `%token%` in the
+/// text is filled in too.
+pub(crate) fn html_text(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
 /// [`read_htm`] for a file being served **to a player** — Java's
 /// `HtmCache.getHtm(player, path)`, as opposed to the `getHtm(null, path)` the
 /// loaders and scans use.

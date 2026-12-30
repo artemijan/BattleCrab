@@ -133,6 +133,21 @@ fn remove_player_application(world: &mut World, clan_id: i32, player_id: i32) ->
         .is_some_and(|m| m.remove(&player_id).is_some())
 }
 
+/// Withdraw every application `player_id` still has open. J, fixed: Java
+/// leaves the others standing when the player joins a clan, so a clan could
+/// take them on an old application after they had left again.
+pub(super) fn withdraw_applications(world: &mut World, player_id: i32) {
+    let open: Vec<i32> = world
+        .recruit_applicants
+        .iter()
+        .filter(|(_, applicants)| applicants.contains_key(&player_id))
+        .map(|(&clan_id, _)| clan_id)
+        .collect();
+    for clan_id in open {
+        remove_player_application(world, clan_id, player_id);
+    }
+}
+
 /// `ClanEntryManager.getClanIdForPlayerApplication`.
 fn clan_id_for_player_application(world: &World, player_id: i32) -> i32 {
     world
@@ -682,6 +697,15 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
         remove_player_application(world, clan_id, player_id);
         return;
     }
+    // J, fixed: Java joins whichever player the packet names. The player's own
+    // consent is the application they sent to this very clan, still pending.
+    let applied = world
+        .recruit_applicants
+        .get(&clan_id)
+        .is_some_and(|applicants| applicants.contains_key(&player_id));
+    if !applied {
+        return;
+    }
     if client_for_player(world, player_id).is_none() {
         return;
     }
@@ -731,7 +755,6 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
         return;
     }
     add_clan_member(world, clan_id, player_id, 0);
-    remove_player_application(world, clan_id, player_id);
 }
 
 /// `RequestPledgeDraftListSearch` (ex 0xDC): the leader's search of clanless
@@ -922,5 +945,4 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
         return;
     }
     add_clan_member(world, clan_id, player, 0);
-    remove_player_application(world, clan_id, player);
 }

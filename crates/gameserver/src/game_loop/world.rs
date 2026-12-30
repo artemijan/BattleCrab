@@ -818,6 +818,20 @@ pub struct World {
     /// cleared on logout (where the final flush happens instead). The
     /// memory-first model's timer that bounds how much a crash can lose.
     pub player_autosave_due: FxHashMap<i32, u64>,
+    /// The players tied together by items that changed hands since their last
+    /// save: they are saved in one transaction.
+    pub unsaved_moves: crate::game_loop::net::unsaved_moves::UnsavedMoves,
+    /// Items stored for characters while the boot data is still coming in, which
+    /// the offline shops in it do not have yet (`items::delivery`).
+    pub(crate) boot_deliveries: Vec<(
+        i32,
+        crate::game_loop::items::delivery::Container,
+        data::model::inventory::Inventory,
+    )>,
+    /// Ground items with a row in `itemsonground` (`SaveDroppedItem`): object
+    /// id → the id the row is stored under, which differs for an item restored
+    /// at boot. The row goes when the item leaves the ground.
+    pub stored_ground_items: FxHashMap<i32, i32>,
     /// Java `Player._teleportWatchdog` (`TeleportWatchdogTask`): player object
     /// id → the tick its teleport is force-completed on if the client's
     /// `Appearing` never arrives. One entry per in-flight teleport; armed by
@@ -1045,6 +1059,9 @@ impl World {
             pc_cafe_seq: 0,
             db,
             player_autosave_due: FxHashMap::default(),
+            unsaved_moves: Default::default(),
+            boot_deliveries: Vec::new(),
+            stored_ground_items: FxHashMap::default(),
             teleport_watchdog_due: FxHashMap::default(),
             auto_potion_players: rustc_hash::FxHashSet::default(),
             auto_play_idle: FxHashMap::default(),

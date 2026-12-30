@@ -3,7 +3,10 @@
 
 mod common;
 
-use common::{handshake, start_server, test_config};
+use std::time::Duration;
+
+use common::{handshake, login, start_server, start_server_with, test_config};
+use loginserver::context::Timeouts;
 
 #[tokio::test]
 async fn full_handshake() {
@@ -51,4 +54,63 @@ async fn wrong_session_id_gets_login_fail() {
             .unwrap()
             .is_none()
     );
+}
+
+/// The length alone closes the connection: nothing is read into memory.
+#[tokio::test]
+async fn a_packet_longer_than_any_login_is_refused() {
+    use tokio::io::AsyncWriteExt;
+    let server = start_server(test_config()).await;
+    let mut client = handshake(server.addr).await;
+    let header = 2000u16.to_le_bytes();
+    client.write.write_all(&header).await.unwrap();
+    let closed = tokio::time::timeout(Duration::from_secs(10), client.recv()).await;
+    assert!(closed.expect("closed at once").is_none());
+}
+
+/// Each of these packets is answered, so without a limit one connection keeps
+/// the server busy for as long as it likes.
+#[tokio::test]
+async fn a_client_that_sends_too_many_packets_is_closed() {
+    let server = start_server(test_config()).await;
+    let (mut client, reply) = login(server.addr, "player", "pw").await;
+    assert_eq!(reply[0], 0x03, "LoginOk");
+
+    let mut answered = 0;
+    let last = loop {
+        client.send(&[0x0E, 1, 0, 0, 0]).await; // RequestPIAgreementCheck
+        let reply = client.recv().await.expect("an answer");
+        if reply[0] == 0x01 || answered == 500 {
+            break reply;
+        }
+        answered += 1;
+    };
+    assert!(answered >= 10, "a normal login has room: {answered}");
+    assert_eq!(last[..2], [0x01, 0x15], "LoginFail, REASON_ACCESS_FAILED");
+    assert!(client.recv().await.is_none(), "and closed");
+}
+
+/// A client that never sends its login is hung up on; one that is logged in may
+/// think about the server list for longer.
+#[tokio::test]
+async fn a_client_that_does_not_log_in_is_closed() {
+    let limit = Duration::from_secs(1);
+    let timeouts = Timeouts {
+        client_login: limit,
+        ..Timeouts::default()
+    };
+    let server = start_server_with(test_config(), timeouts).await;
+    let (mut player, reply) = login(server.addr, "player", "pw").await;
+    assert_eq!(reply[0], 0x03, "LoginOk");
+
+    let mut idle = handshake(server.addr).await;
+    let closed = tokio::time::timeout(Duration::from_secs(10), idle.recv()).await;
+    assert!(closed.expect("the idle client is closed").is_none());
+
+    tokio::time::sleep(limit).await;
+    let mut request = vec![0x05];
+    request.extend_from_slice(&reply[1..9]);
+    player.send(&request).await;
+    let list = player.recv().await.expect("still connected");
+    assert_eq!(list[0], 0x04, "ServerList opcode");
 }

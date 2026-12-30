@@ -8,13 +8,19 @@ use crate::game_loop::items::item_auction;
 use crate::game_loop::scheduler::ScheduledTask;
 use data::item_auction_data::{AuctionInstanceCfg, AuctionItem, AuctionSchedule};
 use data::model::item_auction::{AuctionState, ExtendState, ItemAuction, next_date};
+use db::DbCommand;
 
 const DAY: i64 = 86_400_000;
 const HOUR: i64 = 3_600_000;
 
 /// An enabled world with one synthetic auctioneer instance (a daily interval).
 fn world_with_instance(instance_id: i32) -> World {
-    let (mut world, _tx, _rx, _link) = test_world();
+    world_with_instance_db(instance_id).0
+}
+
+/// [`world_with_instance`], keeping what it sends to the database.
+fn world_with_instance_db(instance_id: i32) -> (World, db::CmdRx) {
+    let (mut world, _tx, rx, _link) = test_world();
     world.cfg.general.alt_item_auction_enabled = true;
     world
         .data
@@ -36,7 +42,7 @@ fn world_with_instance(instance_id: i32) -> World {
                 enchant_level: 0,
             }],
         });
-    world
+    (world, rx)
 }
 
 #[test]
@@ -645,4 +651,113 @@ fn a_broken_auction_is_dropped_at_boot() {
     assert!(!world.item_auctions.auctions.contains_key(&7));
     assert!(!world.item_auctions.auctions.contains_key(&8));
     assert!(world.item_auctions.auctions.contains_key(&9));
+}
+
+/// What was stored for `owner`, who is away, as (loc, item id, count, mana).
+fn stored_for(cmds: &[DbCommand], owner: i32) -> Vec<(&'static str, i32, i64, i32)> {
+    cmds.iter()
+        .filter_map(|c| match c {
+            DbCommand::StoreOfflineItems {
+                owner_id,
+                loc,
+                items,
+            } if *owner_id == owner => Some((*loc, items)),
+            _ => None,
+        })
+        .flat_map(|(loc, items)| {
+            items
+                .iter()
+                .map(move |r| (loc, r.item_id, r.count, r.mana_left))
+        })
+        .collect()
+}
+
+/// Auction 7 with bids of 150,000 (100), 200,000 (200, the highest) and a
+/// canceled one (300), loaded at boot. What the boot then writes.
+fn boot_with_bids(state: AuctionState, item: i32, start: i64) -> Vec<DbCommand> {
+    let (mut world, mut db_rx) = world_with_instance_db(31113);
+    world.id_pool = 0x4000_0000..0x4000_1000;
+    insert_adena_template(&mut world);
+    world.cfg.general.alt_item_auction_expired_after_days = 14;
+    let mut a = ItemAuction::new(7, 31113, item, start, start + HOUR, state);
+    for (player_obj_id, last_bid) in [(100, 150_000), (200, 200_000), (300, -1)] {
+        a.bids.push(model::item_auction::ItemAuctionBid {
+            player_obj_id,
+            last_bid,
+        });
+        a.note_bid(player_obj_id);
+    }
+    drain_db(&mut db_rx);
+    item_auction::on_loaded(&mut world, 8, vec![a]);
+    assert!(!world.item_auctions.auctions.contains_key(&7));
+    drain_db(&mut db_rx)
+}
+
+/// Java deletes the bids with the auction: a loser who had not come back to
+/// cancel lost the adena behind the bid. The winner's paid for the item.
+#[test]
+fn an_auction_dropped_at_boot_pays_its_losers_back() {
+    let old = commons::util::now_millis() - 30 * DAY;
+    let cmds = boot_with_bids(AuctionState::Finished, 1, old);
+    assert_eq!(
+        stored_for(&cmds, 100),
+        [("INVENTORY", 57, 150_000, -1)],
+        "the loser"
+    );
+    assert!(stored_for(&cmds, 200).is_empty(), "the winner");
+    assert!(stored_for(&cmds, 300).is_empty(), "canceled, paid already");
+    let place = |f: fn(&DbCommand) -> bool| cmds.iter().position(f);
+    assert!(
+        place(|c| matches!(c, DbCommand::DeleteItemAuction { auction_id: 7 }))
+            < place(|c| matches!(c, DbCommand::StoreOfflineItems { .. })),
+        "the bids go before the refund is written"
+    );
+}
+
+/// An auction whose item is gone before it finished has no winner.
+#[test]
+fn a_broken_auction_pays_everybody_back() {
+    let now = commons::util::now_millis();
+    let cmds = boot_with_bids(AuctionState::Started, 99, now);
+    assert_eq!(stored_for(&cmds, 100), [("INVENTORY", 57, 150_000, -1)]);
+    assert_eq!(stored_for(&cmds, 200), [("INVENTORY", 57, 200_000, -1)]);
+    assert!(stored_for(&cmds, 300).is_empty());
+}
+
+/// The winner may be away, or on the way in: the prize is stored, with the mana
+/// of a shadow item, and handed to the character who is about to enter.
+#[test]
+fn an_absent_winner_gets_the_prize() {
+    let (mut world, mut db_rx) = world_with_instance_db(31113);
+    world.id_pool = 0x4000_0000..0x4000_1000;
+    let mut t = data::item_data::template::ItemTemplate::for_test();
+    t.item_id = 9901;
+    t.duration = 600;
+    world.data.item_data.insert_for_test(t);
+    let now = commons::util::now_millis();
+    let mut a = ItemAuction::new(
+        1,
+        31113,
+        1,
+        now - HOUR,
+        now + 5 * HOUR,
+        AuctionState::Started,
+    );
+    a.bids.push(model::item_auction::ItemAuctionBid {
+        player_obj_id: 100,
+        last_bid: 150_000,
+    });
+    a.note_bid(100);
+    world.item_auctions.enabled = true;
+    world.item_auctions.next_auction_id = 2;
+    world.item_auctions.auctions.insert(1, a);
+    let _out = entering_player(&mut world, 1, 100, 0, 0, 0);
+    drain_db(&mut db_rx);
+
+    item_auction::run_state_task(&mut world, 1);
+
+    let cmds = drain_db(&mut db_rx);
+    assert_eq!(stored_for(&cmds, 100), [("WAREHOUSE", 9901, 1, 600)]);
+    handle_enter_world(&mut world, 1);
+    assert_eq!(warehouse_count(&world, 100, 9901), 1);
 }

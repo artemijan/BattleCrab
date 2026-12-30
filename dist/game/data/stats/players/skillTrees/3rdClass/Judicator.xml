@@ -13,5 +13,8 @@
 		<skill skillName="Final Form" skillId="538" skillLevel="1" getLevel="79" levelUpSp="5000" />
 		
 		<skill skillName="Lightning Barrier" skillId="1515" skillLevel="1" getLevel="80" levelUpSp="6000" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="83" levelUpSp="8000" />
 	</skillTree>
 </list>

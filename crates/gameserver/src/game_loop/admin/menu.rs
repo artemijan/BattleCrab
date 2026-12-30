@@ -49,6 +49,9 @@ pub(crate) fn show_admin_html_replace(
         .unwrap_or_else(|| {
             format!("<html><body>My text is missing:<br>data/html/admin/{path}</body></html>")
         });
+    if path.starts_with("setclass/") {
+        content = without_hidden_classes(world, &content);
+    }
     for (token, value) in replacements {
         content = content.replace(&format!("%{token}%"), value);
     }
@@ -57,6 +60,36 @@ pub(crate) fn show_admin_html_replace(
         client_id,
         server_packets::npc_html_message_item(0, 1, &content),
     );
+}
+
+/// `PlayerClass.level()` of an awakened class.
+const AWAKENED_CLASS_LEVEL: i32 = 4;
+
+/// Whether the panel's class menus list `class_id`: not a retired class, and
+/// an awakened one only while awakening is open. The typed `//setclass <id>`
+/// still takes every class. Not in Java.
+pub(crate) fn lists_class(world: &World, class_id: i32) -> bool {
+    use data::model::class_names::{class_level, is_retired};
+    !is_retired(class_id)
+        && (world.cfg.character.awakening_enabled || class_level(class_id) < AWAKENED_CLASS_LEVEL)
+}
+
+/// A `setclass/` page without the tables that offer only classes the menus
+/// don't list. The pages keep each tier in a table of its own.
+fn without_hidden_classes(world: &World, page: &str) -> String {
+    const OFFER: &str = "admin_setclass ";
+    page.split_inclusive("</table>")
+        .filter(|table| {
+            let mut offers = table
+                .match_indices(OFFER)
+                .filter_map(|(at, _)| {
+                    let id = &table[at + OFFER.len()..];
+                    id.split('"').next()?.parse().ok()
+                })
+                .peekable();
+            offers.peek().is_none() || offers.any(|class_id| lists_class(world, class_id))
+        })
+        .collect()
 }
 
 /// Send fully-built admin HTML through the same `NpcHtmlMessage(0, 1)` channel

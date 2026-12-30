@@ -569,6 +569,7 @@ fn restore_one(
         commons::util::now_millis(),
     );
     bundle.restore_buffs(&row.char);
+    crate::game_loop::items::delivery::catch_up(world, &mut bundle);
     bundle.player.store_type = store_type;
     if world.cfg.offline_trade.set_name_color {
         bundle.player.name_color = world.cfg.offline_trade.name_color;

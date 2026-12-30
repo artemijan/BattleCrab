@@ -9,6 +9,15 @@ const JINIA: i32 = 32781;
 const FROZEN_CORE: i32 = 15469;
 const BLACK_FROZEN_CORE: i32 = 15470;
 const MIN_LEVEL: i32 = 82;
+/// The pages her pages open. Java answers with whatever it is asked for.
+const PAGES: [&str; 6] = [
+    "32781-05.html",
+    "32781-06.html",
+    "32781-07.html",
+    "32781-08.html",
+    "32781-10.html",
+    "32781-11.html",
+];
 const REUNION_WITH_SIRRA: &str = "Q10286_ReunionWithSirra";
 
 pub struct FreyaJinia;
@@ -35,7 +44,7 @@ impl QuestScript for FreyaJinia {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if event != "check" {
-            return Some(event.to_string());
+            return PAGES.contains(&event).then(|| event.to_string());
         }
         if ctx.quest_items_count(FROZEN_CORE) + ctx.quest_items_count(BLACK_FROZEN_CORE) > 0 {
             return Some("32781-03.html".to_string());

@@ -56,7 +56,7 @@ pub(in crate::game_loop::skills) fn hp_drain(
     };
     // Heal the caster by `percentage`% of the drain, overheal-clamped.
     let heal = (percentage / 100.0) * drain;
-    if heal > 0.0 {
+    if heal > 0.0 && !effects::blocks_life_drain(world, target_oid) {
         helpers::absorb_into_hp(world, caster_oid, heal);
         if let Some(client_id) = helpers::client_for_player(world, caster_oid) {
             let cur = world

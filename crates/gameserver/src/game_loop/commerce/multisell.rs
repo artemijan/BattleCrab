@@ -348,10 +348,9 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
     // be exchanged once at a time, and the client must echo that item's stats
     // back as the window showed them.
     //
-    // **Java's soul crystal match is one-way, kept:** every option on the item
-    // has to be among those echoed, but extra echoed options pass, and the
-    // product below is given the *echoed* set. A client that appends options
-    // gets them on the product for free, within the product's slot counts.
+    // Java's soul crystal match is one-way: every option on the item has to be
+    // among those echoed, but extra echoed options pass. They buy nothing here,
+    // since the product takes the item's own (`carry_enchantment`).
     let subset = |item: &[i32], echoed: &[i32]| {
         item.iter()
             .filter(|&&id| id != 0)
@@ -464,7 +463,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             && same_class
             && let Some(src) = carried.take()
         {
-            carry_enchantment(world, player, product.id, src, &added, &pkt);
+            carry_enchantment(world, player, product.id, src, &added);
         }
         // `if (product.getEnchantmentLevel() > 0)
         // addedItem.setEnchantLevel(...)` — after the carry-over, so the
@@ -909,15 +908,18 @@ fn take_ingredients(
 }
 
 /// Java `maintainEnchantment`: copy the consumed equipable `src`'s enchant,
-/// attributes and augmentation onto every instance the product added, then
-/// give each the soul crystal options the client echoed.
+/// attributes, augmentation and soul crystal options onto every instance the
+/// product added.
+///
+/// J, fixed on purpose: Java gives the product the soul crystal options the
+/// **client echoed**, so a request that names extra ones is handed crystals
+/// nobody paid for. They come from the consumed item here.
 fn carry_enchantment(
     world: &mut World,
     player: i32,
     product_id: i32,
     src: ItemInstance,
     added: &[i32],
-    pkt: &cp::items::MultiSellChoose,
 ) {
     // The consumed item's attributes, in `writeItemElemental` order.
     let a = world
@@ -959,14 +961,13 @@ fn carry_enchantment(
                 );
             }
         }
-        // `addSpecialAbility` for each echoed option: the regular ones
-        // at positions 0, 1, …, the special ones all at 0, so the last
-        // special wins.
-        for (position, &option_id) in pkt.ensoul_options.iter().enumerate() {
+        // `addSpecialAbility` for each option, within the product's own slots.
+        let regular = src.ensoul_options.iter().filter(|&&id| id != 0);
+        for (position, &option_id) in regular.enumerate() {
             ensoul::add_special_ability(world, player, *oid, option_id, position, 1);
         }
-        for &option_id in &pkt.ensoul_special_options {
-            ensoul::add_special_ability(world, player, *oid, option_id, 0, 2);
+        if src.ensoul_special_option != 0 {
+            ensoul::add_special_ability(world, player, *oid, src.ensoul_special_option, 0, 2);
         }
     }
 }

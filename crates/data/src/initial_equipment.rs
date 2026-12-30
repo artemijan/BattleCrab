@@ -98,12 +98,12 @@ mod tests {
         ));
         let items = data.get(0); // Human Fighter
         assert!(!items.is_empty());
-        let sword = items
-            .iter()
-            .find(|i| i.item_id == 2369)
-            .expect("Squire's Sword");
+        let sword = items.iter().find(|i| i.item_id == 68).expect("Falchion");
         assert!(sword.equipped);
-        let dagger = items.iter().find(|i| i.item_id == 10).expect("Dagger");
+        let dagger = items
+            .iter()
+            .find(|i| i.item_id == 219)
+            .expect("Sword Breaker");
         assert!(!dagger.equipped);
     }
 }

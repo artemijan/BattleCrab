@@ -5,16 +5,16 @@ use data::model::char_data::ItemRow;
 use entities::entity;
 
 use entities::sea_orm::DatabaseConnection;
+use entities::sea_orm::DbErr;
 use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 
 /// Every persisted item auction + its bids, plus the next auction id (Java
 /// `ItemAuctionManager` boot load: `MAX(auctionId)+1` and each instance's
 /// `loadAuction`). Empty on this dist.
 /// Java `MailManager.load` + the `loc = 'MAIL'` item rows, in one pass.
-/// Tolerates the tables being absent (a minimal test schema has neither).
 pub(crate) async fn load_mail(
     db: &DatabaseConnection,
-) -> (Vec<data::model::mail::Message>, Vec<(i32, Vec<ItemRow>)>) {
+) -> Result<(Vec<data::model::mail::Message>, Vec<(i32, Vec<ItemRow>)>), DbErr> {
     use data::model::mail::{MailType, Message};
 
     // The flag columns are enum('true','false') text; older rows may carry '1'.
@@ -22,8 +22,7 @@ pub(crate) async fn load_mail(
     let messages = entity::messages::Entity::find()
         .order_by_asc(entity::messages::Column::Expiration)
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|r| Message {
             id: r.message_id,
@@ -49,13 +48,12 @@ pub(crate) async fn load_mail(
     let rows = entity::items::Entity::find()
         .filter(entity::items::Column::Loc.eq("MAIL"))
         .all(db)
-        .await
-        .unwrap_or_default();
+        .await?;
     // Attachments hang off the message through `loc_data`.
-    for r in super::character_load::with_extras(db, rows).await {
+    for r in super::character_load::with_extras(db, rows).await? {
         by_message.entry(r.loc_data).or_default().push(r);
     }
-    (messages, by_message.into_iter().collect())
+    Ok((messages, by_message.into_iter().collect()))
 }
 /// `PunishmentManager.load` (G31): every active punishment, minus the rows that
 /// have already expired (Java skips them, counting them as "expired"). Returns

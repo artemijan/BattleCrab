@@ -213,6 +213,11 @@ pub struct CharacterConfig {
     /// certification-skill resets.
     pub fee_delete_subclass_skills: i64,
     pub fee_delete_dualclass_skills: i64,
+    /// `AwakeningEnabled` (not in Java): the way from a 4th class to an
+    /// awakened one. Closed, the masters, Seize Your Destiny and the call at
+    /// 85 all turn players away, and a 4th class may enchant its skills.
+    /// Who has awakened already is not touched.
+    pub awakening_enabled: bool,
     /// Hardin (Agent of Chaos): `HardinEnableAllRaces`, `HardinEnableAllSpecs`,
     /// `HardinSameAwakenGroup`, `HardinRetailLimitations`,
     /// `HardinEnableDualClassChecks`, `HardinEnableErtheias`.
@@ -785,6 +790,7 @@ impl Default for CharacterConfig {
             ability_points_reset_sp: 500_000_000,
             fee_delete_subclass_skills: 10_000_000,
             fee_delete_dualclass_skills: 20_000_000,
+            awakening_enabled: true,
             hardin_enable_all_races: true,
             hardin_enable_all_specs: false,
             hardin_same_awaken_group: true,
@@ -1134,6 +1140,7 @@ impl CharacterConfig {
                 "FeeDeleteDualClassSkills",
                 d.fee_delete_dualclass_skills as i32,
             ) as i64,
+            awakening_enabled: p.get_bool("AwakeningEnabled", d.awakening_enabled),
             hardin_enable_all_races: p.get_bool("HardinEnableAllRaces", d.hardin_enable_all_races),
             hardin_enable_all_specs: p.get_bool("HardinEnableAllSpecs", d.hardin_enable_all_specs),
             hardin_same_awaken_group: p

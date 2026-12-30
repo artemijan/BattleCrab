@@ -14,6 +14,14 @@ pub enum DbCommand {
         client_id: u32,
         account: String,
     },
+    /// The one character a `CharacterSelect` chose, read when this command's
+    /// turn comes, so behind every save already queued. Answered with
+    /// `DbEvent::SelectedCharacterLoaded`, which repeats `request`.
+    LoadSelectedCharacter {
+        client_id: u32,
+        request: u32,
+        char_id: i32,
+    },
     /// `SecondaryPasswordAuth.loadPassword`: the account's `secauth_%`
     /// `account_gsdata` rows. Answered with `DbEvent::SecondaryAuthLoaded`.
     LoadSecondaryAuth {
@@ -82,12 +90,6 @@ pub enum DbCommand {
         client_id: u32,
         name: String,
     },
-    /// Flush a player's full state to the DB (`store_player`) — the memory-first
-    /// model's only character-write path, sent by the staggered periodic
-    /// autosave, on logout (`Disconnection.storeMe().deleteMe()`), on
-    /// class-transfer, and by the shutdown save-all. Ordered before any
-    /// following `LoadCharacters` on this channel, so a restart's re-sent list
-    /// already reflects the save.
     /// `ItemsOnGroundManager.run()` — truncate `itemsonground` and rewrite it
     /// from the live set. Java's periodic task does exactly this (empty, then
     /// insert), which is why it is one command rather than a diff.
@@ -102,6 +104,11 @@ pub enum DbCommand {
     /// `!SaveDroppedItem && ClearDroppedItemTable`, and for
     /// `EmptyDroppedItemTableAfterLoad`.
     ClearGroundItems,
+    /// Forget one stored ground item: it was picked up or it decayed, and the
+    /// row would bring it back at the next start.
+    DeleteGroundItem {
+        object_id: i32,
+    },
     /// `Config.AUTODELETE_INVALID_QUEST_DATA`'s half of
     /// `Quest.restoreQuestStates`: delete the `character_quests` rows naming a
     /// quest the server no longer has. Java deletes the state row and the
@@ -110,12 +117,24 @@ pub enum DbCommand {
         char_id: i32,
         quest_names: Vec<String>,
     },
+    /// Flush a player's full state to the DB (`store_player`) — the memory-first
+    /// model's only character-write path, sent by the staggered periodic
+    /// autosave, on logout (`Disconnection.storeMe().deleteMe()`), on
+    /// class-transfer, and by the shutdown save-all. Ordered before any
+    /// following `LoadCharacters` on this channel, so a restart's re-sent list
+    /// already reflects the save.
     StorePlayer {
         /// Boxed: this is the one large variant, and every *other* `DbCommand`
         /// queued on the channel would otherwise be padded to its size. A
         /// player save already writes to SQLite, so one allocation on the way
         /// there does not register.
         save: Box<PlayerSaveData>,
+    },
+    /// [`StorePlayer`](Self::StorePlayer) for players who passed items between
+    /// them since they were last saved: one transaction for all of them, so a
+    /// crash cannot leave an item with both sides.
+    StorePlayers {
+        saves: Vec<PlayerSaveData>,
     },
     /// Reserve a block of object ids for the game thread (Java `IdManager`
     /// semantics without a cross-thread round trip per item — the DB thread
@@ -995,10 +1014,12 @@ pub enum DbCommand {
     DeleteMail {
         message_id: i32,
     },
-    /// Park items with an **offline** character at `loc` (`"WAREHOUSE"` or
-    /// `"INVENTORY"`, location data 0) — how expired mail attachments get
-    /// back to a sender who is not logged in, and how a payment-request mail
-    /// pays one. Additive: the owner's other rows are untouched.
+    /// Park items with a character who is not in the world, at `loc`
+    /// (`"WAREHOUSE"`, `"INVENTORY"` or `"FREIGHT"`, location data 0): an
+    /// expired letter's parcel, the price of a paid one, an auction prize.
+    /// Additive: the owner's other rows are untouched. Sent only by the game
+    /// loop's `items::delivery`, which also covers a character being read or
+    /// entering, whose next save would drop these rows.
     StoreOfflineItems {
         owner_id: i32,
         loc: &'static str,
@@ -1108,16 +1129,6 @@ pub enum DbCommand {
         rate: i32,
         message: String,
         date: i64,
-    },
-    /// Insert a won auction item into an **offline** winner's warehouse (Java
-    /// `onAuctionFinished`'s offline branch: set owner + WAREHOUSE loc +
-    /// `updateDatabase`). Online winners get it added to their live component.
-    StoreOfflineWarehouseItem {
-        owner_id: i32,
-        object_id: i32,
-        item_id: i32,
-        count: i64,
-        enchant: i32,
     },
     /// Upsert / delete a `buffer_schemes` row (Java `SchemeBufferTable`; Java
     /// bulk-rewrites the table at shutdown, this port write-throughs per change).

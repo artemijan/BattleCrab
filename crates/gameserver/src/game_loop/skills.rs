@@ -120,6 +120,13 @@ pub(crate) fn handle_request_dispel(world: &mut World, client_id: u32, ex_body: 
     if is_dance && !world.cfg.character.dance_cancel_buff {
         return;
     }
+    // Not Java: dismissing a buff a cancel keeps off would be a way around it.
+    let suppressed = world
+        .objects
+        .get_component::<model::components::skills::SuppressedBuffs>(&pkt.object_id);
+    if suppressed.is_some_and(|s| s.holds(skill_id)) {
+        return;
+    }
     // Java: `player.getObjectId() == _objectId` → `stopSkillEffects(REMOVED, id)`.
     // `handle_buff_expire` is the forced-removal path (reverts stats, rebroadcasts
     // UserInfo + AbnormalStatusUpdate) — same end state as `stopSkillEffects`.

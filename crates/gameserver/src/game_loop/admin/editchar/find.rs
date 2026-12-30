@@ -215,7 +215,7 @@ pub(in crate::game_loop::admin) fn admin_find_account(
         client_id,
         "accountinfo.htm",
         &[
-            ("account", account),
+            ("account", helpers::html_text(&account)),
             ("player", name.to_string()),
             ("characters", characters),
         ],

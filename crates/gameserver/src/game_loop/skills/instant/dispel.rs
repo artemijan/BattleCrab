@@ -114,7 +114,7 @@ pub(in crate::game_loop::skills) fn dispel_by_slot_probability(
     // `Formulas.calcCancelSuccess`, which `dispel_by_category` runs for the
     // `DispelByCategory` family — never in the Bane handler.
     let candidates = buffs_on(world, target_oid);
-    let mut to_dispel: Vec<i32> = Vec::new();
+    let mut to_dispel: Vec<(i32, i32)> = Vec::new();
     for (sid, slvl) in candidates {
         let Some((replaceable, listed)) = world
             .data
@@ -129,12 +129,26 @@ pub(in crate::game_loop::skills) fn dispel_by_slot_probability(
         // replaceable effect spends one, listed or not (round 7: the port
         // rolled only for listed ones).
         if replaceable && world.roll(100) < rate && listed {
-            to_dispel.push(sid);
+            to_dispel.push((sid, slvl));
         }
     }
-    for skill_id in to_dispel {
+    // The Banes and Blocks suppress; what they strip that is no buff (Elemental
+    // Burst's spent debuffs) goes for good, as does Helios' shield, whose fight
+    // is built on it breaking.
+    let cancels = effects::suppress::is_cancel(skill) && skill.id != GIANTS_PARTICLE_DISSOLVER;
+    let (held, gone): (Vec<_>, Vec<_>) = to_dispel.into_iter().partition(|&(sid, slvl)| {
+        cancels
+            && world
+                .data
+                .skill_data
+                .get(sid, slvl)
+                .is_some_and(|bs| !bs.is_debuff)
+    });
+    for (skill_id, _) in gone {
         effects::handle_buff_expire(world, target_oid, skill_id);
     }
+    let held: Vec<i32> = held.into_iter().map(|(sid, _)| sid).collect();
+    effects::suppress::suppress(world, target_oid, &held);
 }
 
 /// The NPC half of `TargetCancel`'s `setTarget(null)` + `setIntention(IDLE)`.

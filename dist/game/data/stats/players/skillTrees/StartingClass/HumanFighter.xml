@@ -39,5 +39,9 @@
 		<skill skillName="Mortal Blow" skillId="16" skillLevel="7" getLevel="15" levelUpSp="3" />
 		<skill skillName="Mortal Blow" skillId="16" skillLevel="8" getLevel="15" levelUpSp="3" />
 		<skill skillName="Mortal Blow" skillId="16" skillLevel="9" getLevel="15" levelUpSp="3" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="7" levelUpSp="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="7" levelUpSp="1" />
 	</skillTree>
 </list>

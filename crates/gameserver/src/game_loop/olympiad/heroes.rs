@@ -367,10 +367,15 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
 
     let html = template
         .replace("%heroname%", &info.name)
-        .replace("%message%", &info.message)
         .replace("%list%", &list)
         .replace("%buttprev%", &prev)
-        .replace("%buttnext%", &next);
+        .replace("%buttnext%", &next)
+        // The hero's own words, as text: Java pastes them as html, so a hero could
+        // put buttons on a page that everyone reads.
+        .replace(
+            "%message%",
+            &crate::game_loop::helpers::html_text(&info.message),
+        );
     // `diaryReply.disableValidation()`: the diary lines are the hero's text.
     crate::game_loop::helpers::send_html_unvalidated(
         world,

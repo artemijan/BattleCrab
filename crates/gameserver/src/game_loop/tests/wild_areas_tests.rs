@@ -354,6 +354,18 @@ fn golems_statues_and_graves() {
     assert!(raiders > 0 && raiders.is_multiple_of(6), "{raiders}");
 }
 
+/// His button at another NPC neither pays nor takes that NPC away.
+#[test]
+fn kaysens_button_does_nothing_at_another_npc() {
+    let (mut world, _rx) = world_of(95);
+    let other = npc_here(&mut world, 30006);
+    event(&mut world, other, "Kaysen", "KAYSEN_OKAY");
+    pass(&mut world, 4);
+    assert!(pos_of(&world, other).is_some());
+    assert_eq!(item_count(&world, PLAYER, 57), 0);
+    assert!(all(&world, &[23329]).is_empty());
+}
+
 #[test]
 fn kaysen_is_let_out() {
     let (mut world, mut rx) = world_of(95);

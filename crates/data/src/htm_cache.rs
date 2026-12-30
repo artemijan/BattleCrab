@@ -32,9 +32,12 @@
 //! Either way an edited `.htm` needs `//reload html` to show. With no cache
 //! installed — every unit test — reads go straight to disk, uncached, so a
 //! fixture that rewrites a file sees its own write.
+//!
+//! **Only pages.** Part of a path often comes from a client, so a path is
+//! looked at here, once, and not by each caller: see [`is_page_path`].
 
 use rustc_hash::FxHashMap;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
 
 /// The `General.ini` keys `HtmCache.loadFile` applies to every file it reads.
@@ -180,7 +183,7 @@ pub fn reload_cache(root: &str) -> CacheStats {
 /// cache — the `//reload html <path>` form. `None` when the path does not
 /// exist.
 pub fn reload_cache_path(path: &Path) -> Option<CacheStats> {
-    if !path.exists() {
+    if !is_page_path(path) || !path.exists() {
         return None;
     }
     let Some(cache) = CACHE.get() else {
@@ -216,6 +219,31 @@ fn is_html(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("htm") || e.eq_ignore_ascii_case("html"))
+}
+
+/// The folders of `data/` that hold pages.
+const PAGE_DIRS: [&str; 3] = ["html", "scripts", "lang"];
+
+/// Whether `path` lies in one of the datapack's page folders and only goes
+/// down from there: a `..` or a backslash after `data/html/` refuses it, and so
+/// does an absolute path that replaced the root. The root itself is the
+/// server's own and may hold a `..`. Not in Java, which opens any path it is
+/// given.
+fn is_page_path(path: &Path) -> bool {
+    let mut parts = path.components().peekable();
+    while let Some(part) = parts.next() {
+        let in_pages = part.as_os_str() == "data"
+            && parts
+                .peek()
+                .is_some_and(|next| PAGE_DIRS.iter().any(|dir| next.as_os_str() == *dir));
+        if in_pages {
+            return parts.all(|part| match part {
+                Component::Normal(name) => !name.to_string_lossy().contains('\\'),
+                _ => false,
+            });
+        }
+    }
+    false
 }
 
 /// `HtmCache.parseDir`: every html file under `dir`, normalized.
@@ -255,9 +283,13 @@ fn load_file(path: &Path) -> Option<(String, u64)> {
 
 /// Read a datapack html file and normalize it like Java's `HtmCache`.
 /// Returns `None` when the file is missing, so callers keep their existing
-/// fallback chains (`.or_else(…)`, "text is missing" stubs).
+/// fallback chains (`.or_else(…)`, "text is missing" stubs). A path that is
+/// not a page's counts as missing.
 pub fn read_htm(path: impl AsRef<Path>) -> Option<String> {
     let p = path.as_ref();
+    if !is_html(p) || !is_page_path(p) {
+        return None;
+    }
     let Some(cache) = CACHE.get() else {
         return load_file(p).map(|(text, _)| text);
     };
@@ -273,9 +305,64 @@ pub fn read_htm(path: impl AsRef<Path>) -> Option<String> {
     Some(text)
 }
 
+/// [`read_htm`] past the cache: the file as it is on disk now, for
+/// `//loadhtml` (Java `HtmCache.loadFile`).
+pub fn read_htm_from_disk(path: impl AsRef<Path>) -> Option<String> {
+    let p = path.as_ref();
+    if !is_html(p) || !is_page_path(p) {
+        return None;
+    }
+    load_file(p).map(|(text, _)| text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each refused path names a file that is there, so only the guard says no.
+    #[test]
+    fn only_pages_inside_the_page_folders_are_read() {
+        let root = scratch_root("guard");
+        for file in [
+            "data/html/default/1.htm",
+            "data/scripts/quests/Q1/1.htm",
+            "data/secret.htm",
+            "data/html/notes.txt",
+            "data/html/default/a\\1.htm",
+        ] {
+            std::fs::write(format!("{root}{file}"), "page").unwrap();
+        }
+        for good in [
+            "data/html/default/1.htm",
+            "data/scripts/quests/Q1/1.htm",
+            "data//html/./default/1.htm",
+            // The root's own dots, as in a development tree.
+            "data/../data/html/default/1.htm",
+        ] {
+            let path = format!("{root}{good}");
+            assert_eq!(read_htm(&path).as_deref(), Some("page"), "{good}");
+            assert_eq!(read_htm_from_disk(&path).as_deref(), Some("page"), "{good}");
+        }
+        for bad in [
+            "data/html/../html/default/1.htm",
+            "data/html/default/../default/1.htm",
+            "data/html/../secret.htm",
+            "data/secret.htm",
+            "data/html/notes.txt",
+            "data/html/default/a\\1.htm",
+        ] {
+            let path = format!("{root}{bad}");
+            assert!(Path::new(&path).exists(), "{bad}: the file is there");
+            assert_eq!(read_htm(&path), None, "{bad}");
+            assert_eq!(read_htm_from_disk(&path), None, "{bad}");
+        }
+        // An absolute name takes the place of the folder it is joined to.
+        let pages = PathBuf::from(format!("{root}data/html"));
+        assert_eq!(read_htm(pages.join(format!("{root}data/secret.htm"))), None);
+        assert!(reload_cache_path(&pages).is_some());
+        assert!(reload_cache_path(&pages.join("..")).is_none());
+        let _ = std::fs::remove_dir_all(root);
+    }
 
     #[test]
     fn strips_commented_out_button() {

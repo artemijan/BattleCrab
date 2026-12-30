@@ -15,8 +15,8 @@ use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::sea_query::Expr;
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use loginserver::config::LoginConfig;
-use loginserver::context::LoginContext;
-use loginserver::controller::{ControllerSettings, spawn};
+use loginserver::context::{LoginContext, Timeouts};
+use loginserver::controller::{ControllerHandle, ControllerSettings, spawn};
 use loginserver::network::client_connection;
 use num_bigint_dig::BigUint;
 use tokio::net::TcpStream;
@@ -65,11 +65,16 @@ pub struct TestServer {
     pub gs_addr: std::net::SocketAddr,
     /// The server's database, for tests that set up fixtures or assert on rows.
     pub db: DatabaseConnection,
+    pub controller: ControllerHandle,
     /// SQLite, or PostgreSQL under `L2R_TEST_DATABASE_URL`; removed on drop.
     _test_db: commons::db::testing::TestDb,
 }
 
 pub async fn start_server(config: LoginConfig) -> TestServer {
+    start_server_with(config, Timeouts::default()).await
+}
+
+pub async fn start_server_with(config: LoginConfig, timeouts: Timeouts) -> TestServer {
     let test_db = migration::testing::migrated_db("login").await;
     let db = commons::db::connect(&test_db.url, 2).await.unwrap();
     // Seed the stock gameservers row + server names like dist data.
@@ -91,7 +96,9 @@ pub async fn start_server(config: LoginConfig) -> TestServer {
         db.clone(),
         gs_table,
     );
-    let ctx = Arc::new(LoginContext::new(config, db.clone(), controller));
+    let mut ctx = LoginContext::new(config, db.clone(), controller.clone());
+    ctx.timeouts = timeouts;
+    let ctx = Arc::new(ctx);
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -108,6 +115,7 @@ pub async fn start_server(config: LoginConfig) -> TestServer {
         addr,
         gs_addr,
         db,
+        controller,
         _test_db: test_db,
     }
 }

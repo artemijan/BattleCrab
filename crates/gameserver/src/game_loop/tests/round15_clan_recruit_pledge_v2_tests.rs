@@ -297,3 +297,32 @@ fn a_dissolved_clan_leaves_the_recruitment_board() {
             .any(|c| matches!(c, db::DbCommand::DeletePledgeRecruit { clan_id: 5000 }))
     );
 }
+
+/// J, fixed: Java's accept joins whichever clanless player the packet names.
+/// Only an application the player sent to this clan, still pending, will do.
+#[test]
+fn accepting_needs_the_players_own_pending_application() {
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _o_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    let _b_rx = ingame_player(&mut world, 3, 3003, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    install_clan(&mut world, 5001, &[3002]);
+    let accept = |world: &mut World| {
+        clans::handle_request_pledge_waiting_user_accept(world, 1, &accept_body(1, 3003, 5000));
+        world
+            .objects
+            .get_component::<Player>(&3003)
+            .unwrap()
+            .clan_id
+    };
+
+    assert_eq!(accept(&mut world), 0, "never applied");
+    clans::handle_request_pledge_waiting_apply(&mut world, 3, &apply_body(0, 5001, "hi"));
+    assert_eq!(accept(&mut world), 0, "applied to another clan");
+    clans::handle_request_pledge_waiting_apply(&mut world, 3, &apply_body(0, 5000, "hi"));
+    assert_eq!(accept(&mut world), 5000, "applied here");
+    // Joining withdraws the other application, or that clan could take the
+    // player on it once they leave this one.
+    assert!(world.recruit_applicants.values().all(|m| m.is_empty()));
+}

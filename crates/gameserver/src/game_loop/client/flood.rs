@@ -68,7 +68,8 @@ impl FloodOutcome {
 /// fields). Held per client, per slot.
 #[derive(Debug, Clone, Copy, Default)]
 struct ProtectorState {
-    /// Java `_nextGameTick`. `0` = never used, which always passes since the
+    /// Java `_nextGameTick`: when the next request is due. With a `Burst` it may
+    /// run ahead of the clock by `burst_ticks`. `0` = never used, which always passes since the
     /// tick counter is positive (Java seeds it with the construction-time tick,
     /// which likewise always passes on the first call).
     next_tick: i64,
@@ -122,9 +123,10 @@ impl FloodProtectors {
         }
 
         let slot = &mut self.slots[action.index()];
-        if now_tick < slot.next_tick {
+        let wait = slot.next_tick - cfg.burst_ticks() - now_tick;
+        if wait > 0 {
             if cfg.log_flooding && !slot.logged {
-                let early = (cfg.interval as i64 - (slot.next_tick - now_tick)) * MILLIS_IN_TICK;
+                let early = (cfg.interval as i64 - wait) * MILLIS_IN_TICK;
                 tracing::warn!(
                     "{}: {who} called command {} ~{early} ms after previous command.",
                     action.type_name(),
@@ -155,7 +157,7 @@ impl FloodProtectors {
                 cfg.interval as i64 * MILLIS_IN_TICK
             );
         }
-        slot.next_tick = now_tick + cfg.interval as i64;
+        slot.next_tick = slot.next_tick.max(now_tick) + cfg.interval as i64;
         slot.logged = false;
         slot.count = 0;
         FloodOutcome::Allow
@@ -176,7 +178,8 @@ impl FloodProtectors {
 /// The protector slot guarding a plain (single-byte) opcode, or `None` if Java
 /// does not flood-protect that packet.
 ///
-/// Every row is one Java `getFloodProtectors().canX()` call site. Three Java
+/// Every row is one Java `getFloodProtectors().canX()` call site, but for the
+/// `Chat` and `ClanSearch` ones, whose packets Java leaves unlimited. Three Java
 /// sites have no row because the port does not dispatch the packet:
 /// `RequestCrystallizeEstimate`, `RequestCrystallizeItemCancel` and
 /// `RequestOneDayRewardReceive` (PlayerAction) — each unported for its own
@@ -224,6 +227,10 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         // check, so the handler charges `ServerBypass` itself.
         cop::MULTI_SELL_CHOOSE => FloodAction::MultiSell,
 
+        // --- Chat (not Java's) ----------------------------------------------
+        // World chat and hero voice keep their own limits on top.
+        cop::SAY2 | cop::REQUEST_SEND_FRIEND_MSG => FloodAction::Chat,
+
         _ => return None,
     })
 }
@@ -244,6 +251,14 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
         | exop::EX_PLEDGE_MISSION_REWARD
         | exop::REQUEST_TARGET_ACTION_MENU => FloodAction::PlayerAction,
         exop::REQUEST_INFO_ITEM_AUCTION => FloodAction::ItemAuction,
+
+        // Not Java's. A search walks and sorts the whole board, and the other
+        // three write to the database.
+        exop::REQUEST_PLEDGE_RECRUIT_BOARD_SEARCH
+        | exop::REQUEST_PLEDGE_DRAFT_LIST_SEARCH
+        | exop::REQUEST_PLEDGE_RECRUIT_BOARD_ACCESS
+        | exop::REQUEST_PLEDGE_WAITING_APPLY
+        | exop::REQUEST_PLEDGE_DRAFT_LIST_APPLY => FloodAction::ClanSearch,
 
         _ => return None,
     })
@@ -267,6 +282,9 @@ pub(crate) fn refuse_opcode(world: &mut World, client_id: u32, opcode: u8) {
                     );
             }
         }
+        cop::SAY2 | cop::REQUEST_SEND_FRIEND_MSG => {
+            crate::game_loop::helpers::send_message(world, client_id, "You are chatting too fast.")
+        }
         _ => {}
     }
 }
@@ -280,6 +298,15 @@ pub(crate) fn refuse_ex_opcode(world: &mut World, client_id: u32, sub: u16) {
         exop::REQUEST_TARGET_ACTION_MENU => {
             crate::game_loop::helpers::send_action_failed(world, client_id)
         }
+        exop::REQUEST_PLEDGE_RECRUIT_BOARD_SEARCH
+        | exop::REQUEST_PLEDGE_DRAFT_LIST_SEARCH
+        | exop::REQUEST_PLEDGE_RECRUIT_BOARD_ACCESS
+        | exop::REQUEST_PLEDGE_WAITING_APPLY
+        | exop::REQUEST_PLEDGE_DRAFT_LIST_APPLY => crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "You are using the clan entry window too fast.",
+        ),
         _ => {}
     }
 }
@@ -427,7 +454,8 @@ const UNMAPPED_ACTIONS: [FloodAction; 8] = [
     FloodAction::RollDice,
     FloodAction::ItemPetSummon,
     // `ChatShout`/`ChatTrade` call this only in their `GlobalChatAllowed =
-    // global` branch; this dist ships `on`, so the slot is unreachable here.
+    // global` branch; this dist ships `on`, so the slot is unreachable here
+    // and `Chat` alone limits the two channels.
     FloodAction::GlobalChat,
     // Salvation still loads `SubclassFloodProtector`, but nothing calls
     // `canChangeSubclass` any more. `ChatHeroVoice` is handler-driven, not
@@ -479,6 +507,27 @@ mod tests {
             FloodOutcome::Allow,
             "the window opens exactly at start + interval"
         );
+    }
+
+    /// A burst passes at once, then one request per interval; waiting gives the
+    /// burst back, and never more than the burst.
+    #[test]
+    fn a_burst_passes_and_refills_one_per_interval() {
+        let mut fp = FloodProtectors::new();
+        let c = FloodProtectorConfig {
+            burst: 3,
+            ..cfg(10)
+        };
+        let mut allowed = |tick: i64| {
+            (0..20)
+                .filter(|_| fp.can_perform(FloodAction::Chat, &c, tick, 1).is_allowed())
+                .count()
+        };
+        assert_eq!(allowed(1000), 3, "the burst");
+        assert_eq!(allowed(1009), 0, "one tick short of the interval");
+        assert_eq!(allowed(1010), 1, "one interval gives one back");
+        assert_eq!(allowed(1030), 2, "two intervals give two back");
+        assert_eq!(allowed(9000), 3, "a long wait gives no more than the burst");
     }
 
     /// `interval = 0` is the dist's way of turning a protector off (`UseItem`).
@@ -658,6 +707,20 @@ mod tests {
         // packet would pay twice — once for 0xD0, once for its sub-opcode.
         assert_eq!(action_for_opcode(cop::EX_PACKET), None);
         // A packet Java does not protect stays unprotected.
-        assert_eq!(action_for_opcode(cop::SAY2), None);
+        assert_eq!(action_for_opcode(cop::MOVE_TO_LOCATION), None);
+        // Java leaves chat and the clan entry board unprotected; the port
+        // does not.
+        for opcode in [cop::SAY2, cop::REQUEST_SEND_FRIEND_MSG] {
+            assert_eq!(action_for_opcode(opcode), Some(FloodAction::Chat));
+        }
+        for sub in [
+            exop::REQUEST_PLEDGE_RECRUIT_BOARD_SEARCH,
+            exop::REQUEST_PLEDGE_DRAFT_LIST_SEARCH,
+            exop::REQUEST_PLEDGE_RECRUIT_BOARD_ACCESS,
+            exop::REQUEST_PLEDGE_WAITING_APPLY,
+            exop::REQUEST_PLEDGE_DRAFT_LIST_APPLY,
+        ] {
+            assert_eq!(action_for_ex_opcode(sub), Some(FloodAction::ClanSearch));
+        }
     }
 }

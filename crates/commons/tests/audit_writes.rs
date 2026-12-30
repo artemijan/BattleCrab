@@ -58,7 +58,7 @@ fn writes_ndjson_per_category() {
 
     audit::record(
         Category::Chat,
-        serde_json::json!({"char_name": "Tester", "text": "hello"}),
+        serde_json::json!({"char_name": "Tester", "text": "hello\u{85}\u{2028}"}),
     );
     audit::record(
         Category::GmAudit,
@@ -88,6 +88,9 @@ fn writes_ndjson_per_category() {
     let parsed: Value =
         serde_json::from_str(first).unwrap_or_else(|e| panic!("not valid JSON ({e}): {first}"));
     assert_eq!(parsed["char_name"], "Tester");
+    // Escaped in the file, the same text to whoever parses it.
+    assert!(!first.contains(['\u{85}', '\u{2028}']), "{first}");
+    assert_eq!(parsed["text"], "hello\u{85}\u{2028}");
     assert!(
         parsed
             .get("ts")

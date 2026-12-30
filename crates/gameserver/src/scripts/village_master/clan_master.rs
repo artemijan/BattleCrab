@@ -23,6 +23,18 @@ const LEADER_REQUIRED: [(&str, &str); 4] = [
     ("9000-07.htm", "9000-07-no.htm"),
 ];
 
+/// The pages the menu's buttons open. Java answers with whatever it is asked
+/// for.
+const PAGES: [&str; 7] = [
+    "9000-01.htm",
+    "9000-02.htm",
+    "9000-04.htm",
+    "9000-05.htm",
+    "9000-06.htm",
+    "9000-06a.htm",
+    "9000-07.htm",
+];
+
 pub struct ClanMaster;
 
 impl QuestScript for ClanMaster {
@@ -56,6 +68,6 @@ impl QuestScript for ClanMaster {
         {
             return Some(no.to_string());
         }
-        Some(event.to_string())
+        PAGES.contains(&event).then(|| event.to_string())
     }
 }

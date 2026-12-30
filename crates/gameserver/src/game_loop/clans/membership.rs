@@ -383,6 +383,7 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
     clan.members.push(member.clone());
     // Java `player.setClanPrivileges(clan.getRankPrivs(player.getPowerGrade()))`.
     let privs = clan.rank_privs_of(grade);
+    super::recruit::withdraw_applications(world, player_oid);
     let pledge_class = super::pledge_class_in(world, clan_id, player_oid);
     sync_clan_insignia(world, clan_id, player_oid);
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {

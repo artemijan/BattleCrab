@@ -295,6 +295,10 @@ pub(crate) fn remove_inventory_item_change(
     world
         .objects
         .get_component_mut::<Inventory>(&owner)
+        .filter(|inv| {
+            inv.by_object_id(item_object_id)
+                .is_some_and(|item| item.count >= count)
+        })
         .and_then(|inv| inv.remove_by_object_id(item_object_id, count))
 }
 

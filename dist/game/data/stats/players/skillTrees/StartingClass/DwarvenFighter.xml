@@ -17,5 +17,9 @@
 		<skill skillName="Armor Mastery" skillId="142" skillLevel="4" getLevel="15" levelUpSp="3" />
 		<skill skillName="Armor Mastery" skillId="142" skillLevel="5" getLevel="15" levelUpSp="3" />
 		<skill skillName="Weapon Mastery" skillId="141" skillLevel="3" getLevel="15" levelUpSp="3" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="7" levelUpSp="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="7" levelUpSp="1" />
 	</skillTree>
 </list>

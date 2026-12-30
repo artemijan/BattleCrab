@@ -15,7 +15,7 @@ use crate::game_loop::{clans, helpers};
 use commons::network::PacketReader;
 use commons::util::now_millis;
 use data::model::Player;
-use data::model::clan::ClanMember;
+use data::model::clan::{Clan, ClanMember};
 use db::DbCommand;
 use network::server_packets;
 use network::server_packets::SmParam;
@@ -366,6 +366,23 @@ pub(crate) fn handle_request_pledge_member_info(world: &World, client_id: u32, e
     );
 }
 
+/// The ranks a clan stores privileges for: 1 is the highest, 9 the academy's.
+const RANKS: std::ops::RangeInclusive<i32> = 1..=9;
+
+/// Whether `player`, holding `privs`, may move `member` to rank `grade`. The
+/// leader may do anything. Anyone else stays at or below their own standing:
+/// neither the member's rank nor the new one may be higher than their own or
+/// carry a privilege they lack, and they cannot re-rank themselves.
+fn may_set_rank(clan: &Clan, player: i32, privs: i32, member: &ClanMember, grade: i32) -> bool {
+    if clan.leader_id == player {
+        return true;
+    }
+    let own_grade = clan.member(player).map_or(9, |m| m.power_grade);
+    let within_own =
+        |rank: i32| !(1..own_grade).contains(&rank) && clan.rank_privs_of(rank) & !privs == 0;
+    member.char_id != player && within_own(member.power_grade) && within_own(grade)
+}
+
 /// `RequestPledgeSetMemberPowerGrade` (ex 0x15): a CL_MANAGE_RANKS holder
 /// re-ranks a member (never the leader).
 ///
@@ -373,6 +390,10 @@ pub(crate) fn handle_request_pledge_member_info(world: &World, client_id: u32, e
 /// keeps the old rank's privileges until they relog (login reads
 /// `getRankPrivs(powerGrade)`). The port gives them the new rank's mask now,
 /// with a UserInfo, as `Clan.setRankPrivs` does for a rank edit (J, fixed).
+///
+/// Java also lets the privilege's holder give any rank to anyone, themselves
+/// included, and stores any number as a rank. Here [`may_set_rank`] and
+/// [`RANKS`] bound both (J, fixed).
 pub(crate) fn handle_request_pledge_set_member_power_grade(
     world: &mut World,
     client_id: u32,
@@ -409,6 +430,17 @@ pub(crate) fn handle_request_pledge_set_member_power_grade(
             player,
             sm_ids::THAT_PRIVILEGE_CANNOT_BE_GRANTED_TO_A_CLAN_ACADEMY_MEMBER,
         );
+        return;
+    }
+    if !RANKS.contains(&grade) {
+        return;
+    }
+    if !world
+        .clans
+        .get(&clan_id)
+        .is_some_and(|c| may_set_rank(c, player, privs, &member, grade))
+    {
+        helpers::send_sm_bare_to_player(world, player, sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT);
         return;
     }
 

@@ -7,14 +7,31 @@
 # here nor deploys: deploy it by hand with ./deploy.sh from a checkout.
 #
 # The deploy job needs a GitHub Environment named "production" carrying the
-# deploy.env variables (see deploy.env.example) as individual secrets and/or
-# variables, NAMED EXACTLY as they appear in that file — each one is looked up
-# in vars first, then secrets, and written into a deploy.env on the runner.
+# deploy.env settings (see deploy.env.example), NAMED EXACTLY as they appear in
+# that file; they are written into a deploy.env on the runner. Passwords, tokens
+# and keys are secrets. Hosts, users, paths and the like may be variables, whose
+# values GitHub prints with each step that uses them. The scripts themselves
+# print little; a deploy's full output is kept on the server (deploy-output.sh).
 # Plus one extra secret that is not a deploy.env variable:
 #
 #   DEPLOY_SSH_KEY   Private key (OpenSSH PEM, the whole file including the
 #                    BEGIN/END lines) authorized for REMOTE_USER on every host
 #                    (REMOTE_HOST, or LOGIN_HOST / GAME_HOST / DASHBOARD_HOST).
+#
+# and SSH_KNOWN_HOSTS (described in deploy.env.example) is required here: the
+# server's own host key, so that a deploy never trusts whoever answers.
+#
+# Secrets stay away from code that does not need them. `build-release` compiles
+# everything a deploy ships, with other people's crates and npm packages, and has
+# no access to the environment. The public values baked into the build,
+# TURNSTILE_SITE_KEY and TARGET_TRIPLE, are therefore variables of the
+# REPOSITORY. `deploy` unpacks the result and has the server's secrets;
+# `deploy-web` has only Cloudflare's token.
+#
+# Every action is pinned to a commit and every tool to a version: a tag can be
+# moved to other code by whoever takes over its repository. To update one, look
+# the tag up with `git ls-remote https://github.com/OWNER/REPO` and change the
+# commit and the comment together.
 #
 # The deploy scripts are the same ones used for manual deploys from a
 # workstation; CI only reconstructs deploy.env and the SSH key, then runs them.
@@ -28,8 +45,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# The token GitHub gives each job may read the code and nothing else.
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
+  BUN_VERSION: "1.3.14"
 
 jobs:
   # The tests are compiled once into a nextest archive, then run in four
@@ -43,19 +65,21 @@ jobs:
     env:
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Caches compiled dependencies (not workspace crates) keyed on
       # Cargo.lock; cache-on-failure keeps the warm cache even when tests fail,
       # so a fix-up push doesn't recompile the world.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
-          tool: nextest
+          tool: nextest@0.9.140
 
       # nextest compiles every test binary the suite needs, so there is no
       # separate `cargo build` (the deploy job builds the release binaries).
@@ -63,16 +87,18 @@ jobs:
         run: cargo nextest archive --workspace --locked --archive-file tests.tar.zst
 
       - name: Upload test archive
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-archive
           path: tests.tar.zst
           retention-days: 1
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Cache bun packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('web/dashboard/bun.lock') }}
@@ -100,15 +126,17 @@ jobs:
     # for now (2026-12-24); to bring it back, add a postgres service here and
     # a second sharded run with that variable set.
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install cargo-nextest
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
-          tool: nextest
+          tool: nextest@0.9.140
 
       - name: Download test archive
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: test-archive
 
@@ -119,7 +147,7 @@ jobs:
 
       - name: Upload test report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-${{ matrix.shard }}
           path: target/nextest/ci/junit.xml
@@ -134,18 +162,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install cargo-shear
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with:
-          tool: cargo-shear
+          tool: cargo-shear@1.14.1
 
       # cargo-dupes publishes no prebuilt binaries, so it is built once from
       # crates.io and the binary cached by version; bump both together.
       - name: Cache cargo-dupes
         id: dupes-cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-dupes
           key: cargo-dupes-0.2.1-${{ runner.os }}
@@ -153,6 +183,9 @@ jobs:
       - name: Install cargo-dupes
         if: steps.dupes-cache.outputs.cache-hit != 'true'
         run: cargo install cargo-dupes --version 0.2.1 --locked
+
+      - name: What a deploy prints
+        run: ./.github/deploy-output-test.sh
 
       - name: Duplicate code
         run: cargo dupes check
@@ -175,7 +208,9 @@ jobs:
       RUSTUP_TOOLCHAIN: "1.100.0"
       CARGO_PROFILE_DEV_DEBUG: "0"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install the toolchain
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
@@ -198,9 +233,10 @@ jobs:
     outputs:
       deploy: ${{ steps.diff.outputs.deploy }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - id: diff
         env:
@@ -219,14 +255,86 @@ jobs:
           fi
           echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
 
-  deploy:
-    name: Deploy
-    needs: [build-test, test, source-checks, lint, changes]
+  # What a deploy ships, built without any secret: see the header. Runs beside the
+  # tests; `deploy` waits for both.
+  build-release:
+    name: Build release
+    needs: changes
     if: >-
       github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       && needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # Raise it together with the one in `lint`.
+      RUSTUP_TOOLCHAIN: "1.100.0"
+      TARGET_TRIPLE: ${{ vars.TARGET_TRIPLE || 'x86_64-unknown-linux-gnu' }}
+      TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the toolchain
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$TARGET_TRIPLE"
+
+      # Separate cache from build-test (rust-cache keys on the job id): this
+      # job compiles release artifacts for the zigbuild cross target, which
+      # would only pollute the test job's debug cache.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Cache bun packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('web/dashboard/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      # The ziglang wheel is ~50MB; keep pip's download cache warm.
+      - name: Cache pip downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: pip-cargo-zigbuild-${{ runner.os }}-${{ hashFiles('.github/zigbuild-requirements.txt') }}
+
+      - name: Install cargo-zigbuild (bundles zig)
+        # The PyPI package ships the cargo-zigbuild binary and pulls in the
+        # ziglang wheel, which cargo-zigbuild finds on its own — no system zig
+        # needed. Versions and checksums are in the requirements file.
+        # ~/.local/bin is already on PATH on GitHub runners.
+        run: |
+          pip3 install --user --break-system-packages --only-binary :all: \
+            --require-hashes -r .github/zigbuild-requirements.txt
+          # Sanity check: the subcommand rejects --version, so probe with --help.
+          command -v cargo-zigbuild
+          cargo zigbuild --help > /dev/null
+
+      - name: Build
+        run: ./deploy-build.sh release.tar
+
+      - name: Upload the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release.tar
+          retention-days: 1
+
+  deploy:
+    name: Deploy
+    needs: [build-test, test, source-checks, lint, changes, build-release]
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      && needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DEPLOY_PREBUILT: "1"
     environment:
       name: production
       url: https://battlecrab.com
@@ -236,12 +344,28 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the build
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release
+
+      - name: Unpack the build
+        run: tar -xf release.tar
+
+      # Before anything is touched: a site built with the wrong key would only
+      # be noticed after the servers were already deployed.
+      - name: Check the site's public key
+        env:
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || secrets.TURNSTILE_SITE_KEY }}
+        run: |
+          source ./deploy-build.sh
+          check_site "https://api.battlecrab.com/api/v1" "$TURNSTILE_SITE_KEY" web/dashboard/dist
 
       - name: Materialize deploy.env and SSH key
-        # Non-secret values may live as environment *variables* (visible in
-        # logs), secrets as environment *secrets* (masked); each name checks
-        # vars first, then secrets, so either placement works.
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           REMOTE_HOST: ${{ vars.REMOTE_HOST || secrets.REMOTE_HOST }}
@@ -252,6 +376,8 @@ jobs:
           GAME_PRIVATE_ADDRESS: ${{ vars.GAME_PRIVATE_ADDRESS || secrets.GAME_PRIVATE_ADDRESS }}
           REMOTE_USER: ${{ vars.REMOTE_USER || secrets.REMOTE_USER }}
           REMOTE_PATH: ${{ vars.REMOTE_PATH || secrets.REMOTE_PATH }}
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS || secrets.SSH_KNOWN_HOSTS }}
+          SERVICE_USER: ${{ vars.SERVICE_USER || secrets.SERVICE_USER }}
           SSH_PORT: ${{ vars.SSH_PORT || secrets.SSH_PORT }}
           TARGET_TRIPLE: ${{ vars.TARGET_TRIPLE || secrets.TARGET_TRIPLE }}
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || secrets.TURNSTILE_SITE_KEY }}
@@ -263,27 +389,29 @@ jobs:
           DASHBOARD_SMTP_USERNAME: ${{ vars.DASHBOARD_SMTP_USERNAME || secrets.DASHBOARD_SMTP_USERNAME }}
           DASHBOARD_SMTP_PASSWORD: ${{ secrets.DASHBOARD_SMTP_PASSWORD }}
           CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           # Fail fast, by name, on anything the deploy scripts hard-require.
-          for required in DEPLOY_SSH_KEY REMOTE_USER REMOTE_PATH \
-                          DASHBOARD_SESSION_SECRET CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+          for required in DEPLOY_SSH_KEY REMOTE_USER REMOTE_PATH SSH_KNOWN_HOSTS \
+                          DASHBOARD_SESSION_SECRET DASHBOARD_TURNSTILE_SECRET \
+                          DASHBOARD_SMTP_HOST DASHBOARD_SMTP_USERNAME \
+                          DASHBOARD_SMTP_PASSWORD; do
+            # Not needed when email is off.
+            if [[ "$required" == DASHBOARD_SMTP_* && "$DASHBOARD_SMTP_HOST" == off ]]; then
+              continue
+            fi
             if [[ -z "${!required}" ]]; then
-              echo "::error::$required is not set on the 'production' environment" \
-                   "(as a variable or secret). See deploy.env.example."
+              echo "::error::$required is missing from the 'production' environment." \
+                   "See deploy.env.example."
               exit 1
             fi
           done
           # Each service's host defaults to REMOTE_HOST.
-          HOSTS=()
           for h in LOGIN_HOST GAME_HOST DASHBOARD_HOST; do
             host="${!h:-$REMOTE_HOST}"
             if [[ -z "$host" ]]; then
               echo "::error::$h is not set and there is no REMOTE_HOST to default it to."
               exit 1
             fi
-            [[ " ${HOSTS[*]} " == *" $host "* ]] || HOSTS+=("$host")
           done
           # Assemble deploy.env for the deploy scripts to source, skipping
           # unset optionals. Values are single-quoted so nothing is
@@ -291,14 +419,14 @@ jobs:
           : > deploy.env
           chmod 600 deploy.env
           for v in REMOTE_HOST REMOTE_USER REMOTE_PATH SSH_PORT TARGET_TRIPLE \
+                   SSH_KNOWN_HOSTS SERVICE_USER \
                    LOGIN_HOST GAME_HOST DASHBOARD_HOST \
                    LOGIN_PRIVATE_ADDRESS GAME_PRIVATE_ADDRESS DATABASE_PASSWORD \
                    TURNSTILE_SITE_KEY DASHBOARD_TURNSTILE_SECRET \
                    DASHBOARD_ALERT_WEBHOOK \
                    DASHBOARD_SESSION_SECRET DASHBOARD_SMTP_HOST \
                    DASHBOARD_SMTP_USERNAME DASHBOARD_SMTP_PASSWORD \
-                   CLOUDFLARE_TUNNEL_TOKEN CLOUDFLARE_API_TOKEN \
-                   CLOUDFLARE_ACCOUNT_ID; do
+                   CLOUDFLARE_TUNNEL_TOKEN; do
             if [[ "${!v}" == *"'"* ]]; then
               echo "::error::$v contains a single quote, which the env-file writer cannot escape."
               exit 1
@@ -310,64 +438,6 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          # Pin each host's key so the first ssh call cannot be MITM'd or stall
-          # on an interactive prompt. Retried, because a single scan can drop
-          # on runner egress hiccups — and under `bash -e` that used to fail
-          # the whole step with no message at all.
-          for host in "${HOSTS[@]}"; do
-            for attempt in 1 2 3; do
-              ssh-keyscan -T 10 -p "${SSH_PORT:-22}" -H "$host" > /tmp/hostkeys || true
-              [[ -s /tmp/hostkeys ]] && break
-              echo "ssh-keyscan of $host attempt $attempt got no keys, retrying in 5s..."
-              sleep 5
-            done
-            if [[ ! -s /tmp/hostkeys ]]; then
-              echo "::error::ssh-keyscan got no host keys from $host:${SSH_PORT:-22}" \
-                   "after 3 attempts — check that the server's firewall allows SSH" \
-                   "from GitHub-hosted runner IPs, not just your own."
-              exit 1
-            fi
-            cat /tmp/hostkeys >> ~/.ssh/known_hosts
-          done
-
-      # Separate cache from build-test (rust-cache keys on the job id): this
-      # job compiles release artifacts for the zigbuild cross target, which
-      # would only pollute the test job's debug cache.
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
-
-      - uses: oven-sh/setup-bun@v2
-
-      - name: Cache bun packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('web/dashboard/bun.lock') }}
-          restore-keys: bun-${{ runner.os }}-
-
-      # The ziglang wheel is ~50MB; keep pip's download cache warm.
-      - name: Cache pip downloads
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/pip
-          key: pip-cargo-zigbuild-${{ runner.os }}
-
-      - name: Install cargo-zigbuild (bundles zig)
-        # The PyPI package ships the cargo-zigbuild binary and pulls in the
-        # ziglang wheel, which cargo-zigbuild finds on its own — no system zig
-        # needed. ~/.local/bin is already on PATH on GitHub runners.
-        run: |
-          pip3 install --user cargo-zigbuild \
-            || pip3 install --user --break-system-packages cargo-zigbuild
-          # Sanity check: the subcommand rejects --version, so probe with --help.
-          command -v cargo-zigbuild
-          cargo zigbuild --help > /dev/null
-
-      - name: Add Rust target
-        run: |
-          source deploy.env
-          rustup target add "${TARGET_TRIPLE:-x86_64-unknown-linux-gnu}"
 
       - name: Deploy login + game servers
         run: ./deploy.sh
@@ -375,5 +445,43 @@ jobs:
       - name: Deploy dashboard API
         run: ./deploy-dashboard.sh
 
+  # Apart from `deploy`, so that wrangler and its packages never run where the
+  # SSH key and the server's secrets are.
+  deploy-web:
+    name: Deploy website
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://battlecrab.com
+    concurrency:
+      group: deploy-production-web
+      cancel-in-progress: false
+    env:
+      DEPLOY_PREBUILT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the build
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release
+
+      - name: Unpack the build
+        run: tar -xf release.tar
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      # deploy-web.sh takes these from the environment when there is no
+      # deploy.env, and stops with an explanation when one is missing.
       - name: Deploy web frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY || secrets.TURNSTILE_SITE_KEY }}
         run: ./deploy-web.sh

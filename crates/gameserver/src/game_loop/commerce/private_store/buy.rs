@@ -427,6 +427,7 @@ fn private_store_sell(
         if inventory::remove_inventory_item_change(world, seller, object_id, item.count).is_none() {
             continue;
         }
+        world.unsaved_moves.link(seller, owner);
         inventory::give_transferred_item(world, owner, &old, item.count);
         // `removeItem(-1, itemId, count)`.
         if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner)

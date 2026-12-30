@@ -9,7 +9,7 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
-use data::model::components::skills::Buffs;
+use data::model::components::skills::{Buffs, SuppressedBuffs};
 use data::model::skill::active_buff::ActiveBuff;
 use data::model::skill::target::OperateType;
 use network::server_packets;
@@ -49,10 +49,14 @@ fn update(world: &World, object_id: i32, abnormal_status: bool) {
             );
         }
         if abnormal_status {
+            let suppressed = world
+                .objects
+                .get_component::<SuppressedBuffs>(&object_id)
+                .map_or(&[][..], |s| &s.0);
             helpers::send_to_player(
                 world,
                 object_id,
-                network::enter_world::abnormal_status_update(buffs, now),
+                network::enter_world::abnormal_status_update(buffs, suppressed, now),
             );
         }
     }

@@ -24,6 +24,26 @@ pub enum RequestKind {
     AllyInvite { ally_id: i32 },
 }
 
+/// What an [`ActiveRequest`] is asking. A duel between parties is a kind of its
+/// own: its answer says which of the two it accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransactionKind {
+    Trade,
+    Friend,
+    Duel,
+    PartyDuel,
+    CommandChannel,
+    PartyRoom,
+}
+
+/// Java `Player._activeRequester`, with what was asked, which Java does not
+/// keep (see `game_loop::character::requests`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActiveRequest {
+    pub requester: i32,
+    pub kind: TransactionKind,
+}
+
 /// Display mirror of "this player is in a party matching room" (G30), for the
 /// `UserInfo`/`CharInfo` CLAN-block byte Java reads off
 /// `Player.isInMatchingRoom()`. The **authority is `World.matching_rooms`** —

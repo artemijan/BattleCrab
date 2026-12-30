@@ -328,9 +328,10 @@ fn the_halls_of_the_powers_awaken_a_balthus_knight() {
         (141, 4, 274, 3161, 3, 161),
         (142, 5, 275, 4165, 4, 165),
         (145, 1, 276, 7177, 7, 177),
-        (144, 2, 277, 6173, 6, 173),
+        // Iss and Aeore are retired: the button gives nothing.
+        (144, 2, 277, 6173, 6, 144),
         (143, 5, 278, 5170, 5, 170),
-        (146, 0, 279, 8179, 8, 179),
+        (146, 0, 279, 8179, 8, 146),
     ] {
         let (mut world, mut rx) = knight(class, race, Q10556);
         let stig = npc_here(&mut world, 34361);

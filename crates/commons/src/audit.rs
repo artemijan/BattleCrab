@@ -49,6 +49,7 @@ use time::format_description::well_known::Rfc3339;
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 
 use crate::config::PropertiesParser;
+use crate::logging::{LineFormat, escape_line};
 
 /// The audit categories, one file each. Names match the Java logger names so
 /// an operator moving from the Java server finds the same filenames.
@@ -72,7 +73,8 @@ pub enum Category {
     /// `IllegalPlayerActionTask`) 5 seconds after a packet-validation guard
     /// trips, alongside the configured `DefaultPunish` kick/ban/jail.
     Illegal,
-    /// GM command usage (Java: `GMAudit.auditGMAction`).
+    /// GM command usage (Java: `GMAudit.auditGMAction`), and every ban or
+    /// punishment placed or lifted, whoever did it.
     GmAudit,
 }
 
@@ -287,7 +289,9 @@ pub fn record(category: Category, mut value: Value) {
     if let Value::Object(map) = &mut value {
         map.insert("ts".to_string(), Value::String(timestamp()));
     }
-    let line = value.to_string();
+    // JSON escapes a line break itself, but not every character that some
+    // reader takes for one.
+    let line = escape_line(&value.to_string(), LineFormat::Json).into_owned();
     match sink.tx.try_send(Msg::Line(category, line)) {
         Ok(()) => {}
         Err(TrySendError::Full(msg)) => {
@@ -321,6 +325,56 @@ fn timestamp() -> String {
     OffsetDateTime::now_utc()
         .format(&Rfc3339)
         .unwrap_or_else(|_| "unknown".to_string())
+}
+
+/// Reading back what the code under test recorded, for this crate's users.
+pub mod testing {
+    use super::*;
+
+    /// The audit sink, writing to a directory of its own. One per process, as
+    /// the sink is: nextest gives each test a process.
+    pub struct Recording {
+        root: std::path::PathBuf,
+        guard: AuditGuard,
+    }
+
+    impl Recording {
+        pub fn start(tag: &str) -> Self {
+            let root = std::env::temp_dir().join(format!("l2r-audit-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(&root).expect("a temp dir");
+            let guard = init(&format!("{}/", root.display()), &AuditConfig::default());
+            Self { root, guard }
+        }
+
+        /// Stops the sink and returns the records of `category`, oldest first.
+        pub fn finish(self, category: Category) -> Vec<Value> {
+            drop(self.guard); // joins the writer
+            let prefix = format!("{}.", category.file_stem());
+            let mut files: Vec<_> = std::fs::read_dir(self.root.join("log/audit"))
+                .expect("the audit directory")
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| !path.is_symlink())
+                .filter(|path| {
+                    path.file_name()
+                        .is_some_and(|name| name.to_string_lossy().starts_with(&prefix))
+                })
+                .collect();
+            files.sort();
+            let records = files
+                .iter()
+                .flat_map(|path| {
+                    let text = std::fs::read_to_string(path).expect("an audit file");
+                    text.lines()
+                        .map(|line| serde_json::from_str(line).expect("a JSON line"))
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            let _ = std::fs::remove_dir_all(&self.root);
+            records
+        }
+    }
 }
 
 #[cfg(test)]

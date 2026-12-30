@@ -35,6 +35,50 @@ pub fn class_race(class_id: i32) -> Option<i32> {
         .map(|&(_, race, _)| race)
 }
 
+/// `Player.getRace()`: a character's race is its base class's. The classes the
+/// enum gives no race (139–146) leave the one the character has.
+pub fn race_of_base_class(base_class_id: i32, current: i32) -> i32 {
+    class_race(base_class_id)
+        .filter(|&race| race >= 0)
+        .unwrap_or(current)
+}
+
+/// A support class this server retired. A character who still has one plays on
+/// and may change it once at Raina. Not in Java.
+pub fn is_retired_support(class_id: i32) -> bool {
+    RETIRED_SUPPORT_CLASS_IDS.contains(&class_id)
+}
+
+/// A class nobody may newly take: a retired support class, or one of the
+/// Kamael and Ertheia races, which this server no longer has. Not in Java.
+pub fn is_retired(class_id: i32) -> bool {
+    use crate::enums::Race;
+    is_retired_support(class_id)
+        || class_race(class_id)
+            .is_some_and(|r| r == Race::Kamael as i32 || r == Race::Ertheia as i32)
+}
+
+/// The Earth mage line this server put in place of the Overlord: Orc Mystic,
+/// Earth Wizard, Earth Bender, Earth Lord, Feoh Earth Lord. Not in Java.
+pub fn is_earth_mage(class_id: i32) -> bool {
+    matches!(class_id, 49 | 50 | 51 | 115 | 174)
+}
+
+/// What a retired support character may change to for free: the classes of the
+/// same starting class and the same transfer that are still taught.
+pub fn free_change_classes(class_id: i32) -> Vec<i32> {
+    if !is_retired_support(class_id) {
+        return Vec::new();
+    }
+    all_class_ids()
+        .filter(|&c| {
+            !is_retired(c)
+                && root_class(c) == root_class(class_id)
+                && class_level(c) == class_level(class_id)
+        })
+        .collect()
+}
+
 /// `PlayerClass.getParent()`.
 pub fn class_parent(class_id: i32) -> Option<i32> {
     CLASS_TREE
@@ -241,6 +285,18 @@ const CLASS_TREE: &[(i32, i32, i32)] = &[
     (191, 6, -1),
 ];
 
+/// The support lines this server no longer teaches, with everything that
+/// descends from them: Cleric, the two Oracles, Swordsinger, Bladedancer and
+/// Warcryer.
+const RETIRED_SUPPORT_CLASS_IDS: &[i32] = &[
+    15, 16, 17, 97, 98, 171, 179, // Cleric, Bishop, Prophet
+    29, 30, 105, 180, // Elven Oracle, Elven Elder
+    42, 43, 112, 181, // Shillien Oracle, Shillien Elder
+    21, 100, 172, // Swordsinger
+    34, 107, 173, // Bladedancer
+    52, 116, 175, // Warcryer
+];
+
 const MAGE_CLASS_IDS: &[i32] = &[
     10, 11, 12, 13, 14, 15, 16, 17, 25, 26, 27, 28, 29, 30, 38, 39, 40, 41, 42, 43, 49, 50, 51, 52,
     94, 95, 96, 97, 98, 103, 104, 105, 110, 111, 112, 115, 116, 166, 167, 168, 169, 170, 171, 174,
@@ -417,5 +473,38 @@ mod tests {
         assert_eq!(class_id_by_name("NOT_A_CLASS"), None);
         assert_eq!(class_name(130), Some("ARBALESTER"));
         assert!(is_mage(11) && !is_mage(1) && is_mage(191) && !is_mage(143));
+    }
+
+    #[test]
+    fn every_retired_support_class_has_somewhere_to_go() {
+        for &c in RETIRED_SUPPORT_CLASS_IDS {
+            assert!(!free_change_classes(c).is_empty(), "class {c}");
+        }
+        assert_eq!(free_change_classes(15), [11], "Cleric: Wizard");
+        assert_eq!(free_change_classes(21), [20, 23, 24], "Swordsinger");
+        assert_eq!(free_change_classes(52), [51], "Warcryer: Earth Bender");
+        assert_eq!(free_change_classes(171), [166, 167, 176], "Hierophant");
+        assert!(free_change_classes(12).is_empty(), "Sorcerer is taught");
+    }
+
+    /// A character saved with another race than its class's loads with the
+    /// class's; the classes without one keep the saved race.
+    #[test]
+    fn race_follows_the_base_class() {
+        assert_eq!(race_of_base_class(115, 0), 3, "Earth Lord saved as Human");
+        assert_eq!(race_of_base_class(103, 1), 1, "Mystic Muse");
+        assert_eq!(race_of_base_class(140, 4), 4, "no race of its own");
+    }
+
+    /// A line is retired as a whole: nothing taught descends from it.
+    #[test]
+    fn retired_lines_are_whole() {
+        for c in all_class_ids().filter(|&c| !is_retired(c)) {
+            let mut up = class_parent(c);
+            while let Some(p) = up {
+                assert!(!is_retired(p), "{c} descends from retired {p}");
+                up = class_parent(p);
+            }
+        }
     }
 }

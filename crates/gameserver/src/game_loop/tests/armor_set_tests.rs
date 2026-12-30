@@ -408,3 +408,71 @@ fn a_dynasty_set_opens_the_cloak_slot_and_breaking_it_takes_the_cloak_off() {
         server_packets::sm_ids::YOUR_CLOAK_HAS_BEEN_UNEQUIPPED_BECAUSE_YOUR_ARMOR_SET_IS_NO_LONGER_COMPLETE
     ));
 }
+
+/// An R-grade tunic opens the cloak slot by itself (its item skill 13063). The
+/// cloak in the bag is told apart by its row's "available" byte, so its row is
+/// sent again when the tunic goes on and when it comes off. Java sends only the
+/// tunic's.
+#[test]
+fn a_cloak_in_the_bag_turns_usable_with_the_tunic_and_back() {
+    const TWILIGHT_TUNIC: i32 = 17350;
+    const DIMENSIONAL_CLOAK: i32 = 37093;
+    let (mut world, _db, _l) = armor_set_world();
+    let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    world
+        .objects
+        .get_component_mut::<data::model::Player>(&PLAYER)
+        .unwrap()
+        .level = 90;
+    // Expertise R.
+    let r_grade = world
+        .data
+        .item_data
+        .get(TWILIGHT_TUNIC)
+        .unwrap()
+        .crystal_type
+        .level();
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(239, r_grade);
+    let cloak = oid_of(DIMENSIONAL_CLOAK);
+    {
+        let World { objects, data, .. } = &mut world;
+        let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
+        inv.add_item(&data.item_data, cloak, DIMENSIONAL_CLOAK, 1);
+    }
+    let cloak_row = |world: &World, available: bool| {
+        let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+        let change =
+            data::model::inventory::ItemChange::Modified(*inv.by_object_id(cloak).unwrap());
+        let owner = network::enter_world::OwnerRows {
+            unavailable: if available { vec![] } else { vec![cloak] },
+            hidden_visuals: vec![],
+        };
+        network::enter_world::inventory_update_changes(&world.data, Some(inv), &[change], &owner)
+    };
+
+    equip(&mut world, &mut rx, TWILIGHT_TUNIC);
+    let usable = cloak_row(&world, true);
+    let sent = drain(&mut rx);
+    assert!(sent.iter().any(|p| p[..] == usable[..]), "usable at once");
+
+    unequip(&mut world, &mut rx, TWILIGHT_TUNIC);
+    let unusable = cloak_row(&world, false);
+    let sent = drain(&mut rx);
+    assert!(sent.iter().any(|p| p[..] == unusable[..]), "red again");
+
+    // A move that changes nothing about it sends no row for it.
+    equip(&mut world, &mut rx, HELMET);
+    let sent = drain(&mut rx);
+    assert!(!sent.iter().any(|p| p[..] == unusable[..]));
+
+    // And a player, not only a GM, can then wear it.
+    unequip(&mut world, &mut rx, TWILIGHT_TUNIC);
+    unequip(&mut world, &mut rx, DIMENSIONAL_CLOAK);
+    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    assert!(inv.paperdoll_slot_of(cloak).is_some());
+}

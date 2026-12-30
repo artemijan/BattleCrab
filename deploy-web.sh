@@ -14,8 +14,12 @@
 # account ID come from deploy.env (gitignored — see deploy.env.example) or the
 # environment.
 #
-# Requires Bun (https://bun.sh). Wrangler is run through `bun x`, so it needs no
-# global install.
+# Requires Bun (https://bun.sh). Wrangler gets the API token, so its version and
+# every package under it are pinned in web/deploy (package.json, bun.lock). To
+# raise it: `cd web/deploy && bun add --exact --ignore-scripts wrangler@VERSION`.
+#
+# With DEPLOY_PREBUILT=1 the site is not built: web/dashboard/dist is there
+# already, from deploy-build.sh.
 #
 #   ./deploy-web.sh              build and deploy
 #   DRY_RUN=1 ./deploy-web.sh    build and prepare, stop before uploading
@@ -24,6 +28,24 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
+
+# shellcheck source=deploy-build.sh
+source "$SCRIPT_DIR/deploy-build.sh"
+
+# In CI only `say` is public (deploy-output.sh). A failed run then prints the
+# lines of the rest that name an error.
+DEPLOY_TMP="$(mktemp -d)"
+deploy_web_on_exit() {
+    local status=$? errors
+    if [[ -n "$DEPLOY_LOG" && "$status" != 0 ]]; then
+        errors="$(grep -i 'error' "$DEPLOY_LOG" | tail -n 20 || true)"
+        say "error: the deploy stopped with status $status at this step: $DEPLOY_STEP"
+        deploy_redact "$errors" >&3
+    fi
+    rm -rf "$DEPLOY_TMP"
+}
+trap deploy_web_on_exit EXIT
+deploy_output_start "$DEPLOY_TMP/output.log"
 
 # Shares deploy.env with deploy-dashboard.sh — that is where TURNSTILE_SITE_KEY
 # lives, and the two halves MUST agree: this script bakes the site key into the
@@ -82,102 +104,53 @@ API_BASE_URL="${API_BASE_URL:-https://api.battlecrab.com/api/v1}"
 # fine only while the API has the captcha disabled too.
 TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY:-}"
 
-export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
-
-WRANGLER=(bun x wrangler)
+wrangler() {
+    (cd "$SCRIPT_DIR/web/deploy" && bun x --no-install wrangler "$@")
+}
 DIST="web/dashboard/dist"
 
-echo "==> Cloudflare Worker: $CF_WORKER_NAME"
-echo "==> API base baked into the bundle: $API_BASE_URL"
+say "==> Cloudflare Worker: $CF_WORKER_NAME"
+say "==> API base baked into the bundle: $API_BASE_URL"
 
 # --- Preconditions ------------------------------------------------------------
 if ! command -v bun >/dev/null 2>&1; then
-    echo "error: bun not found. Install from https://bun.sh" >&2
+    say "error: bun not found. Install from https://bun.sh" >&2
     exit 1
 fi
 
 if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
-    echo "error: CLOUDFLARE_API_TOKEN is not set. Put it in $ENV_FILE (or export it)," >&2
-    echo "       created from the 'Edit Cloudflare Workers' template." >&2
+    say "error: CLOUDFLARE_API_TOKEN is not set. Put it in $ENV_FILE (or export it)," >&2
+    say "       created from the 'Edit Cloudflare Workers' template." >&2
     exit 1
 fi
 if [[ -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
-    echo "error: CLOUDFLARE_ACCOUNT_ID is not set. Put it in $ENV_FILE (find it on any" >&2
-    echo "       Cloudflare dashboard page)." >&2
+    say "error: CLOUDFLARE_ACCOUNT_ID is not set. Put it in $ENV_FILE (find it on any" >&2
+    say "       Cloudflare dashboard page)." >&2
     exit 1
 fi
 
 # --- Build --------------------------------------------------------------------
-echo "==> Building SPA"
-(
-    cd web/dashboard
-    bun install --frozen-lockfile
-    API_BASE_URL="$API_BASE_URL" TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" bun run build
-)
-
-if [[ ! -f "$DIST/index.html" ]]; then
-    echo "error: $DIST/index.html missing after build" >&2
-    exit 1
-fi
-# The substitution failing is silent and nasty: the bundle looks fine but every
-# request goes to the Cloudflare origin instead of the API.
-if ! grep -qr "$API_BASE_URL" "$DIST"/*.js; then
-    echo "error: built bundle does not contain $API_BASE_URL — the API base was not" >&2
-    echo "       substituted, and the SPA would call its own origin instead." >&2
-    exit 1
-fi
-# Same failure mode for the captcha: a missed substitution ships the test key
-# and the production API rejects every register/reset as captcha_failed.
-if [[ -n "$TURNSTILE_SITE_KEY" ]] && ! grep -qr "$TURNSTILE_SITE_KEY" "$DIST"/*.js; then
-    echo "error: built bundle does not contain the Turnstile site key — the substitution" >&2
-    echo "       failed and the SPA would ship Cloudflare's always-passing TEST key." >&2
-    exit 1
+if deploy_is_prebuilt "$DIST/index.html"; then
+    check_site "$API_BASE_URL" "$TURNSTILE_SITE_KEY" "$DIST"
+else
+    build_site "$API_BASE_URL" "$TURNSTILE_SITE_KEY"
 fi
 if [[ -z "$TURNSTILE_SITE_KEY" ]]; then
-    echo "    WARNING: TURNSTILE_SITE_KEY is unset — the bundle carries Cloudflare's TEST"
-    echo "    site key. If the API has its captcha enabled, register/reset will fail."
+    say "    WARNING: TURNSTILE_SITE_KEY is unset — the bundle carries Cloudflare's TEST"
+    say "    site key. If the API has its captcha enabled, register/reset will fail."
 fi
 
-# --- Cloudflare-specific files ------------------------------------------------
-# Written here rather than committed, because they are deployment-target
-# specific — the Rust binary serves the same SPA with its own fallback and cache
-# headers (crates/dashboard_api/src/web.rs) and needs neither file.
-
+# --- Routing and headers ------------------------------------------------------
 # NOTE: no _redirects file. SPA routing is handled by
 # assets.not_found_handling=single-page-application in the wrangler config
 # below, which is the documented mechanism for Workers Static Assets. A
 # catch-all `/* /index.html 200` rewrite here would be redundant and risks
 # shadowing real asset paths, since redirects are evaluated before assets.
 
-# Bun content-hashes every asset except index.html, so those can be cached
-# permanently; index.html must not be, or a deploy leaves clients on a stale
-# shell referencing deleted bundles.
-cat >"$DIST/_headers" <<'EOF'
-/*
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-  X-Frame-Options: DENY
+# The security headers and cache times are in $DIST/_headers, which the site's
+# build writes (web/dashboard/security-headers.ts) and Cloudflare reads.
 
-/index.html
-  Cache-Control: public, max-age=0, must-revalidate
-
-/*.js
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.css
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.webp
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.svg
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.png
-  Cache-Control: public, max-age=31536000, immutable
-EOF
-
-echo "==> Prepared $DIST ($(find "$DIST" -type f | wc -l | tr -d ' ') files)"
+say "==> Prepared $DIST ($(find "$DIST" -type f | wc -l | tr -d ' ') files)"
 
 # --- Wrangler config ----------------------------------------------------------
 # Generated into a temp dir rather than committed, so this gitignored script
@@ -188,9 +161,7 @@ echo "==> Prepared $DIST ($(find "$DIST" -type f | wc -l | tr -d ' ') files)"
 # not_found_handling=single-page-application is what makes client-side routes
 # (/account, /reset-password?token=...) serve index.html instead of 404ing.
 # There is no CLI flag for it — it only exists in the config file.
-WRANGLER_CONFIG_DIR="$(mktemp -d)"
-trap 'rm -rf "$WRANGLER_CONFIG_DIR"' EXIT
-WRANGLER_CONFIG="$WRANGLER_CONFIG_DIR/wrangler.json"
+WRANGLER_CONFIG="$DEPLOY_TMP/wrangler.json"
 
 cat >"$WRANGLER_CONFIG" <<EOF
 {
@@ -203,19 +174,24 @@ cat >"$WRANGLER_CONFIG" <<EOF
 }
 EOF
 
+say "==> Installing the pinned wrangler"
+(cd web/deploy && bun install --frozen-lockfile --ignore-scripts)
+
 if [[ -n "${DRY_RUN:-}" ]]; then
-    echo "==> DRY_RUN — building and validating without uploading"
-    "${WRANGLER[@]}" deploy --config "$WRANGLER_CONFIG" --dry-run
-    echo "==> DRY_RUN complete; nothing was uploaded."
+    say "==> DRY_RUN — building and validating without uploading"
+    wrangler deploy --config "$WRANGLER_CONFIG" --dry-run
+    say "==> DRY_RUN complete; nothing was uploaded."
     exit 0
 fi
 
 # --- Deploy -------------------------------------------------------------------
-echo "==> Deploying to Cloudflare Workers"
-"${WRANGLER[@]}" deploy --config "$WRANGLER_CONFIG"
+# Exported only here: no build or install step above needs them.
+export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+say "==> Deploying to Cloudflare Workers"
+wrangler deploy --config "$WRANGLER_CONFIG"
 
 echo
-echo "==> Done."
+say "==> Done."
 echo "    Service: https://dash.cloudflare.com/$CLOUDFLARE_ACCOUNT_ID/workers/services/view/$CF_WORKER_NAME/production"
 echo
 echo "    If the custom domain is not attached yet, add it once under"

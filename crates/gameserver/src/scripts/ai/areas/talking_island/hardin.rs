@@ -9,6 +9,9 @@
 //! it offers is not checked again, so a hand-made bypass re-awakens into a
 //! class of another group, an unawakened class, or the class already held.
 //! The port takes only a class the list would offer.
+//!
+//! Unlike Java, the list leaves out the classes this server retired, and the
+//! Feoh Earth Lord (174) belongs to the Feoh group.
 
 use crate::game_loop::character::subclass;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -24,7 +27,8 @@ const DWARF: i32 = 4;
 const ORC: i32 = 3;
 const ERTHEIA: i32 = 6;
 const TYRR_MAESTRO: i32 = 156;
-const ISS_DOMINATOR: i32 = 174;
+const FEOH_EARTH_LORD: i32 = 174;
+const FEOH_ARCHMAGE: i32 = 166;
 
 pub struct Hardin;
 
@@ -97,6 +101,12 @@ fn refusal(ctx: &QuestCtx, s: &State) -> Option<&'static str> {
 /// `substring(0, indexOf('_') - 1)`, which drops one letter too many but
 /// does so on both sides of the comparison.
 fn awaken_group(class_id: i32) -> String {
+    // Its enum name is still `ISS_DOMINATOR`.
+    let class_id = if class_id == FEOH_EARTH_LORD {
+        FEOH_ARCHMAGE
+    } else {
+        class_id
+    };
     let name = class_names::class_name(class_id).unwrap_or_default();
     match name.find('_') {
         Some(i) => name[..i - 1].to_string(),
@@ -116,6 +126,7 @@ fn offered_classes(ctx: &QuestCtx, s: &State) -> Vec<i32> {
             let skip = (level != 4 && race != ERTHEIA)
                 || (cfg.hardin_enable_ertheias && race == ERTHEIA && level != 3)
                 || (!cfg.hardin_enable_ertheias && race == ERTHEIA)
+                || class_names::is_retired(c)
                 || c == s.class_id
                 || c == s.base_template_class;
             if skip {
@@ -133,7 +144,7 @@ fn offered_classes(ctx: &QuestCtx, s: &State) -> Vec<i32> {
                 }
                 if cfg.hardin_retail_limitations
                     && ((c == TYRR_MAESTRO && s.race != DWARF)
-                        || (c == ISS_DOMINATOR && s.race != ORC))
+                        || (c == FEOH_EARTH_LORD && s.race != ORC))
                 {
                     return false;
                 }

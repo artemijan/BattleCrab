@@ -15,6 +15,7 @@ use crate::game_loop::world::World;
 use network::NetEvent;
 use network::loginlink::LoginLinkCommand;
 use network::loginlink::LoginLinkEvent;
+use network::loginlink::SessionKey;
 use network::server_packets;
 use tracing::debug;
 use tracing::error;
@@ -431,9 +432,11 @@ pub(crate) fn handle_login_link_event(world: &mut World, event: LoginLinkEvent) 
                     .send(LoginLinkCommand::PlayerInGame { accounts });
             }
         }
-        LoginLinkEvent::PlayerAuthResponse { account, authed } => {
-            handle_player_auth_response(world, account, authed);
-        }
+        LoginLinkEvent::PlayerAuthResponse {
+            account,
+            key,
+            authed,
+        } => handle_player_auth_response(world, account, key, authed),
         LoginLinkEvent::KickPlayer { account } => handle_kick(world, account),
         LoginLinkEvent::RequestCharacters { account } => {
             // Ask the DB thread; reply on the CharCount event.
@@ -483,7 +486,25 @@ pub(crate) fn send_client_tracert(world: &mut World, client_id: u32, body: &[u8]
 }
 
 /// Port of the `PlayerAuthResponse` (0x03) branch of `LoginServerThread.run`.
-pub(crate) fn handle_player_auth_response(world: &mut World, account: String, authed: bool) {
+///
+/// Java takes the answer for whoever waits under that account name. A client
+/// can leave and another come in its place before the answer arrives, so it
+/// must also be about the key this client sent; a deliberate difference. The
+/// client's own answer is then still on its way. An older login server sends no
+/// `key`, and its answers go by the name.
+pub(crate) fn handle_player_auth_response(
+    world: &mut World,
+    account: String,
+    key: Option<SessionKey>,
+    authed: bool,
+) {
+    let Some(waiting) = world.login.waiting.get(&account) else {
+        return;
+    };
+    if key.is_some_and(|key| key != waiting.session_key) {
+        debug!("GameLoop: late login answer for account {account}, about another session.");
+        return;
+    }
     let Some(waiting) = world.login.waiting.remove(&account) else {
         return;
     };
@@ -562,9 +583,7 @@ pub(crate) fn on_characters_loaded(
         }
     };
     let active_id = std::mem::replace(&mut s.state.next_active_id, -1);
-    // A select that waited on this reload carries on instead of a list.
-    let pending_select = s.state.pending_select.take();
-    if send_list && pending_select.is_none() {
+    if send_list {
         let body = server_packets::char_selection_info(
             &account,
             s.play_ok1(),
@@ -583,13 +602,6 @@ pub(crate) fn on_characters_loaded(
         s.send(body);
     }
     world.clients.insert(client_id, ClientSession::InLobby(s));
-    if let Some(slot) = pending_select {
-        crate::game_loop::client::lobby::select::handle_character_select(
-            world,
-            client_id,
-            &slot.to_le_bytes(),
-        );
-    }
 }
 
 /// One record in the `accounting` category — Java's `accounting` logger:

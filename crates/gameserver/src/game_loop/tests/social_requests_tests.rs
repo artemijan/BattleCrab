@@ -214,6 +214,11 @@ fn the_leader_splits_adena_evenly() {
     assert_eq!(adena_of(&world, A), 1000 - 99 + 33);
     assert_eq!(adena_of(&world, B), 33);
     assert_eq!(adena_of(&world, C), 33);
+    let together = world.unsaved_moves.take(A);
+    assert!(
+        together.contains(&B) && together.contains(&C),
+        "the three are saved together"
+    );
     let done = drain(&mut rxs[1]);
     assert!(
         done.iter()

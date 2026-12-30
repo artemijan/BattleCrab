@@ -423,7 +423,8 @@ fn format_submit_time(millis: i64) -> String {
 }
 
 /// Java `PetitionManager.viewPetition`: `data/html/admin/petition.htm` filled
-/// with the petition.
+/// with the petition. Java pastes the player's text as html, buttons included;
+/// here it is only text (`html_text`), and goes in last.
 pub(crate) fn view_petition(world: &World, gm: i32, id: i32) {
     if !is_gm(world, gm) {
         return;
@@ -444,7 +445,7 @@ pub(crate) fn view_petition(world: &World, gm: i32, id: i32) {
         .replace("%type%", p.ptype.as_label())
         .replace("%petitioner%", &p.petitioner_name)
         .replace("%online%", online_color(world, p.petitioner))
-        .replace("%text%", &p.content);
+        .replace("%text%", &crate::game_loop::helpers::html_text(&p.content));
     send_to_player(world, gm, sp::npc_html_message(0, &html));
 }
 

@@ -279,3 +279,71 @@ fn the_flood_budget_survives_a_state_transition() {
         "the window carried across the transition — a relog cannot reset it"
     );
 }
+
+/// The shipped limits on chat: a twelve-line macro reaches everyone, the flood
+/// behind it does not and its sender is told, and an interval later the next
+/// line passes. Every channel draws on the same budget.
+#[test]
+fn a_macro_of_chat_lines_passes_and_a_flood_does_not() {
+    let (mut world, ..) = test_world();
+    world.cfg.flood_protector = FloodProtectorsConfig::load_from(data::DIST_GAME);
+    let mut speaker = ingame_player(&mut world, 1, 5010, 0, 0, 0);
+    let mut listener = ingame_player(&mut world, 2, 5011, 0, 0, 0);
+    let mut say = |world: &mut World, ty: data::enums::ChatType, lines: usize| {
+        drain(&mut speaker);
+        drain(&mut listener);
+        for _ in 0..lines {
+            let line = say2_body("hello", ty.client_id(), None);
+            on_packet(world, 1, [vec![cop::SAY2], line].concat());
+        }
+        let heard = drain(&mut listener)
+            .iter()
+            .filter(|p| p[0] == server_packets::opcodes::SAY2)
+            .count();
+        let refused = ids_after_opcode(
+            &drain(&mut speaker),
+            server_packets::opcodes::SYSTEM_MESSAGE,
+        )
+        .iter()
+        .filter(|&&id| id == server_packets::sm_ids::S1_2)
+        .count();
+        (heard, refused)
+    };
+
+    use data::enums::ChatType::{General, Shout};
+    assert_eq!(say(&mut world, General, 12), (12, 0), "a macro passes");
+    assert_eq!(say(&mut world, General, 50), (0, 50), "the flood does not");
+    assert_eq!(say(&mut world, Shout, 1), (0, 1), "nor on another channel");
+    world.tick += 5;
+    assert_eq!(say(&mut world, General, 2), (1, 1), "one line per interval");
+}
+
+/// The shipped limits on the clan entry board: ten searches at once, then one
+/// per interval.
+#[test]
+fn a_flood_of_clan_searches_is_cut_off() {
+    let (mut world, ..) = test_world();
+    world.cfg.flood_protector = FloodProtectorsConfig::load_from(data::DIST_GAME);
+    let mut rx = ingame_player(&mut world, 1, 5012, 0, 0, 0);
+    let mut w = PacketWriter::new();
+    w.write_u8(cop::EX_PACKET);
+    w.write_i16(exop::REQUEST_PLEDGE_DRAFT_LIST_SEARCH as i16);
+    w.write_i32(0);
+    w.write_i32(107);
+    w.write_i32(0);
+    w.write_string("");
+    w.write_i32(3);
+    w.write_i32(1);
+    let search = w.into_bytes();
+    let mut answered = |world: &mut World| {
+        drain(&mut rx);
+        for _ in 0..50 {
+            on_packet(world, 1, search.clone());
+        }
+        drain(&mut rx).iter().filter(|p| is_ex(p, 0x0146)).count()
+    };
+
+    assert_eq!(answered(&mut world), 10);
+    world.tick += 5;
+    assert_eq!(answered(&mut world), 1);
+}

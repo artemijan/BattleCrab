@@ -89,7 +89,7 @@ impl BenchWorld {
         let object_id = chr.object_id;
         let bundle = Player::from_char(&self.world.data, &chr);
         let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
-        let out_tx = network::OutboundTx::new(out_tx, false, 0);
+        let out_tx = network::OutboundTx::new(out_tx, false, 0).with_queue_limit(usize::MAX);
         let s = Session::new(client_id, out_tx, "127.0.0.1:1".parse().unwrap())
             .into_authenticated("bench".into(), SessionKey::new(1, 2, 3, 4))
             .into_lobby(vec![])

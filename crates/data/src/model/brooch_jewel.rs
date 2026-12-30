@@ -71,7 +71,13 @@ pub fn soulshot_visual_substitute(inventory: &Inventory) -> i32 {
 
 /// `ShotsBonusFinalizer.isMageCaster`: a mage class that is not an Orc; the
 /// Iss classes (171–175) count as fighters.
+///
+/// Unlike Java, the Earth mage line counts as a caster: it is an Orc line, but
+/// a damage mage like the other races' wizards.
 pub fn is_mage_caster(class_id: i32, race: i32) -> bool {
+    if crate::model::class_names::is_earth_mage(class_id) {
+        return true;
+    }
     !(171..=175).contains(&class_id)
         && crate::model::class_names::is_mage(class_id)
         && race != crate::enums::Race::Orc as i32
@@ -82,12 +88,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn iss_and_orc_mages_are_not_mage_casters() {
+    fn iss_classes_are_not_mage_casters_and_earth_mages_are() {
         const HUMAN: i32 = 0;
         const ORC: i32 = crate::enums::Race::Orc as i32;
         assert!(is_mage_caster(94, HUMAN), "Archmage");
         assert!(!is_mage_caster(88, HUMAN), "Duelist");
-        assert!(!is_mage_caster(115, ORC), "Dominator: an Orc mage");
+        assert!(is_mage_caster(115, ORC), "Earth Lord");
+        assert!(is_mage_caster(174, ORC), "Feoh Earth Lord");
+        assert!(!is_mage_caster(116, ORC), "Doomcryer: an Orc mage");
         assert!(!is_mage_caster(171, HUMAN), "Iss Hierophant");
     }
 }

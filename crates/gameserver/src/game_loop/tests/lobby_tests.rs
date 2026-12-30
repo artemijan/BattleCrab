@@ -16,7 +16,7 @@ fn auth_then_load_reaches_lobby_with_char_list() {
     ));
 
     // PlayerAuthResponse(authed) → Authenticated + LOGIN_SUCCESS + LoadCharacters.
-    handle_player_auth_response(&mut world, "bob".to_string(), true);
+    handle_player_auth_response(&mut world, "bob".to_string(), Some(key), true);
     assert!(matches!(
         world.clients.get(&1),
         Some(ClientSession::Authenticated(_))
@@ -156,20 +156,57 @@ fn wrong_session_key_closes_connection() {
     let (mut world, _db_tx, _db_rx, mut link_rx) = test_world();
     let mut out_rx = connect(&mut world, 1);
 
-    handle_auth_login(
-        &mut world,
-        1,
-        &auth_login_body("bob", SessionKey::new(1, 2, 3, 4)),
-    );
+    let key = SessionKey::new(1, 2, 3, 4);
+    handle_auth_login(&mut world, 1, &auth_login_body("bob", key));
     let _ = link_rx.try_recv(); // PlayerAuthRequest
 
-    handle_player_auth_response(&mut world, "bob".to_string(), false);
+    handle_player_auth_response(&mut world, "bob".to_string(), Some(key), false);
     assert_eq!(out_rx.try_recv().unwrap(), server_packets::login_fail(0, 1));
     assert!(world.clients.get(&1).is_none());
     assert!(!world.login.accounts_in_gameserver.contains_key("bob"));
     assert!(matches!(
         link_rx.try_recv().unwrap(),
         LoginLinkCommand::PlayerLogout { .. }
+    ));
+}
+
+/// One client asks and leaves, another comes in under the same account name.
+/// The answers for the first one neither let the second in nor turn it away.
+#[test]
+fn a_login_answer_about_another_session_changes_nothing() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let stale = SessionKey::new(1, 2, 3, 4);
+    let forged = SessionKey::new(9, 9, 9, 9);
+    connect(&mut world, 1);
+    handle_auth_login(&mut world, 1, &auth_login_body("bob", stale));
+    on_disconnect(&mut world, 1);
+    connect(&mut world, 2);
+    handle_auth_login(&mut world, 2, &auth_login_body("bob", forged));
+
+    for authed in [true, false] {
+        handle_player_auth_response(&mut world, "bob".to_string(), Some(stale), authed);
+        assert!(
+            matches!(world.clients.get(&2), Some(ClientSession::Connecting(_))),
+            "authed: {authed}"
+        );
+    }
+
+    // Its own answer still decides.
+    handle_player_auth_response(&mut world, "bob".to_string(), Some(forged), false);
+    assert!(world.clients.get(&2).is_none());
+}
+
+/// A login server that sends no key is taken by the account name.
+#[test]
+fn a_login_answer_without_a_key_goes_by_the_name() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    connect(&mut world, 1);
+    let key = SessionKey::new(1, 2, 3, 4);
+    handle_auth_login(&mut world, 1, &auth_login_body("bob", key));
+    handle_player_auth_response(&mut world, "bob".to_string(), None, true);
+    assert!(matches!(
+        world.clients.get(&1),
+        Some(ClientSession::Authenticated(_))
     ));
 }
 
@@ -241,9 +278,7 @@ fn restart_then_reenter_world() {
     );
     while out_rx.try_recv().is_ok() {} // RestartResponse + CharSelectionInfo
 
-    let mut w = PacketWriter::new();
-    w.write_i32(0); // slot
-    handle_character_select(&mut world, 1, &w.into_bytes());
+    select_unchanged(&mut world, 1, 0);
     assert_eq!(
         out_rx.try_recv().unwrap()[0],
         server_packets::opcodes::CHAR_SELECTED
@@ -457,9 +492,7 @@ fn entering_client_gets_the_saved_key_layout() {
     on_characters_loaded(&mut world, 1, "bob".into(), vec![ch], true);
     while out_rx.try_recv().is_ok() {}
 
-    let mut w = PacketWriter::new();
-    w.write_i32(0);
-    handle_character_select(&mut world, 1, &w.into_bytes());
+    select_unchanged(&mut world, 1, 0);
     on_packet(
         &mut world,
         1,
@@ -527,7 +560,11 @@ fn a_kick_from_login_saves_and_removes_the_character() {
 }
 
 /// Client `id` at the character list of account "bob", showing `chars`.
-fn at_lobby(world: &mut World, id: u32, chars: Vec<CharData>) -> UnboundedReceiver<bytes::Bytes> {
+pub(super) fn at_lobby(
+    world: &mut World,
+    id: u32,
+    chars: Vec<CharData>,
+) -> UnboundedReceiver<bytes::Bytes> {
     let (out_tx, out_rx) = tokio::sync::mpsc::unbounded_channel();
     world.clients.insert(
         id,
@@ -536,7 +573,7 @@ fn at_lobby(world: &mut World, id: u32, chars: Vec<CharData>) -> UnboundedReceiv
     out_rx
 }
 
-fn slot_body(slot: i32) -> Vec<u8> {
+pub(super) fn slot_body(slot: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_i32(slot);
     w.into_bytes()
@@ -615,7 +652,7 @@ fn delete_and_restore_resend_the_list_from_the_first_slot() {
 fn logout_while_entering_is_ignored() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let _out_rx = at_lobby(&mut world, 1, vec![dummy_char(555, "Hero")]);
-    handle_character_select(&mut world, 1, &slot_body(0));
+    select_unchanged(&mut world, 1, 0);
     assert!(matches!(
         world.clients.get(&1),
         Some(ClientSession::Entering(_))
@@ -642,7 +679,7 @@ fn a_banned_character_gets_server_close() {
     banned.access_level = -1;
     let mut out_rx = at_lobby(&mut world, 1, vec![banned]);
 
-    handle_character_select(&mut world, 1, &slot_body(0));
+    select_unchanged(&mut world, 1, 0);
 
     assert_eq!(out_rx.try_recv().unwrap(), server_packets::server_close());
     assert!(world.clients.get(&1).is_none(), "the connection closes");
@@ -679,19 +716,22 @@ fn selecting_a_character_still_in_the_world_takes_it_over() {
         .expect("the old character is stored");
     let reload = cmds
         .iter()
-        .position(|c| matches!(c, db::DbCommand::LoadCharacters { client_id: 2, .. }))
-        .expect("…and the list reloaded");
+        .position(|c| {
+            matches!(
+                c,
+                db::DbCommand::LoadSelectedCharacter {
+                    client_id: 2,
+                    char_id: 5001,
+                    ..
+                }
+            )
+        })
+        .expect("…and its row reloaded");
     assert!(stored < reload, "the reload reads what the store wrote");
     assert!(!world.objects.has_component::<Player>(&5001));
     assert!(drain(&mut out_rx).is_empty(), "nothing until the reload");
 
-    on_characters_loaded(
-        &mut world,
-        2,
-        "bob".into(),
-        vec![dummy_char(5001, "P5001")],
-        true,
-    );
+    answer_select(&mut world, 2, Some(dummy_char(5001, "P5001")));
     let pkts = drain(&mut out_rx);
     assert_eq!(pkts[0][0], server_packets::opcodes::CHAR_SELECTED);
     assert!(
@@ -724,7 +764,7 @@ fn the_first_enter_world_plays_the_intro_video() {
     let mut chr = dummy_char(555, "Hero");
     chr.variables = vec![("INTRO_VIDEO".into(), "true".into())];
     let mut out_rx = at_lobby(&mut world, 1, vec![chr]);
-    handle_character_select(&mut world, 1, &slot_body(0));
+    select_unchanged(&mut world, 1, 0);
     drain(&mut out_rx);
 
     handle_enter_world(&mut world, 1);
@@ -767,7 +807,7 @@ fn enter_world_login_notices() {
         },
     );
     let mut out_rx = at_lobby(&mut world, 1, vec![chr]);
-    handle_character_select(&mut world, 1, &slot_body(0));
+    select_unchanged(&mut world, 1, 0);
     drain(&mut out_rx);
 
     handle_enter_world(&mut world, 1);
@@ -799,4 +839,44 @@ fn enter_world_login_notices() {
     assert!(ex(server_packets::opcodes::EX_PLEDGE_WAITING_LIST_ALARM));
     assert!(ex(server_packets::opcodes::EX_ACQUIRE_AP_SKILL_LIST));
     assert!(!ex(server_packets::opcodes::EX_UI_SETTING));
+}
+
+/// `NewCharacterSuccess` is what the client builds its creation screen from: a
+/// race turned off in `Custom/AllowedPlayerRaces.ini` isn't in it.
+#[test]
+fn the_creation_screen_is_offered_the_allowed_races_only() {
+    let offered = |allowed: [bool; 7]| -> Vec<(i32, i32)> {
+        let (mut world, ..) = test_world();
+        let templates = data::player_template::CREATABLE_CLASSES
+            .iter()
+            .map(|(class_id, _, _)| data::player_template::PlayerTemplate {
+                class_id: *class_id,
+                ..Default::default()
+            })
+            .collect();
+        world.data.player_templates =
+            data::player_template::PlayerTemplateData::from_vec(templates).into();
+        world.cfg.allowed_races = data::config::AllowedRacesConfig::with_allowed_for_test(allowed);
+        let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
+        let session = lobby_session(1, out_tx, "bob", vec![]);
+        world.clients.insert(1, ClientSession::InLobby(session));
+        handle_new_character(&mut world, 1);
+        let packet = out_rx.try_recv().unwrap();
+        assert_eq!(packet[0], server_packets::opcodes::NEW_CHARACTER_SUCCESS);
+        let int = |at: usize| i32::from_le_bytes(packet[at..at + 4].try_into().unwrap());
+        // Per template: race, class, then six stats of three numbers and a 99.
+        let entry = (packet.len() - 5) / int(1) as usize;
+        (0..int(1) as usize)
+            .map(|i| (int(5 + i * entry), int(9 + i * entry)))
+            .collect()
+    };
+
+    assert_eq!(offered([true; 7]).len(), 13);
+    let without = offered([true, true, true, true, true, false, false]);
+    assert_eq!(without.len(), 9);
+    assert!(without.iter().all(|(race, _)| *race < 5));
+    assert!(
+        without.contains(&(3, 49)),
+        "the orc mystic is still offered"
+    );
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds and deploys dashboard_api to DASHBOARD_HOST (default REMOTE_HOST, the
 # same host as deploy.sh), as a systemd service (start-on-boot, graceful SIGTERM
-# with a 30s grace period, logs to a per-service file).
+# with a 30s grace period, stdout/stderr in the journal).
 #
 # This is the BACKEND half only. The site itself is deployed separately by
 # deploy-web.sh, to Cloudflare Pages — no frontend files are copied to this
@@ -23,13 +23,11 @@
 #   rustup target add <target-triple>
 # The frontend build needs Bun: https://bun.sh
 #
-# The remote user needs passwordless sudo for `mv` into /etc/systemd/system and
-# `systemctl` — the same grant deploy.sh relies on, widened to
-# l2-dashboard.service:
-#   debian ALL=(ALL) NOPASSWD: /usr/bin/tee /etc/systemd/system/l2-*.service, /usr/bin/systemctl
+# With DEPLOY_PREBUILT=1 nothing is built: the site and the binary are there
+# already, from deploy-build.sh. CI does this, to build without the secrets.
 #
-# Configuring the Cloudflare Tunnel additionally needs:
-#   debian ALL=(ALL) NOPASSWD: /usr/bin/dpkg, /usr/bin/cloudflared, /usr/bin/journalctl
+# The remote user needs passwordless sudo, as for deploy.sh. The service itself
+# runs as SERVICE_USER, who has none (deploy-lib.sh, "Service user").
 #
 # HOW IT IS EXPOSED: the API listens on plain HTTP, bound to loopback by
 # default. Cloudflare Tunnel (cloudflared, configured below when
@@ -45,6 +43,8 @@ cd "$SCRIPT_DIR"
 
 # shellcheck source=deploy-lib.sh
 source "$SCRIPT_DIR/deploy-lib.sh"
+# shellcheck source=deploy-build.sh
+source "$SCRIPT_DIR/deploy-build.sh"
 deploy_load_env "${1:-}"
 
 # --- Dashboard settings (all overridable from deploy.env) ---------------------
@@ -76,9 +76,9 @@ DASHBOARD_SESSION_SECRET="${DASHBOARD_SESSION_SECRET:-}"
 DASHBOARD_ENV_FILE="${DASHBOARD_ENV_FILE:-$REMOTE_PATH/dashboard.env}"
 
 # --- Email (Amazon SES) -------------------------------------------------------
-# Powers password-reset and email-verification links. Leave DASHBOARD_SMTP_HOST
-# empty to deploy with email disabled; the API then logs the links instead of
-# sending them, and warns at boot.
+# Powers password-reset and email-verification links. DASHBOARD_SMTP_HOST=off
+# deploys without email; the API then logs the links instead of sending them. A
+# value that is only missing stops the deploy, and the API itself.
 #
 # The username/password are SES *SMTP credentials* (SES console -> SMTP
 # settings -> Create SMTP credentials), NOT AWS access keys — SES derives the
@@ -101,8 +101,8 @@ DASHBOARD_SMTP_PASSWORD="${DASHBOARD_SMTP_PASSWORD:-}"
 # mode Managed), then set both values in deploy.env (preferred) or here.
 #
 # The SECRET goes to the chmod-600 env file, environment-only like the session
-# secret. Leave empty to deploy with the captcha disabled (the API warns at
-# boot). The SITE key is public and is baked into the SPA bundle at build time.
+# secret. `off` deploys without a captcha; empty stops the deploy, and the API
+# itself. The SITE key is public and is baked into the SPA bundle at build time.
 DASHBOARD_TURNSTILE_SECRET="${DASHBOARD_TURNSTILE_SECRET:-}"
 DASHBOARD_ALERT_WEBHOOK="${DASHBOARD_ALERT_WEBHOOK:-}"
 TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY:-}"
@@ -126,6 +126,13 @@ TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY:-}"
 # record for api.battlecrab.com already exists, delete it first — the tunnel
 # needs its own CNAME and the dashboard will refuse to overwrite a conflict.
 #
+# The cloudflared package, by version and checksum: it terminates TLS for every
+# sign-in. To raise it, take the version and both digests from the release page,
+# https://github.com/cloudflare/cloudflared/releases
+CLOUDFLARED_VERSION=2026.12.2
+CLOUDFLARED_SHA256_AMD64=a260a36f2ca67f64f71c8cdfda0e1c7a5c8bc32c6da0bb186f4a3e4481a11ac9
+CLOUDFLARED_SHA256_ARM64=4965447dd47f3a30d3a98cc6b2f17e3bdacf2576d7a987a934b38986397caa33
+
 # Put the token in deploy.env. Leave empty to skip tunnel setup entirely.
 CLOUDFLARE_TUNNEL_TOKEN="${CLOUDFLARE_TUNNEL_TOKEN:-}"
 
@@ -136,7 +143,7 @@ DASHBOARD_BIND_ADDRESS="${DASHBOARD_BIND_ADDRESS:-127.0.0.1}"
 
 deploy_resolve_topology
 deploy_print_topology
-echo "==> API $DASHBOARD_PUBLIC_URL (port $DASHBOARD_PORT)  site $DASHBOARD_SITE_URL"
+say "==> API $DASHBOARD_PUBLIC_URL (port $DASHBOARD_PORT)  site $DASHBOARD_SITE_URL"
 
 # --- Guard: deploy.sh must not clobber Dashboard.ini --------------------------
 # deploy.sh rsyncs all of dist/game/. Dashboard.ini lives there, and while it no
@@ -153,70 +160,63 @@ if [[ -f "$SCRIPT_DIR/deploy.sh" ]] && ! grep -q "config/Dashboard.ini" "$SCRIPT
 fi
 
 # --- Local prerequisites ------------------------------------------------------
-if ! command -v bun >/dev/null 2>&1; then
-    echo "error: bun not found. Install from https://bun.sh — the SPA is embedded in the binary." >&2
-    exit 1
-fi
-if ! command -v cargo-zigbuild >/dev/null 2>&1; then
-    echo "error: cargo-zigbuild not found. Install with: cargo install cargo-zigbuild && brew install zig" >&2
-    exit 1
-fi
 # Fail before doing any work, rather than after a five-minute build.
 if [[ ${#DASHBOARD_SESSION_SECRET} -lt 32 ]]; then
-    echo "error: DASHBOARD_SESSION_SECRET is ${#DASHBOARD_SESSION_SECRET} chars; dashboard_api requires at least 32 and will refuse to boot." >&2
-    echo "       Generate one with: openssl rand -hex 32" >&2
+    say "error: DASHBOARD_SESSION_SECRET is ${#DASHBOARD_SESSION_SECRET} chars; dashboard_api requires at least 32 and will refuse to boot." >&2
+    say "       Generate one with: openssl rand -hex 32" >&2
     exit 1
 fi
 
+# `require_or_off SWITCH NAME...`: every NAME is set, or SWITCH is "off". The API
+# refuses to start otherwise (App::check_services).
+require_or_off() {
+    local switch="$1" name
+    shift
+    [[ "${!switch}" != off ]] || return 0
+    for name in "$@"; do
+        if [[ -z "${!name}" ]]; then
+            say "error: $name is not set. Set it in $ENV_FILE, or $switch=off to deploy without." >&2
+            exit 1
+        fi
+    done
+}
+require_or_off DASHBOARD_TURNSTILE_SECRET DASHBOARD_TURNSTILE_SECRET
+require_or_off DASHBOARD_SMTP_HOST DASHBOARD_SMTP_HOST DASHBOARD_SMTP_USERNAME DASHBOARD_SMTP_PASSWORD
+
 # --- Remote prerequisites -----------------------------------------------------
 deploy_require_rsync "$DASHBOARD_HOST"
+deploy_service_user "$DASHBOARD_HOST"
+
+# The dashboard shares the database and the log folder with the servers on its
+# machine. Until deploy.sh has moved those to SERVICE_USER, it could not use them.
+for service in "$LOGIN_MACHINE:$LOGIN_HOST:l2-loginserver" "$GAME_MACHINE:$GAME_HOST:l2-gameserver"; do
+    IFS=: read -r machine host unit <<<"$service"
+    [[ "$machine" == "$DASHBOARD_MACHINE" ]] || continue
+    user="$(deploy_unit_user "$host" "$unit.service")"
+    if [[ -n "$user" && "$user" != "$SERVICE_USER" ]]; then
+        say "error: $unit still runs as $user, not as $SERVICE_USER. Run ./deploy.sh first." >&2
+        exit 1
+    fi
+done
 
 # --- Resolve target triple ----------------------------------------------------
 deploy_resolve_triple "$DASHBOARD_HOST"
 
-if ! rustup target list --installed | grep -qx "$TARGET_TRIPLE"; then
-    echo "error: rustup target $TARGET_TRIPLE not installed. Run: rustup target add $TARGET_TRIPLE" >&2
-    exit 1
-fi
-
-# --- Build the SPA first ------------------------------------------------------
-# Not for deployment — deploy-web.sh ships the site to Cloudflare. This exists
-# because a release build embeds web/dashboard/dist into the binary via
-# rust-embed, and dist/ is gitignored: without building, the binary would embed
-# whatever stale bundle happened to be lying around from a previous run (or an
-# empty directory, serving "frontend not built"). Building here keeps the
-# embedded fallback consistent with the API being deployed.
-echo "==> Building SPA to embed in the binary (API base: $DASHBOARD_API_BASE_URL)"
-(
-    cd web/dashboard
-    bun install --frozen-lockfile
-    API_BASE_URL="$DASHBOARD_API_BASE_URL" TURNSTILE_SITE_KEY="$TURNSTILE_SITE_KEY" bun run build
-)
-
-# Fail loudly rather than shipping a binary that serves "frontend not built".
-if [[ ! -f web/dashboard/dist/index.html ]]; then
-    echo "error: web/dashboard/dist/index.html missing after build" >&2
-    exit 1
-fi
-if ! grep -qr "$DASHBOARD_API_BASE_URL" web/dashboard/dist/*.js; then
-    echo "error: built bundle does not contain $DASHBOARD_API_BASE_URL — the API base was not" >&2
-    echo "       substituted, and the SPA would call its own origin instead." >&2
-    exit 1
-fi
-if [[ -n "$TURNSTILE_SITE_KEY" ]] && ! grep -qr "$TURNSTILE_SITE_KEY" web/dashboard/dist/*.js; then
-    echo "error: built bundle does not contain the Turnstile site key — the substitution" >&2
-    echo "       failed and the SPA would ship Cloudflare's always-passing TEST key." >&2
-    exit 1
-fi
-
-# --- Build the API ------------------------------------------------------------
-echo "==> Building dashboard_api for $TARGET_TRIPLE (release)"
-cargo zigbuild --release --target "$TARGET_TRIPLE" -p dashboard_api
-
+# --- Build --------------------------------------------------------------------
+# The site is not deployed from here (deploy-web.sh ships it to Cloudflare), but
+# a release build embeds web/dashboard/dist into the binary via rust-embed, and
+# dist/ is gitignored: without building it first, the binary would embed whatever
+# stale bundle was lying around, or none.
 BIN_DIR="target/$TARGET_TRIPLE/release"
+if deploy_is_prebuilt "$BIN_DIR/dashboard_api" web/dashboard/dist/index.html; then
+    check_site "$DASHBOARD_API_BASE_URL" "$TURNSTILE_SITE_KEY" web/dashboard/dist
+else
+    build_site "$DASHBOARD_API_BASE_URL" "$TURNSTILE_SITE_KEY"
+    build_binaries "$TARGET_TRIPLE" dashboard_api
+fi
 
 # --- Remote layout ------------------------------------------------------------
-echo "==> Ensuring remote directories"
+say "==> Ensuring remote directories"
 on "$DASHBOARD_HOST" mkdir -p "$REMOTE_PATH/dist/game/config" "$REMOTE_PATH/dist/game/log"
 
 # On the game server's machine, deploy.sh has synced dist/game already. Anywhere
@@ -224,7 +224,7 @@ on "$DASHBOARD_HOST" mkdir -p "$REMOTE_PATH/dist/game/config" "$REMOTE_PATH/dist
 # which is seeded below and then kept) and the item XML its catalog is built
 # from — not the rest of the datapack, which is over a gigabyte.
 if [[ "$DASHBOARD_MACHINE" != "$GAME_MACHINE" ]]; then
-    echo "==> Syncing dist/game/config and the item data (no game server on this machine)"
+    say "==> Syncing dist/game/config and the item data (no game server on this machine)"
     on "$DASHBOARD_HOST" mkdir -p "$REMOTE_PATH/dist/game/data/stats/items"
     push "$DASHBOARD_HOST" \
         --exclude='Dashboard.ini' --exclude='ipconfig.xml' \
@@ -236,13 +236,13 @@ fi
 # --- Sync binary --------------------------------------------------------------
 # rsync's temp-file-then-rename means the running service keeps executing the
 # old (now-unlinked) inode until it is restarted below — safe to sync live.
-echo "==> Syncing dashboard_api"
+say "==> Syncing dashboard_api"
 push "$DASHBOARD_HOST" "$BIN_DIR/dashboard_api" "$REMOTE_PATH/"
 
 # --- Session secret -----------------------------------------------------------
 # Written to a chmod-600 env file loaded by the systemd unit — never into
 # Dashboard.ini, which is committed and world-readable on the box.
-echo "==> Writing session secret to $DASHBOARD_ENV_FILE"
+say "==> Writing session secret to $DASHBOARD_ENV_FILE"
 # Create and lock down the file *before* writing, so the value is never even
 # briefly readable by other users on the host.
 on "$DASHBOARD_HOST" touch "$DASHBOARD_ENV_FILE"
@@ -263,18 +263,18 @@ on "$DASHBOARD_HOST" chmod 600 "$DASHBOARD_ENV_FILE"
 # removed because `sed "s|^SmtpHost.*|...|"` against a remote file that lacked
 # the key changed nothing and still exited 0, so the deploy claimed success
 # while email stayed disabled.
-echo "==> Writing $DASHBOARD_ENV_FILE (session secret + SMTP)"
+say "==> Writing $DASHBOARD_ENV_FILE (session secret + SMTP)"
 
-TMP_ENV="$(mktemp)"
-trap 'rm -f "$TMP_ENV"' EXIT
+TMP_ENV="$DEPLOY_TMP/dashboard.env"
+(umask 077 && : >"$TMP_ENV")
 
 env_line() {
     # A single quote in a value would break the quoting; refuse rather than
     # write a file that silently means something else.
     case "$2" in
         *"'"*)
-            echo "error: $1 contains a single quote, which this writer cannot escape." >&2
-            echo "       Regenerate the credential without one." >&2
+            say "error: $1 contains a single quote, which this writer cannot escape." >&2
+            say "       Regenerate the credential without one." >&2
             exit 1
             ;;
     esac
@@ -286,15 +286,12 @@ if [[ -n "${DATABASE_PASSWORD:-}" ]]; then
     env_line L2_DATABASE_PASSWORD "$DATABASE_PASSWORD"
 fi
 
-if [[ -n "$DASHBOARD_TURNSTILE_SECRET" ]]; then
-    echo "    captcha ENABLED (Turnstile)"
-    env_line DASHBOARD_TURNSTILE_SECRET "$DASHBOARD_TURNSTILE_SECRET"
+env_line DASHBOARD_TURNSTILE_SECRET "$DASHBOARD_TURNSTILE_SECRET"
+if [[ "$DASHBOARD_TURNSTILE_SECRET" == off ]]; then
+    say "    WARNING: the captcha is off. Registration, password reset and throttled"
+    say "    logins will not require a Turnstile check."
 else
-    echo
-    echo "    WARNING: captcha will be DISABLED — DASHBOARD_TURNSTILE_SECRET is unset."
-    echo "    Registration, password-reset and throttled logins will not require a"
-    echo "    Turnstile check. Set it (and TURNSTILE_SITE_KEY) in deploy.env."
-    echo
+    echo "    captcha ENABLED (Turnstile)"
 fi
 
 if [[ -n "$DASHBOARD_ALERT_WEBHOOK" ]]; then
@@ -304,22 +301,16 @@ else
     echo "    NOTE: no alerts, DASHBOARD_ALERT_WEBHOOK is unset."
 fi
 
-if [[ -n "$DASHBOARD_SMTP_HOST" && -n "$DASHBOARD_SMTP_USERNAME" && -n "$DASHBOARD_SMTP_PASSWORD" ]]; then
+env_line DASHBOARD_SMTP_HOST "$DASHBOARD_SMTP_HOST"
+if [[ "$DASHBOARD_SMTP_HOST" == off ]]; then
+    say "    WARNING: email is off. Password-reset and verification links will be"
+    say "    written to the server log."
+else
     echo "    email ENABLED via $DASHBOARD_SMTP_HOST:$DASHBOARD_SMTP_PORT"
-    env_line DASHBOARD_SMTP_HOST "$DASHBOARD_SMTP_HOST"
     env_line DASHBOARD_SMTP_PORT "$DASHBOARD_SMTP_PORT"
     env_line DASHBOARD_SMTP_FROM "$DASHBOARD_SMTP_FROM"
     env_line DASHBOARD_SMTP_USERNAME "$DASHBOARD_SMTP_USERNAME"
     env_line DASHBOARD_SMTP_PASSWORD "$DASHBOARD_SMTP_PASSWORD"
-else
-    echo
-    echo "    WARNING: email will be DISABLED — one of HOST/USERNAME/PASSWORD is unset."
-    echo "      DASHBOARD_SMTP_HOST     ${DASHBOARD_SMTP_HOST:+set}${DASHBOARD_SMTP_HOST:-<empty>}"
-    echo "      DASHBOARD_SMTP_USERNAME ${DASHBOARD_SMTP_USERNAME:+set}${DASHBOARD_SMTP_USERNAME:-<empty>}"
-    echo "      DASHBOARD_SMTP_PASSWORD ${DASHBOARD_SMTP_PASSWORD:+set}${DASHBOARD_SMTP_PASSWORD:-<empty>}"
-    echo "    Password-reset and verification links will be written to the server log."
-    echo "    Set them in deploy.env."
-    echo
 fi
 
 push "$DASHBOARD_HOST" --chmod=600 "$TMP_ENV" "$DASHBOARD_ENV_FILE"
@@ -329,11 +320,11 @@ rm -f "$TMP_ENV"
 # --- Config -------------------------------------------------------------------
 # Seed the file only if absent, then force the deployment-specific keys.
 if ! on "$DASHBOARD_HOST" test -f "$REMOTE_PATH/dist/game/config/Dashboard.ini"; then
-    echo "==> No Dashboard.ini on $DASHBOARD_HOST yet, seeding from local template"
+    say "==> No Dashboard.ini on $DASHBOARD_HOST yet, seeding from local template"
     push "$DASHBOARD_HOST" dist/game/config/Dashboard.ini "$REMOTE_PATH/dist/game/config/Dashboard.ini"
 fi
 
-echo "==> Applying deployment settings to remote Dashboard.ini"
+say "==> Applying deployment settings to remote Dashboard.ini"
 on "$DASHBOARD_HOST" sed -i "s|^BindAddress[[:space:]]*=.*|BindAddress = $DASHBOARD_BIND_ADDRESS|" \
     "$REMOTE_PATH/dist/game/config/Dashboard.ini"
 on "$DASHBOARD_HOST" sed -i "s|^Port[[:space:]]*=.*|Port = $DASHBOARD_PORT|" \
@@ -374,22 +365,18 @@ if [[ -n "$DB_IS_SQLITE" ]] && ! on "$DASHBOARD_HOST" test -f "$REMOTE_PATH/salv
 fi
 
 # --- systemd unit -------------------------------------------------------------
-echo "==> Installing systemd unit"
-TMP_UNIT_DIR="$(mktemp -d)"
-# Cleans up both temporaries: bash keeps only ONE EXIT trap, so this replaces
-# the TMP_ENV trap set earlier and must therefore cover it too. TMP_ENV holds
-# the session secret and SMTP password (mktemp creates it 0600, but leaving it
-# behind at all is worse than not).
-trap 'rm -rf "$TMP_UNIT_DIR"; rm -f "$TMP_ENV"' EXIT
-
+say "==> Installing systemd unit"
 # WorkingDirectory is $REMOTE_PATH, not dist/game: the config path
 # (dist/game/config/Dashboard.ini) and the default database path
 # (salvation.db) are both resolved relative to the working directory.
 #
 # EnvironmentFile supplies DASHBOARD_SESSION_SECRET. Note the unit file itself
 # stays free of the secret, so `systemctl cat` and /etc/systemd/system do not
-# expose it.
-cat >"$TMP_UNIT_DIR/l2-dashboard.service" <<EOF
+# expose it; systemd reads the file as root, so SERVICE_USER need not.
+#
+# Output goes to the journal. The service writes its own rotating log files, and
+# `append:` has root open a path in a folder that is SERVICE_USER's.
+deploy_install_unit "$DASHBOARD_HOST" l2-dashboard.service <<EOF
 [Unit]
 Description=L2 Rust Web Dashboard API
 After=network-online.target
@@ -397,7 +384,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=$REMOTE_USER
+$(deploy_unit_sandbox)
 WorkingDirectory=$REMOTE_PATH
 EnvironmentFile=$DASHBOARD_ENV_FILE
 ExecStart=$REMOTE_PATH/dashboard_api
@@ -405,26 +392,27 @@ Restart=on-failure
 RestartSec=5
 KillSignal=SIGTERM
 TimeoutStopSec=30
-StandardOutput=append:$REMOTE_PATH/dist/game/log/dashboard.log
-StandardError=append:$REMOTE_PATH/dist/game/log/dashboard.log
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
-push "$DASHBOARD_HOST" "$TMP_UNIT_DIR/l2-dashboard.service" /tmp/
-on "$DASHBOARD_HOST" sudo mv /tmp/l2-dashboard.service /etc/systemd/system/
-on "$DASHBOARD_HOST" sudo systemctl daemon-reload
-on "$DASHBOARD_HOST" sudo systemctl enable l2-dashboard.service
-
 # --- Restart ------------------------------------------------------------------
-echo "==> Restarting l2-dashboard"
-on "$DASHBOARD_HOST" sudo systemctl restart l2-dashboard.service
+say "==> Restarting l2-dashboard"
+on "$DASHBOARD_HOST" sudo systemctl stop l2-dashboard.service
+deploy_grant_service "$DASHBOARD_HOST" metrics.db metrics.db-wal metrics.db-shm
+if [[ "$DASHBOARD_MACHINE" != "$GAME_MACHINE" ]]; then
+    # deploy.sh does this one where the game server runs.
+    deploy_grant_service "$DASHBOARD_HOST" dist/game/log
+fi
+on "$DASHBOARD_HOST" sudo systemctl start l2-dashboard.service
 
 # --- Health check -------------------------------------------------------------
 # The service can exit *after* systemctl returns success (bad config, missing
 # database, missing secret), so check the endpoint rather than trusting restart.
-echo "==> Health check"
+say "==> Health check"
 health_ok=""
 for _ in 1 2 3 4 5; do
     sleep 1
@@ -437,9 +425,9 @@ done
 if [[ -n "$health_ok" ]]; then
     echo "    OK — /api/v1/health responded on port $DASHBOARD_PORT"
 else
-    echo "    FAILED — no response from http://127.0.0.1:$DASHBOARD_PORT/api/v1/health" >&2
-    echo "    Recent log:" >&2
-    on "$DASHBOARD_HOST" tail -n 20 "$REMOTE_PATH/dist/game/log/dashboard.log" >&2 || true
+    say "    FAILED — no response from http://127.0.0.1:$DASHBOARD_PORT/api/v1/health" >&2
+    say "    Recent log:" >&2
+    on "$DASHBOARD_HOST" sudo journalctl -u l2-dashboard --no-pager --lines=20 >&2 || true
     on "$DASHBOARD_HOST" sudo systemctl --no-pager --lines=10 status l2-dashboard.service >&2 || true
     exit 1
 fi
@@ -448,47 +436,61 @@ fi
 # Installed after the health check, so the tunnel is only ever pointed at an
 # API that is already answering locally.
 if [[ -n "$CLOUDFLARE_TUNNEL_TOKEN" ]]; then
-    if ! on "$DASHBOARD_HOST" command -v cloudflared >/dev/null 2>&1; then
-        echo "==> Installing cloudflared"
+    cf_installed="$(on "$DASHBOARD_HOST" sh -c 'cloudflared --version 2>/dev/null || true' | awk '{ print $3; exit }')"
+    if [[ "$cf_installed" != "$CLOUDFLARED_VERSION" ]]; then
+        say "==> Installing cloudflared $CLOUDFLARED_VERSION (installed: ${cf_installed:-none})"
         case "$TARGET_TRIPLE" in
-            x86_64-*) cf_arch=amd64 ;;
-            aarch64-*) cf_arch=arm64 ;;
+            x86_64-*) cf_arch=amd64 cf_sha256="$CLOUDFLARED_SHA256_AMD64" ;;
+            aarch64-*) cf_arch=arm64 cf_sha256="$CLOUDFLARED_SHA256_ARM64" ;;
             *)
-                echo "error: no cloudflared package known for $TARGET_TRIPLE" >&2
+                say "error: no cloudflared package known for $TARGET_TRIPLE" >&2
                 exit 1
                 ;;
         esac
-        on "$DASHBOARD_HOST" curl -fsSL -o /tmp/cloudflared.deb \
-            "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${cf_arch}.deb"
-        on "$DASHBOARD_HOST" sudo dpkg -i /tmp/cloudflared.deb
-        on "$DASHBOARD_HOST" rm -f /tmp/cloudflared.deb
+        # shellcheck disable=SC2016
+        on "$DASHBOARD_HOST" sh -c '
+            set -eu
+            dir=$(mktemp -d)
+            trap "rm -rf \"$dir\"" EXIT
+            curl -fsSL -o "$dir/cloudflared.deb" "$1"
+            echo "$2  $dir/cloudflared.deb" | sha256sum -c -
+            sudo dpkg -i "$dir/cloudflared.deb"' _ \
+            "https://github.com/cloudflare/cloudflared/releases/download/$CLOUDFLARED_VERSION/cloudflared-linux-$cf_arch.deb" \
+            "$cf_sha256"
     fi
 
     # Reinstall rather than reuse: the token is the whole configuration, and
     # this is the only way to guarantee the running tunnel matches the token in
     # this script. The uninstall is a no-op on a first deploy.
-    echo "==> Installing cloudflared service"
+    say "==> Installing cloudflared service"
     on "$DASHBOARD_HOST" sudo cloudflared service uninstall >/dev/null 2>&1 || true
-    on "$DASHBOARD_HOST" sudo cloudflared service install "$CLOUDFLARE_TUNNEL_TOKEN"
+    # The token goes over stdin, not in the ssh command line. cloudflared then
+    # writes it into its unit, which it leaves readable for every user.
+    # shellcheck disable=SC2016
+    on "$DASHBOARD_HOST" sudo sh -c '
+        set -eu
+        IFS= read -r token
+        cloudflared service install "$token"
+        chmod 600 /etc/systemd/system/cloudflared.service' <<<"$CLOUDFLARE_TUNNEL_TOKEN"
     on "$DASHBOARD_HOST" sudo systemctl enable --now cloudflared
 
     sleep 3
     if on "$DASHBOARD_HOST" systemctl is-active --quiet cloudflared; then
         echo "    cloudflared is running"
     else
-        echo "    WARNING: cloudflared is not active. Recent log:" >&2
+        say "    WARNING: cloudflared is not active. Recent log:" >&2
         on "$DASHBOARD_HOST" sudo journalctl -u cloudflared --no-pager --lines=15 >&2 || true
     fi
 
     # End-to-end check through Cloudflare. Warn rather than fail: the public
     # hostname route is configured in the dashboard, not by this script, and
     # DNS may not have propagated yet.
-    echo "==> Checking $DASHBOARD_PUBLIC_URL from here"
+    say "==> Checking $DASHBOARD_PUBLIC_URL from here"
     if curl -fsS --max-time 15 "$DASHBOARD_PUBLIC_URL/api/v1/health" >/dev/null 2>&1; then
         echo "    OK — reachable through Cloudflare"
     else
         code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$DASHBOARD_PUBLIC_URL/api/v1/health" || echo 000)"
-        echo "    Not reachable yet (HTTP $code)."
+        say "    Not reachable yet (HTTP $code)."
         case "$code" in
             521) echo "    521 = Cloudflare cannot reach the origin. Check the tunnel's Public Hostname" ;;
             530) echo "    530 = tunnel not connected, or hostname not routed to this tunnel" ;;
@@ -506,10 +508,10 @@ else
     echo
 fi
 
-echo "==> Status"
+say "==> Status"
 on "$DASHBOARD_HOST" sudo systemctl --no-pager --lines=5 status l2-dashboard.service || true
 
-echo "==> Done. Logs: $REMOTE_PATH/dist/game/log/dashboard.log"
+say "==> Done. Logs: $REMOTE_PATH/dist/game/log/dashboard_api.json (startup and panics: journalctl -u l2-dashboard)"
 echo "    Listening on $DASHBOARD_BIND_ADDRESS:$DASHBOARD_PORT"
 if [[ -n "$CLOUDFLARE_TUNNEL_TOKEN" ]]; then
     echo "    Exposed publicly by cloudflared at $DASHBOARD_PUBLIC_URL"

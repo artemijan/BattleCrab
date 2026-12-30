@@ -123,7 +123,8 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         talk: nothing,
         event: |ctx, event| match event {
             "teleport" if ctx.npc_id == 34238 => {
-                to_the_blackbird_campsite(ctx, "../Eubina/34238-01.html")
+                let refusal = eubina_refusal(ctx);
+                to_the_blackbird_campsite(ctx, &refusal)
             }
             "teleport" => to_the_blackbird_campsite(ctx, "34239-01.html"),
             _ => None,
@@ -670,6 +671,18 @@ fn seyo(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     let all = [name.as_str(), number.as_str()];
     ctx.npc_say_params(line, &all[..params]);
     None
+}
+
+/// Eubina's refusal, for the button on her page that is Rotoeh's. A script's
+/// own page name cannot leave its folder.
+fn eubina_refusal(ctx: &QuestCtx) -> String {
+    let root = &ctx.world.data.root;
+    crate::game_loop::helpers::read_htm_for(
+        ctx.world,
+        ctx.player,
+        format!("{root}data/scripts/ai/areas/GardenOfSpirits/Eubina/34238-01.html"),
+    )
+    .unwrap_or_default()
 }
 
 fn to_the_blackbird_campsite(ctx: &mut QuestCtx, refusal: &str) -> Option<String> {

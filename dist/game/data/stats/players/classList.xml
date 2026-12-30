@@ -50,8 +50,8 @@
 	<class classId="47" name="Monk" parentClassId="44" />
 	<class classId="48" name="Tyrant" parentClassId="47" />
 	<class classId="49" name="Orc Mystic" />
-	<class classId="50" name="Orc Shaman" parentClassId="49" />
-	<class classId="51" name="Overlord" parentClassId="50" />
+	<class classId="50" name="Earth Wizard" parentClassId="49" />
+	<class classId="51" name="Earth Bender" parentClassId="50" />
 	<class classId="52" name="Warcryer" parentClassId="50" />
 	<class classId="53" name="Dwarf Fighter" />
 	<class classId="54" name="Scavenger" parentClassId="53" />
@@ -86,7 +86,7 @@
 	<class classId="112" name="Shillien Saint" parentClassId="43" />
 	<class classId="113" name="Titan" parentClassId="46" />
 	<class classId="114" name="Grand Khavatari" parentClassId="48" />
-	<class classId="115" name="Dominator" parentClassId="51" />
+	<class classId="115" name="Earth Lord" parentClassId="51" />
 	<class classId="116" name="Doom Cryer" parentClassId="52" />
 	<class classId="117" name="Fortune Seeker" parentClassId="55" />
 	<class classId="118" name="Maestro" parentClassId="57" />
@@ -142,7 +142,7 @@
 	<class classId="171" name="Iss Hierophant" parentClassId="98" />
 	<class classId="172" name="Iss Sword Muse" parentClassId="100" />
 	<class classId="173" name="Iss Spectral Dancer" parentClassId="107" />
-	<class classId="174" name="Iss Dominator" parentClassId="115" />
+	<class classId="174" name="Feoh Earth Lord" parentClassId="115" />
 	<class classId="175" name="Iss Doomcryer" parentClassId="116" />
 	<class classId="176" name="Wynn Arcana Lord" parentClassId="96" />
 	<class classId="177" name="Wynn Elemental Master" parentClassId="104" />

@@ -6,6 +6,8 @@ use commons::network::PacketWriter;
 
 pub use commons::crypt::gs_link::{GS_STATIC_BLOWFISH_KEY, gs_decrypt, gs_encrypt};
 
+use crate::session::SessionKey;
+
 /// `InitLS`: protocol revision + RSA modulus (Java `BigInteger.toByteArray()`).
 pub fn init_ls(protocol_rev: i32, modulus_java_bytes: &[u8]) -> Vec<u8> {
     let mut w = PacketWriter::new();
@@ -33,12 +35,20 @@ pub fn auth_response(server_id: i32, server_name: &str) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `PlayerAuthResponse`.
-pub fn player_auth_response(account: &str, ok: bool) -> Vec<u8> {
+/// `PlayerAuthResponse`, with the session key the question was about behind
+/// Java's fields: two connections may name the same account, and the answer for
+/// one must not let in, or turn away, the other. An older game server ignores
+/// the key.
+pub fn player_auth_response(account: &str, key: &SessionKey, ok: bool) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(0x03);
     w.write_string(account);
     w.write_u8(if ok { 1 } else { 0 });
+    // In the order of `PlayerAuthRequest`.
+    w.write_i32(key.play_ok1);
+    w.write_i32(key.play_ok2);
+    w.write_i32(key.login_ok1);
+    w.write_i32(key.login_ok2);
     w.into_bytes()
 }
 

@@ -33,5 +33,8 @@
 		
 		<skill skillName="Hurricane Armor" skillId="1494" skillLevel="1" getLevel="83" levelUpSp="8000" />
 		<skill skillName="Arcane Shield" skillId="1556" skillLevel="1" getLevel="83" levelUpSp="8000" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="83" levelUpSp="8000" />
 	</skillTree>
 </list>

@@ -15,6 +15,7 @@ mod npc;
 pub(super) mod passives;
 mod reuse;
 mod souls;
+mod suppress;
 mod targeting;
 
 use super::*;

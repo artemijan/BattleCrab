@@ -430,7 +430,7 @@ fn admin_changelvl_sets_access_and_persists() {
     drain(&mut gm_rx);
     drain(&mut victim_rx);
 
-    on_packet(&mut world, 1, build_admin("changelvl P7402 70"));
+    gm_cmd_confirmed(&mut world, "changelvl P7402 70");
     let p = world.objects.get_component::<Player>(&7402).unwrap();
     assert_eq!(p.access_level, 70, "promoted to 70");
     assert!(p.is_gm(&world.data), "now a GM");
@@ -838,4 +838,35 @@ fn premium_commands_use_the_target_when_no_account_is_given() {
         crate::game_loop::admin::premium::has_premium_status(&world, 7404),
         "the targeted character's account ({account}) got the premium month"
     );
+}
+
+/// The four commands that hand out rights, items, a class or the hero status
+/// ask first (Java's `AdminCommands.xml` leaves them out): neither the typed
+/// `//command` nor a panel button acts before the "yes".
+#[test]
+fn granting_commands_ask_before_acting() {
+    for command in [
+        "changelvl P7452 70",
+        "create_item 57 5",
+        "sethero",
+        "setclass 1",
+    ] {
+        let (mut world, _db_tx, mut db_rx, _link) = admin_world();
+        let mut gm = ingame_player_access(&mut world, 1, 7451, 100);
+        let _pl = ingame_player_access(&mut world, 2, 7452, 0);
+        world.objects.add_components(&7451, TargetRef(Some(7452)));
+        drain(&mut gm);
+        drain_db(&mut db_rx);
+        on_packet(&mut world, 1, build_admin(command));
+        let sent = drain(&mut gm);
+        assert_eq!(sent.len(), 1, "{command}: only the question");
+        assert_eq!(
+            sent[0][0],
+            server_packets::opcodes::CONFIRM_DLG,
+            "{command}"
+        );
+        let p = world.objects.get_component::<Player>(&7452).unwrap();
+        assert_eq!((p.access_level, p.class_id, p.is_hero), (0, 0, false));
+        assert!(drain_db(&mut db_rx).is_empty(), "{command}: nothing saved");
+    }
 }

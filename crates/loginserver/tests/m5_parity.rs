@@ -5,7 +5,7 @@
 mod common;
 
 use common::{login, start_server, test_config};
-use commons::crypt::{NewCrypt, hash_password};
+use commons::crypt::{NewCrypt, verify_password};
 use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
 use loginserver::gs_link::packets::{GS_STATIC_BLOWFISH_KEY, gs_decrypt, gs_encrypt};
 use loginserver::gs_table::hexid_from_string;
@@ -252,6 +252,57 @@ async fn temp_ban_writes_account_data_and_bans_ip() {
     );
 }
 
+/// What a game server bans, and lifts, is in the login server's audit log.
+#[tokio::test]
+async fn bans_from_a_game_server_are_recorded() {
+    let audit = commons::audit::testing::Recording::start("game-server-bans");
+    let server = start_server(test_config()).await;
+    common::insert_account(&server.db, "hacker", "x", 0).await;
+    let mut gs = register_game_server(server.gs_addr).await;
+
+    for level in [-1, 0] {
+        let mut w = PacketWriter::new();
+        w.write_u8(0x04); // ChangeAccessLevel
+        w.write_i32(level);
+        w.write_string("hacker");
+        gs.send(w.into_bytes()).await;
+    }
+    let ban_until = commons::util::now_millis() + 3_600_000;
+    let mut w = PacketWriter::new();
+    w.write_u8(0x0A); // RequestTempBan
+    w.write_string("hacker");
+    w.write_string("10.0.0.9");
+    w.write_i64(ban_until);
+    w.write_u8(0);
+    gs.send(w.into_bytes()).await;
+    // The last thing the packets do is to ban the address.
+    for _ in 0..200 {
+        if server.controller.is_banned("10.0.0.9").await {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+
+    let records = audit.finish(commons::audit::Category::GmAudit);
+    let events: Vec<_> = records
+        .iter()
+        .map(|record| record["event"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        events.join(" "),
+        "access_level access_level account_temp_ban ip_ban"
+    );
+    assert_eq!(records[0]["level"], -1);
+    assert_eq!(records[1]["level"], 0);
+    for record in &records[..3] {
+        assert_eq!(record["target"], "hacker");
+        assert_eq!(record["source"], "login_server");
+    }
+    assert_eq!(records[0]["by"], "game server 1");
+    assert_eq!(records[2]["expires_at"], ban_until);
+    assert_eq!(records[3]["ip"], "10.0.0.9");
+}
+
 #[tokio::test]
 async fn change_password_roundtrip() {
     let server = start_server(test_config()).await;
@@ -300,7 +351,7 @@ async fn change_password_roundtrip() {
     assert!(r.read_string().unwrap().contains("successfully"));
 
     let password = common::account(&server.db, "pwuser").await.password;
-    assert_eq!(password, Some(hash_password("newpass")));
+    assert!(verify_password("newpass", &password.unwrap_or_default()));
 }
 
 #[tokio::test]

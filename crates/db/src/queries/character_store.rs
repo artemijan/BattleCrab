@@ -337,56 +337,85 @@ pub(crate) async fn create_character(
 /// the character's last minutes. The DB thread waits meanwhile, on purpose:
 /// commands stay in order, so nobody can load the character as it was before.
 pub(crate) async fn store_player(db: &DatabaseConnection, s: &PlayerSaveData) {
-    let char_id = s.base.object_id;
+    store_players(db, std::slice::from_ref(s)).await;
+}
+/// [`store_player`] for characters that passed items between them since their
+/// last save: all of them in one transaction, so a crash leaves every item with
+/// its old owner or its new one, never with both. An error rolls all of them
+/// back.
+pub(crate) async fn store_players(db: &DatabaseConnection, saves: &[PlayerSaveData]) {
+    let ids: Vec<i32> = saves.iter().map(|s| s.base.object_id).collect();
     let mut attempt = 0;
     loop {
-        match store_player_tx(db, s).await {
+        match store_players_tx(db, saves).await {
             Ok(()) => {
                 if attempt > 0 {
-                    info!("store_player: char {char_id} saved after {attempt} retries");
+                    info!("store_player: chars {ids:?} saved after {attempt} retries");
                 }
                 return;
             }
             Err(e) if commons::db::is_transient(&e) => {
                 crate::health::save_retries().incr();
-                error!("store_player: char {char_id} not saved yet, will retry: {e}");
+                error!("store_player: chars {ids:?} not saved yet, will retry: {e}");
                 tokio::time::sleep(crate::health::retry_delay(attempt)).await;
                 attempt = attempt.saturating_add(1);
             }
             Err(e) => {
                 crate::health::writes_failed().incr();
-                error!("store_player: flush for char {char_id} failed (rolled back): {e}");
+                error!("store_player: flush for chars {ids:?} failed (rolled back): {e}");
                 return;
             }
         }
     }
 }
-async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<(), DbErr> {
-    let char_id = s.base.object_id;
+/// One transaction over every save in `saves`. The item rows of all of them go
+/// before any is written back, so a row whose object id changed hands inside
+/// the group never meets its old self.
+async fn store_players_tx(db: &DatabaseConnection, saves: &[PlayerSaveData]) -> Result<(), DbErr> {
     let tx = db.begin().await?;
-
-    store_char_base(&tx, s).await?;
-
-    // items (inventory + equipped): `Inventory::to_rows` is the whole owned set.
-    // Skipped wholesale under `UpdateItemsOnCharStore = False`, which is Java's
-    // `autoSave` gate — the rows then survive untouched until a path that
-    // writes them directly (logout, a trade, an enchant) does so.
+    for s in saves {
+        delete_item_rows(&tx, s).await?;
+    }
+    for s in saves {
+        store_player_rows(&tx, s).await?;
+    }
+    tx.commit().await
+}
+/// Drop the `items` rows a save replaces: the character's own, not the ones
+/// stored elsewhere under its id (`character_item_rows`).
+///
+/// Skipped wholesale under `UpdateItemsOnCharStore = False`, which is Java's
+/// `autoSave` gate — the rows then survive untouched until a path that
+/// writes them directly (logout, a trade, an enchant) does so.
+async fn delete_item_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result<(), DbErr> {
     if s.store_items {
         entity::items::Entity::delete_many()
-            .filter(entity::items::Column::OwnerId.eq(char_id))
+            .filter(entity::items::Column::OwnerId.eq(s.base.object_id))
             .filter(super::character_item_rows())
-            .exec(&tx)
+            .exec(tx)
             .await?;
+    }
+    Ok(())
+}
+/// Write one character's rows inside the caller's transaction, its old `items`
+/// rows already gone ([`delete_item_rows`]).
+async fn store_player_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result<(), DbErr> {
+    let char_id = s.base.object_id;
+
+    store_char_base(tx, s).await?;
+
+    // items (inventory + equipped): `Inventory::to_rows` is the whole owned set.
+    if s.store_items {
         for it in &s.items {
             entity::items::Entity::insert(item_row_model(char_id, it, None))
-                .exec(&tx)
+                .exec(tx)
                 .await?;
         }
     }
 
-    super::store_item_extras(&tx, &s.items).await?;
+    super::store_item_extras(tx, &s.items).await?;
 
-    store_skills_and_hennas(&tx, s).await?;
+    store_skills_and_hennas(tx, s).await?;
 
     // Java `insertNewRecipeData`: a common recipe is the character's
     // (`classIndex = 0`, `type = 0`), a dwarven one belongs to the class index
@@ -396,13 +425,13 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     entity::character_recipebook::Entity::delete_many()
         .filter(entity::character_recipebook::Column::CharId.eq(char_id))
         .filter(entity::character_recipebook::Column::Type.ne(1))
-        .exec(&tx)
+        .exec(tx)
         .await?;
     entity::character_recipebook::Entity::delete_many()
         .filter(entity::character_recipebook::Column::CharId.eq(char_id))
         .filter(entity::character_recipebook::Column::ClassIndex.eq(s.class_index))
         .filter(entity::character_recipebook::Column::Type.eq(1))
-        .exec(&tx)
+        .exec(tx)
         .await?;
     for (list_id, is_dwarven) in &s.recipe_book {
         entity::character_recipebook::Entity::insert(entity::character_recipebook::ActiveModel {
@@ -411,13 +440,13 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             class_index: Set(if *is_dwarven { s.class_index } else { 0 }),
             r#type: Set(if *is_dwarven { 1 } else { 0 }),
         })
-        .exec(&tx)
+        .exec(tx)
         .await?;
     }
 
     entity::character_variables::Entity::delete_many()
         .filter(entity::character_variables::Column::CharId.eq(char_id))
-        .exec(&tx)
+        .exec(tx)
         .await?;
     for (var, val) in &s.variables {
         entity::character_variables::Entity::insert(entity::character_variables::ActiveModel {
@@ -425,19 +454,19 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             var: Set(var.clone()),
             val: Set(val.clone()),
         })
-        .exec(&tx)
+        .exec(tx)
         .await?;
     }
 
     for pet in &s.pets {
-        upsert_pet(&tx, char_id, pet).await?;
+        upsert_pet(tx, char_id, pet).await?;
     }
 
-    store_summons(&tx, s).await;
+    store_summons(tx, s).await;
 
     entity::character_shortcuts::Entity::delete_many()
         .filter(entity::character_shortcuts::Column::CharId.eq(char_id))
-        .exec(&tx)
+        .exec(tx)
         .await?;
     let mut sc_idx: Vec<(i32, &Vec<data::model::shortcut::Shortcut>)> =
         s.shortcuts_by_index.iter().map(|(i, v)| (*i, v)).collect();
@@ -454,22 +483,22 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
                 sc.level,
                 sc.sub_level,
             )
-            .exec(&tx)
+            .exec(tx)
             .await?;
         }
     }
 
     entity::character_macroses::Entity::delete_many()
         .filter(entity::character_macroses::Column::CharId.eq(char_id))
-        .exec(&tx)
+        .exec(tx)
         .await?;
     for m in &s.macros {
-        macro_upsert(char_id, m).exec(&tx).await?;
+        macro_upsert(char_id, m).exec(tx).await?;
     }
 
     entity::character_tpbookmark::Entity::delete_many()
         .filter(entity::character_tpbookmark::Column::CharId.eq(char_id))
-        .exec(&tx)
+        .exec(tx)
         .await?;
     for b in &s.bookmarks {
         entity::character_tpbookmark::Entity::insert(entity::character_tpbookmark::ActiveModel {
@@ -482,13 +511,13 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             tag: Set(Some(b.tag.clone())),
             name: Set(b.name.clone()),
         })
-        .exec(&tx)
+        .exec(tx)
         .await?;
     }
 
     entity::character_quests::Entity::delete_many()
         .filter(entity::character_quests::Column::CharId.eq(char_id))
-        .exec(&tx)
+        .exec(tx)
         .await?;
     for (name, qs) in &s.quests {
         use data::model::quest::{STATE_VAR, state};
@@ -501,7 +530,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             var: Set(STATE_VAR.to_string()),
             value: Set(Some(state::name(qs.state).to_string())),
         })
-        .exec(&tx)
+        .exec(tx)
         .await?;
         for (var, value) in &qs.vars {
             entity::character_quests::Entity::insert(entity::character_quests::ActiveModel {
@@ -510,15 +539,12 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
                 var: Set(var.clone()),
                 value: Set(Some(value.clone())),
             })
-            .exec(&tx)
+            .exec(tx)
             .await?;
         }
     }
 
-    store_skill_reuses(&tx, s).await?;
-
-    tx.commit().await?;
-    Ok(())
+    store_skill_reuses(tx, s).await
 }
 /// The `characters` row and its `character_reco_bonus` row.
 async fn store_char_base(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result<(), DbErr> {
@@ -807,6 +833,7 @@ async fn store_skill_reuses(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Res
             restore_type: Set(0),
             class_index: Set(s.class_index),
             buff_index: Set(i as i32 + 1),
+            suppressed_time: Set(b.suppressed_secs),
         })
         .exec(tx)
         .await?;
@@ -829,6 +856,7 @@ async fn store_skill_reuses(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Res
             restore_type: Set(1),
             class_index: Set(s.class_index),
             buff_index: Set(buff_rows + i as i32 + 1),
+            suppressed_time: Set(0),
         })
         .exec(tx)
         .await?;

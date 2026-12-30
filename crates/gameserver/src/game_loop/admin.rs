@@ -197,17 +197,23 @@ pub(crate) fn use_admin_command(world: &mut World, client_id: u32, full: &str, u
     // GMAudit (Java `AdminCommandHandler` → `GMAudit.auditGMAction`, gated by
     // `Config.GMAUDIT`). Java resolves the GM's current target here and records
     // "no-target" when nothing is selected; the record goes to the never-dropped
-    // audit sink, not the diagnostic log.
+    // audit sink, not the diagnostic log. The account, level and target id are
+    // not in Java's line: names change. `full` is the line as typed, and no
+    // command takes a password: one that does must not be recorded whole.
     if world.cfg.general.gm_audit {
         let target = target_display_name(world, object_id);
+        let target_oid = target::current(world, object_id);
         if let Some(p) = world.objects.get_component::<Player>(&object_id) {
             audit::record(
                 audit::Category::GmAudit,
                 json!({
                     "gm": p.name,
                     "gm_oid": object_id,
+                    "account": p.account,
+                    "access_level": access_level,
                     "command": full,
                     "target": target,
+                    "target_oid": target_oid,
                 }),
             );
         }

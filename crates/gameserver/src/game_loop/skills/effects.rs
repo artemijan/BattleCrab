@@ -54,6 +54,7 @@ pub(crate) mod shots;
 pub(crate) mod souls;
 pub(crate) mod summoning;
 pub(crate) mod support;
+pub(crate) mod suppress;
 mod ticks;
 mod traits;
 pub(crate) mod triggers;
@@ -213,6 +214,12 @@ pub(crate) fn max_recoverable(
         .get_component::<StatModifiers>(&object_id)
         .map(|m| data::model::stat_finalize::finalize(m, stat, base))
         .unwrap_or(base)
+}
+
+/// Whether magic that drains `oid`'s life gives its caster no HP: Earth Skin's
+/// `BLOCK_LIFE_DRAIN` (not Java's).
+pub(crate) fn blocks_life_drain(world: &World, oid: i32) -> bool {
+    super::abnormal::flags_of(world, oid) & data::model::skill::effect_flag::BLOCK_LIFE_DRAIN != 0
 }
 
 /// Java `Skill.applyEffects(caster, target, …)`: the instant effects, then
@@ -426,6 +433,7 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::TriggerSkillByHpPercent { .. }
             | SkillEffect::EnableCloak
             | SkillEffect::IgnoreDeath
+            | SkillEffect::BlockLifeDrain
             | SkillEffect::CrystalGradeModify { .. } => {}
             // `onStart`/`onExit` (the skill lock) and the periodic ticks —
             // handled where the buff lands, ticks and expires.

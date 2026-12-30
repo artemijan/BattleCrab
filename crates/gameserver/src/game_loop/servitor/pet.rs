@@ -635,6 +635,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
             &server_packets::get_item(pet_oid, item_oid, at.x, at.y, at.z),
         );
     }
+    crate::game_loop::items::ground_items::link_pickup(world, item_oid, owner_oid);
     crate::game_loop::items::ground_items::despawn_ground_item(world, item_oid, region);
     let src = g.carried.unwrap_or_else(|| {
         data::model::inventory::ItemInstance::detached(0, g.item_id, g.count, g.enchant)

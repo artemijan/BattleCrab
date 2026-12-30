@@ -5,9 +5,12 @@
 
 mod common;
 
-use common::{login, start_server, test_config};
+use std::time::Duration;
+
+use common::{HandshakedClient, login, start_server, start_server_with, test_config};
 use commons::crypt::NewCrypt;
 use commons::network::{PacketReader, PacketWriter, read_frame, write_frame};
+use loginserver::context::Timeouts;
 use loginserver::gs_link::packets::{GS_STATIC_BLOWFISH_KEY, gs_decrypt, gs_encrypt};
 use loginserver::gs_table::hexid_from_string;
 use num_bigint_dig::BigUint;
@@ -113,6 +116,31 @@ async fn set_status_normal(gs: &mut SimGameServer) {
     gs.send(w.into_bytes()).await;
 }
 
+/// Server list, then server 1 → `PlayOk`. Returns the session key, the loginOk
+/// pair (from `login_ok`, the `LoginOk` packet) first.
+async fn select_server(client: &mut HandshakedClient, login_ok: &[u8]) -> [i32; 4] {
+    let login_ok1 = i32::from_le_bytes(login_ok[1..5].try_into().unwrap());
+    let login_ok2 = i32::from_le_bytes(login_ok[5..9].try_into().unwrap());
+    let mut w = PacketWriter::new();
+    w.write_u8(0x05);
+    w.write_i32(login_ok1);
+    w.write_i32(login_ok2);
+    client.send(&w.into_bytes()).await;
+    let _ = client.recv().await.expect("no ServerList");
+
+    let mut w = PacketWriter::new();
+    w.write_u8(0x02);
+    w.write_i32(login_ok1);
+    w.write_i32(login_ok2);
+    w.write_u8(1);
+    client.send(&w.into_bytes()).await;
+    let play = client.recv().await.expect("no PlayOk");
+    assert_eq!(play[0], 0x07, "PlayOk");
+    let play_ok1 = i32::from_le_bytes(play[1..5].try_into().unwrap());
+    let play_ok2 = i32::from_le_bytes(play[5..9].try_into().unwrap());
+    [login_ok1, login_ok2, play_ok1, play_ok2]
+}
+
 #[tokio::test]
 async fn full_end_to_end_login_through_gs() {
     let server = start_server(test_config()).await;
@@ -192,28 +220,8 @@ async fn mixed_case_account_authenticates_at_game_server() {
     // Log in with a mixed-case username.
     let (mut client, reply) = login(server.addr, "TestUser", "pw").await;
     assert_eq!(reply[0], 0x03, "LoginOk");
-    let login_ok1 = i32::from_le_bytes(reply[1..5].try_into().unwrap());
-    let login_ok2 = i32::from_le_bytes(reply[5..9].try_into().unwrap());
     let _ = gs.recv().await; // drain RequestCharacters
-
-    // Server list, then select the server → PlayOk.
-    let mut w = PacketWriter::new();
-    w.write_u8(0x05);
-    w.write_i32(login_ok1);
-    w.write_i32(login_ok2);
-    client.send(&w.into_bytes()).await;
-    let _ = client.recv().await.expect("no ServerList");
-
-    let mut w = PacketWriter::new();
-    w.write_u8(0x02);
-    w.write_i32(login_ok1);
-    w.write_i32(login_ok2);
-    w.write_u8(1);
-    client.send(&w.into_bytes()).await;
-    let play = client.recv().await.expect("no PlayOk");
-    assert_eq!(play[0], 0x07, "PlayOk");
-    let play_ok1 = i32::from_le_bytes(play[1..5].try_into().unwrap());
-    let play_ok2 = i32::from_le_bytes(play[5..9].try_into().unwrap());
+    let [login_ok1, login_ok2, play_ok1, play_ok2] = select_server(&mut client, &reply).await;
 
     // The game server sends the account LOWERCASE (as it lowercases AuthLogin).
     let mut w = PacketWriter::new();
@@ -342,4 +350,202 @@ async fn wrong_hexid_rejected() {
     let fail = gs.recv().await.expect("no LoginServerFail");
     assert_eq!(fail[0], 0x01, "LoginServerFail opcode");
     assert_eq!(fail[1], 3, "REASON_WRONG_HEXID");
+}
+
+/// Connect and send `key` as the session Blowfish key, the first half of the
+/// handshake. The link still uses the static key afterwards.
+async fn connect_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimGameServer {
+    let stream = TcpStream::connect(gs_addr).await.unwrap();
+    let (read, write) = stream.into_split();
+    let mut gs = SimGameServer {
+        read,
+        write,
+        crypt: NewCrypt::new(GS_STATIC_BLOWFISH_KEY),
+    };
+    let init = gs.recv().await.expect("no InitLS");
+    let mut r = PacketReader::new(&init);
+    r.read_u8();
+    r.read_i32();
+    let key_len = r.read_i32().unwrap() as usize;
+    let modulus = BigUint::from_bytes_be(r.read_bytes(key_len).unwrap());
+
+    let c = BigUint::from_bytes_be(key).modpow(&BigUint::from(65537u32), &modulus);
+    let cb = c.to_bytes_be();
+    let mut block = vec![0u8; 64];
+    block[64 - cb.len()..].copy_from_slice(&cb);
+    let mut w = PacketWriter::new();
+    w.write_u8(0x00);
+    w.write_i32(block.len() as i32);
+    w.write_bytes(&block);
+    gs.send(w.into_bytes()).await;
+    gs
+}
+
+/// The next packet is `LoginServerFail` with `NOT_AUTHED`, and then the login
+/// server hangs up.
+async fn assert_not_authed(gs: &mut SimGameServer, case: &str) {
+    let fail = gs
+        .recv()
+        .await
+        .unwrap_or_else(|| panic!("{case}: no answer"));
+    assert_eq!(fail[..2], [0x01, 6], "{case}: LoginServerFail, NOT_AUTHED");
+    assert!(gs.recv().await.is_none(), "{case}: the link is closed");
+}
+
+/// Blowfish takes 4 to 56 bytes. Any other key is an error for that link alone,
+/// and its connection slot comes back: with one slot per address, the real game
+/// server still gets in.
+#[tokio::test]
+async fn a_key_of_a_bad_length_is_refused_and_frees_the_slot() {
+    let mut config = test_config();
+    config.enable_flood_protection = true;
+    config.fast_connection_time = 0;
+    config.max_connection_per_ip = 1;
+    let server = start_server(config).await;
+
+    for len in [3, 60] {
+        let mut gs = connect_with_key(server.gs_addr, &vec![0x11; len]).await;
+        assert_not_authed(&mut gs, &format!("a key of {len} bytes")).await;
+        // The slot is given back just after the socket closes.
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    register_game_server(server.gs_addr, 1, 7777).await;
+}
+
+/// The sizes in `GameServerAuth` come from a peer that has proved nothing yet.
+#[tokio::test]
+async fn forged_sizes_in_the_registration_are_refused() {
+    let server = start_server(test_config()).await;
+    let key = [0x11u8; 16];
+    for (hex_size, pair_count) in [
+        (-1, 0),
+        (0, 0),
+        (65, 0),
+        (i32::MAX, 0),
+        (4, -1),
+        (4, i32::MAX),
+    ] {
+        let mut gs = connect_with_key(server.gs_addr, &key).await;
+        gs.crypt = NewCrypt::new(&key);
+        let mut w = PacketWriter::new();
+        w.write_u8(0x01);
+        w.write_u8(1);
+        w.write_u8(0);
+        w.write_u8(0);
+        w.write_i16(7777);
+        w.write_i32(100);
+        w.write_i32(hex_size);
+        w.write_bytes(&vec![1; hex_size.clamp(0, 65) as usize]);
+        w.write_i32(pair_count);
+        gs.send(w.into_bytes()).await;
+        assert_not_authed(
+            &mut gs,
+            &format!("{hex_size} hexid bytes, {pair_count} hosts"),
+        )
+        .await;
+    }
+}
+
+/// A forged list length from a registered server ends that link in order, so
+/// the server can register again.
+#[tokio::test]
+async fn a_forged_list_length_does_not_lock_the_server_out() {
+    let server = start_server(test_config()).await;
+
+    let mut players = PacketWriter::new();
+    players.write_u8(0x02);
+    players.write_i16(-1);
+    let mut status = PacketWriter::new();
+    status.write_u8(0x06);
+    status.write_i32(i32::MAX);
+    for forged in [players.into_bytes(), status.into_bytes()] {
+        let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
+        gs.send(forged).await;
+        assert!(gs.recv().await.is_none(), "the link is closed");
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    register_game_server(server.gs_addr, 1, 7777).await;
+}
+
+/// With `AcceptNewGameServer` off, the shipped setting, a server the database
+/// knows still registers.
+#[tokio::test]
+async fn a_known_server_needs_no_accept_new_game_server() {
+    let mut config = test_config();
+    config.accept_new_gameserver = false;
+    let server = start_server(config).await;
+    register_game_server(server.gs_addr, 1, 7777).await;
+}
+
+/// Anyone can name an account at the game server, which turns them away and
+/// reports a logout. The owner, on the way there, keeps the login; and the
+/// answer says which session key it is about.
+#[tokio::test]
+async fn a_logout_does_not_undo_a_login_under_way() {
+    let server = start_server(test_config()).await;
+    let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
+    set_status_normal(&mut gs).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let (mut client, reply) = login(server.addr, "owner", "pw").await;
+    assert_eq!(reply[0], 0x03, "LoginOk");
+    let _ = gs.recv().await; // drain RequestCharacters
+    let [login_ok1, login_ok2, play_ok1, play_ok2] = select_server(&mut client, &reply).await;
+
+    let mut w = PacketWriter::new();
+    w.write_u8(0x03);
+    w.write_string("owner");
+    gs.send(w.into_bytes()).await;
+
+    for (play_ok1, accepted) in [(play_ok1.wrapping_add(1), 0), (play_ok1, 1)] {
+        let key = [play_ok1, play_ok2, login_ok1, login_ok2];
+        let mut w = PacketWriter::new();
+        w.write_u8(0x05);
+        w.write_string("owner");
+        for part in key {
+            w.write_i32(part);
+        }
+        gs.send(w.into_bytes()).await;
+
+        let auth = gs.recv().await.expect("no PlayerAuthResponse");
+        let mut r = PacketReader::new(&auth);
+        assert_eq!(r.read_u8().unwrap(), 0x03, "PlayerAuthResponse opcode");
+        assert_eq!(r.read_string().unwrap(), "owner");
+        assert_eq!(r.read_u8().unwrap(), accepted);
+        assert_eq!([(); 4].map(|()| r.read_i32().unwrap()), key);
+    }
+}
+
+/// A connection to the game-server port that never registers is closed, at
+/// either step of the handshake. A registered server may be silent.
+#[tokio::test]
+async fn a_link_that_does_not_register_is_closed() {
+    let limit = Duration::from_secs(1);
+    let timeouts = Timeouts {
+        game_server_auth: limit,
+        ..Timeouts::default()
+    };
+    let server = start_server_with(test_config(), timeouts).await;
+    let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
+
+    let stream = TcpStream::connect(server.gs_addr).await.unwrap();
+    let (read, write) = stream.into_split();
+    let mut silent = SimGameServer {
+        read,
+        write,
+        crypt: NewCrypt::new(GS_STATIC_BLOWFISH_KEY),
+    };
+    let init = silent.recv().await.expect("no InitLS");
+    assert_eq!(init[0], 0x00, "InitLS opcode");
+    let half_way = connect_with_key(server.gs_addr, &[0x11; 16]).await;
+    for (mut link, case) in [(silent, "silent"), (half_way, "half way")] {
+        let closed = tokio::time::timeout(Duration::from_secs(10), link.recv()).await;
+        let closed = closed.unwrap_or_else(|_| panic!("{case}: still open"));
+        assert!(closed.is_none(), "{case}");
+    }
+
+    tokio::time::sleep(limit).await;
+    let (_client, reply) = login(server.addr, "player", "pw").await;
+    assert_eq!(reply[0], 0x03, "LoginOk");
+    let request = gs.recv().await.expect("the registered server is linked");
+    assert_eq!(request[0], 0x05, "RequestCharacters opcode");
 }

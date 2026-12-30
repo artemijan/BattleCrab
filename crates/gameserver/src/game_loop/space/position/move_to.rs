@@ -11,7 +11,7 @@ use crate::game_loop::world::World;
 use data::model::movement::GeoPath;
 use network::server_packets;
 
-use super::{is_moving, maybe_position, set_position_heading};
+use super::{is_moving, maybe_position, reported, set_position_heading, stop_move_at};
 use crate::game_loop::net::broadcast;
 use data::model;
 
@@ -463,6 +463,36 @@ pub(crate) fn handle_cannot_move_anymore(world: &mut World, client_id: u32, body
     if !is_moving(world, object_id) {
         return;
     }
+    // Not Java: the point is taken only if the player can have got there
+    // (`reported`), and never while a slide is under way; otherwise the walk
+    // ends at the server's position.
+    let sliding = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.blink_active);
+    let verdict = if sliding {
+        Err("sliding")
+    } else if !reported::Z_RANGE.contains(&z) {
+        Err("abnormal z")
+    } else {
+        reported::accept(world, object_id, (x, y, z))
+    };
+    if let Err(reason) = verdict {
+        world
+            .objects
+            .remove_component::<components::space::PathWait>(&object_id);
+        stop_move_at(world, object_id, None);
+        if !sliding {
+            crate::game_loop::client::dispatch::report_refused(
+                world,
+                client_id,
+                "stop position",
+                &format!("Character {object_id} stopped at ({x}, {y}, {z}): {reason}"),
+            );
+        }
+        return;
+    }
+    let z = reported::grounded_z(world, object_id, (x, y, z));
     // `stopMove(loc)`: `_move = null`, `_cursorKeyMovement = false`, and land
     // where the client says it stopped.
     world

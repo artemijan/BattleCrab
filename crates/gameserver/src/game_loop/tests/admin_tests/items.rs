@@ -11,7 +11,7 @@ fn admin_create_item_adds_to_gm_inventory() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7201, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("create_item 57 1000"));
+    gm_cmd_confirmed(&mut world, "create_item 57 1000");
     assert_eq!(
         world
             .objects
@@ -33,7 +33,7 @@ fn admin_delete_item_trims_a_stack_by_object_id() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7211, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("create_item 57 1000"));
+    gm_cmd_confirmed(&mut world, "create_item 57 1000");
     fn inv(w: &World) -> &Inventory {
         w.objects.get_component::<Inventory>(&7211).unwrap()
     }
@@ -64,7 +64,7 @@ fn admin_delete_item_rejects_unowned_object_id() {
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0300..0x4000_0400;
     let mut gm_rx = ingame_player_access(&mut world, 1, 7212, 100);
-    on_packet(&mut world, 1, build_admin("create_item 57 50"));
+    gm_cmd_confirmed(&mut world, "create_item 57 50");
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("delete_item 123456789 1"));
@@ -146,7 +146,7 @@ fn admin_create_item_rejects_unknown_id() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7204, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("create_item 99999999 5"));
+    gm_cmd_confirmed(&mut world, "create_item 99999999 5");
     assert_eq!(
         count_system_messages(&drain(&mut gm_rx)),
         1,

@@ -56,7 +56,7 @@ fn has_requester(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<data::model::Player>(&oid)
-        .is_some_and(|p| p.active_requester.is_some())
+        .is_some_and(|p| p.active_request.is_some())
 }
 
 fn answer(world: &mut World, cid: u32, accept: bool) {

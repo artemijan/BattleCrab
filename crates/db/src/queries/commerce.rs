@@ -5,8 +5,9 @@ use data::model::char_data::CharData;
 use entities::entity;
 
 use entities::sea_orm::DatabaseConnection;
+use entities::sea_orm::DbErr;
 use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
-use tracing::warn;
+use tracing::{error, warn};
 
 /// One row of `character_offline_trade` with its `character_offline_trade_items`
 /// lines and the full character behind it.
@@ -85,7 +86,14 @@ pub(crate) async fn load_offline_traders(db: &DatabaseConnection) -> Vec<Offline
             .all(db)
             .await
             .unwrap_or_default();
-        let Some(char) = load_character(db, row.char_id).await else {
+        let char = load_character(db, row.char_id).await.unwrap_or_else(|e| {
+            error!(
+                "DB thread: character {} could not be read: {e}",
+                row.char_id
+            );
+            None
+        });
+        let Some(char) = char else {
             warn!(
                 "DB thread: offline shop for missing character {}; skipped.",
                 row.char_id
@@ -122,30 +130,25 @@ pub(crate) async fn load_buy_list_stock(db: &DatabaseConnection) -> Vec<(i32, i3
 
 /// `ItemCommissionManager`'s constructor: every `commission_items` row paired
 /// with its `items` row (`loc = COMMISSION`). A row whose item is gone is
-/// skipped with a warning, as Java skips it. Fail-open (empty) if the tables
-/// are absent.
+/// skipped with a warning, as Java skips it.
 pub(crate) async fn load_commission_items(
     db: &DatabaseConnection,
-) -> Vec<super::super::CommissionItemRow> {
+) -> Result<Vec<super::super::CommissionItemRow>, DbErr> {
     let items = entity::items::Entity::find()
         .filter(entity::items::Column::Loc.eq("COMMISSION"))
         .all(db)
-        .await
-        .unwrap_or_default();
+        .await?;
     let owners: rustc_hash::FxHashMap<i32, i32> = items
         .iter()
         .map(|r| (r.object_id, r.owner_id.unwrap_or(0)))
         .collect();
     let mut by_object: rustc_hash::FxHashMap<i32, data::model::char_data::ItemRow> =
         super::character_load::with_extras(db, items)
-            .await
+            .await?
             .into_iter()
             .map(|r| (r.object_id, r))
             .collect();
-    let rows = entity::commission_items::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default();
+    let rows = entity::commission_items::Entity::find().all(db).await?;
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
         let Some(item) = by_object.remove(&r.item_object_id) else {
@@ -165,5 +168,5 @@ pub(crate) async fn load_commission_items(
             discount_percent: r.discount_in_percentage,
         });
     }
-    out
+    Ok(out)
 }

@@ -73,6 +73,9 @@ fn writes_the_diagnostic_and_error_files() {
 
     tracing::info!(marker = "info-marker", "a diagnostic line");
     tracing::error!(marker = "error-marker", "an incident");
+    // What a player typed, trying to write a line of their own.
+    let typed = "hi\n2026-01-01T00:00:00Z ERROR forged\u{2028}forged";
+    tracing::warn!(said = %typed, "chat: {typed}");
 
     // Flushes both writer threads.
     drop(guard);
@@ -111,6 +114,15 @@ fn writes_the_diagnostic_and_error_files() {
         !err_body.contains("info-marker"),
         "the error file must not receive INFO lines: {err_body}"
     );
+
+    // Three events, three lines, in both formats.
+    let body = wait_for_contents(&main, "forged");
+    let ours = |body: &str| body.lines().filter(|l| l.contains("forged")).count();
+    assert_eq!(ours(&body), 1, "{body}");
+    assert!(!body.contains('\u{2028}'), "{body}");
+    let err_body = wait_for_contents(&err, "forged");
+    assert_eq!(err_body.lines().count(), 2, "{err_body}");
+    assert!(!err_body.contains('\u{2028}'), "{err_body}");
 
     // The stable path an operator tails, since rotation dates the real
     // filenames. `tracing-appender` builds the link target by joining the log

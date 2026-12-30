@@ -1216,6 +1216,7 @@ fn pay_manufacturer(world: &mut World, player: i32, manufacturer: i32, price: i6
         return false;
     };
     inventory::send_inventory_update(world, player, vec![change]);
+    world.unsaved_moves.link(player, manufacturer);
     if let Some(changes) =
         inventory::add_inventory_item_changes(world, manufacturer, ADENA_ID, price)
     {

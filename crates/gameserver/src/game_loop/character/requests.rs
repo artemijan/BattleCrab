@@ -3,6 +3,13 @@
 //! and war-surrender requests. A request lives 15 seconds on the requester's
 //! side and is never timed out by a task; every reader checks the clock.
 //!
+//! Java bug, fixed: `_activeRequester` is one slot for every kind of request and
+//! does not say which kind is in it, so each answer packet took whatever was
+//! there: a friend invite could be answered as a trade, a duel or a command
+//! channel its sender never asked for. The slot here keeps the kind
+//! ([`TransactionKind`]), and an answer reads it with [`requester_for`]: a
+//! request of another kind is not answered and waits for its own.
+//!
 //! Clan and alliance invites (Java `RequestPartner`) and party invites (Java
 //! `PartyRequest`) keep their own state in `PendingPartnerRequest` and
 //! `PendingRequest`.
@@ -10,6 +17,7 @@
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::commerce::Trade;
+use data::model::components::social::{ActiveRequest, TransactionKind};
 
 /// Java `Player.REQUEST_TIMEOUT`, in seconds.
 const REQUEST_TIMEOUT_SECONDS: u64 = 15;
@@ -23,21 +31,35 @@ pub(crate) fn is_request_expired(world: &World, oid: i32) -> bool {
     player(world, oid).is_none_or(|p| p.request_expire_tick <= world.tick)
 }
 
-/// Java `Player.getActiveRequester()`: the requester, dropped on read once
-/// their request has expired, unless a trade window is open.
-pub(crate) fn active_requester(world: &mut World, oid: i32) -> Option<i32> {
-    let requester = player(world, oid)?.active_requester?;
-    if is_request_expired(world, requester) && !world.objects.has_component::<Trade>(&oid) {
-        set_active_requester(world, oid, None);
+/// The request waiting on `oid`, dropped on read once it has expired, unless a
+/// trade window is open.
+fn active_request(world: &mut World, oid: i32) -> Option<ActiveRequest> {
+    let request = player(world, oid)?.active_request?;
+    if is_request_expired(world, request.requester) && !world.objects.has_component::<Trade>(&oid) {
+        clear_active_request(world, oid);
         return None;
     }
-    Some(requester)
+    Some(request)
 }
 
-/// Java `Player.setActiveRequester(requester)`.
-pub(crate) fn set_active_requester(world: &mut World, oid: i32, requester: Option<i32>) {
+/// Java `Player.getActiveRequester()`: who asked, whatever they asked. For the
+/// "is on another task" checks; an answer uses [`requester_for`].
+pub(crate) fn active_requester(world: &mut World, oid: i32) -> Option<i32> {
+    active_request(world, oid).map(|r| r.requester)
+}
+
+/// Who waits for `oid`'s answer to a request of this `kind`. A pending request
+/// of another kind stays where it is.
+pub(crate) fn requester_for(world: &mut World, oid: i32, kind: TransactionKind) -> Option<i32> {
+    active_request(world, oid)
+        .filter(|r| r.kind == kind)
+        .map(|r| r.requester)
+}
+
+/// Java `Player.setActiveRequester(null)`.
+pub(crate) fn clear_active_request(world: &mut World, oid: i32) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-        p.active_requester = requester;
+        p.active_request = None;
     }
 }
 
@@ -72,9 +94,16 @@ pub(crate) fn block_request(world: &mut World, oid: i32) {
 }
 
 /// Java `Player.onTransactionRequest(partner)`.
-pub(crate) fn on_transaction_request(world: &mut World, requester: i32, partner: i32) {
+pub(crate) fn on_transaction_request(
+    world: &mut World,
+    requester: i32,
+    partner: i32,
+    kind: TransactionKind,
+) {
     start_request_clock(world, requester);
-    set_active_requester(world, partner, Some(requester));
+    if let Some(p) = world.objects.get_component_mut::<Player>(&partner) {
+        p.active_request = Some(ActiveRequest { requester, kind });
+    }
 }
 
 /// Java `Player.onTransactionResponse()`.

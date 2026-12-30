@@ -5,6 +5,9 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 pub const HEADER_SIZE: usize = 2;
 
+/// The largest payload one frame can carry: the 16-bit length counts the header.
+pub const MAX_FRAME_PAYLOAD: usize = u16::MAX as usize - HEADER_SIZE;
+
 /// Reads one frame; returns the payload (without header), or `None` on a
 /// clean EOF before the header. Oversized/undersized frames are IO errors.
 pub async fn read_frame<R: AsyncRead + Unpin>(
@@ -38,10 +41,20 @@ pub async fn read_frame<R: AsyncRead + Unpin>(
 /// one buffer and issue a single `write_all` (see the game server's
 /// per-connection task), which collapses both the syscall count and the
 /// segment count to one per wakeup instead of two per packet.
-pub fn frame_into(buf: &mut Vec<u8>, payload: &[u8]) {
-    let total = (payload.len() + HEADER_SIZE) as u16;
+///
+/// A payload over [`MAX_FRAME_PAYLOAD`] is an `InvalidInput` error and leaves
+/// `buf` as it was. Its length would wrap in the header, and the receiver would
+/// read the rest of the payload as packets of its own.
+pub fn frame_into(buf: &mut Vec<u8>, payload: &[u8]) -> std::io::Result<()> {
+    let Ok(total) = u16::try_from(payload.len() + HEADER_SIZE) else {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("a payload of {} bytes does not fit a frame", payload.len()),
+        ));
+    };
     buf.extend_from_slice(&total.to_le_bytes());
     buf.extend_from_slice(payload);
+    Ok(())
 }
 
 /// Writes one frame: header (payload length + 2, LE) followed by the payload.
@@ -49,13 +62,34 @@ pub fn frame_into(buf: &mut Vec<u8>, payload: &[u8]) {
 /// Header and payload go out in a **single** `write_all`; splitting them was
 /// worth a wasted syscall and a 2-byte TCP segment per packet under
 /// `TCP_NODELAY`. Use [`frame_into`] directly when more than one packet is
-/// ready, so they share a write too.
+/// ready, so they share a write too. A payload that does not fit a frame is an
+/// error, and nothing is written.
 pub async fn write_frame<W: AsyncWrite + Unpin>(
     write: &mut W,
     payload: &[u8],
 ) -> std::io::Result<()> {
     let mut buf = Vec::with_capacity(payload.len() + HEADER_SIZE);
-    frame_into(&mut buf, payload);
+    frame_into(&mut buf, payload)?;
     write.write_all(&buf).await?;
     write.flush().await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The header holds every length up to its own maximum, and a payload one
+    /// byte longer is refused instead of announced as an empty frame.
+    #[test]
+    fn a_payload_too_long_for_the_header_is_refused() {
+        let mut buf = vec![7];
+        frame_into(&mut buf, &vec![1; MAX_FRAME_PAYLOAD]).unwrap();
+        assert_eq!(buf[..3], [7, 0xFF, 0xFF]);
+        assert_eq!(buf.len(), 1 + HEADER_SIZE + MAX_FRAME_PAYLOAD);
+
+        let mut buf = vec![7];
+        let err = frame_into(&mut buf, &vec![1; MAX_FRAME_PAYLOAD + 1]).unwrap_err();
+        assert_eq!(err.kind(), std::io::ErrorKind::InvalidInput);
+        assert_eq!(buf, [7], "nothing of the refused packet is left behind");
+    }
 }

@@ -297,6 +297,7 @@ pub(crate) fn finish_equip_change(
     if changed.is_empty() {
         return;
     }
+    let unavailable_before = super::conditions::unavailable_in_bag(world, object_id);
     let changed = settle_equip_change(world, client_id, object_id, changed);
 
     // …and finally Java's `sendInventoryUpdate` — the `InventoryUpdate` plus the
@@ -304,6 +305,7 @@ pub(crate) fn finish_equip_change(
     let changes = inventory::modified_changes(world, object_id, &changed);
     inventory::send_inventory_update(world, object_id, changes);
     refresh_after_paperdoll_change(world, object_id);
+    super::conditions::resend_availability(world, object_id, &unavailable_before);
     // NB: no shadow-item mana is spent here. Java burns a point in
     // `Player.useEquipableItem` alone — for the one item the player clicked —
     // and this helper stands in for a good deal more than that click: an

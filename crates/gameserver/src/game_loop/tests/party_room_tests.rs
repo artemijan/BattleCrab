@@ -1083,7 +1083,8 @@ fn requester_of(world: &World, oid: i32) -> Option<i32> {
     world
         .objects
         .get_component::<data::model::Player>(&oid)
-        .and_then(|p| p.active_requester)
+        .and_then(|p| p.active_request)
+        .map(|r| r.requester)
 }
 
 /// Java `_requestExpireTime > now`: `oid`'s own request is still running.

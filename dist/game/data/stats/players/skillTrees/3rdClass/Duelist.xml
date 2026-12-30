@@ -50,5 +50,8 @@
 		<skill skillName="Triple Sonic Slash" skillId="261" skillLevel="27" getLevel="83" levelUpSp="9000" />
 		
 		<skill skillName="Master of Combat" skillId="430" skillLevel="4" getLevel="84" levelUpSp="9500" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="83" levelUpSp="8000" />
 	</skillTree>
 </list>

@@ -12,10 +12,12 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 
-use crate::auth::{cookie, token, verify_password};
+use crate::auth::{cookie, hash_password, token, verify_password};
 use crate::db::accounts;
 use crate::error::{ApiError, ApiResult};
-use crate::routes::{client_ip, current_account, validate_email, validate_password};
+use crate::routes::{
+    MAX_EMAIL_LENGTH, client_ip, current_account, log_safe, validate_email, validate_password,
+};
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -98,7 +100,10 @@ async fn send_verification(app: &AppState, email: &str) {
         .send_email_verification(email, email, &link)
         .await
     {
-        tracing::error!("failed to send verification email for {email}: {e}");
+        tracing::error!(
+            "failed to send verification email for {}: {e}",
+            log_safe(email)
+        );
     }
 }
 
@@ -125,14 +130,14 @@ async fn register(
     }
 
     let email = validate_email(&body.email)?;
-    validate_password(&body.password, &app.config)?;
+    let password = validate_password(&body.password, &app.config)?;
 
     // The game's scheme — see DASHBOARD.md §3.1. The master account never
     // logs into the game, but the game accounts created under it reuse this
     // hashing, so there is one implementation for both.
-    let hash = commons::crypt::hash_password(&body.password);
+    let hash = hash_password(password).await;
     let account = accounts::create_master(&app.db, &email, &hash).await?;
-    tracing::info!("registered master account {email}");
+    tracing::info!("registered master account {}", log_safe(&email));
     commons::audit::record(
         commons::audit::Category::Accounting,
         serde_json::json!({
@@ -157,30 +162,55 @@ async fn login(
 ) -> ApiResult<impl IntoResponse> {
     // Not `validate_email`: a stricter validator would turn a login attempt for
     // an address that predates the current rules into a 400 instead of a clean
-    // "invalid credentials". Normalize only.
+    // "invalid credentials". Normalize only — but an address no account can have
+    // gets that answer here, before it becomes a limiter key or a log line.
     let email = accounts::normalize_email(&body.email);
+    if email.len() > MAX_EMAIL_LENGTH {
+        return Err(ApiError::InvalidCredentials);
+    }
 
     // Limit per-IP *and* per-account: neither a spray from many IPs at one
     // account nor a walk of many accounts from one IP should get a free pass.
-    // Both checks run unconditionally — `check` records the attempt, and
-    // short-circuiting would leave one budget silently untouched.
+    // The account's budget is charged even when the address is over its own:
+    // short-circuiting would leave it silently untouched. Only a new account
+    // key is not added then, or one address could fill the limiter's table with
+    // names. Nothing is lost by it: such an attempt is refused below, or costs a
+    // captcha.
     let ip = client_ip(&headers, &peer);
     let ip_key = format!("ip:{ip}");
     let account_key = format!("account:{email}");
+    let pair_key = format!("{ip} {email}");
     let ip_ok = app.login_limiter.check(&ip_key);
-    let account_ok = app.login_limiter.check(&account_key);
-    if !ip_ok || !account_ok {
+    let (account_ok, pair_ok) = if ip_ok {
+        (
+            app.login_limiter.check(&account_key),
+            app.login_pair_limiter.check(&pair_key),
+        )
+    } else {
+        (
+            app.login_limiter.check_known(&account_key),
+            app.login_pair_limiter.check_known(&pair_key),
+        )
+    };
+    // Anyone can spend an account's budget, so that alone must not refuse its
+    // owner. With a verifier it costs a captcha; without one, each address is
+    // left with a few tries of its own on that account.
+    let captcha = app.turnstile.is_enabled();
+    if !ip_ok || (!account_ok && (captcha || !pair_ok)) {
         // With no verifier configured the limiter stays a hard stop — it is
-        // the primary defence for the unsalted SHA-1 hashes, and a missing
-        // env var must not turn into a bypass.
-        if !app.turnstile.is_enabled() {
-            tracing::warn!("rate limited login for {email} from {ip}");
+        // the primary defence against guessing, and a missing env var must not
+        // turn into a bypass.
+        if !captcha {
+            tracing::warn!("rate limited login for {} from {ip}", log_safe(&email));
             return Err(ApiError::RateLimited);
         }
         // A valid single-use token buys exactly this attempt past the limiter:
         // each further try costs the caller another solved challenge. Missing
         // token → `captcha_required`, which is the SPA's cue to show the widget.
-        tracing::warn!("rate limited login for {email} from {ip} — demanding a captcha");
+        tracing::warn!(
+            "rate limited login for {} from {ip} — demanding a captcha",
+            log_safe(&email)
+        );
         app.turnstile
             .verify(body.captcha_token.as_deref(), Some(&ip))
             .await?;
@@ -196,7 +226,7 @@ async fn login(
         .as_ref()
         .map(|a| a.password.clone())
         .unwrap_or_default();
-    let ok = verify_password(&body.password, &stored);
+    let ok = verify_password(&body.password, &stored).await;
 
     let Some(account) = account.filter(|_| ok) else {
         return Err(ApiError::InvalidCredentials);
@@ -210,15 +240,53 @@ async fn login(
     }
 
     // A legitimate user who fumbled a few attempts shouldn't stay throttled.
-    app.login_limiter.reset(&ip_key);
-    app.login_limiter.reset(&account_key);
+    // Only this address's attempts on this account are given back: a login of
+    // one's own must not buy more guesses at other accounts.
+    let spent = app.login_pair_limiter.take(&pair_key);
+    app.login_limiter.refund(&ip_key, spent);
+    app.login_limiter.refund(&account_key, spent);
+
+    let hash = upgraded_hash(&app, &account, &body.password).await?;
 
     // An unverified address can still sign in — it just carries `isVerified:
     // false` so the SPA can nag. Locking the account out would strand anyone
     // whose verification mail bounced, with no way to ask for another.
-    let headers = session_headers(&app, account.subject(), &account.password)?;
+    let headers = session_headers(&app, account.subject(), &hash)?;
     let view = AccountView::new(&account, &app.config);
     Ok((headers, Json(view)))
+}
+
+/// The stored hash of an account whose `password` was just verified, for its
+/// session. A hash of the old kind is replaced by a salted one first, which
+/// ends the account's other sessions this once: they sign over the hash.
+async fn upgraded_hash(
+    app: &AppState,
+    account: &accounts::Account,
+    password: &str,
+) -> ApiResult<String> {
+    if !commons::crypt::password_needs_upgrade(&account.password) {
+        return Ok(account.password.clone());
+    }
+    let hash = hash_password(password).await;
+    let subject = account.subject();
+    match accounts::replace_master_password(&app.db, subject, &account.password, &hash).await {
+        Ok(true) => return Ok(hash),
+        Ok(false) => {}
+        // The next login tries again.
+        Err(e) => {
+            tracing::warn!("no salted hash for {}: {e}", log_safe(subject));
+            return Ok(account.password.clone());
+        }
+    }
+    // Stored anew since it was read: by another login's upgrade, or because the
+    // password was changed, and then this one is no longer good.
+    let current = accounts::find_master_by_email(&app.db, subject)
+        .await?
+        .ok_or(ApiError::InvalidCredentials)?;
+    if !verify_password(password, &current.password).await {
+        return Err(ApiError::InvalidCredentials);
+    }
+    Ok(current.password)
 }
 
 async fn logout(State(app): State<AppState>) -> ApiResult<impl IntoResponse> {
@@ -239,8 +307,12 @@ async fn me(State(app): State<AppState>, headers: HeaderMap) -> ApiResult<Json<A
 }
 
 /// Re-sends the confirmation mail for the signed-in account.
+///
+/// Limited per address and per account: anyone can register somebody else's
+/// address, and each request puts another mail in that inbox.
 async fn resend_verification(
     State(app): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> ApiResult<StatusCode> {
     let account = current_account(&app, &headers).await?;
@@ -255,6 +327,11 @@ async fn resend_verification(
     let Some(email) = account.email.as_deref() else {
         return Err(ApiError::BadRequest("no email address on file".into()));
     };
+    if !app.resend_ip_limiter.check(&client_ip(&headers, &peer))
+        || !app.resend_account_limiter.check(email)
+    {
+        return Err(ApiError::RateLimited);
+    }
     send_verification(&app, email).await;
     Ok(StatusCode::ACCEPTED)
 }
@@ -302,7 +379,7 @@ async fn forgot_password(
             .send_password_reset(&subject, &subject, &link)
             .await
         {
-            tracing::error!("failed to send reset email for {subject}: {e}");
+            tracing::error!("failed to send reset email for {}: {e}", log_safe(&subject));
         }
     }
     Ok(StatusCode::ACCEPTED)
@@ -318,7 +395,7 @@ async fn reset_password(
     State(app): State<AppState>,
     Json(body): Json<ResetPasswordRequest>,
 ) -> ApiResult<StatusCode> {
-    validate_password(&body.password, &app.config)?;
+    let password = validate_password(&body.password, &app.config)?;
 
     // The token carries the address in cleartext, but is only trusted after the
     // HMAC verifies against that account's *current* hash — which is what makes
@@ -331,9 +408,12 @@ async fn reset_password(
     let subject = token::verify_reset(&app.key, &body.token, &account.password)
         .ok_or(ApiError::InvalidToken)?;
 
-    let hash = commons::crypt::hash_password(&body.password);
-    accounts::set_master_password(&app.db, &subject, &hash).await?;
-    tracing::info!("password reset for {subject}");
+    let hash = hash_password(password).await;
+    // Another use of the same link may have got here first.
+    if !accounts::replace_master_password(&app.db, &subject, &account.password, &hash).await? {
+        return Err(ApiError::InvalidToken);
+    }
+    tracing::info!("password reset for {}", log_safe(&subject));
     // A completed reset kills every outstanding session, so this is the record
     // that explains why someone was suddenly logged out everywhere.
     commons::audit::record(

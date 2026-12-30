@@ -34,5 +34,8 @@
 		
 		<skill skillName="Dual Blow" skillId="928" skillLevel="1" getLevel="83" levelUpSp="9000" />
 		<skill skillName="Wind Riding" skillId="769" skillLevel="1" getLevel="83" levelUpSp="9000" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Counter Critical" skillId="1542" skillLevel="1" getLevel="83" levelUpSp="8000" />
 	</skillTree>
 </list>

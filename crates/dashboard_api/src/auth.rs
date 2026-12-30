@@ -50,14 +50,29 @@ impl SigningKey {
     }
 }
 
-/// Verify a plaintext password against the stored game hash.
+/// Verify a plaintext password against the stored hash, of either kind (§3.1),
+/// away from the async workers: it is slow on purpose.
 ///
-/// This is `Base64(SHA1(pw))` — the scheme the game client requires (§3.1).
-/// Compared in constant time even though the hash is public-ish, because the
-/// comparison runs on attacker-supplied input on every login.
-pub fn verify_password(plaintext: &str, stored_hash: &str) -> bool {
-    let candidate = commons::crypt::hash_password(plaintext);
-    candidate.as_bytes().ct_eq(stored_hash.as_bytes()).into()
+/// The password is trimmed as when it is set. It is tried as typed too: one
+/// set before the trim may have a space at its end in the hash. Whether both
+/// are tried depends on what was typed only, so the time taken says nothing
+/// about the account.
+pub async fn verify_password(plaintext: &str, stored_hash: &str) -> bool {
+    let (typed, stored) = (plaintext.to_string(), stored_hash.to_string());
+    commons::crypt::run_password_hashing(move || {
+        let trimmed = commons::crypt::trim_credential(&typed);
+        let as_set_now = commons::crypt::verify_password(trimmed, &stored);
+        let as_typed = trimmed != typed && commons::crypt::verify_password(&typed, &stored);
+        as_set_now || as_typed
+    })
+    .await
+}
+
+/// What to store for `password`: its trimmed form, as the login server compares
+/// it. Away from the async workers, like [`verify_password`].
+pub async fn hash_password(password: &str) -> String {
+    let password = commons::crypt::trim_credential(password).to_string();
+    commons::crypt::run_password_hashing(move || commons::crypt::hash_password(&password)).await
 }
 
 pub fn now_unix() -> i64 {
@@ -71,11 +86,17 @@ pub fn now_unix() -> i64 {
 mod tests {
     use super::*;
 
-    #[test]
-    fn verifies_against_the_game_hash() {
+    #[tokio::test]
+    async fn verifies_against_the_game_hash() {
         // Same vector commons::crypt asserts, reached through our wrapper.
-        assert!(verify_password("test", "qUqP5cyxm6YcTAhz05Hph5gvu9M="));
-        assert!(!verify_password("Test", "qUqP5cyxm6YcTAhz05Hph5gvu9M="));
+        let old = "qUqP5cyxm6YcTAhz05Hph5gvu9M=";
+        for stored in [old, &hash_password(" test").await] {
+            assert!(verify_password("test", stored).await);
+            assert!(!verify_password("Test", stored).await);
+            assert!(verify_password("\u{a0}test ", stored).await);
+        }
+        let set_before_the_trim = commons::crypt::sha1_password("test ");
+        assert!(verify_password("test ", &set_before_the_trim).await);
     }
 
     #[test]

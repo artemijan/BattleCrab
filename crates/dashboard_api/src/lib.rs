@@ -2,8 +2,8 @@
 //!
 //! Design: `docs/DASHBOARD.md`. The load-bearing constraints:
 //!
-//! - Passwords are stored as `Base64(SHA1(pw))` because the game client
-//!   requires it; web login verifies the same hash (§3.1, §5.2).
+//! - Passwords are stored in the login server's format, salted and slow; web
+//!   login verifies the same hash (§3.1, §5.2).
 //! - `characters` is read-only — live character state is memory-first in the
 //!   game server and any write would be clobbered by autosave (§3.2).
 //! - No tables of our own in the game database: sessions are signed cookies and
@@ -20,6 +20,7 @@ pub mod cors;
 pub mod csrf;
 pub mod db;
 pub mod error;
+pub mod headers;
 pub mod items;
 pub mod logsearch;
 pub mod mail;
@@ -32,6 +33,7 @@ pub mod web;
 use std::time::Duration;
 
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, header};
 use tower_http::compression::CompressionLayer;
@@ -54,6 +56,8 @@ use crate::state::AppState;
 /// - `X-Requested-With` must be allowed: the client sends it on mutations and
 ///   the CSRF gate rejects requests without it (`csrf.rs`). It is also what
 ///   forces a preflight, which is the point.
+/// - Every method the SPA uses must be listed (`web/dashboard/src/lib/api.ts`).
+///   For one that is missing the browser sends the preflight and then nothing.
 /// - `Vary: Origin` is set by `CorsLayer` automatically — without it a shared
 ///   cache could serve one origin's `Allow-Origin` to another.
 ///
@@ -88,7 +92,13 @@ fn cors_layer(state: &AppState) -> CorsLayer {
     CorsLayer::new()
         .allow_origin(allow_origin)
         .allow_credentials(true)
-        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
         .allow_headers([
             header::CONTENT_TYPE,
             header::HeaderName::from_static("x-requested-with"),
@@ -96,11 +106,17 @@ fn cors_layer(state: &AppState) -> CorsLayer {
         .max_age(Duration::from_secs(600))
 }
 
+/// The largest request body the API reads. Every body is a small JSON object;
+/// the largest is a sign-in with a Turnstile token (up to 2 KB) or a password
+/// reset. axum's own limit is 2 MB.
+const MAX_BODY_BYTES: usize = 16 * 1024;
+
 pub fn app(state: AppState) -> Router {
     // Layer order matters: CORS is outermost so that *error* responses carry the
     // headers too. Without that a 401 or 429 reaches the browser as an opaque
     // "network error" and the SPA cannot show why the request failed.
     let api = routes::api_router()
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         // Applied to the API only: the SPA fallback serves GETs and needs no
         // CSRF gate. OPTIONS is exempt inside, so preflights pass through.
         .layer(axum::middleware::from_fn(csrf::require_custom_header))
@@ -111,5 +127,10 @@ pub fn app(state: AppState) -> Router {
         .fallback(web::serve_spa)
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http())
+        // Outermost: refusals and preflights carry the headers too.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            headers::add_security_headers,
+        ))
         .with_state(state)
 }

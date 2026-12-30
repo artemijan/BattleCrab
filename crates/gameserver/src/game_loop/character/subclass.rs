@@ -964,6 +964,7 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
         if index == 0 {
             // Base slot: the character's identity really does change.
             p.base_class_id = class_id;
+            p.race = data::model::class_names::race_of_base_class(class_id, p.race);
         } else if let Some(slot) = p.subclasses.iter_mut().find(|s| s.class_index == index) {
             // Subclass slot: only that slot advances — the base class is
             // untouched. Overwriting it here would silently rewrite what the

@@ -3,8 +3,8 @@
 
 use super::*;
 
-/// Real-data stat parity: a level-1 Human Mystic loaded with the *real* class
-/// starting gear (`initialEquipment.xml`, replayed through the equip-slot logic)
+/// Real-data stat parity: a level-1 Human Mystic loaded with the original's
+/// starting gear (replayed through the equip-slot logic)
 /// and *all* the class's level-1 autoGet skills (`skillTrees`), computed the
 /// same way enter-world does, must show exactly the numbers the Java client
 /// draws — including the Spellcraft-boosted casting speed of 599. Locks in the
@@ -19,24 +19,21 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     data.item_data = dist::items_owned();
     data.skill_data = dist::skills_owned();
     data.skill_trees = dist::skill_trees_owned();
-    data.initial_equipment = data::initial_equipment::InitialEquipmentData::load_from(DIST).into();
 
     let class_id = 10; // Human Mystic
 
-    // Replay the class starting equipment through the real equip-slot logic
-    // (mirrors `resolve_initial_items`), then hand the resolved paperdoll to
-    // `from_char` as stored `ItemRow`s.
+    // The original's starting gear (Apprentice's Wand, Tunic and Stockings) —
+    // this dist hands out better — through the real equip-slot logic, then the
+    // resolved paperdoll goes to `from_char` as stored `ItemRow`s.
     let mut inv = Inventory::new();
-    for (i, entry) in data.initial_equipment.get(class_id).iter().enumerate() {
+    for (i, item_id) in [6, 425, 461].into_iter().enumerate() {
         let oid = 1000 + i as i32;
-        inv.add_item(&data.item_data, oid, entry.item_id, entry.count);
-        if entry.equipped {
-            inv.equip_item(
-                &data.item_data,
-                oid,
-                data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
-            );
-        }
+        inv.add_item(&data.item_data, oid, item_id, 1);
+        inv.equip_item(
+            &data.item_data,
+            oid,
+            data::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+        );
     }
     let items = inventory_rows(&inv);
 

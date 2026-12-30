@@ -44,8 +44,9 @@ const PLACES: [(&str, i32); 8] = [
     ("PowerOfSoltkreig", 143),
     ("PowerOfLakcis", 146),
 ];
-/// The button, the race, the class it gives.
-const AWAKENINGS: [(i32, i32, i32); 34] = [
+/// The button, the race, the class it gives, less the support classes this
+/// server retired. An Orc mage becomes a Feoh Earth Lord.
+const AWAKENINGS: [(i32, i32, i32); 27] = [
     (1, 0, 148),
     (1, 1, 150),
     (1, 2, 151),
@@ -68,18 +69,11 @@ const AWAKENINGS: [(i32, i32, i32); 34] = [
     (5, 1, 168),
     (5, 2, 169),
     (5, 5, 170),
+    (5, 3, 174),
     (50, 0, 167),
-    (6, 0, 171),
-    (6, 1, 172),
-    (6, 2, 173),
-    (6, 3, 174),
-    (60, 3, 175),
     (7, 0, 176),
     (7, 1, 177),
     (7, 2, 178),
-    (8, 0, 179),
-    (8, 1, 180),
-    (8, 2, 181),
 ];
 /// Where the player's class has its power.
 fn place(ctx: &QuestCtx) -> Option<usize> {
@@ -98,7 +92,7 @@ fn power(class_id: i32) -> i32 {
         152..=157 => SAPYROS_POWER,
         158..=161 => ASHAGEN_POWER,
         162..=165 => CRANIGG_POWER,
-        166..=170 => SOLTKREIG_POWER,
+        166..=170 | 174 => SOLTKREIG_POWER,
         171..=175 => LEISTER_POWER,
         176..=178 => NAVIAROPE_POWER,
         _ => LAKCIS_POWER,

@@ -78,14 +78,14 @@ pub(crate) fn email_eq(email: &str) -> Expr {
 /// `loginserver::dao` (`AccountInfo` lowercases, and the game keys its authed
 /// clients on the lowercase form).
 pub fn normalize_login(login: &str) -> String {
-    login.trim().to_lowercase()
+    commons::crypt::trim_credential(login).to_lowercase()
 }
 
 /// Addresses are stored lowercased and compared case-insensitively. The local
 /// part is technically case-sensitive per RFC 5321, but no mail provider in
 /// practice treats it that way, and users do not recall how they capitalised it.
 pub fn normalize_email(email: &str) -> String {
-    email.trim().to_lowercase()
+    commons::crypt::trim_credential(email).to_lowercase()
 }
 
 /// Looks up a game account by login name. Cannot return a master account:
@@ -311,18 +311,23 @@ pub async fn game_accounts_for_master(
         .collect())
 }
 
-pub async fn set_master_password(
+/// Stores a master's new password in place of `old_hash`, the one the caller
+/// checked the password or the reset link against. Returns whether it did:
+/// hashing takes a while, and a password set in the meantime must not be undone.
+pub async fn replace_master_password(
     db: &DatabaseConnection,
     email: &str,
-    password_hash: &str,
-) -> ApiResult<()> {
-    Entity::update_many()
-        .col_expr(Column::Password, password_hash.into())
+    old_hash: &str,
+    new_hash: &str,
+) -> ApiResult<bool> {
+    let updated = Entity::update_many()
+        .col_expr(Column::Password, new_hash.into())
         .filter(Column::Login.is_null())
         .filter(email_eq(&normalize_email(email)))
+        .filter(Column::Password.eq(old_hash))
         .exec(db)
         .await?;
-    Ok(())
+    Ok(updated.rows_affected > 0)
 }
 
 /// Changes a game account's password. Callers must first confirm the account

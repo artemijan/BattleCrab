@@ -78,7 +78,13 @@ impl QuestScript for Q10338SeizeYourDestiny {
     /// `addCondNotClassId(JUDICATOR, "")`, `addCondIsNotSubClassActive("")`,
     /// `addCondMinLevel(85, "33477-07.html")` and
     /// `addCondInCategory(FOURTH_CLASS_GROUP, "33477-07.html")`, in order.
+    ///
+    /// Not in Java: closed with `AwakeningEnabled`, for its reward is the
+    /// awakening scroll.
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
+        if !ctx.world.cfg.character.awakening_enabled {
+            return Some("33477-closed.html".to_string());
+        }
         if ctx.player_race() == ERTHEIA {
             return Some("33477-08.html".to_string());
         }

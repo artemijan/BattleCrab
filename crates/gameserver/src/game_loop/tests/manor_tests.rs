@@ -192,7 +192,7 @@ fn add_stackable_item(world: &mut World, item_id: i32, price: i64) {
 /// the manor's current-period stock drops by the amount bought.
 #[test]
 fn buy_seed_trades_adena_for_seeds_and_decrements_stock() {
-    let (mut world, _rx) = chamberlain_world();
+    let (mut world, _rx, mut db) = chamberlain_world_db();
     world.cfg.general.allow_manor = true;
     // The sale needs a castle with an owner for the vault to exist.
     add_gludio(&mut world);
@@ -211,6 +211,7 @@ fn buy_seed_trades_adena_for_seeds_and_decrements_stock() {
         }],
     );
     inventory::add_inventory_item(&mut world, 100, ADENA_ID, 1_000);
+    drain_db(&mut db);
 
     // Buy 5 of seed 5016 (price 10 → 50 adena).
     let mut w = PacketWriter::new();
@@ -232,6 +233,7 @@ fn buy_seed_trades_adena_for_seeds_and_decrements_stock() {
         50,
         "and the sale went into the castle's vault (addToTreasuryNoTax)"
     );
+    super::castle_treasury_tests::assert_payer_saved_first(&mut db, 950);
 }
 
 /// **Seed money paid at a castle nobody owns leaves the economy.** Java's
@@ -393,6 +395,26 @@ fn sell_crop_cross_manor_charges_five_percent_fee() {
         world.manor.crop_procure_for(2, 5073, false).unwrap().amount,
         90,
         "manor 2's procurement dropped by 10"
+    );
+}
+
+/// One crop stack named on two lines (19, then all 20) is refused whole: it
+/// used to be paid for 39 crops.
+#[test]
+fn sell_crop_refuses_one_stack_named_twice() {
+    let (mut world, _rx, _db, crop_oid) = crop_sale_world(1, 0);
+    crate::game_loop::manor::handle_request_procure_crop_list(
+        &mut world,
+        1,
+        &procure_body(&[(crop_oid, 5073, 1, 19), (crop_oid, 5073, 1, 20)]),
+    );
+
+    assert_eq!(inv_count(&world, 1864), 0, "nothing was paid");
+    assert_eq!(inv_count(&world, 5073), 20, "the crops stay");
+    assert_eq!(
+        world.manor.crop_procure_for(1, 5073, false).unwrap().amount,
+        100,
+        "procurement stock unchanged"
     );
 }
 

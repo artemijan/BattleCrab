@@ -187,3 +187,20 @@ fn the_original_class_is_restored_at_login() {
     assert_eq!(bundle.player.original_class_id, Some(SIGEL_PHOENIX_KNIGHT));
     assert_eq!(bundle.player.base_template_class(), SIGEL_PHOENIX_KNIGHT);
 }
+
+/// He re-awakens nobody into a retired class, whatever class they come from.
+#[test]
+fn hardin_offers_no_retired_class() {
+    for class in 148..=181 {
+        let (mut world, mut rx, hardin) = hardin_world(class);
+        give_item(&mut world, PLAYER, 990_103, CHAOS_ESSENCE, 1);
+        drain(&mut rx);
+        event(&mut world, hardin, "list");
+        let html = served_html(&mut rx).expect("the list");
+        for c in data::model::class_names::all_class_ids()
+            .filter(|&c| data::model::class_names::is_retired(c))
+        {
+            assert!(!offers(&html, c), "{class} to {c}");
+        }
+    }
+}

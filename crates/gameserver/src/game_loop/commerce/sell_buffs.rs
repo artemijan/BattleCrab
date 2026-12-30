@@ -661,6 +661,7 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
         return;
     }
     inventory::take_items(world, client_id, buyer_oid, payment_id, price);
+    world.unsaved_moves.link(buyer_oid, seller_oid);
     inventory::add_inventory_item(world, seller_oid, payment_id, price);
     crate::game_loop::helpers::spend_mp(world, seller_oid, mp_cost);
     // `skill.activateSkill(seller, player)` — the *seller* casts it on the

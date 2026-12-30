@@ -649,3 +649,64 @@ fn enter_world_derives_privs_from_rank_table() {
     let p = world.objects.get_component::<Player>(&3002).unwrap();
     assert_eq!((p.clan_privs, p.power_grade), (0x0C, 5));
 }
+
+/// J, fixed: in Java a CL_MANAGE_RANKS holder gives any rank to anyone,
+/// themselves included. Only the leader does here; an officer stays at or
+/// below their own rank and privileges.
+#[test]
+fn an_officer_re_ranks_only_within_their_own_standing() {
+    use data::model::clan::{CL_JOIN_CLAN, CL_MANAGE_RANKS, CL_VIEW_WAREHOUSE};
+
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let _a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut o_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    let members = [3001, 3002, 3003, 3004];
+    install_clan(&mut world, 5000, &members);
+    let clan = world.clans.get_mut(&5000).unwrap();
+    // Rank 4 is above the officer's 5 with nothing more to it; rank 6 is below
+    // but opens the warehouse, which the officer may not.
+    for (rank, privs) in [
+        (2, CL_MANAGE_RANKS | CL_JOIN_CLAN | CL_VIEW_WAREHOUSE),
+        (4, CL_JOIN_CLAN),
+        (5, CL_MANAGE_RANKS | CL_JOIN_CLAN),
+        (6, CL_VIEW_WAREHOUSE),
+        (7, CL_JOIN_CLAN),
+    ] {
+        clan.rank_privs.insert(rank, privs);
+    }
+    for (member, grade) in clan.members.iter_mut().zip([1, 5, 2, 8]) {
+        member.power_grade = grade;
+    }
+    world
+        .objects
+        .get_component_mut::<Player>(&3002)
+        .unwrap()
+        .clan_privs = CL_MANAGE_RANKS | CL_JOIN_CLAN;
+    // The member's rank after `client_id` asked for `grade`.
+    let set = |world: &mut World, client_id: u32, oid: i32, grade: i32| {
+        clans::handle_request_pledge_set_member_power_grade(
+            world,
+            client_id,
+            &member_grade_body(&format!("P{oid}"), grade),
+        );
+        world.clans[&5000].member(oid).unwrap().power_grade
+    };
+
+    drain(&mut o_rx);
+    assert_eq!(set(&mut world, 2, 3002, 2), 5, "promoting themselves");
+    assert_eq!(
+        ids_after_opcode(&drain(&mut o_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        [server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT]
+    );
+    assert_eq!(set(&mut world, 2, 3004, 4), 8, "a rank above their own");
+    assert_eq!(set(&mut world, 2, 3004, 6), 8, "a privilege they lack");
+    assert_eq!(set(&mut world, 2, 3003, 7), 2, "a member above them");
+    assert_eq!(set(&mut world, 2, 3004, 7), 7, "a lower rank");
+    assert_eq!(set(&mut world, 2, 3004, 5), 5, "their own rank");
+
+    assert_eq!(set(&mut world, 1, 3004, 2), 2, "the leader gives any rank");
+    assert_eq!(set(&mut world, 1, 3003, 6), 6, "to any member");
+    for grade in [0, 10, -1] {
+        assert_eq!(set(&mut world, 1, 3003, grade), 6, "no rank {grade}");
+    }
+}

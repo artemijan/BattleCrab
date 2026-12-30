@@ -27,13 +27,23 @@
 //! low-volume, high-value, and must never be dropped. Routing them through a
 //! lossy sink would discard exactly the evidence a busy server is most likely to
 //! be asked for. They get their own append-only sink.
+//!
+//! ## One event, one line
+//!
+//! Much of what is logged was typed by a player. A line break in it would start
+//! a line of the player's own making, in the files and on the console alike, so
+//! every layer writes through [`OneLine`], which escapes what is left of them
+//! in the finished line. Java has no such guard. A call site needs none.
 
+use std::borrow::Cow;
+use std::io::Write;
 use std::path::Path;
 use std::time::Duration;
 
 use tracing_appender::non_blocking::{ErrorCounter, NonBlockingBuilder, WorkerGuard};
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::registry::Registry;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -127,6 +137,94 @@ impl LoggingConfig {
     }
 }
 
+/// Where a finished line goes, and so how its unsafe characters are written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LineFormat {
+    /// Plain text with the formatter's own colour codes, whose `ESC` stays.
+    /// The formatter has escaped any `ESC` in the logged values by then.
+    Console,
+    Plain,
+    Json,
+}
+
+/// Characters that end a line for some reader of the log, steer a terminal, or
+/// show the text in another order than it is in.
+fn is_unsafe_in_a_line(c: char) -> bool {
+    match c {
+        '\t' => false,
+        // Line and paragraph separator, direction overrides.
+        '\u{2028}'..='\u{202E}' => true,
+        // The other direction marks.
+        '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{2066}'..='\u{2069}' => true,
+        _ => c.is_control(),
+    }
+}
+
+/// `line` with every unsafe character escaped. In JSON they only occur inside
+/// strings, where `\uXXXX` is the same text to a parser.
+pub(crate) fn escape_line(line: &str, format: LineFormat) -> Cow<'_, str> {
+    let keeps_esc = format == LineFormat::Console;
+    let escaped = |c: char| is_unsafe_in_a_line(c) && !(keeps_esc && c == '\u{1b}');
+    if !line.contains(escaped) {
+        return Cow::Borrowed(line);
+    }
+    let mut out = String::with_capacity(line.len() + 16);
+    for c in line.chars() {
+        if !escaped(c) {
+            out.push(c);
+        } else if format == LineFormat::Json {
+            out.push_str(&format!("\\u{:04x}", u32::from(c)));
+        } else {
+            out.extend(c.escape_default());
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// Wraps a layer's writer so that one event is one line, see the module docs.
+struct OneLine<M> {
+    inner: M,
+    format: LineFormat,
+}
+
+impl<'a, M: MakeWriter<'a>> MakeWriter<'a> for OneLine<M> {
+    type Writer = OneLineWriter<M::Writer>;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        OneLineWriter {
+            inner: self.inner.make_writer(),
+            format: self.format,
+        }
+    }
+}
+
+struct OneLineWriter<W> {
+    inner: W,
+    format: LineFormat,
+}
+
+impl<W: Write> Write for OneLineWriter<W> {
+    /// The formatter hands over one whole event at a time, its line break
+    /// included. It goes on in one piece too: the non-blocking writer drops or
+    /// keeps whole writes.
+    fn write(&mut self, event: &[u8]) -> std::io::Result<usize> {
+        let text = String::from_utf8_lossy(event);
+        let line = text.strip_suffix('\n').unwrap_or(&text);
+        match escape_line(line, self.format) {
+            Cow::Borrowed(_) => self.inner.write_all(event)?,
+            Cow::Owned(mut line) => {
+                line.push('\n');
+                self.inner.write_all(line.as_bytes())?;
+            }
+        }
+        Ok(event.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
 /// Keeps the non-blocking writer threads alive.
 ///
 /// **This must be held for the whole life of the process.** Each [`WorkerGuard`]
@@ -176,7 +274,10 @@ pub fn init_with(config: &LoggingConfig, root: &str, service: &str, from_file: b
     if config.console_enable {
         layers.push(
             fmt::layer()
-                .with_writer(std::io::stdout)
+                .with_writer(OneLine {
+                    inner: std::io::stdout,
+                    format: LineFormat::Console,
+                })
                 .with_filter(env_filter(&config.console_level))
                 .boxed(),
         );
@@ -226,13 +327,19 @@ pub fn init_with(config: &LoggingConfig, root: &str, service: &str, from_file: b
                         .flatten_event(true)
                         .with_current_span(true)
                         .with_span_list(true)
-                        .with_writer(writer)
+                        .with_writer(OneLine {
+                            inner: writer,
+                            format: LineFormat::Json,
+                        })
                         .with_ansi(false)
                         .with_filter(filter)
                         .boxed()
                 } else {
                     fmt::layer()
-                        .with_writer(writer)
+                        .with_writer(OneLine {
+                            inner: writer,
+                            format: LineFormat::Plain,
+                        })
                         .with_ansi(false)
                         .with_filter(filter)
                         .boxed()
@@ -258,7 +365,10 @@ pub fn init_with(config: &LoggingConfig, root: &str, service: &str, from_file: b
                 guards.push(guard);
                 layers.push(
                     fmt::layer()
-                        .with_writer(writer)
+                        .with_writer(OneLine {
+                            inner: writer,
+                            format: LineFormat::Plain,
+                        })
                         .with_ansi(false)
                         .with_filter(LevelFilter::WARN)
                         .boxed(),
@@ -438,6 +548,49 @@ mod tests {
         assert_eq!(rotation("never"), Rotation::NEVER);
         assert_eq!(rotation("daily"), Rotation::DAILY);
         assert_eq!(rotation("nonsense"), Rotation::DAILY);
+    }
+
+    /// What one event looks like once written.
+    fn written(event: &str, format: LineFormat) -> String {
+        let mut out = Vec::new();
+        let mut writer = OneLineWriter {
+            inner: &mut out,
+            format,
+        };
+        writer.write_all(event.as_bytes()).unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn a_logged_line_break_does_not_start_a_line() {
+        let forged = "INFO said: hi\r\n2026-01-01 WARN forged\u{85}a\u{2028}b\u{202e}c\n";
+        for format in [LineFormat::Console, LineFormat::Plain] {
+            assert_eq!(
+                written(forged, format),
+                "INFO said: hi\\r\\n2026-01-01 WARN forged\\u{85}a\\u{2028}b\\u{202e}c\n"
+            );
+        }
+    }
+
+    /// The console keeps the formatter's colours; a file has none, so an `ESC`
+    /// there is somebody's text.
+    #[test]
+    fn only_the_console_keeps_colour_codes() {
+        let line = "\u{1b}[32m INFO\u{1b}[0m done\tnow\n";
+        assert_eq!(written(line, LineFormat::Console), line);
+        assert_eq!(
+            written(line, LineFormat::Plain),
+            "\\u{1b}[32m INFO\\u{1b}[0m done\tnow\n"
+        );
+    }
+
+    #[test]
+    fn an_escaped_json_line_still_holds_the_same_text() {
+        let value = serde_json::json!({"message": "a\nb\u{85}c\u{2028}d\u{7f}\u{202e}е"});
+        let line = written(&format!("{value}\n"), LineFormat::Json);
+        assert_eq!(line.matches(is_unsafe_in_a_line).collect::<String>(), "\n");
+        let parsed: serde_json::Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(parsed, value);
     }
 
     /// A malformed directive string must not take the server down at boot.

@@ -53,10 +53,9 @@ impl CustomMailConfig {
     }
 }
 
-/// `Custom/AllowedPlayerRaces.ini` — which races may be created. All seven are
-/// `True` on this dist, so the gate is a no-op today; it is ported because an
-/// operator flipping one off is exactly the "explicitly enables" case, and a
-/// missing gate would silently ignore them.
+/// `Custom/AllowedPlayerRaces.ini` — which races may be created. Java's dist
+/// allows all seven; this one turns Kamael and Ertheia off. Creation refuses a
+/// race that is off, and `NewCharacterSuccess` doesn't offer it.
 #[derive(Debug, Clone)]
 pub struct AllowedRacesConfig {
     /// Indexed by Java's `Race` ordinal: 0 human, 1 elf, 2 dark elf, 3 orc,

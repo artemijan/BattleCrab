@@ -21,12 +21,23 @@ const PURPOSE_RESET: &str = "reset";
 const PURPOSE_VERIFY: &str = "verify";
 
 /// `purpose|login|payload|expiry|signature`, base64url'd as one opaque string.
-fn encode(key: &SigningKey, purpose: &str, login: &str, payload: &str, ttl: i64) -> String {
+///
+/// `signed` is what the signature covers in the payload's place. The two differ
+/// for a reset link, whose text must not hold what it is signed over: base64 is
+/// not encryption, and links end up in mailboxes, histories and logs.
+fn encode(
+    key: &SigningKey,
+    purpose: &str,
+    login: &str,
+    payload: &str,
+    signed: &str,
+    ttl: i64,
+) -> String {
     let expiry = (now_unix() + ttl).to_string();
     let sig = key.sign(&[
         purpose.as_bytes(),
         login.as_bytes(),
-        payload.as_bytes(),
+        signed.as_bytes(),
         expiry.as_bytes(),
     ]);
     let joined = format!("{purpose}|{login}|{payload}|{expiry}|{sig}");
@@ -35,7 +46,14 @@ fn encode(key: &SigningKey, purpose: &str, login: &str, payload: &str, ttl: i64)
 
 /// Returns `(login, payload)` for a structurally valid, unexpired, correctly
 /// signed token of the requested purpose. Callers check the payload themselves.
-fn decode(key: &SigningKey, want_purpose: &str, raw: &str) -> Option<(String, String)> {
+///
+/// `signed` is the text the signature must cover, or `None` for the payload.
+fn decode(
+    key: &SigningKey,
+    want_purpose: &str,
+    raw: &str,
+    signed: Option<&str>,
+) -> Option<(String, String)> {
     let decoded = URL_SAFE_NO_PAD.decode(raw).ok()?;
     let joined = String::from_utf8(decoded).ok()?;
     let mut parts = joined.splitn(5, '|');
@@ -56,7 +74,7 @@ fn decode(key: &SigningKey, want_purpose: &str, raw: &str) -> Option<(String, St
         &[
             purpose.as_bytes(),
             login.as_bytes(),
-            payload.as_bytes(),
+            signed.unwrap_or(payload).as_bytes(),
             expiry_s.as_bytes(),
         ],
         sig,
@@ -66,22 +84,25 @@ fn decode(key: &SigningKey, want_purpose: &str, raw: &str) -> Option<(String, St
     Some((login.to_string(), payload.to_string()))
 }
 
-/// Reset link. `current_password_hash` is what makes it single-use.
+/// Reset link. `current_password_hash` is what makes it single-use. Only the
+/// signature depends on it; the link does not carry it.
 pub fn issue_reset(key: &SigningKey, login: &str, current_password_hash: &str) -> String {
     encode(
         key,
         PURPOSE_RESET,
         login,
+        "",
         current_password_hash,
         RESET_TTL_SECS,
     )
 }
 
 /// Returns the login iff the token is valid *and* the account's password has
-/// not changed since it was issued.
+/// not changed since it was issued. A link of the older form, which carried the
+/// hash as its payload, is refused.
 pub fn verify_reset(key: &SigningKey, raw: &str, current_password_hash: &str) -> Option<String> {
-    let (login, payload) = decode(key, PURPOSE_RESET, raw)?;
-    (payload == current_password_hash).then_some(login)
+    let (login, payload) = decode(key, PURPOSE_RESET, raw, Some(current_password_hash))?;
+    payload.is_empty().then_some(login)
 }
 
 /// Email confirmation link.
@@ -91,7 +112,14 @@ pub fn verify_reset(key: &SigningKey, raw: &str, current_password_hash: &str) ->
 /// dashboard, so a token naming two addresses is not something this system
 /// issues.
 pub fn issue_verify_email(key: &SigningKey, email: &str) -> String {
-    encode(key, PURPOSE_VERIFY, email, email, VERIFY_EMAIL_TTL_SECS)
+    encode(
+        key,
+        PURPOSE_VERIFY,
+        email,
+        email,
+        email,
+        VERIFY_EMAIL_TTL_SECS,
+    )
 }
 
 /// Returns the address to confirm, iff the token is valid **and** names a
@@ -102,7 +130,7 @@ pub fn issue_verify_email(key: &SigningKey, email: &str) -> String {
 /// in an inbox would otherwise keep working and move an account after the
 /// feature was withdrawn.
 pub fn verify_email(key: &SigningKey, raw: &str) -> Option<String> {
-    let (subject, payload) = decode(key, PURPOSE_VERIFY, raw)?;
+    let (subject, payload) = decode(key, PURPOSE_VERIFY, raw, None)?;
     (payload == subject).then_some(subject)
 }
 
@@ -127,6 +155,36 @@ mod tests {
         let t = issue_reset(&key(), "alice", HASH);
         // Password was changed (by using this very link, or any other way).
         assert!(verify_reset(&key(), &t, "NewHashAfterReset=").is_none());
+    }
+
+    /// Whoever sees the link, or a copy of it, must learn nothing about the
+    /// password: neither the hash nor anything else that changes with it, apart
+    /// from the keyed signature.
+    #[test]
+    fn a_reset_token_does_not_carry_the_password_hash() {
+        let text = |hash: &str| {
+            let raw = issue_reset(&key(), "alice", hash);
+            String::from_utf8(URL_SAFE_NO_PAD.decode(raw).unwrap()).unwrap()
+        };
+        let token = text(HASH);
+        assert!(!token.contains(HASH), "{token}");
+        let parts: Vec<&str> = token.split('|').collect();
+        assert_eq!((parts[0], parts[1], parts[2]), ("reset", "alice", ""));
+        assert_eq!(parts.len(), 5, "purpose, login, nothing, expiry, signature");
+    }
+
+    /// A link sent before the hash was taken out is correctly signed, but
+    /// anyone who saw it has the hash.
+    #[test]
+    fn a_reset_token_that_carries_the_hash_is_refused() {
+        let old = encode(&key(), PURPOSE_RESET, "alice", HASH, HASH, RESET_TTL_SECS);
+        assert!(verify_reset(&key(), &old, HASH).is_none());
+    }
+
+    #[test]
+    fn an_expired_reset_token_is_refused() {
+        let expired = encode(&key(), PURPOSE_RESET, "alice", "", HASH, -1);
+        assert!(verify_reset(&key(), &expired, HASH).is_none());
     }
 
     #[test]
@@ -159,6 +217,7 @@ mod tests {
             &key(),
             PURPOSE_VERIFY,
             "alice@example.com",
+            "attacker@example.com",
             "attacker@example.com",
             VERIFY_EMAIL_TTL_SECS,
         );

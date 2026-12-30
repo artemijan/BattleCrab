@@ -439,15 +439,15 @@ pub(super) fn admin_html(world: &mut World, client_id: u32, args: &[&str]) {
 
 /// `AdminHtml`'s `//loadhtml <path>` — a page by path under the datapack
 /// root, read from disk past the cache (Java `HtmCache.loadFile`); a missing
-/// file is Java's "My text is missing" page.
+/// file is Java's "My text is missing" page, and so is one that is no page.
 pub(super) fn admin_loadhtml(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(path) = args.first() else {
         send_message(world, client_id, "Usage: //loadhtml path");
         return;
     };
     let file = format!("{}{path}", world.data.root);
-    let content = std::fs::read_to_string(&file)
-        .unwrap_or_else(|_| format!("<html><body>My text is missing:<br>{path}</body></html>"));
+    let content = data::htm_cache::read_htm_from_disk(&file)
+        .unwrap_or_else(|| format!("<html><body>My text is missing:<br>{path}</body></html>"));
     super::menu::send_admin_html_content(world, client_id, &content);
 }
 

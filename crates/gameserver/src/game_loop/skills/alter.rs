@@ -22,30 +22,21 @@ pub struct AlterSkillActive;
 /// `Race.ERTHEIA`'s id.
 const ERTHEIA: i32 = 6;
 
-/// `KnockBack.KNOCKBACK_SKILLS`: the Awakened class's knock-back chain skill.
+/// `KnockBack.KNOCKBACK_SKILLS`: the Awakened class's knock-back chain skill,
+/// which every class has next to its air-bind one.
 pub(crate) fn knock_back_chain_skill(class_id: i32) -> Option<i32> {
-    Some(match class_id {
-        148..=151 => 10250,
-        152..=157 => 10500,
-        158..=161 => 10750,
-        162..=165 => 11000,
-        166..=170 => 11250,
-        171..=175 => 11750,
-        176..=178 => 11500,
-        179..=181 => 12000,
-        _ => return None,
-    })
+    air_bind_chain_skill(class_id).map(|air_bind| air_bind + 1)
 }
 
 /// `AirBind.AIRBIND_SKILLS`: the Awakened class's air-bind chain skill
-/// (Heavy Hit).
+/// (Heavy Hit). 174 is the Feoh Earth Lord here, not the Iss Dominator.
 pub(crate) fn air_bind_chain_skill(class_id: i32) -> Option<i32> {
     Some(match class_id {
         148..=151 => 10249,
         152..=157 => 10499,
         158..=161 => 10749,
         162..=165 => 10999,
-        166..=170 => 11249,
+        166..=170 | 174 => 11249,
         171..=175 => 11749,
         176..=178 => 11499,
         179..=181 => 11999,

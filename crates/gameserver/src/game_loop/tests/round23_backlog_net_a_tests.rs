@@ -82,7 +82,7 @@ fn abnormal_status_update_writes_the_sub_level_and_an_untimed_aura() {
             ..test_buff()
         },
     ]);
-    let pkt = network::enter_world::abnormal_status_update(&buffs, 0);
+    let pkt = network::enter_world::abnormal_status_update(&buffs, &[], 0);
     // opcode, count, then per entry: id i32, level i16, sub i16, type i32,
     // time i16.
     let entry = |i: usize| 3 + i * 14;

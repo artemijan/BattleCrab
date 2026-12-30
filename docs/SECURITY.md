@@ -7,14 +7,57 @@ The website has its own: passwords and sessions in [DASHBOARD.md](DASHBOARD.md)
 have no password; the address they listen on protects them
 ([MONITORING.md](MONITORING.md) §4).
 
+## The game server port
+
+A game server registers with the login server on port 9014. It is then sent
+players, and may ban accounts and set their access level, so:
+
+- **The port listens on loopback or a private address only.** The login server
+  does not start with anything else in `LoginHostname`.
+- **`AcceptNewGameServer` is off.** Only a server in the `gameservers` table with
+  the matching key gets in. A new database needs it on for one start:
+  [RUNNING.md](RUNNING.md#3-start-the-servers).
+- **`dist/game/config/hexid.txt` is that key.** Whoever has it and reaches the
+  port can register as the game server.
+
+## The host
+
+The servers run as a user without `sudo`, which can write its own data but not
+the programs or the config, in a systemd sandbox. Deploys only connect to a host
+whose SSH key is known, and build in a job without secrets
+([RUNNING.md](RUNNING.md#deploying)).
+
+## Sizes and names from a client
+
+- **A count is checked against the bytes left** before memory is reserved for it.
+- **A packet too long for its 16-bit length is logged and not sent.** The length
+  would wrap, and the receiver would read the rest as packets of their own.
+- **Account names** are at most 64 characters, without control characters, on
+  both servers (`commons::crypt::is_account_name`).
+- **The login server** reads packets up to 1 KB from a client; a login takes
+  about 300 bytes.
+- **Html pages** are only read from the datapack's page folders. A path that
+  climbs out of them with `..`, starts somewhere else, holds a backslash or is
+  no `.htm`/`.html` counts as missing. The check is in `data::htm_cache`, which
+  every page goes through.
+- **Text in a log line** cannot start a line of its own
+  ([LOGGING.md](LOGGING.md#what-a-client-is-allowed-to-write)).
+- **The website** reads bodies up to 16 KB, and logs addresses escaped and cut
+  short. Its rate limiters hold 50,000 keys each. A full one refuses new keys,
+  and never forgets one that is still counting.
+
 ## The layers, from the outside in
 
 | Layer | Where | What it stops | Config |
 |---|---|---|---|
 | Per-IP accept rules | both listeners of both servers | connection floods from one address | `Security.ini` (game), login `Server.ini` |
+| Game servers | login `gs_link/` | anyone else registering as a game server | login `Server.ini` |
 | Per-connection packet rate | game `connection.rs` | one socket outrunning the 100 ms tick | `Security.ini` |
-| Failed-login IP ban | login `controller.rs`, onto the IP ban list | password brute force (5 tries → 15 min) | login `Server.ini` |
+| Per-connection packet limit | login `client_connection.rs`, `PacketBudget` | one connection keeping the login server busy (20 at once, then two a second; more closes it) | none |
+| Failed-login IP ban | login `controller.rs`, onto the IP ban list | password brute force (5 wrong passwords in 15 min → 15 min) | login `Server.ini` |
+| Login deadlines | login `context.rs`, `Timeouts` | connections that never log in, and links that never register as a game server (30 s each) | none |
 | Authentication deadline | game `game_loop/net/auth_guard.rs` | sockets that connect and never log in (5 s, then dropped; 5 strikes in 10 min → IP ban) | `Security.ini` |
+| Outbound queue limit | game `connection.rs` | a client that stops reading while the server keeps queueing for it (closed at 8 MiB) | none, `MAX_QUEUED_BYTES` |
 | IP ban list | `ip_bans` table, checked on connect by login `controller.rs` and game `connection.rs` | known-bad addresses; filled by admins, failed logins, game-server temp bans and the authentication deadline; survives restarts | dashboard Audit page |
 | Per-action rate limits | game `client/dispatch.rs` | a logged-in client spamming actions | `FloodProtector.ini` |
 | Punishments | game `moderation/punishment.rs` | repeat offenders (kick/ban/jail/chat-ban) | `FloodProtector.ini`, `//punishment` |
@@ -22,11 +65,21 @@ have no password; the address they listen on protects them
 | Say filter | game `social/chat/` | listed words in any chat line | `General.ini` + `chatfilter.txt` |
 | Bot reporting | game `moderation/bot_report.rs` | players reporting suspected bots | `General.ini`, `BotReportPunishments.xml` |
 
-One known hole remains, inherited from Java and deliberate:
+Every ban, placed or lifted, by a GM or automatic, is in the `gmaudit` audit log
+([LOGGING.md](LOGGING.md#what-each-category-holds)).
 
-- **No chat rate limiting.** `FloodProtectorGlobalChatInterval = 5` ships in
-  `FloodProtector.ini`, but Java never calls `canUseGlobalChat()` — the slot is
-  dead in the reference implementation, so it is unconsumed here too. Wiring
-  `Say2` to it is an extension, not a port. This is the gap that matters most
-  for gold-seller spam: the say filter rewrites *words*, and bot reporting is
-  player-driven and slow, so neither of them throttles a spammer.
+Wrong passwords count per address, never per account: nobody can lock somebody
+else out. A login takes back only the failures on its own account, where Java
+clears them all, so an account of one's own does not buy more guesses.
+
+Two of the per-action limits are not in the Java server:
+
+- **Chat** (`FloodProtectorChat*`). Every line on every channel, and friend
+  messages, draw on one budget: twelve at once, which is a full macro, then one
+  per half second. Java limits only hero voice and world chat, and those limits
+  still apply on top. `FloodProtectorGlobalChat*` stays unused while
+  `GlobalChat` is `on`, as in Java.
+- **Clan entry board** (`FloodProtectorClanSearch*`). Searches, listings and
+  applications: ten at once, then one per half second.
+
+A refused request is dropped and the player is told. GMs are exempt.

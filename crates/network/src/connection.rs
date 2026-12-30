@@ -258,6 +258,15 @@ impl PacketRateLimiter {
     }
 }
 
+/// The connection task's end of the outbound queue.
+struct Outbound {
+    rx: super::OutboundRx,
+    queue: Arc<super::OutboundQueue>,
+    stats: Arc<ConnectionStats>,
+}
+
+/// One connection from accept to close: announces it to the game thread,
+/// serves it, and reports its end however it came.
 async fn handle(
     stream: tokio::net::TcpStream,
     addr: SocketAddr,
@@ -266,17 +275,17 @@ async fn handle(
     cfg: Arc<NetworkConfig>,
 ) -> std::io::Result<()> {
     stream.set_nodelay(true).ok();
-    let (mut read, mut write) = stream.into_split();
 
-    let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
+    let (out_tx, rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
     let out = super::OutboundTx::new(out_tx, cfg.drop_packets, cfg.drop_packet_threshold);
-    // The decrement side of the queue-depth estimate; the game thread's sends
-    // increment it inside `OutboundTx::send`.
-    let out_depth = out.depth_handle();
-    let stats = out.stats_handle();
-    // The inbound in-flight bound (`MAX_PACKETS_IN_FLIGHT`): each forwarded
-    // packet carries a permit the game thread releases by dropping the event.
-    let in_flight = Arc::new(tokio::sync::Semaphore::new(MAX_PACKETS_IN_FLIGHT));
+    // The decrement side of the fill level; the game thread's sends increment
+    // it inside `OutboundTx::send`.
+    let queue = out.queue_handle();
+    let outbound = Outbound {
+        rx,
+        queue: queue.clone(),
+        stats: out.stats_handle(),
+    };
     // Tell the game thread this client exists (registry, later broadcast).
     if net_tx
         .send(NetEvent::Connected {
@@ -288,6 +297,43 @@ async fn handle(
     {
         return Ok(()); // game thread gone
     }
+
+    // A client that stops reading leaves `serve` waiting inside a socket
+    // write, so the overflow is watched from outside: it cancels `serve`
+    // wherever that waits, and the socket closes with it.
+    let result = tokio::select! {
+        result = serve(stream, addr, client_id, &net_tx, &cfg, outbound) => result,
+        () = queue.overflowed() => {
+            warn!(
+                "GameServer: client {client_id} ({addr}) stopped reading, over {} KB \
+                 queued — closing.",
+                super::MAX_QUEUED_BYTES / 1024
+            );
+            Ok(())
+        }
+    };
+    let _ = net_tx.send(NetEvent::Disconnected { client_id });
+    result
+}
+
+/// Moves packets both ways until the connection ends.
+async fn serve(
+    stream: tokio::net::TcpStream,
+    addr: SocketAddr,
+    client_id: u32,
+    net_tx: &NetEventTx,
+    cfg: &NetworkConfig,
+    outbound: Outbound,
+) -> std::io::Result<()> {
+    let (mut read, mut write) = stream.into_split();
+    let Outbound {
+        rx: mut out_rx,
+        queue,
+        stats,
+    } = outbound;
+    // The inbound in-flight bound (`MAX_PACKETS_IN_FLIGHT`): each forwarded
+    // packet carries a permit the game thread releases by dropping the event.
+    let in_flight = Arc::new(tokio::sync::Semaphore::new(MAX_PACKETS_IN_FLIGHT));
 
     let mut client = GameClient::new(client_id, cfg.packet_encryption);
     // Reused across wakeups so the steady state allocates nothing to send.
@@ -303,7 +349,7 @@ async fn handle(
     tokio::pin!(gather);
     let mut gathering = false;
 
-    let result = loop {
+    loop {
         tokio::select! {
             () = &mut gather, if gathering => gathering = false,
             frame = read_frame(&mut read, MAX_PAYLOAD) => {
@@ -331,9 +377,7 @@ async fn handle(
                         if body.is_empty() {
                             continue;
                         }
-                        // Errors break the loop (not `?`) so the Disconnected
-                        // cleanup below always runs.
-                        match on_packet(&mut client, &mut write, &stats, &net_tx, &cfg, &in_flight, body).await {
+                        match on_packet(&mut client, &mut write, &stats, net_tx, cfg, &in_flight, body).await {
                             Ok(true) => {}
                             Ok(false) => break Ok(()), // clean close requested by a handler
                             Err(e) => break Err(e),
@@ -346,7 +390,7 @@ async fn handle(
             out = out_rx.recv(), if !gathering => {
                 match out {
                     Some(first) => {
-                        out_depth.fetch_sub(1, Ordering::Relaxed);
+                        queue.note_dequeued(first.len());
                         // Coalesce every packet already queued into one write.
                         // A game tick hands this task a burst (CharInfo +
                         // StatusUpdate + MoveToLocation + …), and with
@@ -360,22 +404,11 @@ async fn handle(
                         // body in the order it was sent.
                         out_batch.clear();
                         let mut body = first;
-                        let mut batched: u64 = 1;
+                        let mut batched: u64 = 0;
                         loop {
-                            // The packet arrives as shared, immutable `Bytes`
-                            // (one broadcast, many recipients), so it is copied
-                            // into the batch and encrypted *there* — the cipher
-                            // needs a mutable buffer, and this is the one copy
-                            // that has to exist. It happens here, on a tokio
-                            // worker, rather than on the game thread.
-                            let header_at = out_batch.len();
-                            out_batch.extend_from_slice(&[0, 0]);
-                            let body_at = out_batch.len();
-                            out_batch.extend_from_slice(&body);
-                            client.encrypt(&mut out_batch[body_at..]);
-                            let total = (body.len() + HEADER_SIZE) as u16;
-                            out_batch[header_at..body_at]
-                                .copy_from_slice(&total.to_le_bytes());
+                            if append_packet(&mut client, &mut out_batch, &body) {
+                                batched += 1;
+                            }
                             // Bound the buffer so a pathological burst can't
                             // grow it without limit — flush and come back.
                             if out_batch.len() >= OUT_BATCH_SOFT_LIMIT {
@@ -383,12 +416,14 @@ async fn handle(
                             }
                             match out_rx.try_recv() {
                                 Ok(next) => {
-                                    out_depth.fetch_sub(1, Ordering::Relaxed);
+                                    queue.note_dequeued(next.len());
                                     body = next;
-                                    batched += 1;
                                 }
                                 Err(_) => break,
                             }
+                        }
+                        if batched == 0 {
+                            continue; // nothing but packets that do not fit
                         }
                         if let Err(e) = write.write_all(&out_batch).await {
                             break Err(e);
@@ -415,10 +450,34 @@ async fn handle(
                 }
             }
         }
-    };
+    }
+}
 
-    let _ = net_tx.send(NetEvent::Disconnected { client_id });
-    result
+/// Encrypts and frames one packet onto the end of `batch`.
+///
+/// The packet arrives as shared, immutable `Bytes` (one broadcast, many
+/// recipients), so it is copied into the batch and encrypted *there* — the
+/// cipher needs a mutable buffer, and this is the one copy that has to exist.
+/// It happens on a tokio worker, rather than on the game thread.
+///
+/// A body too long for the 16-bit length is logged and left out, and returns
+/// `false`. That is decided before the cipher sees it: its key rolls forward
+/// with every byte, and the client would misread every later packet.
+fn append_packet(client: &mut GameClient, batch: &mut Vec<u8>, body: &[u8]) -> bool {
+    let Ok(total) = u16::try_from(body.len() + HEADER_SIZE) else {
+        warn!(
+            "GameServer: a packet of {} bytes (opcode {:02X?}) for client {} is too long, not sent.",
+            body.len(),
+            &body[..3],
+            client.client_id
+        );
+        return false;
+    };
+    batch.extend_from_slice(&total.to_le_bytes());
+    let body_at = batch.len();
+    batch.extend_from_slice(body);
+    client.encrypt(&mut batch[body_at..]);
+    true
 }
 
 /// Dispatch one decrypted packet body (opcode + payload). Returns `Ok(false)`
@@ -659,6 +718,124 @@ mod tests {
             !refuse_connection(&mut per_ip, ip(2), &cfg(), t),
             "a different address is unaffected"
         );
+    }
+
+    /// A connection served by [`handle`]: the client's end of the socket, the
+    /// game thread's sender and the events that reach the game thread.
+    async fn served_connection() -> (
+        tokio::net::TcpStream,
+        crate::OutboundTx,
+        std::sync::mpsc::Receiver<NetEvent>,
+    ) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("address");
+        let client = tokio::net::TcpStream::connect(addr).await.expect("connect");
+        let (stream, peer) = listener.accept().await.expect("accept");
+        let (event_tx, events) = std::sync::mpsc::channel();
+        let net_tx = NetEventTx(Arc::new(move |event| {
+            event_tx
+                .send(event)
+                .map_err(|_| std::sync::mpsc::SendError(()))
+        }));
+        let cfg = Arc::new(NetworkConfig {
+            packet_encryption: false,
+            protocol_list: vec![],
+            server_id: 1,
+            is_classic: false,
+            security: cfg(),
+            drop_packets: true,
+            drop_packet_threshold: 2500,
+        });
+        tokio::spawn(handle(stream, peer, 1, net_tx, cfg));
+        for _ in 0..1000 {
+            if let Ok(NetEvent::Connected { out, .. }) = events.try_recv() {
+                return (client, out, events);
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        panic!("the connection was never announced");
+    }
+
+    fn disconnected(events: &std::sync::mpsc::Receiver<NetEvent>) -> bool {
+        events
+            .try_iter()
+            .any(|event| matches!(event, NetEvent::Disconnected { .. }))
+    }
+
+    /// About one MiB, in packets as large as they get.
+    const ROUND: usize = 16;
+    const LARGE_BODY: usize = 60_000;
+
+    /// A client that stops reading is closed, and the game thread is told, even
+    /// though the task sits in a socket write that never ends.
+    #[tokio::test]
+    async fn a_client_that_stops_reading_is_closed() {
+        let (_client, out, events) = served_connection().await;
+        let body = bytes::Bytes::from(vec![7; LARGE_BODY]);
+        // Far more than the queue limit and any socket buffers together.
+        for _ in 0..64 {
+            for _ in 0..ROUND {
+                out.send(body.clone());
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+            if disconnected(&events) {
+                return;
+            }
+        }
+        panic!("still connected with 60 MB unread");
+    }
+
+    /// One that reads stays, though it is sent several times the limit.
+    #[tokio::test]
+    async fn a_client_that_reads_is_never_closed() {
+        use tokio::io::AsyncReadExt;
+
+        let (mut client, out, events) = served_connection().await;
+        let body = bytes::Bytes::from(vec![7; LARGE_BODY]);
+        let mut received = vec![0; ROUND * (LARGE_BODY + HEADER_SIZE)];
+        for _ in 0..3 * crate::MAX_QUEUED_BYTES / received.len() {
+            for _ in 0..ROUND {
+                out.send(body.clone());
+            }
+            tokio::time::timeout(Duration::from_secs(10), client.read_exact(&mut received))
+                .await
+                .expect("the packets arrive")
+                .expect("the socket is open");
+        }
+        assert!(!disconnected(&events));
+    }
+
+    /// The longest packet a frame holds still goes out. One byte more is left
+    /// out whole, and the cipher has not moved: the packets around it encrypt
+    /// as if it had never been sent.
+    #[test]
+    fn a_packet_too_long_for_a_frame_is_left_out() {
+        use commons::network::MAX_FRAME_PAYLOAD;
+
+        let mut client = GameClient::new(1, true);
+        let mut expected = crate::cipher::Encryption::new();
+        expected.set_key(&client.enable_crypt());
+        let mut frame = |body: &[u8]| {
+            let mut body = body.to_vec();
+            expected.encrypt(&mut body);
+            let mut framed = Vec::new();
+            commons::network::frame_into(&mut framed, &body).unwrap();
+            framed
+        };
+
+        let longest = vec![9; MAX_FRAME_PAYLOAD];
+        let mut batch = Vec::new();
+        assert!(append_packet(&mut client, &mut batch, &[1, 2, 3]));
+        assert!(!append_packet(
+            &mut client,
+            &mut batch,
+            &vec![9; MAX_FRAME_PAYLOAD + 1]
+        ));
+        assert!(append_packet(&mut client, &mut batch, &longest));
+        assert!(append_packet(&mut client, &mut batch, &[4, 5, 6]));
+
+        let want = [frame(&[1, 2, 3]), frame(&longest), frame(&[4, 5, 6])].concat();
+        assert!(batch == want, "the frames differ");
     }
 
     /// The packet limiter counts within a one-second window and resets after.

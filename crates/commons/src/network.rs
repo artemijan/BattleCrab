@@ -6,5 +6,5 @@ pub mod internal;
 mod packet;
 pub mod traffic;
 
-pub use framing::{HEADER_SIZE, frame_into, read_frame, write_frame};
+pub use framing::{HEADER_SIZE, MAX_FRAME_PAYLOAD, frame_into, read_frame, write_frame};
 pub use packet::{PacketReader, PacketWriter};

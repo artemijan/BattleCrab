@@ -994,6 +994,10 @@ pub enum ScheduledTask {
     ShortcutInit {
         player: i32,
     },
+    /// The buffs a cancel switched off come back (`skills::effects::suppress`).
+    SuppressedBuffsReturn {
+        object_id: i32,
+    },
     /// `ExAlterSkillRequest`'s scheduled withdrawal: the chain-skill offer
     /// leaves the bar and `Player._alterSkillActive` drops.
     AlterSkillReset {

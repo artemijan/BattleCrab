@@ -225,3 +225,31 @@ fn the_spirits_lament_within_a_thousand() {
     assert!(heard(900), "near enough");
     assert!(!heard(1100), "too far");
 }
+
+/// One Atelia Crystal buys one coin. Java never takes it, so the same crystal
+/// paid out coins and SP for as long as one clicked.
+#[test]
+fn merlot_takes_the_crystal_he_pays_for() {
+    let (mut world, mut rx) = world_of(99);
+    let merlot = npc_here(&mut world, 34018);
+    give_item(&mut world, PLAYER, 999_402, 45610, 1);
+    let sp = |w: &World| w.objects.get_component::<Player>(&PLAYER).unwrap().sp;
+    let before = sp(&world);
+
+    event(&mut world, merlot, "Merlot", "give_coin");
+    assert_eq!(item_count(&world, PLAYER, 45610), 0, "the crystal is spent");
+    assert_eq!(item_count(&world, PLAYER, 45941), 1);
+    let paid = sp(&world);
+    assert!(paid > before);
+
+    world.tick += 100;
+    drain(&mut rx);
+    event(&mut world, merlot, "Merlot", "give_coin");
+    assert!(any_html(&mut rx).contains("You don't have"));
+    assert_eq!(
+        item_count(&world, PLAYER, 45941),
+        1,
+        "one crystal, one coin"
+    );
+    assert_eq!(sp(&world), paid);
+}

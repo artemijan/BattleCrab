@@ -2,16 +2,25 @@
 //! carries in before `EnterWorld`.
 
 use crate::game_loop::helpers::send_to_client;
-use tracing::info;
+use tracing::{info, warn};
 
-use crate::game_loop::session::ClientSession;
+use crate::game_loop::session::{ClientSession, PendingSelect};
 use crate::game_loop::world::World;
+use data::model::char_data::CharData;
 use network::client_packets as cp;
 use network::server_packets;
 
-/// Port of `CharacterSelect.runImpl`: build the chosen character's `Player`,
-/// move to the entering state, and send `CharSelected` (starts the loading
-/// screen; the client then sends `EnterWorld`).
+/// Port of `CharacterSelect.runImpl`, up to the read of the character: the
+/// secondary password gate, the character out of the world if it is still
+/// there, then its row asked for. [`on_selected_character_loaded`] goes on.
+///
+/// Java restores the `Player` from the database inside the packet
+/// (`GameClient.load` → `Player.load`). The lobby's own copy is no substitute:
+/// it is as old as the list, and a character that was still in the world then
+/// — a disconnect waiting out its combat time, an offline shop — has been
+/// saved since. Entering with the old copy gave back what had been traded or
+/// sold in between. The DB thread runs its commands one by one in order, so
+/// this read sees every save queued before it.
 pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(slot) = cp::session::read_char_slot(body) else {
         return;
@@ -27,41 +36,111 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     if crate::game_loop::client::secondary_auth::gate_character_select(world, client_id) {
         return;
     }
-    let ClientSession::InLobby(s) = (match world.clients.get(&client_id) {
-        Some(cs) => cs,
-        None => return,
-    }) else {
+    let Some(ClientSession::InLobby(s)) = world.clients.get(&client_id) else {
         return;
     };
-    let Some(mut chr) = s.char_at(slot).cloned() else {
+    // One select at a time: the answer to the first is on its way.
+    if s.state.pending_select.is_some() {
+        return;
+    }
+    let Some(char_id) = s.char_at(slot).map(|c| c.object_id) else {
         return;
     };
-    let account = s.account().to_string();
-    let ip = s.addr.ip().to_string();
     // "Disconnect offline trader": the character is still in the world — an
     // offline shop, or a disconnect still waiting out its combat time. Java
-    // stores and removes it, then loads the character from the database. The
-    // lobby's copy predates that store, so the list is reloaded first and
-    // the select resumes from `on_characters_loaded`.
+    // stores and removes it, then loads the character from the database.
     if world
         .objects
-        .get_component::<data::model::Player>(&chr.object_id)
+        .get_component::<data::model::Player>(&char_id)
         .is_some()
     {
-        if crate::game_loop::commerce::offline_trade::is_offline_trader(world, chr.object_id) {
-            crate::game_loop::commerce::offline_trade::remove_trader(world, chr.object_id);
+        if crate::game_loop::commerce::offline_trade::is_offline_trader(world, char_id) {
+            crate::game_loop::commerce::offline_trade::remove_trader(world, char_id);
         } else {
-            crate::game_loop::events::tvt::on_player_logout(world, chr.object_id);
-            crate::game_loop::net::store_and_remove_player(world, chr.object_id);
+            crate::game_loop::events::tvt::on_player_logout(world, char_id);
+            crate::game_loop::net::store_and_remove_player(world, char_id);
         }
-        if let Some(ClientSession::InLobby(s)) = world.clients.get_mut(&client_id) {
-            s.state.pending_select = Some(slot);
-        }
+    }
+    request_character(world, client_id, char_id);
+}
+
+/// Ask the DB thread for the character of a select.
+fn request_character(world: &mut World, client_id: u32, char_id: i32) {
+    let Some(ClientSession::InLobby(s)) = world.clients.get_mut(&client_id) else {
+        return;
+    };
+    s.state.select_requests = s.state.select_requests.wrapping_add(1);
+    let request = s.state.select_requests;
+    s.state.pending_select = Some(PendingSelect {
+        request,
+        char_id,
+        outdated: false,
+    });
+    let _ = world.db.send(db::DbCommand::LoadSelectedCharacter {
+        client_id,
+        request,
+        char_id,
+    });
+}
+
+/// The row a `CharacterSelect` asked for. An answer nobody waits for any more
+/// (the client left, or deleted the character meanwhile) is dropped. A
+/// character that cannot be loaded leaves the client at a freshly read list:
+/// never in the world from the lobby's copy, and not waiting for a
+/// `CharSelected` that will not come (Java's `load` returns null and the
+/// packet just ends). One that is out of date by now is asked for again.
+pub(crate) fn on_selected_character_loaded(
+    world: &mut World,
+    client_id: u32,
+    request: u32,
+    chr: Option<CharData>,
+) {
+    let Some(ClientSession::InLobby(s)) = world.clients.get_mut(&client_id) else {
+        return;
+    };
+    let Some(pending) = s.state.pending_select.filter(|p| p.request == request) else {
+        return;
+    };
+    s.state.pending_select = None;
+    if pending.outdated {
+        // Items were stored for the character since. Entering without them
+        // would wipe them with the next save.
+        request_character(world, client_id, pending.char_id);
+        return;
+    }
+    let account = s.account().to_string();
+    let now = commons::util::now_millis();
+    // A deletion timer that ran out purges the character at the next list.
+    let chr = chr.filter(|c| {
+        c.object_id == pending.char_id
+            && c.account_name == account
+            && !(c.delete_time > 0 && now > c.delete_time)
+            && !world
+                .objects
+                .has_component::<data::model::Player>(&c.object_id)
+    });
+    let Some(chr) = chr else {
+        warn!(
+            "GameLoop: character {} of account {account:?} could not be loaded at select.",
+            pending.char_id
+        );
         let _ = world
             .db
             .send(db::DbCommand::LoadCharacters { client_id, account });
         return;
-    }
+    };
+    enter_with(world, client_id, chr);
+}
+
+/// The rest of `CharacterSelect.runImpl`: the gates, then build the chosen
+/// character's `Player`, move to the entering state, and send `CharSelected`
+/// (starts the loading screen; the client then sends `EnterWorld`).
+fn enter_with(world: &mut World, client_id: u32, mut chr: CharData) {
+    let Some(ClientSession::InLobby(s)) = world.clients.get(&client_id) else {
+        return;
+    };
+    let account = s.account().to_string();
+    let ip = s.addr.ip().to_string();
     // Java `CharacterSelect`'s ban gate (G31): a BAN on the chosen char id /
     // account / IP / HWID, or a negative access level ("compatibility with
     // previous versions"), refuses entry with `close(ServerClose)`.

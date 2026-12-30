@@ -1,72 +1,174 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/initialEquipment.xsd">
+	<!-- Not the original's: every playable class starts in the best no-grade gear, with the best
+	     weapon of each other kind it has early skills for in the bag. -->
 	<!-- Human Fighter -->
 	<equipment classId="0">
-		<item id="2369" count="1" equipped="true" /> <!-- Squire's Sword -->
-		<item id="1146" count="1" equipped="true" /> <!-- Squire's Shirt -->
-		<item id="1147" count="1" equipped="true" /> <!-- Squire's Pants -->
+		<item id="68" count="1" equipped="true" /> <!-- Falchion -->
+		<item id="625" count="1" equipped="true" /> <!-- Bone Shield -->
+		<item id="26" count="1" equipped="true" /> <!-- Bronze Breastplate -->
+		<item id="34" count="1" equipped="true" /> <!-- Bronze Gaiters -->
+		<item id="1148" count="1" equipped="true" /> <!-- Durable Leather Helmet -->
+		<item id="51" count="1" equipped="true" /> <!-- Bracer -->
+		<item id="39" count="1" equipped="true" /> <!-- Boots -->
+		<item id="676" count="1" equipped="true" /> <!-- Pure White Undergarment Set -->
+		<item id="909" count="1" equipped="true" /> <!-- Blue Diamond Necklace -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="219" count="1" /> <!-- Sword Breaker -->
+		<item id="273" count="1" /> <!-- Compound Bow -->
+		<item id="17" count="1000" /> <!-- Wooden Arrow -->
+		<item id="1835" count="4000" /> <!-- Soulshot (No-grade) -->
 		<item id="33801" count="1" /> <!-- Mentoring Guidebook -->
-		<item id="10" count="1" /> <!-- Dagger -->
 	</equipment>
 	<!-- Human Mystic -->
 	<equipment classId="10">
-		<item id="6" count="1" equipped="true" /> <!-- Apprentice's Wand -->
-		<item id="425" count="1" equipped="true" /> <!-- Apprentice's Tunic -->
-		<item id="461" count="1" equipped="true" /> <!-- Apprentice's Stockings -->
+		<item id="177" count="1" equipped="true" /> <!-- Mage Staff -->
+		<item id="1102" count="1" equipped="true" /> <!-- Tunic of Magic -->
+		<item id="1105" count="1" equipped="true" /> <!-- Stockings of Magic -->
+		<item id="1148" count="1" equipped="true" /> <!-- Durable Leather Helmet -->
+		<item id="51" count="1" equipped="true" /> <!-- Bracer -->
+		<item id="39" count="1" equipped="true" /> <!-- Boots -->
+		<item id="676" count="1" equipped="true" /> <!-- Pure White Undergarment Set -->
+		<item id="909" count="1" equipped="true" /> <!-- Blue Diamond Necklace -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="3947" count="2000" /> <!-- Blessed Spiritshot (No-grade) -->
 		<item id="33801" count="1" /> <!-- Mentoring Guidebook -->
 	</equipment>
 	<!-- Elven Fighter -->
 	<equipment classId="18">
-		<item id="2369" count="1" equipped="true" /> <!-- Squire's Sword -->
-		<item id="1146" count="1" equipped="true" /> <!-- Squire's Shirt -->
-		<item id="1147" count="1" equipped="true" /> <!-- Squire's Pants -->
+		<item id="68" count="1" equipped="true" /> <!-- Falchion -->
+		<item id="625" count="1" equipped="true" /> <!-- Bone Shield -->
+		<item id="26" count="1" equipped="true" /> <!-- Bronze Breastplate -->
+		<item id="34" count="1" equipped="true" /> <!-- Bronze Gaiters -->
+		<item id="1148" count="1" equipped="true" /> <!-- Durable Leather Helmet -->
+		<item id="51" count="1" equipped="true" /> <!-- Bracer -->
+		<item id="39" count="1" equipped="true" /> <!-- Boots -->
+		<item id="676" count="1" equipped="true" /> <!-- Pure White Undergarment Set -->
+		<item id="909" count="1" equipped="true" /> <!-- Blue Diamond Necklace -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="219" count="1" /> <!-- Sword Breaker -->
+		<item id="273" count="1" /> <!-- Compound Bow -->
+		<item id="17" count="1000" /> <!-- Wooden Arrow -->
+		<item id="1835" count="4000" /> <!-- Soulshot (No-grade) -->
 		<item id="33801" count="1" /> <!-- Mentoring Guidebook -->
-		<item id="10" count="1" /> <!-- Dagger -->
 	</equipment>
 	<!-- Elven Mystic -->
 	<equipment classId="25">
-		<item id="6" count="1" equipped="true" /> <!-- Apprentice's Wand -->
-		<item id="425" count="1" equipped="true" /> <!-- Apprentice's Tunic -->
-		<item id="461" count="1" equipped="true" /> <!-- Apprentice's Stockings -->
+		<item id="177" count="1" equipped="true" /> <!-- Mage Staff -->
+		<item id="1102" count="1" equipped="true" /> <!-- Tunic of Magic -->
+		<item id="1105" count="1" equipped="true" /> <!-- Stockings of Magic -->
+		<item id="1148" count="1" equipped="true" /> <!-- Durable Leather Helmet -->
+		<item id="51" count="1" equipped="true" /> <!-- Bracer -->
+		<item id="39" count="1" equipped="true" /> <!-- Boots -->
+		<item id="676" count="1" equipped="true" /> <!-- Pure White Undergarment Set -->
+		<item id="909" count="1" equipped="true" /> <!-- Blue Diamond Necklace -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="3947" count="2000" /> <!-- Blessed Spiritshot (No-grade) -->
 		<item id="33801" count="1" /> <!-- Mentoring Guidebook -->
 	</equipment>
 	<!-- Dark Fighter -->
 	<equipment classId="31">
-		<item id="2369" count="1" equipped="true" /> <!-- Squire's Sword -->
-		<item id="1146" count="1" equipped="true" /> <!-- Squire's Shirt -->
-		<item id="1147" count="1" equipped="true" /> <!-- Squire's Pants -->
+		<item id="68" count="1" equipped="true" /> <!-- Falchion -->
+		<item id="625" count="1" equipped="true" /> <!-- Bone Shield -->
+		<item id="26" count="1" equipped="true" /> <!-- Bronze Breastplate -->
+		<item id="34" count="1" equipped="true" /> <!-- Bronze Gaiters -->
+		<item id="1148" count="1" equipped="true" /> <!-- Durable Leather Helmet -->
+		<item id="51" count="1" equipped="true" /> <!-- Bracer -->
+		<item id="39" count="1" equipped="true" /> <!-- Boots -->
+		<item id="676" count="1" equipped="true" /> <!-- Pure White Undergarment Set -->
+		<item id="909" count="1" equipped="true" /> <!-- Blue Diamond Necklace -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="219" count="1" /> <!-- Sword Breaker -->
+		<item id="273" count="1" /> <!-- Compound Bow -->
+		<item id="17" count="1000" /> <!-- Wooden Arrow -->
+		<item id="1835" count="4000" /> <!-- Soulshot (No-grade) -->
 		<item id="33801" count="1" /> <!-- Mentoring Guidebook -->
-		<item id="10" count="1" /> <!-- Dagger -->
 	</equipment>
 	<!-- Dark Mystic -->
 	<equipment classId="38">
-		<item id="6" count="1" equipped="true" /> <!-- Apprentice's Wand -->
-		<item id="425" count="1" equipped="true" /> <!-- Apprentice's Tunic -->
-		<item id="461" count="1" equipped="true" /> <!-- Apprentice's Stockings -->
+		<item id="177" count="1" equipped="true" /> <!-- Mage Staff -->
+		<item id="1102" count="1" equipped="true" /> <!-- Tunic of Magic -->
+		<item id="1105" count="1" equipped="true" /> <!-- Stockings of Magic -->
+		<item id="1148" count="1" equipped="true" /> <!-- Durable Leather Helmet -->
+		<item id="51" count="1" equipped="true" /> <!-- Bracer -->
+		<item id="39" count="1" equipped="true" /> <!-- Boots -->
+		<item id="676" count="1" equipped="true" /> <!-- Pure White Undergarment Set -->
+		<item id="909" count="1" equipped="true" /> <!-- Blue Diamond Necklace -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="3947" count="2000" /> <!-- Blessed Spiritshot (No-grade) -->
 		<item id="33801" count="1" /> <!-- Mentoring Guidebook -->
 	</equipment>
 	<!-- Orc Fighter -->
 	<equipment classId="44">
-		<item id="2369" count="1" equipped="true" /> <!-- Squire's Sword -->
-		<item id="1146" count="1" equipped="true" /> <!-- Squire's Shirt -->
-		<item id="1147" count="1" equipped="true" /> <!-- Squire's Pants -->
+		<item id="5284" count="1" equipped="true" /> <!-- Zweihander -->
+		<item id="26" count="1" equipped="true" /> <!-- Bronze Breastplate -->
+		<item id="34" count="1" equipped="true" /> <!-- Bronze Gaiters -->
+		<item id="1148" count="1" equipped="true" /> <!-- Durable Leather Helmet -->
+		<item id="51" count="1" equipped="true" /> <!-- Bracer -->
+		<item id="39" count="1" equipped="true" /> <!-- Boots -->
+		<item id="676" count="1" equipped="true" /> <!-- Pure White Undergarment Set -->
+		<item id="909" count="1" equipped="true" /> <!-- Blue Diamond Necklace -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="257" count="1" /> <!-- Viper Fang -->
+		<item id="1835" count="4000" /> <!-- Soulshot (No-grade) -->
 		<item id="33801" count="1" /> <!-- Mentoring Guidebook -->
-		<item id="2368" count="1" /> <!-- Training Gloves -->
 	</equipment>
 	<!-- Orc Mystic -->
 	<!-- NOTE: This is orc_mage (orc_shaman is retail typo) -->
 	<equipment classId="49">
-		<item id="2368" count="1" equipped="true" /> <!-- Training Gloves -->
-		<item id="425" count="1" equipped="true" /> <!-- Apprentice's Tunic -->
-		<item id="461" count="1" equipped="true" /> <!-- Apprentice's Stockings -->
+		<item id="177" count="1" equipped="true" /> <!-- Mage Staff -->
+		<item id="1102" count="1" equipped="true" /> <!-- Tunic of Magic -->
+		<item id="1105" count="1" equipped="true" /> <!-- Stockings of Magic -->
+		<item id="1148" count="1" equipped="true" /> <!-- Durable Leather Helmet -->
+		<item id="51" count="1" equipped="true" /> <!-- Bracer -->
+		<item id="39" count="1" equipped="true" /> <!-- Boots -->
+		<item id="676" count="1" equipped="true" /> <!-- Pure White Undergarment Set -->
+		<item id="909" count="1" equipped="true" /> <!-- Blue Diamond Necklace -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="3947" count="2000" /> <!-- Blessed Spiritshot (No-grade) -->
 		<item id="33801" count="1" /> <!-- Mentoring Guidebook -->
 	</equipment>
 	<!-- Dwarf Fighter -->
 	<equipment classId="53">
-		<item id="2370" count="1" equipped="true" /> <!-- Guild Member's Club -->
-		<item id="10" count="1" /> <!-- Dagger -->
-		<item id="1146" count="1" equipped="true" /> <!-- Squire's Shirt -->
-		<item id="1147" count="1" equipped="true" /> <!-- Squire's Pants -->
+		<item id="87" count="1" equipped="true" /> <!-- Iron Hammer -->
+		<item id="625" count="1" equipped="true" /> <!-- Bone Shield -->
+		<item id="26" count="1" equipped="true" /> <!-- Bronze Breastplate -->
+		<item id="34" count="1" equipped="true" /> <!-- Bronze Gaiters -->
+		<item id="1148" count="1" equipped="true" /> <!-- Durable Leather Helmet -->
+		<item id="51" count="1" equipped="true" /> <!-- Bracer -->
+		<item id="39" count="1" equipped="true" /> <!-- Boots -->
+		<item id="676" count="1" equipped="true" /> <!-- Pure White Undergarment Set -->
+		<item id="909" count="1" equipped="true" /> <!-- Blue Diamond Necklace -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="846" count="1" equipped="true" /> <!-- Coral Earring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="878" count="1" equipped="true" /> <!-- Blue Coral Ring -->
+		<item id="219" count="1" /> <!-- Sword Breaker -->
+		<item id="1835" count="4000" /> <!-- Soulshot (No-grade) -->
 		<item id="33801" count="1" /> <!-- Mentoring Guidebook -->
 	</equipment>
 	<!-- Male Kamael Soldier -->

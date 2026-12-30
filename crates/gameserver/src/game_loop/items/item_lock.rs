@@ -154,6 +154,14 @@ pub(crate) fn check_item_manipulation(
     Some(item)
 }
 
+/// Whether a packet names one item instance on two lines. The per-line checks
+/// all read the untouched stack, so a repeat passes each of them and is then
+/// paid out for more than the stack held.
+pub(crate) fn names_an_item_twice(object_ids: impl IntoIterator<Item = i32>) -> bool {
+    let mut seen = rustc_hash::FxHashSet::default();
+    object_ids.into_iter().any(|id| !seen.insert(id))
+}
+
 /// Java `Player.validateItemManipulation(objectId, process)`.
 pub(crate) fn validate_item_manipulation(world: &World, player: i32, object_id: i32) -> bool {
     let Some(item) = world

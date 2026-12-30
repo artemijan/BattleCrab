@@ -82,6 +82,8 @@ impl Servers {
                 ("LOGINSERVERPORT", login.to_string()),
                 ("LOGINHOSTNAME", "127.0.0.1".into()),
                 ("LOGINPORT", link.to_string()),
+                // The database is new, so the game server is not in it yet.
+                ("ACCEPTNEWGAMESERVER", "True".into()),
                 ("INTERNALSTATUSPORT", "0".into()),
                 // Every client of the run comes from one address.
                 ("ENABLEFLOODPROTECTION", "False".into()),

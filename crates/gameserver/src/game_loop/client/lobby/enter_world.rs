@@ -376,6 +376,7 @@ fn send_burst_tail(
     }
     session.send(ew::abnormal_status_update(
         &data::model::components::skills::Buffs::default(),
+        &[],
         world.tick,
     ));
     session.send(ew::system_message(ew::SM_WELCOME));

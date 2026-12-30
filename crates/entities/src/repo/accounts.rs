@@ -124,16 +124,19 @@ pub async fn set_access_level<C: ConnectionTrait>(
     Ok(())
 }
 
-/// Stores a new password hash. Returns whether a row actually changed, which is
-/// what the "password change was unsuccessful" reply keys off.
-pub async fn set_password<C: ConnectionTrait>(
+/// Stores a new password hash in place of `old_hash`, the one the caller checked
+/// the password against. Returns whether it did: hashing takes a while, and a
+/// password set in the meantime must not be undone.
+pub async fn replace_password<C: ConnectionTrait>(
     db: &C,
     login: &str,
-    pass_hash: &str,
+    old_hash: &str,
+    new_hash: &str,
 ) -> Result<bool, DbErr> {
     let res = Entity::update_many()
-        .col_expr(Column::Password, pass_hash.into())
+        .col_expr(Column::Password, new_hash.into())
         .filter(Column::Login.eq(login))
+        .filter(Column::Password.eq(old_hash))
         .exec(db)
         .await?;
     Ok(res.rows_affected > 0)

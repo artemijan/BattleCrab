@@ -37,7 +37,8 @@
 	<!-- Orc Mystic -->
 	<shortcuts classId="49">
 		<page pageId="0">
-			<slot slotId="1" shortcutType="SKILL" shortcutId="1001" shortcutLevel="1" /> <!-- Soul Cry -->
+			<slot slotId="1" shortcutType="SKILL" shortcutId="1770" shortcutLevel="1" /> <!-- Stone Shard -->
+			<slot slotId="10" shortcutType="SKILL" shortcutId="1216" shortcutLevel="1" /> <!-- Self Heal -->
 		</page>
 	</shortcuts>
 	<!-- Ertheia Wizard -->

@@ -41,5 +41,9 @@
 		<skill skillName="Fallen Arrow" skillId="1431" skillLevel="6" getLevel="15" levelUpSp="3" />
 		
 		<skill skillName="Final Flying Form" skillId="840" skillLevel="1" getLevel="75" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Shield" skillId="1040" skillLevel="1" getLevel="7" levelUpSp="1" />
+		<skill skillName="Might" skillId="1068" skillLevel="1" getLevel="7" levelUpSp="1" />
 	</skillTree>
 </list>

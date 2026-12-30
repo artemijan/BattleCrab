@@ -704,6 +704,7 @@ pub(crate) fn expire_buffs_where(
 /// clan/residence pumps that Java never clears here, so a caller that forgets
 /// it silently strips them.
 pub(crate) fn expire_active_buffs(world: &mut World, object_id: i32) -> usize {
+    super::suppress::forget(world, object_id, |_| true);
     expire_buffs_where(world, object_id, |_, buff| !buff.passive)
 }
 
@@ -714,6 +715,9 @@ pub(crate) fn expire_active_buffs(world: &mut World, object_id: i32) -> usize {
 /// (`stopAllEffectsExceptThoseThatLastThroughDeath`). Passives always stay.
 pub(crate) fn stop_effects_on_death(world: &mut World, object_id: i32, sparing: u64) {
     let spared = crate::game_loop::skills::abnormal::flags_of(world, object_id) & sparing != 0;
+    if !spared {
+        super::suppress::forget(world, object_id, |_| true);
+    }
     expire_buffs_where(world, object_id, |world, buff| {
         !buff.passive
             && if spared {
@@ -739,6 +743,9 @@ pub(crate) enum FinishType {
     Removed,
     /// Taken off without a word (a trigger ladder stepping up a rung).
     Silent,
+    /// Switched off by a cancel, to come back ([`super::suppress`]): reads as
+    /// removed, but the skill's END scope waits for the real end.
+    Suppressed,
 }
 
 /// One buff row as the `BuffInfo` messages need it: skill id and level,
@@ -789,7 +796,7 @@ fn notify_buff_finished(
     }
     let sm = if skill.operate_type == OperateType::Toggle {
         sm_ids::S1_HAS_BEEN_ABORTED
-    } else if finish == FinishType::Removed {
+    } else if matches!(finish, FinishType::Removed | FinishType::Suppressed) {
         sm_ids::THE_EFFECT_OF_S1_HAS_BEEN_REMOVED
     } else {
         sm_ids::S1_HAS_WORN_OFF
@@ -929,6 +936,9 @@ pub(crate) fn handle_buff_finish_of(
     effector: Option<i32>,
     finish: FinishType,
 ) {
+    if finish == FinishType::Removed {
+        super::suppress::forget(world, player_object_id, |b| b.skill_id == skill_id);
+    }
     // Read before the removal — the buff has to still be there to know whether
     // this call is the one that actually took it off.
     let Some(effector) = world
@@ -1019,7 +1029,7 @@ pub(crate) fn handle_buff_finish_of(
     // rigid and this fires skill 6091 for the paralysis its own description
     // promises. Applied after the removal, so a called skill that re-buffs the
     // same target cannot race it.
-    if !end_effects.is_empty() {
+    if !end_effects.is_empty() && finish != FinishType::Suppressed {
         let called = Skill {
             self_continuous: false,
             effects: end_effects,

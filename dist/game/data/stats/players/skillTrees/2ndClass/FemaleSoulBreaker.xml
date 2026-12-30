@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../xsd/skillTrees.xsd">
 	<skillTree type="classSkillTree" classId="129" parentClassId="126">
+		<skill skillName="Acumen" skillId="1085" skillLevel="1" getLevel="20" levelUpSp="4" />
+		<skill skillName="Acumen" skillId="1085" skillLevel="2" getLevel="35" levelUpSp="11" />
 		<skill skillName="Soul Mastery" skillId="467" skillLevel="9" getLevel="40" levelUpSp="28" />
 		<skill skillName="Light Armor Mastery" skillId="465" skillLevel="14" getLevel="40" levelUpSp="28" />
 		<skill skillName="Light Armor Mastery" skillId="465" skillLevel="15" getLevel="40" levelUpSp="28" />
@@ -44,6 +46,7 @@
 		<skill skillName="Triple Thrust" skillId="504" skillLevel="5" getLevel="43" levelUpSp="31" />
 		<skill skillName="Triple Thrust" skillId="504" skillLevel="6" getLevel="43" levelUpSp="31" />
 		
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="44" levelUpSp="37" />
 		<skill skillName="Soul Mastery" skillId="467" skillLevel="11" getLevel="46" levelUpSp="51" />
 		<skill skillName="Light Armor Mastery" skillId="465" skillLevel="20" getLevel="46" levelUpSp="51" />
 		<skill skillName="Light Armor Mastery" skillId="465" skillLevel="21" getLevel="46" levelUpSp="51" />
@@ -67,6 +70,7 @@
 		<skill skillName="Triple Thrust" skillId="504" skillLevel="8" getLevel="46" levelUpSp="51" />
 		<skill skillName="Triple Thrust" skillId="504" skillLevel="9" getLevel="46" levelUpSp="51" />
 		
+		<skill skillName="Acumen" skillId="1085" skillLevel="3" getLevel="48" levelUpSp="67" />
 		<skill skillName="Fast Recovery" skillId="832" skillLevel="2" getLevel="49" levelUpSp="68" />
 		<skill skillName="Soul Mastery" skillId="467" skillLevel="12" getLevel="49" levelUpSp="68" />
 		<skill skillName="Light Armor Mastery" skillId="465" skillLevel="23" getLevel="49" levelUpSp="68" />
@@ -124,6 +128,7 @@
 		<skill skillName="Triple Thrust" skillId="504" skillLevel="15" getLevel="52" levelUpSp="79" />
 		<skill skillName="Checkmate" skillId="506" skillLevel="1" getLevel="52" levelUpSp="79" />
 		
+		<skill skillName="Haste" skillId="1086" skillLevel="2" getLevel="52" levelUpSp="96" />
 		<skill skillName="Soul Mastery" skillId="467" skillLevel="14" getLevel="55" levelUpSp="89" />
 		<skill skillName="Light Armor Mastery" skillId="465" skillLevel="29" getLevel="55" levelUpSp="89" />
 		<skill skillName="Light Armor Mastery" skillId="465" skillLevel="30" getLevel="55" levelUpSp="89" />
@@ -405,5 +410,39 @@
 		<skill skillName="Dark Flame" skillId="1437" skillLevel="26" getLevel="74" levelUpSp="1428" />
 		<skill skillName="Triple Thrust" skillId="504" skillLevel="36" getLevel="74" levelUpSp="1428" />
 		<skill skillName="Triple Thrust" skillId="504" skillLevel="37" getLevel="74" levelUpSp="1428" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Concentration" skillId="1078" skillLevel="1" getLevel="20" levelUpSp="4" />
+		<skill skillName="Empower" skillId="1059" skillLevel="1" getLevel="25" levelUpSp="6" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="2" getLevel="30" levelUpSp="9" />
+		<skill skillName="Might" skillId="1068" skillLevel="3" getLevel="40" levelUpSp="30" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="40" levelUpSp="30" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Shield" skillId="1040" skillLevel="3" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Empower" skillId="1059" skillLevel="2" getLevel="44" levelUpSp="37" />
+		<skill skillName="Focus" skillId="1077" skillLevel="2" getLevel="44" levelUpSp="37" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="3" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="2" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Empower" skillId="1059" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Focus" skillId="1077" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="4" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="4" getLevel="56" levelUpSp="105" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="4" getLevel="56" levelUpSp="105" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="3" getLevel="56" levelUpSp="105" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="5" getLevel="60" levelUpSp="151" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="5" getLevel="62" levelUpSp="200" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="1" getLevel="62" levelUpSp="200" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="5" getLevel="64" levelUpSp="210" />
+		<skill skillName="Concentration" skillId="1078" skillLevel="6" getLevel="68" levelUpSp="478" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="6" getLevel="70" levelUpSp="711" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="6" getLevel="70" levelUpSp="711" />
+		<skill skillName="Wild Magic" skillId="1303" skillLevel="2" getLevel="70" levelUpSp="711" />
 	</skillTree>
 </list>

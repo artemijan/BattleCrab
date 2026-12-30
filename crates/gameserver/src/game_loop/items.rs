@@ -18,6 +18,7 @@ pub(crate) mod compound;
 pub(crate) mod conditions;
 pub(crate) mod crystallize;
 pub(crate) mod cursed_weapon;
+pub(crate) mod delivery;
 pub mod enchant;
 pub(crate) mod enchant_options;
 pub(crate) mod ensoul;

@@ -11,7 +11,7 @@ use super::control::{
     retarget_onto, skill_turning,
 };
 use super::damage::{self, PhysicalSkill, has_any_abnormal, physical_attack};
-use super::dispel::{self, dispel_all, dispel_by_category, dispel_by_slot_myself};
+use super::dispel::{self, dispel_by_category, dispel_by_slot_myself};
 use super::escape::escape_to;
 use super::gathering::{
     self, apply_consume_body, apply_harvesting, apply_sow, apply_spoil, apply_sweeper,
@@ -864,7 +864,7 @@ pub(super) fn instant_skill_call(
         SkillEffect::DispelBySlotMyself { dispel } => {
             dispel_by_slot_myself(world, target_oid, dispel);
         }
-        SkillEffect::DispelAll => dispel_all(world, target_oid),
+        SkillEffect::DispelAll => super::suppress::suppress_all(world, target_oid),
         SkillEffect::DispelBySlot { dispel } => {
             instant::dispel::dispel_by_slot(world, ctx, skill, dispel)
         }

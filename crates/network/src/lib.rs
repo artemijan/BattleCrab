@@ -44,18 +44,62 @@ pub use connection_state::ConnectionState;
 /// (`Network.ini` `DropPackets`/`DropPacketThreshold`). A slow or absent
 /// reader therefore costs bounded memory for the spammy broadcast traffic,
 /// while state-bearing packets still always queue.
+///
+/// Up to [`MAX_QUEUED_BYTES`], that is. Java has no such bound: a client that
+/// stopped reading grew its queue for as long as it stayed connected. Here the
+/// connection task closes it.
 #[derive(Clone)]
 pub struct OutboundTx {
     tx: tokio::sync::mpsc::UnboundedSender<bytes::Bytes>,
-    /// Packets sent and not yet dequeued by the connection task (which owns
-    /// the decrement side) — Java `Client._estimateQueueSize`.
-    depth: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    /// What is sent and not yet dequeued by the connection task (which owns
+    /// the decrement side).
+    queue: std::sync::Arc<OutboundQueue>,
+    max_queued_bytes: usize,
     /// This connection's own traffic and start time, for the dashboard's
     /// client list (`docs/MONITORING.md` §10). Here because this handle is
     /// the one piece of the connection every session state already carries.
     stats: std::sync::Arc<commons::monitor::clients::ConnectionStats>,
     drop_packets: bool,
     drop_threshold: usize,
+}
+
+/// The most one connection may have queued before it is closed. Not config: a
+/// structural bound, like `connection::MAX_PACKETS_IN_FLIGHT`. It has to hold
+/// what a client misses while it loads a map and reads nothing. By estimate,
+/// arriving among 500 players takes about half a MiB and a busy siege adds
+/// some 100 KB a second, so this is over a minute of not reading at all.
+pub const MAX_QUEUED_BYTES: usize = 8 * 1024 * 1024;
+
+/// What a queued packet costs beyond its body (the channel slot, the shared
+/// buffer's header), so tiny packets are bounded in number too.
+const QUEUED_PACKET_OVERHEAD: usize = 64;
+
+/// The fill level of one connection's outbound queue, shared by the game
+/// thread's [`OutboundTx`] and the connection task.
+#[derive(Default)]
+pub(crate) struct OutboundQueue {
+    /// Packets — Java `Client._estimateQueueSize`.
+    depth: std::sync::atomic::AtomicUsize,
+    bytes: std::sync::atomic::AtomicUsize,
+    /// Set for good once `bytes` passed the limit: a packet was lost, so the
+    /// stream cannot go on.
+    overflowed: std::sync::atomic::AtomicBool,
+    overflow: tokio::sync::Notify,
+}
+
+impl OutboundQueue {
+    /// The connection task took one packet of `body_len` bytes off the queue.
+    pub(crate) fn note_dequeued(&self, body_len: usize) {
+        use std::sync::atomic::Ordering;
+        self.depth.fetch_sub(1, Ordering::Relaxed);
+        self.bytes
+            .fetch_sub(body_len + QUEUED_PACKET_OVERHEAD, Ordering::Relaxed);
+    }
+
+    /// Resolves once the queue has passed its limit.
+    pub(crate) async fn overflowed(&self) {
+        self.overflow.notified().await;
+    }
 }
 
 /// Dropped-under-pressure counter (Java drops silently; a drop that leaves no
@@ -120,16 +164,24 @@ impl OutboundTx {
     ) -> Self {
         Self {
             tx,
-            depth: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            queue: std::sync::Arc::default(),
+            max_queued_bytes: MAX_QUEUED_BYTES,
             stats: std::sync::Arc::default(),
             drop_packets,
             drop_threshold,
         }
     }
 
-    /// The counter the connection task decrements as it dequeues.
-    pub fn depth_handle(&self) -> std::sync::Arc<std::sync::atomic::AtomicUsize> {
-        self.depth.clone()
+    /// Another limit than [`MAX_QUEUED_BYTES`]: `usize::MAX` for a bench or a
+    /// test that reads the channel itself and reports nothing dequeued.
+    pub fn with_queue_limit(mut self, max_queued_bytes: usize) -> Self {
+        self.max_queued_bytes = max_queued_bytes;
+        self
+    }
+
+    /// The fill level the connection task lowers as it dequeues.
+    pub(crate) fn queue_handle(&self) -> std::sync::Arc<OutboundQueue> {
+        self.queue.clone()
     }
 
     /// The connection's traffic counters, which the connection task bumps.
@@ -143,18 +195,32 @@ impl OutboundTx {
 
     /// Queue one packet body, or drop it under pressure. A send to a closed
     /// channel (connection task gone, session not yet reaped) is silently
-    /// discarded, as before.
+    /// discarded, as before. So is everything once the queue has passed its
+    /// limit: the connection task is closing the socket.
     pub fn send(&self, body: bytes::Bytes) {
         use std::sync::atomic::Ordering;
         if self.drop_packets
-            && self.depth.load(Ordering::Relaxed) > self.drop_threshold
+            && self.queue.depth.load(Ordering::Relaxed) > self.drop_threshold
             && can_be_dropped(body.first().copied().unwrap_or(0))
         {
             packets_dropped().incr();
             return;
         }
-        if self.tx.send(body).is_ok() {
-            self.depth.fetch_add(1, Ordering::Relaxed);
+        if self.queue.overflowed.load(Ordering::Relaxed) {
+            return;
+        }
+        // Counted before it is queued, or the connection task could take it
+        // off first and wrap the count below zero.
+        let cost = body.len() + QUEUED_PACKET_OVERHEAD;
+        let queued = self.queue.bytes.fetch_add(cost, Ordering::Relaxed) + cost;
+        if queued > self.max_queued_bytes {
+            self.queue.overflowed.store(true, Ordering::Relaxed);
+            self.queue.overflow.notify_one();
+            return;
+        }
+        self.queue.depth.fetch_add(1, Ordering::Relaxed);
+        if self.tx.send(body).is_err() {
+            self.queue.note_dequeued(cost - QUEUED_PACKET_OVERHEAD);
         }
     }
 }
@@ -168,7 +234,7 @@ pub type OutboundRx = tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>;
 #[cfg(any(test, feature = "test-support"))]
 impl From<tokio::sync::mpsc::UnboundedSender<bytes::Bytes>> for OutboundTx {
     fn from(tx: tokio::sync::mpsc::UnboundedSender<bytes::Bytes>) -> Self {
-        Self::new(tx, false, 0)
+        Self::new(tx, false, 0).with_queue_limit(usize::MAX)
     }
 }
 
@@ -311,15 +377,45 @@ mod outbound_tests {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let out = OutboundTx::new(tx, true, 0);
         use server_packets::opcodes as op;
-        use std::sync::atomic::Ordering;
         out.send(body(op::MOVE_TO_LOCATION)); // depth 0 → queues
         out.send(body(op::MOVE_TO_LOCATION)); // depth 1 > 0 → dropped
         // The connection task dequeues (as its write loop does)…
-        assert!(rx.try_recv().is_ok());
-        out.depth_handle().fetch_sub(1, Ordering::Relaxed);
+        let taken = rx.try_recv().expect("the first packet");
+        out.queue_handle().note_dequeued(taken.len());
         // …and the next droppable queues again.
         out.send(body(op::MOVE_TO_LOCATION));
         assert!(rx.try_recv().is_ok());
+    }
+
+    /// Up to the limit every packet queues, and dequeuing makes room again.
+    /// The packet past it is refused, and so is every later one: the stream
+    /// has a hole, so the connection has to go.
+    #[tokio::test]
+    async fn a_queue_past_its_limit_takes_nothing_more() {
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let cost = body(NOT_DROPPABLE).len() + QUEUED_PACKET_OVERHEAD;
+        let out = OutboundTx::new(tx, false, 0).with_queue_limit(3 * cost);
+        let queue = out.queue_handle();
+        // A client that keeps up is never cut off, however much it is sent.
+        for _ in 0..10 {
+            for _ in 0..3 {
+                out.send(body(NOT_DROPPABLE));
+            }
+            for _ in 0..3 {
+                queue.note_dequeued(rx.try_recv().expect("queued").len());
+            }
+        }
+        for _ in 0..4 {
+            out.send(body(NOT_DROPPABLE));
+        }
+        tokio::time::timeout(std::time::Duration::from_secs(5), queue.overflowed())
+            .await
+            .expect("the connection task is told");
+        for _ in 0..3 {
+            queue.note_dequeued(rx.try_recv().expect("within the limit").len());
+        }
+        out.send(body(NOT_DROPPABLE));
+        assert!(rx.try_recv().is_err(), "nothing follows the lost packet");
     }
 
     /// `DropPackets = False` (Java's code default): never drop anything.

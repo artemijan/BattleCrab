@@ -38,7 +38,7 @@ const LEVEL_UP: i32 = 2122;
 const ERTHEIA: i32 = 6;
 const KAMAEL: i32 = 5;
 
-/// `PlayerClass.OVERLORD`, `WARSMITH`: never offered as subclasses.
+/// `PlayerClass.OVERLORD` (the Earth Bender here), `WARSMITH`: never offered as subclasses.
 const NEVER_SUBCLASSED: [i32; 2] = [51, 57];
 const MALE_SOULBREAKER: i32 = 128;
 const FEMALE_SOULBREAKER: i32 = 129;
@@ -65,16 +65,15 @@ const CLASS_ITEMS: [(&str, i32, i32); 8] = [
     ("SIXTH_EOLH_GROUP", 30317, 32271),
 ];
 
-/// `dualClassList`: the awakened classes a dual class may be.
-const DUAL_CLASS_LIST: [i32; 32] = [
+/// `dualClassList`: the awakened classes a dual class may be, less the ones
+/// this server retired (all of Iss and Aeore, and the Kamael classes).
+const DUAL_CLASS_LIST: [i32; 22] = [
     148, 149, 150, 151, // Sigel
-    152, 153, 154, 155, 157, // Tyrr
+    152, 153, 154, 155, // Tyrr
     158, 159, 160, 161, // Othell
-    162, 163, 164, 165, // Yul
-    166, 167, 168, 169, 170, // Feoh
-    171, 172, 173, 175, // Iss (Hierophant, Sword Muse, Spectral Dancer, Doomcryer)
+    162, 163, 164, // Yul
+    166, 167, 168, 169, // Feoh
     176, 177, 178, // Wynn
-    179, 180, 181, // Aeore
 ];
 
 /// `REAWAKEN_PRICE`, by level from 85 (the last entry for 94 and above).
@@ -139,6 +138,14 @@ impl QuestScript for Raina {
             | "33491-04.html"
             | "33491-05.html"
             | "reawakenCancel.html" => Some(event.to_string()),
+            "freeClassChange" => {
+                if let Some(page) = free_change_gate(ctx) {
+                    return Some(page.to_string());
+                }
+                let rows = free_change_rows(ctx);
+                send_page(ctx, "freeClassChange.html", &[("%classList%", rows)]);
+                None
+            }
             "addSubclass" => {
                 if let Some(page) = add_gate(ctx) {
                     return Some(page.to_string());
@@ -236,6 +243,17 @@ impl QuestScript for Raina {
                 None
             }
             _ => {
+                if let Some(new_class) = event.strip_prefix("freeClassChange_") {
+                    if let Some(page) = free_change_gate(ctx) {
+                        return Some(page.to_string());
+                    }
+                    let new_class = new_class.parse::<i32>().ok()?;
+                    if !free_changes(ctx).contains(&new_class) {
+                        return None;
+                    }
+                    free_change(ctx, new_class);
+                    return Some("freeClassChangeDone.html".into());
+                }
                 if let Some(group) = event.strip_prefix("addDualClass_") {
                     if !ertheia_dual_ok(ctx) {
                         return Some("addDualClassErtheiaFailed.html".into());
@@ -479,6 +497,130 @@ pub(in crate::scripts) fn upgrade_to_dual(ctx: &mut QuestCtx) {
     ctx.broadcast_social_action(LEVEL_UP);
 }
 
+// --- free class change ------------------------------------------------------
+
+// Not in Java: this server retired its support classes. A character who still
+// has one may leave it, once per class slot, for a class of the same line and
+// transfer. The change is spent by itself: the new class is not a retired one.
+
+/// The free change's refusals.
+fn free_change_gate(ctx: &QuestCtx) -> Option<&'static str> {
+    if ctx.is_transformed() {
+        Some("noTransform.html")
+    } else if ctx.has_summon() {
+        Some("noSummon.html")
+    } else if free_changes(ctx).is_empty() {
+        Some("freeClassChangeNo.html")
+    } else if crate::game_loop::olympiad::matches::in_match(ctx.world, ctx.player)
+        || ctx
+            .world
+            .olympiad
+            .nobles
+            .get(&ctx.player)
+            .is_some_and(|n| n.comp_done > 0)
+    {
+        Some("freeClassChangeOlympiad.html")
+    } else {
+        None
+    }
+}
+
+/// The classes on offer: none the character already has in another slot.
+fn free_changes(ctx: &QuestCtx) -> Vec<i32> {
+    let held: Vec<i32> = ctx
+        .world
+        .objects
+        .get_component::<data::model::Player>(&ctx.player)
+        .map(|p| {
+            p.subclasses
+                .iter()
+                .map(|s| s.class_id)
+                .chain([p.base_class_id])
+                .collect()
+        })
+        .unwrap_or_default();
+    class_names::free_change_classes(ctx.player_class_id())
+        .into_iter()
+        .filter(|&c| {
+            !held.iter().any(|&h| {
+                class_names::equals_or_child_of(h, c) || class_names::equals_or_child_of(c, h)
+            })
+        })
+        .collect()
+}
+
+fn free_change_rows(ctx: &QuestCtx) -> String {
+    class_name_rows(ctx, free_changes(ctx), |c| {
+        format!("Script Raina freeClassChange_{c}")
+    })
+}
+
+fn skill_book(ctx: &QuestCtx) -> data::model::components::skills::SkillBook {
+    let book = ctx.world.objects.get_component(&ctx.player);
+    book.cloned().unwrap_or_default()
+}
+
+/// The change: the class, then the skills only the old class taught go, and
+/// the SP they cost comes back.
+fn free_change(ctx: &mut QuestCtx, new_class: i32) {
+    let old_class = ctx.player_class_id();
+    let awakened = ctx.is_in_category("SIXTH_CLASS_GROUP");
+    let before = skill_book(ctx).0;
+    ctx.set_class_id(new_class);
+    if awakened {
+        ctx.clean_skills_upon_awakening();
+        ctx.add_race_skills();
+    } else {
+        let trees = &ctx.world.data.skill_trees;
+        let taught = |class_id: i32| -> rustc_hash::FxHashSet<i32> {
+            trees
+                .complete_entries(class_id)
+                .iter()
+                .map(|e| e.skill_id)
+                .collect()
+        };
+        let (old, new) = (taught(old_class), taught(new_class));
+        for id in old.difference(&new) {
+            ctx.remove_skill(*id);
+        }
+    }
+    let kept = skill_book(ctx).0;
+    let refund: i64 = {
+        let entries = ctx.world.data.skill_trees.complete_entries(old_class);
+        before
+            .iter()
+            .filter(|(id, _)| !kept.contains_key(id))
+            .flat_map(|(&id, &level)| {
+                entries
+                    .iter()
+                    .filter(move |e| e.skill_id == id && e.skill_level <= level)
+            })
+            .map(|e| e.level_up_sp)
+            .sum()
+    };
+    if refund > 0 {
+        // Straight to the SP: `addExpAndSp` would also touch the exp and level.
+        let ceiling = ctx.world.cfg.character.sp_ceiling();
+        if let Some(p) = ctx
+            .world
+            .objects
+            .get_component_mut::<data::model::Player>(&ctx.player)
+        {
+            p.sp = p.sp.saturating_add(refund).min(ceiling.max(p.sp));
+        }
+        crate::game_loop::helpers::send_sm_to_player(
+            ctx.world,
+            ctx.player,
+            sm_ids::YOU_HAVE_ACQUIRED_S1_SP,
+            &[SmParam::Long(refund)],
+        );
+    }
+    after_replace(ctx);
+    subclass::restore_dual_skills(ctx.world, ctx.player);
+    ctx.send_skill_list();
+    crate::game_loop::character::player_info::broadcast_user_info(ctx.world, ctx.player);
+}
+
 // --- gates ------------------------------------------------------------------
 
 /// The `addSubclass` menu's refusals, in Java's order.
@@ -667,7 +809,7 @@ fn subclasses_for(ctx: &QuestCtx, class_id: i32) -> Vec<i32> {
         .unwrap_or(&[]);
     class_names::all_class_ids()
         .filter(|&c| cats.contains("THIRD_CLASS_GROUP", c) && !NEVER_SUBCLASSED.contains(&c))
-        .filter(|&c| c != class_id)
+        .filter(|&c| c != class_id && !class_names::is_retired(c))
         .filter(|&c| {
             let r = class_names::class_race(c).unwrap_or(-1);
             r != ERTHEIA && !(r == KAMAEL && race != KAMAEL)
@@ -799,14 +941,21 @@ fn slot_rows(ctx: &QuestCtx, ask: i32) -> String {
 
 /// One awakened-look button per dual class, `menu_select?ask=<ask>`.
 fn dual_class_rows(ctx: &QuestCtx, group: Option<&str>, ask: i32) -> String {
-    dual_classes(ctx, group)
+    class_name_rows(ctx, dual_classes(ctx, group), |c| {
+        format!("menu_select?ask={ask}&reply={c}")
+    })
+}
+
+/// One awakened-look button per class, each with its own bypass.
+fn class_name_rows(ctx: &QuestCtx, classes: Vec<i32>, bypass: impl Fn(i32) -> String) -> String {
+    classes
         .into_iter()
         .map(|c| {
             let name = ctx.world.data.class_list.class_name(c).unwrap_or_default();
             format!(
-                "<button value=\"{name}\" action=\"bypass -h menu_select?ask={ask}&reply={c}\" \
-                 width=\"200\" height=\"31\" back=\"L2UI_CT1.HtmlWnd_DF_Awake_Down\" \
-                 fore=\"L2UI_CT1.HtmlWnd_DF_Awake\"><br>"
+                "<button value=\"{name}\" action=\"bypass -h {}\" width=\"200\" height=\"31\" \
+                 back=\"L2UI_CT1.HtmlWnd_DF_Awake_Down\" fore=\"L2UI_CT1.HtmlWnd_DF_Awake\"><br>",
+                bypass(c)
             )
         })
         .collect()

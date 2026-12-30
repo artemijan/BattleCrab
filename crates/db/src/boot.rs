@@ -46,7 +46,7 @@ use super::load_residence_functions;
 use super::load_siege_clans;
 use super::load_siege_guards;
 use super::load_underground_coliseum;
-use entities::sea_orm::DatabaseConnection;
+use entities::sea_orm::{DatabaseConnection, DbErr};
 use tracing::info;
 use tracing::warn;
 /// The three `General.ini` keys `ItemsOnGroundManager`'s constructor reads.
@@ -84,11 +84,14 @@ pub(crate) async fn verify_schema(db: &DatabaseConnection) -> Result<(), String>
 ///
 /// The tail order is load-bearing: `ClansLoaded` must be sent **last**, because
 /// the game loop releases the login link when it arrives.
+///
+/// An error means that items in a container the server later writes back could
+/// not be read; the server must not run then.
 pub(crate) async fn send_boot_events(
     db: &DatabaseConnection,
     cfg: &GroundItemBootConfig,
     event_tx: &EventTx,
-) {
+) -> Result<(), DbErr> {
     // `GlobalVariablesManager.restoreMe()` — small, and read by boot code that
     // runs before the world is up, so it goes first.
     let _ = event_tx.send(DbEvent::GlobalVariablesLoaded {
@@ -155,7 +158,7 @@ pub(crate) async fn send_boot_events(
 
     // Mail + attachments + the offline name->id table (Java `MailManager.load`
     // and `CharInfoTable`, G30) — likewise unprompted, before `ClansLoaded`.
-    let (messages, attachments) = load_mail(db).await;
+    let (messages, attachments) = load_mail(db).await?;
     let _ = event_tx.send(DbEvent::MailLoaded {
         messages,
         attachments,
@@ -173,7 +176,7 @@ pub(crate) async fn send_boot_events(
 
     // `ItemCommissionManager`'s constructor — likewise unprompted.
     let _ = event_tx.send(DbEvent::CommissionItemsLoaded {
-        rows: crate::load_commission_items(db).await,
+        rows: crate::load_commission_items(db).await?,
     });
 
     // `MentorManager.load` — likewise unprompted.
@@ -277,7 +280,7 @@ pub(crate) async fn send_boot_events(
 
     // `ClanTable`'s boot restore, likewise unprompted.
     let _ = event_tx.send(DbEvent::ClansLoaded {
-        clans: load_clans(db).await,
+        clans: load_clans(db).await?,
         wars: load_clan_wars(db).await,
         crests: load_crests(db).await,
         recruit_clans: load_recruit_clans(db).await,
@@ -298,6 +301,7 @@ pub(crate) async fn send_boot_events(
     let _ = event_tx.send(DbEvent::OfflineTradersLoaded {
         traders: load_offline_traders(db).await,
     });
+    Ok(())
 }
 
 /// One `DatabaseIdManager.cleanDatabase` statement: the common

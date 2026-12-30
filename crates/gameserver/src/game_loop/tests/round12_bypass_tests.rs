@@ -331,6 +331,13 @@ fn the_mail_and_friends_tabs_reach_the_board() {
 fn tutorial_buttons_reach_the_targetless_handlers() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    crate::game_loop::helpers::send_to_client(
+        &world,
+        1,
+        server_packets::tutorial_show_html(
+            "<a action=\"bypass -h player_help zz_missing.htm\">Help</a>",
+        ),
+    );
     drain(&mut rx);
 
     crate::game_loop::quests::handle_tutorial_bypass(

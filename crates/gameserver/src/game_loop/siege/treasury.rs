@@ -145,6 +145,16 @@ pub(crate) fn add_to_treasury_no_tax(world: &mut World, castle_id: i32, amount: 
     true
 }
 
+/// [`add_to_treasury_no_tax`] for money `player_oid` has just paid. The vault
+/// is written at once, so the player is saved first: a crash in between can
+/// lose the money but not leave it with both.
+pub(crate) fn add_from_player(world: &mut World, player_oid: i32, castle_id: i32, amount: i64) {
+    if is_owned(world, castle_id) {
+        crate::game_loop::net::store_player_now(world, player_oid);
+        add_to_treasury_no_tax(world, castle_id, amount);
+    }
+}
+
 /// Java `_ownerId > 0` — a clan holds this castle.
 fn is_owned(world: &World, castle_id: i32) -> bool {
     crate::game_loop::siege::owner_clan_id_opt(world, castle_id).is_some()

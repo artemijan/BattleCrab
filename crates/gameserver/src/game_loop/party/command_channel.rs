@@ -23,7 +23,7 @@ use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::command_channel::CommandChannel;
-use data::model::components::social::PartyRef;
+use data::model::components::social::{PartyRef, TransactionKind};
 use network::client_packets as cp;
 use network::server_packets::{self, PartyMemberInfoView, SmParam, sm_ids};
 
@@ -258,7 +258,12 @@ pub(crate) fn handle_request_ex_ask_join_mpcc(world: &mut World, client_id: u32,
         return;
     }
 
-    crate::game_loop::character::requests::on_transaction_request(world, requestor, target_leader);
+    crate::game_loop::character::requests::on_transaction_request(
+        world,
+        requestor,
+        target_leader,
+        TransactionKind::CommandChannel,
+    );
     let requestor_name = player_name_or_empty(world, requestor);
     send_sm(
         world,
@@ -338,7 +343,8 @@ pub(crate) fn handle_request_ex_accept_join_mpcc(world: &mut World, client_id: u
         return;
     };
     use crate::game_loop::character::requests;
-    let Some(requestor) = requests::active_requester(world, answerer) else {
+    let Some(requestor) = requests::requester_for(world, answerer, TransactionKind::CommandChannel)
+    else {
         return;
     };
     if pkt.response == 1 {
@@ -350,7 +356,7 @@ pub(crate) fn handle_request_ex_accept_join_mpcc(world: &mut World, client_id: u
             "The player declined to join your Command Channel.",
         );
     }
-    requests::set_active_requester(world, answerer, None);
+    requests::clear_active_request(world, answerer);
     requests::on_transaction_response(world, requestor);
 }
 

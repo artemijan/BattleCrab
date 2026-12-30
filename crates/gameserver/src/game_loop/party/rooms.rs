@@ -15,6 +15,7 @@ use crate::game_loop::helpers::{
     get_others_in_matching_room, send_sm_to_player as send_sm, send_to_player as send,
 };
 use data::model::components;
+use data::model::components::social::TransactionKind;
 // Called on every room membership change, because Java's
 // `broadcastUserInfo(UserInfoType.CLAN)` carries the `isInMatchingRoom` flag in
 // the CLAN block.
@@ -742,7 +743,12 @@ pub(crate) fn handle_ask_join_party_room(world: &mut World, client_id: u32, body
     let Some(room_id) = world.matching_rooms.room_id_of(player) else {
         return;
     };
-    crate::game_loop::character::requests::on_transaction_request(world, player, target);
+    crate::game_loop::character::requests::on_transaction_request(
+        world,
+        player,
+        target,
+        TransactionKind::PartyRoom,
+    );
     let inviter = player_name_or_empty(world, player);
     let title = world
         .matching_rooms
@@ -764,9 +770,8 @@ pub(crate) fn handle_answer_join_party_room(world: &mut World, client_id: u32, b
     };
 
     use crate::game_loop::character::requests;
-    let Some(partner) = requests::active_requester(world, player) else {
+    let Some(partner) = requests::requester_for(world, player, TransactionKind::PartyRoom) else {
         send_sm(world, player, sm_ids::THAT_PLAYER_IS_NOT_ONLINE, &[]);
-        requests::set_active_requester(world, player, None);
         return;
     };
     if answer == 1 && !requests::is_request_expired(world, partner) {
@@ -786,7 +791,7 @@ pub(crate) fn handle_answer_join_party_room(world: &mut World, client_id: u32, b
             &[],
         );
     }
-    requests::set_active_requester(world, player, None);
+    requests::clear_active_request(world, player);
     requests::on_transaction_response(world, partner);
 }
 

@@ -42,6 +42,7 @@
 		<skill skillName="Dark Armor" skillId="481" skillLevel="2" getLevel="43" levelUpSp="31" />
 		<skill skillName="Fast Recovery" skillId="832" skillLevel="1" getLevel="43" levelUpSp="31" />
 		
+		<skill skillName="Haste" skillId="1086" skillLevel="1" getLevel="44" levelUpSp="37" />
 		<skill skillName="Ancient Sword Mastery" skillId="472" skillLevel="15" getLevel="46" levelUpSp="51" />
 		<skill skillName="Ancient Sword Mastery" skillId="472" skillLevel="16" getLevel="46" levelUpSp="51" />
 		<skill skillName="Ancient Sword Mastery" skillId="472" skillLevel="17" getLevel="46" levelUpSp="51" />
@@ -122,6 +123,7 @@
 		<skill skillName="Body Reconstruction" skillId="833" skillLevel="1" getLevel="52" levelUpSp="79" />
 		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="52" levelUpSp="79" />
 		
+		<skill skillName="Haste" skillId="1086" skillLevel="2" getLevel="52" levelUpSp="96" />
 		<skill skillName="Ancient Sword Mastery" skillId="472" skillLevel="24" getLevel="55" levelUpSp="89" />
 		<skill skillName="Ancient Sword Mastery" skillId="472" skillLevel="25" getLevel="55" levelUpSp="89" />
 		<skill skillName="Ancient Sword Mastery" skillId="472" skillLevel="26" getLevel="55" levelUpSp="89" />
@@ -384,5 +386,28 @@
 		<skill skillName="Blade Rush" skillId="495" skillLevel="10" getLevel="74" levelUpSp="1428" />
 		<skill skillName="Spread Wing" skillId="492" skillLevel="24" getLevel="74" levelUpSp="1428" />
 		<skill skillName="Spread Wing" skillId="492" skillLevel="25" getLevel="74" levelUpSp="1428" />
+		
+		<!-- Self-buffs -->
+		<skill skillName="Might" skillId="1068" skillLevel="3" getLevel="40" levelUpSp="30" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="1" getLevel="40" levelUpSp="30" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Shield" skillId="1040" skillLevel="3" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="1" getLevel="44" levelUpSp="37" />
+		<skill skillName="Focus" skillId="1077" skillLevel="2" getLevel="44" levelUpSp="37" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="2" getLevel="48" levelUpSp="67" />
+		<skill skillName="Magic Barrier" skillId="1036" skillLevel="2" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Focus" skillId="1077" skillLevel="3" getLevel="52" levelUpSp="96" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="4" getLevel="56" levelUpSp="105" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="4" getLevel="56" levelUpSp="105" />
+		<skill skillName="Death Whisper" skillId="1242" skillLevel="3" getLevel="56" levelUpSp="105" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="5" getLevel="62" levelUpSp="200" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="5" getLevel="64" levelUpSp="210" />
+		<skill skillName="Blessed Body" skillId="1045" skillLevel="6" getLevel="70" levelUpSp="711" />
+		<skill skillName="Blessed Soul" skillId="1048" skillLevel="6" getLevel="70" levelUpSp="711" />
 	</skillTree>
 </list>

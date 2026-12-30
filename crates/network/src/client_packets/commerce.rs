@@ -239,7 +239,14 @@ impl PrivateStoreItemList {
     /// the customer offers — inventory object id, item id, count and the price
     /// the client believes the store pays, plus a soul-crystal/SA tail this
     /// port skips.
+    ///
+    /// The tail makes the lines vary in length, so Java cannot compare the
+    /// count with the bytes left and only caps it by `MAX_ITEM_IN_PACKET`. Here
+    /// a count the bytes left cannot hold is refused before anything is
+    /// allocated for it.
     pub fn read_store_sell(body_after_opcode: &[u8]) -> Option<StoreSellRequest> {
+        /// A line with both tails empty.
+        const MIN_LINE_LENGTH: usize = 42;
         let mut r = PacketReader::new(body_after_opcode);
         let store_player = r.read_i32()?;
         let count = r.read_i32()?;
@@ -247,7 +254,7 @@ impl PrivateStoreItemList {
             store_player,
             items: None,
         });
-        if count <= 0 {
+        if count <= 0 || count as usize > r.remaining() / MIN_LINE_LENGTH {
             return refused;
         }
         let mut items = Vec::with_capacity(count as usize);
@@ -455,6 +462,46 @@ pub fn read_recipe_shop_message_set(body: &[u8]) -> Option<String> {
 mod tests {
     use super::*;
     use commons::network::PacketWriter;
+
+    /// `RequestPrivateStoreSell` claiming `count` lines and carrying one for
+    /// each entry of `tails`, its number of soul-crystal options.
+    fn store_sell(count: i32, tails: &[u8]) -> Option<StoreSellRequest> {
+        let mut w = PacketWriter::new();
+        w.write_i32(77);
+        w.write_i32(count);
+        for &options in tails {
+            w.write_i32(1);
+            w.write_i32(1458);
+            w.write_i16(0);
+            w.write_i16(0);
+            w.write_i64(3);
+            w.write_i64(100);
+            for _ in 0..3 {
+                w.write_i32(0);
+            }
+            w.write_u8(options);
+            for _ in 0..options {
+                w.write_i32(7);
+            }
+            w.write_u8(0);
+        }
+        PrivateStoreItemList::read_store_sell(&w.into_bytes())
+    }
+
+    /// The count is the client's word: lines that are there are read, and a
+    /// count the packet has no bytes for never becomes an allocation.
+    #[test]
+    fn a_store_sell_count_is_held_to_the_bytes_sent() {
+        for tails in [&[0][..], &[0, 0], &[2, 0]] {
+            let lines = store_sell(tails.len() as i32, tails).unwrap().items;
+            assert_eq!(lines.unwrap().len(), tails.len());
+        }
+        for count in [2, i32::MAX, 0, -1] {
+            let request = store_sell(count, &[0]).unwrap();
+            assert_eq!(request.store_player, 77);
+            assert!(request.items.is_none(), "{count} lines claimed, one sent");
+        }
+    }
 
     /// Two wanted lines, the first carrying soul-crystal options: the second
     /// line still reads correctly because both ensoul arrays are consumed.

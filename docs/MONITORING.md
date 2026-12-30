@@ -739,7 +739,8 @@ cut a permanent one down. The Audit page shows these as "Login server (automatic
 (automatic)".
 
 - **Login server** (`login_server`): `LoginTryBeforeBan` wrong passwords from one address ban it
-  for `LoginBlockAfterBan`. The counter itself stays in memory. A game server's `RequestTempBan`
+  for `LoginBlockAfterBan`, which is also how long a wrong password counts. The counter itself stays
+  in memory. A game server's `RequestTempBan`
   bans the reported address until the account's ban ends. (Java passed that end timestamp as a
   *duration*, which banned the address for decades. The list shows the end date, so here it is the
   real one.)

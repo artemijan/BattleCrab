@@ -19,6 +19,7 @@ pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
         DbCommand::DeletePetRow { collar_object_id } => delete_pet_row(db, collar_object_id).await,
         DbCommand::StoreGroundItems { items } => store_ground_items(db, &items).await,
         DbCommand::ClearGroundItems => clear_ground_items(db).await,
+        DbCommand::DeleteGroundItem { object_id } => delete_ground_item(db, object_id).await,
         DbCommand::StoreNpcRespawn {
             npc_id,
             x,
@@ -65,6 +66,14 @@ pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
         }
         _ => unreachable!("`db::commands::handle` routed a non-world command here"),
     }
+}
+
+pub(super) async fn delete_ground_item(db: &DatabaseConnection, object_id: i32) {
+    warn_err(
+        entity::itemsonground::Entity::delete_by_id(object_id)
+            .exec(db)
+            .await,
+    );
 }
 
 pub(super) async fn store_grand_boss(

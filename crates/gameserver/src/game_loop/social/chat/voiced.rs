@@ -182,7 +182,10 @@ fn handle_voiced_change_password(
         return;
     };
     let is_delim = |c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}');
-    let mut tokens = params.split(is_delim).filter(|t| !t.is_empty());
+    let mut tokens = params
+        .split(is_delim)
+        .map(commons::crypt::trim_credential)
+        .filter(|t| !t.is_empty());
     let (Some(current), Some(new), Some(repeat)) = (tokens.next(), tokens.next(), tokens.next())
     else {
         helpers::send_message(

@@ -74,6 +74,25 @@ pub async fn require_admin(app: &AppState, headers: &HeaderMap) -> ApiResult<Acc
     Ok(account)
 }
 
+/// The longest address mail can be sent to (RFC 5321), and so the longest one
+/// an account can have.
+pub const MAX_EMAIL_LENGTH: usize = 254;
+
+/// Text from a client as it may go into a log line: escaped, so that it cannot
+/// start a line of its own, and cut short.
+pub fn log_safe(text: &str) -> String {
+    const MAX_CHARS: usize = 80;
+    let mut out: String = text
+        .chars()
+        .take(MAX_CHARS)
+        .flat_map(char::escape_debug)
+        .collect();
+    if text.chars().nth(MAX_CHARS).is_some() {
+        out.push('…');
+    }
+    out
+}
+
 /// The real client address, for rate-limit keys and Turnstile's `remoteip`.
 ///
 /// Production runs behind a Cloudflare Tunnel: `cloudflared` dials out and
@@ -121,10 +140,13 @@ pub fn validate_login(login: &str, config: &DashboardConfig) -> ApiResult<String
     Ok(normalized)
 }
 
-/// Length is the meaningful lever here: the stored hash is unsalted SHA-1
-/// (DASHBOARD.md §5.2), so a short password is cheap to crack offline if
-/// the table ever leaks.
-pub fn validate_password(password: &str, config: &DashboardConfig) -> ApiResult<()> {
+/// Length is the meaningful lever here: the salted hash (DASHBOARD.md §5.2)
+/// makes each guess at a leaked table slow, but a short password needs few.
+///
+/// Returns the password without the blanks around it, which is what gets
+/// hashed: the login server trims what the client sends.
+pub fn validate_password<'a>(password: &'a str, config: &DashboardConfig) -> ApiResult<&'a str> {
+    let password = commons::crypt::trim_credential(password);
     if password.len() < config.min_password_length {
         return Err(ApiError::BadRequest(format!(
             "password must be at least {} characters",
@@ -144,7 +166,7 @@ pub fn validate_password(password: &str, config: &DashboardConfig) -> ApiResult<
             "password must use ASCII characters only".into(),
         ));
     }
-    Ok(())
+    Ok(password)
 }
 
 /// Shape check only — real validation is still "the verification mail arrived".
@@ -159,7 +181,7 @@ pub fn validate_email(email: &str) -> ApiResult<String> {
 
     let reject = || ApiError::BadRequest("that doesn't look like an email address".into());
 
-    if email.len() < 3 || email.len() > 254 || email.contains(char::is_whitespace) {
+    if email.len() < 3 || email.len() > MAX_EMAIL_LENGTH || email.contains(char::is_whitespace) {
         return Err(reject());
     }
 
@@ -182,6 +204,13 @@ pub fn validate_email(email: &str) -> ApiResult<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logged_text_stays_on_one_short_line() {
+        assert_eq!(log_safe("bob@example.com"), "bob@example.com");
+        assert_eq!(log_safe("a\nWARN b\u{1b}[2J"), "a\\nWARN b\\u{1b}[2J");
+        assert_eq!(log_safe(&"a".repeat(5000)), "a".repeat(80) + "…");
+    }
 
     fn config() -> DashboardConfig {
         DashboardConfig {
@@ -218,12 +247,14 @@ mod tests {
             login_rate_window_secs: 300,
             admin_access_level: 100,
             smtp_host: String::new(),
+            email_off: false,
             smtp_port: 587,
             smtp_from: "BattleCrab <no-reply@battlecrab.com>".into(),
             smtp_username: String::new(),
             smtp_password: String::new(),
             // Empty: captcha disabled, like SMTP — tests never touch the network.
             turnstile_secret: String::new(),
+            captcha_off: false,
             alert_webhook: String::new(),
         }
     }
@@ -248,6 +279,15 @@ mod tests {
         assert!(validate_password("short", &config()).is_err());
         assert!(validate_password("longenough", &config()).is_ok());
         assert!(validate_password(&"a".repeat(46), &config()).is_err());
+    }
+
+    #[test]
+    fn password_is_trimmed_before_it_is_measured() {
+        assert_eq!(
+            validate_password("\u{a0}longenough ", &config()).unwrap(),
+            "longenough"
+        );
+        assert!(validate_password("short        ", &config()).is_err());
     }
 
     #[test]

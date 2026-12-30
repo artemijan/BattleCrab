@@ -5,6 +5,7 @@
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::offline_trade;
+use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::social::chat;
 use data::model::components::commerce::{PrivateStore, StoreItem};
 
@@ -605,4 +606,39 @@ fn an_offline_shop_wears_one_of_the_configured_abnormal_effects() {
 
     // A single-entry list is deterministic, so this pins the id end to end.
     assert_eq!(open_shop(vec![STIGMA]), vec![STIGMA]);
+}
+
+/// The shops are read with the rest of the boot data. Items stored for an owner
+/// before the shop opens (a refund, an expired letter) are not in that copy, and
+/// its first save wiped them.
+#[test]
+fn a_shop_restored_at_boot_has_what_was_delivered_during_it() {
+    let (mut world, ..) = test_world();
+    enable_offline(&mut world);
+    insert_adena_template(&mut world);
+    let (ready, _released) = tokio::sync::oneshot::channel();
+    world.login.ready = Some(ready);
+    let mut parcel = Inventory::default();
+    parcel.insert_instance(&world.data.item_data, 0x4100_0000, 57, 700, 0, -1);
+    delivery::hand_over(&mut world, 5001, Container::Bag, &parcel);
+
+    let mut chr = dummy_char(5001, "Shopkeeper");
+    chr.items = vec![crystal_row()];
+    handle_db_event(
+        &mut world,
+        DbEvent::OfflineTradersLoaded {
+            traders: vec![db::OfflineTraderRow {
+                char: chr,
+                time: commons::util::now_millis(),
+                store_type: 1,
+                title: String::new(),
+                items: vec![(4242, 5, 250)],
+            }],
+        },
+    );
+
+    assert!(world.offline_traders.contains_key(&5001));
+    assert_eq!(item_count(&world, 5001, 57), 700);
+    assert_eq!(item_count(&world, 5001, 1458), 5);
+    assert!(world.boot_deliveries.is_empty(), "only needed for the boot");
 }

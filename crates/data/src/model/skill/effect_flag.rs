@@ -192,3 +192,7 @@ pub const HPCPHEAL_CRITICAL: u64 = 1 << 31;
 /// `Player.isBlockedFromDeathPenalty()`, which spares the bearer the Shilen's
 /// Breath roll on death (`death::shilens_breath`).
 pub const PROTECT_DEATH_PENALTY: u64 = 1 << 32;
+/// `BLOCK_LIFE_DRAIN` — Earth Skin (1775), not Java's: magic that drains the
+/// bearer's life still hurts, but gives its caster no HP. Read by `HpDrain`
+/// and by the vampiric share of a magic hit; a melee vampire still drinks.
+pub const BLOCK_LIFE_DRAIN: u64 = 1 << 33;

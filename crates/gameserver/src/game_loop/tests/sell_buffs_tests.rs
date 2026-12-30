@@ -209,6 +209,10 @@ fn buying_a_buff_moves_money_mana_and_the_skill() {
     );
     assert_eq!(count_of(&world, BUYER, ADENA), 1500, "the buyer paid");
     assert_eq!(count_of(&world, SELLER, ADENA), 500, "the seller was paid");
+    assert!(
+        world.unsaved_moves.take(SELLER).contains(&BUYER),
+        "saved together"
+    );
     assert_eq!(mp_of(&world), 450.0, "the seller paid the MP");
 
     // A seller out of mana refuses with a message rather than casting.

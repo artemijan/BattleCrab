@@ -435,6 +435,42 @@ fn the_chamberlain_deposits_and_withdraws() {
     assert_eq!(adena_of(&world, 100), 100_000, "the adena came back");
 }
 
+/// The player who pays into the vault is stored first, already without the
+/// money, so a crash between the two writes never leaves it with both.
+pub(super) fn assert_payer_saved_first(db: &mut db::CmdRx, adena_left: i64) {
+    let cmds = drain_db(db);
+    let vault = cmds
+        .iter()
+        .position(|c| matches!(c, db::DbCommand::UpdateCastleTreasury { .. }))
+        .expect("the vault is written");
+    let saved: Vec<i64> = cmds[..vault]
+        .iter()
+        .filter_map(|c| match c {
+            db::DbCommand::StorePlayer { save } => Some(save),
+            _ => None,
+        })
+        .map(|save| {
+            let adena = save.items.iter().filter(|i| i.item_id == ADENA_ID);
+            adena.map(|i| i.count).sum()
+        })
+        .collect();
+    assert_eq!(saved, [adena_left]);
+}
+
+#[test]
+fn a_deposit_leaves_the_purse_before_it_reaches_the_vault() {
+    let (mut world, mut db, _link) = quest_test_world();
+    with_castles(&mut world);
+    add_test_npc(&mut world, 701, 35100, "Merchant", 75, 0, 0, 0);
+    let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
+    own_as_leader(&mut world, GLUDIO, 500);
+    inventory::add_inventory_item(&mut world, 100, ADENA_ID, 200_000);
+    drain_db(&mut db);
+
+    chamberlain(&mut world, "deposit 150000");
+    assert_payer_saved_first(&mut db, 50_000);
+}
+
 /// **Withdrawing more than the vault holds serves the "not enough balance"
 /// page and moves nothing.**
 #[test]

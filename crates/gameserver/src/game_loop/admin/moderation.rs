@@ -144,6 +144,7 @@ pub(super) fn admin_changelvl(world: &mut World, client_id: u32, object_id: i32,
             // Java's `CharInfoTable` and finds the same row.
             match crate::game_loop::mail::char_id_by_name(world, name) {
                 Some(char_id) => {
+                    record_character_level(world, client_id, char_id, level);
                     let _ = world
                         .db
                         .send(db::DbCommand::SetAccessLevel { char_id, level });
@@ -166,9 +167,17 @@ pub(super) fn admin_changelvl(world: &mut World, client_id: u32, object_id: i32,
     }
 }
 
+/// The audit record of a character's new access level, whatever `GMAudit` says.
+fn record_character_level(world: &World, client_id: u32, target: i32, level: i32) {
+    let name = crate::game_loop::mail::char_name_by_id(world, target);
+    let by = client_name(world, client_id);
+    engine::record_access_level(PunishmentAffect::Character, &name, level, &by);
+}
+
 /// `AdminChangeAccessLevel.onlineChange`.
 fn online_change(world: &mut World, client_id: u32, target: i32, level: i32) {
     if level < 0 {
+        record_character_level(world, client_id, target, level);
         set_access(world, target, level, false, true);
         if let Some(cid) = super::helpers::client_for_player(world, target) {
             send_message(world, cid, "Your character has been banned. Bye.");
@@ -189,6 +198,7 @@ fn online_change(world: &mut World, client_id: u32, target: i32, level: i32) {
         return;
     }
     let label = format!("{} ({})", al.name, al.level);
+    record_character_level(world, client_id, target, level);
     set_access(world, target, level, true, true);
     if let Some(cid) = super::helpers::client_for_player(world, target) {
         send_message(
@@ -335,6 +345,11 @@ fn gm_name(world: &World, object_id: i32) -> String {
         .unwrap_or_else(|| "System".to_string())
 }
 
+/// [`gm_name`] of the player on `client_id`.
+fn client_name(world: &World, client_id: u32) -> String {
+    gm_name(world, world.player_oid(client_id).unwrap_or(0))
+}
+
 /// Java `new StringTokenizer(command, " ")`: the delimiter is the space alone,
 /// so a tab or line break stays inside its token.
 fn space_tokens(full: &str) -> Vec<&str> {
@@ -410,10 +425,10 @@ pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32
                 &[
                     ("player_name", name.clone()),
                     ("punishments", implode_types()),
-                    ("acc", account),
+                    ("acc", super::helpers::html_text(&account)),
                     ("char", name),
                     ("ip", ip),
-                    ("hwid", hwid),
+                    ("hwid", super::helpers::html_text(&hwid)),
                 ],
             );
         }
@@ -444,6 +459,8 @@ fn punishment_info(world: &mut World, client_id: u32, key: Option<&str>, af: Opt
     } else {
         name.to_string()
     };
+    // The key can be a client's hardware id.
+    let name = super::helpers::html_text(name);
     let mut rows = String::new();
     for ptype in TYPES {
         if let Some(p) = world.punishments.get(&key, affect, ptype) {
@@ -464,7 +481,7 @@ fn punishment_info(world: &mut World, client_id: u32, key: Option<&str>, af: Opt
         client_id,
         "punishments/punishment-info.htm",
         &[
-            ("player_name", name.to_string()),
+            ("player_name", name),
             ("punishments", rows),
             ("affects", implode_affects()),
             ("affect_type", affect.as_str().to_string()),
@@ -472,23 +489,8 @@ fn punishment_info(world: &mut World, client_id: u32, key: Option<&str>, af: Opt
     );
 }
 
-/// Java `GMAudit.logAction(gm, action, targetType, target)`.
-fn audit_action(world: &World, object_id: i32, action: &str, affect: PunishmentAffect, name: &str) {
-    if !world.cfg.general.gm_audit {
-        return;
-    }
-    commons::audit::record(
-        commons::audit::Category::GmAudit,
-        serde_json::json!({
-            "gm": format!("{} [{object_id}]", gm_name(world, object_id)),
-            "action": action,
-            "target_type": affect.as_str(),
-            "target": name,
-        }),
-    );
-}
-
-/// `//punishment_add <key> <affect> <type> <minutes> <reason…>`.
+/// `//punishment_add <key> <affect> <type> <minutes> <reason…>`. Java's
+/// `GMAudit.logAction` at the end is the engine's own audit record here.
 pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     let tokens = space_tokens(full);
     let (Some(&name), Some(&af), Some(&ty), Some(&exp)) =
@@ -577,7 +579,6 @@ pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id:
             affect.as_str()
         ),
     );
-    audit_action(world, object_id, "admin_punishment_add", affect, name);
     punishment_info(world, client_id, Some(name), Some(affect.as_str()));
 }
 
@@ -649,7 +650,8 @@ pub(super) fn admin_punishment_remove(
         );
         return;
     }
-    engine::stop_punishment(world, &key, affect, ptype);
+    let by = gm_name(world, object_id);
+    engine::lift_punishment(world, &key, affect, ptype, &by);
     send_message(
         world,
         client_id,
@@ -659,7 +661,6 @@ pub(super) fn admin_punishment_remove(
             affect.as_str()
         ),
     );
-    audit_action(world, object_id, "admin_punishment_remove", affect, name);
     punishment_info(world, client_id, Some(name), Some(affect.as_str()));
 }
 
@@ -824,7 +825,7 @@ pub(crate) fn voiced_chat_admin(
             send_message(world, client_id, "Player is not chat banned!");
             return;
         }
-        engine::stop_character_punishment(world, target, PunishmentType::ChatBan);
+        engine::stop_character_punishment(world, target, PunishmentType::ChatBan, &by);
         send_message(
             world,
             client_id,
@@ -889,8 +890,11 @@ pub(crate) fn dualbox_ips(world: &World, threshold: usize, strict: bool) -> Vec<
 }
 
 /// Relay an account's new access level to the login server (Java
-/// `Player.setAccountAccesslevel` → `LoginServerThread.sendAccessLevel`).
-fn relay_account_access(world: &World, account: &str, level: i32) {
+/// `Player.setAccountAccesslevel` → `LoginServerThread.sendAccessLevel`), and
+/// record who did it: the login server only learns which game server asked.
+fn relay_account_access(world: &World, client_id: u32, account: &str, level: i32) {
+    let by = client_name(world, client_id);
+    engine::record_access_level(PunishmentAffect::Account, account, level, &by);
     let _ = world.login.link.send(
         network::loginlink::LoginLinkCommand::SetAccountAccessLevel {
             account: account.to_string(),
@@ -907,7 +911,7 @@ pub(super) fn admin_login_ban(world: &mut World, client_id: u32, args: &[&str]) 
         send_message(world, client_id, "Usage: //login_ban <account>");
         return;
     };
-    relay_account_access(world, account, -1);
+    relay_account_access(world, client_id, account, -1);
     // Kick any online characters on that account (Java sets the LS level; we
     // also drop live sessions so the ban bites immediately, not just next login).
     let online: Vec<i32> = world
@@ -936,7 +940,7 @@ pub(super) fn admin_login_unban(world: &mut World, client_id: u32, args: &[&str]
         send_message(world, client_id, "Usage: //login_unban <account>");
         return;
     };
-    relay_account_access(world, account, 0);
+    relay_account_access(world, client_id, account, 0);
     send_message(
         world,
         client_id,
@@ -1108,16 +1112,20 @@ pub(super) fn admin_hwid(world: &mut World, client_id: u32, object_id: i32) {
         "charhwinfo.htm",
         &[
             ("name", name),
-            ("macAddress", hw.mac_address),
+            // The client's own strings: text, never markup.
+            ("macAddress", super::helpers::html_text(&hw.mac_address)),
             ("windowsPlatformId", hw.windows_platform_id.to_string()),
             ("windowsMajorVersion", hw.windows_major_version.to_string()),
             ("windowsMinorVersion", hw.windows_minor_version.to_string()),
             ("windowsBuildNumber", hw.windows_build_number.to_string()),
-            ("cpuName", hw.cpu_name),
+            ("cpuName", super::helpers::html_text(&hw.cpu_name)),
             ("cpuSpeed", hw.cpu_speed.to_string()),
             ("cpuCoreCount", hw.cpu_core_count.to_string()),
-            ("vgaName", hw.vga_name),
-            ("vgaDriverVersion", hw.vga_driver_version),
+            ("vgaName", super::helpers::html_text(&hw.vga_name)),
+            (
+                "vgaDriverVersion",
+                super::helpers::html_text(&hw.vga_driver_version),
+            ),
         ],
     );
 }

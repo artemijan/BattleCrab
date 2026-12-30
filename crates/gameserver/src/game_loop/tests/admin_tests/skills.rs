@@ -435,11 +435,7 @@ fn admin_sethero_toggles_status_skills_and_aura() {
     );
 
     // //sethero → hero on: flag, aura, and the hero skills granted.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("sethero")].concat(),
-    );
+    gm_cmd_confirmed(&mut world, "sethero");
     let p = world.objects.get_component::<Player>(&7301).unwrap();
     assert!(p.is_hero && p.hero_aura, "hero status + aura on");
     assert!(
@@ -453,11 +449,7 @@ fn admin_sethero_toggles_status_skills_and_aura() {
     );
 
     // //sethero again → hero off, skills removed.
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("sethero")].concat(),
-    );
+    gm_cmd_confirmed(&mut world, "sethero");
     let p = world.objects.get_component::<Player>(&7301).unwrap();
     assert!(!p.is_hero, "hero status off");
     assert!(

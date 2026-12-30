@@ -17,8 +17,9 @@ use data::model::rows::SummonRow;
 use entities::entity;
 
 use entities::sea_orm::DatabaseConnection;
+use entities::sea_orm::DbErr;
 use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
-use tracing::warn;
+use tracing::{error, warn};
 
 pub(crate) async fn reload(
     db: &DatabaseConnection,
@@ -57,13 +58,15 @@ pub(crate) async fn load_char_ids_by_name(db: &DatabaseConnection) -> Vec<(Strin
         .collect()
 }
 /// `RESTORE_CHAR_SUBCLASSES` — a character's subclass slots.
-async fn load_subclasses(db: &DatabaseConnection, char_id: i32) -> Vec<data::model::SubClass> {
-    entity::character_subclasses::Entity::find()
+async fn load_subclasses(
+    db: &DatabaseConnection,
+    char_id: i32,
+) -> Result<Vec<data::model::SubClass>, DbErr> {
+    Ok(entity::character_subclasses::Entity::find()
         .filter(entity::character_subclasses::Column::CharId.eq(char_id))
         .order_by_asc(entity::character_subclasses::Column::ClassIndex)
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|row| data::model::SubClass {
             class_id: row.class_id,
@@ -74,7 +77,7 @@ async fn load_subclasses(db: &DatabaseConnection, char_id: i32) -> Vec<data::mod
             vitality_points: row.vitality_points,
             dual: row.dual_class != 0,
         })
-        .collect()
+        .collect())
 }
 /// `loadCharacterSelectInfo`: rows for an account, expired deletions purged.
 async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData> {
@@ -108,7 +111,10 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
             delete_char(db, object_id).await; // restoreChar: purge expired
             continue;
         }
-        out.push(char_data_of(db, row, slot as i32, prime_points, &account_vars).await);
+        match char_data_of(db, row, slot as i32, prime_points, &account_vars).await {
+            Ok(c) => out.push(c),
+            Err(e) => error!("DB thread: character {object_id} left off the list: {e}"),
+        }
     }
     // Java lists the characters in `createDate` order, a character marked for
     // deletion included where it stands. Slots are the list positions the
@@ -121,19 +127,22 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
 /// Everything hanging off one `characters` row, as the `CharData` the lobby and
 /// the offline-shop restore both consume. Split out of `load_characters` so a
 /// single character can be loaded by id without going through an account.
+///
+/// A read that fails fails the whole character. Java goes on with whatever it
+/// got, and the next save then replaces the rows it could not read with nothing.
 async fn char_data_of(
     db: &DatabaseConnection,
     row: &entity::characters::Model,
     slot: i32,
     prime_points: i32,
     account_vars: &[(String, String)],
-) -> CharData {
+) -> Result<CharData, DbErr> {
     {
         let object_id = row.char_id;
         let delete_time = row.deletetime;
-        let items = load_items(db, object_id).await;
-        let skills_by_index = load_skills(db, object_id).await;
-        let subclasses = load_subclasses(db, object_id).await;
+        let items = load_items(db, object_id).await?;
+        let skills_by_index = load_skills(db, object_id).await?;
+        let subclasses = load_subclasses(db, object_id).await?;
         let class_id_now = row.classid.unwrap_or(0);
         // Java keeps the *active* class in `characters.classid`; the index is
         // whichever subclass slot carries it (0 when it's the base class).
@@ -142,28 +151,28 @@ async fn char_data_of(
             .find(|s| s.class_id == class_id_now)
             .map(|s| s.class_index)
             .unwrap_or(0);
-        let hennas_by_index = load_hennas(db, object_id).await;
+        let hennas_by_index = load_hennas(db, object_id).await?;
         let (recipe_book, dwarven_recipes_by_index) =
-            load_recipe_book(db, object_id, active_index).await;
-        let variables = load_variables(db, object_id).await;
-        let daily_missions = load_daily_missions(db, object_id).await;
-        let pets = load_pets(db, object_id).await;
-        let summons = load_summons(db, object_id).await;
-        let summon_effects = load_summon_effects(db, object_id, &pets).await;
-        let shortcuts_by_index = load_shortcuts(db, object_id).await;
-        let macros = load_macros(db, object_id).await;
-        let bookmarks = load_bookmarks(db, object_id).await;
-        let friends = load_friends(db, object_id).await;
-        let friend_memos = load_friend_memos(db, object_id).await;
-        let premium_items = load_premium_items(db, object_id).await;
-        let contacts = load_contacts(db, object_id, &row.char_name).await;
-        let quests = load_quests(db, object_id).await;
-        let skill_reuses = load_skill_reuses(db, object_id, active_index).await;
-        let skill_buffs = load_skill_buffs(db, object_id, active_index).await;
-        let effects_by_index = load_banked_effects(db, object_id, active_index).await;
-        let item_reuses = load_item_reuses(db, object_id).await;
-        let (rec_have, rec_left) = load_reco_bonus(db, object_id).await;
-        CharData {
+            load_recipe_book(db, object_id, active_index).await?;
+        let variables = load_variables(db, object_id).await?;
+        let daily_missions = load_daily_missions(db, object_id).await?;
+        let pets = load_pets(db, object_id).await?;
+        let summons = load_summons(db, object_id).await?;
+        let summon_effects = load_summon_effects(db, object_id, &pets).await?;
+        let shortcuts_by_index = load_shortcuts(db, object_id).await?;
+        let macros = load_macros(db, object_id).await?;
+        let bookmarks = load_bookmarks(db, object_id).await?;
+        let friends = load_friends(db, object_id).await?;
+        let friend_memos = load_friend_memos(db, object_id).await?;
+        let premium_items = load_premium_items(db, object_id).await?;
+        let contacts = load_contacts(db, object_id, &row.char_name).await?;
+        let quests = load_quests(db, object_id).await?;
+        let skill_reuses = load_skill_reuses(db, object_id, active_index).await?;
+        let skill_buffs = load_skill_buffs(db, object_id, active_index).await?;
+        let effects_by_index = load_banked_effects(db, object_id, active_index).await?;
+        let item_reuses = load_item_reuses(db, object_id).await?;
+        let (rec_have, rec_left) = load_reco_bonus(db, object_id).await?;
+        Ok(CharData {
             object_id,
             name: row.char_name.clone(),
             account_name: row.account_name.clone().unwrap_or_default(),
@@ -259,17 +268,22 @@ async fn char_data_of(
             effects_by_index,
             dwarven_recipes_by_index,
             item_reuses,
-        }
+        })
     }
 }
 /// One character by id, with every child collection — the offline-shop restore
 /// needs a full `CharData` for a character it reaches through
 /// `character_offline_trade`, not through an account's list.
-pub(super) async fn load_character(db: &DatabaseConnection, char_id: i32) -> Option<CharData> {
-    let row = entity::characters::Entity::find_by_id(char_id)
+pub(crate) async fn load_character(
+    db: &DatabaseConnection,
+    char_id: i32,
+) -> Result<Option<CharData>, DbErr> {
+    let Some(row) = entity::characters::Entity::find_by_id(char_id)
         .one(db)
-        .await
-        .ok()??;
+        .await?
+    else {
+        return Ok(None);
+    };
     let prime_points = match row.account_name.as_deref() {
         Some(account) => load_account_var(db, account, "PRIME_POINTS")
             .await
@@ -281,7 +295,9 @@ pub(super) async fn load_character(db: &DatabaseConnection, char_id: i32) -> Opt
         Some(account) => load_account_vars(db, account).await,
         None => Vec::new(),
     };
-    Some(char_data_of(db, &row, 0, prime_points, &account_vars).await)
+    char_data_of(db, &row, 0, prime_points, &account_vars)
+        .await
+        .map(Some)
 }
 /// A character's `character_skills` rows (Java: `Player.restoreSkills`,
 /// called for every row shown in `CharSelectionInfo` — same treatment as
@@ -289,12 +305,11 @@ pub(super) async fn load_character(db: &DatabaseConnection, char_id: i32) -> Opt
 async fn load_skills(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>> {
+) -> Result<rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>>, DbErr> {
     let rows = entity::character_skills::Entity::find()
         .filter(entity::character_skills::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default();
+        .await?;
     let mut out: rustc_hash::FxHashMap<i32, Vec<(i32, i32, i32)>> =
         rustc_hash::FxHashMap::default();
     for row in rows {
@@ -304,19 +319,18 @@ async fn load_skills(
             row.skill_sub_level,
         ));
     }
-    out
+    Ok(out)
 }
 /// A character's `character_hennas` rows (Java `Player.restoreHenna`) as
 /// `(slot, symbol_id)`. `class_index = 0` — no subclasses on this dist.
 async fn load_hennas(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> rustc_hash::FxHashMap<i32, Vec<(i32, i32)>> {
+) -> Result<rustc_hash::FxHashMap<i32, Vec<(i32, i32)>>, DbErr> {
     let rows = entity::character_hennas::Entity::find()
         .filter(entity::character_hennas::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default();
+        .await?;
     let mut out: rustc_hash::FxHashMap<i32, Vec<(i32, i32)>> = rustc_hash::FxHashMap::default();
     for row in rows {
         let (slot, sym) = (row.slot, row.symbol_id.unwrap_or(0));
@@ -324,7 +338,7 @@ async fn load_hennas(
             out.entry(row.class_index).or_default().push((slot, sym));
         }
     }
-    out
+    Ok(out)
 }
 /// A character's `character_recipebook` rows (Java `Player.restoreRecipeBook`)
 /// as recipe-*list* ids. The dwarven/common split of the active book is
@@ -338,12 +352,11 @@ async fn load_recipe_book(
     db: &DatabaseConnection,
     owner_id: i32,
     class_index: i32,
-) -> (Vec<i32>, rustc_hash::FxHashMap<i32, Vec<i32>>) {
+) -> Result<(Vec<i32>, rustc_hash::FxHashMap<i32, Vec<i32>>), DbErr> {
     let rows = entity::character_recipebook::Entity::find()
         .filter(entity::character_recipebook::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default();
+        .await?;
     let mut active = Vec::new();
     let mut banked: rustc_hash::FxHashMap<i32, Vec<i32>> = rustc_hash::FxHashMap::default();
     for row in rows {
@@ -356,32 +369,36 @@ async fn load_recipe_book(
                 .push(row.id as i32);
         }
     }
-    (active, banked)
+    Ok((active, banked))
 }
 /// A character's `character_variables` rows (Java `PlayerVariables.restoreMe`)
 /// as `(var, val)` pairs. Values stay strings — the component parses on read,
 /// like Java's `StatSet` getters.
-async fn load_variables(db: &DatabaseConnection, owner_id: i32) -> Vec<(String, String)> {
-    entity::character_variables::Entity::find()
+async fn load_variables(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Result<Vec<(String, String)>, DbErr> {
+    Ok(entity::character_variables::Entity::find()
         .filter(entity::character_variables::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|row| (row.var, row.val))
-        .collect()
+        .collect())
 }
 /// A character's `character_daily_rewards` rows (Java
 /// `AbstractDailyMissionHandler.getPlayerEntry`'s `SELECT`).
-async fn load_daily_missions(db: &DatabaseConnection, owner_id: i32) -> Vec<(i32, i32, i32, i64)> {
-    entity::character_daily_rewards::Entity::find()
+async fn load_daily_missions(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Result<Vec<(i32, i32, i32, i64)>, DbErr> {
+    Ok(entity::character_daily_rewards::Entity::find()
         .filter(entity::character_daily_rewards::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|r| (r.reward_id, r.status, r.progress, r.last_completed))
-        .collect()
+        .collect())
 }
 
 /// Every pet this character owns (Java `Pet.restore`, hoisted from per-summon
@@ -390,12 +407,11 @@ async fn load_daily_missions(db: &DatabaseConnection, owner_id: i32) -> Vec<(i32
 /// thread and costs one extra query per login.
 /// The servitor this character had out at logout, if any (Java
 /// `CharSummonTable.LOAD_SUMMON`).
-async fn load_summons(db: &DatabaseConnection, owner_id: i32) -> Vec<SummonRow> {
+async fn load_summons(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<SummonRow>, DbErr> {
     let rows = entity::character_summons::Entity::find()
         .filter(entity::character_summons::Column::OwnerId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default();
+        .await?;
     let mut out = Vec::new();
     for row in rows {
         out.push(SummonRow {
@@ -405,7 +421,7 @@ async fn load_summons(db: &DatabaseConnection, owner_id: i32) -> Vec<SummonRow> 
             remaining_secs: row.time,
         });
     }
-    out
+    Ok(out)
 }
 /// What this character's summons were put away with (Java
 /// `Servitor.RESTORE_SKILL_SAVE` / `Pet.RESTORE_SKILL_SAVE`, read whole at
@@ -417,14 +433,13 @@ async fn load_summon_effects(
     db: &DatabaseConnection,
     owner_id: i32,
     pets: &[PetRow],
-) -> SummonEffectRows {
+) -> Result<SummonEffectRows, DbErr> {
     let mut out = SummonEffectRows::default();
     for row in entity::character_summon_skills_save::Entity::find()
         .filter(entity::character_summon_skills_save::Column::OwnerId.eq(owner_id))
         .order_by_asc(entity::character_summon_skills_save::Column::BuffIndex)
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
     {
         out.servitors
             .entry((row.owner_class_index, row.summon_skill_id))
@@ -433,18 +448,18 @@ async fn load_summon_effects(
                 skill_id: row.skill_id,
                 skill_level: row.skill_level,
                 remaining_time_secs: row.remaining_time,
+                suppressed_secs: 0,
             });
     }
     let collars: Vec<i32> = pets.iter().map(|p| p.collar_object_id).collect();
     if collars.is_empty() {
-        return out;
+        return Ok(out);
     }
     for row in entity::character_pet_skills_save::Entity::find()
         .filter(entity::character_pet_skills_save::Column::PetObjItemId.is_in(collars))
         .order_by_asc(entity::character_pet_skills_save::Column::BuffIndex)
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
     {
         out.pets
             .entry(row.pet_obj_item_id)
@@ -453,16 +468,16 @@ async fn load_summon_effects(
                 skill_id: row.skill_id,
                 skill_level: row.skill_level,
                 remaining_time_secs: row.remaining_time,
+                suppressed_secs: 0,
             });
     }
-    out
+    Ok(out)
 }
-async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Vec<PetRow> {
-    entity::pets::Entity::find()
+async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<PetRow>, DbErr> {
+    Ok(entity::pets::Entity::find()
         .filter(entity::pets::Column::OwnerId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|row| PetRow {
             collar_object_id: row.item_obj_id,
@@ -475,19 +490,18 @@ async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Vec<PetRow> {
             fed: row.fed.unwrap_or(0),
             restore: row.restore == "true",
         })
-        .collect()
+        .collect())
 }
 /// A character's `character_item_reuse_save` rows (Java `restoreItemReuse`'s
 /// query). Expired rows are dropped on restore, not here.
 async fn load_item_reuses(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> Vec<data::model::rows::ItemReuseRow> {
-    entity::character_item_reuse_save::Entity::find()
+) -> Result<Vec<data::model::rows::ItemReuseRow>, DbErr> {
+    Ok(entity::character_item_reuse_save::Entity::find()
         .filter(entity::character_item_reuse_save::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|row| data::model::rows::ItemReuseRow {
             item_id: row.item_id,
@@ -495,7 +509,7 @@ async fn load_item_reuses(
             reuse_delay: row.reuse_delay,
             systime_ms: row.systime,
         })
-        .collect()
+        .collect())
 }
 
 /// The cooldowns in a character's `character_skills_save` rows for the **active**
@@ -508,14 +522,13 @@ async fn load_skill_reuses(
     db: &DatabaseConnection,
     owner_id: i32,
     class_index: i32,
-) -> Vec<SkillReuseRow> {
+) -> Result<Vec<SkillReuseRow>, DbErr> {
     let now = now_millis();
-    entity::character_skills_save::Entity::find()
+    Ok(entity::character_skills_save::Entity::find()
         .filter(entity::character_skills_save::Column::CharId.eq(owner_id))
         .filter(entity::character_skills_save::Column::ClassIndex.eq(class_index))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .filter_map(|row| {
             (row.systime > now).then_some(SkillReuseRow {
@@ -525,7 +538,7 @@ async fn load_skill_reuses(
                 systime_ms: row.systime,
             })
         })
-        .collect()
+        .collect())
 }
 /// A character's `character_skills_save` **buff** rows for the **active** class
 /// index (Java `restoreEffects`, `restore_type = 0` half), in `buff_index`
@@ -534,30 +547,31 @@ async fn load_skill_reuses(
 /// No expiry filtering happens here, unlike [`load_skill_reuses`]: a buff's
 /// `remaining_time` is relative and its countdown is frozen while the character
 /// is offline, so there is no elapsed time to compare against. A row with no
-/// time left is dropped, since it would restore an already-dead buff; a
+/// time left is dropped, since it would restore an already-dead buff, unless a
+/// cancel still holds its kind off; a
 /// negative one is a buff with no expiry (a necessary toggle).
 async fn load_skill_buffs(
     db: &DatabaseConnection,
     owner_id: i32,
     class_index: i32,
-) -> Vec<SkillBuffRow> {
-    entity::character_skills_save::Entity::find()
+) -> Result<Vec<SkillBuffRow>, DbErr> {
+    Ok(entity::character_skills_save::Entity::find()
         .filter(entity::character_skills_save::Column::CharId.eq(owner_id))
         .filter(entity::character_skills_save::Column::ClassIndex.eq(class_index))
         .filter(entity::character_skills_save::Column::RestoreType.eq(0))
         .order_by_asc(entity::character_skills_save::Column::BuffIndex)
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .filter_map(|row| {
-            (row.remaining_time != 0).then_some(SkillBuffRow {
+            (row.remaining_time != 0 || row.suppressed_time > 0).then_some(SkillBuffRow {
                 skill_id: row.skill_id,
                 skill_level: row.skill_level,
                 remaining_time_secs: row.remaining_time,
+                suppressed_secs: row.suppressed_time,
             })
         })
-        .collect()
+        .collect())
 }
 /// The `character_skills_save` rows of every class index but the active one,
 /// as `(buff rows, reuse rows)` per index: what Java's `restoreEffects` reads
@@ -567,24 +581,24 @@ async fn load_banked_effects(
     db: &DatabaseConnection,
     owner_id: i32,
     active_index: i32,
-) -> rustc_hash::FxHashMap<i32, (Vec<SkillBuffRow>, Vec<SkillReuseRow>)> {
+) -> Result<rustc_hash::FxHashMap<i32, (Vec<SkillBuffRow>, Vec<SkillReuseRow>)>, DbErr> {
     let now = now_millis();
     let rows = entity::character_skills_save::Entity::find()
         .filter(entity::character_skills_save::Column::CharId.eq(owner_id))
         .filter(entity::character_skills_save::Column::ClassIndex.ne(active_index))
         .order_by_asc(entity::character_skills_save::Column::BuffIndex)
         .all(db)
-        .await
-        .unwrap_or_default();
+        .await?;
     let mut out: rustc_hash::FxHashMap<i32, (Vec<SkillBuffRow>, Vec<SkillReuseRow>)> =
         rustc_hash::FxHashMap::default();
     for row in rows {
         let entry = out.entry(row.class_index).or_default();
-        if row.restore_type == 0 && row.remaining_time != 0 {
+        if row.restore_type == 0 && (row.remaining_time != 0 || row.suppressed_time > 0) {
             entry.0.push(SkillBuffRow {
                 skill_id: row.skill_id,
                 skill_level: row.skill_level,
                 remaining_time_secs: row.remaining_time,
+                suppressed_secs: row.suppressed_time,
             });
         }
         if row.systime > now {
@@ -596,20 +610,17 @@ async fn load_banked_effects(
             });
         }
     }
-    out
+    Ok(out)
 }
 /// A character's recommendation counters (Java `Player.loadRecommendations`).
 /// Returns `(rec_have, rec_left)`; `(0, 0)` when the row is absent, matching
 /// Java's field defaults for a character whose `character_reco_bonus` row
 /// hasn't been written yet.
-async fn load_reco_bonus(db: &DatabaseConnection, owner_id: i32) -> (i32, i32) {
-    match entity::character_reco_bonus::Entity::find_by_id(owner_id)
+async fn load_reco_bonus(db: &DatabaseConnection, owner_id: i32) -> Result<(i32, i32), DbErr> {
+    let row = entity::character_reco_bonus::Entity::find_by_id(owner_id)
         .one(db)
-        .await
-    {
-        Ok(Some(row)) => (row.rec_have, row.rec_left),
-        _ => (0, 0),
-    }
+        .await?;
+    Ok(row.map_or((0, 0), |row| (row.rec_have, row.rec_left)))
 }
 /// A character's `character_shortcuts` rows (Java `ShortCuts.restoreMe` —
 /// the inventory verification half runs on the game thread, in
@@ -619,12 +630,11 @@ async fn load_reco_bonus(db: &DatabaseConnection, owner_id: i32) -> (i32, i32) {
 async fn load_shortcuts(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> rustc_hash::FxHashMap<i32, Vec<data::model::shortcut::Shortcut>> {
+) -> Result<rustc_hash::FxHashMap<i32, Vec<data::model::shortcut::Shortcut>>, DbErr> {
     let rows = entity::character_shortcuts::Entity::find()
         .filter(entity::character_shortcuts::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default();
+        .await?;
     let mut out: rustc_hash::FxHashMap<i32, Vec<data::model::shortcut::Shortcut>> =
         rustc_hash::FxHashMap::default();
     for row in rows {
@@ -641,7 +651,7 @@ async fn load_shortcuts(
                 shared_reuse_group: -1,
             });
     }
-    out
+    Ok(out)
 }
 /// `character_friends.relation` — the one table stores two lists. Java writes
 /// the friend rows with the column defaulted (`INSERT ... (charId, friendId)`)
@@ -656,7 +666,7 @@ pub(crate) const FRIEND_RELATION: i32 = 0;
 /// same table stores the *block* list at `relation = 1`
 /// ([`load_block_list`]); without the filter every blocked character would
 /// come back as a friend.
-async fn load_friends(db: &DatabaseConnection, owner_id: i32) -> Vec<FriendInfo> {
+async fn load_friends(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<FriendInfo>, DbErr> {
     // The join is two reads instead of one: `character_friends` declares no
     // foreign key, so there is no relation to traverse — and a friend list is a
     // handful of rows.
@@ -664,15 +674,14 @@ async fn load_friends(db: &DatabaseConnection, owner_id: i32) -> Vec<FriendInfo>
         .filter(entity::character_friends::Column::CharId.eq(owner_id))
         .filter(entity::character_friends::Column::Relation.eq(FRIEND_RELATION))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|row| row.friend_id)
         .collect();
     if ids.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    characters_by_id(db, ids)
+    Ok(characters_by_id(db, ids)
         .await
         .into_iter()
         .map(|row| FriendInfo {
@@ -681,61 +690,65 @@ async fn load_friends(db: &DatabaseConnection, owner_id: i32) -> Vec<FriendInfo>
             level: row.level.unwrap_or(0),
             class_id: row.classid.unwrap_or(0),
         })
-        .collect()
+        .collect())
 }
 /// Every memo this character wrote on a friend or a blocked character
 /// (`character_friends.memo`), run through the same filter a new memo gets
 /// (F124: Java filters only its in-memory copy).
-async fn load_friend_memos(db: &DatabaseConnection, owner_id: i32) -> Vec<(i32, String)> {
-    entity::character_friends::Entity::find()
+async fn load_friend_memos(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Result<Vec<(i32, String)>, DbErr> {
+    Ok(entity::character_friends::Entity::find()
         .filter(entity::character_friends::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .filter_map(|row| {
             let memo = data::model::components::social::FriendMemos::filter(row.memo.as_deref()?);
             (!memo.is_empty()).then_some((row.friend_id, memo))
         })
-        .collect()
+        .collect())
 }
 
 /// Java `Player.loadPremiumItemList`.
 async fn load_premium_items(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> Vec<(i32, i32, i64, String)> {
-    entity::character_premium_items::Entity::find()
+) -> Result<Vec<(i32, i32, i64, String)>, DbErr> {
+    Ok(entity::character_premium_items::Entity::find()
         .filter(entity::character_premium_items::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|r| (r.item_num, r.item_id, r.item_count, r.item_sender))
-        .collect()
+        .collect())
 }
 
 /// Java `ContactList.restore`: the names behind `character_contacts`,
 /// skipping deleted characters and the owner.
-async fn load_contacts(db: &DatabaseConnection, owner_id: i32, owner_name: &str) -> Vec<String> {
+async fn load_contacts(
+    db: &DatabaseConnection,
+    owner_id: i32,
+    owner_name: &str,
+) -> Result<Vec<String>, DbErr> {
     let ids: Vec<i32> = entity::character_contacts::Entity::find()
         .filter(entity::character_contacts::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|row| row.contact_id)
         .filter(|id| *id != owner_id)
         .collect();
     if ids.is_empty() {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    characters_by_id(db, ids)
+    Ok(characters_by_id(db, ids)
         .await
         .into_iter()
         .map(|row| row.char_name)
         .filter(|name| name != owner_name)
-        .collect()
+        .collect())
 }
 
 /// A character's `character_quests` rows grouped by quest name (Java
@@ -746,13 +759,12 @@ async fn load_contacts(db: &DatabaseConnection, owner_id: i32, owner_name: &str)
 async fn load_quests(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> rustc_hash::FxHashMap<String, data::model::quest::QuestState> {
+) -> Result<rustc_hash::FxHashMap<String, data::model::quest::QuestState>, DbErr> {
     use data::model::quest::{QuestState, STATE_VAR, state};
     let rows = entity::character_quests::Entity::find()
         .filter(entity::character_quests::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default();
+        .await?;
     let mut out: rustc_hash::FxHashMap<String, QuestState> = rustc_hash::FxHashMap::default();
     for row in rows.iter().filter(|r| r.var == STATE_VAR) {
         out.insert(
@@ -769,7 +781,7 @@ async fn load_quests(
                 .insert(row.var.clone(), row.value.clone().unwrap_or_default());
         }
     }
-    out
+    Ok(out)
 }
 /// The `characters` rows for a set of char ids — the manual half of every
 /// `LEFT JOIN characters` Java writes.
@@ -797,12 +809,11 @@ pub(super) async fn characters_by_id(
 async fn load_bookmarks(
     db: &DatabaseConnection,
     owner_id: i32,
-) -> Vec<data::model::TeleportBookmark> {
-    entity::character_tpbookmark::Entity::find()
+) -> Result<Vec<data::model::TeleportBookmark>, DbErr> {
+    Ok(entity::character_tpbookmark::Entity::find()
         .filter(entity::character_tpbookmark::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|r| data::model::TeleportBookmark {
             id: r.id,
@@ -813,16 +824,18 @@ async fn load_bookmarks(
             tag: r.tag.unwrap_or_default(),
             name: r.name,
         })
-        .collect()
+        .collect())
 }
 /// A character's `character_macroses` rows (Java `MacroList.restoreMe`),
 /// commands decoded from the `type,d1,d2[,cmd];…` column encoding.
-async fn load_macros(db: &DatabaseConnection, owner_id: i32) -> Vec<data::model::shortcut::Macro> {
-    entity::character_macroses::Entity::find()
+async fn load_macros(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Result<Vec<data::model::shortcut::Macro>, DbErr> {
+    Ok(entity::character_macroses::Entity::find()
         .filter(entity::character_macroses::Column::CharId.eq(owner_id))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
         .into_iter()
         .map(|r| data::model::shortcut::Macro {
             id: r.id,
@@ -834,11 +847,14 @@ async fn load_macros(db: &DatabaseConnection, owner_id: i32) -> Vec<data::model:
                 r.commands.as_deref().unwrap_or_default(),
             ),
         })
-        .collect()
+        .collect())
 }
 /// A character's `items` rows (Java: `PlayerInventory.restore`, called for
 /// every row shown in `CharSelectionInfo`, not just the entered character).
-pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<ItemRow> {
+pub(super) async fn load_items(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Result<Vec<ItemRow>, DbErr> {
     // Java `PlayerInventory.restore` orders by `loc_data` (the saved grid
     // slot, `RequestSaveInventoryOrder`; the slot itself reaches the client as
     // each row's T1).
@@ -847,8 +863,7 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
         .filter(super::character_item_rows())
         .order_by_asc(entity::items::Column::LocData)
         .all(db)
-        .await
-        .unwrap_or_default();
+        .await?;
     with_extras(db, rows).await
 }
 
@@ -857,14 +872,13 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
 pub(super) async fn with_extras(
     db: &DatabaseConnection,
     rows: Vec<entity::items::Model>,
-) -> Vec<ItemRow> {
+) -> Result<Vec<ItemRow>, DbErr> {
     // Augmentations (Java `Item.restoreAttributes`): object_id → (mineral, o1, o2).
     let variations: rustc_hash::FxHashMap<i32, (i32, i32, i32)> =
         entity::item_variations::Entity::find()
             .filter(entity::item_variations::Column::ItemId.is_in(rows.iter().map(|r| r.object_id)))
             .all(db)
-            .await
-            .unwrap_or_default()
+            .await?
             .into_iter()
             .map(|r| (r.item_id, (r.mineral_id, r.option1, r.option2)))
             .collect();
@@ -881,8 +895,7 @@ pub(super) async fn with_extras(
         )
         .order_by_asc(entity::item_special_abilities::Column::Position)
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
     {
         let slots = ensouls.entry(a.object_id).or_default();
         match (a.r#type, a.position) {
@@ -899,8 +912,7 @@ pub(super) async fn with_extras(
     for v in entity::item_variables::Entity::find()
         .filter(entity::item_variables::Column::Id.is_in(rows.iter().map(|r| r.object_id)))
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
     {
         let a = appearances.entry(v.id).or_default();
         match v.var.as_str() {
@@ -918,8 +930,7 @@ pub(super) async fn with_extras(
         .filter(entity::item_elementals::Column::ItemId.is_in(rows.iter().map(|r| r.object_id)))
         .order_by_asc(entity::item_elementals::Column::ElemType)
         .all(db)
-        .await
-        .unwrap_or_default()
+        .await?
     {
         if let Some(element) = data::model::stats::Element::from_index(e.elem_type)
             && e.elem_value != -1
@@ -930,7 +941,8 @@ pub(super) async fn with_extras(
                 .set(element, e.elem_value);
         }
     }
-    rows.into_iter()
+    Ok(rows
+        .into_iter()
         .map(|r| {
             let (augment_mineral, augment_option1, augment_option2) =
                 variations.get(&r.object_id).copied().unwrap_or((0, 0, 0));
@@ -956,5 +968,5 @@ pub(super) async fn with_extras(
                 attributes: attributes.get(&r.object_id).copied().unwrap_or_default(),
             }
         })
-        .collect()
+        .collect())
 }

@@ -341,7 +341,8 @@ fn a_hidden_buff_is_absent_from_the_icon_row_and_the_visuals() {
     // The icon row: the count field is the first thing after the opcode, so a
     // hidden buff has to leave it at zero rather than write a blank entry.
     let row = |displayed: bool| {
-        let pkt = network::enter_world::abnormal_status_update(&Buffs(vec![buff(displayed)]), 0);
+        let pkt =
+            network::enter_world::abnormal_status_update(&Buffs(vec![buff(displayed)]), &[], 0);
         i16::from_le_bytes([pkt[1], pkt[2]])
     };
     assert_eq!(row(true), 1, "a displayed buff occupies a row");

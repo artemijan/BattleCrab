@@ -80,7 +80,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         world
             .objects
             .remove_component::<data::model::components::combat::PendingEquip>(&player_oid);
-        crate::game_loop::combat::target::set_ref(world, player_oid, None);
+        // `Creature.doDie`'s `setTarget(null)`: with `TargetUnselected`, or the
+        // client keeps showing a target the server no longer has.
+        crate::game_loop::combat::target::drop_target_notify(world, player_oid);
     }
     // `Player.doDie`: "Clear resurrect xp calculation" — `setExpBeforeDeath(0)`
     // at every death with a killer, so a death that costs no exp cannot have

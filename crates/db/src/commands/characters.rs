@@ -9,6 +9,7 @@ use super::super::delete_char;
 use super::super::name_exists;
 use super::super::reload;
 use super::super::store_player;
+use super::super::store_players;
 use super::super::warn_err;
 use super::set_char_col;
 use entities::entity;
@@ -44,6 +45,7 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
             quest_names,
         } => delete_quest_rows(db, char_id, quest_names).await,
         DbCommand::StorePlayer { save } => store_player(db, &save).await,
+        DbCommand::StorePlayers { saves } => store_players(db, &saves).await,
         DbCommand::WipeSubclassSlot {
             char_id,
             class_index,

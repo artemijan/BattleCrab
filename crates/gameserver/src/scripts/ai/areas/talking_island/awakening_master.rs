@@ -13,6 +13,7 @@
 //! in turn; any other gets `ertheia.html`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::model::class_names;
 use network::server_packets::sm_ids;
 
 // NPCs
@@ -138,6 +139,13 @@ impl QuestScript for AwakeningMaster {
             return None;
         }
         let npc = ctx.npc_id;
+        if !ctx.world.cfg.character.awakening_enabled {
+            return Some("awakening_closed.htm".to_string());
+        }
+        // Not in Java: a retired class changes at Raina first.
+        if class_names::is_retired_support(ctx.player_class_id()) {
+            return Some("retired_class.htm".to_string());
+        }
         if ctx.quest_items_count(SCROLL_OF_AFTERLIFE) == 0
             || ctx.player_level() <= 84
             || !ctx.is_in_category("FOURTH_CLASS_GROUP")
@@ -179,10 +187,15 @@ impl QuestScript for AwakeningMaster {
     /// `onPlayerChangeToAwakenedClass`. An ordinary subclass cannot awaken;
     /// the dual class can.
     fn on_change_to_awakened_class(&self, ctx: &mut QuestCtx) {
-        if ctx.is_subclass_active() && !ctx.is_dual_class_active() {
+        if !ctx.world.cfg.character.awakening_enabled
+            || (ctx.is_subclass_active() && !ctx.is_dual_class_active())
+        {
             return;
         }
-        if ctx.player_level() < 85 || !ctx.is_in_category("FOURTH_CLASS_GROUP") {
+        if ctx.player_level() < 85
+            || !ctx.is_in_category("FOURTH_CLASS_GROUP")
+            || class_names::is_retired_support(ctx.player_class_id())
+        {
             return;
         }
         if ctx.is_hero_or_unclaimed_hero() {

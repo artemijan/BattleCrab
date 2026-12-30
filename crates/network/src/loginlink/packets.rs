@@ -205,15 +205,34 @@ impl AuthResponse {
 /// `PlayerAuthResponse` (0x03).
 pub struct PlayerAuthResponse {
     pub account: String,
+    /// The key of the [`player_auth_request`] this answers. Not Java: `None`
+    /// from a login server that does not send it.
+    pub key: Option<SessionKey>,
     pub authed: bool,
 }
+
+/// The four numbers of a [`SessionKey`].
+const SESSION_KEY_LEN: usize = 16;
 
 impl PlayerAuthResponse {
     pub fn read(after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(after_opcode);
         let account = r.read_string()?;
         let authed = r.read_u8()? != 0;
-        Some(Self { account, authed })
+        // Without a key there are still the link's checksum and padding here,
+        // at most 11 bytes.
+        let key = if r.remaining() >= SESSION_KEY_LEN {
+            let (play1, play2) = (r.read_i32()?, r.read_i32()?);
+            let (login1, login2) = (r.read_i32()?, r.read_i32()?);
+            Some(SessionKey::new(login1, login2, play1, play2))
+        } else {
+            None
+        };
+        Some(Self {
+            account,
+            key,
+            authed,
+        })
     }
 }
 

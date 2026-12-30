@@ -13,6 +13,7 @@ mod clients;
 mod db_events;
 mod persistence;
 mod session;
+pub mod unsaved_moves;
 
 #[cfg(test)]
 pub(crate) use clients::{client_records, kick};
@@ -21,8 +22,8 @@ pub(crate) use db_events::handle_db_event;
 #[cfg(test)]
 pub(crate) use persistence::build_save_data;
 pub(crate) use persistence::{
-    autosave_tick, save_all_players, store_and_remove_player, store_player_for_class_switch,
-    store_player_now,
+    autosave_tick, save_all_players, store_and_remove_player, store_linked_players,
+    store_player_for_class_switch, store_player_now,
 };
 
 use persistence::{henna_rows, item_reuses_to_save, reuses_to_save};
