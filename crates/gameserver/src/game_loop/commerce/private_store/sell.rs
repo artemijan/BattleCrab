@@ -2,7 +2,7 @@
 //! list, and a customer buying from it.
 
 use super::{
-    STORE_TYPE_PACKAGE_SELL, STORE_TYPE_SELL, close_store, in_no_store_zone, is_dead,
+    STORE_TYPE_PACKAGE_SELL, STORE_TYPE_SELL, close_store, in_no_store_zone, is_alike_dead,
     is_sell_store, offered, refuse_without_transactions, sell_store_limit, send_cannot_open_here,
     send_purchase_messages, set_store_type, store_request_opening, update_sell_items,
 };
@@ -84,7 +84,7 @@ pub(crate) fn handle_manage_sell(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    if is_dead(world, owner) || world.olympiad.is_in_mode(owner) {
+    if is_alike_dead(world, owner) || world.olympiad.is_in_mode(owner) {
         send_to_client(world, client_id, sp::action_failed());
     }
 }

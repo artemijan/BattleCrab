@@ -55,17 +55,17 @@ fn teleporter_list_shows_fee_only_above_free_level() {
 /// `isSubClassActive()`); on a shortfall SM 279 fires and nothing moves.
 #[test]
 fn teleporter_charges_fee_and_teleports() {
-    // (what, level, class, adena, adena after, goes); the base class is 0.
-    for (what, level, class, adena, after, goes) in [
+    // (what, level, class slot, adena, adena after, goes).
+    for (what, level, class_index, adena, after, goes) in [
         ("level 45 pays", 45, 0, 10_000, 600, true),
         ("level 1 is free", 1, 0, 10_000, 10_000, true),
         ("level 20 is free", 20, 0, 20_000, 20_000, true),
-        ("a level 20 subclass pays", 20, 88, 20_000, 10_600, true),
+        ("a level 20 subclass pays", 20, 1, 20_000, 10_600, true),
         ("a shortfall", 45, 0, 100, 100, false),
     ] {
         let (mut world, mut rx) = teleporter_world(adena);
         set_level_class(&mut world, 3001, level, 0);
-        world.player_mut(3001).class_id = class;
+        world.player_mut(3001).class_index = class_index;
         bypass(&mut world, 1, &format!("npc_{NPC_OID}_teleport NORMAL 0"));
         let pkts = drain(&mut rx);
         assert_eq!(adena_of(&world, 3001), after, "{what}");

@@ -276,9 +276,7 @@ pub(crate) fn is_half_price_window(now_millis: i64) -> bool {
 /// Java `Player.isSubClassActive()` — the character is playing a subclass, not
 /// their base class. Such a character pays the teleport fee at any level.
 fn is_subclass_active(world: &World, object_id: i32) -> bool {
-    world.comp_is(object_id, |p: &data::model::Player| {
-        p.class_id != p.base_class_id
-    })
+    world.comp_is(object_id, data::model::Player::is_subclass_active)
 }
 
 /// Java `Player.isCombatFlagEquipped()` — carrying a siege ward (item 9819)

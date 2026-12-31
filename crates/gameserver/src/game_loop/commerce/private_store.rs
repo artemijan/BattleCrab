@@ -10,7 +10,7 @@
 //! `PrivateStoreMsgSell`. Manufacture (workshop) stores belong to `crafting`.
 
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{is_dead, player_of};
+use crate::game_loop::helpers::{is_alike_dead, player_of};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use data::model::components::commerce::{PrivateStore, StoreItem};
@@ -563,7 +563,7 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
     }
     // `isInsideZone(ZoneId.NO_STORE)`: the callers send its message.
     !in_no_store_zone(world, owner)
-        && !is_dead(world, owner)
+        && !is_alike_dead(world, owner)
         && !world
             .objects
             .get_component::<data::model::Player>(&owner)

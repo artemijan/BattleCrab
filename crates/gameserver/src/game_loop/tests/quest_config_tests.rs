@@ -7,6 +7,7 @@
 //! chronicle uses. Recorded in `config::general`'s header instead.
 
 use super::*;
+use crate::game_loop::quests::QuestCtx;
 
 /// `OrderQuestListByQuestId` (**True** here) sorts the NPC's quest-choice
 /// window by id — and Java's `TreeMap` also **de-duplicates**, which a plain
@@ -72,6 +73,51 @@ fn every_script_with_a_talk_npc_has_something_to_say() {
             crate::game_loop::npc::death::delete_me(&mut world, npc);
         }
     }
+}
+
+/// The quest window lists a finished quest exactly when talking to the NPC would
+/// bring more than the no-quest page: before a daily quest's reset and after it.
+/// In (J) the dailies whose page depends on their new state were left out after
+/// the reset.
+#[test]
+fn a_finished_quest_is_listed_when_its_npc_has_an_answer() {
+    use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
+    use data::model::quest::{QuestState, RESTART_VAR, state};
+    let registry = crate::scripts::build_registry();
+    let mut wrong = Vec::new();
+    for restart in [1, i64::MAX] {
+        for name in registry.names() {
+            let script = registry.by_name(name).expect("a name of its own");
+            let Some(&npc_id) = script.talk_npcs().first() else {
+                continue;
+            };
+            if script.id() <= 0 {
+                continue;
+            }
+            let (mut world, _rx) = ti_world(85);
+            let npc = npc_here(&mut world, npc_id);
+            let vars = [(RESTART_VAR.to_string(), restart.to_string())];
+            let finished = QuestState {
+                state: state::COMPLETED,
+                vars: vars.into_iter().collect(),
+            };
+            world
+                .comp_mut::<data::model::components::social::Quests>(PLAYER)
+                .0
+                .insert(name.to_string(), finished);
+            let left_out = crate::game_loop::quests::dispatch::talk_shows_no_quest(
+                &mut world, 1, PLAYER, npc, &script,
+            );
+            let mut ctx = QuestCtx::outside_event(&mut world, 1, PLAYER, script.clone());
+            (ctx.npc, ctx.npc_id) = (npc, npc_id);
+            let no_quest = ctx.no_quest_html();
+            let answer = script.on_talk(&mut ctx);
+            if left_out != (answer == Some(no_quest)) {
+                wrong.push((name, restart, left_out));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} quests: {wrong:?}", wrong.len());
 }
 
 /// A `character_quests` row naming a quest this server does not have is dropped

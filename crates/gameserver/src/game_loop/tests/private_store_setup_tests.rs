@@ -195,3 +195,22 @@ fn a_slot_overflow_clears_the_wanted_list() {
     );
     assert_eq!(store.title, "old");
 }
+
+/// `Player.isAlikeDead()`: neither the dead nor those who only play dead get
+/// the windows of a store.
+#[test]
+fn the_dead_and_those_playing_dead_open_no_store() {
+    for feigning in [false, true] {
+        let (mut world, _rx) = shopkeeper();
+        if feigning {
+            let flag = data::model::skill::effect_flag::FAKE_DEATH;
+            give_flag_buff(&mut world, OWNER, 60, flag);
+        } else {
+            world.comp_mut::<Vitals>(OWNER).dead = true;
+        }
+        private_store::handle_store_action(&mut world, 1, 1);
+        assert_eq!(store_type(&world), 0, "sell window, feigning: {feigning}");
+        on_packet(&mut world, 1, vec![cop::REQUEST_PRIVATE_STORE_MANAGE_BUY]);
+        assert_eq!(store_type(&world), 0, "buy window, feigning: {feigning}");
+    }
+}

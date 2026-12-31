@@ -30,6 +30,7 @@ mod m20261220_000001_fort_seed;
 mod m20261224_000001_stale_class_buffs;
 mod m20261230_000001_suppressed_buffs;
 mod m20261230_000002_password_width;
+mod m20261231_000001_mentee_key;
 #[doc(hidden)]
 pub mod testing;
 
@@ -51,6 +52,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261224_000001_stale_class_buffs::Migration),
             Box::new(m20261230_000001_suppressed_buffs::Migration),
             Box::new(m20261230_000002_password_width::Migration),
+            Box::new(m20261231_000001_mentee_key::Migration),
         ]
     }
 }

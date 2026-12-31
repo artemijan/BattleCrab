@@ -859,6 +859,33 @@ async fn friendships_persist() {
     test_db.shutdown().await;
 }
 
+/// A bond of mentor and mentee is there at the next start, once, however often
+/// it was stored; in (J)'s schema, without a key, it was not stored at all here.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mentees_persist() {
+    let test_db = TestDb::boot("mentees").await;
+    for _ in 0..2 {
+        test_db.send(DbCommand::InsertMentee {
+            char_id: 11,
+            mentor_id: 12,
+        });
+    }
+    let pairs = |event| match event {
+        DbEvent::MenteesLoaded { pairs, .. } => Some(pairs),
+        _ => None,
+    };
+    let test_db = test_db.restart().await;
+    assert_eq!(test_db.wait_for(pairs), [(12, 11)]);
+
+    test_db.send(DbCommand::DeleteMentee {
+        mentor_id: 12,
+        char_id: 11,
+    });
+    let test_db = test_db.restart().await;
+    assert_eq!(test_db.wait_for(pairs), []);
+    test_db.shutdown().await;
+}
+
 /// G11: quest-state rows persist and reload through the real DB thread —
 /// var upserts, the repeatable/non-repeatable delete split, and the
 /// orphan-var filter (vars without a `<state>` row don't load).

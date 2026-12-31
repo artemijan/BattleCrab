@@ -101,9 +101,7 @@ pub enum When {
     MeetsAt(i32, fn(&QuestCtx) -> bool),
     Completed,
     /// Finished, until the daily reset. A quest with this row is a daily one:
-    /// after the reset the NPC offers it anew. Only the quest window's probe
-    /// (`QuestCtx::new_simulated`), which resets nothing, still finds it
-    /// `Completed` then, and drops the quest from the list for want of a row.
+    /// after the reset the NPC offers it anew.
     DoneToday,
 }
 

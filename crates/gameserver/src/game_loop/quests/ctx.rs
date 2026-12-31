@@ -44,6 +44,9 @@ pub struct QuestCtx<'w> {
     /// to say at this NPC — so nothing it does may be observable. See
     /// [`QuestCtx::new_simulated`].
     pub(super) simulated: bool,
+    /// The probe of a finished daily quest whose reset is due has made it
+    /// CREATED anew, for its own eyes only ([`QuestCtx::set_state`]).
+    probed_anew: bool,
 }
 
 /// `AbstractScript.addExpAndSp` — quest XP/SP with the premium and server
@@ -99,6 +102,7 @@ impl<'w> QuestCtx<'w> {
             attack_is_summon: false,
             attack_damage: 0.0,
             simulated: false,
+            probed_anew: false,
         }
     }
 
@@ -189,6 +193,9 @@ impl<'w> QuestCtx<'w> {
     /// creates one lazily (`getQuestState(player, true)`); we only
     /// materialize it on the first write.
     pub fn state(&self) -> u8 {
+        if self.probed_anew {
+            return state::CREATED;
+        }
         self.qs().map(|qs| qs.state).unwrap_or(state::CREATED)
     }
 
@@ -358,7 +365,15 @@ impl<'w> QuestCtx<'w> {
     /// `QuestState.setState`: flip the state (memory-first; the `<state>` row is
     /// written on the next flush) + `QuestList`. The state it already has is
     /// no change and sends nothing (round 15).
+    ///
+    /// (J, fixed) A probe sees the quest it has made CREATED, where Java's
+    /// `_simulated` swallows that as well: a daily quest was missing from the
+    /// NPC's list after its reset when its page depends on the new state.
     pub fn set_state(&mut self, new_state: u8) {
+        if self.simulated {
+            self.probed_anew = new_state == state::CREATED;
+            return;
+        }
         let same = self.with_qs_mut(|qs| std::mem::replace(&mut qs.state, new_state) == new_state);
         if same {
             return;
