@@ -120,14 +120,13 @@ fn reset_daily_items(world: &mut World) {
         let held: Vec<i32> = world
             .objects
             .get_component::<data::model::inventory::Inventory>(&oid)
-            .map(|inv| {
+            .map_or_default(|inv| {
                 inv.items()
                     .iter()
                     .filter(|i| RESET_ITEMS.contains(&i.item_id))
                     .map(|i| i.object_id)
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         if held.is_empty() {
             continue;
         }

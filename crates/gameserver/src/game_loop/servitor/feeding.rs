@@ -39,9 +39,8 @@ pub(crate) fn is_hungry(world: &World, pet_oid: i32) -> bool {
     };
     let limit = npc_template_id(world, pet_oid)
         .and_then(|id| world.data.pet_data.get(id))
-        .map(|t| t.hungry_limit)
-        .unwrap_or(0);
-    (pet.fed as f64) < (limit as f64 / 100.0) * pet.max_fed as f64
+        .map_or(0, |t| t.hungry_limit);
+    f64::from(pet.fed) < (f64::from(limit) / 100.0) * f64::from(pet.max_fed)
 }
 
 /// Java `Pet.isUncontrollable()` — a starving (empty-bar) pet stops obeying.
@@ -142,8 +141,9 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
     let (normal_cost, battle_cost) = npc_template_id(world, pet_oid)
         .and_then(|id| world.data.pet_data.get(id))
         .and_then(|t| t.levels.get(&pet.level))
-        .map(|l| (l.consume_meal_in_normal, l.consume_meal_in_battle))
-        .unwrap_or((0, 0));
+        .map_or((0, 0), |l| {
+            (l.consume_meal_in_normal, l.consume_meal_in_battle)
+        });
     // Java's `isAttackingNow()` — the battle rate applies mid-swing.
     let attacking = world
         .objects
@@ -194,8 +194,7 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
 
     let foods = npc_template_id(world, pet_oid)
         .and_then(|id| world.data.pet_data.get(id))
-        .map(|t| t.food.clone())
-        .unwrap_or_default();
+        .map_or_default(|t| t.food.clone());
     if foods.is_empty() {
         if is_hungry(world, pet_oid) {
             notify_owner(
@@ -303,8 +302,7 @@ fn eat_food(world: &mut World, owner: i32, pet_oid: i32, food_id: i32) {
     let changes = world
         .objects
         .get_component_mut::<data::model::inventory::PetInventory>(&owner)
-        .map(|pi| pi.0.remove_item(food_id, 1))
-        .unwrap_or_default();
+        .map_or_default(|pi| pi.0.remove_item(food_id, 1));
     send_pet_inventory_update(world, owner, &changes);
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
     for (skill_id, skill_level) in item_skills(world, food_id) {
@@ -647,7 +645,10 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
     // Java `RequestPetUseItem`: an **equippable** item is worn rather than
     // consumed (`useEquippableItem`), which is how a battle pet gets its
     // armour. 96 pet-armour items ship on this dist.
-    if template.as_ref().is_some_and(|t| t.is_equipable()) {
+    if template
+        .as_ref()
+        .is_some_and(data::item_data::template::ItemTemplate::is_equipable)
+    {
         // `useItem`'s own gate: pet gear is *defined* by carrying conditions,
         // so an equippable item with none is refused outright — the port had
         // been equipping any equippable item the pet window offered.

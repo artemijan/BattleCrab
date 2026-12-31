@@ -86,6 +86,7 @@ impl Stream {
         }
     }
 
+    #[must_use]
     pub fn name(self) -> String {
         match self {
             Self::Diagnostic => "diagnostic".into(),
@@ -100,6 +101,7 @@ impl Stream {
     }
 
     /// Lines carry a level a search can filter on.
+    #[must_use]
     pub fn has_level(self) -> bool {
         !matches!(self, Self::Audit(_))
     }
@@ -124,6 +126,7 @@ impl Source {
     /// The service's files under `root` (a datapack root, as a path prefix
     /// like `logging::init` takes): the log directory from its
     /// `Logging.ini`, and `audit_dir`, which is where its audit sink writes.
+    #[must_use]
     pub fn resolve(service: &str, root: &str, audit_dir: &str) -> Self {
         let root_slash = if root.is_empty() || root.ends_with('/') {
             root.to_string()
@@ -139,6 +142,7 @@ impl Source {
     }
 
     /// A server's files, audit directory from its own `Logging.ini`.
+    #[must_use]
     pub fn of_server(service: &str, root: &str) -> Self {
         let audit = crate::audit::AuditConfig::load_from(root);
         Self::resolve(service, root, &audit.directory)
@@ -182,7 +186,7 @@ impl Source {
                 } else {
                     time::file_date_span(middle.strip_prefix('.')?)?
                 };
-                e.file_type().ok().filter(|t| t.is_file())?;
+                e.file_type().ok().filter(std::fs::FileType::is_file)?;
                 Some(LogFile {
                     path: e.path(),
                     name,
@@ -214,6 +218,7 @@ pub enum Level {
 }
 
 impl Level {
+    #[must_use]
     pub fn parse(s: &str) -> Option<Self> {
         match s.to_ascii_uppercase().as_str() {
             "TRACE" => Some(Self::Trace),
@@ -235,11 +240,13 @@ pub struct Cursor {
 }
 
 impl Cursor {
+    #[must_use]
     pub fn encode(&self) -> String {
         base64::engine::general_purpose::URL_SAFE_NO_PAD
             .encode(format!("{}\n{}", self.offset, self.file))
     }
 
+    #[must_use]
     pub fn decode(s: &str) -> Option<Self> {
         let raw = base64::engine::general_purpose::URL_SAFE_NO_PAD
             .decode(s)
@@ -443,6 +450,7 @@ fn line_level(line: &[u8], json: bool) -> Option<Level> {
 }
 
 /// Run one search. Blocking file I/O — callers run it on `spawn_blocking`.
+#[must_use]
 pub fn search(source: &Source, q: &Query, bounds: &Bounds) -> Outcome {
     let started = Instant::now();
     let mut out = Outcome {
@@ -602,6 +610,7 @@ pub struct StreamInfo {
 }
 
 impl Source {
+    #[must_use]
     pub fn streams(&self) -> Vec<StreamInfo> {
         Stream::all()
             .filter_map(|stream| {

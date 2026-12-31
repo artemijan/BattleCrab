@@ -105,7 +105,7 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
     // point of error: the charged swing is within `0.5·2.01 + 0.5` of
     // `base·2.01`.
     assert!(
-        (ss_dmg as f64 - base_dmg as f64 * 2.01).abs() <= 1.505,
+        (f64::from(ss_dmg) - f64::from(base_dmg) * 2.01).abs() <= 1.505,
         "soulshot is ×2.01 ({ss_dmg} vs {base_dmg})"
     );
     assert_ne!(ss_flags & 0x08, 0, "SHOT_USED flag set");

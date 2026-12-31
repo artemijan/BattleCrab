@@ -247,7 +247,7 @@ fn a_moving_mob_engages_at_twice_its_reach() {
     let reach = {
         let me = combat::combatant(&world, npc_oid).unwrap();
         let them = combat::combatant(&world, 3001).unwrap();
-        me.atk_range as f64 + me.collision_radius + them.collision_radius
+        f64::from(me.atk_range) + me.collision_radius + them.collision_radius
     };
     world.position_mut(npc_oid).x = (reach * 1.5) as i32;
 
@@ -356,7 +356,7 @@ fn a_minion_follows_its_leader_and_never_walks_home() {
     assert!(!world.objects.has_component::<Movement>(&minion));
 }
 
-/// The AggroDistanceCheck leash needs `npc.getSpawn()`, which a minion lacks.
+/// The `AggroDistanceCheck` leash needs `npc.getSpawn()`, which a minion lacks.
 #[test]
 fn a_minion_is_not_leashed_to_a_spawn_of_its_own() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -385,7 +385,7 @@ fn a_minion_is_not_leashed_to_a_spawn_of_its_own() {
 }
 
 /// `thinkAttack`'s archer kite is `setIntention(MOVE_TO, …)`: the think has
-/// no MOVE_TO case, so the retreat is not undone by the next think's chase.
+/// no `MOVE_TO` case, so the retreat is not undone by the next think's chase.
 #[test]
 fn a_backing_archer_holds_a_move_to_intention() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();

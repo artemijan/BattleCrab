@@ -115,8 +115,7 @@ fn summon_row(world: &World, servitor_oid: i32) -> Option<data::model::rows::Sum
     let (cur_hp, cur_mp) = world
         .objects
         .get_component::<Vitals>(&servitor_oid)
-        .map(|v| (v.cur_hp as i32, v.cur_mp as i32))
-        .unwrap_or((0, 0));
+        .map_or((0, 0), |v| (v.cur_hp as i32, v.cur_mp as i32));
     Some(data::model::rows::SummonRow {
         summon_skill_id: link.reference_skill,
         cur_hp,
@@ -177,8 +176,8 @@ fn restore_servitor_state(world: &mut World, owner_oid: i32, row: &data::model::
         return;
     };
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&servitor_oid) {
-        v.cur_hp = (row.cur_hp as f64).clamp(1.0, v.max_hp as f64);
-        v.cur_mp = (row.cur_mp as f64).clamp(0.0, v.max_mp as f64);
+        v.cur_hp = f64::from(row.cur_hp).clamp(1.0, f64::from(v.max_hp));
+        v.cur_mp = f64::from(row.cur_mp).clamp(0.0, f64::from(v.max_mp));
     }
     // `setLifeTimeRemaining(time)`, unconditionally: a servitor saved in its
     // last seconds comes back with those seconds, not a fresh lifetime. One
@@ -301,7 +300,7 @@ fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<data::model::rows::Skil
     world
         .objects
         .get_component::<data::model::components::skills::Buffs>(&summon_oid)
-        .map(|b| {
+        .map_or_default(|b| {
             b.0.iter()
                 .filter(|buf| !buf.passive && buf.expires_at_tick > now)
                 .filter(|buf| buf.abnormal_type != "LIFE_FORCE_OTHERS")
@@ -331,5 +330,4 @@ fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<data::model::rows::Skil
                 })
                 .collect()
         })
-        .unwrap_or_default()
 }

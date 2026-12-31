@@ -74,10 +74,10 @@ impl QuestScript for Q00019GoToThePastureland {
             }
             if ctx.quest_items_count(YOUNG_WILD_BEAST_MEAT) > 0 {
                 ctx.give_adena(50000, true);
-                ctx.add_exp_and_sp(136766, 59);
+                ctx.add_exp_and_sp(136_766, 59);
                 ctx.exit_quest(false, true);
             } else if ctx.quest_items_count(VEAL) > 0 {
-                ctx.give_adena(299928, true);
+                ctx.give_adena(299_928, true);
                 ctx.add_exp_and_sp(1_456_218, 349);
                 ctx.exit_quest(false, true);
             } else {

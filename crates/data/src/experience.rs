@@ -53,11 +53,13 @@ pub struct ExperienceData {
 }
 
 impl ExperienceData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
     /// The table under this dist's shipped `MaximumPlayerLevel`.
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         Self::load_from_with(file_path, DIST_PLAYER_MAXIMUM_LEVEL)
     }
@@ -65,6 +67,7 @@ impl ExperienceData {
     /// `player_maximum_level` is Java's `Config.PLAYER_MAXIMUM_LEVEL` — the
     /// `Player.ini` value **already incremented**, as
     /// [`crate::config::CharacterConfig::maximum_player_level`] stores it.
+    #[must_use]
     pub fn load_from_with(file_path: &str, player_maximum_level: i32) -> Self {
         let content = crate::xml::read_required("ExperienceData", file_path, EXPERIENCE_FILE);
         Self::parse_str(&content, player_maximum_level)
@@ -80,7 +83,7 @@ impl ExperienceData {
 
         loop {
             match reader.read_event() {
-                Ok(Event::Empty(e)) | Ok(Event::Start(e)) => match e.name().as_ref() {
+                Ok(Event::Empty(e) | Event::Start(e)) => match e.name().as_ref() {
                     "table" => {
                         for a in e.attributes().flatten() {
                             match a.key.as_ref() {
@@ -135,6 +138,7 @@ impl ExperienceData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             exp_for_level: vec![0, 0],
@@ -147,6 +151,7 @@ impl ExperienceData {
     /// Synthetic cumulative table for unit tests: `table[level] = tolevel`.
     /// Pets get Java's ceiling, one above `max_level`.
     #[doc(hidden)]
+    #[must_use]
     pub fn from_table(exp_for_level: Vec<i64>, max_level: u8) -> Self {
         Self {
             exp_for_level,
@@ -159,6 +164,7 @@ impl ExperienceData {
     /// `getExpForLevel(level)`. Java answers anything past
     /// `PLAYER_MAXIMUM_LEVEL` with that level's row, and the table stops there
     /// — so clamping to the last row loaded is the same answer.
+    #[must_use]
     pub fn exp_for_level(&self, level: i32) -> i64 {
         let idx = level.clamp(1, self.exp_for_level.len() as i32 - 1) as usize;
         self.exp_for_level[idx]
@@ -166,6 +172,7 @@ impl ExperienceData {
 
     /// `getTrainingRate(level)`, clamped the same way as
     /// [`Self::exp_for_level`]; 0 for a table without the column.
+    #[must_use]
     pub fn training_rate(&self, level: i32) -> f64 {
         let last = self.training_rates.len() as i32 - 1;
         if last < 0 {

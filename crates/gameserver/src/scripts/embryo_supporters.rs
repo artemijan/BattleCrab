@@ -15,7 +15,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const MIN_LEVEL: i32 = 76;
 const NEEDED: i32 = 100;
-const YOU_DARE_INTERFERE_WITH_EMBRYO: i32 = 1802372;
+const YOU_DARE_INTERFERE_WITH_EMBRYO: i32 = 1_802_372;
 
 /// Whether the player's level is outside 76 up to `max_level` (no cap when
 /// `None`): the level gate of these two quests and of the commander
@@ -103,7 +103,7 @@ impl QuestScript for EmbryoSupporters {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        let exp = (!self.wrong_level(ctx)).then_some((492760460, 5519));
+        let exp = (!self.wrong_level(ctx)).then_some((492_760_460, 5519));
         talk::press_story(ctx, self.npc, event, exp)
     }
 

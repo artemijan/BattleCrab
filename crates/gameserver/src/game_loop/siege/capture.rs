@@ -242,7 +242,7 @@ fn mid_victory(world: &mut World, castle_id: i32, new_owner: i32) {
         Vec::new()
     };
     if let Some(siege) = world.sieges.get_mut(&castle_id) {
-        for sc in siege.clans.iter_mut() {
+        for sc in &mut siege.clans {
             if matches!(sc.kind, SiegeClanType::Owner | SiegeClanType::Defender) {
                 sc.kind = SiegeClanType::Attacker;
             }
@@ -250,7 +250,7 @@ fn mid_victory(world: &mut World, castle_id: i32, new_owner: i32) {
     }
     promote_to_owner(world, castle_id, new_owner);
     if let Some(siege) = world.sieges.get_mut(&castle_id) {
-        for sc in siege.clans.iter_mut() {
+        for sc in &mut siege.clans {
             if allies.contains(&sc.clan_id) {
                 sc.kind = SiegeClanType::Defender;
             }

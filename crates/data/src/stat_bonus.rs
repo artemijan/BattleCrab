@@ -19,6 +19,7 @@ pub struct StatBonus {
 }
 
 impl StatBonus {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -74,31 +75,39 @@ impl StatBonus {
             .unwrap_or(1.0)
     }
 
+    #[must_use]
     pub fn con_bonus(&self, con: i32) -> f64 {
         self.get("CON", con)
     }
+    #[must_use]
     pub fn men_bonus(&self, men: i32) -> f64 {
         self.get("MEN", men)
     }
+    #[must_use]
     pub fn str_bonus(&self, str_: i32) -> f64 {
         self.get("STR", str_)
     }
+    #[must_use]
     pub fn dex_bonus(&self, dex: i32) -> f64 {
         self.get("DEX", dex)
     }
+    #[must_use]
     pub fn int_bonus(&self, int_: i32) -> f64 {
         self.get("INT", int_)
     }
+    #[must_use]
     pub fn wit_bonus(&self, wit: i32) -> f64 {
         self.get("WIT", wit)
     }
 
     /// Generic lookup by `BaseStat` (Java `BaseStat.calcBonus`).
+    #[must_use]
     pub fn bonus(&self, stat: BaseStat, value: i32) -> f64 {
         self.get(stat.into_str(), value)
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             bonus: FxHashMap::default(),

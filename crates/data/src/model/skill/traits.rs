@@ -159,6 +159,7 @@ impl TraitType {
     /// Java `WeaponType.getTraitType()` — every weapon type *is* a trait, which
     /// is what `calcWeaponTraitBonus` looks the target's defence up by. The
     /// types Java maps to `NONE` (fishing rod, flag) stay `None`.
+    #[must_use]
     pub fn of_weapon(weapon: crate::item_data::kinds::WeaponType) -> Self {
         use crate::item_data::kinds::WeaponType as W;
         use WeaponTrait as P;
@@ -186,6 +187,7 @@ impl TraitType {
     }
 
     /// Java's `TraitType._type`.
+    #[must_use]
     pub fn group(self) -> u8 {
         match self {
             Self::None => 0,
@@ -198,6 +200,7 @@ impl TraitType {
     /// Parse a `<trait>` tag or a `DefenceTrait` param name. Unknown names fall
     /// to [`TraitType::Other`] (group 1) rather than being dropped, so a later
     /// chronicle's trait can't silently read as `None` and skip the gate.
+    #[must_use]
     pub fn from_xml(name: &str) -> Self {
         let weakness = name.strip_suffix("_WEAKNESS").and_then(|n| n.parse().ok());
         if let Some(weakness) = weakness {

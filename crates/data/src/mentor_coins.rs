@@ -1,4 +1,4 @@
-//! `config/MentorCoins.xml` — the MentorGuide script's `MENTEE_COINS`: for
+//! `config/MentorCoins.xml` — the `MentorGuide` script's `MENTEE_COINS`: for
 //! each mentee level, how many Mentee's Marks the mentor is mailed.
 
 use crate::xml;
@@ -39,6 +39,7 @@ impl MentorCoins {
         Self(out)
     }
 
+    #[must_use]
     pub fn get(&self, level: i32) -> Option<i32> {
         self.0.get(&level).copied()
     }

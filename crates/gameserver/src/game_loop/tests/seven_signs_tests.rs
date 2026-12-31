@@ -165,7 +165,7 @@ fn q195_secret_ritual_of_the_priests() {
     assert_eq!(quest_cond(&world, PLAYER, Q195), Some(3));
     let device = npc_here(&mut world, 32577);
     talk(&mut world, device, Q195);
-    assert_eq!(pos(&world, PLAYER), (-78240, 205858));
+    assert_eq!(pos(&world, PLAYER), (-78240, 205_858));
     let shelf = npc_here(&mut world, 32580);
     stand_at(&mut world, shelf);
     talk(&mut world, shelf, Q195);

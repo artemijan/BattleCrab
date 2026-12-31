@@ -6,6 +6,7 @@ use super::send_cb_html;
 use crate::game_loop::clans;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
+use std::fmt::Write as _;
 
 /// The `<a>` to a clan's home page that `RegionBoard` puts in its owning-clan
 /// cells.
@@ -19,13 +20,10 @@ fn clan_home_link(clan_id: i32, clan_name: &str) -> String {
 fn region_cells(world: &World, castle_id: i32) -> (String, String, i32) {
     let owner = crate::game_loop::siege::owner_clan_id_opt(world, castle_id)
         .and_then(|id| world.clans.get(&id));
-    let clan_cell = owner
-        .map(|c| clan_home_link(c.id, &c.name))
-        .unwrap_or("NPC".to_string());
+    let clan_cell = owner.map_or("NPC".to_string(), |c| clan_home_link(c.id, &c.name));
     let ally_cell = owner
         .filter(|c| !c.ally_name.is_empty())
-        .map(|c| c.ally_name.clone())
-        .unwrap_or("None".to_string());
+        .map_or("None".to_string(), |c| c.ally_name.clone());
     let tax = crate::game_loop::siege::treasury::tax_percent(
         world,
         castle_id,
@@ -111,9 +109,7 @@ fn show_region(world: &mut World, client_id: u32, object_id: i32, command: &str,
     };
     let owner = crate::game_loop::siege::owner_clan_id_opt(world, castle_id)
         .and_then(|id| world.clans.get(&id));
-    let lord = owner
-        .map(|c| c.leader_name().to_string())
-        .unwrap_or("NPC".to_string());
+    let lord = owner.map_or("NPC".to_string(), |c| c.leader_name().to_string());
     let (clan_cell, ally_cell, tax) = region_cells(world, castle_id);
     // `SimpleDateFormat("dd-MM-yyyy HH:mm")`; UTC here, like the port's other
     // date formatters.
@@ -221,8 +217,7 @@ pub(super) fn show_clan_board(world: &mut World, client_id: u32, object_id: i32,
             let text = world
                 .clan_notices
                 .get(&clan_id)
-                .map(|(_, t)| clans::announce::sanitised_notice(t))
-                .unwrap_or_default();
+                .map_or_default(|(_, t)| clans::announce::sanitised_notice(t));
             world.clan_notices.insert(clan_id, (enable, text.clone()));
             let _ = world.db.send(db::DbCommand::SaveClanNotice {
                 clan_id,
@@ -260,11 +255,7 @@ pub(super) fn write_clan_notice(world: &mut World, client_id: u32, object_id: i3
         return;
     }
     let notice = clans::announce::truncated_notice(text.to_string());
-    let enabled = world
-        .clan_notices
-        .get(&clan_id)
-        .map(|(e, _)| *e)
-        .unwrap_or(false);
+    let enabled = world.clan_notices.get(&clan_id).is_some_and(|(e, _)| *e);
     world
         .clan_notices
         .insert(clan_id, (enabled, notice.clone()));
@@ -325,7 +316,8 @@ pub(super) fn clan_list(world: &mut World, client_id: u32, object_id: i32, page:
     let first = ((page - 1) * CLANS_PER_PAGE) as usize;
     for (id, name, leader, level, members) in clans.iter().skip(first).take(CLANS_PER_PAGE as usize)
     {
-        html.push_str(&format!(
+        let _ = write!(
+            html,
             "<img src=\"L2UI.SquareBlank\" width=\"610\" height=\"3\">\
              <table border=0 cellspacing=0 cellpadding=0 width=610><tr> <td FIXWIDTH=5></td>\
              <td FIXWIDTH=200 align=center><a action=\"bypass _bbsclan_clanhome;{id}\">{name}</a></td>\
@@ -334,8 +326,8 @@ pub(super) fn clan_list(world: &mut World, client_id: u32, object_id: i32, page:
              <td FIXWIDTH=100 align=center>{members}</td><td FIXWIDTH=5></td></tr>\
              <tr><td height=5></td></tr></table>\
              <img src=\"L2UI.SquareBlank\" width=\"610\" height=\"3\">\
-             <img src=\"L2UI.SquareGray\" width=\"610\" height=\"1\">",
-        ));
+             <img src=\"L2UI.SquareGray\" width=\"610\" height=\"1\">"
+        );
     }
     html.push_str(
         "<img src=\"L2UI.SquareBlank\" width=\"610\" height=\"2\"><table cellpadding=0 cellspacing=2 border=0><tr>",
@@ -345,20 +337,22 @@ pub(super) fn clan_list(world: &mut World, client_id: u32, object_id: i32, page:
             "<td><button action=\"\" back=\"l2ui_ch3.prev1_down\" fore=\"l2ui_ch3.prev1\" width=16 height=16 ></td>",
         );
     } else {
-        html.push_str(&format!(
+        let _ = write!(
+            html,
             "<td><button action=\"bypass _bbsclan_clanlist;{}\" back=\"l2ui_ch3.prev1_down\" fore=\"l2ui_ch3.prev1\" width=16 height=16 ></td>",
             page - 1
-        ));
+        );
     }
     // The page count: the clans over the page size, rounded up.
     let pages = (clans.len() as i32 + CLANS_PER_PAGE - 1) / CLANS_PER_PAGE;
     for i in 1..=pages {
         if i == page {
-            html.push_str(&format!("<td> {i} </td>"));
+            let _ = write!(html, "<td> {i} </td>");
         } else {
-            html.push_str(&format!(
+            let _ = write!(
+                html,
                 "<td><a action=\"bypass _bbsclan_clanlist;{i}\"> {i} </a></td>"
-            ));
+            );
         }
     }
     if page >= pages {
@@ -366,10 +360,11 @@ pub(super) fn clan_list(world: &mut World, client_id: u32, object_id: i32, page:
             "<td><button action=\"\" back=\"l2ui_ch3.next1_down\" fore=\"l2ui_ch3.next1\" width=16 height=16 ></td>",
         );
     } else {
-        html.push_str(&format!(
+        let _ = write!(
+            html,
             "<td><button action=\"bypass _bbsclan_clanlist;{}\" back=\"l2ui_ch3.next1_down\" fore=\"l2ui_ch3.next1\" width=16 height=16 ></td>",
             page + 1
-        ));
+        );
     }
     // The search row. Its `Write 5 -1 0 Search keyword keyword` submit is a
     // Java TODO: the write handler answers it "not implemented yet".
@@ -452,7 +447,7 @@ pub(super) fn clan_home(world: &mut World, client_id: u32, object_id: i32, clan_
 }
 
 /// Java `ClanBoard.clanNotice` — the leader's edit form (the on/off toggle
-/// and the `Write Notice Set` MultiEdit, pre-filled with the current notice)
+/// and the `Write Notice Set` `MultiEdit`, pre-filled with the current notice)
 /// or the member's read view. The notice text is `Clan.getNotice()` in both:
 /// sanitised, so a stored notice cannot put markup on the page.
 pub(super) fn clan_notice_page(world: &mut World, client_id: u32, object_id: i32) {
@@ -472,8 +467,9 @@ pub(super) fn clan_notice_page(world: &mut World, client_id: u32, object_id: i32
     let (enabled, text) = world
         .clan_notices
         .get(&clan_id)
-        .map(|(e, t)| (*e, clans::announce::sanitised_notice(t)))
-        .unwrap_or((false, String::new()));
+        .map_or((false, String::new()), |(e, t)| {
+            (*e, clans::announce::sanitised_notice(t))
+        });
     let mut html = format!(
         "<html><body><br><br><table border=0 width=610><tr><td width=10></td><td width=600 align=left>\
          <a action=\"bypass _bbshome\">HOME</a> &gt; \
@@ -553,10 +549,11 @@ pub(super) fn clan_notice_page(world: &mut World, client_id: u32, object_id: i32
              and therefore cannot change the clan notice</td></tr></table>",
         );
         if enabled {
-            html.push_str(&format!(
+            let _ = write!(
+                html,
                 "<table border=0 cellspacing=0 cellpadding=0><tr><td>The current clan notice:</td></tr>\
-                 <tr><td fixwidth=5></td><td FIXWIDTH=600 align=left>{text}</td><td fixqqwidth=5></td></tr></table>",
-            ));
+                 <tr><td fixwidth=5></td><td FIXWIDTH=600 align=left>{text}</td><td fixqqwidth=5></td></tr></table>"
+            );
         }
         html.push_str("</center></body></html>");
         send_cb_html(world, client_id, &html);

@@ -15,7 +15,7 @@ pub enum OperateType {
     Toggle,
     /// `CA1` (`SkillOperateType.isChanneling()`): an active cast whose payload
     /// is delivered by `channeling_effects` ticks while the cast bar runs
-    /// (Volcano family — PLAN_G19_GROUND_CHANNELING.md). Cast time is
+    /// (Volcano family — `PLAN_G19_GROUND_CHANNELING.md`). Cast time is
     /// **static** for these: Java skips `calcSkillTimeFactor` entirely
     /// (`_hitTime = max(hitTime − cancelTime, 0)`, `_cancelTime = 2866`).
     /// `CA5` doesn't occur on this dist's reachable content.
@@ -87,7 +87,7 @@ pub enum TargetType {
     /// position stored by `RequestExMagicSkillUseGround` (ex 0x41), not at a
     /// creature — the handler validates the point (dontMove range, LOS,
     /// peace-zone effect clip for bad skills) and returns **the caster** as a
-    /// sentinel; the POINT_BLANK sweep then centres on the stored point.
+    /// sentinel; the `POINT_BLANK` sweep then centres on the stored point.
     /// Player-only: Java returns null for NPC casters, so NPC GROUND skills
     /// are inert on both sides.
     Ground,
@@ -158,6 +158,7 @@ pub enum TargetType {
 impl TargetType {
     /// The handlers that come back `null` without telling the caster why —
     /// Java's `useMagic` then answers with a bare `ActionFailed`.
+    #[must_use]
     pub fn resolves_to_nothing(self) -> bool {
         matches!(self, Self::Item | Self::WyvernTarget | Self::Other)
     }
@@ -168,7 +169,7 @@ impl TargetType {
 ///
 /// Ported: the four radius/group scopes that cover the dist's non-single
 /// skills — `RANGE` (820 skills), `POINT_BLANK` (785), `PARTY` (272), `PLEDGE`
-/// (44) — and the geometric family (plan: PLAN_G19_GEOMETRIC_SCOPES.md) —
+/// (44) — and the geometric family (plan: `PLAN_G19_GEOMETRIC_SCOPES.md`) —
 /// `FAN`/`FAN_PB` (163+16, 5 learnable), `SQUARE`/`SQUARE_PB` (35+17),
 /// `RING_RANGE` (18) and the `DEAD_*` family — and the seven narrow ones
 /// below, none of which has a learnable carrier on this dist.
@@ -199,7 +200,7 @@ pub enum AffectScope {
     /// `SQUARE`: a `fan_range[2]` × `fan_range[3]` rectangle extending from
     /// the caster along their heading.
     Square,
-    /// `SQUARE_PB`: SQUARE, related as FAN_PB is to FAN.
+    /// `SQUARE_PB`: SQUARE, related as `FAN_PB` is to FAN.
     #[strum(serialize = "SQUARE_PB")]
     SquarePointBlank,
     /// `RING_RANGE`: an annulus around the **target** — inside `affect_range`

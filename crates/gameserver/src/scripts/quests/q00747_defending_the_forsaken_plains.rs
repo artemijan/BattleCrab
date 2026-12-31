@@ -93,14 +93,14 @@ impl QuestScript for Q00747DefendingTheForsakenPlains {
             // J, fixed: Java acts on whichever NPC was last talked to; this button
             // answers at its own NPC only.
             "evluena_q0747_03.htm" if ctx.npc_id == EBLUNE && ctx.is_cond(1) => {
-                ctx.set_cond(2, false)
+                ctx.set_cond(2, false);
             }
             "petterzan_q0747_10.htm" if ctx.npc_id == PATERSON && ctx.is_cond(3) => {
                 if ctx.player_level() < MIN_LEVEL {
                     return Some(ctx.no_quest_level_reward_html());
                 }
                 ctx.exit_quest_type(QuestType::Repeatable, true);
-                ctx.add_exp_and_sp(37709985, 4701);
+                ctx.add_exp_and_sp(37_709_985, 4701);
                 ctx.give_items(PAULINAS_EQUIPMENT_SET_A, 1);
             }
             _ => return None,

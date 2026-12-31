@@ -323,7 +323,7 @@ fn a_bow_hits_for_twice_the_melee_coefficient() {
     );
 }
 
-/// NOT_ENOUGH_MP re-thinks after Java's 1000 ms, so the attack loop sends the
+/// `NOT_ENOUGH_MP` re-thinks after Java's 1000 ms, so the attack loop sends the
 /// message once per second rather than every tick.
 #[test]
 fn not_enough_mp_is_not_repeated_every_tick() {

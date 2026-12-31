@@ -118,7 +118,7 @@ fn fear_keeps_pushing_the_victim_further_each_beat() {
 
 /// The chain is the buff's: once the fear expires nothing reschedules, so the
 /// victim stops where they are. (The tick handler bails on a missing buff — the
-/// same contract the DoT chain has.)
+/// same contract the `DoT` chain has.)
 #[test]
 fn fear_stops_pushing_once_the_buff_is_gone() {
     let mut world = fear_world(9602);

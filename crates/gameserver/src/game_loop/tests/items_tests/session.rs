@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// RequestRestart: the player is stored + removed, the client gets
+/// `RequestRestart`: the player is stored + removed, the client gets
 /// `RestartResponse(true)`, drops back to `Authenticated`, and the reloaded
 /// character list flows through the normal lobby path.
 #[test]

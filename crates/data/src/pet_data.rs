@@ -112,30 +112,32 @@ pub struct PetTemplate {
 impl PetTemplate {
     /// The food capacity at `level`, falling back to the highest level defined
     /// below it (Java clamps to the table's bounds).
+    #[must_use]
     pub fn max_meal(&self, level: i32) -> i32 {
-        self.levels
-            .get(&level)
-            .map(|l| l.max_meal)
-            .unwrap_or_else(|| {
+        self.levels.get(&level).map_or_else(
+            || {
                 self.levels
                     .iter()
                     .filter(|(l, _)| **l <= level)
                     .max_by_key(|(l, _)| **l)
-                    .map(|(_, r)| r.max_meal)
-                    .unwrap_or(0)
-            })
+                    .map_or(0, |(_, r)| r.max_meal)
+            },
+            |l| l.max_meal,
+        )
     }
 
     /// Java `PetDataTable.getPetMinLevel` — the lowest level this species has a
     /// row for. A restored pet's level is clamped up to it, so a row written
     /// under an older datapack can't drop the pet below the table's floor and
     /// leave every per-level lookup falling off the bottom.
+    #[must_use]
     pub fn min_level(&self) -> i32 {
         self.levels.keys().copied().min().unwrap_or(1)
     }
 
     /// Java `PetData.getMaxLevel` — the highest level this species has a row
     /// for.
+    #[must_use]
     pub fn max_level(&self) -> i32 {
         self.levels.keys().copied().max().unwrap_or(1)
     }
@@ -143,6 +145,7 @@ impl PetTemplate {
     /// The level a level-synced pet takes beside an owner of `owner_level`:
     /// `Math.min(getMaxLevel(), owner.getLevel())`, held to the rows this
     /// species has (Java leaves a pet under its first row with no stats).
+    #[must_use]
     pub fn synced_level(&self, owner_level: i32) -> i32 {
         owner_level.min(self.max_level()).max(self.min_level())
     }
@@ -150,8 +153,9 @@ impl PetTemplate {
     /// Cumulative experience required to *be* `level` — Java
     /// `PetLevelData.getPetMaxExp`, used as a floor when restoring so a pet
     /// never delevels because the exp curve was retuned under it.
+    #[must_use]
     pub fn exp_for_level(&self, level: i32) -> i64 {
-        self.levels.get(&level).map(|l| l.exp).unwrap_or(0)
+        self.levels.get(&level).map_or(0, |l| l.exp)
     }
 
     /// Java `PetData.getAvailableLevel(skillId, petLvl)` — which level of
@@ -171,6 +175,7 @@ impl PetTemplate {
     ///
     /// The trailing `found && lvl == 0 → 1` is Java's: a row exists but the
     /// pet is below every `minLevel`, and it still gets level 1.
+    #[must_use]
     pub fn available_level(&self, skill_id: i32, pet_level: i32, max_skill_level: i32) -> i32 {
         let mut lvl = 0;
         let mut found = false;
@@ -197,6 +202,7 @@ impl PetTemplate {
     /// clamped down to the table's top row when `level` is past it (a level-80
     /// lord on the wyvern's 111-row table). Below the table's floor Java
     /// returns null and the caller keeps its own base — so `None` here.
+    #[must_use]
     pub fn level_row(&self, level: i32) -> Option<&PetLevel> {
         self.levels.get(&level).or_else(|| {
             let top = self.levels.keys().copied().max()?;
@@ -217,6 +223,7 @@ pub struct PetData {
 }
 
 impl PetData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -225,7 +232,7 @@ impl PetData {
         let mut by_npc: FxHashMap<i32, PetTemplate> = FxHashMap::default();
         let mut by_item: FxHashMap<i32, i32> = FxHashMap::default();
         {
-            for path in crate::xml::xml_files_in(format!("{file_path}{PETS_DIR}")) {
+            for path in xml::xml_files_in(format!("{file_path}{PETS_DIR}")) {
                 if let Ok(content) = std::fs::read_to_string(&path) {
                     parse_str(&content, &mut by_npc, &mut by_item);
                 }
@@ -235,17 +242,20 @@ impl PetData {
         Self { by_npc, by_item }
     }
 
+    #[must_use]
     pub fn get(&self, npc_id: i32) -> Option<&PetTemplate> {
         self.by_npc.get(&npc_id)
     }
 
     /// Java `PetDataTable.getPetDataByItemId` — the collar → pet lookup.
+    #[must_use]
     pub fn by_item_id(&self, item_id: i32) -> Option<&PetTemplate> {
         let npc = self.by_item.get(&item_id)?;
         self.by_npc.get(npc)
     }
 
     /// Whether this item is a pet collar at all.
+    #[must_use]
     pub fn is_pet_collar(&self, item_id: i32) -> bool {
         self.by_item.contains_key(&item_id)
     }
@@ -256,10 +266,12 @@ impl PetData {
         self.by_npc.insert(t.npc_id, t);
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_npc.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_npc.is_empty()
     }
@@ -397,14 +409,14 @@ fn parse_str(
                                 "org_hp_regen" => row.regen_hp = java_float(&val),
                                 "soulshot_count" => row.soulshot_count = val.parse().unwrap_or(0),
                                 "spiritshot_count" => {
-                                    row.spiritshot_count = val.parse().unwrap_or(0)
+                                    row.spiritshot_count = val.parse().unwrap_or(0);
                                 }
                                 "org_mp_regen" => row.regen_mp = java_float(&val),
                                 "consume_meal_in_normal" => {
-                                    row.consume_meal_in_normal = val.parse().unwrap_or(0)
+                                    row.consume_meal_in_normal = val.parse().unwrap_or(0);
                                 }
                                 "consume_meal_in_battle" => {
-                                    row.consume_meal_in_battle = val.parse().unwrap_or(0)
+                                    row.consume_meal_in_battle = val.parse().unwrap_or(0);
                                 }
                                 // `(long) set.getDouble("exp")`: every species'
                                 // top rows carry a fraction (`35216482660.8`),
@@ -510,7 +522,7 @@ mod tests {
         assert!(first.sync_level);
 
         let second = d.get(101).expect("pet 101");
-        assert!(second.food.is_empty());
+        commons::assert_empty!(second.food);
         assert_eq!((second.hungry_limit, second.load), (1, 20_000));
         assert!(!second.sync_level);
 

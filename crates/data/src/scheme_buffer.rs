@@ -49,18 +49,21 @@ impl XmlTable for SchemeBufferData {
 }
 
 impl SchemeBufferData {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         Self::read(root)
     }
 
     /// Java `getAvailableBuff(skillId).getLevel()`, or `None` when the skill is
     /// not a registered buffer skill.
+    #[must_use]
     pub fn level_of(&self, skill_id: i32) -> Option<i32> {
         self.levels.get(&skill_id).copied()
     }
 
     /// Whether the skill is a registered buffer skill (`_availableBuffs
     /// .containsKey`), used to filter saved schemes on load.
+    #[must_use]
     pub fn contains(&self, skill_id: i32) -> bool {
         self.levels.contains_key(&skill_id)
     }

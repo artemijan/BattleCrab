@@ -6,11 +6,13 @@ use commons::util::lookup;
 
 /// `ClassId.valueOf(name).getId()`. The enum carries the later-chronicle
 /// classes too (the skill data names them); `None` is a name it lacks.
+#[must_use]
 pub fn class_id_by_name(name: &str) -> Option<i32> {
     lookup(CLASS_IDS, name)
 }
 
 /// `PlayerClass.getPlayerClass(id).toString()`, the enum name.
+#[must_use]
 pub fn class_name(class_id: i32) -> Option<&'static str> {
     CLASS_IDS
         .iter()
@@ -21,12 +23,14 @@ pub fn class_name(class_id: i32) -> Option<&'static str> {
 /// `PlayerClass.isMage()`, the enum's own flag (`Player.isMageClass`). It is
 /// not `MAGE_GROUP`: the category also lists 143, 145 and 146, and lacks
 /// 171, 174, 175 and 191.
+#[must_use]
 pub fn is_mage(class_id: i32) -> bool {
     MAGE_CLASS_IDS.contains(&class_id)
 }
 
 /// `PlayerClass.getRace()`: the race ordinal, -1 for the eight classes the
 /// enum gives none (139–146).
+#[must_use]
 pub fn class_race(class_id: i32) -> Option<i32> {
     CLASS_TREE
         .iter()
@@ -36,6 +40,7 @@ pub fn class_race(class_id: i32) -> Option<i32> {
 
 /// `Player.getRace()`: a character's race is its base class's. The classes the
 /// enum gives no race (139–146) leave the one the character has.
+#[must_use]
 pub fn race_of_base_class(base_class_id: i32, current: i32) -> i32 {
     class_race(base_class_id)
         .filter(|&race| race >= 0)
@@ -44,12 +49,14 @@ pub fn race_of_base_class(base_class_id: i32, current: i32) -> i32 {
 
 /// A support class this server retired. A character who still has one plays on
 /// and may change it once at Raina. Not in Java.
+#[must_use]
 pub fn is_retired_support(class_id: i32) -> bool {
     RETIRED_SUPPORT_CLASS_IDS.contains(&class_id)
 }
 
 /// A class nobody may newly take: a retired support class, or one of the
 /// Kamael and Ertheia races, which this server no longer has. Not in Java.
+#[must_use]
 pub fn is_retired(class_id: i32) -> bool {
     use crate::enums::Race;
     is_retired_support(class_id)
@@ -59,12 +66,14 @@ pub fn is_retired(class_id: i32) -> bool {
 
 /// The Earth mage line this server put in place of the Overlord: Orc Mystic,
 /// Earth Wizard, Earth Bender, Earth Lord, Feoh Earth Lord. Not in Java.
+#[must_use]
 pub fn is_earth_mage(class_id: i32) -> bool {
     matches!(class_id, 49 | 50 | 51 | 115 | 174)
 }
 
 /// What a retired support character may change to for free: the classes of the
 /// same starting class and the same transfer that are still taught.
+#[must_use]
 pub fn free_change_classes(class_id: i32) -> Vec<i32> {
     if !is_retired_support(class_id) {
         return Vec::new();
@@ -79,6 +88,7 @@ pub fn free_change_classes(class_id: i32) -> Vec<i32> {
 }
 
 /// `PlayerClass.getParent()`.
+#[must_use]
 pub fn class_parent(class_id: i32) -> Option<i32> {
     CLASS_TREE
         .iter()
@@ -87,6 +97,7 @@ pub fn class_parent(class_id: i32) -> Option<i32> {
 }
 
 /// `PlayerClass.getRootClass()`: the starting class the line descends from.
+#[must_use]
 pub fn root_class(class_id: i32) -> i32 {
     let mut id = class_id;
     while let Some(parent) = class_parent(id) {
@@ -96,6 +107,7 @@ pub fn root_class(class_id: i32) -> i32 {
 }
 
 /// `PlayerClass.level()`: how many parents the class has.
+#[must_use]
 pub fn class_level(class_id: i32) -> i32 {
     let mut level = 0;
     let mut id = class_id;
@@ -108,6 +120,7 @@ pub fn class_level(class_id: i32) -> i32 {
 
 /// `PlayerClass.equalsOrChildOf(other)`: `class_id` is `other` or descends
 /// from it.
+#[must_use]
 pub fn equals_or_child_of(class_id: i32, other: i32) -> bool {
     let mut cur = Some(class_id);
     while let Some(c) = cur {

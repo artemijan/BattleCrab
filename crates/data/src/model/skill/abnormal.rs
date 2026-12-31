@@ -257,6 +257,7 @@ pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
 
 /// Name → client id, or `None` for a name the enum doesn't have — which is
 /// simply not shown, matching Java's `findByName` + warning.
+#[must_use]
 pub fn abnormal_visual_client_id(name: &str) -> Option<i16> {
     lookup(ABNORMAL_VISUAL_EFFECTS, name)
 }
@@ -275,6 +276,7 @@ pub const STEALTH_CLIENT_ID: i16 = 21;
 ///
 /// This used to map **two** names, so all but two buffs told the client `NONE`.
 /// Kept in sync by `abnormal_type_client_ids_match_java`.
+#[must_use]
 pub fn abnormal_type_client_id(name: &str) -> i32 {
     ABNORMAL_TYPE_CLIENT_IDS
         .iter()

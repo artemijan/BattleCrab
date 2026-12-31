@@ -35,9 +35,10 @@ pub struct ClanMasteryData {
 }
 
 impl ClanMasteryData {
+    #[must_use]
     pub fn load_from(file_path: &str, skills: &SkillData) -> Self {
         Self::parse_str(
-            &crate::xml::read_required("ClanMasteryData", file_path, CLAN_MASTERY_FILE),
+            &xml::read_required("ClanMasteryData", file_path, CLAN_MASTERY_FILE),
             skills,
         )
     }
@@ -95,14 +96,17 @@ impl ClanMasteryData {
     }
 
     /// Java `getClanMastery(id)`.
+    #[must_use]
     pub fn get(&self, id: i32) -> Option<&ClanMastery> {
         self.masteries.get(&id)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.masteries.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.masteries.is_empty()
     }

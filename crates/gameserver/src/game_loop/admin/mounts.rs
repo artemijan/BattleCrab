@@ -306,7 +306,17 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
         .zone_data
         .zones_at(pos.x, pos.y, pos.z - 300)
         .any(|z| z.kind == data::zone_data::ZoneKind::Water);
-    if !water_below {
+    if water_below {
+        // Dismounting *into* water: Java re-broadcasts `UserInfo` 1.5 s later
+        // if the rider is by then actually swimming. The immediate broadcast at
+        // the end of this function still carries the dismounted-but-dry speeds
+        // — the fall into the water finishes after it, so without the delayed
+        // resend the client keeps running speed while submerged.
+        world.scheduler.schedule(
+            world.tick + 15,
+            crate::game_loop::scheduler::ScheduledTask::DismountWaterUserInfo { object_id: target },
+        );
+    } else {
         // Java's guard here is `isInWater()` — the *drowning task*, not the
         // zone flag (`Player.isInWater()` returns `_taskWater != null`). They
         // usually agree, but with `AllowWater = False` the task never starts,
@@ -335,16 +345,6 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
             }
             return;
         }
-    } else {
-        // Dismounting *into* water: Java re-broadcasts `UserInfo` 1.5 s later
-        // if the rider is by then actually swimming. The immediate broadcast at
-        // the end of this function still carries the dismounted-but-dry speeds
-        // — the fall into the water finishes after it, so without the delayed
-        // resend the client keeps running speed while submerged.
-        world.scheduler.schedule(
-            world.tick + 15,
-            crate::game_loop::scheduler::ScheduledTask::DismountWaterUserInfo { object_id: target },
-        );
     }
     store_pet_food(world, target);
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
@@ -610,7 +610,7 @@ pub(crate) fn on_revive(world: &mut World, target: i32) {
 }
 
 /// Java `Player.setCurrentFeed(num)` — clamp to the maximum and re-send the
-/// gauge. (Java also re-broadcasts UserInfo when `isHungry()` flips; that
+/// gauge. (Java also re-broadcasts `UserInfo` when `isHungry()` flips; that
 /// predicate is inert here — see [`is_hungry`].)
 pub(crate) fn set_current_feed(world: &mut World, target: i32, feed: i32) {
     let Some(max) = max_feed(world, target) else {
@@ -751,7 +751,7 @@ pub(crate) fn is_hungry(world: &World, target: i32) -> bool {
     ) else {
         return false;
     };
-    (feed as f64) < (limit as f64 / 100.0) * max as f64
+    f64::from(feed) < (f64::from(limit) / 100.0) * f64::from(max)
 }
 
 /// Java `MountType.findByNpcId` — the pet template's mount category

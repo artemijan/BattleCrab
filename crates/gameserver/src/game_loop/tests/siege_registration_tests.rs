@@ -479,7 +479,7 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     const DEF: i32 = 8801;
     const ATK: i32 = 8802;
     // Inside castle 1's siege zone.
-    const POS: (i32, i32, i32) = (-17964, 110730, -1000);
+    const POS: (i32, i32, i32) = (-17964, 110_730, -1000);
 
     let (mut world, _tx, _db, _l) = test_world();
     world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
@@ -686,7 +686,7 @@ fn a_headquarters_needs_an_hq_zone() {
 /// went out as silence: the window simply did not change, so a player could not
 /// tell "the deadline passed" from "you are allied with the owner".
 ///
-/// Two of the five are not plain SystemMessage ids, which is why they lagged —
+/// Two of the five are not plain `SystemMessage` ids, which is why they lagged —
 /// the deadline message carries a **castle-name parameter**, and the NPC-castle
 /// refusal is a `sendMessage` free-text line in Java with no id at all.
 #[test]
@@ -744,7 +744,7 @@ fn falling_in_a_siege_brings_battleground_death_syndrome() {
     use crate::game_loop::combat::death::{do_revive, player_do_die};
     const FIGHTER: i32 = 8851;
     const ONLOOKER: i32 = 8852;
-    const POS: (i32, i32, i32) = (-17964, 110730, -1000);
+    const POS: (i32, i32, i32) = (-17964, 110_730, -1000);
     let (mut world, _tx, _db, _l) = test_world();
     world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
     world.data.skill_data = data::dist::skills_owned();

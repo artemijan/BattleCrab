@@ -81,13 +81,13 @@ pub(crate) fn interact_with_npc(
                 npc_object_id,
             );
         } else if is_pet {
-            if !crate::game_loop::space::distance::within_2d(world, object_id, npc_object_id, 150.0)
+            if crate::game_loop::space::distance::within_2d(world, object_id, npc_object_id, 150.0)
             {
-                crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
-            } else {
                 crate::game_loop::space::position::requests::update_not_move_until(
                     world, object_id,
                 );
+            } else {
+                crate::game_loop::combat::start_interact_intent(world, object_id, npc_object_id);
             }
         } else {
             helpers::send_action_failed(world, client_id);

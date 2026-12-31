@@ -1,5 +1,5 @@
-//! Port of `data/xml/SpawnData` + `model/spawns/*` (SpawnTemplate /
-//! SpawnGroup / NpcSpawnTemplate) + the `ZoneForm` shapes territory spawns
+//! Port of `data/xml/SpawnData` + `model/spawns/*` (`SpawnTemplate` /
+//! `SpawnGroup` / `NpcSpawnTemplate`) + the `ZoneForm` shapes territory spawns
 //! randomize inside, scoped to what this dist's `data/spawns/**` actually
 //! uses: fixed-location spawns, `count`, `respawnTime`/`respawnRandom`
 //! (sec/min/hour), `chaseRange`, `<territories>` and `<banned_territory>` on
@@ -12,6 +12,7 @@
 use crate::xml;
 use crate::xml::{attr_i32, attr_str};
 use quick_xml::events::{BytesStart, Event};
+use std::collections::HashMap;
 use tracing::info;
 
 pub const SPAWNS_DIR: &str = "data/spawns";
@@ -232,6 +233,7 @@ fn polygon_contains(xs: &[i32], ys: &[i32], px: i32, py: i32) -> bool {
 
 impl Territory {
     /// Bounding box (`Polygon.getBounds()` / the cuboid / the circle box).
+    #[must_use]
     pub fn bounds(&self) -> (i32, i32, i32, i32) {
         match &self.form {
             ZoneForm::NPoly { xs, ys } => (
@@ -247,21 +249,23 @@ impl Territory {
 
     /// 2D containment (`ZoneForm.isInsideZone` minus the z band, which the
     /// caller checks — random points use `(min_z+max_z)/2` anyway).
+    #[must_use]
     pub fn contains_2d(&self, px: i32, py: i32) -> bool {
         match &self.form {
             ZoneForm::NPoly { xs, ys } => polygon_contains(xs, ys, px, py),
             // `java.awt.Rectangle.contains`: the far edges are outside.
             ZoneForm::Cuboid { x1, x2, y1, y2 } => px >= *x1 && px < *x2 && py >= *y1 && py < *y2,
             ZoneForm::Cylinder { x, y, rad } => {
-                let (dx, dy) = ((px - x) as i64, (py - y) as i64);
-                dx * dx + dy * dy <= (*rad as i64) * (*rad as i64)
+                let (dx, dy) = (i64::from(px - x), i64::from(py - y));
+                dx * dx + dy * dy <= i64::from(*rad) * i64::from(*rad)
             }
         }
     }
 
     /// The z the random-point helpers hand to `GeoEngine.getHeight`.
+    #[must_use]
     pub fn mid_z(&self) -> i32 {
-        (self.min_z + self.max_z) / 2
+        i32::midpoint(self.min_z, self.max_z)
     }
 
     /// `ZoneForm.getCenterPoint()`: the polygon's area centroid (the vertex
@@ -272,6 +276,7 @@ impl Territory {
     /// Java's `ZoneNPoly` multiplies the vertex coordinates as `int`, which
     /// overflows for nearly every territory on the map and scatters the
     /// "centre" far off; this is the centroid it means (64-bit products).
+    #[must_use]
     pub fn center_point(&self) -> (i32, i32, i32) {
         let (x, y) = match &self.form {
             ZoneForm::NPoly { xs, ys } => {
@@ -307,7 +312,7 @@ impl Territory {
     /// approximation has to be reproduced, not improved.
     pub fn distance_to_zone_2d(&self, px: i32, py: i32) -> f64 {
         let corner_dist = |cx: i32, cy: i32| {
-            let (dx, dy) = ((cx - px) as f64, (cy - py) as f64);
+            let (dx, dy) = (f64::from(cx - px), f64::from(cy - py));
             dx * dx + dy * dy
         };
         match &self.form {
@@ -327,7 +332,7 @@ impl Territory {
             .fold(f64::INFINITY, f64::min)
             .sqrt(),
             ZoneForm::Cylinder { x, y, rad } => {
-                ((x - px) as f64).hypot((y - py) as f64) - *rad as f64
+                f64::from(x - px).hypot(f64::from(y - py)) - f64::from(*rad)
             }
         }
     }
@@ -339,6 +344,7 @@ pub struct SpawnData {
 }
 
 impl SpawnData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -369,6 +375,7 @@ impl SpawnData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self { spawns: Vec::new() }
     }
@@ -389,6 +396,7 @@ fn relative_spawn_path(dir: &std::path::Path, path: &std::path::Path) -> String 
 }
 
 /// `StatSet.getDuration` → `TimeUtil.parseDuration`, in seconds.
+#[must_use]
 pub fn parse_duration_secs(s: &str) -> Option<i32> {
     i32::try_from(commons::util::parse_duration_ms(s)? / 1000).ok()
 }
@@ -457,9 +465,7 @@ fn parse_str(content: &str, rel_path: &str, out: &mut Vec<SpawnTemplate>) {
                 in_group = true;
                 cur_group = Some(SpawnGroup {
                     name: attr_str(&e, "name"),
-                    spawn_by_default: attr_str(&e, "spawnByDefault")
-                        .map(|v| v != "false")
-                        .unwrap_or(true),
+                    spawn_by_default: attr_str(&e, "spawnByDefault").is_none_or(|v| v != "false"),
                     territories: Vec::new(),
                     banned_territories: Vec::new(),
                     npcs: Vec::new(),
@@ -562,7 +568,7 @@ fn parse_str(content: &str, rel_path: &str, out: &mut Vec<SpawnTemplate>) {
                     db_save: attr_str(&e, "dbSave").as_deref() == Some("true"),
                     locations: Vec::new(),
                     minions: Vec::new(),
-                    parameters: Default::default(),
+                    parameters: HashMap::default(),
                 };
                 if in_group {
                     if let Some(g) = cur_group.as_mut() {

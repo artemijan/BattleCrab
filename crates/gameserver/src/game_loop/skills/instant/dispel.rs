@@ -166,7 +166,7 @@ fn target_cancel_npc(world: &mut World, target_oid: i32) {
         return;
     }
     if !crate::game_loop::npc::npc_template(world, target_oid)
-        .is_some_and(|t| t.is_attackable_class())
+        .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
     {
         return;
     }

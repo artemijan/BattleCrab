@@ -16,12 +16,14 @@ use data::npc_data::NpcTemplate;
 /// Port of `serverpackets/NpcSay`'s npc-string shape (`new NpcSay(npc,
 /// NPC_GENERAL, npcStringId)`): chat bubble over an NPC with a client-side
 /// localized string (no parameters).
+#[must_use]
 pub fn npc_say(npc_object_id: i32, npc_id: i32, npc_string_id: i32) -> Vec<u8> {
     npc_say_typed(npc_object_id, npc_id, 22, npc_string_id) // ChatType.NPC_GENERAL
 }
 
 /// [`npc_say`] with an explicit `ChatType` client id (`NPC_SHOUT` 23,
 /// `WHISPER` 2, …).
+#[must_use]
 pub fn npc_say_typed(
     npc_object_id: i32,
     npc_id: i32,
@@ -34,11 +36,13 @@ pub fn npc_say_typed(
 /// The npc-string shape **with one `$s1` parameter** (Java `NpcSay` +
 /// `addStringParameter`) — "$s1! How dare you interrupt our fight!" with the
 /// attacker's name filled in client-side.
+#[must_use]
 pub fn npc_say_param(npc_object_id: i32, npc_id: i32, npc_string_id: i32, param: &str) -> Vec<u8> {
     npc_say_param_typed(npc_object_id, npc_id, 22, npc_string_id, param)
 }
 
 /// [`npc_say`] with several `$s` parameters.
+#[must_use]
 pub fn npc_say_params(
     npc_object_id: i32,
     npc_id: i32,
@@ -58,6 +62,7 @@ pub fn npc_say_params(
 
 /// [`npc_say_param`] with an explicit `ChatType` client id — the castle mass
 /// gatekeeper shouts (`NPC_SHOUT`, 23) rather than talking.
+#[must_use]
 pub fn npc_say_param_typed(
     npc_object_id: i32,
     npc_id: i32,
@@ -78,6 +83,7 @@ pub fn npc_say_param_typed(
 /// writes `_npcString = -1` then the string, which is what
 /// `broadcastSay(type, "some English line")` sends (Dr. Chaos's paranoid
 /// barks are literal, not client-localized string ids).
+#[must_use]
 pub fn npc_say_text(npc_object_id: i32, npc_id: i32, text: &str) -> Vec<u8> {
     opcodes::NPC_SAY.packet(&[
         I32(npc_object_id),
@@ -107,6 +113,7 @@ const TEAM_RED: u8 = 2;
 /// behave differently: inside the decorated-monster branch the title is
 /// `"Champion " + decorated`, but the plain branch *replaces* the title with
 /// `CHAMP_TITLE` outright rather than prefixing it. Both are reproduced.
+#[must_use]
 pub fn npc_title(
     t: &NpcTemplate,
     base_title: &str,
@@ -197,10 +204,10 @@ impl<'a> Blocks<'a> {
         if vitals.max_mp > 0 {
             self.add(T::MaxMp);
         }
-        if vitals.cur_hp <= vitals.max_hp as f64 {
+        if vitals.cur_hp <= f64::from(vitals.max_hp) {
             self.add(T::CurrentHp);
         }
-        if vitals.cur_mp <= vitals.max_mp as f64 {
+        if vitals.cur_mp <= f64::from(vitals.max_mp) {
             self.add(T::CurrentMp);
         }
     }
@@ -247,10 +254,10 @@ impl<'a> Blocks<'a> {
             // Java's `String.length()` counts UTF-16 units, not UTF-8 bytes —
             // a Korean or accented title would otherwise oversize the block.
             T::Title => {
-                self.init_size += ty.block_length() + self.title.encode_utf16().count() as i32 * 2
+                self.init_size += ty.block_length() + self.title.encode_utf16().count() as i32 * 2;
             }
             T::Name => {
-                self.block_size += ty.block_length() + self.name.encode_utf16().count() as i32 * 2
+                self.block_size += ty.block_length() + self.name.encode_utf16().count() as i32 * 2;
             }
             _ => self.block_size += ty.block_length(),
         }
@@ -261,7 +268,7 @@ impl<'a> Blocks<'a> {
     }
 }
 
-/// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "mask_bits_37").
+/// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "`mask_bits_37`").
 /// Component selection follows the Java constructor with the not-yet-modeled
 /// state at its defaults: no summon animation, no water/clone,
 /// no clan, reputation 0, pvp flag 0. The localisation
@@ -270,6 +277,7 @@ impl<'a> Blocks<'a> {
 /// (`abnormal::visual_effects`). Java adds the `ABNORMALS` component whenever
 /// that list is non-empty, and the block is a count plus one short each — the
 /// same shape `CharInfo` needed before a stunned *player* was visible.
+#[must_use]
 pub fn npc_info(
     v: &data::model::npc::NpcView,
     t: &NpcTemplate,
@@ -467,7 +475,10 @@ pub fn npc_info(
         // `getMovementSpeedMultiplier()` / `getAttackSpeedMultiplier()`: the
         // client's leg and swing animation rates — a slowed or hasted mob.
         w.write_f32(speeds.client_move_multiplier() as f32);
-        w.write_f32(combat.map_or(1.0, |c| c.client_atk_speed_multiplier()) as f32);
+        w.write_f32(combat.map_or(
+            1.0,
+            data::model::components::stats::CombatStats::client_atk_speed_multiplier,
+        ) as f32);
     }
     if b.contains(T::Equipped) {
         w.write_i32(rhand);
@@ -475,7 +486,7 @@ pub fn npc_info(
         w.write_i32(lhand);
     }
     w.write_u8(u8::from(!vitals.dead)); // STOP_MODE
-    w.write_u8(speeds.running as u8); // MOVE_MODE
+    w.write_u8(u8::from(speeds.running)); // MOVE_MODE
     // Java's write order through here: SWIM_OR_FLY, TEAM, ENCHANT, FLYING,
     // CLONE, DISPLAY_EFFECT. The client reads them
     // positionally, so the order matters more than the individual fields.
@@ -543,6 +554,7 @@ pub fn npc_info(
 
 /// Port of `serverpackets/NpcHtmlMessage` — the NPC dialog window. `item_id`
 /// stays 0: the window is replaced by the next html (or closed) on click.
+#[must_use]
 pub fn npc_html_message(npc_object_id: i32, html: &str) -> Vec<u8> {
     npc_html_message_item(npc_object_id, 0, html)
 }
@@ -551,6 +563,7 @@ pub fn npc_html_message(npc_object_id: i32, html: &str) -> Vec<u8> {
 /// as item-bound, which the client does NOT close when a bypass button is
 /// clicked — Java's `AdminHtml` sends every admin page as
 /// `NpcHtmlMessage(0, 1)` so the GM menu survives its own buttons.
+#[must_use]
 pub fn npc_html_message_item(npc_object_id: i32, item_id: i32, html: &str) -> Vec<u8> {
     opcodes::NPC_HTML_MESSAGE.packet(&[
         I32(npc_object_id),
@@ -663,6 +676,7 @@ pub struct SummonInfoView<'a> {
 /// transform never makes a summon fly, so `FLYING` is not written). The weapon glow reads the
 /// **template's** `weaponEnchant` — Java's `SummonInfo` does not use the
 /// random per-instance roll `NpcInfo` does.
+#[must_use]
 pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     use NpcInfoType as T;
     let SummonInfoView {
@@ -768,7 +782,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
 
     // Block 1.
     w.write_u8(b.init_size as u8);
-    w.write_u8(auto_attackable as u8);
+    w.write_u8(u8::from(auto_attackable));
     w.write_i32(relation);
     w.write_string(owner_name);
 
@@ -789,7 +803,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
         w.write_i32(0);
     }
     w.write_u8(u8::from(!vitals.dead)); // STOP_MODE
-    w.write_u8(speeds.running as u8); // MOVE_MODE
+    w.write_u8(u8::from(speeds.running)); // MOVE_MODE
     if b.contains(T::SwimOrFly) {
         w.write_u8(1); // `isInsideZone(WATER) ? 1 : isFlying() ? 2 : 0`
     }
@@ -831,18 +845,21 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
 
 /// Port of `serverpackets/SetSummonRemainTime` — refreshes the summon's
 /// remaining-lifetime bar. Sent on every upkeep tick.
+#[must_use]
 pub fn set_summon_remain_time(max_time: i32, remaining: i32) -> Vec<u8> {
     opcodes::SET_SUMMON_REMAIN_TIME.ints(&[max_time, remaining])
 }
 
 /// `serverpackets/PetDelete` (0xB7) — `Summon.unSummon` / `deleteMe` tell the
 /// owner's client to close the pet/servitor status window.
+#[must_use]
 pub fn pet_delete(summon_type: i32, object_id: i32) -> Vec<u8> {
     opcodes::PET_DELETE.ints(&[summon_type, object_id])
 }
 
 /// `serverpackets/PetStatusShow` (0xB1) — `PetClick` / `SummonClick` open the
 /// summon's status window when its owner clicks it while it is the target.
+#[must_use]
 pub fn pet_status_show(summon_type: i32, object_id: i32) -> Vec<u8> {
     opcodes::PET_STATUS_SHOW.ints(&[summon_type, object_id])
 }
@@ -873,6 +890,7 @@ pub struct PetStatusView {
 
 /// `serverpackets/PetStatusUpdate` (0xB6) — the owner's status window, sent
 /// with every `PetSummonInfo` by `Summon.updateAndBroadcastStatus`.
+#[must_use]
 pub fn pet_status_update(v: &PetStatusView) -> Vec<u8> {
     let mut w = opcodes::PET_STATUS_UPDATE.writer();
     w.write_i32(v.summon_type);
@@ -900,6 +918,7 @@ pub fn pet_status_update(v: &PetStatusView) -> Vec<u8> {
 /// `serverpackets/ExPartyPetWindowAdd` (0xFE:0x18) — a party member's summon
 /// appears in the others' party window — or, without `add`,
 /// `ExPartyPetWindowUpdate` (0xFE:0x19): its bars changed.
+#[must_use]
 pub fn ex_party_pet_window(
     add: bool,
     object_id: i32,
@@ -926,6 +945,7 @@ pub fn ex_party_pet_window(
 }
 
 /// `serverpackets/ExPartyPetWindowDelete` (0xFE:0x6B) — it is gone.
+#[must_use]
 pub fn ex_party_pet_window_delete(
     object_id: i32,
     summon_type: u8,
@@ -946,6 +966,7 @@ pub fn ex_party_pet_window_delete(
 /// `owner` is the pet owner's [`OwnerRows`] (see `conditions::pet_owner_rows`).
 ///
 /// [`OwnerRows`]: crate::enter_world::OwnerRows
+#[must_use]
 pub fn pet_item_list(
     inventory: &data::model::inventory::Inventory,
     data: &data::GameData,
@@ -975,6 +996,7 @@ pub fn pet_item_list(
 /// whose callers write the wire's own order without a `range`; it passes them
 /// on one place off (F232). Those two leave `range` at 0 here.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn special_camera(
     object_id: i32,
     force: i32,
@@ -998,6 +1020,7 @@ pub fn special_camera(
 /// Port of `serverpackets/NicknameChanged` — `object_id`'s title is now
 /// `title`. Broadcast beside a `UserInfo` so onlookers redraw the plate
 /// without a full re-spawn.
+#[must_use]
 pub fn nickname_changed(object_id: i32, title: &str) -> Vec<u8> {
     opcodes::NICK_NAME_CHANGED.packet(&[I32(object_id), Str(title)])
 }
@@ -1012,6 +1035,7 @@ pub fn nickname_changed(object_id: i32, title: &str) -> Vec<u8> {
 /// right hand is written **twice** — at the r-hand position and again where a
 /// second weapon slot would go. Neither is a transcription slip; the client
 /// reads a fixed 19 and this is the order it reads them in.
+#[must_use]
 pub fn shop_preview_info(slots: &rustc_hash::FxHashMap<PaperdollSlot, i32>) -> Vec<u8> {
     use PaperdollSlot as P;
     let mut w = opcodes::SHOP_PREVIEW_INFO.writer();
@@ -1044,16 +1068,19 @@ pub fn shop_preview_info(slots: &rustc_hash::FxHashMap<PaperdollSlot, i32>) -> V
 }
 
 /// `ExRequestChangeNicknameColor`: open the title-color dialog for an item.
+#[must_use]
 pub fn ex_change_nickname_ncolor(item_id: i32) -> Vec<u8> {
     opcodes::EX_CHANGE_NICKNAME_NCOLOR.ints(&[item_id])
 }
 
 /// `ExRaidBossSpawnInfo`: the ids of the asked bosses that are alive.
+#[must_use]
 pub fn ex_raid_boss_spawn_info(ids: &[i32]) -> Vec<u8> {
     opcodes::EX_RAID_BOSS_SPAWN_INFO.rows(ids, |&id| [I32(id)])
 }
 
 /// `ExGetCrystalizingEstimation`: what crystallizing an item may yield.
+#[must_use]
 pub fn ex_get_crystalizing_estimation(items: &[data::item_crystallization::ChanceItem]) -> Vec<u8> {
     let mut w = opcodes::EX_GET_CRYSTALIZING_ESTIMATION.writer();
     w.write_i32(items.len() as i32);
@@ -1066,6 +1093,7 @@ pub fn ex_get_crystalizing_estimation(items: &[data::item_crystallization::Chanc
 }
 
 /// `ExGetPremiumItemList`: the Dimensional Merchant's waiting items.
+#[must_use]
 pub fn ex_get_premium_item_list(
     items: &std::collections::BTreeMap<i32, data::model::components::social::PremiumItem>,
 ) -> Vec<u8> {
@@ -1083,6 +1111,7 @@ pub fn ex_get_premium_item_list(
 
 /// `ExNotifyPremiumItem`: the login notice that Dimensional Merchant items
 /// are waiting. Header only.
+#[must_use]
 pub fn ex_notify_premium_item() -> Vec<u8> {
     opcodes::EX_NOTIFY_PREMIUM_ITEM.packet(&[])
 }
@@ -1091,6 +1120,7 @@ pub fn ex_notify_premium_item() -> Vec<u8> {
 /// 0, in place of `NpcInfo`. Per viewer: `attackable` is
 /// `npc.isAutoAttackable(viewer)`, which also gates the HP pair. `collision`
 /// is the NPC's current `(radius, height)`.
+#[must_use]
 pub fn server_object_info(
     v: &data::model::npc::NpcView,
     t: &NpcTemplate,
@@ -1123,6 +1153,7 @@ pub fn server_object_info(
 
 /// `NpcInfoAbnormalVisualEffect` (0x4B): an NPC's abnormal visual effects
 /// alone, sent when they change (`Npc.updateAbnormalVisualEffects`).
+#[must_use]
 pub fn npc_info_abnormal_visual_effect(
     object_id: i32,
     transformation_display_id: i32,
@@ -1198,9 +1229,9 @@ mod tests {
 
     /// `NpcInfo` byte layout, hand-computed against the Java constructor +
     /// `writeImpl`, less the two always-zero components we leave out (no client capture available for NPCs yet, unlike the
-    /// UserInfo test — the mask math is shared with that byte-verified path).
-    /// The template keeps p_atk_spd 300, m_atk_spd 333, run 120, no hands,
-    /// targetable and show_name (status 0x0C), type Folk.
+    /// `UserInfo` test — the mask math is shared with that byte-verified path).
+    /// The template keeps `p_atk_spd` 300, `m_atk_spd` 333, run 120, no hands,
+    /// targetable and `show_name` (status 0x0C), type Folk.
     #[test]
     fn npc_info_layout() {
         let mut w = PacketWriter::new();
@@ -1262,7 +1293,7 @@ mod tests {
     }
 
     /// A `<status flying>` template (Holiday Sled 105 and 54 more) raises
-    /// Java's SWIM_OR_FLY (component 0x0E: byte 1, 0x02) and FLYING (0x11:
+    /// Java's `SWIM_OR_FLY` (component 0x0E: byte 1, 0x02) and FLYING (0x11:
     /// byte 2, 0x40) and writes their 1 + 4 bytes; nothing else changes.
     #[test]
     fn npc_info_carries_the_flying_state() {
@@ -1397,7 +1428,7 @@ mod tests {
     /// `SummonInfo` as one viewer sees it: attackability and relation in
     /// block 1, then the owner's pvp flag, reputation and pledge, the
     /// summon's own combat bit and its abnormal visuals at the tail —
-    /// Java's write order (PVP_FLAG, REPUTATION, CLAN, VISUAL_STATE,
+    /// Java's write order (`PVP_FLAG`, REPUTATION, CLAN, `VISUAL_STATE`,
     /// ABNORMALS). The pledge is written ally id before ally crest, the order
     /// Java's swapped fields meant.
     #[test]

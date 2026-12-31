@@ -35,7 +35,7 @@ const BOSS_AT: (i32, i32, i32, i32) = (154_078, 215_125, -12140, 0);
 /// How many must fall in the last room of each row.
 const KILL_TARGETS: [i64; 6] = [5, 12, 3, 18, 5, 20];
 
-const PORTAL_IS_OPEN: i32 = 1801200;
+const PORTAL_IS_OPEN: i32 = 1_801_200;
 
 pub struct SteamCorridor;
 

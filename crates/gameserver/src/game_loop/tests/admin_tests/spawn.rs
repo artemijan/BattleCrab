@@ -140,7 +140,7 @@ fn respawnall_shows_the_new_npcs_to_a_player_standing_there() {
     );
 }
 
-/// `//delete` despawns the targeted NPC and broadcasts DeleteObject; without
+/// `//delete` despawns the targeted NPC and broadcasts `DeleteObject`; without
 /// an NPC selected it is "Incorrect target.".
 #[test]
 fn admin_delete_takes_the_targeted_npc_only() {
@@ -222,7 +222,7 @@ fn admin_spawnat_creates_npc_at_coords() {
     let pos = world.position(npc_oid);
     assert_eq!(
         (pos.x, pos.y, pos.z),
-        (-84000, 244000, -3700),
+        (-84000, 244_000, -3700),
         "spawned at the coords"
     );
 }

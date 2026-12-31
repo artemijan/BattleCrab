@@ -62,12 +62,11 @@ pub(crate) fn cast_hall_buff(
         return BuffCastOutcome::NotAllowed;
     };
     // Java: `npc.getCurrentMp() < (mpConsume + mpInitialConsume)`.
-    let cost = (skill.mp_consume + skill.mp_initial_consume) as f64;
+    let cost = f64::from(skill.mp_consume + skill.mp_initial_consume);
     let npc_mp = world
         .objects
         .get_component::<Vitals>(&npc_oid)
-        .map(|v| v.cur_mp)
-        .unwrap_or(0.0);
+        .map_or(0.0, |v| v.cur_mp);
     if npc_mp < cost {
         return BuffCastOutcome::NotEnoughMp;
     }
@@ -105,8 +104,7 @@ pub(crate) fn function_level(world: &World, hall_id: i32, func_id: i32) -> i32 {
         .clan_hall_functions
         .get(&hall_id)
         .and_then(|f| f.get(&func_id))
-        .map(|f| f.level)
-        .unwrap_or(0)
+        .map_or(0, |f| f.level)
 }
 
 /// The benefit `value` of a hall's active function of a given type (Java
@@ -238,7 +236,7 @@ pub(crate) fn arm_function_expiry(world: &mut World, hall_id: i32, func_id: i32)
     else {
         return;
     };
-    let delay_ms = (expiration - now).max(0).min(i32::MAX as i64) as i32;
+    let delay_ms = (expiration - now).max(0).min(i64::from(i32::MAX)) as i32;
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(delay_ms),
         ScheduledTask::ClanHallFunctionExpire { hall_id, func_id },
@@ -249,11 +247,7 @@ pub(crate) fn arm_function_expiry(world: &mut World, hall_id: i32, func_id: i32)
 /// `removeFunction`, then `AgitDecoInfo` to the owning clan's online members.
 fn remove_expired_function(world: &mut World, hall_id: i32, func_id: i32) {
     remove_function(world, hall_id, func_id);
-    let owner_id = world
-        .clan_halls
-        .get(&hall_id)
-        .map(|h| h.owner_id)
-        .unwrap_or(0);
+    let owner_id = world.clan_halls.get(&hall_id).map_or(0, |h| h.owner_id);
     let pkt = agit_deco_info(world, hall_id);
     crate::game_loop::clans::broadcast_to_clan(world, owner_id, &pkt);
 }
@@ -283,11 +277,7 @@ pub(crate) fn handle_function_expiry(world: &mut World, hall_id: i32, func_id: i
         remove_expired_function(world, hall_id, func_id);
         return;
     };
-    let owner_id = world
-        .clan_halls
-        .get(&hall_id)
-        .map(|h| h.owner_id)
-        .unwrap_or(0);
+    let owner_id = world.clan_halls.get(&hall_id).map_or(0, |h| h.owner_id);
     let can_pay = owner_id != 0
         && world
             .clans
@@ -310,8 +300,8 @@ pub(crate) fn handle_function_expiry(world: &mut World, hall_id: i32, func_id: i
 /// The thresholds between stage 1 and 2 depend on the hall's grade.
 ///
 /// Twelve bytes after the residence id, in Java's order: fireplace
-/// (HP_REGEN), carpet and statue (MP_REGEN, written twice), chandelier
-/// (EXP_RESTORE), mirror (TELEPORT), crystal (always 0), curtain (CURTAIN),
+/// (`HP_REGEN`), carpet and statue (`MP_REGEN`, written twice), chandelier
+/// (`EXP_RESTORE`), mirror (TELEPORT), crystal (always 0), curtain (CURTAIN),
 /// magic curtain (ITEM), support (BUFF), flag (OUTERFLAG), front platform
 /// (PLATFORM), item create (ITEM again).
 pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {

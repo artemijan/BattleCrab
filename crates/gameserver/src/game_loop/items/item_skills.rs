@@ -758,8 +758,7 @@ pub(crate) fn sync_rune_skills(world: &mut World, player_oid: i32) {
     let had = world
         .objects
         .get_component::<RuneSkills>(&player_oid)
-        .map(|r| r.0.clone())
-        .unwrap_or_default();
+        .map_or_default(|r| r.0.clone());
     if want == had {
         return;
     }
@@ -774,8 +773,7 @@ pub(crate) fn sync_rune_skills(world: &mut World, player_oid: i32) {
         let worn_items: Vec<ItemInstance> = world
             .objects
             .get_component::<Inventory>(&player_oid)
-            .map(|inv| worn(&doll_of(inv)))
-            .unwrap_or_default();
+            .map_or_default(|inv| worn(&doll_of(inv)));
         let mut back = Vec::new();
         for item in &worn_items {
             back.extend(give_skills_to_owner(world, player_oid, item));

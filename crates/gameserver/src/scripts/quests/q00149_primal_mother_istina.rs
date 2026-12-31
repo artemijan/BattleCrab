@@ -81,6 +81,6 @@ impl QuestScript for Q00149PrimalMotherIstina {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        istina::on_kill(ctx)
+        istina::on_kill(ctx);
     }
 }

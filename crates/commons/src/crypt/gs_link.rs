@@ -15,6 +15,7 @@ pub const GS_STATIC_BLOWFISH_KEY: &[u8] = b"_;v.]05-31!|+-%xT!^[$\x00";
 
 /// Serialize an outbound GS-link packet: append the checksum slot, pad the body
 /// to a multiple of 8, write the checksum, then Blowfish-encrypt.
+#[must_use]
 pub fn gs_encrypt(crypt: &NewCrypt, mut body: Vec<u8>) -> Vec<u8> {
     body.extend_from_slice(&[0u8; 4]); // reserved for checksum
     while !body.len().is_multiple_of(8) {
@@ -46,6 +47,7 @@ impl RsaPublicModulus {
     /// Parse the modulus bytes from `InitLS`. Java builds a *signed*
     /// `BigInteger`; the value is positive, so a leading 0x00 sign byte is
     /// harmless for the unsigned interpretation.
+    #[must_use]
     pub fn from_java_bytes(bytes: &[u8]) -> Self {
         let n = BigUint::from_bytes_be(bytes);
         let block_size = n.bits().div_ceil(8);
@@ -54,6 +56,7 @@ impl RsaPublicModulus {
 
     /// `data^F4 mod n`, big-endian, left-padded to the modulus byte length —
     /// exactly Java's `RSA/ECB/nopadding` ENCRYPT of `data`.
+    #[must_use]
     pub fn encrypt_raw(&self, data: &[u8]) -> Vec<u8> {
         modpow_padded(data, &BigUint::from(65537u32), &self.n, self.block_size)
     }

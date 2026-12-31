@@ -20,7 +20,6 @@ use data::model::components::combat::AttackState;
 use data::model::components::combat::Intent;
 use data::model::formulas;
 use data::model::inventory::PaperdollSlot;
-use data::model::movement;
 use data::model::movement::get_position;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets;
@@ -191,11 +190,12 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         formulas::timing::calculate_time_to_hit(time_atk, attack_type, two_handed, true);
 
     // Face the target (Java `setHeading(calculateHeadingFrom(...))`).
-    let heading = movement::calculate_heading(
-        (target.x - attacker.x) as f64,
-        (target.y - attacker.y) as f64,
+    position::face(
+        world,
+        attacker_oid,
+        (attacker.x, attacker.y),
+        (target.x, target.y),
     );
-    position::set_heading(world, attacker_oid, heading);
 
     // Java `doAttack`: "Always try to charge soulshots" before the swing —
     // the auto-use toggle re-charges the physical shot if the player set one.
@@ -327,19 +327,19 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // think at the swing's end so it re-swings at the weapon's attack rate
     // instead of stalling until the coarse 1 s `AttackableAI` tick — the fix for
     // the "attack, pause a second, attack again" stutter (siege guards & mobs).
-    if !is_npc_oid(attacker_oid) {
+    if is_npc_oid(attacker_oid) {
         world.scheduler.schedule(
             now + ms_to_ticks(time_atk),
-            ScheduledTask::AttackFinish {
-                object_id: attacker_oid,
-                swing_seq,
+            ScheduledTask::NpcAttackReady {
+                npc_oid: attacker_oid,
             },
         );
     } else {
         world.scheduler.schedule(
             now + ms_to_ticks(time_atk),
-            ScheduledTask::NpcAttackReady {
-                npc_oid: attacker_oid,
+            ScheduledTask::AttackFinish {
+                object_id: attacker_oid,
+                swing_seq,
             },
         );
     }
@@ -655,7 +655,7 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
     let Some(region) = position::region_cell_of(world, attacker_oid) else {
         return Vec::new();
     };
-    let heading_deg = origin.heading as f64 * 360.0 / 65536.0;
+    let heading_deg = f64::from(origin.heading) * 360.0 / 65536.0;
     let instance = helpers::instance_of(world, attacker_oid);
 
     // `getVisibleObjectsInRange(this, Creature.class, maxRadius)`: every
@@ -684,12 +684,7 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
         let Some(pos) = maybe_position(world, candidate) else {
             continue;
         };
-        let (dx, dy, dz) = (
-            (pos.x - origin.x) as f64,
-            (pos.y - origin.y) as f64,
-            (pos.z - origin.z) as f64,
-        );
-        if (dx * dx + dy * dy + dz * dz).sqrt() > radius as f64 {
+        if pos.distance_3d(&origin) > f64::from(radius) {
             continue;
         }
         // `obj.isAlikeDead()`: dead or playing dead; a door is dead once
@@ -715,12 +710,14 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
         // a target just across the seam (heading 350°, direction 10°: 340°
         // apart) is skipped though it stands 20° off. The port takes the
         // short way round, the cone the angle means.
-        let direction = dy.atan2(dx).to_degrees();
+        let direction = f64::from(pos.y - origin.y)
+            .atan2(f64::from(pos.x - origin.x))
+            .to_degrees();
         let mut delta = (direction - heading_deg).abs() % 360.0;
         if delta > 180.0 {
             delta = 360.0 - delta;
         }
-        if delta > angle as f64 {
+        if delta > f64::from(angle) {
             continue;
         }
         out.push(candidate);
@@ -888,7 +885,7 @@ pub(crate) fn handle_attack_hit(
 
     // The auto-attack path is `doAttack` proper: vampiric absorb + reflect ride
     // along (`skill_magic = None` — there is no skill).
-    let damage = super::do_attack_multipliers(world, attacker, target, damage as f64, false);
+    let damage = super::do_attack_multipliers(world, attacker, target, f64::from(damage), false);
     apply_attack_damage(world, attacker, target, damage, false, crit, None, 0);
     // `ON_CREATURE_ATTACK`: the attacker's Incarnations take up its target.
     crate::game_loop::npc::doppelganger::on_summoner_offense(world, attacker, target);
@@ -911,7 +908,7 @@ pub(crate) fn handle_attack_hit(
 
 /// `onHitTarget`'s tail: "If hit by a cursed weapon, CP is reduced to 0. If a
 /// cursed weapon is hit by a Hero, CP is reduced to 0." — unless the target
-/// is HP-blocked. `setCurrentCp(0)` sends the StatusUpdate (self and party).
+/// is HP-blocked. `setCurrentCp(0)` sends the `StatusUpdate` (self and party).
 fn wipe_cp_on_cursed_hit(world: &mut World, attacker: i32, target: i32) {
     use crate::game_loop::items::cursed_weapon::is_cursed;
     let Some(hero) = world

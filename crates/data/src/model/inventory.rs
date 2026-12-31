@@ -7,6 +7,7 @@
 //! items, `paperdoll` equips and unequips them.
 
 use crate::item_data::{self, ItemData};
+use crate::model::attributes::ItemAttributes;
 use crate::model::char_data::ItemRow;
 
 mod contents;
@@ -61,7 +62,12 @@ pub enum PaperdollSlot {
 impl PaperdollSlot {
     /// Every slot, in index order.
     pub const ALL: [PaperdollSlot; PAPERDOLL_TOTAL_SLOTS] = {
-        use PaperdollSlot::*;
+        use PaperdollSlot::{
+            Agathion1, Agathion2, Agathion3, Agathion4, Agathion5, Belt, Brooch, BroochJewel1,
+            BroochJewel2, BroochJewel3, BroochJewel4, BroochJewel5, BroochJewel6, Chest, Cloak,
+            Deco1, Deco2, Deco3, Deco4, Deco5, Deco6, Feet, Gloves, Hair, Hair2, Head, LBracelet,
+            LEar, LFinger, LHand, Legs, Neck, RBracelet, REar, RFinger, RHand, Under,
+        };
         [
             Under,
             Head,
@@ -104,6 +110,7 @@ impl PaperdollSlot {
     };
 
     /// The slot at a paperdoll index (`items.loc_data`), if it is one.
+    #[must_use]
     pub fn from_index(index: usize) -> Option<Self> {
         Self::ALL.get(index).copied()
     }
@@ -151,6 +158,7 @@ impl OpenSlots {
     };
     /// `PlayerStat`'s three getters for a player: the maximum until
     /// `EnterWorld` has finished, then `(int) getValue(stat, 0)` of each.
+    #[must_use]
     pub fn of_player(
         entered_world: bool,
         mods: &crate::model::components::stats::StatModifiers,
@@ -251,6 +259,7 @@ fn fresh_expiry(catalog: &ItemData, item_id: i32) -> i64 {
 
 impl ItemInstance {
     /// The instance a stored `items` row describes, wherever it is stored.
+    #[must_use]
     pub fn from_row(r: &ItemRow) -> Self {
         Self {
             object_id: r.object_id,
@@ -274,6 +283,7 @@ impl ItemInstance {
 
     /// The `items` row for this instance at `loc`/`loc_data`, the inverse of
     /// [`Self::from_row`].
+    #[must_use]
     pub fn to_row(&self, loc: String, loc_data: i32) -> ItemRow {
         ItemRow {
             object_id: self.object_id,
@@ -296,6 +306,7 @@ impl ItemInstance {
         }
     }
 
+    #[must_use]
     pub fn new(object_id: i32, item_id: i32, count: i64) -> Self {
         Self {
             object_id,
@@ -312,7 +323,7 @@ impl ItemInstance {
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
             appearance: ItemAppearance::default(),
-            attributes: Default::default(),
+            attributes: ItemAttributes::default(),
             loc_data: 0,
         }
     }
@@ -322,6 +333,7 @@ impl ItemInstance {
     /// packet without ever entering a container — a store row, a trade offer,
     /// an auction's advertised reward — where the alternative is spelling the
     /// eight zeroed fields out at the call site.
+    #[must_use]
     pub fn detached(object_id: i32, item_id: i32, count: i64, enchant: i32) -> Self {
         Self {
             enchant_level: enchant,
@@ -330,12 +342,14 @@ impl ItemInstance {
     }
 
     /// Java `Item.isTimeLimitedItem`.
+    #[must_use]
     pub fn is_time_limited(&self) -> bool {
         self.time > 0
     }
 
     /// `ItemInfo`'s time field: the seconds a time-limited item has left,
     /// `-9999` for any other.
+    #[must_use]
     pub fn packet_time(&self, now_ms: i64) -> i32 {
         if self.is_time_limited() {
             ((self.time - now_ms) / 1000) as i32
@@ -345,6 +359,7 @@ impl ItemInstance {
     }
 
     /// Java `Item.isAugmented` — has a variation attached.
+    #[must_use]
     pub fn is_augmented(&self) -> bool {
         self.augment_option1 != 0 || self.augment_option2 != 0
     }
@@ -367,6 +382,7 @@ pub enum ItemChange {
 
 impl ItemChange {
     /// The snapshot inside, whichever way the instance changed.
+    #[must_use]
     pub fn instance(&self) -> &ItemInstance {
         match self {
             ItemChange::Added(i) | ItemChange::Modified(i) | ItemChange::Removed(i) => i,
@@ -390,6 +406,7 @@ impl Refund {
     /// oldest on overflow.
     const CAPACITY: usize = 12;
 
+    #[must_use]
     pub fn items(&self) -> &[ItemInstance] {
         &self.items
     }
@@ -475,6 +492,7 @@ pub enum InventoryBlockType {
 }
 
 impl InventoryBlockType {
+    #[must_use]
     pub fn client_id(self) -> u8 {
         self as u8
     }
@@ -500,6 +518,7 @@ impl Default for Inventory {
 /// `Player.getCurrentLoad()` — the summed weight of everything carried.
 ///
 /// Equipped items count: in L2 wearing armour does not make it weightless.
+#[must_use]
 pub fn total_load(inventory: &Inventory, data: &crate::GameData) -> i64 {
     inventory
         .items()
@@ -507,18 +526,20 @@ pub fn total_load(inventory: &Inventory, data: &crate::GameData) -> i64 {
         .map(|item| {
             data.item_data
                 .get(item.item_id)
-                .map_or(0, |t| t.weight as i64 * item.count)
+                .map_or(0, |t| i64::from(t.weight) * item.count)
         })
         .sum()
 }
 
 impl Inventory {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// The memoized carried weight, `None` while a count change (or a fresh
     /// restore) has it unsettled — the caller recomputes and [`Self::settle_load`]s.
+    #[must_use]
     pub fn cached_load(&self) -> Option<i64> {
         self.load_settled.then_some(self.cached_load)
     }
@@ -531,6 +552,7 @@ impl Inventory {
     /// Build from stored `items` rows (Java: `PlayerInventory.restore`). Rows
     /// with `loc == "PAPERDOLL"` populate the paperdoll at `loc_data`; every
     /// other row (currently just `"INVENTORY"`) lands in the flat item list.
+    #[must_use]
     pub fn from_rows(rows: &[ItemRow]) -> Self {
         let mut inv = Self::new();
         for r in rows {
@@ -542,6 +564,7 @@ impl Inventory {
         inv
     }
 
+    #[must_use]
     pub fn items(&self) -> &[ItemInstance] {
         &self.items
     }
@@ -558,6 +581,7 @@ impl Inventory {
 
     /// Java `hasInventoryBlock` + `getBlockMode`/`getBlockItems`: the block
     /// when one with items is set.
+    #[must_use]
     pub fn block(&self) -> Option<(InventoryBlockType, &[i32])> {
         self.block
             .as_ref()
@@ -566,6 +590,7 @@ impl Inventory {
     }
 
     /// Java `canManipulateWithItemId`.
+    #[must_use]
     pub fn can_manipulate_with_item_id(&self, item_id: i32) -> bool {
         match &self.block {
             None => true,
@@ -600,6 +625,7 @@ impl Inventory {
     /// For a stackable this is *the* stack; for a non-stackable it is whichever
     /// copy sorts first, which is what every caller wanted when it open-coded
     /// `items().iter().find(|i| i.item_id == id)`.
+    #[must_use]
     pub fn first_of_item(&self, item_id: i32) -> Option<&ItemInstance> {
         self.items.iter().find(|i| i.item_id == item_id)
     }
@@ -611,6 +637,7 @@ impl Inventory {
     /// the shape every packet handler needs: the client names the instance it
     /// acted on, and "not in this inventory" is the same refusal as "no such
     /// item".
+    #[must_use]
     pub fn by_object_id(&self, object_id: i32) -> Option<&ItemInstance> {
         self.items.iter().find(|i| i.object_id == object_id)
     }
@@ -623,6 +650,7 @@ impl Inventory {
     /// `loc="INVENTORY"` with their own `loc_data` (Java `Item._locData`), so
     /// the client's saved grid slots (`RequestSaveInventoryOrder` →
     /// [`apply_inventory_order`](Self::apply_inventory_order)) survive relog.
+    #[must_use]
     pub fn to_rows(&self) -> Vec<ItemRow> {
         self.items
             .iter()
@@ -652,6 +680,7 @@ impl Inventory {
     /// `isEquipped()` subset of `getItems()`). Each instance is returned once
     /// even if it spans two slots (e.g. full armor covering chest + legs).
     /// Used by `refresh_expertise_penalty` to scan equipped gear grades.
+    #[must_use]
     pub fn equipped_items(&self) -> Vec<&ItemInstance> {
         let mut seen: Vec<i32> = Vec::new();
         let mut out = Vec::new();
@@ -673,6 +702,7 @@ impl Inventory {
 
     /// The `(item_id, count)` of the instance with this object id, if held
     /// (Java `getInventory().getItemByObjectId(objId)`).
+    #[must_use]
     pub fn item_by_object_id(&self, object_id: i32) -> Option<(i32, i64)> {
         self.find(object_id).map(|i| (i.item_id, i.count))
     }
@@ -707,6 +737,7 @@ impl Inventory {
         }
     }
     /// Sum of `count` for adena (`Inventory.getAdena`).
+    #[must_use]
     pub fn adena(&self) -> i64 {
         self.items
             .iter()
@@ -718,12 +749,14 @@ impl Inventory {
     /// `PlayerInventory.getNonQuestSize` — item count excluding quest items,
     /// what the ordinary inventory-slot cap (`getInventoryLimit`) is checked
     /// against, so quest rewards never crowd out bag space.
+    #[must_use]
     pub fn non_quest_size(&self, catalog: &ItemData) -> usize {
         self.items.len() - self.quest_size(catalog)
     }
 
     /// `PlayerInventory.getQuestSize` — quest items are checked against
     /// their own separate `getQuestInventoryLimit`, never the ordinary one.
+    #[must_use]
     pub fn quest_size(&self, catalog: &ItemData) -> usize {
         self.items
             .iter()
@@ -734,8 +767,9 @@ impl Inventory {
     /// `Player.isInventoryUnder80(false)`: ordinary (non-quest) item count is
     /// under 80% of `normal_limit` — the gate `ExtractableItems.useItem`
     /// checks before granting reward items.
+    #[must_use]
     pub fn is_under_80_percent(&self, catalog: &ItemData, normal_limit: i32) -> bool {
-        (self.non_quest_size(catalog) as f64) <= (normal_limit as f64 * 0.8)
+        (self.non_quest_size(catalog) as f64) <= (f64::from(normal_limit) * 0.8)
     }
 }
 
@@ -969,7 +1003,7 @@ mod tests {
         inv.add_item(&catalog, 4, 3, 1);
         let open = OpenSlots::BEFORE_ENTER_WORLD;
         inv.equip_item(&catalog, 1, open);
-        assert!(inv.equip_item(&catalog, 2, open).is_empty());
+        commons::assert_empty!(inv.equip_item(&catalog, 2, open));
         assert_eq!(inv.equip_item(&catalog, 3, open), [3]);
         assert_eq!(
             inv.equip_item(&catalog, 4, open),
@@ -1049,7 +1083,7 @@ mod tests {
         let mut inv = Inventory::new();
         let oid = inv.add_item(&catalog, 1, 57, 100);
         let changed = inv.equip_item(&catalog, oid, OpenSlots::BEFORE_ENTER_WORLD);
-        assert!(changed.is_empty());
+        commons::assert_empty!(changed);
         assert_eq!(inv.paperdoll_slot_of(oid), None);
     }
 
@@ -1092,22 +1126,26 @@ pub struct Warehouse(pub Inventory);
 impl Warehouse {
     /// Build from the character's `WAREHOUSE`-location item rows (non-paperdoll,
     /// so they land in the flat list).
+    #[must_use]
     pub fn from_rows(rows: &[ItemRow]) -> Self {
         Self(Inventory::from_rows(rows))
     }
 
     /// Serialize to `items` rows with `loc="WAREHOUSE"`.
+    #[must_use]
     pub fn to_rows(&self) -> Vec<ItemRow> {
         self.0.to_rows_at("WAREHOUSE")
     }
 
     /// Serialize to `items` rows with `loc="CLANWH"` — the clan warehouse's
     /// persistence location (`owner_id` = clan id, bound by the DB layer).
+    #[must_use]
     pub fn to_rows_clan(&self) -> Vec<ItemRow> {
         self.0.to_rows_at("CLANWH")
     }
 
     /// Current item count (Java `ItemContainer.getSize`).
+    #[must_use]
     pub fn size(&self) -> usize {
         self.0.items().len()
     }
@@ -1130,6 +1168,7 @@ impl PetInventory {
     /// Build from the character's `PET`/`PET_EQUIP` rows. `PET_EQUIP` is
     /// renamed back to `PAPERDOLL` so the shared loader restores the pet's
     /// worn slots the same way it restores a player's.
+    #[must_use]
     pub fn from_rows(rows: &[ItemRow]) -> Self {
         let rows: Vec<_> = rows
             .iter()
@@ -1151,6 +1190,7 @@ impl PetInventory {
     /// `Inventory::to_rows` already marks equipped rows `PAPERDOLL` with the
     /// slot in `loc_data`; remapping the name preserves the slot, so a pet's
     /// armour comes back **on** rather than in its bag.
+    #[must_use]
     pub fn to_rows(&self) -> Vec<ItemRow> {
         let mut rows = self.0.to_rows();
         for r in &mut rows {
@@ -1194,16 +1234,19 @@ pub struct Freight(pub Inventory);
 
 impl Freight {
     /// Build from the character's `FREIGHT`-location item rows.
+    #[must_use]
     pub fn from_rows(rows: &[ItemRow]) -> Self {
         Self(Inventory::from_rows(rows))
     }
 
     /// Serialize to `items` rows with `loc="FREIGHT"`.
+    #[must_use]
     pub fn to_rows(&self) -> Vec<ItemRow> {
         self.0.to_rows_at("FREIGHT")
     }
 
     /// Current item count (Java `ItemContainer.getSize`).
+    #[must_use]
     pub fn size(&self) -> usize {
         self.0.items().len()
     }

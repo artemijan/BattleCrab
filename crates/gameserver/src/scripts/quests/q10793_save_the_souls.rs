@@ -36,7 +36,7 @@ pub(in crate::scripts) const MIN_LEVEL: i32 = 65;
 pub(in crate::scripts) const MAX_LEVEL: i32 = 70;
 pub(in crate::scripts) const ERTHEIA: i32 = 6;
 const KILL_COUNT: &str = "KillCount";
-const KILL_THE_UNDEAD: (i32, bool) = (579311, true);
+const KILL_THE_UNDEAD: (i32, bool) = (579_311, true);
 
 /// The buttons on its pages.
 const BUTTONS: &[Button] = &[
@@ -47,7 +47,7 @@ const BUTTONS: &[Button] = &[
         "33849-08.html",
         ShowAndDo(
             2,
-            &[StoryReward, ExpSpFrom(MIN_LEVEL, 86636593, 226), Finish],
+            &[StoryReward, ExpSpFrom(MIN_LEVEL, 86_636_593, 226), Finish],
         ),
     ),
 ];

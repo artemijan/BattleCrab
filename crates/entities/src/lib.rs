@@ -1,4 +1,4 @@
-//! SeaORM entities for the shared login/game database, plus the thin
+//! `SeaORM` entities for the shared login/game database, plus the thin
 //! repositories over them.
 //!
 //! # What lives here
@@ -19,14 +19,14 @@
 //! owns those structs and are written against these entities. This crate must
 //! never learn what a `Player` is.
 //!
-//! Depends on SeaORM only, never on another workspace crate; `data` and
+//! Depends on `SeaORM` only, never on another workspace crate; `data` and
 //! everything above it build on this one.
 
 pub mod entity;
 pub mod repo;
 pub mod value;
 
-/// Re-exported so consumers get one SeaORM version without depending on it
+/// Re-exported so consumers get one `SeaORM` version without depending on it
 /// directly (`use entities::sea_orm::EntityTrait;`).
 pub use sea_orm;
 

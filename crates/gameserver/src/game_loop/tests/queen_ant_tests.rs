@@ -46,7 +46,7 @@ fn spawn_nurse(world: &mut World, oid: i32, master: i32) {
 /// fraction instead.
 fn wound_to_half(world: &mut World, oid: i32) -> f64 {
     let v = world.vitals_mut(oid);
-    v.cur_hp = v.max_hp as f64 / 2.0;
+    v.cur_hp = f64::from(v.max_hp) / 2.0;
     v.cur_hp
 }
 
@@ -289,7 +289,7 @@ fn the_leash_resets_a_dragged_queen() {
         "GrandBoss",
         40,
         -21610,
-        181594,
+        181_594,
         -5734,
     );
     add_hate(&mut world, QUEEN_OID, 500, 100.0, 0.0);

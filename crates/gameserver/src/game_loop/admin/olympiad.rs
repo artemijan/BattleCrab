@@ -188,7 +188,7 @@ fn add_points(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) 
     else {
         return;
     };
-    let points = (noble_points(world, player).saturating_add(val)).max(0);
+    let points = noble_points(world, player).saturating_add(val).max(0);
     if points > 1000 {
         send_message(
             world,

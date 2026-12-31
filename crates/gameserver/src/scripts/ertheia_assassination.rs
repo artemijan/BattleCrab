@@ -47,7 +47,7 @@ pub(super) struct ErtheiaAssassination {
 /// Sakum's clone, called by a dying chief.
 pub(super) struct Avenger {
     pub npc: i32,
-    /// The NpcString the chief calls it with.
+    /// The `NpcString` the chief calls it with.
     pub call: i32,
 }
 

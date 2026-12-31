@@ -15,7 +15,7 @@ use crate::game_loop::combat::target;
 /// (default 1) of item `id` on the GM, a third token being the enchant level,
 /// then (always, exactly like Java) reopen `itemcreation.htm`. Java tokenizes
 /// `command.substring(17)`: no token → nothing created and no error (the "Item"
-/// main-menu button with an empty QuickBox sends none, so it just opens the
+/// main-menu button with an empty `QuickBox` sends none, so it just opens the
 /// menu). A non-numeric id/count/enchant → "Specify a valid number.".
 pub(super) fn admin_create_item(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     if !args.is_empty() {
@@ -350,7 +350,7 @@ pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
         .data
         .item_data
         .get(item_id)
-        .is_some_and(|t| t.is_worn_by_use())
+        .is_some_and(data::item_data::template::ItemTemplate::is_worn_by_use)
     {
         crate::game_loop::items::use_equippable_item_now(world, owner_client, owner, item_oid);
     } else {
@@ -452,20 +452,20 @@ pub(super) fn admin_delete_quest_item(
         _ => (None, None),
     };
     let target = match name_arg {
-        Some(name) => match super::lookup::find_online_player(world, name) {
-            Some(oid) => oid,
-            None => {
+        Some(name) => {
+            if let Some(oid) = super::lookup::find_online_player(world, name) {
+                oid
+            } else {
                 send_message(world, client_id, &format!("Player '{name}' is not online."));
                 return;
             }
-        },
+        }
         None => target::current_player(world, gm_oid).unwrap_or(gm_oid),
     };
     let held = world
         .objects
         .get_component::<Inventory>(&target)
-        .map(|inv| inv.count_of(item_id))
-        .unwrap_or(0);
+        .map_or(0, |inv| inv.count_of(item_id));
     let name = player_name_or_empty(world, target);
     if held <= 0 {
         send_message(

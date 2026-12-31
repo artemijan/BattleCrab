@@ -34,10 +34,12 @@ impl Default for HitConditionBonusData {
 }
 
 impl HitConditionBonusData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         let mut out = Self::default();
         if let Ok(content) =
@@ -71,6 +73,7 @@ impl HitConditionBonusData {
     ///
     /// `is_night` is Java's `GameTimeTaskManager.isNight()`, passed in rather
     /// than read here so the data layer stays clock-free.
+    #[must_use]
     pub fn condition_bonus(
         &self,
         attacker_z: i32,

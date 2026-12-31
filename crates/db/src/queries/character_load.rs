@@ -146,8 +146,7 @@ async fn char_data_of(
         let active_index = subclasses
             .iter()
             .find(|s| s.class_id == class_id_now)
-            .map(|s| s.class_index)
-            .unwrap_or(0);
+            .map_or(0, |s| s.class_index);
         let hennas_by_index = load_hennas(db, object_id).await?;
         let (recipe_book, dwarven_recipes_by_index) =
             load_recipe_book(db, object_id, active_index).await?;
@@ -187,10 +186,10 @@ async fn char_data_of(
             account_name: row.account_name.clone().unwrap_or_default(),
             level: row.level.unwrap_or(0),
             max_hp: row.max_hp.unwrap_or(0),
-            cur_hp: row.cur_hp.map(f64::from).unwrap_or(0.0),
+            cur_hp: row.cur_hp.map_or(0.0, f64::from),
             max_mp: row.max_mp.unwrap_or(0),
-            cur_mp: row.cur_mp.map(f64::from).unwrap_or(0.0),
-            cur_cp: row.cur_cp.map(f64::from).unwrap_or(0.0),
+            cur_mp: row.cur_mp.map_or(0.0, f64::from),
+            cur_cp: row.cur_cp.map_or(0.0, f64::from),
             face: row.face.unwrap_or(0),
             hair_style: row.hair_style.unwrap_or(0),
             hair_color: row.hair_color.unwrap_or(0),
@@ -476,8 +475,8 @@ async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<PetRow>
             collar_object_id: row.item_obj_id,
             name: row.name,
             level: row.level,
-            cur_hp: row.cur_hp.map(f64::from).unwrap_or(0.0),
-            cur_mp: row.cur_mp.map(f64::from).unwrap_or(0.0),
+            cur_hp: row.cur_hp.map_or(0.0, f64::from),
+            cur_mp: row.cur_mp.map_or(0.0, f64::from),
             exp: row.exp.unwrap_or(0),
             sp: row.sp.unwrap_or(0),
             fed: row.fed.unwrap_or(0),
@@ -620,7 +619,7 @@ async fn load_reco_bonus(db: &DatabaseConnection, owner_id: i32) -> Result<(i32,
 /// the inventory verification half runs on the game thread, in
 /// `Player::from_char`). `characterType` isn't stored; restore hardcodes 1
 /// like Java. `shared_reuse_group` starts at the -1 default; `from_char`
-/// fills it for EtcItem shortcuts.
+/// fills it for `EtcItem` shortcuts.
 async fn load_shortcuts(
     db: &DatabaseConnection,
     owner_id: i32,

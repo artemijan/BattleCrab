@@ -124,18 +124,18 @@ fn give_rewards(ctx: &mut QuestCtx, wins: i32) {
     let (adena, items): (i64, Vec<(i32, i64)>) = match wins {
         1 => (40000, vec![]),
         2 => (80000, vec![]),
-        3 => (110000, vec![(955, 1)]),
-        4 => (199000, vec![(951, 1)]),
+        3 => (110_000, vec![(955, 1)]),
+        4 => (199_000, vec![(951, 1)]),
         5 => {
             let recipe = RECIPES_B_GRADE[ctx.roll(RECIPES_B_GRADE.len() as i32) as usize];
-            (388000, vec![(recipe, 1)])
+            (388_000, vec![(recipe, 1)])
         }
         6 => {
             let part = PART_B_GRADE[ctx.roll(PART_B_GRADE.len() as i32) as usize];
-            (675000, vec![(part, 1)])
+            (675_000, vec![(part, 1)])
         }
-        7 => (1284000, vec![(947, 2), (948, 2)]),
-        8 => (2384000, vec![(729, 1), (730, 2)]),
+        7 => (1_284_000, vec![(947, 2), (948, 2)]),
+        8 => (2_384_000, vec![(729, 1), (730, 2)]),
         _ => return,
     };
     ctx.reward_items(ADENA, adena);

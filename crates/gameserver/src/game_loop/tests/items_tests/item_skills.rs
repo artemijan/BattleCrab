@@ -502,10 +502,10 @@ fn an_escape_scroll_spends_one_per_use() {
     let (mut world, ..) = quest_test_world();
     world.data = dist::game_data_owned();
     world.cfg.character.offset_on_teleport_enabled = false;
-    let mut rx = ingame_player(&mut world, 1, PLAYER, 147491, -56633, -2776);
+    let mut rx = ingame_player(&mut world, 1, PLAYER, 147_491, -56633, -2776);
     give_item(&mut world, PLAYER, SCROLL_OID, SCROLL, 2);
     drain(&mut rx);
 
     ketra_escape_scroll_tests::read_escape_scroll(&mut world, PLAYER, SCROLL_OID);
-    assert_ne!(pos(&world, PLAYER).0, 147491, "teleported");
+    assert_ne!(pos(&world, PLAYER).0, 147_491, "teleported");
 }

@@ -3,7 +3,7 @@
 
 use super::QuestCtx;
 use network::server_packets;
-impl<'w> QuestCtx<'w> {
+impl QuestCtx<'_> {
     /// Java `isOwningClan` — the player's clan is `owner_id`.
     ///
     /// `owner_id == 0` means *unowned*, and nobody's clan owns an unowned
@@ -20,7 +20,7 @@ impl<'w> QuestCtx<'w> {
         self.act(|ctx| {
             ctx.world
                 .comp_edit(ctx.player, |p: &mut data::model::Player| {
-                    p.pk_kills = (p.pk_kills - count).max(0)
+                    p.pk_kills = (p.pk_kills - count).max(0);
                 });
             crate::game_loop::space::visibility::refresh_char_info(ctx.world, ctx.player);
         });
@@ -55,8 +55,7 @@ impl<'w> QuestCtx<'w> {
             .data
             .npc_data
             .get(self.npc_id)
-            .map(|t| t.level)
-            .unwrap_or(0)
+            .map_or(0, |t| t.level)
     }
 
     /// The `Race` ordinal (`characters.race` — 0 Human, 1 Elf, 2 Dark Elf,
@@ -167,7 +166,7 @@ impl<'w> QuestCtx<'w> {
             .map(|npc| npc.spawn_loc)
     }
 
-    /// `Player.getClan() != null` (AllianceMaster's clan gate). Clan id 0 is
+    /// `Player.getClan() != null` (`AllianceMaster`'s clan gate). Clan id 0 is
     /// the no-clan sentinel.
     pub fn has_clan(&self) -> bool {
         self.world
@@ -188,7 +187,7 @@ impl<'w> QuestCtx<'w> {
             .map_or(0, |clan| clan.level)
     }
 
-    /// `Player.isClanLeader` (ClanMaster's LEADER_REQUIRED gate).
+    /// `Player.isClanLeader` (`ClanMaster`'s `LEADER_REQUIRED` gate).
     pub fn is_clan_leader(&self) -> bool {
         self.world
             .comp_is::<data::model::Player>(self.player, |p| p.clan_leader)
@@ -208,7 +207,7 @@ impl<'w> QuestCtx<'w> {
     /// `Player.hasDualClass()`.
     pub fn has_dual_class(&self) -> bool {
         self.world
-            .comp_is::<data::model::Player>(self.player, |p| p.has_dual_class())
+            .comp_is::<data::model::Player>(self.player, data::model::Player::has_dual_class)
     }
 
     /// Java `Player.isSubClassActive()` — true while a subclass slot is the
@@ -249,7 +248,7 @@ impl<'w> QuestCtx<'w> {
     /// `player.isDualClassActive()`.
     pub fn is_dual_class_active(&self) -> bool {
         self.world
-            .comp_is::<data::model::Player>(self.player, |p| p.is_dual_class_active())
+            .comp_is::<data::model::Player>(self.player, data::model::Player::is_dual_class_active)
     }
 
     /// `Player.isMageClass()`: the active class's `PlayerClass.isMage`.
@@ -269,16 +268,14 @@ impl<'w> QuestCtx<'w> {
     pub fn subclass_class_ids(&self) -> Vec<i32> {
         self.world
             .comp_opt::<data::model::Player>(self.player)
-            .map(|p| p.subclasses.iter().map(|s| s.class_id).collect())
-            .unwrap_or_default()
+            .map_or_default(|p| p.subclasses.iter().map(|s| s.class_id).collect())
     }
 
     /// `player.getName()`.
     pub fn player_name(&self) -> String {
         self.world
             .comp_opt::<data::model::Player>(self.player)
-            .map(|p| p.name.clone())
-            .unwrap_or_default()
+            .map_or_default(|p| p.name.clone())
     }
 
     /// `PunishmentManager.handleIllegalPlayerAction(player, message,
@@ -410,7 +407,11 @@ impl<'w> QuestCtx<'w> {
         let party = party_id_of(self.world, self.player)?;
         match cc_id_of_party(self.world, party) {
             Some(channel) => self.world.command_channels.get(&channel).map(|c| c.leader),
-            None => self.world.parties.get(&party).map(|p| p.leader()),
+            None => self
+                .world
+                .parties
+                .get(&party)
+                .map(data::model::party::Party::leader),
         }
     }
 
@@ -465,12 +466,11 @@ impl<'w> QuestCtx<'w> {
         let known: Vec<(i32, i32)> = self
             .world
             .comp_opt::<data::model::components::skills::SkillBook>(self.player)
-            .map(|b| b.0.iter().map(|(&id, &lvl)| (id, lvl)).collect())
-            .unwrap_or_default();
+            .map_or_default(|b| b.0.iter().map(|(&id, &lvl)| (id, lvl)).collect());
         let item_skills: rustc_hash::FxHashSet<i32> = self
             .world
             .comp_opt::<data::model::inventory::Inventory>(self.player)
-            .map(|inv| {
+            .map_or_default(|inv| {
                 inv.items()
                     .iter()
                     .filter_map(|i| self.world.data.item_data.get(i.item_id))
@@ -482,8 +482,7 @@ impl<'w> QuestCtx<'w> {
                             .chain(t.typed_skills.iter().map(|s| s.skill_id))
                     })
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         for (skill_id, level) in known {
             let max_level = self.world.data.skill_data.max_level(skill_id);
             if self
@@ -560,7 +559,7 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::net::store_player_now(self.world, self.player);
     }
 
-    /// `player.teleToLocation(loc)` (TeleportWithCharm and friends).
+    /// `player.teleToLocation(loc)` (`TeleportWithCharm` and friends).
     pub fn teleport_to(&mut self, x: i32, y: i32, z: i32) {
         self.act(|ctx| crate::game_loop::death::teleport_player(ctx.world, ctx.player, x, y, z));
     }
@@ -569,7 +568,9 @@ impl<'w> QuestCtx<'w> {
     /// teleport packet carries `heading` and the player lands facing it.
     pub fn teleport_to_with_heading(&mut self, x: i32, y: i32, z: i32, heading: i32) {
         self.act(|ctx| {
-            crate::game_loop::death::teleport_player_headed(ctx.world, ctx.player, x, y, z, heading)
+            crate::game_loop::death::teleport_player_headed(
+                ctx.world, ctx.player, x, y, z, heading,
+            );
         });
     }
 
@@ -577,7 +578,7 @@ impl<'w> QuestCtx<'w> {
     /// teleport offset of the point.
     pub fn teleport_scattered(&mut self, x: i32, y: i32, z: i32) {
         self.act(|ctx| {
-            crate::game_loop::death::teleport_player_scattered(ctx.world, ctx.player, x, y, z)
+            crate::game_loop::death::teleport_player_scattered(ctx.world, ctx.player, x, y, z);
         });
     }
 
@@ -585,7 +586,7 @@ impl<'w> QuestCtx<'w> {
     /// key/value store (`character_variables`), not the per-quest
     /// `QuestState` vars: it outlives the script's quest state and is what
     /// the `ai/others` behaviors use to remember something about a player
-    /// (TeleportToRaceTrack's return point).
+    /// (`TeleportToRaceTrack`'s return point).
     pub fn player_var_int(&self, key: &str, default: i32) -> i32 {
         crate::game_loop::helpers::player_var_int(self.world, self.player, key, default)
     }

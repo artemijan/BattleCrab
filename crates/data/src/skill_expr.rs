@@ -26,6 +26,7 @@ pub struct ExprVars {
 
 /// Evaluate `{…}` (braces included) against the variables. `None` on any
 /// parse error, unknown identifier, or missing `base`.
+#[must_use]
 pub fn eval_braced(text: &str, vars: ExprVars) -> Option<f64> {
     let inner = text.trim().strip_prefix('{')?.strip_suffix('}')?;
     let mut p = Parser {
@@ -52,7 +53,7 @@ impl Parser<'_> {
         while self
             .bytes
             .get(self.pos)
-            .is_some_and(|b| b.is_ascii_whitespace())
+            .is_some_and(u8::is_ascii_whitespace)
         {
             self.pos += 1;
         }
@@ -122,7 +123,7 @@ impl Parser<'_> {
                 while self
                     .bytes
                     .get(self.pos)
-                    .is_some_and(|b| b.is_ascii_alphanumeric())
+                    .is_some_and(u8::is_ascii_alphanumeric)
                 {
                     self.pos += 1;
                 }

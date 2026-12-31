@@ -9,7 +9,7 @@ use crate::game_loop::space::instances;
 use crate::game_loop::testutils::story::{PLAYER, strike};
 
 const NORNIL: &str = "NornilsGarden";
-const NORNIL_DOOR_3: i32 = 16200201;
+const NORNIL_DOOR_3: i32 = 16_200_201;
 
 fn chases(world: &mut World, clone: i32) -> bool {
     let script = world.quests.by_name(NORNIL).unwrap();

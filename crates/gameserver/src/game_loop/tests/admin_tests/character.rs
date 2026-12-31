@@ -64,7 +64,7 @@ fn admin_character_info_shows_the_target_and_its_connection() {
 }
 
 /// `//heal` on a targeted, damaged player fully restores HP/MP/CP and pushes a
-/// StatusUpdate to that player.
+/// `StatusUpdate` to that player.
 #[test]
 fn admin_heal_restores_targeted_player() {
     let (mut world, _gm_rx, mut victim_rx) = with_gm_targeting(7001, 7002);
@@ -73,7 +73,7 @@ fn admin_heal_restores_targeted_player() {
     gm(&mut world, 1, "heal");
 
     let v = pvit(&world, 7002);
-    assert_eq!(v.cur_hp, v.max_hp as f64, "victim fully healed");
+    assert_eq!(v.cur_hp, f64::from(v.max_hp), "victim fully healed");
     assert!(
         drain(&mut victim_rx)
             .iter()
@@ -97,7 +97,7 @@ fn admin_res_revives_and_restores_target() {
     let share = world.cfg.character.respawn_restore_hp;
     assert_eq!(
         v.cur_hp,
-        v.max_hp as f64 * share / 100.0,
+        f64::from(v.max_hp) * share / 100.0,
         "victim back at the respawn share"
     );
 }
@@ -169,11 +169,11 @@ fn admin_exp_sp_commands_need_a_player_target() {
 /// Picking a name off the `//show_characters` roster leaves the GM *targeting*
 /// that character (Java `showCharacterInfo`'s `activeChar.setTarget(player)`),
 /// so the `charinfo.htm` buttons that follow — `Lv/Exp/Sp` first among them —
-/// act on him instead of answering INVALID_TARGET.
+/// act on him instead of answering `INVALID_TARGET`.
 #[test]
 fn admin_character_info_by_name_sets_target() {
     let (mut world, mut gm_rx, _victim_rx) = gm_and_other_with_pages(7311, 7312);
-    set_progress(&mut world, 7312, 33, 555111, 4242);
+    set_progress(&mut world, 7312, 33, 555_111, 4242);
 
     // The roster link — `admin_character_info P7312` — with nothing targeted.
     gm(&mut world, 1, "character_info P7312");
@@ -286,7 +286,7 @@ fn admin_changelvl_rejects_unknown_level() {
     assert_eq!(world.player(7404).access_level, 100, "unchanged");
 }
 
-/// `//target <name>` selects that player (MyTargetSelected + TargetRef set).
+/// `//target <name>` selects that player (`MyTargetSelected` + `TargetRef` set).
 #[test]
 fn admin_target_selects_named_player() {
     let (mut world, mut gm_rx, _victim_rx) = with_gm_and_other(7701, 7702);

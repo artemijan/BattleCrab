@@ -9,6 +9,7 @@
 //! ordinary packets); the server only stores macros and echoes them back.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use enum_ordinalize::Ordinalize;
 
@@ -55,6 +56,7 @@ impl ShortcutType {
     /// `values()[ordinal]`, out-of-range → `None` (both `RequestShortCutReg`'s
     /// `(typeId < 1) || (typeId > 6) ? 0 : typeId` clamp and a lenient DB
     /// restore land here).
+    #[must_use]
     pub fn from_ordinal(v: i32) -> Self {
         Self::checked_from_ordinal(v).unwrap_or(Self::None)
     }
@@ -90,6 +92,7 @@ pub enum MacroType {
 impl MacroType {
     /// `values()[ordinal]`, out-of-range → `None` (`RequestMakeMacro`'s
     /// `(type < 1) || (type > 6) ? 0 : type` clamp).
+    #[must_use]
     pub fn from_ordinal(v: i32) -> Self {
         Self::checked_from_ordinal(v).unwrap_or(Self::None)
     }
@@ -118,6 +121,7 @@ pub struct Shortcut {
 
 impl Shortcut {
     /// The client wire encoding and the `Shortcuts` map key.
+    #[must_use]
     pub fn client_slot(&self) -> i32 {
         self.slot + self.page * MAX_SHORTCUTS_PER_BAR
     }
@@ -159,6 +163,7 @@ pub enum MacroUpdateType {
 }
 
 impl Shortcuts {
+    #[must_use]
     pub fn get(&self, slot: i32, page: i32) -> Option<&Shortcut> {
         self.0.get(&(slot + page * MAX_SHORTCUTS_PER_BAR))
     }
@@ -181,6 +186,7 @@ impl Shortcuts {
 
     /// The panel slots holding a given macro — `MacroList.deleteMacro`'s
     /// cascade scan.
+    #[must_use]
     pub fn slots_of_macro(&self, macro_id: i32) -> Vec<(i32, i32)> {
         self.0
             .values()
@@ -189,6 +195,7 @@ impl Shortcuts {
             .collect()
     }
 
+    #[must_use]
     pub fn from_list(list: Vec<Shortcut>) -> Self {
         Self(BTreeMap::from_iter(
             list.into_iter().map(|sc| (sc.client_slot(), sc)),
@@ -206,6 +213,7 @@ impl Default for Macros {
 }
 
 impl Macros {
+    #[must_use]
     pub fn get(&self, id: i32) -> Option<&Macro> {
         self.entries.iter().find(|m| m.id == id)
     }
@@ -242,6 +250,7 @@ impl Macros {
     }
 
     /// Restore from DB rows, keeping insertion order (Java `LinkedHashMap`).
+    #[must_use]
     pub fn from_list(entries: Vec<Macro>) -> Self {
         Self {
             next_id: FIRST_MACRO_ID,
@@ -254,10 +263,11 @@ impl Macros {
 /// `type_ordinal,d1,d2[,cmd];` per command, the whole string truncated at 255
 /// chars (Java `sb.setLength(255)` — kept for round-trip parity, even though
 /// the column holds 500).
+#[must_use]
 pub fn encode_commands(commands: &[MacroCmd]) -> String {
     let mut s = String::with_capacity(300);
     for cmd in commands {
-        s.push_str(&format!("{},{},{}", cmd.kind.ordinal(), cmd.d1, cmd.d2));
+        let _ = write!(s, "{},{},{}", cmd.kind.ordinal(), cmd.d1, cmd.d2);
         if !cmd.cmd.is_empty() {
             s.push(',');
             s.push_str(&cmd.cmd);
@@ -277,6 +287,7 @@ pub fn encode_commands(commands: &[MacroCmd]) -> String {
 /// only (a comma inside a TEXT command truncates it — Java stores the raw
 /// text unescaped and re-reads it with the same tokenizer, so this is the
 /// same data loss).
+#[must_use]
 pub fn decode_commands(s: &str) -> Vec<MacroCmd> {
     let mut out = Vec::new();
     for part in s.split(';') {

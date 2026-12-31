@@ -126,7 +126,7 @@ fn transform_world() -> World {
 
 /// `Transform.onTransform` adds the collection skills the player knows as
 /// transform skills, so a form without weapon stats (Rabbit-like 101,
-/// NON_COMBAT) still lets Star Stone Gathering (932) through
+/// `NON_COMBAT`) still lets Star Stone Gathering (932) through
 /// `RequestMagicSkillUse`'s `hasTransformSkill` gate. Not with the form's
 /// skills withheld (`ChangeBody`).
 #[test]

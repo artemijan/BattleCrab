@@ -29,6 +29,7 @@ use crate::game_loop::helpers::{format_amount, send_to_client};
 use crate::game_loop::world::World;
 use data::npc_data::{DropHolder, NpcTemplate};
 use network::server_packets;
+use std::fmt::Write as _;
 
 const DROP_LIST_ITEMS_PER_PAGE: usize = 10;
 
@@ -68,7 +69,7 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
         &gauge(
             250,
             vitals.cur_hp as i64,
-            vitals.max_hp as i64,
+            i64::from(vitals.max_hp),
             GaugeKind::Hp,
         ),
     );
@@ -77,7 +78,7 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
         &gauge(
             250,
             vitals.cur_mp as i64,
-            vitals.max_mp as i64,
+            i64::from(vitals.max_mp),
             GaugeKind::Mp,
         ),
     );
@@ -187,14 +188,15 @@ fn send_npc_skill_view(world: &World, client_id: u32, npc_object_id: i32) {
         let Some(skill) = world.data.skill_data.get(skill_id, level) else {
             continue;
         };
-        rows.push_str(&format!(
+        let _ = write!(
+            rows,
             "<table width=277 height=32 cellspacing=0 background=\"L2UI_CT1.Windows.Windows_DF_TooltipBG\">\
              <tr><td width=32><img src=\"{}\" width=32 height=32></td>\
              <td width=110>{}</td>\
              <td width=45 align=center>{}</td>\
              <td width=35 align=center>{}</td></tr></table>",
             skill.icon, skill.name, skill.id, skill.level
-        ));
+        );
     }
 
     let html = read_view_htm(world, client_id, "Skills.htm")
@@ -224,13 +226,14 @@ fn send_aggro_list_view(world: &World, client_id: u32, npc_object_id: i32) {
             // so a despawned/logged-out attacker is the same case.
             let name = crate::game_loop::helpers::player_or_npc_name(world, *attacker_oid)
                 .unwrap_or_else(|| "NULL".to_string());
-            rows.push_str(&format!(
+            let _ = write!(
+                rows,
                 "<table width=277 height=32 cellspacing=0 background=\"L2UI_CT1.Windows.Windows_DF_TooltipBG\">\
                  <tr><td width=110>{name}</td>\
                  <td width=60 align=center>{}</td>\
                  <td width=60 align=center>{}</td></tr></table>",
                 info.hate as i64, info.damage as i64
-            ));
+            );
         }
     }
 
@@ -265,18 +268,20 @@ fn drop_list_buttons(t: &NpcTemplate, npc_object_id: i32) -> String {
     }
     let mut cells = String::new();
     if has_drops {
-        cells.push_str(&format!(
+        let _ = write!(
+            cells,
             "<td align=center><button value=\"Show Drop\" width=100 height=25 \
              action=\"bypass NpcViewMod dropList DROP {npc_object_id}\" \
              back=\"L2UI_CT1.Button_DF_Calculator_Down\" fore=\"L2UI_CT1.Button_DF_Calculator\"></td>"
-        ));
+        );
     }
     if has_spoil {
-        cells.push_str(&format!(
+        let _ = write!(
+            cells,
             "<td align=center><button value=\"Show Spoil\" width=100 height=25 \
              action=\"bypass NpcViewMod dropList SPOIL {npc_object_id}\" \
              back=\"L2UI_CT1.Button_DF_Calculator_Down\" fore=\"L2UI_CT1.Button_DF_Calculator\"></td>"
-        ));
+        );
     }
     format!("<table width=275 cellpadding=0 cellspacing=0><tr>{cells}</tr></table>")
 }
@@ -346,7 +351,8 @@ fn send_npc_drop_list(
     if pages > 1 {
         pages_sb.push_str("<table><tr>");
         for i in 0..pages {
-            pages_sb.push_str(&format!(
+            let _ = write!(
+                pages_sb,
                 "<td align=center><button value=\"{}\" width=20 height=20 \
                  action=\"bypass NpcViewMod dropList {} {} {}\" \
                  back=\"L2UI_CT1.Button_DF_Calculator_Down\" fore=\"L2UI_CT1.Button_DF_Calculator\"></td>",
@@ -354,7 +360,7 @@ fn send_npc_drop_list(
                 scope_token,
                 npc_object_id,
                 i
-            ));
+            );
         }
         pages_sb.push_str("</tr></table>");
     }
@@ -383,8 +389,7 @@ fn send_npc_drop_list(
             .data
             .item_data
             .get(d.item_id)
-            .map(|i| i.name.as_str())
-            .unwrap_or("Unknown item");
+            .map_or("Unknown item", |i| i.name.as_str());
 
         let min = (d.min as f64 * rate_amount) as i64;
         let max = (d.max as f64 * rate_amount) as i64;
@@ -481,8 +486,8 @@ fn respawn_text(npc: &data::model::npc::Npc) -> String {
         return "None".to_string();
     }
     // Match `death.rs`'s in-repo convention for the randomised window.
-    let min_s = (npc.respawn_secs - npc.respawn_random_secs).max(0) as i64;
-    let max_s = (npc.respawn_secs + npc.respawn_random_secs) as i64;
+    let min_s = i64::from((npc.respawn_secs - npc.respawn_random_secs).max(0));
+    let max_s = i64::from(npc.respawn_secs + npc.respawn_random_secs);
     const UNITS: [(i64, &str); 4] = [
         (86400, "Days"),
         (3600, "Hours"),

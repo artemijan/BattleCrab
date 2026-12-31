@@ -8,6 +8,7 @@ use data::item_data::SLOT_R_HAND;
 use data::item_data::kinds::ItemKind;
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::PaperdollSlot;
+use network::enter_world::OwnerRows;
 use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 3001;
@@ -82,12 +83,12 @@ fn a_whitelist_keeps_every_other_item_from_the_player() {
 fn the_item_list_carries_the_block() {
     let (mut world, _rx) = setup();
     let inv = world.bag(PLAYER);
-    let plain = network::enter_world::item_list(inv, &world.data, 2, &Default::default());
+    let plain = network::enter_world::item_list(inv, &world.data, 2, &OwnerRows::default());
     assert_eq!(&plain[plain.len() - 2..], &[0, 0]);
 
     apply_transform(&mut world, PLAYER, FROG);
     let inv = world.bag(PLAYER);
-    let blocked = network::enter_world::item_list(inv, &world.data, 2, &Default::default());
+    let blocked = network::enter_world::item_list(inv, &world.data, 2, &OwnerRows::default());
     let mut tail = 1i16.to_le_bytes().to_vec();
     tail.push(1); // WHITELIST
     tail.extend_from_slice(&ADENA.to_le_bytes());

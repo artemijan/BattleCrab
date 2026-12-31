@@ -148,8 +148,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             })
             .collect::<Option<Vec<(i32, i32)>>>()
             .filter(|skills| !skills.is_empty())
-            .map(|skills| vec![skill::effects::SkillEffect::CallRandomSkill { skills }])
-            .unwrap_or_default(),
+            .map_or_default(|skills| vec![skill::effects::SkillEffect::CallRandomSkill { skills }]),
         // Java's constructor reads both ids with `getInt` and no default, so
         // an effect without them fails to load.
         "ReplaceSkillBySkill" => match (

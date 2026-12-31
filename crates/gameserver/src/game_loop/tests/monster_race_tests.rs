@@ -1,6 +1,6 @@
 //! Monster Race Track (G26.5) — the pure race math (speed roll + winner, odds),
 //! the `MonRaceInfo` packet shape, and the 1-second race-cycle state machine.
-//! Betting + payout via the RaceManager NPC are slice 4.
+//! Betting + payout via the `RaceManager` NPC are slice 4.
 
 use super::*;
 use crate::game_loop::character::inventory;
@@ -114,7 +114,7 @@ fn tick_at_zero_opens_a_race_with_eight_distinct_racers() {
     assert!(world.monster_race.monsters.iter().all(|&o| o != 0));
     let mut templates = world.monster_race.monster_templates.to_vec();
     assert!(templates.iter().all(|&t| (31003..=31026).contains(&t)));
-    templates.sort();
+    templates.sort_unstable();
     templates.dedup();
     assert_eq!(templates.len(), 8, "eight distinct racer templates");
     assert!((1..=8).contains(&world.monster_race.first.0));
@@ -174,7 +174,7 @@ fn a_disabled_race_is_inert() {
     let (mut world, _tx, _rx, _link) = test_world(); // AllowRace defaults false
     monster_race::tick(&mut world);
     assert_eq!(world.monster_race.state, RaceState::RaceEnd); // unchanged default
-    assert!(world.scheduler.pending_tasks_for_test().is_empty());
+    commons::assert_empty!(world.scheduler.pending_tasks_for_test());
 }
 
 // --- Betting + payout + persistence (slice 4) ---

@@ -63,6 +63,7 @@ impl StoreLine<'_> {
 /// under a doubled count. Phase 1 is the header: Java writes both lists there
 /// too, but behind hard 0 counts, so the client reads neither — kept
 /// byte-for-byte.
+#[must_use]
 pub fn manage_list_sell(
     send_type: u8,
     owner_object_id: i32,
@@ -99,6 +100,7 @@ pub fn manage_list_sell(
 }
 
 /// `PrivateStoreListSell` (0xA1): a customer's view of `seller`'s store.
+#[must_use]
 pub fn list_sell(
     seller_object_id: i32,
     buyer_adena: i64,
@@ -119,6 +121,7 @@ pub fn list_sell(
 }
 
 /// `PrivateStoreMsgSell` (0xA2): the store title shown above the owner.
+#[must_use]
 pub fn msg_sell(owner_object_id: i32, title: &str) -> Vec<u8> {
     opcodes::PRIVATE_STORE_MSG.packet(&[I32(owner_object_id), Str(title)])
 }
@@ -133,6 +136,7 @@ pub fn msg_sell(owner_object_id: i32, title: &str) -> Vec<u8> {
 ///
 /// Two phases with the same hard-0 phase-1 counts as
 /// [`manage_list_sell`].
+#[must_use]
 pub fn manage_list_buy(
     send_type: u8,
     owner_object_id: i32,
@@ -176,6 +180,7 @@ pub fn manage_list_buy(
 /// 1-based slot in the full list (what `RequestPrivateStoreSell` sends back),
 /// the price pair and the wanted count (`TradeItem.getStoreCount`), which
 /// rides beside each line here.
+#[must_use]
 pub fn list_buy(owner_object_id: i32, viewer_adena: i64, items: &[(StoreLine, i64)]) -> Vec<u8> {
     let mut w = opcodes::PRIVATE_STORE_BUY_LIST.writer();
     w.write_i32(owner_object_id);
@@ -192,12 +197,14 @@ pub fn list_buy(owner_object_id: i32, viewer_adena: i64, items: &[(StoreLine, i6
 }
 
 /// `PrivateStoreMsgBuy` (0xBF): the buy-store title shown above the owner.
+#[must_use]
 pub fn msg_buy(owner_object_id: i32, title: &str) -> Vec<u8> {
     opcodes::PRIVATE_STORE_BUY_MSG.packet(&[I32(owner_object_id), Str(title)])
 }
 
 /// `ExPrivateStoreSetWholeMsg` (0xFE:0x81) — the package store's title, the
 /// package-sell counterpart of `PrivateStoreMsgSell`.
+#[must_use]
 pub fn ex_private_store_whole_msg(owner_object_id: i32, title: &str) -> Vec<u8> {
     opcodes::EX_PRIVATE_STORE_WHOLE_MSG.packet(&[I32(owner_object_id), Str(title)])
 }
@@ -205,6 +212,7 @@ pub fn ex_private_store_whole_msg(owner_object_id: i32, title: &str) -> Vec<u8> 
 /// `ExPrivateStoreSellingResult` (0xFE:0x1C6): tells a sell-store owner what
 /// a customer bought — the store line's object id, the count, the buyer's
 /// visible name.
+#[must_use]
 pub fn ex_private_store_selling_result(object_id: i32, count: i64, buyer: &str) -> Vec<u8> {
     opcodes::EX_PRIVATE_STORE_SELLING_RESULT.packet(&[I32(object_id), I64(count), Str(buyer)])
 }
@@ -212,6 +220,7 @@ pub fn ex_private_store_selling_result(object_id: i32, count: i64, buyer: &str) 
 /// `ExPrivateStoreBuyingResult` (0xFE:0x1C5): tells a buy-store owner what a
 /// customer sold them — the slot the customer sent, the count, the seller's
 /// visible name.
+#[must_use]
 pub fn ex_private_store_buying_result(object_id: i32, count: i64, seller: &str) -> Vec<u8> {
     opcodes::EX_PRIVATE_STORE_BUYING_RESULT.packet(&[I32(object_id), I64(count), Str(seller)])
 }

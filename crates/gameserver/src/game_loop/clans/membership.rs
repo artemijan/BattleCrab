@@ -36,6 +36,7 @@ use data::model::clan::CL_DISMISS;
 use data::model::clan::CL_JOIN_CLAN;
 use data::model::clan::Clan;
 use data::model::clan::ClanMember;
+use data::model::clan::MemberContribution;
 use data::model::clan::SUBUNIT_ACADEMY;
 use data::model::class_names::class_level;
 use db::DbCommand;
@@ -320,7 +321,7 @@ pub(crate) fn handle_request_answer_join_pledge(world: &mut World, client_id: u3
 /// Java `RequestAnswerJoinPledge`'s accept half + `Clan.addClanMember`: put the
 /// new member in the roster, wire their clan fields, and send the join burst.
 /// New members start at power grade 5 with no rank privileges (the rank-privs
-/// table is a later slice — Java's fresh-clan `getRankPrivs(5)` is CP_NOTHING).
+/// table is a later slice — Java's fresh-clan `getRankPrivs(5)` is `CP_NOTHING`).
 pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, pledge_type: i32) {
     send_to_member(world, player_oid, server_packets::join_pledge(clan_id));
     // `Player.setPledgeType`: joining a unit the clan lacks founds it.
@@ -342,14 +343,14 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
             name: p.name.clone(),
             level: p.level,
             class_id: p.class_id,
-            sex: p.is_female as i32,
+            sex: i32::from(p.is_female),
             race: p.race,
             power_grade: grade,
             title: p.title.clone(),
             pledge_type,
             apprentice: 0,
             sponsor: 0,
-            contribution: Default::default(),
+            contribution: MemberContribution::default(),
         }
     };
     let Some(clan) = world.clans.get_mut(&clan_id) else {
@@ -608,7 +609,7 @@ pub(crate) fn handle_request_withdrawal_pledge(world: &mut World, client_id: u32
     );
 }
 
-/// `RequestOustPledgeMember` (0x29): a member with CL_DISMISS expels another
+/// `RequestOustPledgeMember` (0x29): a member with `CL_DISMISS` expels another
 /// member by name. Both sides take a 1-day penalty: the oustee cannot join a
 /// clan, the clan cannot invite (`setCharPenaltyExpiryTime`).
 pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u32, body: &[u8]) {
@@ -651,8 +652,7 @@ pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u3
     let dissolving = world
         .clans
         .get(&clan_id)
-        .map(|c| c.dissolving_expiry_time)
-        .unwrap_or(0);
+        .map_or(0, |c| c.dissolving_expiry_time);
     if let Some(c) = world.clans.get_mut(&clan_id) {
         c.char_penalty_expiry_time = penalty_until;
     }

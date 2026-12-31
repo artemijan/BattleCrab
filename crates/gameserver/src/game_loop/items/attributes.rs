@@ -21,7 +21,9 @@ pub(crate) fn refresh_gear_elements(world: &mut World, oid: i32) -> bool {
     if ItemElementBase::of(&world.data, inv) == mods.item_elements {
         return false;
     }
-    crate::game_loop::stats::context::with_stat_ctx(world, oid, |ctx| ctx.rebuild());
+    crate::game_loop::stats::context::with_stat_ctx(world, oid, |ctx| {
+        ctx.rebuild();
+    });
     true
 }
 
@@ -102,14 +104,13 @@ pub(crate) fn open_stone(world: &mut World, client_id: u32, player: i32, stone_o
     let items: Vec<i32> = world
         .objects
         .get_component::<Inventory>(&player)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.items()
                 .iter()
                 .filter(|it| world.item_is(it.item_id, |t| t.elementable))
                 .map(|it| it.object_id)
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     send_to_client(
         world,
         client_id,
@@ -667,8 +668,7 @@ pub(crate) fn handle_change_attribute_item(world: &mut World, client_id: u32, bo
     let taken = world
         .objects
         .get_component_mut::<Inventory>(&player)
-        .map(|inv| inv.remove_item(crystal_id, 1))
-        .unwrap_or_default();
+        .map_or_default(|inv| inv.remove_item(crystal_id, 1));
     if let Some(a) = world
         .objects
         .get_component_mut::<Inventory>(&player)

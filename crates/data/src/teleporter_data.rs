@@ -67,12 +67,14 @@ pub struct TeleportHolder {
 
 impl TeleportHolder {
     /// `TeleportHolder.isNoblesse()`.
+    #[must_use]
     pub fn is_noblesse(&self) -> bool {
         [TeleportType::NoblesToken, TeleportType::NoblesAdena].contains(&self.teleport_type)
     }
 
     /// `TeleportHolder.isNormalTeleport()` — the lists whose fee waives below
     /// the free-teleport level.
+    #[must_use]
     pub fn is_normal_teleport(&self) -> bool {
         [TeleportType::Normal, TeleportType::Hunting].contains(&self.teleport_type)
     }
@@ -110,6 +112,7 @@ impl TeleporterData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -123,6 +126,7 @@ impl TeleporterData {
     }
 
     /// `TeleporterData.getHolder(npcId, listName)`.
+    #[must_use]
     pub fn holder(&self, npc_id: i32, list_name: &str) -> Option<&TeleportHolder> {
         self.teleporters.get(&npc_id)?.get(list_name)
     }
@@ -132,6 +136,7 @@ impl TeleporterData {
     /// defaults the field to 0, which makes every such line a "quest"
     /// destination for a player whose selected quest zone is 0 — a Java bug,
     /// fixed by keeping "no attribute" apart from zone 0.
+    #[must_use]
     pub fn quest_zone_id(&self, npc_id: i32, list_name: &str, loc_index: usize) -> Option<i32> {
         *self
             .quest_zones
@@ -140,6 +145,7 @@ impl TeleporterData {
             .get(loc_index)?
     }
 
+    #[must_use]
     pub fn teleporter_count(&self) -> usize {
         self.teleporters.len()
     }
@@ -222,9 +228,8 @@ fn parse_str(
                                 name: attr("name"),
                                 npc_string_id: num("npcStringId").unwrap_or(-1) as i32,
                                 castle_ids: attr("castleId")
-                                    .map(|v| parse_list(&v, ';'))
-                                    .unwrap_or_default(),
-                                fee_id: num("feeId").unwrap_or(ADENA_ID as i64) as i32,
+                                    .map_or_default(|v| parse_list(&v, ';')),
+                                fee_id: num("feeId").unwrap_or(i64::from(ADENA_ID)) as i32,
                                 fee_count: num("feeCount").unwrap_or(0),
                             });
                         }
@@ -340,7 +345,7 @@ mod tests {
         assert_eq!(harbor.name.as_deref(), Some("Harbor"));
         assert_eq!((harbor.npc_string_id, harbor.fee_count), (-1, 0));
         assert_eq!(harbor.fee_id, 13722);
-        assert!(harbor.castle_ids.is_empty());
+        commons::assert_empty!(harbor.castle_ids);
 
         let noble = data.holder(1, "noble").expect("the named list");
         assert!(noble.is_noblesse() && !noble.is_normal_teleport());

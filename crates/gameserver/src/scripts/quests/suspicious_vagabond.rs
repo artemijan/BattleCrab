@@ -74,7 +74,7 @@ impl QuestScript for SuspiciousVagabond {
             ctx,
             self.talk_npcs[0],
             event,
-            grown.then_some((7541520, 226)),
+            grown.then_some((7_541_520, 226)),
         )
     }
 

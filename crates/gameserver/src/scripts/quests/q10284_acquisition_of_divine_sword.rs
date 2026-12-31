@@ -20,7 +20,7 @@ const KRUN: i32 = 32653;
 const TARUN: i32 = 32654;
 const JINIA: i32 = 32760;
 pub const COLD_RESISTANCE_POTION: i32 = 15514;
-const EXIT_LOC: (i32, i32, i32) = (113793, -109342, -845);
+const EXIT_LOC: (i32, i32, i32) = (113_793, -109_342, -845);
 const MIN_LEVEL: i32 = 82;
 
 /// Jinia's three stories; each is 1 once told.

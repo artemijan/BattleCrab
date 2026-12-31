@@ -71,7 +71,7 @@ fn crystallizable(world: &World, item_id: i32) -> bool {
         .data
         .item_data
         .get(item_id)
-        .is_some_and(|t| t.is_crystallizable())
+        .is_some_and(data::item_data::template::ItemTemplate::is_crystallizable)
 }
 
 /// The per-grade skill gate (D 1 … S 5, R 6).

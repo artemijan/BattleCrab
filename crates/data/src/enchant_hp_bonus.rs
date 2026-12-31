@@ -27,10 +27,12 @@ pub struct EnchantHpBonusData {
 }
 
 impl EnchantHpBonusData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         let what = "EnchantHpBonusData";
         Self::parse_str(&xml::read_required(what, file_path, ENCHANT_HP_BONUS_FILE))
@@ -79,6 +81,7 @@ impl EnchantHpBonusData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -96,6 +99,7 @@ impl EnchantHpBonusData {
     /// the enchant during an Olympiad match at `OlympiadArmorEnchantLimit`. That
     /// key is **-1 on this dist** (no limit), so the two are the same number
     /// here and the caller needs no Olympiad context.
+    #[must_use]
     pub fn bonus(&self, grade: CrystalType, enchant: i32, body_part: i64) -> f64 {
         if enchant <= 0 {
             return 0.0;

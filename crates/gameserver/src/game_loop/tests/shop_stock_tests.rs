@@ -12,7 +12,7 @@ use data::item_data::kinds::EtcItemType;
 use db::DbEvent;
 
 const MERCHANT: i32 = 39001;
-const LIST: i32 = 3900100;
+const LIST: i32 = 3_900_100;
 /// No `price` in the list, reference price 7000, non-stackable.
 const FANG: i32 = 50001;
 /// Limited stock, no `price` either.

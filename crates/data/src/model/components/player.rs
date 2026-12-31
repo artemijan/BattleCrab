@@ -33,6 +33,7 @@ pub struct BlockCheckerPlayer {
 impl PlayerVariables {
     /// Java `AbstractVariables.getBoolean(key, default)` — `"true"` in any
     /// case is true, anything else present is false.
+    #[must_use]
     pub fn get_bool(&self, key: &str, default: bool) -> bool {
         self.0
             .get(key)
@@ -45,6 +46,7 @@ impl PlayerVariables {
     }
 
     /// Java `AbstractVariables.getInt(key, default)`.
+    #[must_use]
     pub fn get_int(&self, key: &str, default: i32) -> i32 {
         parsed_or(&self.0, key, default)
     }
@@ -55,6 +57,7 @@ impl PlayerVariables {
     }
 
     /// Java `AbstractVariables.getLong(key, default)`.
+    #[must_use]
     pub fn get_long(&self, key: &str, default: i64) -> i64 {
         parsed_or(&self.0, key, default)
     }
@@ -71,18 +74,16 @@ impl PlayerVariables {
 
     /// Java `StatSet.getIntegerMap(key)`: `k-v` pairs joined by commas, in
     /// stored order. Java throws on a bad pair; the port skips it.
+    #[must_use]
     pub fn get_int_map(&self, key: &str) -> Vec<(i32, i32)> {
-        self.0
-            .get(key)
-            .map(|v| {
-                v.split(',')
-                    .filter_map(|pair| {
-                        let (k, v) = pair.split_once('-')?;
-                        Some((k.parse().ok()?, v.parse().ok()?))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.0.get(key).map_or_default(|v| {
+            v.split(',')
+                .filter_map(|pair| {
+                    let (k, v) = pair.split_once('-')?;
+                    Some((k.parse().ok()?, v.parse().ok()?))
+                })
+                .collect()
+        })
     }
 
     /// Java `StatSet.setIntegerMap(key, map)`: an empty map removes the key.
@@ -101,11 +102,11 @@ impl PlayerVariables {
 
     /// Java `StatSet.getIntegerList(key)`: the comma-joined ids, or empty.
     /// Java throws on a bad element; the port skips it.
+    #[must_use]
     pub fn get_int_list(&self, key: &str) -> Vec<i32> {
         self.0
             .get(key)
-            .map(|v| v.split(',').filter_map(|s| s.parse().ok()).collect())
-            .unwrap_or_default()
+            .map_or_default(|v| v.split(',').filter_map(|s| s.parse().ok()).collect())
     }
 
     /// Java `StatSet.setIntegerList(key, list)`: an empty list removes the key.
@@ -128,12 +129,14 @@ pub enum MissionStatus {
 }
 
 impl MissionStatus {
+    #[must_use]
     pub fn client_id(self) -> i32 {
         self as i32
     }
 
     /// Java `DailyMissionStatus.valueOf(clientId)`. Java gets `null` for an
     /// unknown id; the port reads it as not available.
+    #[must_use]
     pub fn from_client_id(id: i32) -> Self {
         match id {
             1 => Self::Available,
@@ -343,7 +346,7 @@ pub struct AdminFlags {
     /// and `//diet`; read by `game_loop::stats::weight`, which reports penalty
     /// level 0 and "not overloaded" for a dieting GM no matter what they carry.
     pub diet: bool,
-    /// `//para`'s `setBlockActions(true)` + `startParalyze()` — ORed into
+    /// `//para`'s `setBlockActions(true)` + `startParalyze()` — `ORed` into
     /// `abnormal::is_action_blocked`/`is_movement_disabled` beside the buff
     /// flags. Attachable to NPCs too (Java paralyzes any creature target).
     pub paralyzed: bool,
@@ -358,7 +361,7 @@ pub struct AdminFlags {
 
 /// The player's in-progress Monster Race bet (Java `Player._raceTickets[2]`,
 /// G26.5): slot 0 = the chosen lane (1–8), slot 1 = the price tier (1–8) picked
-/// through the RaceManager dialog before the ticket is bought. `0` = unset.
+/// through the `RaceManager` dialog before the ticket is bought. `0` = unset.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct RaceTicket(pub [i32; 2]);
 

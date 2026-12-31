@@ -529,9 +529,7 @@ fn handle_link(world: &mut World, client_id: u32, npc_object_id: i32, html_path:
     } else {
         None
     };
-    let html = content
-        .map(|c| c.replace("%objectId%", &npc_object_id.to_string()))
-        .unwrap_or_default();
+    let html = content.map_or_default(|c| c.replace("%objectId%", &npc_object_id.to_string()));
     send_to_client(
         world,
         client_id,
@@ -626,16 +624,12 @@ fn handle_territory_status(world: &mut World, client_id: u32, npc_object_id: i32
             .members
             .iter()
             .find(|m| m.char_id == clan.leader_id)
-            .map(|m| m.name.clone())
-            .unwrap_or_default();
+            .map_or_default(|m| m.name.clone());
         html = html
             .replace("%clanname%", &clan.name)
             .replace("%clanleadername%", &leader);
     }
-    let castle_name = world
-        .castle(castle_id)
-        .map(|c| c.name.clone())
-        .unwrap_or_default();
+    let castle_name = world.castle(castle_id).map_or_default(|c| c.name.clone());
     let tax = crate::game_loop::siege::treasury::tax_percent(
         world,
         castle_id,
@@ -731,7 +725,7 @@ fn npc_bypass(
         }
         // `bypasshandlers/ItemAuctionLink.java` — the auctioneer NPC (G30.5).
         "ItemAuction" => {
-            item_auction::link_bypass(world, client_id, object_id, npc_object_id, command)
+            item_auction::link_bypass(world, client_id, object_id, npc_object_id, command);
         }
         // `RaceManager` NPC — the Monster Race Track betting dialog (G26.5).
         "BuyTicket" | "ShowOdds" | "ShowInfo" | "ShowTickets" | "ShowTicket" | "CalculateWin"
@@ -852,38 +846,34 @@ fn npc_bypass(
         }
         // `bypasshandlers/ClanWarehouse.java`: the shared clan warehouse.
         "WithdrawC" => {
-            crate::game_loop::commerce::warehouse::open_clan(world, client_id, object_id, true)
+            crate::game_loop::commerce::warehouse::open_clan(world, client_id, object_id, true);
         }
         "DepositC" => {
-            crate::game_loop::commerce::warehouse::open_clan(world, client_id, object_id, false)
+            crate::game_loop::commerce::warehouse::open_clan(world, client_id, object_id, false);
         }
         // `bypasshandlers/Freight.java`: the account-package warehouse — the
         // withdraw half, and the cross-character send (`package_deposit` →
         // `PackageToList` → `RequestPackageSend`).
         "package_withdraw" => {
-            crate::game_loop::commerce::warehouse::open_freight_withdraw(world, client_id)
+            crate::game_loop::commerce::warehouse::open_freight_withdraw(world, client_id);
         }
         "package_deposit" => {
-            crate::game_loop::commerce::warehouse::open_freight_send(world, client_id)
+            crate::game_loop::commerce::warehouse::open_freight_send(world, client_id);
         }
         // `bypasshandlers/Augment.java`: `Augment 1` = make window, `Augment 2`
         // = cancel window.
         "Augment" => {
-            let make = command
-                .split(' ')
-                .nth(1)
-                .map(|a| a.trim() != "2")
-                .unwrap_or(true);
+            let make = command.split(' ').nth(1).is_none_or(|a| a.trim() != "2");
             augment::open_window(world, client_id, make);
         }
         // `bypass/npc/ReleaseAttribute.java`: the attribute removal window.
         "ReleaseAttribute" => {
-            crate::game_loop::items::attributes::show_cancel_window(world, client_id, object_id)
+            crate::game_loop::items::attributes::show_cancel_window(world, client_id, object_id);
         }
         // `bypass/npc/EnsoulWindow.java`. Java matches with `startsWith` on the
         // lower-cased command, so trailing text is ignored.
         "show_ensoul_window" => {
-            send_to_client(world, client_id, server_packets::ex_show_ensoul_window())
+            send_to_client(world, client_id, server_packets::ex_show_ensoul_window());
         }
         "show_extract_ensoul_window" => send_to_client(
             world,
@@ -970,7 +960,7 @@ fn npc_bypass(
         // (only that script's htms emit these verbs).
         // `bypasshandlers/npc/SkillList.java` → `Folk.showSkillList`.
         "SkillList" => {
-            crate::game_loop::skills::acquire::show_skill_list(world, object_id, npc_object_id)
+            crate::game_loop::skills::acquire::show_skill_list(world, object_id, npc_object_id);
         }
         // `Fisherman.onBypassFeedback` (`equalsIgnoreCase`).
         v if v.eq_ignore_ascii_case("FishSkillList")
@@ -980,14 +970,14 @@ fn npc_bypass(
                 world,
                 object_id,
                 data::skill_tree::AcquireSkillType::Fishing,
-            )
+            );
         }
         // `CommissionManager.onBypassFeedback` (`equalsIgnoreCase`).
         v if v.eq_ignore_ascii_case("show_commission")
             && npc_template(world, npc_object_id)
                 .is_some_and(|t| t.type_name == "CommissionManager") =>
         {
-            crate::game_loop::commerce::commission::show_commission(world, client_id)
+            crate::game_loop::commerce::commission::show_commission(world, client_id);
         }
         "Draw" => crate::game_loop::character::henna::handle_item_list(world, client_id),
         "Remove" => crate::game_loop::character::henna::handle_remove_list(world, client_id),
@@ -1099,12 +1089,13 @@ pub(crate) fn handle_request_link_html(world: &mut World, client_id: u32, body: 
         return;
     }
     let path = format!("{}data/html/{link}", world.data.root);
-    let html = match crate::game_loop::helpers::read_htm_for_client(world, client_id, path) {
-        Some(html) => html.replace("%objectId%", &npc_object_id.to_string()),
-        None => {
-            warn!("NpcHtmlMessage: Missing html page data/html/{link}");
-            format!("<html><body>My Text is missing:<br>data/html/{link}</body></html>")
-        }
+    let html = if let Some(html) =
+        crate::game_loop::helpers::read_htm_for_client(world, client_id, path)
+    {
+        html.replace("%objectId%", &npc_object_id.to_string())
+    } else {
+        warn!("NpcHtmlMessage: Missing html page data/html/{link}");
+        format!("<html><body>My Text is missing:<br>data/html/{link}</body></html>")
     };
     send_to_client(
         world,

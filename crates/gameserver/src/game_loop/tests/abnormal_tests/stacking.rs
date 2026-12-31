@@ -5,6 +5,9 @@
 //! clan reputation a skill costs.
 
 use super::*;
+use data::model::components::skills::ClanSkills;
+use data::model::components::skills::OptionSkills;
+use data::model::components::skills::SkillEnchants;
 use data::model::stats::{Stat, StatModifierType};
 
 const MIGHT: i32 = 9401;
@@ -265,9 +268,9 @@ fn the_skill_list_leaves_out_blocked_and_unlisted_skills() {
     ]));
     let packet = network::enter_world::skill_list(
         &book,
-        &Default::default(),
-        &Default::default(),
-        &Default::default(),
+        &SkillEnchants::default(),
+        &ClanSkills::default(),
+        &OptionSkills::default(),
         false,
         &world.data,
     );

@@ -84,7 +84,7 @@ struct NodeBuffer<'a> {
     geo: &'a GeoEngine,
     cfg: &'a PathConfig,
     map_size: i32,
-    /// (ax * map_size + ay) → node index + 1; 0 = no node yet.
+    /// (ax * `map_size` + ay) → node index + 1; 0 = no node yet.
     grid: Vec<u32>,
     nodes: Vec<GeoNode>,
     base_x: i32,
@@ -306,9 +306,9 @@ impl<'a> NodeBuffer<'a> {
     /// `NodeBuffer.getCost` — the 3D distance to the target, z scaled down by
     /// 16 (cells are 16 units wide).
     fn cost(&self, x: i32, y: i32, z: i32) -> f64 {
-        let dx = (x - self.target_x) as f64;
-        let dy = (y - self.target_y) as f64;
-        let dz = (z - self.target_z) as f64;
+        let dx = f64::from(x - self.target_x);
+        let dy = f64::from(y - self.target_y);
+        let dz = f64::from(z - self.target_z);
         (dx * dx + dy * dy + (dz * dz) / 256.0).sqrt()
     }
 
@@ -392,7 +392,7 @@ impl<'a> NodeBuffer<'a> {
 
     /// `PathFinding.constructPath`: walk the parent chain from the target
     /// back to the start, keeping only the points where the moving direction
-    /// changes, in start→target order as (geo_x, geo_y, geo_height).
+    /// changes, in start→target order as (`geo_x`, `geo_y`, `geo_height`).
     fn construct_path(&self, target: usize) -> Vec<(i32, i32, i32)> {
         let mut path = Vec::new();
         let mut previous_direction = (i32::MIN, i32::MIN);
@@ -446,6 +446,7 @@ fn cell_with_geo(geo: &GeoEngine, (x, y, z): (i32, i32, i32)) -> Option<(i32, i3
 /// search exhausts. `geo` is the view of the mover's instance;
 /// `playable` keeps its Java meaning (players get multiple postfilter
 /// passes, AI gets one).
+#[must_use]
 pub fn find_path(
     geo: GeoView<'_>,
     cfg: &PathConfig,
@@ -525,7 +526,7 @@ mod tests {
 
         let path =
             find_path(g.within(0), &cfg, (x0, y0, 0), (x1, y1, 0), true).expect("path via the gap");
-        assert!(!path.is_empty());
+        assert_ne!(path, [] as [(i32, i32, i32); 0]);
         // The route must dip south into the gap rows.
         let gap_y = g.get_world_y(BASE_GEO_Y + 1000);
         assert!(

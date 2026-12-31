@@ -38,8 +38,8 @@ const ALLIGATOR_ISLAND_SOE: i32 = 37025; // Scroll of Escape: Alligator Island
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL: i32 = 45;
 
-const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_46: i32 = 1802566;
-const ALLIGATOR_ISLAND_IS_A_GOOD_HUNTING_ZONE: i32 = 1802552;
+const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_46: i32 = 1_802_566;
+const ALLIGATOR_ISLAND_IS_A_GOOD_HUNTING_ZONE: i32 = 1_802_552;
 
 // `Race` ordinals.
 const HUMAN: i32 = 0;
@@ -146,7 +146,7 @@ impl QuestScript for Q10390KekropusLetter {
             }
             "33858-02.html" if ctx.is_cond(4) => {
                 ctx.give_story_quest_reward();
-                ctx.add_exp_and_sp(370440, 88);
+                ctx.add_exp_and_sp(370_440, 88);
                 ctx.exit_quest(false, true);
                 ctx.send_screen_message_npc_string(
                     GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_46,

@@ -21,5 +21,5 @@ pub(in crate::scripts) const QUEST: ChainKeyQuest = ChainKeyQuest {
     magic_chain_key: MAGIC_CHAIN_KEY,
     drop_rate: Some(DROP_RATE),
     previous_quest: crate::scripts::quests::q10761_an_orc_in_love::QUEST_NAME,
-    exp: 896996,
+    exp: 896_996,
 };

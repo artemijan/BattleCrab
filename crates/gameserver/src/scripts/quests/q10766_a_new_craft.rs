@@ -17,7 +17,7 @@ const WINDY_QUICK_HEALING_POTION: (i32, i64) = (39471, 50);
 const AIR_STONE: i32 = 39461;
 const WINDY_HEALING_POTION_1: i32 = 39466;
 const MIN_LEVEL: i32 = 85;
-const EXP_REWARD: i32 = 168000;
+const EXP_REWARD: i32 = 168_000;
 const SP_REWARD: i32 = 40;
 
 /// Fifty of each potion.

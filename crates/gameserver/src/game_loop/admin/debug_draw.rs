@@ -12,10 +12,10 @@ use crate::game_loop::space::position::{pos_of, region_cell_of};
 use crate::game_loop::world::World;
 use data::model::components::space::DebugDraw;
 use network::server_packets;
-const GREEN: u32 = 0x00FF00;
-const RED: u32 = 0xFF0000;
-const BLUE: u32 = 0x0000FF;
-const BLACK: u32 = 0x000000;
+const GREEN: u32 = 0x0000_FF00;
+const RED: u32 = 0x00FF_0000;
+const BLUE: u32 = 0x0000_00FF;
+const BLACK: u32 = 0x0000_0000;
 
 const DOOR_TICKS: u64 = 30; // 3000 ms
 const GEO_TICKS: u64 = 15; // 1500 ms
@@ -43,8 +43,8 @@ pub(crate) fn flags(world: &World, object_id: i32) -> (bool, bool, bool) {
 }
 
 fn moved_over(a: (i32, i32, i32), b: (i32, i32, i32), dist: i64) -> bool {
-    let dx = (a.0 - b.0) as i64;
-    let dy = (a.1 - b.1) as i64;
+    let dx = i64::from(a.0 - b.0);
+    let dy = i64::from(a.1 - b.1);
     dx * dx + dy * dy > dist * dist
 }
 
@@ -473,7 +473,7 @@ use data::model::region::{
     REGION_OFFSET_X, REGION_OFFSET_Y, REGIONS_X, REGIONS_Y, REGIONS_Z, WORLD_Z_MIN, Z_REGION_SIZE,
 };
 /// `java.awt.Color.ORANGE`.
-const ORANGE: u32 = 0xFFC800;
+const ORANGE: u32 = 0x00FF_C800;
 
 /// Java `World.getRegion(object)`: the (x, y, z) cell in Java's array
 /// indices, or `None` off the grid. The z layer is the port's

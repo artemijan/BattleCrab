@@ -16,11 +16,13 @@ pub struct Position {
 
 impl Position {
     /// 2D center-to-center distance (the shape every range/reach check uses).
+    #[must_use]
     pub fn distance_2d(&self, other: &Position) -> f64 {
-        (((other.x - self.x) as f64).powi(2) + ((other.y - self.y) as f64).powi(2)).sqrt()
+        (f64::from(other.x - self.x).powi(2) + f64::from(other.y - self.y).powi(2)).sqrt()
     }
 
     /// [`Self::distance_2d`] with the height.
+    #[must_use]
     pub fn distance_3d(&self, other: &Position) -> f64 {
         let square = |a: i32, b: i32| f64::from(a - b).powi(2);
         (square(self.x, other.x) + square(self.y, other.y) + square(self.z, other.z)).sqrt()
@@ -97,6 +99,16 @@ pub struct Collision {
 /// `moveToLocation`, remove = arrival/stop/teleport/death.
 #[derive(Component, Debug, Clone, PartialEq)]
 pub struct Movement(pub crate::model::movement::MoveData);
+
+impl Movement {
+    /// Whether the move follows a geodata route with a point left after this
+    /// one.
+    #[must_use]
+    pub fn has_next_point(&self) -> bool {
+        let route = self.0.geo_path.as_ref();
+        route.is_some_and(crate::model::movement::GeoPath::has_next)
+    }
+}
 
 /// A move deferred on the path worker — **present only while waiting** for
 /// the `PathEvent` reply. `seq` is the request's sequence number: a reply
@@ -235,14 +247,14 @@ pub struct ZoneFlags {
     /// shows the danger icon; `EtcStatusUpdate`'s 0x02 bit.
     pub danger_area: bool,
     /// Java `isInsideZone(ZoneId.FISHING)`, edge-triggering
-    /// `FishingZone.onEnter`/`onExit`. FishingZone has no membership bit, so
+    /// `FishingZone.onEnter`/`onExit`. `FishingZone` has no membership bit, so
     /// this can't ride the plain mask.
     pub in_fishing_zone: bool,
     /// The live `FishingZone` availability poll (`ExAutoFishAvailable` every
     /// 1.5 s while inside), 0 for none; a stale `FishingZonePoll` task whose
     /// seq differs no-ops.
     pub fishing_poll_seq: u64,
-    /// Which TvT headquarters peace zone the player was last inside — `1` blue
+    /// Which `TvT` headquarters peace zone the player was last inside — `1` blue
     /// (`colosseum_peace1`), `2` red (`colosseum_peace2`), `0` neither. The
     /// event's `onEnterZone`/`onExitZone` hooks are edge-triggered off this;
     /// the zone mask is per *kind*, so a named-zone transition needs its own
@@ -262,8 +274,8 @@ pub struct ZoneFlags {
     /// 0 for none; a `NoLandingDismount` firing with another tick is stale.
     pub no_landing_dismount_due: u64,
     /// Inside an `ArenaZone` by geometry, edge-triggering its combat-zone
-    /// messages (the mask's PvP bit also carries the stadium, the arenas of
-    /// the events and the PvP instances, which send none).
+    /// messages (the mask's `PvP` bit also carries the stadium, the arenas of
+    /// the events and the `PvP` instances, which send none).
     pub in_arena: bool,
     /// Inside a `JailZone`, edge-triggering its `JAIL_IS_PVP` messages.
     pub in_jail: bool,
@@ -306,6 +318,7 @@ impl Default for ZoneFlags {
 }
 
 impl ZoneFlags {
+    #[must_use]
     pub fn contains(&self, kind: crate::zone_data::ZoneKind) -> bool {
         self.mask & kind.bit() != 0
     }

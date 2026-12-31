@@ -73,7 +73,7 @@ pub(crate) fn attack_type(world: &World, object_id: i32) -> WeaponType {
         return transformed.attack_type();
     }
     crate::game_loop::npc::npc_template(world, object_id)
-        .map_or(WeaponType::Fist, |t| t.attack_type())
+        .map_or(WeaponType::Fist, data::npc_data::NpcTemplate::attack_type)
 }
 
 /// Java `WeaponType.isRanged()` — bows and crossbows in all their variants.
@@ -185,8 +185,7 @@ fn player_shot_costs(
         let cur_mp = world
             .objects
             .get_component::<data::model::components::stats::Vitals>(&attacker_oid)
-            .map(|v| v.cur_mp)
-            .unwrap_or(0.0);
+            .map_or(0.0, |v| v.cur_mp);
         if cur_mp < mp_cost {
             return Err(RangedRefusal::NotEnoughMp);
         }
@@ -198,7 +197,7 @@ fn player_shot_costs(
 
 /// Tell the player why the shot didn't happen, with Java's packet for each case.
 ///
-/// A reload refusal re-thinks after 300 ms and a NOT_ENOUGH_MP one after
+/// A reload refusal re-thinks after 300 ms and a `NOT_ENOUGH_MP` one after
 /// 1000 ms (Java's `NotifyAITask(READY_TO_ACT)` delays), not on the next tick.
 pub(crate) fn report_refusal(world: &mut World, attacker_oid: i32, why: RangedRefusal) {
     let Some(client_id) = client_for_player(world, attacker_oid) else {
@@ -374,8 +373,7 @@ fn consume_one(world: &mut World, object_id: i32, ammo_object_id: i32) {
         let changes = world
             .objects
             .get_component_mut::<Inventory>(&object_id)
-            .map(|inv| inv.remove_item(item_id, 1))
-            .unwrap_or_default();
+            .map_or_default(|inv| inv.remove_item(item_id, 1));
         inventory::send_inventory_update(world, object_id, changes);
         return;
     }
@@ -401,9 +399,9 @@ fn shot_mp_cost(world: &mut World, object_id: i32) -> f64 {
         t.reduced_mp_consume_chance,
     );
     if reduced > 0 && world.roll(100) < chance {
-        reduced as f64
+        f64::from(reduced)
     } else {
-        base as f64
+        f64::from(base)
     }
 }
 
@@ -412,8 +410,7 @@ fn reuse_time_ms(world: &World, object_id: i32) -> i32 {
     let p_atk_spd = world
         .objects
         .get_component::<data::model::components::stats::CombatStats>(&object_id)
-        .map(|c| c.p_atk_spd)
-        .unwrap_or(1)
+        .map_or(1, |c| c.p_atk_spd)
         .max(1);
     900_000 / p_atk_spd
 }

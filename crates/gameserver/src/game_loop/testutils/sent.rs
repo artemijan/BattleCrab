@@ -123,8 +123,8 @@ pub(crate) fn has_opcode(pkts: &[Vec<u8>], opcode: u8) -> bool {
 }
 
 /// True if `pkt` is an `opcode` packet *about* `object_id` — the shape of the
-/// broadcasts that lead with the subject's object id (Attack, Die, StopMove,
-/// SocialAction, TargetUnselected, DeleteObject, StatusUpdate, …). A packet too
+/// broadcasts that lead with the subject's object id (Attack, Die, `StopMove`,
+/// `SocialAction`, `TargetUnselected`, `DeleteObject`, `StatusUpdate`, …). A packet too
 /// short to carry the id is simply not a match, rather than a panic.
 pub(crate) fn is_for(pkt: &[u8], opcode: u8, object_id: i32) -> bool {
     pkt.len() >= 5
@@ -133,7 +133,7 @@ pub(crate) fn is_for(pkt: &[u8], opcode: u8, object_id: i32) -> bool {
 }
 
 /// The i16 that follows the opcode byte on every packet in `pkts` whose opcode
-/// is `opcode` — a SystemMessage id, an `EX` sub-opcode, whichever the caller
+/// is `opcode` — a `SystemMessage` id, an `EX` sub-opcode, whichever the caller
 /// asked for.
 pub(crate) fn ids_after_opcode(pkts: &[Vec<u8>], opcode: u8) -> Vec<i16> {
     pkts.iter()
@@ -340,8 +340,8 @@ pub(crate) fn is_door_status(p: &[u8]) -> bool {
     p[0] == server_packets::opcodes::DOOR_STATUS_UPDATE
 }
 
-/// The "isClosed" int of either door packet (offsets: StaticObjectInfo has
-/// it at byte 1+4*5, DoorStatusUpdate at 1+4).
+/// The "isClosed" int of either door packet (offsets: `StaticObjectInfo` has
+/// it at byte 1+4*5, `DoorStatusUpdate` at 1+4).
 pub(crate) fn door_packet_closed(p: &[u8]) -> i32 {
     let off = if is_static_object_info(p) {
         1 + 4 * 5
@@ -355,7 +355,7 @@ pub(crate) fn count_system_messages(pkts: &[Vec<u8>]) -> usize {
     count_opcode(pkts, server_packets::opcodes::SYSTEM_MESSAGE)
 }
 
-/// The text of an `S1_2` SystemMessage (id 1983) — how `sendMessage` reaches
+/// The text of an `S1_2` `SystemMessage` (id 1983) — how `sendMessage` reaches
 /// the client, and the only way to read a GM command's own feedback in a test.
 pub(crate) fn system_message_text(pkt: &[u8]) -> Option<String> {
     if pkt[0] != server_packets::opcodes::SYSTEM_MESSAGE
@@ -376,7 +376,7 @@ pub(crate) fn system_message_text(pkt: &[u8]) -> Option<String> {
     Some(String::from_utf16_lossy(&units))
 }
 
-/// `true` if any packet is a SystemMessage with the given id.
+/// `true` if any packet is a `SystemMessage` with the given id.
 pub(crate) fn has_system_message(pkts: &[Vec<u8>], id: i16) -> bool {
     pkts.iter().any(|p| {
         p[0] == server_packets::opcodes::SYSTEM_MESSAGE
@@ -405,10 +405,7 @@ pub(crate) fn etc_status_mask(pkts: &[Vec<u8>]) -> Option<u8> {
 }
 
 pub(crate) fn contains_utf16(pkt: &[u8], needle: &str) -> bool {
-    let n: Vec<u8> = needle
-        .encode_utf16()
-        .flat_map(|u| u.to_le_bytes())
-        .collect();
+    let n: Vec<u8> = needle.encode_utf16().flat_map(u16::to_le_bytes).collect();
     pkt.windows(n.len()).any(|w| w == n)
 }
 

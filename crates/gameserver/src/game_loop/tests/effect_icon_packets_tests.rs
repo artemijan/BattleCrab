@@ -318,7 +318,7 @@ fn abnormal_status_update_writes_long_durations_as_an_optional_int() {
     let buffs = world.comp::<Buffs>(A);
     let row = buffs.0.iter().find(|b| b.skill_id == 9613).unwrap();
     let secs = row.remaining_secs(world.tick);
-    assert!(secs > i16::MAX as i32);
+    assert!(secs > i32::from(i16::MAX));
     let pkt =
         network::enter_world::abnormal_status_update(&Buffs(vec![row.clone()]), &[], world.tick);
     // 0x85, count, id(4) level(2) sub(2) type(4), then the time.

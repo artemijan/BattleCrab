@@ -1,4 +1,4 @@
-//! BlackMarketeerOfMammon — port of `ai/others/BlackMarketeerOfMammon`. The
+//! `BlackMarketeerOfMammon` — port of `ai/others/BlackMarketeerOfMammon`. The
 //! Black Marketeer trades ancient adena for adena one for one.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};

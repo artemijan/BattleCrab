@@ -64,6 +64,7 @@ fn write_instance_times(w: &mut PacketWriter, times: &[(i32, i32)]) {
 
 /// `ListPartyWaiting` (0x9C) — the room browser. `total` is the unpaged match
 /// count; `rooms` is the current page.
+#[must_use]
 pub fn list_party_waiting(
     total: usize,
     rooms: &[RoomListView],
@@ -107,6 +108,7 @@ pub(super) fn room_settings(room: &MatchingRoom, location: i32) -> [Field<'_>; 7
 
 /// `PartyRoomInfo` (0x9D) — the room's own settings panel. `location` is its
 /// leader's community-board region.
+#[must_use]
 pub fn party_room_info(room: &MatchingRoom, location: i32) -> Vec<u8> {
     opcodes::PARTY_ROOM_INFO.packet(&room_settings(room, location))
 }
@@ -117,6 +119,7 @@ pub fn party_room_info(room: &MatchingRoom, location: i32) -> Vec<u8> {
 /// Java builds the packet from the *removed* player when a member leaves, so
 /// every recipient is told the leaver's type; the port passes the recipient's
 /// own type, which is what the field means.
+#[must_use]
 pub fn ex_party_room_member(recipient_type: i32, members: &[RoomMemberView]) -> Vec<u8> {
     let mut w = opcodes::EX_PARTY_ROOM_MEMBER.writer();
     w.write_i32(recipient_type);
@@ -134,16 +137,19 @@ pub fn ex_party_room_member(recipient_type: i32, members: &[RoomMemberView]) -> 
 }
 
 /// `ExClosePartyRoom` (0xFE 0x09) — close the room window. No body.
+#[must_use]
 pub fn ex_close_party_room() -> Vec<u8> {
     opcodes::EX_CLOSE_PARTY_ROOM.packet(&[])
 }
 
 /// `ExAskJoinPartyRoom` (0xFE 0x35) — the invite confirmation dialog.
+#[must_use]
 pub fn ex_ask_join_party_room(inviter_name: &str, room_title: &str) -> Vec<u8> {
     opcodes::EX_ASK_JOIN_PARTY_ROOM.packet(&[Str(inviter_name), Str(room_title)])
 }
 
 /// `ExListPartyMatchingWaitingRoom` (0xFE 0x36) — the looking-for-party list.
+#[must_use]
 pub fn ex_list_party_matching_waiting_room(total: usize, players: &[WaitingPlayerView]) -> Vec<u8> {
     let mut w = opcodes::EX_LIST_PARTY_MATCHING_WAITING_ROOM.writer();
     w.write_i32(total as i32);

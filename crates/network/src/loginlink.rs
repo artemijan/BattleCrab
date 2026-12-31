@@ -30,6 +30,7 @@ pub struct SessionKey {
 }
 
 impl SessionKey {
+    #[must_use]
     pub fn new(login_ok1: i32, login_ok2: i32, play_ok1: i32, play_ok2: i32) -> Self {
         Self {
             login_ok1,
@@ -75,7 +76,7 @@ pub struct LoginLinkConfig {
     pub accept_alternate: bool,
     pub reserve_host: bool,
     pub max_players: i32,
-    /// (subnet, host) pairs advertised to the login server for its ServerList.
+    /// (subnet, host) pairs advertised to the login server for its `ServerList`.
     pub hosts: Vec<(String, String)>,
     pub server_list_type: i32,
     pub server_list_bracket: bool,
@@ -189,7 +190,7 @@ pub struct EventTx(
 impl EventTx {
     /// An `Err` means the game thread is gone — callers treat it as shutdown.
     pub fn send(&self, event: LoginLinkEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
-        (self.0)(event)
+        self.0(event)
     }
 }
 
@@ -217,15 +218,14 @@ pub async fn run(
             "LoginServerThread: Connecting to login on {}:{}",
             cfg.host, cfg.port
         );
-        match TcpStream::connect((cfg.host.as_str(), cfg.port)).await {
-            Ok(stream) => {
-                if let Err(e) = session(&cfg, stream, &mut cmd_rx, &event_tx).await {
-                    warn!("LoginServerThread: Disconnected from Login: {e}");
-                } else {
-                    info!("LoginServerThread: Login terminated the connection.");
-                }
+        if let Ok(stream) = TcpStream::connect((cfg.host.as_str(), cfg.port)).await {
+            if let Err(e) = session(&cfg, stream, &mut cmd_rx, &event_tx).await {
+                warn!("LoginServerThread: Disconnected from Login: {e}");
+            } else {
+                info!("LoginServerThread: Login terminated the connection.");
             }
-            Err(_) => warn!("LoginServerThread: LoginServer not available, trying to reconnect..."),
+        } else {
+            warn!("LoginServerThread: LoginServer not available, trying to reconnect...");
         }
         tokio::time::sleep(Duration::from_secs(5)).await; // 5 seconds tempo.
     }
@@ -353,7 +353,7 @@ async fn session(
     }
 }
 
-/// The `ServerStatus` sent right after registration (Java AuthResponse handler).
+/// The `ServerStatus` sent right after registration (Java `AuthResponse` handler).
 fn status_attributes(cfg: &LoginLinkConfig) -> Vec<(i32, i32)> {
     let mut attrs = Vec::new();
     attrs.push((
@@ -415,7 +415,7 @@ mod tests {
         send(&mut wire, &crypt, vec![5; MAX_FRAME_PAYLOAD])
             .await
             .unwrap();
-        assert!(wire.is_empty());
+        commons::assert_empty!(wire);
 
         send(&mut wire, &crypt, vec![3, 1, 2]).await.unwrap();
         let mut payload = commons::network::read_frame(&mut wire.as_slice(), MAX_PAYLOAD)

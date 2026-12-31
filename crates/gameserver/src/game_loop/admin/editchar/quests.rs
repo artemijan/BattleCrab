@@ -5,6 +5,7 @@ use crate::game_loop::admin::lookup::find_online_player;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use data::model::components;
+use std::fmt::Write as _;
 
 use crate::game_loop::combat::target;
 use crate::game_loop::world::World;
@@ -63,13 +64,14 @@ pub(in crate::game_loop::admin) fn admin_charquestmenu(
     let mode = args.get(1).copied();
     let custom = args.get(2).is_some_and(|a| *a == "custom");
     let html = match mode {
-        Some(m) if custom => match m.parse::<i32>() {
-            Ok(number) => quest_by_number(world, target, &name, number),
-            Err(_) => {
+        Some(m) if custom => {
+            if let Ok(number) = m.parse::<i32>() {
+                quest_by_number(world, target, &name, number)
+            } else {
                 send_message(world, client_id, "There was an error.");
                 return;
             }
-        },
+        }
         Some("0") => quest_state_list(
             world,
             target,
@@ -139,9 +141,10 @@ fn quest_state_list(world: &World, target: i32, name: &str, state: Option<u8>) -
                 .collect();
         entries.sort_by(|a, b| a.0.cmp(b.0));
         for (quest, _) in entries {
-            rows.push_str(&format!(
+            let _ = write!(
+                rows,
                 "<tr><td><a action=\"bypass -h admin_charquestmenu {name} {quest}\">{quest}</a></td></tr>"
-            ));
+            );
         }
     }
     let header = match state {
@@ -196,14 +199,15 @@ fn quest_var_rows(st: Option<&data::model::quest::QuestState>, name: &str, quest
         let mut vars: Vec<_> = st.vars.iter().collect();
         vars.sort_by(|a, b| a.0.cmp(b.0));
         for (var, value) in vars {
-            rows.push_str(&format!(
+            let _ = write!(
+                rows,
                 "<tr><td>{var}</td><td>{value}</td>\
                  <td><edit var=\"var{var}\" width=80 height=15></td>\
                  <td><button value=\"Set\" action=\"bypass -h admin_setcharquest {name} {quest} {var} $var{var}\" \
                  width=30 height=15 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td>\
                  <td><button value=\"Del\" action=\"bypass -h admin_setcharquest {name} {quest} {var} delete\" \
                  width=30 height=15 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr>"
-            ));
+            );
         }
     }
     rows
@@ -413,7 +417,10 @@ fn refresh_quest_journal(world: &mut World, target: i32, quest: &str) {
     let list = network::enter_world::quest_list(quests, |name| world.quests.quest_id(name));
     // Java passes `qs.getCond()`; ExShowQuestMark is skipped for a custom quest
     // (id 0) and while the cond is still 0, as in `QuestState.setCond`.
-    let cond = quests.0.get(quest).map(|qs| qs.cond()).unwrap_or(0);
+    let cond = quests
+        .0
+        .get(quest)
+        .map_or(0, data::model::quest::QuestState::cond);
     let mark = world
         .quests
         .quest_id(quest)

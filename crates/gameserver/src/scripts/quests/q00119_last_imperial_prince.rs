@@ -58,8 +58,8 @@ impl QuestScript for Q00119LastImperialPrince {
                 }
             }
             "31453-11.html" if ctx.is_started() && ctx.is_cond(2) => {
-                ctx.give_adena(150292, true);
-                ctx.add_exp_and_sp(902439, 90067);
+                ctx.give_adena(150_292, true);
+                ctx.add_exp_and_sp(902_439, 90067);
                 ctx.exit_quest(false, true);
             }
             "brooch" => {

@@ -35,8 +35,7 @@ pub(super) fn send_manage_sell_window(
         let listed: Vec<(i32, i64)> = world
             .objects
             .get_component::<PrivateStore>(&owner)
-            .map(|store| store.items.iter().map(|s| (s.item_id, s.count)).collect())
-            .unwrap_or_default();
+            .map_or_default(|store| store.items.iter().map(|s| (s.item_id, s.count)).collect());
         let sellable: Vec<StoreLine> = inv
             .unequipped_with_templates(&world.data.item_data)
             // Java `getAvailableItems(sellList)`: `Item.isAvailable(owner,
@@ -144,8 +143,7 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
     let title = world
         .objects
         .get_component::<PrivateStore>(&owner)
-        .map(|s| s.title.clone())
-        .unwrap_or_default();
+        .map_or_default(|s| s.title.clone());
     world.objects.add_components(
         &owner,
         PrivateStore {
@@ -502,7 +500,7 @@ fn store_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
     world
         .objects
         .get_component::<PrivateStore>(&owner)
-        .map(|store| {
+        .map_or_default(|store| {
             store
                 .items
                 .iter()
@@ -516,7 +514,6 @@ fn store_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
                 })
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// Whether the object is a sell-store owner (for `Action` routing): Java

@@ -6,8 +6,8 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 
 const CELESTIEL: i32 = 34234;
-const SOUTH: (i32, i32, i32) = (110815, 59655, -3720);
-const NORTH: (i32, i32, i32) = (124040, 43970, -3720);
+const SOUTH: (i32, i32, i32) = (110_815, 59655, -3720);
+const NORTH: (i32, i32, i32) = (124_040, 43970, -3720);
 const VOICES: [&str; 2] = [
     "Npcdialog1.selestiel_faction_1",
     "Npcdialog1.selestiel_faction_2",

@@ -18,6 +18,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::{is_alike_dead, send_message, send_to_client};
 use data::model::Player;
+use std::fmt::Write as _;
 
 use crate::game_loop::combat::death;
 use crate::game_loop::npc::{npc_name_or_empty, npc_template};
@@ -307,8 +308,7 @@ fn fee_item_name(world: &World, fee_id: i32) -> String {
             .data
             .item_data
             .get(fee_id)
-            .map(|t| t.name.clone())
-            .unwrap_or_else(|| format!("Unknown item: {fee_id}")),
+            .map_or_else(|| format!("Unknown item: {fee_id}"), |t| t.name.clone()),
     }
 }
 
@@ -373,7 +373,7 @@ pub(crate) fn show_teleport_list(
         if should_pay_fee(world, level, object_id, holder, loc) {
             let fee = calculate_fee(world, level, object_id, holder, loc);
             if fee != 0 {
-                final_name.push_str(&format!(" - {fee} {}", fee_item_name(world, loc.fee_id)));
+                let _ = write!(final_name, " - {fee} {}", fee_item_name(world, loc.fee_id));
             }
         }
         // A destination in the player's quest zone goes to the head of the
@@ -389,11 +389,12 @@ pub(crate) fn show_teleport_list(
         } else {
             ("teleport", &mut buttons)
         };
-        out.push_str(&format!(
+        let _ = write!(
+            out,
             "<button align=left icon=\"{icon}\" action=\"bypass -h {bypass} {} {i}\" \
              msg=\"811;{confirm_desc}\">{final_name}</button>",
             holder.name
-        ));
+        );
     }
     quest_buttons.push_str(&buttons);
     let buttons = quest_buttons;
@@ -536,8 +537,7 @@ pub(crate) fn do_teleport(
             let have = world
                 .objects
                 .get_component::<data::model::inventory::Inventory>(&object_id)
-                .map(|inv| inv.count_of(loc.fee_id))
-                .unwrap_or(0);
+                .map_or(0, |inv| inv.count_of(loc.fee_id));
             if have < fee || !inventory::take_items(world, client_id, object_id, loc.fee_id, fee) {
                 send_to_client(
                     world,

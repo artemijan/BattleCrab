@@ -196,7 +196,7 @@ impl QuestScript for Q10854ToSeizeTheFortress {
         let Some(&(_, report, name)) = KEEPERS.iter().find(|(npc, ..)| *npc == ctx.npc_id) else {
             return;
         };
-        if reply == 1 && ctx.is_cond(1) && !(ctx.quest_items_count(report) > 0) {
+        if reply == 1 && ctx.is_cond(1) && (ctx.quest_items_count(report) <= 0) {
             ctx.give_items(report, 1);
             ctx.set_var(name, "1".to_string());
             ctx.show_html_file(&format!("member_{name}_q10854_02.htm"));

@@ -30,19 +30,19 @@ const TOP_CENTER: i32 = 2;
 const BOOK_VAR: &str = "book";
 
 // NpcStringIds
-const YOU_LL_NEVER_LEAVE_WITH_THAT_BOOK: i32 = 1032323;
-const FINALLY_I_THOUGHT_I_WAS_GOING_TO_DIE_WAITING: i32 = 1032324;
+const YOU_LL_NEVER_LEAVE_WITH_THAT_BOOK: i32 = 1_032_323;
+const FINALLY_I_THOUGHT_I_WAS_GOING_TO_DIE_WAITING: i32 = 1_032_324;
 const THIEF_SHOUT: [i32; 2] = [
     YOU_LL_NEVER_LEAVE_WITH_THAT_BOOK,
     FINALLY_I_THOUGHT_I_WAS_GOING_TO_DIE_WAITING,
 ];
-const WHEN_DID_THEY_GET_IN_HERE: i32 = 1032348;
-const USE_YOUR_SKILL_ATTACKS_AGAINST_THEM: i32 = 1032327;
-const YOUR_NORMAL_ATTACKS_AREN_T_WORKING: i32 = 1032325;
-const LOOKS_LIKE_ONLY_SKILL_BASED_ATTACKS_DAMAGE_THEM: i32 = 1032326;
-const ENOUGH_OF_THIS_COME_AT_ME: i32 = 1032328;
-const WATCH_OUT_YOU_ARE_BEING_ATTACKED: i32 = 1032322;
-const SPEAK_WITH_TOYRON_IN_ORDER_TO_RETURN_TO_SHANNON: i32 = 1803330;
+const WHEN_DID_THEY_GET_IN_HERE: i32 = 1_032_348;
+const USE_YOUR_SKILL_ATTACKS_AGAINST_THEM: i32 = 1_032_327;
+const YOUR_NORMAL_ATTACKS_AREN_T_WORKING: i32 = 1_032_325;
+const LOOKS_LIKE_ONLY_SKILL_BASED_ATTACKS_DAMAGE_THEM: i32 = 1_032_326;
+const ENOUGH_OF_THIS_COME_AT_ME: i32 = 1_032_328;
+const WATCH_OUT_YOU_ARE_BEING_ATTACKED: i32 = 1_032_322;
+const SPEAK_WITH_TOYRON_IN_ORDER_TO_RETURN_TO_SHANNON: i32 = 1_803_330;
 
 pub struct MuseumDungeon;
 
@@ -259,7 +259,7 @@ impl QuestScript for MuseumDungeon {
             .with_other_quest(q10542::QUEST_NAME, |qs| qs.has_qs().then(|| qs.cond()))
             .flatten();
         let html = match cond {
-            None | Some(4) | Some(5) => "33126.html",
+            None | Some(4 | 5) => "33126.html",
             Some(3) => {
                 if ctx.npc_var_int(BOOK_VAR) == 1
                     && ctx.quest_items_count(q10542::THE_WAR_OF_GODS_AND_GIANTS) == 0

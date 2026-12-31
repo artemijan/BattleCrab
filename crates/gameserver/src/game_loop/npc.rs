@@ -201,8 +201,8 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     // sent home by its attack timeout arrives with nobody to run back to.
     // Summons and folk keep theirs.
     let template = npc_template(world, npc_oid);
-    let attackable = template.is_some_and(|t| t.is_attackable_class());
-    let monster = template.is_some_and(|t| t.is_monster());
+    let attackable = template.is_some_and(data::npc_data::NpcTemplate::is_attackable_class);
+    let monster = template.is_some_and(data::npc_data::NpcTemplate::is_monster);
     // `teleToLocation`'s own `setTarget(null)`, ahead of `decayMe`: for an
     // `Attackable` the target's aggro entry goes and a list left empty
     // drops it into the −25 calm window (walking).
@@ -347,7 +347,7 @@ pub(crate) fn npc_is_flying(world: &World, object_id: i32) -> bool {
 /// [`minions::is_raid_minion`]. Callers that gate on either
 /// (most of the boss-immunity checks) have to ask both.
 pub(crate) fn is_raid_npc(world: &World, object_id: i32) -> bool {
-    npc_template(world, object_id).is_some_and(|t| t.is_raid())
+    npc_template(world, object_id).is_some_and(data::npc_data::NpcTemplate::is_raid)
 }
 
 /// Java `WorldObject.isCreature()` — a player or an NPC, the only two creature
@@ -365,9 +365,7 @@ pub(crate) fn is_creature(world: &World, object_id: i32) -> bool {
 /// paths and the summon UI all want a `String` and treat "no template" as no
 /// name.
 pub(crate) fn npc_name_or_empty(world: &World, object_id: i32) -> String {
-    npc_template(world, object_id)
-        .map(|t| t.name.clone())
-        .unwrap_or_default()
+    npc_template(world, object_id).map_or_default(|t| t.name.clone())
 }
 
 /// A **datapack** NPC's display name by template id — Java
@@ -381,8 +379,7 @@ pub(crate) fn npc_template_name(world: &World, npc_id: i32) -> String {
         .data
         .npc_data
         .get(npc_id)
-        .map(|t| t.name.clone())
-        .unwrap_or_default()
+        .map_or_default(|t| t.name.clone())
 }
 
 pub(crate) fn lvl_of_npc(world: &World, object_id: i32) -> Option<i32> {

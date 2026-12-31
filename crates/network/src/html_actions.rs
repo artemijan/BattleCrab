@@ -67,6 +67,7 @@ impl HtmlActionCache {
     }
 
     /// `Player.getLastHtmlActionOriginId`.
+    #[must_use]
     pub fn last_origin(&self) -> i32 {
         self.last_origin
     }
@@ -86,6 +87,7 @@ impl HtmlActionCache {
 
     /// Whether the page now open in `scope` offered `action`. The last origin
     /// stays as it is.
+    #[must_use]
     pub fn offered_in(&self, scope: HtmlActionScope, action: &str) -> bool {
         offers(&self.actions[scope.index()], action)
     }

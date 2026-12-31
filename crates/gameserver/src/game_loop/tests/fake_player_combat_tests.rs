@@ -1,4 +1,4 @@
-//! The fake players' combat: who may attack them, the PvP flags both ways, the
+//! The fake players' combat: who may attack them, the `PvP` flags both ways, the
 //! kill rewards, their shots, the aggro picks of `AttackableAI.thinkActive`, the
 //! bot report; and that all of it stays inert with `EnableFakePlayers` off.
 //! Deterministic: nothing here rolls.
@@ -147,7 +147,7 @@ fn a_fake_player_striking_a_monster_is_not_flagged() {
 
 /// `Npc.doDie`: killing an unflagged fake player with no karma costs the
 /// killer `calculateKarmaGain(pkKills)` (720 at 0 PKs) and counts a PK
-/// (`FakePlayerKillsRewardKarma`); a flagged one is a PvP kill
+/// (`FakePlayerKillsRewardKarma`); a flagged one is a `PvP` kill
 /// (`FakePlayerKillsRewardPvP`); nothing at all with both keys off.
 #[test]
 fn killing_a_fake_player_is_a_pk_or_a_pvp_kill_by_its_flag() {

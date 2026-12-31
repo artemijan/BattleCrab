@@ -390,11 +390,13 @@ impl DashboardConfig {
     }
 
     /// How long a password may be.
+    #[must_use]
     pub fn password_length(&self) -> RangeInclusive<usize> {
         self.min_password_length..=self.max_password_length
     }
 
     /// The variables without which no email can be sent, of those that are empty.
+    #[must_use]
     pub fn missing_smtp_vars(&self) -> Vec<&'static str> {
         [
             (SMTP_HOST_ENV, &self.smtp_host),

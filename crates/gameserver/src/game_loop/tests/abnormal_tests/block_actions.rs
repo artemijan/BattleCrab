@@ -268,7 +268,7 @@ fn stunned_monster_stops_acting() {
     );
 }
 
-/// An AoE stun (the real shape of Thunder Storm 48: a POINT_BLANK sweep whose
+/// An `AoE` stun (the real shape of Thunder Storm 48: a `POINT_BLANK` sweep whose
 /// effect is `BlockActions`) stuns every mob it catches — the two G19 slices
 /// composing.
 #[test]
@@ -458,8 +458,16 @@ fn raid_bosses_ignore_the_stun_interrupt() {
     add_test_npc(&mut world, raid, 20051, "RaidBoss", 40, 100, 0, 0);
     add_test_npc(&mut world, mob, 20052, "Monster", 40, 200, 0, 0);
     assert!(
-        world.data.npc_data.get(20051).is_some_and(|t| t.is_raid())
-            && !world.data.npc_data.get(20052).is_some_and(|t| t.is_raid()),
+        world
+            .data
+            .npc_data
+            .get(20051)
+            .is_some_and(data::npc_data::NpcTemplate::is_raid)
+            && !world
+                .data
+                .npc_data
+                .get(20052)
+                .is_some_and(data::npc_data::NpcTemplate::is_raid),
         "the fixture has to straddle `isRaid()` for this to mean anything"
     );
 

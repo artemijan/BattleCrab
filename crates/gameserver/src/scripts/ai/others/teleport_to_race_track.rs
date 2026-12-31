@@ -19,7 +19,7 @@ use commons::util::lookup;
 /// Race Track Manager — the NPC on the arena side, who sends players back.
 const RACE_MANAGER: i32 = 30995;
 /// Where every gatekeeper drops the player off.
-const RACE_TRACK_TELEPORT: (i32, i32, i32) = (12661, 181687, -3540);
+const RACE_TRACK_TELEPORT: (i32, i32, i32) = (12661, 181_687, -3540);
 /// Java's `MONSTER_RETURN` player variable.
 const MONSTER_RETURN: &str = "MONSTER_RETURN";
 /// Fallback return NPC when the player has no stored origin — Trisha
@@ -30,18 +30,18 @@ const DEFAULT_RETURN: i32 = 30059;
 /// `TELEPORTER_LOCATIONS`). These are the gatekeepers' own towns, not the
 /// gatekeeper's coordinates.
 const TELEPORTER_LOCATIONS: &[(i32, (i32, i32, i32))] = &[
-    (30320, (-80826, 149775, -3043)), // Richlin
-    (30256, (-12672, 122776, -3116)), // Bella
-    (30059, (15670, 142983, -2705)),  // Trisha
-    (30080, (83400, 147943, -3404)),  // Clarissa
-    (30899, (111409, 219364, -3545)), // Flauen
-    (30177, (82956, 53162, -1495)),   // Valentina
-    (30848, (146331, 25762, -2018)),  // Elisa
-    (30233, (116819, 76994, -2714)),  // Esmeralda
-    (31320, (43835, -47749, -792)),   // Ilyana
-    (31275, (147930, -55281, -2728)), // Tatiana
-    (31964, (87386, -143246, -1293)), // Bilia
-    (31210, (12882, 181053, -3560)),  // Race Track Gatekeeper
+    (30320, (-80826, 149_775, -3043)),  // Richlin
+    (30256, (-12672, 122_776, -3116)),  // Bella
+    (30059, (15670, 142_983, -2705)),   // Trisha
+    (30080, (83400, 147_943, -3404)),   // Clarissa
+    (30899, (111_409, 219_364, -3545)), // Flauen
+    (30177, (82956, 53162, -1495)),     // Valentina
+    (30848, (146_331, 25762, -2018)),   // Elisa
+    (30233, (116_819, 76994, -2714)),   // Esmeralda
+    (31320, (43835, -47749, -792)),     // Ilyana
+    (31275, (147_930, -55281, -2728)),  // Tatiana
+    (31964, (87386, -143_246, -1293)),  // Bilia
+    (31210, (12882, 181_053, -3560)),   // Race Track Gatekeeper
 ];
 
 /// The talk/start npc list: every gatekeeper plus the manager.

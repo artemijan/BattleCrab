@@ -9,7 +9,7 @@ use crate::item_data::kinds::{ArmorType, WeaponType};
 
 /// `<condition name="X">` → [`SkillCondition`] for one (level, sub) — the
 /// counterpart of the effect match, and the single place a condition name
-/// becomes enforceable (PLAN_G34_SKILL_PARITY.md §S1).
+/// becomes enforceable (`PLAN_G34_SKILL_PARITY.md` §S1).
 ///
 /// Returns `None` for a name this port doesn't implement. That is the
 /// **fail-open** path Java has no equivalent of: the condition simply isn't
@@ -106,8 +106,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             residence_ids: c
                 .lists
                 .get("residenceIds")
-                .map(|ids| ids.iter().filter_map(|v| v.parse().ok()).collect())
-                .unwrap_or_default(),
+                .map_or_default(|ids| ids.iter().filter_map(|v| v.parse().ok()).collect()),
             is_within: flag("isWithin", false),
         }),
         "CanSummonCubic" => Some(SkillCondition::CanSummonCubic),
@@ -147,8 +146,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
                 npc_ids: c
                     .lists
                     .get("npcIds")
-                    .map(|ids| ids.iter().filter_map(|v| v.parse().ok()).collect())
-                    .unwrap_or_default(),
+                    .map_or_default(|ids| ids.iter().filter_map(|v| v.parse().ok()).collect()),
                 range: num("range").unwrap_or(0),
                 is_around: flag("isAround", false),
             },
@@ -232,16 +230,12 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             is_within: flag("isWithin", false),
         }),
         "OpCheckClassList" => Some(SkillCondition::CheckClassList {
-            class_ids: c
-                .lists
-                .get("classIds")
-                .map(|names| {
-                    names
-                        .iter()
-                        .filter_map(|n| crate::model::class_names::class_id_by_name(n))
-                        .collect()
-                })
-                .unwrap_or_default(),
+            class_ids: c.lists.get("classIds").map_or_default(|names| {
+                names
+                    .iter()
+                    .filter_map(|n| crate::model::class_names::class_id_by_name(n))
+                    .collect()
+            }),
             affect: affect(),
             is_within: flag("isWithin", false),
         }),
@@ -337,8 +331,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
 fn id_list(c: &ParsedCondition, key: &str) -> Vec<i32> {
     c.lists
         .get(key)
-        .map(|ids| ids.iter().filter_map(|v| v.parse().ok()).collect())
-        .unwrap_or_default()
+        .map_or_default(|ids| ids.iter().filter_map(|v| v.parse().ok()).collect())
 }
 
 /// `finalize::patched_effects` for one condition: resolve its ranged `<value>` rows

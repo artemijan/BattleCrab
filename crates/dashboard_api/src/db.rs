@@ -24,6 +24,7 @@ pub const REQUIRED_TABLES: [&str; 2] = ["accounts", "characters"];
 /// Only used for diagnostics — `commons::db::init` does the real parsing. We
 /// re-derive it here so a failure can name the absolute path that was actually
 /// opened, which is the one fact that makes a misconfigured URL obvious.
+#[must_use]
 pub fn sqlite_path(jdbc_url: &str) -> Option<PathBuf> {
     let rest = jdbc_url
         .strip_prefix("jdbc:sqlite:")
@@ -126,11 +127,10 @@ mod tests {
         db.execute_unprepared("CREATE TABLE characters (char_name TEXT)")
             .await
             .unwrap();
-        assert!(
+        commons::assert_empty!(
             commons::db::missing_tables(&db, &REQUIRED_TABLES)
                 .await
                 .unwrap()
-                .is_empty()
         );
     }
 }

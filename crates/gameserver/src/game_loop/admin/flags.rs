@@ -10,6 +10,7 @@ use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::player::AdminFlags;
 use network::server_packets;
+use std::fmt::Write as _;
 /// The GM flags togglable via `AdminFlags`.
 #[derive(Clone, Copy)]
 pub(super) enum GmFlag {
@@ -102,7 +103,7 @@ pub(super) fn admin_hide(world: &mut World, client_id: u32, object_id: i32, args
     set_hidden(world, client_id, object_id, hide);
 }
 
-/// The gm_menu "Invis" button (`admin_invis_menu`): Java toggles invisibility
+/// The `gm_menu` "Invis" button (`admin_invis_menu`): Java toggles invisibility
 /// alone (not `setHiding`'s silence and invulnerability) on the current state
 /// and re-serves `gm_menu.htm` so the panel stays up.
 pub(super) fn admin_invis_menu(world: &mut World, client_id: u32, object_id: i32) {
@@ -116,7 +117,7 @@ pub(super) fn admin_invis_menu(world: &mut World, client_id: u32, object_id: i32
 
 /// `admin_setinvis` — toggle invisibility on the targeted creature: "You've
 /// made NAME invisible." / "visible." to the GM, nothing to the target; no
-/// creature target is INVALID_TARGET. A player goes through the GM hide path
+/// creature target is `INVALID_TARGET`. A player goes through the GM hide path
 /// (`broadcastUserInfo` and the owner's visual update), a summon through
 /// `Summon.setInvisible`, any other NPC through `WorldObject.setInvisible`
 /// (shown to GMs only while hidden).
@@ -165,7 +166,7 @@ pub(super) fn admin_setinvis(world: &mut World, client_id: u32, object_id: i32) 
 /// re-describes the GM to everyone (`broadcastInfo`). Either way the owner's
 /// client gets the STEALTH abnormal-visual update. While hidden,
 /// `visibility::send_char_info` and `player_info::broadcast_user_info` suppress
-/// the CharInfo, and NPC aggro skips the GM (`notices_target`). Java also
+/// the `CharInfo`, and NPC aggro skips the GM (`notices_target`). Java also
 /// aborts observers' in-flight attacks/casts and idles NPC AI on hide; the
 /// port's mobs re-validate through `notices_target` instead.
 ///
@@ -184,7 +185,7 @@ pub(super) fn set_hidden(world: &mut World, client_id: u32, object_id: i32, hidd
 }
 
 /// `AdminAdmin`'s `//silence` — toggle message-refusal (chat block) mode on the
-/// GM. Java `setSilenceMode` + the MESSAGE_REFUSAL/ACCEPTANCE_MODE system
+/// GM. Java `setSilenceMode` + the `MESSAGE_REFUSAL/ACCEPTANCE_MODE` system
 /// message; the whisper handler refuses PMs to a silenced player.
 pub(super) fn admin_silence(world: &mut World, client_id: u32, object_id: i32) {
     let mut flags = world
@@ -448,10 +449,11 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
     // them — the htm's own `<center>` lays them out.
     let mut body = String::new();
     for (name, id) in all.iter().skip(start).take(AVE_PAGE_SIZE) {
-        body.push_str(&format!(
+        let _ = write!(
+            body,
             "<button action=\"bypass admin_ave_abnormal {name}\" align=left icon=teleport>\
              {name}({id})</button>"
-        ));
+        );
     }
     // Java wraps the pager whenever the list is non-empty (`getPages() > 0`).
     let pages_html =
@@ -527,7 +529,9 @@ pub(super) fn admin_ave_abnormal(world: &mut World, client_id: u32, object_id: i
     let name = first.unwrap_or_default();
     // `AbnormalVisualEffect.valueOf(param1)`: exact (case-sensitive) enum
     // name; an unknown one returns false with no message.
-    let Some(ave) = (name.bytes().all(|b| !b.is_ascii_lowercase()))
+    let Some(ave) = name
+        .bytes()
+        .all(|b| !b.is_ascii_lowercase())
         .then(|| data::model::skill::abnormal::abnormal_visual_client_id(name))
         .flatten()
     else {
@@ -549,15 +553,15 @@ pub(super) fn admin_ave_abnormal(world: &mut World, client_id: u32, object_id: i
     // `WorldObject`, the GM excluded; `performAbnormalVisualEffect` passes
     // over what is no creature), else the target, else self.
     let single = radius <= 0;
-    let targets: Vec<i32> = if !single {
-        super::lookup::creatures_in_range(world, object_id, radius, true, true)
-    } else {
+    let targets: Vec<i32> = if single {
         let target = target::current(world, object_id).unwrap_or(object_id);
         if !is_creature_or_door(world, target) {
             send_sm_bare_to_client(world, client_id, server_packets::sm_ids::NOTHING_HAPPENED);
             return;
         }
         vec![target]
+    } else {
+        super::lookup::creatures_in_range(world, object_id, radius, true, true)
     };
 
     for target in &targets {

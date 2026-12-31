@@ -2,7 +2,7 @@
 //! packet family).
 //!
 //! A duel is a consented, consequence-free fight: the loser is not killed, no
-//! karma or PvP counters move, and both sides are restored when it ends. Java
+//! karma or `PvP` counters move, and both sides are restored when it ends. Java
 //! models it as a `Duel` object owned by `DuelManager`, driven by a countdown
 //! task and then a per-second condition check.
 //!
@@ -32,6 +32,7 @@ use data::model::components::space::Position;
 use data::model::components::stats::{PlayerVitals, Vitals};
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self, SmParam, sm_ids};
+use std::cell::RefCell;
 
 /// `Duel.PLAYER_DUEL_DURATION` — 120 s, in 100 ms ticks.
 const DUEL_DURATION_TICKS: u64 = 1200;
@@ -45,14 +46,14 @@ const DUEL_ARENAS: [i32; 4] = [147, 148, 149, 150];
 /// end, the second team B's.
 #[rustfmt::skip]
 const DUEL_SPAWNS: [(i32, [(i32, i32, i32); 6]); 4] = [
-    (147, [(-89597, -252841, -3320), (-89578, -252826, -3320), (-89558, -252858, -3320),
-           (-86544, -252846, -3320), (-86565, -252863, -3320), (-86580, -252824, -3320)]),
-    (148, [(-76949, -252459, -7720), (-76930, -252476, -7720), (-76887, -252497, -7720),
-           (-73995, -252460, -7720), (-74019, -252479, -7720), (-74011, -252440, -7720)]),
-    (149, [(-89480, -239358, -8450), (-89451, -239343, -8450), (-89411, -239372, -8450),
-           (-86729, -239349, -8450), (-86758, -239366, -8450), (-86781, -239337, -8450)]),
-    (150, [(-76817, -239184, -8192), (-76793, -239205, -8192), (-76795, -239168, -8192),
-           (-74086, -239183, -8192), (-74104, -239200, -8192), (-74116, -239156, -8192)]),
+    (147, [(-89597, -252_841, -3320), (-89578, -252_826, -3320), (-89558, -252_858, -3320),
+           (-86544, -252_846, -3320), (-86565, -252_863, -3320), (-86580, -252_824, -3320)]),
+    (148, [(-76949, -252_459, -7720), (-76930, -252_476, -7720), (-76887, -252_497, -7720),
+           (-73995, -252_460, -7720), (-74019, -252_479, -7720), (-74011, -252_440, -7720)]),
+    (149, [(-89480, -239_358, -8450), (-89451, -239_343, -8450), (-89411, -239_372, -8450),
+           (-86729, -239_349, -8450), (-86758, -239_366, -8450), (-86781, -239_337, -8450)]),
+    (150, [(-76817, -239_184, -8192), (-76793, -239_205, -8192), (-76795, -239_168, -8192),
+           (-74086, -239_183, -8192), (-74104, -239_200, -8192), (-74116, -239_156, -8192)]),
 ];
 /// `Duel._countdown` starts at 5. `ScheduleStartDuelTask` first runs 3 s
 /// after the duel is made and counts it down: at 4 it saves the conditions
@@ -70,7 +71,7 @@ const DUEL_STEP_MS: u64 = 1000;
 const DUEL_END_DELAY_MS: u64 = 5000;
 /// `Duel.B04_S01`: `new PlaySound(1, "B04_S01", 0, 0, 0, 0, 0)` at the start.
 const DUEL_START_MUSIC: &str = "B04_S01";
-/// `Team.BLUE` / `Team.RED` / `Team.NONE` ordinals (the UserInfo aura byte).
+/// `Team.BLUE` / `Team.RED` / `Team.NONE` ordinals (the `UserInfo` aura byte).
 const TEAM_BLUE: u8 = 1;
 const TEAM_RED: u8 = 2;
 const TEAM_NONE: u8 = 0;
@@ -179,7 +180,7 @@ pub enum DuelResult {
     /// Someone won outright (the loser dropped or gave up).
     Win { winner: i32, loser: i32 },
     /// `CANCELED`: broke off — a disconnect, an interruption, drifting apart,
-    /// PvP, a forbidden zone. Vitals are *not* restored.
+    /// `PvP`, a forbidden zone. Vitals are *not* restored.
     Canceled,
     /// `TIMEOUT`: the clock ran out; a tie, with vitals restored.
     Timeout,
@@ -194,7 +195,7 @@ pub enum DuelResult {
 /// half HP or MP (`getMaxHp() / 2`, integer division); already in or starting
 /// a duel; in the Olympiad or signed up for an event; holding a cursed
 /// weapon; running a store; mounted or aboard a boat; fishing; standing in a
-/// PvP (arena or running siege), peace or siege zone.
+/// `PvP` (arena or running siege), peace or siege zone.
 pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
     let player = world.objects.get_component::<Player>(&oid);
     if combat::has_attack_stance(world, oid) || player.is_some_and(|p| p.jailed) {
@@ -750,7 +751,7 @@ fn start_countdown(
             defeated: Vec::new(),
             winner_team: 0,
             interrupted: false,
-            panel_sent: Default::default(),
+            panel_sent: RefCell::default(),
             finished: None,
         },
     );
@@ -801,18 +802,14 @@ pub(crate) fn handle_countdown(world: &mut World, duel_id: u32) {
         );
         return;
     }
-    let members = world
-        .duels
-        .get(&duel_id)
-        .map(|d| d.everyone())
-        .unwrap_or_default();
+    let members = world.duels.get(&duel_id).map_or_default(Duel::everyone);
     if count > 0 {
         for oid in members {
             helpers::send_sm_to_player(
                 world,
                 oid,
                 sm_ids::THE_DUEL_WILL_BEGIN_IN_S1_SEC,
-                &[SmParam::Long(count as i64)],
+                &[SmParam::Long(i64::from(count))],
             );
         }
         world.scheduler.schedule(
@@ -900,7 +897,7 @@ fn teleport_party_duel(world: &mut World, duel_id: u32) {
     }
 }
 
-/// `setTeam`: the UserInfo team aura (and the duel state with it, for the
+/// `setTeam`: the `UserInfo` team aura (and the duel state with it, for the
 /// callers here).
 fn set_duel_team(world: &mut World, oid: i32, team: u8) {
     let Some(p) = world.objects.get_component_mut::<Player>(&oid) else {
@@ -1022,12 +1019,12 @@ fn duelist_in_pvp(world: &World, duel: &Duel) -> bool {
 }
 
 /// `checkEndDuelCondition`'s zone line: a 1v1 duellist standing in a peace,
-/// PvP (arena), active siege or `NO_PVP` zone.
+/// `PvP` (arena), active siege or `NO_PVP` zone.
 fn in_forbidden_zone(world: &World, oid: i32) -> bool {
     in_pvp_or_peace_zone(world, oid) || crate::game_loop::space::zones::in_no_pvp(world, oid)
 }
 
-/// A PvP (arena) or a peace zone: no place for a duel.
+/// A `PvP` (arena) or a peace zone: no place for a duel.
 fn in_pvp_or_peace_zone(world: &World, oid: i32) -> bool {
     use crate::game_loop::space::zones::has_zone_flag;
     crate::game_loop::combat::pvp::inside_pvp_zone(world, oid)
@@ -1037,7 +1034,7 @@ fn in_pvp_or_peace_zone(world: &World, oid: i32) -> bool {
 /// `Duel.checkEndDuelCondition`, in Java's order: a leader offline cancels;
 /// a surrender decides it; the clock runs out; a side declared winner
 /// (fighting stops); then, for a 1v1 only, an interruption, more than 1600
-/// apart, PvP, or a forbidden zone cancels it.
+/// apart, `PvP`, or a forbidden zone cancels it.
 fn check_end_duel_condition(world: &mut World, duel_id: u32) -> Option<DuelResult> {
     let duel = world.duels.get(&duel_id)?;
     let (a, b) = (duel.player_a, duel.player_b);
@@ -1441,7 +1438,7 @@ fn distance(world: &World, a: i32, b: i32) -> f64 {
     let (Some(pa), Some(pb)) = (maybe_position(world, a), maybe_position(world, b)) else {
         return f64::MAX;
     };
-    let (dx, dy) = ((pa.x - pb.x) as f64, (pa.y - pb.y) as f64);
+    let (dx, dy) = (f64::from(pa.x - pb.x), f64::from(pa.y - pb.y));
     (dx * dx + dy * dy).sqrt()
 }
 
@@ -1455,10 +1452,10 @@ fn distance(world: &World, a: i32, b: i32) -> f64 {
 fn restore_condition(world: &mut World, oid: i32, (hp, mp, cp): (f64, f64, f64)) {
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
         v.dead = false;
-        v.cur_hp = hp.min(v.max_hp as f64);
-        v.cur_mp = mp.min(v.max_mp as f64);
+        v.cur_hp = hp.min(f64::from(v.max_hp));
+        v.cur_mp = mp.min(f64::from(v.max_mp));
     }
     if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&oid) {
-        pv.cur_cp = cp.min(pv.max_cp as f64);
+        pv.cur_cp = cp.min(f64::from(pv.max_cp));
     }
 }

@@ -83,9 +83,9 @@ const TALK: &[TalkPage] = &[
 const TALK_STEPS: &[TalkSteps] = &[(
     "32643-10.html",
     &[
-        Adena(283346),
+        Adena(283_346),
         Take(super::q00237_winds_of_change::SUPPORT_CERTIFICATE, 1),
-        ExpSp(1319736, 103553),
+        ExpSp(1_319_736, 103_553),
         Finish,
     ],
 )];

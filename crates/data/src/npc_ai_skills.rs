@@ -56,6 +56,7 @@ impl NpcAiSkills {
         self.buckets.get(&scope).map_or(&[], Vec::as_slice)
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.buckets.is_empty()
     }
@@ -95,16 +96,19 @@ impl NpcAiSkillIndex {
         Self { by_npc }
     }
 
+    #[must_use]
     pub fn get(&self, npc_id: i32) -> Option<&NpcAiSkills> {
         self.by_npc.get(&npc_id)
     }
 
     /// Number of templates with at least one AI-usable skill (for the boot log
     /// and the coverage test).
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_npc.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_npc.is_empty()
     }
@@ -135,12 +139,12 @@ fn classify(skill: &crate::model::skill::Skill) -> Vec<AiSkillScope> {
         |e: &[fn(&SkillEffect) -> bool]| skill.effects.iter().any(|se| e.iter().any(|f| f(se)));
 
     if skill.is_continuous {
-        if !skill.is_debuff {
-            scopes.push(S::Buff);
-        } else {
+        if skill.is_debuff {
             scopes.push(S::Debuff);
             scopes.push(S::Cot);
             scopes.push(range_scope);
+        } else {
+            scopes.push(S::Buff);
         }
     } else if has(&[is_dispel]) {
         scopes.push(S::Negative);

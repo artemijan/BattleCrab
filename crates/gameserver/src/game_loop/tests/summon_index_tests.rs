@@ -31,7 +31,7 @@ fn the_summon_index_follows_the_summon() {
     crate::game_loop::npc::relocate_npc(&mut world, SUMMON, 20_000, 0, 0, 0);
     let far = cell_of(&world, SUMMON);
     assert_ne!(far, start);
-    assert!(seen_from(&world, start).is_empty());
+    commons::assert_empty!(seen_from(&world, start));
     assert_eq!(seen_from(&world, far), [SUMMON]);
     world.debug_check_summon_regions();
 
@@ -42,6 +42,6 @@ fn the_summon_index_follows_the_summon() {
     world.debug_check_summon_regions();
 
     crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, SUMMON);
-    assert!(seen_from(&world, start).is_empty());
+    commons::assert_empty!(seen_from(&world, start));
     world.debug_check_summon_regions();
 }

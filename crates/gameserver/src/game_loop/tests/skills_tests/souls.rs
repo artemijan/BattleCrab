@@ -28,7 +28,7 @@ fn learn(world: &mut World, oid: i32, skills: &[(i32, i32)]) {
 /// Enough HP and MP for any cast's consume, set after `learn` (whose passive
 /// refresh recomputes the pools).
 fn fill_vitals(world: &mut World, oid: i32) {
-    let v = &mut world.vitals_mut(oid);
+    let v = &mut *world.vitals_mut(oid);
     v.max_hp = 100_000;
     v.cur_hp = 100_000.0;
     v.max_mp = 10_000;
@@ -209,7 +209,7 @@ fn momentum_charge_gains_force_on_its_own_period() {
     assert_eq!(charges(&world, 5608), 2);
 }
 
-/// SoulBlow's boost reads the souls left **after** the cast-finish spend:
+/// `SoulBlow`'s boost reads the souls left **after** the cast-finish spend:
 /// 10 souls, Shining Edge spends 5, and the blow is ×(1 + 5·0.048); with 5 it
 /// spends them all and the blow is unboosted. The two worlds are otherwise
 /// identical and every roll is pinned, so the ratio is exact.

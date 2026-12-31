@@ -238,7 +238,7 @@ fn baium_abort_and_respawn() {
     assert_eq!(boss_status(&world, baium::BAIUM), 0);
 }
 
-/// The CHECK_ATTACK beat of a Baium who is no longer the live one stops, so a
+/// The `CHECK_ATTACK` beat of a Baium who is no longer the live one stops, so a
 /// fight woken right after an abort keeps one beat.
 #[test]
 fn a_stale_baium_check_attack_beat_stops() {

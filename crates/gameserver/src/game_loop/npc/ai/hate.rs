@@ -267,7 +267,7 @@ pub(crate) fn on_forget_object(world: &mut World, npc_oid: i32, object_id: i32) 
 /// Any other NPC just lets go.
 pub(crate) fn clear_target(world: &mut World, npc_oid: i32) {
     let attackable = crate::game_loop::npc::npc_template(world, npc_oid)
-        .is_some_and(|t| t.is_attackable_class())
+        .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
         && crate::game_loop::servitor::owner_of(world, npc_oid).is_none();
     if !attackable {
         if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
@@ -360,10 +360,10 @@ pub(crate) fn npcs_forget_object(
 /// it never aborts here.
 pub(crate) fn abort_npc_cast_aimed_at(world: &mut World, npc_oid: i32, object_id: i32) {
     if object_id == 0
-        || !world
+        || world
             .objects
             .get_component::<data::model::components::combat::Casting>(&npc_oid)
-            .is_some_and(|c| c.0.target_object_id == object_id)
+            .is_none_or(|c| c.0.target_object_id != object_id)
     {
         return;
     }
@@ -382,7 +382,7 @@ fn npc_has_nothing_selected(world: &World, npc_oid: i32) -> bool {
         return crate::game_loop::combat::target::current(world, npc_oid).is_none();
     }
     let attackable = crate::game_loop::npc::npc_template(world, npc_oid)
-        .is_some_and(|t| t.is_attackable_class())
+        .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
         && crate::game_loop::servitor::owner_of(world, npc_oid).is_none();
     attackable
         && world

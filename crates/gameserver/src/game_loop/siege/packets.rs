@@ -23,11 +23,11 @@ use db::DbCommand;
 use network::server_packets;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
-/// The SystemMessage for a refusal, or `None` when nothing is said.
+/// The `SystemMessage` for a refusal, or `None` when nothing is said.
 ///
 /// Two outcomes are absent on purpose. `Approved` says nothing (Java's success
 /// path sends the updated window, not a message), and `DefendingNpcCastle` is
-/// not a SystemMessage at all: Java uses `player.sendMessage(...)` with a
+/// not a `SystemMessage` at all: Java uses `player.sendMessage(...)` with a
 /// hand-built string naming the castle, which [`register_refusal_text`]
 /// reproduces.
 fn outcome_sm(outcome: RegisterOutcome) -> Option<i16> {
@@ -61,7 +61,7 @@ fn outcome_sm(outcome: RegisterOutcome) -> Option<i16> {
 }
 
 /// Deliver a registration outcome, including the two Java does not express as
-/// a bare SystemMessage id.
+/// a bare `SystemMessage` id.
 fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome: RegisterOutcome) {
     use RegisterOutcome::*;
     match outcome {
@@ -85,8 +85,7 @@ fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome:
                 .castles
                 .iter()
                 .find(|c| c.id == castle_id)
-                .map(|c| c.name.clone())
-                .unwrap_or_default();
+                .map_or_default(|c| c.name.clone());
             send_sm_to_client(
                 world,
                 client_id,
@@ -137,8 +136,7 @@ pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body:
         let grace = world
             .clans
             .get(&clan_id)
-            .map(|c| c.dissolving_expiry_time)
-            .unwrap_or(0);
+            .map_or(0, |c| c.dissolving_expiry_time);
         if now < grace {
             // Java refuses before even reaching `checkIfCanRegister`.
             send_sm_to(
@@ -183,14 +181,13 @@ pub(crate) fn send_siege_info(
 ) {
     let owner_id = owner_clan_id_opt(world, castle_id).unwrap_or(0);
     let owner = world.clans.get(&owner_id);
-    let owner_name = owner.map(|c| c.name.as_str()).unwrap_or("");
-    let owner_leader_id = owner.map(|c| c.leader_id).unwrap_or(0);
+    let owner_name = owner.map_or("", |c| c.name.as_str());
+    let owner_leader_id = owner.map_or(0, |c| c.leader_id);
     let owner_leader = owner
         .and_then(|c| c.members.iter().find(|m| m.char_id == owner_leader_id))
-        .map(|m| m.name.as_str())
-        .unwrap_or("");
-    let owner_ally_id = owner.map(|c| c.ally_id).unwrap_or(0);
-    let owner_ally_name = owner.map(|c| c.ally_name.as_str()).unwrap_or("");
+        .map_or("", |m| m.name.as_str());
+    let owner_ally_id = owner.map_or(0, |c| c.ally_id);
+    let owner_ally_name = owner.map_or("", |c| c.ally_name.as_str());
 
     // `(ownerId == player.getClanId()) && player.isClanLeader()`.
     let can_set_time = owner_id != 0 && owner_id == my_clan_id && owner_leader_id == player;
@@ -284,7 +281,7 @@ pub(crate) fn handle_request_confirm_siege_waiting_list(
             }
         } else if matches!(
             kind,
-            Some(SiegeClanType::DefenderPending) | Some(SiegeClanType::Defender)
+            Some(SiegeClanType::DefenderPending | SiegeClanType::Defender)
         ) {
             remove_registration(world, castle_id, clan_id);
         }
@@ -316,7 +313,7 @@ pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id:
     else {
         return;
     };
-    let chosen_millis = time_secs as i64 * 1000;
+    let chosen_millis = i64::from(time_secs) * 1000;
 
     // `getCastleById == null → return`.
     if !world.castles.iter().any(|c| c.id == castle_id) {
@@ -473,8 +470,7 @@ fn defender_entry(
         world
             .clans
             .get(&clan.ally_id)
-            .map(|a| a.leader_name().to_string())
-            .unwrap_or_default()
+            .map_or_default(|a| a.leader_name().to_string())
     } else {
         String::new()
     };

@@ -16,7 +16,7 @@ const DOKARA: i32 = 33847;
 const SOE_RUNE: i32 = 39580;
 const SOE_SWAMP_OF_SCREAMS: i32 = 39581;
 
-const GROW_STRONGER_UNTIL_NAVARI_AT_LV_70: i32 = 1802676;
+const GROW_STRONGER_UNTIL_NAVARI_AT_LV_70: i32 = 1_802_676;
 
 pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     name: QUEST_NAME,
@@ -34,7 +34,7 @@ pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     npcs: [INNOCENTIN, DOKARA],
     scrolls: [SOE_RUNE, SOE_SWAMP_OF_SCREAMS],
     scroll_hint: None,
-    reward_exp: 942690,
+    reward_exp: 942_690,
     reward_sp: 226,
     farewell: GROW_STRONGER_UNTIL_NAVARI_AT_LV_70,
     answers: Answers::PagesOnly,

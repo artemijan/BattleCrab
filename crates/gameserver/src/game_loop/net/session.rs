@@ -18,6 +18,7 @@ use network::loginlink::LoginLinkCommand;
 use network::loginlink::LoginLinkEvent;
 use network::loginlink::SessionKey;
 use network::server_packets;
+use std::collections::HashMap;
 use tracing::debug;
 use tracing::error;
 use tracing::info;
@@ -199,7 +200,7 @@ pub(crate) fn handle_request_restart(world: &mut World, client_id: u32) {
 
 /// Port of `clientpackets/Logout.runImpl`: save + leave the world, acknowledge
 /// with `LeaveWorld`, and close. Valid from the lobby too (Java gates by
-/// AUTHENTICATED + IN_GAME), where it just disconnects. In-game, `canLogout`
+/// AUTHENTICATED + `IN_GAME`), where it just disconnects. In-game, `canLogout`
 /// gates it the same way as `handle_request_restart`.
 pub(crate) fn handle_logout(world: &mut World, client_id: u32) {
     match world.clients.get(&client_id) {
@@ -328,9 +329,9 @@ fn drop_session(world: &mut World, client_id: u32, may_linger: bool) {
                             (*id, *lvl, b.skill_enchants.0.get(id).copied().unwrap_or(0))
                         })
                         .collect(),
-                    skills_by_index: Default::default(),
-                    hennas_by_index: Default::default(),
-                    shortcuts_by_index: Default::default(),
+                    skills_by_index: HashMap::default(),
+                    hennas_by_index: HashMap::default(),
+                    shortcuts_by_index: HashMap::default(),
                     class_index: b.player.class_index,
                     subclasses: b.player.live_subclasses(),
                     hennas: henna_rows(&b.henna),
@@ -347,7 +348,7 @@ fn drop_session(world: &mut World, client_id: u32, may_linger: bool) {
                         .iter()
                         .map(|(k, v)| (k.clone(), v.clone()))
                         .collect(),
-                    shortcuts: b.shortcuts.0.values().cloned().collect(),
+                    shortcuts: b.shortcuts.0.values().copied().collect(),
                     macros: b.macros.entries.clone(),
                     bookmarks: b.player.bookmarks.values().cloned().collect(),
                     quests: b.quests.0.clone(),

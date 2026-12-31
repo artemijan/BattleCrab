@@ -53,7 +53,7 @@ pub(super) fn free_percent(world: &World, object_id: i32) -> Option<(i32, i32)> 
     let load = data::model::inventory::total_load(inv, &world.data);
     Some((
         100 - (used_slots as i32 * 100 / slot_limit),
-        100 - ((load * 100 / load_limit as i64) as i32),
+        100 - ((load * 100 / i64::from(load_limit)) as i32),
     ))
 }
 
@@ -62,15 +62,15 @@ pub(super) fn vital_percent(world: &World, object_id: i32, vital: skill::Vital) 
         .objects
         .get_component::<components::stats::Vitals>(&object_id)?;
     let (cur, max) = match vital {
-        skill::Vital::Hp => (v.cur_hp, v.max_hp as f64),
-        skill::Vital::Mp => (v.cur_mp, v.max_mp as f64),
+        skill::Vital::Hp => (v.cur_hp, f64::from(v.max_hp)),
+        skill::Vital::Mp => (v.cur_mp, f64::from(v.max_mp)),
         // CP is the player-only vitals extension, so an NPC has no CP
         // percentage at all — Java's `getCurrentCpPercent` is on `Playable`.
         skill::Vital::Cp => {
             let cp = world
                 .objects
                 .get_component::<components::stats::PlayerVitals>(&object_id)?;
-            (cp.cur_cp, cp.max_cp as f64)
+            (cp.cur_cp, f64::from(cp.max_cp))
         }
     };
     if max <= 0.0 {
@@ -140,7 +140,7 @@ pub(super) fn is_consumable_corpse(world: &World, target: i32) -> bool {
         .objects
         .get_component::<data::model::npc::Npc>(&target)
         .and_then(|npc| world.data.npc_data.get(npc.npc_id))
-        .is_some_and(|t| t.is_monster());
+        .is_some_and(data::npc_data::NpcTemplate::is_monster);
     // `isSummon()` — a pet or a servitor, both of which carry `ServitorOf`.
     let summon = crate::game_loop::servitor::owner_of(world, target).is_some();
     (monster || summon) && helpers::is_dead(world, target)

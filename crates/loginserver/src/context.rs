@@ -78,6 +78,7 @@ impl LoginContext {
         }
     }
 
+    #[must_use]
     pub fn random_gs_keypair(&self) -> Arc<RawRsaKeyPair> {
         self.gs_keypairs[rnd::get(GS_KEYPAIRS as i32) as usize].clone()
     }

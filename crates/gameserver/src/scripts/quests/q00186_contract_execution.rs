@@ -97,9 +97,9 @@ impl QuestScript for Q00186ContractExecution {
             "31437-03.html" if memo == 2 && accessory => {}
             "31437-04.html" if memo == 2 && accessory => ctx.set_memo_state(3),
             "31437-06.html" if memo == 3 => {
-                ctx.give_adena(105083, true);
+                ctx.give_adena(105_083, true);
                 if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                    ctx.add_exp_and_sp(285935, 18711);
+                    ctx.add_exp_and_sp(285_935, 18711);
                 }
                 ctx.exit_quest(false, true);
             }

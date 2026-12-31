@@ -9,7 +9,7 @@ use network::user_info::user_info;
 
 /// The Interlude Java dump of a level 1 Human Mystic with Salvation's wire
 /// changes applied: the mask-bit count is 24, an absent attack element writes
-/// NONE, the SLOTS block is 11 bytes and BASE_STATS carries LUC and CHA.
+/// NONE, the SLOTS block is 11 bytes and `BASE_STATS` carries LUC and CHA.
 /// Compared block by block, so a failure names the block.
 #[test]
 fn user_info_test() {

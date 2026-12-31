@@ -4,7 +4,7 @@
 //! date.
 //!
 //! The battlefield lives here too: control/flame towers and the garrison or
-//! mercenaries (`battlefield`), the siege zone and its PvP
+//! mercenaries (`battlefield`), the siege zone and its `PvP`
 //! (`zones::refresh_siege_zone_for_all`), siege flags, and the change of owner
 //! (`capture`, `midVictory`).
 //!
@@ -296,7 +296,7 @@ fn clear_siege_clan(world: &mut World, castle_id: i32) {
         siege.clans.clear();
     }
     if owner > 0 {
-        for (&id, siege) in world.sieges.iter_mut() {
+        for (&id, siege) in &mut world.sieges {
             if !data::zone_data::is_fort(id) {
                 siege.remove_clan(owner);
             }
@@ -309,8 +309,7 @@ fn remove_flags(world: &mut World, castle_id: i32) {
     let flags = world
         .sieges
         .get_mut(&castle_id)
-        .map(|s| std::mem::take(&mut s.flags))
-        .unwrap_or_default();
+        .map_or_default(|s| std::mem::take(&mut s.flags));
     for (_, oid) in flags {
         crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
         if let Some(siege) = world.sieges.get_mut(&castle_id) {
@@ -410,8 +409,8 @@ pub(crate) fn handle_siege_fame(world: &mut World, player_oid: i32, seq: u64) {
     let (frequency, amount) = fame_rules(world, player_oid);
     let dead = is_dead(world, player_oid);
     let detached = crate::game_loop::helpers::client_for_player(world, player_oid).is_none();
-    let paid = !(dead && !world.cfg.character.fame_for_dead_players)
-        && !(detached && !world.cfg.offline_trade.fame);
+    let paid = (world.cfg.offline_trade.fame || !detached)
+        && (world.cfg.character.fame_for_dead_players || !dead);
     if paid {
         set_fame_clamped(world, player_oid, |cur| cur + amount);
         send_sm_to_player(

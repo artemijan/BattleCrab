@@ -9,6 +9,7 @@ use crate::game_loop::helpers;
 use data::model::components;
 use data::model::components::space::{PathWait, Position, RegionCell};
 use data::model::region::RegionKey;
+use data::model::skill::effects::FlyTiming;
 
 use data::model::Player;
 
@@ -103,7 +104,7 @@ fn take_admin_tele_mode(
             let skill_use = world
                 .objects
                 .get_component::<Player>(&object_id)
-                .map(|p| {
+                .map_or_default(|p| {
                     let mut at = pos;
                     at.x = x;
                     at.y = y;
@@ -124,8 +125,7 @@ fn take_admin_tele_mode(
                         -1,
                         0,
                     )
-                })
-                .unwrap_or_default();
+                });
             slide_to(world, object_id, dest, data::enums::FlyType::Charge);
             // The two skill packets bracket the fly in Java; the fly itself is
             // sent by `slide_to`, which also moves the server position.
@@ -183,7 +183,7 @@ pub(crate) fn slide_to(
     dest: (i32, i32, i32),
     fly_type: data::enums::FlyType,
 ) {
-    slide_to_timed(world, object_id, dest, fly_type, Default::default());
+    slide_to_timed(world, object_id, dest, fly_type, FlyTiming::default());
 }
 
 /// [`slide_to`] with `FlyToLocation`'s speed, delay and animation speed.
@@ -332,7 +332,7 @@ pub(crate) fn is_moving(world: &World, object_id: i32) -> bool {
 }
 
 /// `broadcastModifiedStats`: "If this creature was previously moving, but now
-/// due to stat change can no longer move, broadcast StopMove packet."
+/// due to stat change can no longer move, broadcast `StopMove` packet."
 pub(crate) fn stop_if_halted(world: &mut World, object_id: i32) {
     use components::{space::Movement, stats::Speeds};
     let is_still = |s: &Speeds| s.move_speed() <= 0.0;
@@ -435,6 +435,15 @@ pub(crate) fn set_heading(world: &mut World, object_id: i32, heading: i32) {
     world.comp_edit::<Position>(object_id, |p| p.heading = heading);
 }
 
+/// Java `setHeading(calculateHeadingFrom(this, target))`, standing at `from`.
+pub(crate) fn face(world: &mut World, object_id: i32, from: (i32, i32), to: (i32, i32)) {
+    let heading = data::model::movement::calculate_heading(
+        f64::from(to.0 - from.0),
+        f64::from(to.1 - from.1),
+    );
+    set_heading(world, object_id, heading);
+}
+
 /// Turns the creature and shows it to everyone (`ExRotation`).
 pub(crate) fn turn(world: &mut World, object_id: i32, heading: i32) {
     set_heading(world, object_id, heading);
@@ -471,7 +480,7 @@ pub(crate) fn can_see_object(
 /// a missing position there is a bug in the caller, not a despawn.
 pub(crate) fn position(world: &World, object_id: i32) -> components::space::Position {
     maybe_position(world, object_id)
-        .unwrap_or_else(|| panic!("object {} must have position", object_id))
+        .unwrap_or_else(|| panic!("object {object_id} must have position"))
 }
 
 /// How a walk ran into something, from [`stop_at_obstacles`].
@@ -516,7 +525,7 @@ pub(crate) fn stop_at_obstacles(world: &mut World) {
             return;
         }
         let speed = speeds.map_or(0.0, Speeds::move_speed);
-        let radian = (f64::from(pos.heading) / 182.044444444).to_radians();
+        let radian = (f64::from(pos.heading) / 182.044_444_444).to_radians();
         let front = 10.0 * (speed / 100.0);
         let x = pos.x + (radian.cos() * front) as i32;
         let y = pos.y + (radian.sin() * front) as i32;

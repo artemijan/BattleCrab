@@ -1,4 +1,4 @@
-//! HermuncusMinion — port of `ai/others/HermuncusMinion`. Hermuncus's
+//! `HermuncusMinion` — port of `ai/others/HermuncusMinion`. Hermuncus's
 //! minions teleport awakened players between the level 85+ hunting grounds
 //! for 150 000 adena, the level 90+ ones once they reach 90.
 //!
@@ -10,41 +10,41 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::others::page_by;
 use network::server_packets::sm_ids;
 
-/// Minion → the NpcString of the place it stands (0: Nornil's Cave, on no
+/// Minion → the `NpcString` of the place it stands (0: Nornil's Cave, on no
 /// list).
 const MINIONS: [(i32, i32); 12] = [
-    (33560, 1010720), // Town of Schuttgart
-    (33561, 1010721), // Seed of Annihilation
-    (33562, 1010722), // Bloody Swampland
-    (33563, 1010723), // Ruins of Ye Sagira
-    (33564, 1010724), // Ancient City Arcan
-    (33565, 1010725), // Garden of Genesis
-    (33566, 1010726), // Fairy Settlement
-    (33567, 1010727), // Seal of Shilen
-    (33568, 1010728), // Orbis Temple
-    (33569, 1010729), // Parnassus
-    (33747, 1010114), // Guilloutine Fortress
-    (33779, 0),       // Nornil's Cave
+    (33560, 1_010_720), // Town of Schuttgart
+    (33561, 1_010_721), // Seed of Annihilation
+    (33562, 1_010_722), // Bloody Swampland
+    (33563, 1_010_723), // Ruins of Ye Sagira
+    (33564, 1_010_724), // Ancient City Arcan
+    (33565, 1_010_725), // Garden of Genesis
+    (33566, 1_010_726), // Fairy Settlement
+    (33567, 1_010_727), // Seal of Shilen
+    (33568, 1_010_728), // Orbis Temple
+    (33569, 1_010_729), // Parnassus
+    (33747, 1_010_114), // Guilloutine Fortress
+    (33779, 0),         // Nornil's Cave
 ];
 const MINION_IDS: [i32; 12] = [
     33560, 33561, 33562, 33563, 33564, 33565, 33566, 33567, 33568, 33569, 33747, 33779,
 ];
 
 const TELEPORTS_85: [(i32, (i32, i32, i32)); 4] = [
-    (1010720, (86153, -143707, -1336)),  // Town of Schuttgart
-    (1010721, (-178445, 154072, 2568)),  // Seed of Annihilation
-    (1010722, (-15826, 30477, -3616)),   // Bloody Swampland
-    (1010723, (-116021, 236167, -3088)), // Ruins of Ye Sagira
+    (1_010_720, (86153, -143_707, -1336)),   // Town of Schuttgart
+    (1_010_721, (-178_445, 154_072, 2568)),  // Seed of Annihilation
+    (1_010_722, (-15826, 30477, -3616)),     // Bloody Swampland
+    (1_010_723, (-116_021, 236_167, -3088)), // Ruins of Ye Sagira
 ];
 const TELEPORTS_90: [(i32, (i32, i32, i32)); 8] = [
-    (1010724, (207688, 84720, -1144)),  // Ancient City Arcan
-    (1010725, (207129, 111132, -2040)), // Garden of Genesis (Lv. 90)
-    (1010726, (214432, 79587, 824)),    // Fairy Settlement (Lv. 90)
-    (1010727, (187383, 20498, -3584)),  // Seal of Shilen (Lv. 95)
-    (1010728, (198703, 86034, -192)),   // Orbis Temple Entrance (Lv. 95)
-    (1010114, (44725, 146026, -3512)),  // Guilloutine Fortress
-    (1010732, (-74377, 53701, -3672)),  // Isle of Souls Harbor
-    (1010729, (149358, 172479, -952)),  // Parnassus (Lv. 97)
+    (1_010_724, (207_688, 84720, -1144)),   // Ancient City Arcan
+    (1_010_725, (207_129, 111_132, -2040)), // Garden of Genesis (Lv. 90)
+    (1_010_726, (214_432, 79587, 824)),     // Fairy Settlement (Lv. 90)
+    (1_010_727, (187_383, 20498, -3584)),   // Seal of Shilen (Lv. 95)
+    (1_010_728, (198_703, 86034, -192)),    // Orbis Temple Entrance (Lv. 95)
+    (1_010_114, (44725, 146_026, -3512)),   // Guilloutine Fortress
+    (1_010_732, (-74377, 53701, -3672)),    // Isle of Souls Harbor
+    (1_010_729, (149_358, 172_479, -952)),  // Parnassus (Lv. 97)
 ];
 
 const FEE: i64 = 150_000;

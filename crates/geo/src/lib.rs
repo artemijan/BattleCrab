@@ -21,6 +21,7 @@ pub mod path;
 pub mod region;
 pub mod worker;
 
+use crate::fences::FenceGrid;
 use std::path::Path;
 
 use line::{GridLineIterator2D, GridLineIterator3D};
@@ -44,8 +45,8 @@ pub const NSWE_ALL: u8 = NSWE_EAST | NSWE_WEST | NSWE_SOUTH | NSWE_NORTH;
 /// `World.WORLD_X/Y_MIN` — the geo grid is anchored at map tile (0,0)
 /// (world tile numbering has tile 20 at world x=0), so a region file's
 /// `x_y` filename equals `geoX / REGION_CELLS_X` directly.
-pub const WORLD_MIN_X: i32 = -655360;
-pub const WORLD_MIN_Y: i32 = -589824;
+pub const WORLD_MIN_X: i32 = -655_360;
+pub const WORLD_MIN_Y: i32 = -589_824;
 
 /// `GeoData.GEO_REGIONS_X/Y`.
 const GEO_REGIONS_X: i32 = 32;
@@ -88,11 +89,12 @@ pub struct GeoEngine {
 
 impl GeoEngine {
     /// No geodata at all — every query behaves like Java's `NullRegion`.
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             regions: (0..GEO_REGIONS).map(|_| None).collect(),
             doors: doors::DoorGrid::default(),
-            fences: Default::default(),
+            fences: FenceGrid::default(),
             nswe_overrides: std::sync::RwLock::new(rustc_hash::FxHashMap::default()),
             has_overrides: std::sync::atomic::AtomicBool::new(false),
             // `GeoEngine.ini`'s shipped values (`PathFinding = 2`,
@@ -439,6 +441,7 @@ impl GeoView<'_> {
     /// geo-cell bee line, allowing sight over obstacles up to 48 units above
     /// the line. Closed doors occlude first (`checkIfDoorsBetween`, the
     /// double-face variant), then closed fences.
+    #[must_use]
     pub fn can_see_target(&self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> bool {
         if self
             .doors
@@ -653,6 +656,7 @@ impl GeoView<'_> {
     /// Java `getValidLocation`: walk the cell line towards the destination and return the last
     /// walkable location — the destination itself if nothing blocks. A
     /// closed door or fence across the line keeps the mover at the origin.
+    #[must_use]
     pub fn get_valid_location(
         &self,
         x: i32,
@@ -686,6 +690,7 @@ impl GeoView<'_> {
     /// the straight cell line from one location to the other? Closed doors
     /// and fences block (this is also the path worker's postfilter, so routes never
     /// thread a closed door).
+    #[must_use]
     pub fn can_move_to_target(&self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> bool {
         let from = self.nearest_cell(x, y, z);
         let to = self.nearest_cell(tx, ty, tz);
@@ -707,7 +712,7 @@ impl GeoView<'_> {
 /// Callers never pass identical points (the 2D iterator always advances an
 /// axis; the LOS loop skips z-only steps).
 fn compute_nswe(last_x: i32, last_y: i32, x: i32, y: i32) -> u8 {
-    use std::cmp::Ordering::*;
+    use std::cmp::Ordering::{Equal, Greater, Less};
     match (x.cmp(&last_x), y.cmp(&last_y)) {
         (Greater, Greater) => NSWE_SOUTH_EAST,
         (Greater, Less) => NSWE_NORTH_EAST,
@@ -751,6 +756,7 @@ pub fn synthetic_region(f: impl Fn(i32, i32) -> (i16, u8)) -> Region {
 /// the game-loop aggro tests each need this same obstacle, and a wall is only a
 /// wall if all three agree on its shape — a stray `NSWE_EAST` in one copy turns
 /// that module's "blocked" assertion into a tautology.
+#[must_use]
 pub fn wall_column(x: i32, _y: i32) -> (i16, u8) {
     if x == 10 {
         (200, 0) // the wall itself: 200 units high, no exits
@@ -765,6 +771,7 @@ pub fn wall_column(x: i32, _y: i32) -> (i16, u8) {
 /// LOS passes over it while movement is still blocked. Shared for the same
 /// reason as `wall_column` — the "sees but cannot walk" tests are only testing
 /// anything as long as every copy of the terrain keeps both halves of that.
+#[must_use]
 pub fn fence_column(x: i32, y: i32) -> (i16, u8) {
     match wall_column(x, y) {
         (200, nswe) => (32, nswe),
@@ -857,12 +864,12 @@ mod tests {
         // Giran: 82698, 148638 → region file 22_22 (world tile 20_18 is the
         // grid origin; 82698 >> 15 = 2 tiles east, 148638 >> 15 = 4 south).
         let gx = g.get_geo_x(82698);
-        let gy = g.get_geo_y(148638);
+        let gy = g.get_geo_y(148_638);
         assert_eq!(gx / REGION_CELLS_X, 22);
         assert_eq!(gy / REGION_CELLS_Y, 22);
         // World→geo→world lands on the cell centre, within one cell (16 units).
         assert!((g.get_world_x(gx) - 82698).abs() <= 16);
-        assert!((g.get_world_y(gy) - 148638).abs() <= 16);
+        assert!((g.get_world_y(gy) - 148_638).abs() <= 16);
     }
 
     /// A wall column (tall, non-enterable, approach cells blocked east) must
@@ -990,14 +997,14 @@ mod tests {
     #[test]
     fn empty_engine_behaves_like_null_region() {
         let g = GeoEngine::empty();
-        assert!(!g.has_geo(82698, 148638));
-        assert_eq!(g.get_height(82698, 148638, -3473), -3473);
+        assert!(!g.has_geo(82698, 148_638));
+        assert_eq!(g.get_height(82698, 148_638, -3473), -3473);
         assert!(g.can_see_target(0, 0, 0, 5000, 5000, 500));
         assert!(g.can_move_to_target(0, 0, 0, 5000, 5000, 500));
         assert_eq!(
             g.get_valid_location(0, 0, 0, 5000, 5000, 500),
             (5000, 5000, 500)
         );
-        assert_eq!(g.get_spawn_height(82698, 148638, -3473), -3473);
+        assert_eq!(g.get_spawn_height(82698, 148_638, -3473), -3473);
     }
 }

@@ -22,11 +22,13 @@ const NIGHT_UNTIL_HOUR: i32 = 6;
 
 /// Game-minutes since in-game midnight (0..1439) at `now` unix-millis — the
 /// value `CharSelected` sends. Pure, so the caller's clock is the only input.
+#[must_use]
 pub fn game_time_minutes_at(now_millis: i64) -> i32 {
-    ((now_millis / MILLIS_PER_GAME_MINUTE).rem_euclid(GAME_MINUTES_PER_DAY)) as i32
+    (now_millis / MILLIS_PER_GAME_MINUTE).rem_euclid(GAME_MINUTES_PER_DAY) as i32
 }
 
 /// The current in-game time in game-minutes (Java `getGameTime`).
+#[must_use]
 pub fn game_time_minutes() -> i32 {
     game_time_minutes_at(commons::util::now_millis())
 }
@@ -34,12 +36,14 @@ pub fn game_time_minutes() -> i32 {
 /// Whether it is currently night in-game (Java `isNight` — hour < 6). The
 /// day/night state the spawn/effect scripts read: `DayNightSpawns` and, since
 /// G34 S4, `NightStatModify` (Shadow Sense 294).
+#[must_use]
 pub fn is_night_at(now_millis: i64) -> bool {
     game_time_minutes_at(now_millis) / 60 < NIGHT_UNTIL_HOUR
 }
 
 /// Real milliseconds from `now` to the next time the in-game clock shows
 /// `game_minute` (minutes since in-game midnight).
+#[must_use]
 pub fn ms_until(now_millis: i64, game_minute: i64) -> u64 {
     let day = GAME_MINUTES_PER_DAY * MILLIS_PER_GAME_MINUTE;
     (game_minute * MILLIS_PER_GAME_MINUTE - now_millis).rem_euclid(day) as u64

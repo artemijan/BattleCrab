@@ -124,7 +124,7 @@ fn remain_hp_per_gates_revival_on_the_casters_own_hp() {
     let (mut world, _a, _b, _c) = dist_world();
     let mut rx = ingame_player_access(&mut world, CID, CASTER, 0);
     teach(&mut world, REVIVAL);
-    let max_hp = pvit(&world, CASTER).max_hp as f64;
+    let max_hp = f64::from(pvit(&world, CASTER).max_hp);
 
     // 20 % — above the threshold, so Java refuses and no healing happens.
     world.vitals_mut(CASTER).cur_hp = max_hp * 0.2;
@@ -301,7 +301,7 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
         id,
         sm_ids::YOU_CANNOT_USE_SUMMONING_OR_TELEPORTING_IN_THIS_AREA
     );
-    assert!(params.is_empty());
+    commons::assert_empty!(params);
 
     // …but a strider is not flying, so it does not block.
     let mut world = world_with_member();

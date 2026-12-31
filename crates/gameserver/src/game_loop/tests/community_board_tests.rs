@@ -369,7 +369,10 @@ fn a_favorite_is_added_from_home_and_deleted() {
     // No `_bbshome` first → nothing queued, nothing added (Java logs & returns).
     handle_parse_command(&mut world, 1, "bbs_add_fav");
     assert!(
-        world.bbs_favorites.get(&ME).is_none_or(|f| f.is_empty()),
+        world
+            .bbs_favorites
+            .get(&ME)
+            .is_none_or(std::vec::Vec::is_empty),
         "no favorite added"
     );
 
@@ -1022,7 +1025,7 @@ fn peace_only_refuses_the_board_outside_a_peace_zone() {
     handle_parse_command(&mut world, 1, "_bbsheal;");
     assert_eq!(
         pvit(&world, 7107).cur_hp,
-        pvit(&world, 7107).max_hp as f64,
+        f64::from(pvit(&world, 7107).max_hp),
         "served inside one"
     );
 }

@@ -20,7 +20,7 @@ const RODEMAI_RUNE: i32 = 45642;
 const SIR_ERIC_RODEMAI_CERTIFICATE: i32 = 45626;
 const MIN_LEVEL: i32 = 99;
 const WORLD_CHAT_COUNT: i32 = 120;
-const WORLD_CHAT: i32 = 581511;
+const WORLD_CHAT: i32 = 581_511;
 
 const MAIN: &str = "Q10811_ExaltedOneWhoFacesTheLimit";
 

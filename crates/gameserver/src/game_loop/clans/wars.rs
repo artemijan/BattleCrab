@@ -80,10 +80,10 @@ pub(crate) fn war_relation_bits(world: &World, subject_oid: i32, viewer_oid: i32
     };
     match war.state {
         ClanWarState::Declaration | ClanWarState::BloodDeclaration => {
-            if war.attacker_id != viewer_clan {
-                RELATION_DECLARED_WAR
-            } else {
+            if war.attacker_id == viewer_clan {
                 0
+            } else {
+                RELATION_DECLARED_WAR
             }
         }
         ClanWarState::Mutual => RELATION_DECLARED_WAR | RELATION_MUTUAL_WAR,
@@ -162,7 +162,7 @@ fn war_request(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, i32, 
 
 /// `RequestStartPledgeWar` (0x03): declare war by clan name — the full Java
 /// guard chain, the redeclare-makes-mutual branch, then a fresh
-/// BLOOD_DECLARATION war with the 7-day answer window.
+/// `BLOOD_DECLARATION` war with the 7-day answer window.
 pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, clan_id, name)) = war_request(world, client_id, body) else {
         return;
@@ -218,7 +218,7 @@ pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32,
         return;
     }
     let same_ally = {
-        let a = world.clans.get(&clan_id).map(|c| c.ally_id).unwrap_or(0);
+        let a = world.clans.get(&clan_id).map_or(0, |c| c.ally_id);
         a != 0 && a == target.ally_id
     };
     if same_ally {
@@ -392,13 +392,7 @@ pub(crate) fn handle_request_stop_pledge_war(world: &mut World, client_id: u32, 
     if refuse_if_unauthorized(world, player, CL_PLEDGE_WAR) {
         return;
     }
-    if world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.reputation_score)
-        .unwrap_or(0)
-        <= 10000
-    {
+    if world.clans.get(&clan_id).map_or(0, |c| c.reputation_score) <= 10000 {
         send_sm_with(world, player, sm_ids::THE_CLAN_REPUTATION_IS_TOO_LOW, &[]);
         return;
     }
@@ -512,7 +506,7 @@ pub(crate) fn delete_clan_wars(world: &mut World, clan1: i32, clan2: i32) {
     broadcast_clan_status(world, clan2);
 }
 
-/// `ClanWar.clanWarTimeout` — 7 days of BLOOD_DECLARATION without an answer:
+/// `ClanWar.clanWarTimeout` — 7 days of `BLOOD_DECLARATION` without an answer:
 /// the war goes TIE and is torn down. A war gone MUTUAL in the meantime makes
 /// this a no-op (Java cancels the task; the state check is our seq).
 pub(crate) fn handle_clan_war_timeout(world: &mut World, attacker: i32, attacked: i32) {
@@ -578,7 +572,7 @@ pub(crate) fn rearm_clan_wars_at_boot(world: &mut World) {
 /// pipeline) has already checked: killer and victim are players outside
 /// PVP/siege zones, both clanned. Academy members on **either** side are
 /// exempt, as in Java — a clan cannot farm war points off its own trainees.
-/// (Java also runs an AntiFeed check, unported.)
+/// (Java also runs an `AntiFeed` check, unported.)
 pub(crate) fn clan_war_on_kill(world: &mut World, killer_oid: i32, victim_oid: i32) {
     let (killer_clan, killer_name) = match world.objects.get_component::<Player>(&killer_oid) {
         Some(p) => (p.clan_id, p.name.clone()),
@@ -614,8 +608,7 @@ pub(crate) fn clan_war_on_kill(world: &mut World, killer_oid: i32, victim_oid: i
         if world
             .clans
             .get(&victim_clan)
-            .map(|c| c.reputation_score)
-            .unwrap_or(0)
+            .map_or(0, |c| c.reputation_score)
             > 0
         {
             add_clan_reputation(world, victim_clan, -per_kill);

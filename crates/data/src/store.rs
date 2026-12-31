@@ -1,5 +1,5 @@
 //! The ECS object store — stage 2 of the `bevy_ecs` adoption
-//! (PLAN_ECS_STAGE2 §4). One `bevy_ecs::World` holds **all** world objects
+//! (`PLAN_ECS_STAGE2` §4). One `bevy_ecs::World` holds **all** world objects
 //! (players and NPCs alike) as entities distinguished by their components
 //! (`Player`/`Npc` residual cores double as the kind markers), plus one
 //! object-id → [`Entity`] index (Java's `World._allObjects` role — the id
@@ -29,10 +29,12 @@ use bevy_ecs::world::{EntityRef, Mut, World as EcsWorld};
 pub struct ObjectRef<'w>(EntityRef<'w>);
 
 impl<'w> ObjectRef<'w> {
+    #[must_use]
     pub fn get<C: Component>(&self) -> Option<&'w C> {
         self.0.get::<C>()
     }
 
+    #[must_use]
     pub fn has<C: Component>(&self) -> bool {
         self.0.contains::<C>()
     }
@@ -42,12 +44,13 @@ impl<'w> ObjectRef<'w> {
 #[derive(Default)]
 pub struct EntityStore {
     ecs: EcsWorld,
-    /// Game object id → ECS entity. FxHash — the id is internal, and this map
+    /// Game object id → ECS entity. `FxHash` — the id is internal, and this map
     /// fronts every by-id component access in the server.
     index: rustc_hash::FxHashMap<i32, Entity>,
 }
 
 impl EntityStore {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }

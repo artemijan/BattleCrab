@@ -5,7 +5,7 @@
 //! multi-GB geodata heap), the region keeps the raw little-endian file bytes
 //! memory-mapped and answers queries straight from them; the only parsed
 //! state is a 64K-entry byte-offset index locating each block (blocks are
-//! variable-length because of multilayer cells). See PLAN_GAME_SERVER §risks:
+//! variable-length because of multilayer cells). See `PLAN_GAME_SERVER` §risks:
 //! "mmap + read-only shared geodata".
 //!
 //! Because the mapped bytes stay read-only, runtime NSWE edits
@@ -79,7 +79,7 @@ impl Region {
         let mut offsets = vec![0u32; REGION_BLOCKS as usize];
         let mut pos: usize = 0;
         let bad = |msg: &str| io::Error::new(io::ErrorKind::InvalidData, msg.to_string());
-        for offset in offsets.iter_mut() {
+        for offset in &mut offsets {
             *offset = pos as u32;
             let &block_type = data.get(pos).ok_or_else(|| bad("truncated region file"))?;
             pos += 1;
@@ -142,6 +142,7 @@ impl Region {
 
     /// Java `checkNearestNswe` — can the cell nearest to `world_z` be exited
     /// in every direction of `nswe`? Flat blocks are open in all directions.
+    #[must_use]
     pub fn check_nearest_nswe(&self, geo_x: i32, geo_y: i32, world_z: i32, nswe: u8) -> bool {
         let pos = self.block_offset(geo_x, geo_y);
         match self.bytes.as_slice()[pos] {
@@ -160,6 +161,7 @@ impl Region {
     /// The raw NSWE bits of the cell nearest to `world_z` (flat blocks are open
     /// in every direction). Used by the admin geo-editor to read the current
     /// value before OR/AND-ing an edited bit.
+    #[must_use]
     pub fn nearest_nswe(&self, geo_x: i32, geo_y: i32, world_z: i32) -> u8 {
         let pos = self.block_offset(geo_x, geo_y);
         match self.bytes.as_slice()[pos] {
@@ -179,6 +181,7 @@ impl Region {
     /// different floor/level") it answers [`next_lower_z`](Self::next_lower_z)
     /// instead, so a creature under a bridge or in a cellar is not lifted onto
     /// the floor far above it.
+    #[must_use]
     pub fn nearest_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
         let nearest = self.nearest_layer_z(geo_x, geo_y, world_z);
         let pos = self.block_offset(geo_x, geo_y);
@@ -192,10 +195,11 @@ impl Region {
     /// [`nearest_z`](Self::nearest_z)'s far-floor rule. Java's NSWE reads and
     /// edits (`checkNearestNswe`, `set`/`unsetNearestNswe`) all work on this
     /// layer, so the engine keys its runtime NSWE edits by it.
+    #[must_use]
     pub fn nearest_layer_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
         let pos = self.block_offset(geo_x, geo_y);
         match self.bytes.as_slice()[pos] {
-            TYPE_FLAT => self.i16_at(pos + 1) as i32,
+            TYPE_FLAT => i32::from(self.i16_at(pos + 1)),
             TYPE_COMPLEX => cell_height(self.i16_at(pos + 1 + Self::cell_index(geo_x, geo_y) * 2)),
             _ => {
                 let cell = self.multilayer_cell_offset(pos + 1, geo_x, geo_y);
@@ -206,12 +210,14 @@ impl Region {
 
     /// Java `getNextLowerZ` — highest layer at or below `world_z` (or
     /// `world_z` itself if none).
+    #[must_use]
     pub fn next_lower_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
         self.next_z(geo_x, geo_y, world_z, true)
     }
 
     /// Java `getNextHigherZ` — lowest layer at or above `world_z` (or
     /// `world_z` itself if none).
+    #[must_use]
     pub fn next_higher_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
         self.next_z(geo_x, geo_y, world_z, false)
     }
@@ -236,7 +242,7 @@ impl Region {
         };
         let pos = self.block_offset(geo_x, geo_y);
         match self.bytes.as_slice()[pos] {
-            TYPE_FLAT => clamped(self.i16_at(pos + 1) as i32),
+            TYPE_FLAT => clamped(i32::from(self.i16_at(pos + 1))),
             TYPE_COMPLEX => clamped(cell_height(
                 self.i16_at(pos + 1 + Self::cell_index(geo_x, geo_y) * 2),
             )),
@@ -416,6 +422,7 @@ impl Region {
     /// Java `Region.saveToFile`: delete any existing file, then write the
     /// region (edits folded in). `false` on any I/O error, like Java's
     /// swallowed `IOException`.
+    #[must_use]
     pub fn save_to_file(&self, path: &Path, edits: &FxHashMap<(i32, i32, i32), u8>) -> bool {
         if path.exists() && std::fs::remove_file(path).is_err() {
             return false;
@@ -433,13 +440,13 @@ impl Region {
 /// `height << 1` with the new NSWE the same way, low-nibble bits of the
 /// shifted height falling to the NSWE nibble — heights are multiples of 8).
 pub(crate) fn encode_cell(height: i16, nswe: u8) -> i16 {
-    (((height as i32) << 1) as i16 & !0x000F) | nswe as i16
+    ((i32::from(height) << 1) as i16 & !0x000F) | i16::from(nswe)
 }
 
 /// Replace a cell/layer short's NSWE nibble, keeping its height bits — Java's
 /// `(height << 1) | newNswe` recombination in `ComplexBlock`/`MultilayerBlock`.
 fn with_nswe(cell: i16, nswe: u8) -> i16 {
-    (cell & !0x000F) | nswe as i16
+    (cell & !0x000F) | i16::from(nswe)
 }
 
 /// Low 4 bits of a complex/multilayer cell short: NSWE mask.
@@ -450,7 +457,7 @@ fn cell_nswe(data: i16) -> u8 {
 /// Bits 4..15, arithmetic-shifted: height in world units (Java
 /// `(short) (data & 0x0fff0) >> 1`).
 fn cell_height(data: i16) -> i32 {
-    ((data & !0x000F) >> 1) as i32
+    i32::from((data & !0x000F) >> 1)
 }
 
 #[cfg(test)]
@@ -465,7 +472,7 @@ mod tests {
     fn cell_encoding_round_trips() {
         for h in [-16384, -3480, -8, 0, 8, 1000, 16376] {
             let cell = encode_cell(h, 0b1010);
-            assert_eq!(cell_height(cell), h as i32, "height {h}");
+            assert_eq!(cell_height(cell), i32::from(h), "height {h}");
             assert_eq!(cell_nswe(cell), 0b1010);
         }
     }

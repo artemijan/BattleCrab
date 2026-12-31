@@ -14,7 +14,7 @@ const DOMINIC: i32 = 31350;
 const AQUILANI: i32 = 32780;
 const GREYMORE: i32 = 32757;
 const LETTER: i32 = 15529;
-const TELEPORT: (i32, i32, i32) = (118833, -80589, -2688);
+const TELEPORT: (i32, i32, i32) = (118_833, -80589, -2688);
 const MIN_LEVEL: i32 = 82;
 
 pub struct Q10288SecretMission;
@@ -81,8 +81,8 @@ impl QuestScript for Q10288SecretMission {
                     return None;
                 }
                 if ctx.is_cond(2) && has_letter {
-                    ctx.give_adena(106583, true);
-                    ctx.add_exp_and_sp(417788, 46320);
+                    ctx.give_adena(106_583, true);
+                    ctx.add_exp_and_sp(417_788, 46320);
                     ctx.exit_quest(false, true);
                 }
             }

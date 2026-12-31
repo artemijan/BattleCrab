@@ -1,6 +1,6 @@
 //! Punishment / jail (G31 slice 1): the jail effect (teleport + persist), the
 //! release path (`//unjail` + timed expiry), the login re-apply, and the
-//! JailZone keep-in.
+//! `JailZone` keep-in.
 
 use super::lobby_tests::restarted;
 use super::*;
@@ -15,8 +15,8 @@ use data::zone_data::{Zone, ZoneKind};
 use db::DbCommand;
 
 // Java `JailZone` locations.
-const JAIL_IN: (i32, i32) = (-114356, -249645);
-const JAIL_OUT: (i32, i32) = (17836, 170178);
+const JAIL_IN: (i32, i32) = (-114_356, -249_645);
+const JAIL_OUT: (i32, i32) = (17836, 170_178);
 
 /// `JailZone` teleports through Java's *scattering* flavour
 /// (`new TeleportTask(player, JAIL_IN_LOC)` → `randomOffset = true`), so the
@@ -159,7 +159,7 @@ fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
     punishment::enforce_jail_keep_in(&mut world, 3001, true);
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_eq!(pos(&world, 3001), inside);
-    assert!(texts(&drain(&mut out)).is_empty());
+    commons::assert_empty!(texts(&drain(&mut out)));
 
     {
         let p = world.position_mut(3001);
@@ -185,7 +185,7 @@ fn keep_in_ignores_a_free_player() {
     punishment::enforce_jail_keep_in(&mut world, 3001, true);
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_eq!(pos(&world, 3001), (50_000, 50_000));
-    assert!(texts(&drain(&mut out)).is_empty());
+    commons::assert_empty!(texts(&drain(&mut out)));
 }
 
 #[test]

@@ -123,8 +123,7 @@ pub(crate) fn buffs_snapshot<T>(
     world
         .objects
         .get_component::<Buffs>(&object_id)
-        .map(|buffs| buffs.0.iter().filter_map(f).collect())
-        .unwrap_or_default()
+        .map_or_default(|buffs| buffs.0.iter().filter_map(f).collect())
 }
 
 /// The effects whose Java handler gates on `Formulas.calcSkillEvasion` in its
@@ -273,7 +272,7 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::DeathLink { .. }
             | SkillEffect::EnergyDamage { .. }
             | SkillEffect::MagicalAbnormalDispelDamage { .. } => {
-                instant_families::instant_damage(world, &ctx, skill, effect)
+                instant_families::instant_damage(world, &ctx, skill, effect);
             }
             SkillEffect::ModifyVital { .. }
             | SkillEffect::ManaHeal { .. }
@@ -292,7 +291,7 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::RebalanceHp
             | SkillEffect::RebalanceHpSummon
             | SkillEffect::Cp { .. } => {
-                instant_families::instant_vitals(world, &ctx, skill, effect)
+                instant_families::instant_vitals(world, &ctx, skill, effect);
             }
             SkillEffect::Feed { .. }
             | SkillEffect::SummonAgathion { .. }
@@ -310,7 +309,7 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::Summon { .. }
             | SkillEffect::Unsummon { .. }
             | SkillEffect::SacrificeSummon => {
-                instant_families::instant_summon(world, &ctx, skill, effect)
+                instant_families::instant_summon(world, &ctx, skill, effect);
             }
             SkillEffect::Confuse { .. }
             | SkillEffect::RandomizeHate { .. }
@@ -325,7 +324,7 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::DeleteHate { .. }
             | SkillEffect::DeleteHateOfMe { .. }
             | SkillEffect::DeleteTopAgro { .. } => {
-                instant_families::instant_control(world, &ctx, skill, effect)
+                instant_families::instant_control(world, &ctx, skill, effect);
             }
             SkillEffect::KnockBack { .. }
             | SkillEffect::PullBack { .. }
@@ -341,7 +340,7 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::Escape { .. }
             | SkillEffect::Teleport { .. }
             | SkillEffect::CallPc { .. } => {
-                instant_families::instant_movement(world, &ctx, skill, effect)
+                instant_families::instant_movement(world, &ctx, skill, effect);
             }
             SkillEffect::TriggerSkill { .. }
             | SkillEffect::CallRandomSkill { .. }
@@ -355,7 +354,7 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::DispelBySlotProbability { .. }
             | SkillEffect::DispelByCategory { .. }
             | SkillEffect::StealAbnormal { .. } => {
-                instant_families::instant_skill_call(world, &ctx, skill, effect)
+                instant_families::instant_skill_call(world, &ctx, skill, effect);
             }
             SkillEffect::ClassChange { .. }
             | SkillEffect::GiveFame { .. }
@@ -380,7 +379,7 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::SetSkill { .. }
             | SkillEffect::GiveRecommendation { .. }
             | SkillEffect::OpenRecipeBook { .. } => {
-                instant_families::instant_grant(world, &ctx, skill, effect)
+                instant_families::instant_grant(world, &ctx, skill, effect);
             }
             SkillEffect::OpenDoor { .. }
             | SkillEffect::OpenChest
@@ -390,7 +389,7 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::Sow
             | SkillEffect::Harvesting
             | SkillEffect::ConsumeBody => {
-                instant_families::instant_gathering(world, &ctx, skill, effect)
+                instant_families::instant_gathering(world, &ctx, skill, effect);
             }
             SkillEffect::FlipBlock
             | SkillEffect::CreateHeadquarter { .. }
@@ -398,14 +397,14 @@ pub(crate) fn apply_instant_effects(
             | SkillEffect::TakeCastle { .. }
             | SkillEffect::TakeFort
             | SkillEffect::TakeFortStart => {
-                instant_families::instant_siege(world, &ctx, skill, effect)
+                instant_families::instant_siege(world, &ctx, skill, effect);
             }
             SkillEffect::NightStatModify { .. }
             | SkillEffect::SkillEvasion { .. }
             | SkillEffect::TransferDamageToPlayer
             | SkillEffect::Relax { .. }
             | SkillEffect::ChameleonRest { .. } => {
-                instant_families::instant_on_start(world, &ctx, skill, effect)
+                instant_families::instant_on_start(world, &ctx, skill, effect);
             }
             // `Distrust` works in `onStart`/`onExit`, on the buff apply and
             // expire paths; `AirBind` in `continuousInstant`.
@@ -665,13 +664,12 @@ fn cast_ctx(world: &World, caster_oid: i32, target_oid: i32, skill: &Skill) -> i
         world
             .objects
             .get_component::<data::model::Player>(&caster_oid)
-            .map(|p| {
+            .map_or((false, false), |p| {
                 (
                     p.is_charged_shot(data::model::ShotType::Spiritshots),
                     p.is_charged_shot(data::model::ShotType::BlessedSpiritshots),
                 )
             })
-            .unwrap_or((false, false))
     };
     // `Stat.SHOTS_BONUS`, read once per cast: `calcMagicDam`, `calcManaDam`
     // and `Heal` each fold it into their own spiritshot multiplier.
@@ -777,7 +775,7 @@ fn share_with_servitor(
     }
 }
 
-/// `DamOverTime.onStart` — a magic (non-toggle) DoT bursts for `power * 10` on
+/// `DamOverTime.onStart` — a magic (non-toggle) `DoT` bursts for `power * 10` on
 /// a magic-crit ("Tests show that 10 times HP DOT is taken during magic
 /// critical"), clamped to leave the target alive unless `canKill`. Each
 /// `DamOverTime` rolls its own crit, and the burst is a plain
@@ -811,8 +809,7 @@ fn dam_over_time_crit_burst(world: &mut World, caster_oid: i32, target_oid: i32,
             let cur_hp = world
                 .objects
                 .get_component::<Vitals>(&target_oid)
-                .map(|v| v.cur_hp)
-                .unwrap_or(0.0);
+                .map_or(0.0, |v| v.cur_hp);
             if damage >= cur_hp - 1.0 {
                 damage = cur_hp - 1.0;
             }

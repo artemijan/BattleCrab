@@ -82,8 +82,7 @@ fn send_item_info(world: &World, client_id: u32, item_oid: i32) {
         .data
         .item_data
         .get(item.item_id)
-        .map(|t| t.name.as_str())
-        .unwrap_or_default();
+        .map_or_default(|t| t.name.as_str());
     // `Item.getOwnerId()`: the looter's claim, which Java's `ResetOwner` task
     // clears when it runs out (lazily here, as the pickup check does).
     let owner = if world.tick < item.owner_until_tick {

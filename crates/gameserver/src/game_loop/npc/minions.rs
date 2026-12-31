@@ -197,13 +197,11 @@ pub(crate) fn live_pack(world: &World, master_oid: i32) -> Vec<i32> {
 /// sit the way retail players expect.
 pub(crate) fn minion_spot(world: &World, master_oid: i32) -> Option<(i32, i32, i32)> {
     let master_pos = maybe_position(world, master_oid)?;
-    let min_radius = npc_template(world, master_oid)
-        .map(|t| t.collision_radius as i32 + 30)
-        .unwrap_or(30);
+    let min_radius = npc_template(world, master_oid).map_or(30, |t| t.collision_radius as i32 + 30);
 
     let mut new_x = world.draw_range(min_radius * 2, (SPAWN_OFFSET * 2).max(min_radius * 2 + 1));
     let mut new_y = world.draw_range(new_x, (SPAWN_OFFSET * 2).max(new_x + 1));
-    new_y = (((new_y * new_y) - (new_x * new_x)) as f64).sqrt() as i32;
+    new_y = f64::from((new_y * new_y) - (new_x * new_x)).sqrt() as i32;
 
     new_x = if new_x > (SPAWN_OFFSET + min_radius) {
         master_pos.x + new_x - SPAWN_OFFSET
@@ -559,7 +557,7 @@ pub(crate) fn attach_minions(
     master_oid: i32,
     list: Vec<data::spawn_data::SpawnMinion>,
 ) -> usize {
-    if !npc_template(world, master_oid).is_some_and(|t| t.is_monster()) {
+    if !npc_template(world, master_oid).is_some_and(data::npc_data::NpcTemplate::is_monster) {
         return 0;
     }
     world

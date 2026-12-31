@@ -105,7 +105,7 @@ pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &
         reload_list_first_active(world, client_id, account);
     } else {
         set_list_first_active(world, client_id);
-        let delete_time = commons::util::now_millis() + world.delete_days as i64 * 86_400_000;
+        let delete_time = commons::util::now_millis() + i64::from(world.delete_days) * 86_400_000;
         let _ = world.db.send(db::DbCommand::MarkDelete {
             client_id,
             account,

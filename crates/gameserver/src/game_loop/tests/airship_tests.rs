@@ -13,7 +13,7 @@ const WATCHER: i32 = 3002;
 const GLUDIO_DEVICE: i32 = 32609;
 const GRACIA_DEVICE: i32 = 32607;
 /// By the Gludio Flight Device.
-const AT_GLUDIO: (i32, i32) = (-149360, 252900);
+const AT_GLUDIO: (i32, i32) = (-149_360, 252_900);
 const GET_ON: i16 = 0x64;
 const GET_OFF: i16 = 0x65;
 const SHIP_MOVE: i16 = 0x66;
@@ -35,8 +35,8 @@ fn fixture() -> Fixture {
     crate::game_loop::npc::spawn::spawn_npc_at(
         &mut world,
         GLUDIO_DEVICE,
-        -149360,
-        252936,
+        -149_360,
+        252_936,
         -136,
         16384,
     )
@@ -44,8 +44,8 @@ fn fixture() -> Fixture {
     crate::game_loop::npc::spawn::spawn_npc_at(
         &mut world,
         GRACIA_DEVICE,
-        -186809,
-        244435,
+        -186_809,
+        244_435,
         2671,
         19409,
     )
@@ -89,14 +89,14 @@ fn boarding_at_gludio_and_landing_in_gracia() {
 
     // A minute later it leaves, and the Gludio device says so.
     let out = run_until(&mut f, 1);
-    assert!(says(&out, 1800223), "departed for Gracia");
+    assert!(says(&out, 1_800_223), "departed for Gracia");
     assert!(out.iter().any(|p| is_ex(p, SHIP_MOVE)));
 
     // The warp-gate jump keeps everyone aboard.
     let out = run_until(&mut f, 2);
     assert!(aboard(&f.world, RIDER), "the jump does not drop riders");
     let ship_at = maybe_position(&f.world, f.ship).unwrap();
-    assert_eq!((ship_at.x, ship_at.y), (-167874, 256731));
+    assert_eq!((ship_at.x, ship_at.y), (-167_874, 256_731));
     let me = maybe_position(&f.world, RIDER).unwrap();
     assert_eq!(
         (me.x, me.y),
@@ -110,11 +110,14 @@ fn boarding_at_gludio_and_landing_in_gracia() {
 
     // Gracia: the device announces it, and the riders are set down.
     let out = run_until(&mut f, 4);
-    assert!(says(&out, 1800220), "arrived, leaving for Aden in a minute");
+    assert!(
+        says(&out, 1_800_220),
+        "arrived, leaving for Aden in a minute"
+    );
     assert!(!aboard(&f.world, RIDER));
     assert!(out.iter().any(|p| is_ex(p, GET_OFF)));
     let me = maybe_position(&f.world, RIDER).unwrap();
-    assert_eq!((me.x, me.y), (-186563, 243590));
+    assert_eq!((me.x, me.y), (-186_563, 243_590));
     let a = f.world.comp::<AirShip>(f.ship);
     assert_eq!(a.dock_id, 11);
 }
@@ -125,13 +128,13 @@ fn the_ship_returns_to_gludio() {
     run_until(&mut f, 4);
     let out = run_until(&mut f, 0);
     assert!(
-        says(&out, 1800222),
+        says(&out, 1_800_222),
         "arrived, leaving for Gracia in a minute"
     );
     let at = maybe_position(&f.world, f.ship).unwrap();
-    assert_eq!((at.x, at.y, at.z), (-149378, 252552, 198));
+    assert_eq!((at.x, at.y, at.z), (-149_378, 252_552, 198));
     let a = f.world.comp::<AirShip>(f.ship);
-    assert_eq!((a.dock_id, a.oust), (10, (-149379, 255246, -80)));
+    assert_eq!((a.dock_id, a.oust), (10, (-149_379, 255_246, -80)));
 }
 
 #[test]
@@ -232,7 +235,7 @@ fn others_see_the_ship_and_its_riders() {
 fn a_rider_teleported_away_is_off_the_ship() {
     let mut f = fixture();
     airships::board_from_device(&mut f.world, RIDER);
-    crate::game_loop::death::teleport_player(&mut f.world, RIDER, -84318, 244579, -3730);
+    crate::game_loop::death::teleport_player(&mut f.world, RIDER, -84318, 244_579, -3730);
     assert!(!aboard(&f.world, RIDER));
 }
 
@@ -246,7 +249,7 @@ fn logging_out_aboard_wakes_at_the_oust_point() {
     let me = maybe_position(&f.world, RIDER).unwrap();
     assert_eq!(
         (me.x, me.y, me.z),
-        (-186563, 243590, 2608),
+        (-186_563, 243_590, 2608),
         "Gracia, past the gate"
     );
 }

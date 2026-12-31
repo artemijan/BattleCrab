@@ -39,7 +39,7 @@ fn regen(world: &mut World, n: usize) {
 }
 
 /// NPC regen is the bare template value — no levelMod, no CON bonus, no
-/// standing multiplier (all of those live inside Java's isPlayer() branch) —
+/// standing multiplier (all of those live inside Java's `isPlayer()` branch) —
 /// times the configured multiplier, which is a raid boss's own.
 #[test]
 fn a_wounded_npc_heals_at_its_template_rate() {
@@ -95,7 +95,7 @@ fn regen_continues_during_combat() {
 
 /// Nearby clients get the refreshed HP bar of a healing mob, and nothing about
 /// one at full HP/MP: every such NPC in the world would otherwise emit a
-/// StatusUpdate every 3 s, tens of thousands of packets for no visible change.
+/// `StatusUpdate` every 3 s, tens of thousands of packets for no visible change.
 #[test]
 fn only_a_healing_mob_broadcasts_its_hp_bar() {
     let (mut world, _db, _l) = regen_world();

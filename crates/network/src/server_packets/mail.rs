@@ -35,13 +35,14 @@ impl MailListView {
         w.write_i32(self.message_id);
         w.write_string(&self.subject);
         w.write_string(&self.counterparty);
-        w.write_i32(self.locked as i32);
+        w.write_i32(i32::from(self.locked));
         w.write_i32(self.expiration_seconds);
-        w.write_i32(self.unread as i32);
+        w.write_i32(i32::from(self.unread));
     }
 }
 
 /// `ExShowReceivedPostList` (0xFE 0xAB) — the inbox.
+#[must_use]
 pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_RECEIVED_POST_LIST.writer();
     w.write_i32(now_seconds);
@@ -61,9 +62,9 @@ pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> V
         };
         m.write_summary(&mut w);
         // "deletable": every mail but the auction house's letters.
-        w.write_i32(!commission as i32);
-        w.write_i32(m.has_attachments as i32);
-        w.write_i32(m.returned as i32);
+        w.write_i32(i32::from(!commission));
+        w.write_i32(i32::from(m.has_attachments));
+        w.write_i32(i32::from(m.returned));
         w.write_i32(0); // SysString slot, unused
     }
     w.write_i32(MESSAGE_FEE as i32);
@@ -72,6 +73,7 @@ pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> V
 }
 
 /// `ExShowSentPostList` (0xFE 0xAD) — the outbox.
+#[must_use]
 pub fn ex_show_sent_post_list(now_seconds: i32, mails: &[MailListView]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_SENT_POST_LIST.writer();
     w.write_i32(now_seconds);
@@ -79,7 +81,7 @@ pub fn ex_show_sent_post_list(now_seconds: i32, mails: &[MailListView]) -> Vec<u
     for m in mails {
         m.write_summary(&mut w);
         w.write_i32(1);
-        w.write_i32(m.has_attachments as i32);
+        w.write_i32(i32::from(m.has_attachments));
         w.write_i32(0);
     }
     w.into_bytes()
@@ -96,6 +98,7 @@ fn write_attachments(w: &mut PacketWriter, items: &[(&ItemInstance, &ItemTemplat
 }
 
 /// `ExReplyReceivedPost` (0xFE 0xAC) — one opened inbox message.
+#[must_use]
 pub fn ex_reply_received_post(
     message: &data::model::mail::Message,
     sender_name: &str,
@@ -124,8 +127,8 @@ pub fn ex_reply_received_post(
         _ => {}
     }
     w.write_i32(message.id);
-    w.write_i32(message.is_locked() as i32);
-    w.write_i32(message.returned as i32); // `Returnd` (Java writes a literal 0)
+    w.write_i32(i32::from(message.is_locked()));
+    w.write_i32(i32::from(message.returned)); // `Returnd` (Java writes a literal 0)
     w.write_string(sender_name);
     w.write_string(&message.subject);
     w.write_string(&message.content);
@@ -134,20 +137,21 @@ pub fn ex_reply_received_post(
     // `ReturnAble`: what `RequestRejectPostAttachment` accepts, and never a
     // mail that already came back.
     let returnable = message.has_attachments && !message.mail_type.is_system() && !message.returned;
-    w.write_i32(returnable as i32);
+    w.write_i32(i32::from(returnable));
     // `SenderId`: the npc whose name heads an `Npc` mail; every other type
     // shows its name another way and ignores this. Clients released before
     // 2026-12-27 read the returned flag here, as Java writes it.
     w.write_i32(if message.mail_type == MailType::Npc {
         message.sender_id
     } else {
-        message.returned as i32
+        i32::from(message.returned)
     });
     w.into_bytes()
 }
 
 /// `ExReplySentPost` (0xFE 0xAE) — one opened outbox message. Note the layout
 /// differs from the inbox twin: no `Returnd` int after `locked`.
+#[must_use]
 pub fn ex_reply_sent_post(
     message_id: i32,
     locked: bool,
@@ -162,14 +166,14 @@ pub fn ex_reply_sent_post(
     let mut w = opcodes::EX_SHOW_SENT_POST.writer();
     w.write_i32(0); // `Sentbysystem`: a player's own mail is always `Regular`
     w.write_i32(message_id);
-    w.write_i32(locked as i32);
+    w.write_i32(i32::from(locked));
     w.write_string(receiver_name);
     w.write_string(subject);
     w.write_string(content);
     write_attachments(&mut w, items);
     w.write_i64(req_adena);
-    w.write_i32(has_attachments as i32); // can still be cancelled
-    w.write_i32(returned as i32); // past the end of what the client reads
+    w.write_i32(i32::from(has_attachments)); // can still be cancelled
+    w.write_i32(i32::from(returned)); // past the end of what the client reads
     w.into_bytes()
 }
 
@@ -178,6 +182,7 @@ pub fn ex_reply_sent_post(
 /// the `Item` (`owner` is the sender's [`OwnerRows`]).
 ///
 /// [`OwnerRows`]: crate::enter_world::OwnerRows
+#[must_use]
 pub fn ex_reply_post_item_list(
     send_type: u8,
     items: &[(&ItemInstance, &ItemTemplate)],
@@ -197,9 +202,10 @@ pub fn ex_reply_post_item_list(
 
 /// `ExChangePostState` (0xFE 0xB4) — tell the client a message changed state.
 /// `received_board` picks the inbox (true) or outbox (false) list.
+#[must_use]
 pub fn ex_change_post_state(received_board: bool, message_ids: &[i32], change_id: i32) -> Vec<u8> {
     let mut w = opcodes::EX_CHANGE_POST_STATE.writer();
-    w.write_i32(received_board as i32);
+    w.write_i32(i32::from(received_board));
     w.write_i32(message_ids.len() as i32);
     for id in message_ids {
         w.write_i32(*id);
@@ -209,17 +215,20 @@ pub fn ex_change_post_state(received_board: bool, message_ids: &[i32], change_id
 }
 
 /// `ExNoticePostArrived` (0xFE 0xAA) — the "you have mail" chime.
+#[must_use]
 pub fn ex_notice_post_arrived(play_animation: bool) -> Vec<u8> {
-    opcodes::EX_NOTICE_POST_ARRIVED.ints(&[play_animation as i32])
+    opcodes::EX_NOTICE_POST_ARRIVED.ints(&[i32::from(play_animation)])
 }
 
 /// `ExNoticePostSent` (0xFE 0xB5) — sent confirmation. Java writes the
 /// `EX_REPLY_WRITE_POST` opcode for this packet; kept verbatim.
+#[must_use]
 pub fn ex_notice_post_sent(play_animation: bool) -> Vec<u8> {
-    opcodes::EX_REPLY_WRITE_POST.ints(&[play_animation as i32])
+    opcodes::EX_REPLY_WRITE_POST.ints(&[i32::from(play_animation)])
 }
 
 /// `ExUnReadMailCount` (0xFE 0x13C) — the unread badge.
+#[must_use]
 pub fn ex_unread_mail_count(count: i32) -> Vec<u8> {
     opcodes::EX_UN_READ_MAIL_COUNT.ints(&[count])
 }

@@ -106,7 +106,7 @@ fn mirror_parts(
 /// `CreatureSay.runImpl(receiver)` for a line built outside [`ChatLine`] — an
 /// announcement, a GM-channel notice, a server line: the `Snoop` fields are
 /// read back out of the `SAY2` bytes. Java's `Snoop` writes a null sender
-/// name or text as an empty string (the system-message and NpcString forms).
+/// name or text as an empty string (the system-message and `NpcString` forms).
 pub(crate) fn mirror_say(world: &World, receiver: i32, packet: &[u8]) {
     if !is_snooped(world, receiver) {
         return;

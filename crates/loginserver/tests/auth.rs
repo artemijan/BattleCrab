@@ -1,4 +1,4 @@
-//! M3 acceptance: RequestAuthLogin against SQLite — auto-create, wrong
+//! M3 acceptance: `RequestAuthLogin` against SQLite — auto-create, wrong
 //! password, temp/permanent bans, double login, failed-attempt IP ban, and
 //! the dashboard's `ip_bans` list.
 

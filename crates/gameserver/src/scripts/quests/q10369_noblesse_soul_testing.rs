@@ -50,17 +50,17 @@ const HOT_SPRINGS: [i32; 4] = [21320, 21322, 21323, 21314];
 const MIN_LEVEL: i32 = 75;
 const MOVIE_SC_NOBLE_OPENING: i32 = 99;
 const MOVIE_SC_NOBLE_ENDING: i32 = 100;
-const CONGRATULATIONS_YOU_ARE_NOW_A_NOBLESSE: i32 = 1802581;
-const OPEN_THE_ITEM_SCREEN_AND_DOUBLE_CLICK_THE_EMPTY_WATER_BOTTLE: i32 = 574905;
-const IF_YOU_DOUBLE_CLICK_THE_HELPING_SEED_ITEM_A_TREE_OF_HELPING_WILL_BE_PLANTED: i32 = 574908;
-const IF_YOU_DOUBLE_CLICK_THE_EMPTY_BOTTLE_IT_WILL_BECOME_FULL_OF_WATER: i32 = 574906;
-const CLICK_THE_FLAME_FLOWER_THEN_DOUBLE_CLICK_THE_TROWEL: i32 = 574907;
-const CLICK_ON_THE_SUMMONING_STONE_TO_TALK_TO_LANYA_THE_WATER_SPIRIT: i32 = 1802584;
+const CONGRATULATIONS_YOU_ARE_NOW_A_NOBLESSE: i32 = 1_802_581;
+const OPEN_THE_ITEM_SCREEN_AND_DOUBLE_CLICK_THE_EMPTY_WATER_BOTTLE: i32 = 574_905;
+const IF_YOU_DOUBLE_CLICK_THE_HELPING_SEED_ITEM_A_TREE_OF_HELPING_WILL_BE_PLANTED: i32 = 574_908;
+const IF_YOU_DOUBLE_CLICK_THE_EMPTY_BOTTLE_IT_WILL_BECOME_FULL_OF_WATER: i32 = 574_906;
+const CLICK_THE_FLAME_FLOWER_THEN_DOUBLE_CLICK_THE_TROWEL: i32 = 574_907;
+const CLICK_ON_THE_SUMMONING_STONE_TO_TALK_TO_LANYA_THE_WATER_SPIRIT: i32 = 1_802_584;
 
 const BOTTLE_HINT: &str = "bottle_hint";
 const HELPING_TREE_MS: u64 = 300_000;
 /// The two places of the helping tree, and how near its device stands.
-const TREES: [(i32, i32, i32, i32); 2] = [(148223, 14869, -1368, 23), (22036, -49785, -1296, 23)];
+const TREES: [(i32, i32, i32, i32); 2] = [(148_223, 14869, -1368, 23), (22036, -49785, -1296, 23)];
 const TREE_RANGE: f64 = 2000.0;
 fn can_progress(ctx: &QuestCtx) -> bool {
     ctx.has_qs() && ctx.is_started() && ctx.player_level() >= MIN_LEVEL && ctx.is_subclass_active()
@@ -348,7 +348,7 @@ impl QuestScript for Q10369NoblesseSoulTesting {
         if ctx.player == 0 || !ctx.has_qs() || !ctx.is_started() {
             return;
         }
-        if ctx.is_cond(6) && !(ctx.quest_items_count(HOT_SPRINGS_WATER_BOTTLE) > 0) {
+        if ctx.is_cond(6) && (ctx.quest_items_count(HOT_SPRINGS_WATER_BOTTLE) <= 0) {
             ctx.send_screen_message_npc_string(
                 OPEN_THE_ITEM_SCREEN_AND_DOUBLE_CLICK_THE_EMPTY_WATER_BOTTLE,
                 2,
@@ -370,7 +370,7 @@ impl QuestScript for Q10369NoblesseSoulTesting {
                 IF_YOU_DOUBLE_CLICK_THE_EMPTY_BOTTLE_IT_WILL_BECOME_FULL_OF_WATER,
                 2,
                 5000,
-            )
+            );
         })]
     }
 

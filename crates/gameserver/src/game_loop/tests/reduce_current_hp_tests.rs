@@ -18,8 +18,7 @@ fn hp_cp(world: &World, oid: i32) -> f64 {
         + world
             .objects
             .get_component::<PlayerVitals>(&oid)
-            .map(|v| v.cur_cp)
-            .unwrap_or(0.0)
+            .map_or(0.0, |v| v.cur_cp)
 }
 
 /// On top of what `stat` already has, where `set_add_modifier` replaces it.

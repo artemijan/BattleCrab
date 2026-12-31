@@ -236,7 +236,7 @@ fn armed(effect: SkillEffect) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkC
 }
 
 /// One `reduceCurrentHp` from the player onto the mob with an explicit hit
-/// context — the shape skill, reflect and DoT damage arrive in.
+/// context — the shape skill, reflect and `DoT` damage arrive in.
 fn land_hit(world: &mut World, hit: combat::DamageHit) {
     combat::apply_physical_damage(world, PLAYER, MOB_OID, 1.0, hit);
 }
@@ -268,7 +268,7 @@ fn allow_flags_split_swings_from_skill_hits() {
     assert!(triggered(&world, PLAYER), "skill-only: a skill hit fires");
 }
 
-/// Reflected damage and DoT ticks are both excluded by default; `allowReflect`
+/// Reflected damage and `DoT` ticks are both excluded by default; `allowReflect`
 /// lets the former through, nothing lets the latter.
 #[test]
 fn reflect_and_dot_hits_are_gated() {
@@ -515,7 +515,7 @@ fn a_received_trigger_reads_the_hp_percent_as_an_int() {
             hp_percent: 50,
         });
         pump(&mut world, TRIGGERED, 1, |s| {
-            s.target_type = TargetType::Self_
+            s.target_type = TargetType::Self_;
         });
         let v = world.vitals_mut(PLAYER);
         v.cur_hp = f64::from(v.max_hp) * share;

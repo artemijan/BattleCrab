@@ -66,15 +66,15 @@ const NOETI_SAYS: &str = "NOETI_SAY2";
 
 // NpcStringIds
 /// "They are rookie rebellions." and the three after it.
-const FIRST_TAUNT: i32 = 2010091;
-const PHANTOM_IMAGE: i32 = 2010097;
-const HOW_DARE_YOU_CHALLENGE_ME: i32 = 1010581;
-const I_WILL_COME_BACK_ALIVE: i32 = 10307002;
-const HA_HA_HA_HA: i32 = 2010067;
-const UNFORTUNATELY_THEY_RAN_AWAY: i32 = 2010070;
-const YOU_THINK_YOU_CAN_FIND_ME: i32 = 2010064;
-const THEN_TRY: i32 = 2010065;
-const YOU_RE_STILL_TRYING: i32 = 2010066;
+const FIRST_TAUNT: i32 = 2_010_091;
+const PHANTOM_IMAGE: i32 = 2_010_097;
+const HOW_DARE_YOU_CHALLENGE_ME: i32 = 1_010_581;
+const I_WILL_COME_BACK_ALIVE: i32 = 10_307_002;
+const HA_HA_HA_HA: i32 = 2_010_067;
+const UNFORTUNATELY_THEY_RAN_AWAY: i32 = 2_010_070;
+const YOU_THINK_YOU_CAN_FIND_ME: i32 = 2_010_064;
+const THEN_TRY: i32 = 2_010_065;
+const YOU_RE_STILL_TRYING: i32 = 2_010_066;
 
 const CREATURE_SEE_NPCS: &[i32] = &[
     FAIRY_REBEL,
@@ -114,7 +114,7 @@ fn help(ctx: &mut QuestCtx, world: i32) {
     } else if ctx.npc_prey(npc).is_none()
         && crate::game_loop::client::user_commands::in_combat(ctx.world, player)
         && let Some(prey) = ctx.npc_target(player)
-        && npc_template(ctx.world, prey).is_some_and(|t| t.is_monster())
+        && npc_template(ctx.world, prey).is_some_and(data::npc_data::NpcTemplate::is_monster)
         && !ctx.is_oid_dead(prey)
     {
         ctx.npc_attack_desire(npc, prey);

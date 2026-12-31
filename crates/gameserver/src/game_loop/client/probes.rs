@@ -43,6 +43,7 @@
 //! cap resets every time a client bounces to character select and back.
 
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 
 use tracing::warn;
 
@@ -162,12 +163,12 @@ fn payload(body: &[u8]) -> String {
         return "empty".to_string();
     }
     let mut out = String::with_capacity(MAX_PAYLOAD_PREVIEW * 3 + 16);
-    out.push_str(&format!("{} B [", body.len()));
+    let _ = write!(out, "{} B [", body.len());
     for (i, b) in body.iter().take(MAX_PAYLOAD_PREVIEW).enumerate() {
         if i > 0 {
             out.push(' ');
         }
-        out.push_str(&format!("{b:02x}"));
+        let _ = write!(out, "{b:02x}");
     }
     if body.len() > MAX_PAYLOAD_PREVIEW {
         out.push_str(" …");

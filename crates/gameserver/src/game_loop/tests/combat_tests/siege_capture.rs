@@ -530,9 +530,9 @@ fn a_capture_clears_the_old_owners_castle() {
     // An upgraded gate, an armed trap and a rented function.
     let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(24190001, DoorOpenMethod::None),
+        test_door(24_190_001, DoorOpenMethod::None),
     );
-    crate::game_loop::siege::treasury::set_door_upgrade(&mut world, 24190001, 3);
+    crate::game_loop::siege::treasury::set_door_upgrade(&mut world, 24_190_001, 3);
     crate::game_loop::siege::treasury::set_trap_upgrade(&mut world, 3, 0, 2);
     world.castle_functions.insert(
         (3, 1),
@@ -562,7 +562,7 @@ fn a_capture_clears_the_old_owners_castle() {
         "the hired rows are spent"
     );
     assert_eq!(
-        crate::game_loop::siege::treasury::door_upgrade_ratio(&world, 24190001),
+        crate::game_loop::siege::treasury::door_upgrade_ratio(&world, 24_190_001),
         1,
         "the door upgrade is gone"
     );

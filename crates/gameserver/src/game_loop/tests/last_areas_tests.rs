@@ -175,7 +175,7 @@ fn nemo_lends_a_maguen_for_a_trial() {
     }
     assert!(had, "the plasma came");
     assert!(!has_buff(&world, PLAYER, plasma), "and went with the trial");
-    assert!(living(&world, 18839).is_empty());
+    commons::assert_empty!(living(&world, 18839));
     event(&mut world, nemo, "Nemo", "summonMaguen");
     assert_eq!(living(&world, 18839).len(), 1, "and another");
 }
@@ -227,7 +227,7 @@ fn plasmas_become_powers_or_explode() {
         assert_eq!(says(&out, 1_801_154), explodes);
         let left = (6367..=6369).any(|p| has_buff(&world, PLAYER, p));
         assert!(!left);
-        assert!(living(&world, 18839).is_empty());
+        commons::assert_empty!(living(&world, 18839));
     }
 }
 
@@ -237,7 +237,7 @@ fn the_megaliths_go_from_stage_to_stage() {
     enchanted_megaliths::start(&mut world);
     let guards = living(&world, 23363).len();
     assert!(guards > 0);
-    assert!(living(&world, 23367).is_empty());
+    commons::assert_empty!(living(&world, 23367));
     let title = |world: &World| {
         let npc = living(world, 23363)[0];
         world.comp::<Npc>(npc).title_string
@@ -268,8 +268,8 @@ fn the_megaliths_go_from_stage_to_stage() {
     assert_eq!(quest_cond(&world, PLAYER, quest), Some(2));
     next_stage(&mut world);
     pass(&mut world, 90);
-    assert!(living(&world, 23363).is_empty());
-    assert!(!living(&world, 23367).is_empty());
+    commons::assert_empty!(living(&world, 23363));
+    assert_ne!(living(&world, 23367), [] as [i32; 0]);
     drain(&mut rx);
     notify_enter_zone(&mut world, PLAYER, 40101);
     let out = drain(&mut rx);
@@ -282,7 +282,7 @@ fn the_megaliths_go_from_stage_to_stage() {
 
     next_stage(&mut world);
     assert_eq!(living(&world, 23363).len(), guards);
-    assert!(living(&world, 23367).is_empty());
+    commons::assert_empty!(living(&world, 23367));
 }
 
 #[test]
@@ -334,7 +334,7 @@ fn burnsteins_spies_go_with_him() {
     let burnstein = npc_here(&mut world, 23587);
     assert_eq!(living(&world, 23589).len(), 18);
     slay(&mut world, PLAYER, burnstein);
-    assert!(living(&world, 23589).is_empty());
+    commons::assert_empty!(living(&world, 23589));
 }
 
 /// A raider shouts one of four lines at a blow in eleven, and in seven deaths
@@ -357,7 +357,7 @@ fn the_raiders_of_the_atelia_fortress_shout_and_raise_the_alert() {
     for line in 0..4 {
         assert_eq!(struck(&mut world, &[90, line]), [1_802_952 + line]);
     }
-    assert!(struck(&mut world, &[91]).is_empty());
+    commons::assert_empty!(struck(&mut world, &[91]));
 
     for (rolls, on_alert) in [
         (&[7][..], [0, 0, 0, 0]),
@@ -682,7 +682,7 @@ fn lailly_asks_for_patience() {
 #[test]
 fn a_portal_zone_takes_one_elsewhere() {
     let (mut world, _rx) = unhurt_world(80);
-    notify_enter_zone(&mut world, PLAYER, 200217);
+    notify_enter_zone(&mut world, PLAYER, 200_217);
     assert!(near(&world, PLAYER, (-34_900, 83_422, 0), 10.0));
 }
 

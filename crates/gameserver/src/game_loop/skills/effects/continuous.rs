@@ -487,11 +487,11 @@ fn resists_outright(world: &mut World, caster_oid: i32, target_oid: i32, skill: 
 /// report the outcome to the caster with the computed chance baked in — a
 /// "landed with X% chance on <target>" line on success, or a
 /// "<target> has resisted <skill>: X%" line on a failed roll (which also skips
-/// the buff and its DoT ticks). Self-targeted casts never resist (Java's
+/// the buff and its `DoT` ticks). Self-targeted casts never resist (Java's
 /// `target != attacker`). Buffs and always-land debuffs (`-1`) fall straight
 /// through. `activateRate == -1` is filtered here so those consume no roll
 /// (keeps the ordering of the remaining rolls stable). Both lines are
-/// single-target only so an AoE debuff doesn't spam one line per target.
+/// single-target only so an `AoE` debuff doesn't spam one line per target.
 ///
 /// True when the target resisted.
 ///
@@ -550,7 +550,7 @@ fn land_roll_resists(world: &mut World, caster_oid: i32, target_oid: i32, skill:
         );
         // Java: resisted when `finalRate <= Rnd.get(100)` (0-99). Roll before the
         // message so the outcome line reflects it and the roll order stays stable.
-        let resisted = rate <= world.roll(100) as f64;
+        let resisted = rate <= f64::from(world.roll(100));
         if skill.affect_scope == data::model::skill::target::AffectScope::Single {
             // Two of this server's own messages (ids 9000/9001), so the client
             // renders and colours them like any other rather than receiving a
@@ -782,10 +782,10 @@ fn continuous_instant_starts(
             SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
             // `continuousInstant`, run as the buff lands.
             SkillEffect::Disarmor { slot } => {
-                crate::game_loop::items::disarmor_start(world, target_oid, *slot)
+                crate::game_loop::items::disarmor_start(world, target_oid, *slot);
             }
             SkillEffect::AbsorbDamage { damage, per } => {
-                super::triggers::listeners::absorb_damage_start(world, target_oid, *damage, *per)
+                super::triggers::listeners::absorb_damage_start(world, target_oid, *damage, *per);
             }
             // `KnockBack.continuousInstant` — `startParalyze()`, raid or not,
             // then the knock-down push unless one already holds the victim.

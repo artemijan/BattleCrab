@@ -525,7 +525,9 @@ impl Runner {
                 self.send(packet(0x17, |w| {
                     w.write_i32(oid);
                     w.write_i64(count);
-                    at.iter().for_each(|v| w.write_i32(*v));
+                    for v in &at {
+                        w.write_i32(*v);
+                    }
                 }))
                 .await?;
                 self.wait(Duration::from_millis(400)).await
@@ -888,7 +890,9 @@ impl Runner {
         let at = self.world()?.pos;
         self.send(packet(0x1F, |w| {
             w.write_i32(oid);
-            at.iter().for_each(|v| w.write_i32(*v));
+            for v in &at {
+                w.write_i32(*v);
+            }
             w.write_u8(0);
         }))
         .await
@@ -938,7 +942,9 @@ impl Runner {
                 .map(|i| from[i] + (f64::from(to[i] - from[i]) * part) as i32)
                 .collect();
             self.send(packet(0x59, |w| {
-                at.iter().for_each(|v| w.write_i32(*v));
+                for v in &at {
+                    w.write_i32(*v);
+                }
                 w.write_i32(0);
                 w.write_i32(0);
             }))

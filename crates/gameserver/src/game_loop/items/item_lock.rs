@@ -77,7 +77,7 @@ pub(crate) fn drop_requests_of_removed(world: &mut World, player: i32) {
         .objects
         .get_component_mut::<Inventory>(&player)
         .filter(|inv| inv.has_removed_objects())
-        .map(|inv| inv.take_removed_objects())
+        .map(data::model::inventory::Inventory::take_removed_objects)
     else {
         return;
     };

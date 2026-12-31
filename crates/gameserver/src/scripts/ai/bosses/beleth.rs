@@ -422,7 +422,7 @@ fn wave(ctx: &mut QuestCtx) {
         let at = on_circle(650.0, f64::from(i) * 0.39, CENTER.1);
         places.push((at, i % 2 == 1));
     }
-    let middle = |a: (i32, i32), b: (i32, i32)| ((a.0 + b.0) / 2, (a.1 + b.1) / 2);
+    let middle = |a: (i32, i32), b: (i32, i32)| (i32::midpoint(a.0, b.0), i32::midpoint(a.1, b.1));
     let corner = |i: i32| on_circle(1700.0, f64::from(i % 4) * 1.57 + 0.78, CENTER.1);
     for i in 0..4 {
         let (a, b) = (corner(i), corner(i + 1));
@@ -543,7 +543,7 @@ fn go_on(ctx: &mut QuestCtx) {
                 .world
                 .objects
                 .get_component::<data::model::components::stats::Speeds>(&npc)
-                .map_or(160.0, |s| s.move_speed())
+                .map_or(160.0, data::model::components::stats::Speeds::move_speed)
                 .max(1.0);
             let ms = (away.max(0.0) / speed * 1000.0) as u64;
             ctx.add_timer(CHASED, ms.max(100), npc, player);

@@ -1,4 +1,4 @@
-//! NornilTeleportDevice — port of `ai/others/NornilTeleportDevice`. Each
+//! `NornilTeleportDevice` — port of `ai/others/NornilTeleportDevice`. Each
 //! device in Nornil's Garden shows the page for its `device_place` and
 //! moves the player between the garden's five points.
 

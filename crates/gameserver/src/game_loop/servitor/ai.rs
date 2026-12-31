@@ -941,13 +941,11 @@ fn use_pet_skill(
         world
             .objects
             .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-            .map(|p| p.level)
-            .unwrap_or(0),
+            .map_or(0, |p| p.level),
         world
             .objects
             .get_component::<data::model::Player>(&owner_oid)
-            .map(|p| p.level)
-            .unwrap_or(0),
+            .map_or(0, |p| p.level),
     );
     // "Your pet is too high level to control." — a pet more than 20 levels
     // above its owner stops taking orders.
@@ -964,8 +962,9 @@ fn use_pet_skill(
     let max_skill_level = world.data.skill_data.max_level(skill_id);
     let level = npc_template_id(world, pet_oid)
         .and_then(|id| world.data.pet_data.get(id))
-        .map(|t| t.available_level(skill_id, pet_level, max_skill_level))
-        .unwrap_or(0);
+        .map_or(0, |t| {
+            t.available_level(skill_id, pet_level, max_skill_level)
+        });
     if level > 0
         && let Some(skill) = skills::skill_by_id(world, skill_id, level)
     {

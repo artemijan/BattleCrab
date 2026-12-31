@@ -41,14 +41,17 @@ pub struct Account {
 impl Account {
     /// The subject a session cookie or one-time token is issued for. A master
     /// account has no login, so its address is the only stable handle it has.
+    #[must_use]
     pub fn subject(&self) -> &str {
         self.email.as_deref().unwrap_or_default()
     }
 
+    #[must_use]
     pub fn is_master(&self) -> bool {
         self.login.is_none()
     }
 
+    #[must_use]
     pub fn is_verified(&self) -> bool {
         self.is_verified.unwrap_or(0) != 0
     }
@@ -77,6 +80,7 @@ pub(crate) fn email_eq(email: &str) -> Expr {
 /// Logins are matched case-insensitively and stored lowercase, matching
 /// `loginserver::dao` (`AccountInfo` lowercases, and the game keys its authed
 /// clients on the lowercase form).
+#[must_use]
 pub fn normalize_login(login: &str) -> String {
     commons::crypt::trim_credential(login).to_lowercase()
 }
@@ -84,6 +88,7 @@ pub fn normalize_login(login: &str) -> String {
 /// Addresses are stored lowercased and compared case-insensitively. The local
 /// part is technically case-sensitive per RFC 5321, but no mail provider in
 /// practice treats it that way, and users do not recall how they capitalised it.
+#[must_use]
 pub fn normalize_email(email: &str) -> String {
     commons::crypt::trim_credential(email).to_lowercase()
 }

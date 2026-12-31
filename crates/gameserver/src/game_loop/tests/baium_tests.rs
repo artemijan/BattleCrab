@@ -95,12 +95,12 @@ use crate::game_loop::npc::bosses::boss_threat::BossThreat;
 
 fn threat(world: &World, oid: i32) -> [(i32, i32); 3] {
     let threat = world.comp_opt::<BossThreat>(oid);
-    threat.map(|t| t.slots).unwrap_or_default()
+    threat.map_or_default(|t| t.slots)
 }
 
 fn wound_baium_to(world: &mut World, fraction: f64) {
     let v = world.vitals_mut(BAIUM_OID);
-    v.cur_hp = v.max_hp as f64 * fraction;
+    v.cur_hp = f64::from(v.max_hp) * fraction;
 }
 
 /// These two read the table straight after weighting, via `on_boss_damage`
@@ -450,7 +450,7 @@ fn at_rest_or_waiting_baium_is_a_stone() {
     }
 }
 
-/// **Waking the stone raises Baium.** The status flips ALIVE→IN_FIGHT (locking
+/// **Waking the stone raises Baium.** The status flips `ALIVE→IN_FIGHT` (locking
 /// entry), the statue is removed, the live boss appears, and the cinematic is
 /// armed.
 #[test]
@@ -613,7 +613,7 @@ use crate::game_loop::npc::bosses::baium::{EntryOutcome, TELE_CUBE};
 
 /// **The fight's state is read before the fabric.** A player without a fabric
 /// still sees "it's busy" mid-fight and "it's over" once Baium is dead — Java's
-/// order, which a reordering would silently lose (they'd get NoFabric instead).
+/// order, which a reordering would silently lose (they'd get `NoFabric` instead).
 #[test]
 fn the_vortex_reads_the_fight_before_the_fabric() {
     let (mut world, _db, _l) = baium_world();
@@ -652,7 +652,7 @@ use crate::game_loop::npc::bosses::combat::{BossCombat, anti_strider};
 
 /// **Thirty minutes with nobody landing a hit resets the fight:** the zone is
 /// emptied, the sleeping stone goes back and Baium reverts to ALIVE (Java's
-/// CHECK_ATTACK reset). `18_000` ticks = 30 min at 10 ticks/s.
+/// `CHECK_ATTACK` reset). `18_000` ticks = 30 min at 10 ticks/s.
 #[test]
 fn a_thirty_minute_idle_reverts_baium_to_stone() {
     let (mut world, _db, _l) = lair_world();
@@ -836,11 +836,7 @@ fn a_skill_hit_on_baium_is_not_weighted_as_melee() {
         },
     );
     let t = threat(&world, BAIUM_OID);
-    let v = t
-        .iter()
-        .find(|(id, _)| *id == PLAYER)
-        .map(|s| s.1)
-        .unwrap_or(0);
+    let v = t.iter().find(|(id, _)| *id == PLAYER).map_or(0, |s| s.1);
     // `refreshAiParams` adds `Rnd.get(3000)` to the ladder's top band.
     assert!(
         ((300 / 3) * 20..(300 / 3) * 20 + 3000).contains(&v),
@@ -1051,7 +1047,7 @@ fn a_hurt_archangel_heals_itself() {
 
     {
         let v = world.vitals_mut(601);
-        v.cur_hp = v.max_hp as f64 * 0.4;
+        v.cur_hp = f64::from(v.max_hp) * 0.4;
     }
     world.force_rolls([99, 4]);
     baium::on_archangel_attacked(&mut world, 601, PLAYER);

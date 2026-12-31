@@ -41,7 +41,7 @@ fn clan_entry_queries() {
 
     // Unknown clan id: Java's ClanTable miss returns without an answer.
     clans::handle_request_pledge_recruit_info(&world, 1, &0x7999_9999i32.to_le_bytes());
-    assert!(drain(&mut rx).is_empty());
+    commons::assert_empty!(drain(&mut rx));
 }
 
 // --- G18 slice 1: membership lifecycle ---
@@ -117,7 +117,7 @@ fn recruit_board_register_update_remove_and_search() {
     // Truncated packet (missing the page int): dropped silently.
     let short = &search[..search.len() - 8];
     clans::handle_request_pledge_recruit_board_search(&world, 1, short);
-    assert!(drain(&mut a_rx).is_empty());
+    commons::assert_empty!(drain(&mut a_rx));
 
     // A plain member without CL_MANAGE_RANKS cannot register the clan.
     clans::handle_request_pledge_recruit_board_access(
@@ -588,7 +588,12 @@ fn an_accepted_applicant_has_no_other_application_left() {
     world.player_mut(3002).clan_privs = model::clan::CL_JOIN_CLAN;
     clans::handle_request_pledge_waiting_user_accept(&mut world, 2, &accept_body(1, 3003, 5000));
     assert_eq!(world.player(3003).clan_id, 5000);
-    assert!(world.recruit_applicants.values().all(|m| m.is_empty()));
+    assert!(
+        world
+            .recruit_applicants
+            .values()
+            .all(std::collections::HashMap::is_empty)
+    );
 }
 
 /// Clan 5000 of 3001 (client 1) and 3002 (client 2, no privileges), clan 5001

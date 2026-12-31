@@ -1,6 +1,7 @@
 //! Raid-boss persistence (G21 slice 3): `DBSpawnManager` / `npc_respawns`.
 
 use super::*;
+use std::collections::HashMap;
 
 use crate::game_loop::npc::{bosses::boss_respawn, death};
 use data::model::components::stats::Vitals;
@@ -24,7 +25,7 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         .push(data::spawn_data::SpawnTemplate {
             file: "test/boss.xml".to_string(),
             ai: None,
-            parameters: Default::default(),
+            parameters: HashMap::default(),
             groups: vec![data::spawn_data::SpawnGroup {
                 name: None,
                 spawn_by_default: true,
@@ -43,7 +44,7 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
                     db_save: true,
                     locations: Vec::new(),
                     minions: Vec::new(),
-                    parameters: Default::default(),
+                    parameters: HashMap::default(),
                 }],
                 territories: Vec::new(),
                 banned_territories: Vec::new(),
@@ -217,7 +218,7 @@ fn boss_with_no_stored_row_spawns_at_full_hp_and_is_persisted() {
 
     let oid = live_boss(&mut world).expect("fresh DB → boss spawns");
     let v = world.vitals(oid);
-    assert_eq!(v.cur_hp, v.max_hp as f64, "no stored row → full HP");
+    assert_eq!(v.cur_hp, f64::from(v.max_hp), "no stored row → full HP");
     let cmds = drain_db(&mut db);
     assert!(
         cmds.iter().any(|c| matches!(

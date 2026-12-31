@@ -35,8 +35,8 @@ const TYRR_DUELIST: i32 = 152;
 const POWER_STRIKE: i32 = 3;
 const RACE_SKILLS: [i32; 2] = [1901, 1902]; // Aim, Mental Fortress
 
-const ZONE_ROOM_2: i32 = 200032;
-const ZONE_ROOM_3: i32 = 200033;
+const ZONE_ROOM_2: i32 = 200_032;
+const ZONE_ROOM_3: i32 = 200_033;
 
 const SPOT: (i32, i32, i32) = (-114_962, 226_564, -2_864);
 
@@ -86,7 +86,7 @@ pub(super) fn cond(world: &World) -> Option<i32> {
 /// Strike `npc` at `hp_percent` of its HP (`onAttack`).
 pub(super) fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
     let v = world.vitals_mut(npc);
-    v.cur_hp = v.max_hp as f64 * hp_percent / 100.0;
+    v.cur_hp = f64::from(v.max_hp) * hp_percent / 100.0;
     let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
     quests::notify_attack(world, PLAYER, npc, npc_id, None, false, 1.0);
 }

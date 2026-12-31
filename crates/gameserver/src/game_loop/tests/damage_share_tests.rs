@@ -166,7 +166,7 @@ fn the_casters_cp_pays_first_and_only_once() {
     assert_eq!(pools(&world, PLAYER).0, 4980.0);
 }
 
-/// Round 9: `if ((fullValue > 0) && !isDOT)` — a DoT tick says nothing, a
+/// Round 9: `if ((fullValue > 0) && !isDOT)` — a `DoT` tick says nothing, a
 /// plain hit announces itself with the damage line.
 #[test]
 fn a_dot_tick_sends_no_damage_line() {

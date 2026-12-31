@@ -63,7 +63,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     npc_id,
                     life_time: cx.int_param("lifeTime", 3600),
                     consume_item_id: cx.int_param("consumeItemId", 0),
-                    consume_item_count: cx.int_param("consumeItemCount", 1) as i64,
+                    consume_item_count: i64::from(cx.int_param("consumeItemCount", 1)),
                 }]
             }
         }
@@ -76,7 +76,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     npc_id,
                     life_time: cx.int_param("lifeTime", 3600),
                     consume_item_id: cx.int_param("consumeItemId", 0),
-                    consume_item_count: cx.int_param("consumeItemCount", 1) as i64,
+                    consume_item_count: i64::from(cx.int_param("consumeItemCount", 1)),
                     summon_points: cx.int_param("summonPoints", 0),
                 }]
             }

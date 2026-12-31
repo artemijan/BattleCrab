@@ -92,7 +92,7 @@ impl QuestScript for Q00492TombRaiders {
         if ctx.is_cond(2) && ctx.quest_items_count(RELICS_OF_THE_EMPIRE) >= 50 {
             ctx.take_items(RELICS_OF_THE_EMPIRE, 50);
             let level = i64::from(ctx.player_level());
-            ctx.add_exp_and_sp(300500 * level, 75 * level);
+            ctx.add_exp_and_sp(300_500 * level, 75 * level);
             ctx.play_sound(quest_sounds::FINISH);
             ctx.exit_quest_type(QuestType::Daily, true);
             return Some("32140-04.html".to_string());

@@ -19,7 +19,7 @@ fn a_pet_with_no_saved_row_is_fresh() {
     assert_eq!(pet.fed, pet.max_fed, "fresh pet starts fed");
     assert_eq!(pet.max_fed, 248, "max_meal for level 1");
     let v = world.vitals(pet_oid);
-    assert_eq!(v.cur_hp, v.max_hp as f64, "fresh pet spawns at full HP");
+    assert_eq!(v.cur_hp, f64::from(v.max_hp), "fresh pet spawns at full HP");
 }
 
 /// A saved row is what the pet comes back as, the whole point of the table:
@@ -270,7 +270,7 @@ fn a_servitor_that_was_out_at_logout_comes_back() {
 }
 
 /// Java `Player.storeEffect` and `Servitor.storeEffect` both open with
-/// `isDeleteAbnormalOnLeave()`: such a buff (6035, a TvT team transform) is
+/// `isDeleteAbnormalOnLeave()`: such a buff (6035, a `TvT` team transform) is
 /// left out of the save, and the servitor's writes one row a skill.
 #[test]
 fn a_delete_on_leave_buff_is_not_saved() {

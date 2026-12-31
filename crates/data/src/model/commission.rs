@@ -50,6 +50,7 @@ pub struct CommissionItem {
 
 impl CommissionItem {
     /// Java `getEndTime()`: the start plus the duration in days.
+    #[must_use]
     pub fn end_millis(&self) -> i64 {
         self.start_millis + i64::from(self.duration_days) * MILLIS_PER_DAY
     }
@@ -65,6 +66,7 @@ pub struct Commission {
 }
 
 impl Commission {
+    #[must_use]
     pub fn get(&self, commission_id: i64) -> Option<&CommissionItem> {
         self.items.get(&commission_id)
     }
@@ -90,6 +92,7 @@ impl Commission {
 
     /// Java `hasCommissionedItemId`: whether `owner_id` lists an item of
     /// `item_id`.
+    #[must_use]
     pub fn has_item_id(&self, owner_id: i32, item_id: i32) -> bool {
         self.owned_by(owner_id).any(|c| c.item.item_id == item_id)
     }
@@ -97,6 +100,7 @@ impl Commission {
 
 /// Java `CommissionTreeType` by client id: the commission item types (by
 /// client id) a top-level category of the search tree covers.
+#[must_use]
 pub fn tree_type(client_id: i32) -> Option<&'static [i32]> {
     Some(match client_id {
         // WEAPON
@@ -121,6 +125,7 @@ pub fn tree_type(client_id: i32) -> Option<&'static [i32]> {
 
 /// Java `CommissionItemType.findByClientId`: whether a second-level category
 /// id names a commission item type at all (41 is a gap in the enum).
+#[must_use]
 pub fn is_item_type(client_id: i32) -> bool {
     (1..=59).contains(&client_id) && client_id != 41
 }

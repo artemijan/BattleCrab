@@ -123,18 +123,18 @@ fn a_floor_of_the_warp() {
     assert_eq!(monsters(&world, id).len(), 3, "F250");
     assert_eq!(world.instances.get_var(id, "ThirdWave"), 0);
     slay_wave(&mut world, id);
-    assert!(!door_open(&world, id, 13250001), "one wave more");
+    assert!(!door_open(&world, id, 13_250_001), "one wave more");
     pass_with_sweeps(&mut world, 41);
     assert_eq!(monsters(&world, id).len(), 7);
     slay_wave(&mut world, id);
-    assert!(door_open(&world, id, 13250001));
+    assert!(door_open(&world, id, 13_250_001));
 
     let before = left(&world, id);
     pass_with_sweeps(&mut world, 8);
     let gained = left(&world, id) as i64 - before as i64 + 80;
     assert_eq!(gained, 1800, "F250: to the second");
     assert_eq!(status(&world, id), 2);
-    assert!(alive(&world, id, 19556).is_empty());
+    commons::assert_empty!(alive(&world, id, 19556));
     assert_eq!(alive(&world, id, 33975).len(), 1);
     pass_with_sweeps(&mut world, 12);
     assert_eq!(monsters(&world, id).len(), 3);
@@ -158,9 +158,9 @@ fn einster_sends_up_those_who_finished_the_quest() {
     event(&mut world, einster, WARP, "send_6_f");
     assert_eq!(status(&world, id), 6, "F250");
     let at = pos_of(&world, PLAYER).unwrap();
-    assert_eq!((at.0, at.1), (-219544, 248776));
+    assert_eq!((at.0, at.1), (-219_544, 248_776));
     arrive(&mut world);
-    assert!(monsters(&world, id).is_empty());
+    commons::assert_empty!(monsters(&world, id));
     pass_with_sweeps(&mut world, 8);
     let wave = monsters(&world, id).len();
     assert_eq!(wave, 3, "the sixth's first");
@@ -172,9 +172,9 @@ fn einster_sends_up_those_who_finished_the_quest() {
     step_to(&mut world, einster);
     event(&mut world, einster, WARP, "send_6_f");
     assert_eq!(monsters(&world, id).len(), wave, "F250");
-    assert_eq!(pos_of(&world, PLAYER).unwrap().0, -219544);
+    assert_eq!(pos_of(&world, PLAYER).unwrap().0, -219_544);
     event(&mut world, einster, WARP, "jump_location");
-    assert_eq!(pos_of(&world, PLAYER).unwrap().0, -219544);
+    assert_eq!(pos_of(&world, PLAYER).unwrap().0, -219_544);
 }
 
 #[test]
@@ -196,7 +196,7 @@ fn imps_the_abyss_and_the_end_of_the_warp() {
     assert_eq!(alive(&world, id, 19555).len(), 1, "an imp");
     pass_with_sweeps(&mut world, 81);
     slay_wave(&mut world, id);
-    assert!(door_open(&world, id, 13250020));
+    assert!(door_open(&world, id, 13_250_020));
     step_to(&mut world, upstairs);
     drain(&mut all[0]);
     open_chat(&mut world, upstairs);
@@ -289,7 +289,7 @@ fn makkum_is_gone_after_seven_minutes() {
     pass_with_sweeps(&mut world, 425);
     assert_eq!(alive(&world, id, 26195).len(), 1);
     pass_with_sweeps(&mut world, 10);
-    assert!(alive(&world, id, 26195).is_empty());
+    commons::assert_empty!(alive(&world, id, 26195));
 }
 
 /// Through the waterfall: to the city, or first into the scene.
@@ -322,19 +322,19 @@ fn the_anghel_waterfall() {
     pass_with_sweeps(&mut world, 17);
     let out = drain(&mut rx);
     for line in [
-        8888102, 8888103, 8888104, 8888105, 8888109, 8888111, 8888113, 8888115,
+        8_888_102, 8_888_103, 8_888_104, 8_888_105, 8_888_109, 8_888_111, 8_888_113, 8_888_115,
     ] {
         assert!(says(&out, line), "{line}");
     }
     pass_with_sweeps(&mut world, 10);
     assert!(victims.iter().all(|&v| is_dead(&world, v)));
-    assert!(says(&drain(&mut rx), 2010111));
+    assert!(says(&drain(&mut rx), 2_010_111));
     pass_with_sweeps(&mut world, 10);
     assert_eq!(alive(&world, id, 19117).len(), 4);
     assert_eq!(alive(&world, id, 19118).len(), 3);
     pass_with_sweeps(&mut world, 4);
     let out = drain(&mut rx);
-    assert!((44440000..=44440003).any(|l| says(&out, l)), "F250");
+    assert!((44_440_000..=44_440_003).any(|l| says(&out, l)), "F250");
     pass_with_sweeps(&mut world, 3);
     assert_eq!(instance_of(&world, PLAYER), 0);
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, 207_528);

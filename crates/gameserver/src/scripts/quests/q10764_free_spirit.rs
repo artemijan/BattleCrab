@@ -26,10 +26,10 @@ const LIBERATED_TREE_SPIRIT: i32 = 33969;
 const MAGIC_CHAIN_KEY_BUNDLE: i32 = 39490;
 const LOOSENED_CHAIN: i32 = 39518;
 
-const SYLPH_LOCATION: (i32, i32, i32, i32) = (-85001, 106057, -3592, 0);
+const SYLPH_LOCATION: (i32, i32, i32, i32) = (-85001, 106_057, -3592, 0);
 const MIN_LEVEL: i32 = 38;
-const THANK_YOU_YOU_ARE_KIND: i32 = 1802502;
-const THANK_YOU_THANK_YOU_FOR_HELPING: i32 = 1802501;
+const THANK_YOU_YOU_ARE_KIND: i32 = 1_802_502;
+const THANK_YOU_THANK_YOU_FOR_HELPING: i32 = 1_802_501;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -87,7 +87,7 @@ impl QuestScript for Q10764FreeSpirit {
                     let instance = ctx.player_instance();
                     ctx.add_spawn(SYLPH, SYLPH_LOCATION, false, 4000, instance);
                     ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(1312934, 315);
+                    ctx.add_exp_and_sp(1_312_934, 315);
                     ctx.exit_quest(false, true);
                 }
             }

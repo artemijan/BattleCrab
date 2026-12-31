@@ -90,13 +90,13 @@ fn logging_out_ends_both_sides_of_a_snoop() {
     // The GM leaves: the target keeps no listener.
     link(&mut world, PLAYER);
     crate::game_loop::net::store_and_remove_player(&mut world, PLAYER);
-    assert!(world.player(OTHER).snoop_listeners.is_empty());
+    commons::assert_empty!(world.player(OTHER).snoop_listeners);
 
     // The target leaves: the GM snoops nobody.
     let _gm = ingame_player(&mut world, 3, SECOND_GM, 0, 0, 0);
     link(&mut world, SECOND_GM);
     crate::game_loop::net::store_and_remove_player(&mut world, OTHER);
-    assert!(world.player(SECOND_GM).snooped.is_empty());
+    commons::assert_empty!(world.player(SECOND_GM).snooped);
 }
 
 /// `sendInfo` follows the `CharInfo` with the open store's title

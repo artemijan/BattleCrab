@@ -113,7 +113,7 @@ pub struct Npc {
     /// `NpcInfo`'s CLONE block, which makes the client draw that player.
     /// 0 for every other NPC.
     pub clone_object_id: i32,
-    /// `NpcInfo`'s PVP_FLAG: a clone shows its summoner's flag
+    /// `NpcInfo`'s `PVP_FLAG`: a clone shows its summoner's flag
     /// (`Doppelganger.getPvpFlag`). Taken when the clone spawns; Java reads
     /// it live, which only differs if the flag changes inside the clone's
     /// 17 s. 0 for every other NPC.
@@ -300,6 +300,7 @@ impl AggroList {
     /// `Attackable.getMostHated()`: highest-hate entry. Liveness
     /// (`Vitals.dead`) is checked by the callers — a corpse's aggro list is
     /// never consulted (AI skips the dead, rewards run before decay).
+    #[must_use]
     pub fn most_hated(&self) -> Option<i32> {
         self.0
             .iter()
@@ -396,6 +397,7 @@ pub type NpcExtra = (
 );
 
 impl Npc {
+    #[must_use]
     pub fn template<'a>(&self, data: &'a GameData) -> Option<&'a NpcTemplate> {
         data.npc_data.get(self.npc_id)
     }
@@ -412,13 +414,14 @@ impl Npc {
     pub fn attackable_ai(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
             self.template(data)
-                .is_some_and(crate::npc_data::NpcTemplate::runs_attackable_ai)
+                .is_some_and(NpcTemplate::runs_attackable_ai)
         } else {
             self.attackable_ai
         }
     }
 
     /// A `FriendlyNpc` — `FriendlyNpcAI` instead of the monster AI.
+    #[must_use]
     pub fn friendly_ai(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
             self.template(data)
@@ -429,15 +432,18 @@ impl Npc {
     }
 
     /// Town `Guard` — the PK-hunting branch.
+    #[must_use]
     pub fn is_guard(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
-            self.template(data).is_some_and(|t| t.is_guard())
+            self.template(data)
+                .is_some_and(super::super::npc_data::NpcTemplate::is_guard)
         } else {
             self.is_guard
         }
     }
 
     /// Stationed siege guard.
+    #[must_use]
     pub fn is_defender(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
             self.template(data)
@@ -448,6 +454,7 @@ impl Npc {
     }
 
     /// Template `randomAnimation` flag (idle social animations).
+    #[must_use]
     pub fn random_animation(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
             self.template(data)
@@ -458,6 +465,7 @@ impl Npc {
     }
 
     /// Template `attackable` flag (picks the monster vs. NPC animation bounds).
+    #[must_use]
     pub fn attackable(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
             self.template(data).is_some_and(|t| t.attackable)
@@ -470,6 +478,7 @@ impl Npc {
     /// with its extracted components: spawn via
     /// `world.objects.spawn(id, (npc, extra))`.
     #[doc(hidden)]
+    #[must_use]
     pub fn for_test(
         object_id: i32,
         npc_id: i32,
@@ -569,12 +578,14 @@ impl Npc {
 }
 
 /// Java `instanceof Defender`: a siege guard, or a fortress's commander.
+#[must_use]
 pub fn is_defender_type(type_name: &str) -> bool {
     matches!(type_name, "Defender" | "FortCommander")
 }
 
 /// The classes whose `hasRandomAnimation()` is always false: `Chest`,
 /// `Defender`, `FortCommander` and `FortLogistics`.
+#[must_use]
 pub fn never_animates(type_name: &str) -> bool {
     matches!(
         type_name,

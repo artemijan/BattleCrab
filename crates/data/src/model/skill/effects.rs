@@ -91,6 +91,7 @@ impl Default for StatModifierEffect {
 
 /// A modifier that nothing narrows.
 #[cfg(any(test, feature = "test-support"))]
+#[must_use]
 pub fn stat_modifier_for_test(
     stat: Stat,
     mode: StatModifierType,
@@ -209,12 +210,12 @@ pub enum SkillEffect {
         allowed_skills: Vec<i32>,
     },
     /// `handlers/effecthandlers/BlockChat.java` — the bot-report chat
-    /// punishment (skill 6038). Starts a CHAT_BAN punishment on the bearer for
+    /// punishment (skill 6038). Starts a `CHAT_BAN` punishment on the bearer for
     /// the buff's life and carries [`super::effect_flag::CHAT_BLOCK`], which is what
     /// makes `Say2` use the "reported as an illegal program user" wording.
     BlockChat,
     /// `handlers/effecthandlers/BlockParty.java` — the party twin (skill
-    /// 6039): a PARTY_BAN punishment for the buff's life.
+    /// 6039): a `PARTY_BAN` punishment for the buff's life.
     BlockParty,
     /// `handlers/effecthandlers/BlockAction.java` — blocks the listed action
     /// ids (`BotReportTable`'s negative constants; skills 6055/6056 block
@@ -223,7 +224,7 @@ pub enum SkillEffect {
     BlockAction {
         blocked_actions: Vec<i32>,
     },
-    /// `handlers/effecthandlers/Flag.java` — force the PvP flag on for the
+    /// `handlers/effecthandlers/Flag.java` — force the `PvP` flag on for the
     /// buff's life (bot-report skill 6040: "you can be attacked").
     PvpFlag,
     /// `handlers/effecthandlers/BlockAbnormalSlot.java` — while this buff is
@@ -303,7 +304,7 @@ pub enum SkillEffect {
     /// HP only while not HP-blocked. `stat` names the vital; the stat half of
     /// the effect is the ordinary [`SkillEffect::StatModifier`] beside it.
     MaxVitalHeal {
-        stat: crate::model::stats::Stat,
+        stat: Stat,
         per: bool,
         amount: f64,
     },
@@ -561,7 +562,7 @@ pub enum SkillEffect {
     /// for every `(stat, fraction)` here. The owner's own stats are untouched
     /// (`canPump` wants a summon).
     ServitorShare {
-        shares: Vec<(crate::model::stats::Stat, f64)>,
+        shares: Vec<(Stat, f64)>,
     },
     /// `handlers/skill/effects/UnsummonServitors.java` — the *effector's*
     /// servitors go home (the Summoner's spirit transformations 929–931).
@@ -650,7 +651,7 @@ pub enum SkillEffect {
     /// heading*, so they keep running in the direction they were first thrown.
     /// `ticks` is Java's hard-coded `getTicks() == 5` — a `Fear` element in
     /// this dist carries no params at all — kept as a field so the effect
-    /// shares the DoT tick chain's cadence arithmetic rather than hard-coding
+    /// shares the `DoT` tick chain's cadence arithmetic rather than hard-coding
     /// an interval of its own.
     Fear {
         ticks: i32,
@@ -749,7 +750,7 @@ pub enum SkillEffect {
         power: i32,
     },
     /// `handlers/effecthandlers/SummonNpc.java`, narrowed to the `EffectPoint`
-    /// branch (PLAN_G19_SYMBOLS.md): drop a totem NPC at the aimed ground
+    /// branch (`PLAN_G19_SYMBOLS.md)`: drop a totem NPC at the aimed ground
     /// point that pulses its template's `union_skill` every `skill_delay`
     /// seconds until `despawn_time`; any other template takes the plain-spawn
     /// branch. The `Decoy` branch is not ported — Decoy's only carrier (525)
@@ -864,7 +865,7 @@ pub enum SkillEffect {
     /// (`IMMOBILIZED`); what is new is the ownership gate.
     ImmobilePetBuff,
     /// `handlers/effecthandlers/CallParty.java` — Chant of Gate (1429). Recall
-    /// every *other* party member to the caster, each gated by CallPc's shared
+    /// every *other* party member to the caster, each gated by `CallPc`'s shared
     /// `checkSummonTargetStatus`. Unlike Summon Friend there is **no
     /// `ConfirmDlg`**: Java calls `teleToLocation` directly, so the members
     /// have no say in it.
@@ -877,7 +878,7 @@ pub enum SkillEffect {
     /// the Shilen's Breath roll (`death::shilens_breath`), so Noblesse
     /// Fortune's `deathPenalty -100` against raids zeroes that chance.
     ///
-    /// `type` selects which trio: `MOB` (the default), `PK` → the PvP stats,
+    /// `type` selects which trio: `MOB` (the default), `PK` → the `PvP` stats,
     /// `RAID`.
     ReduceDropPenalty {
         /// The exp-loss multiplier as Java merges it: `amount/100 + 1`, so
@@ -929,7 +930,7 @@ pub enum SkillEffect {
     /// This is what every **destination** Scroll of Escape is: 107 reachable
     /// skills on this dist, and until G34 S6 the effect was unparsed, so every
     /// one of them loaded with an empty effect list and did nothing at all.
-    /// The SoE scrolls key their destination off the skill **level** (skill
+    /// The `SoE` scrolls key their destination off the skill **level** (skill
     /// 2213 alone carries 22 towns), which is why the coordinates are ordinary
     /// per-level values rather than constants.
     Teleport {
@@ -1097,7 +1098,7 @@ pub enum SkillEffect {
     BlinkSwap,
     /// `handlers/skill/effects/AbsorbDamage.java` — a damage shield. `DIFF`
     /// soaks up to `damage` in all, `PER` cuts each hit by that many
-    /// percent; DoT ticks pass through.
+    /// percent; `DoT` ticks pass through.
     AbsorbDamage {
         damage: f64,
         per: bool,
@@ -1192,7 +1193,7 @@ pub enum SkillEffect {
     /// Dagger blow skills (`FatalBlow`/`Backstab`/`SoulBlow`) — instant physical
     /// damage via `Formulas.calcBlowDamage`, gated by a `calcBlowSuccess` land
     /// roll (blows can miss). `critical_chance` is `Some` for FatalBlow/Backstab
-    /// (rolls `calcCrit` to double the hit) and `None` for SoulBlow, which
+    /// (rolls `calcCrit` to double the hit) and `None` for `SoulBlow`, which
     /// instead multiplies by `1 + min(souls, soulMaxConsumeCount) · 0.048`
     /// for a player caster. `backstab` requires the caster to be outside the
     /// target's front arc.
@@ -1558,7 +1559,7 @@ pub enum SkillEffect {
     ChangeFishingMastery,
     /// `handlers/skill/effects/TriggerSkillByDeathBlow.java` — the Empire
     /// Legendary Cloak's augment (28009): a hit that would kill the bearer
-    /// (`damage >= currentHp`, a DoT tick included) casts `skill_id` from the
+    /// (`damage >= currentHp`, a `DoT` tick included) casts `skill_id` from the
     /// bearer. `min_damage`, `skill_level_scale_to` and `trigger_skills` are
     /// unused. A carrier without `skillId` throws in Java and is dropped.
     TriggerSkillByDeathBlow {
@@ -1615,7 +1616,7 @@ pub enum SkillEffect {
         value: i32,
     },
     /// `handlers/effecthandlers/VitalityPointUp.java` — the quiet-less,
-    /// rate-free `updateVitalityPoints(value)` on a player, then UserInfo.
+    /// rate-free `updateVitalityPoints(value)` on a player, then `UserInfo`.
     VitalityPointUp {
         value: i32,
     },
@@ -1980,7 +1981,7 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/SphericBarrier.java` — Spallation (16843,
     /// 30515) and the Legendary Cloak's (28015, 28019): `amount` onto
     /// `SPHERIC_BARRIER_RANGE`, and a damage listener that zeroes any hit from
-    /// an attacker farther than `amount` (DoT ticks included).
+    /// an attacker farther than `amount` (`DoT` ticks included).
     SphericBarrier {
         amount: f64,
     },
@@ -2018,7 +2019,7 @@ pub enum SkillEffect {
     /// `game_loop::skills::cast` for the already-transformed, in-water and
     /// cursed-weapon-equipped legs (mounted collapses into "already
     /// transformed" on this port, since a horse/bike mount is itself a
-    /// transform), the registered-on-event leg (the TvT roster) and the
+    /// transform), the registered-on-event leg (the `TvT` roster) and the
     /// **sitting** leg.
     Transform {
         transformation_id: i32,
@@ -2029,6 +2030,7 @@ impl SkillEffect {
     /// The `Heal` powers of an effect list, in order: a fixture that gives
     /// each effect its own power can name exactly which ones loaded.
     #[cfg(any(test, feature = "test-support"))]
+    #[must_use]
     pub fn heal_powers_for_test(effects: &[SkillEffect]) -> Vec<f64> {
         effects
             .iter()

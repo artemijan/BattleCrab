@@ -7,6 +7,7 @@ use super::no_quest_html;
 use super::send_no_quest_html;
 use super::show_result;
 use crate::game_loop::{helpers, npc};
+use std::fmt::Write as _;
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
@@ -28,10 +29,7 @@ pub(crate) fn quest_link(
     npc_oid: i32,
     command: &str,
 ) {
-    let rest = command
-        .strip_prefix("Script")
-        .map(|r| r.trim())
-        .unwrap_or("");
+    let rest = command.strip_prefix("Script").map_or("", str::trim);
     if rest.is_empty() {
         show_quest_window_all(world, client_id, player, npc_oid);
     } else if let Some((name, event)) = rest.split_once(' ') {
@@ -135,7 +133,7 @@ pub(crate) fn order_quest_list(quests: &mut Vec<Arc<dyn QuestScript>>, enabled: 
     quests.dedup_by_key(|q| q.id());
 }
 
-/// Port of `Quest.getNpcStringId()`: the NpcString block holding a quest's
+/// Port of `Quest.getNpcStringId()`: the `NpcString` block holding a quest's
 /// name (`<id>01` / `02` / `03` = can start / in progress / completed). Quests
 /// above 10000 keep their names 5000 lower (Q10393 -> 539301 "|Lv. 46 - 51|
 /// Kekropus' Letter: A Clue Completed"); the raw quest id named strings the
@@ -171,12 +169,13 @@ fn show_quest_choose_window(
     let mut start_quest: Option<&'static str> = None;
     for q in quests {
         let button = |sb: &mut String, color: &str, suffix: &str| {
-            sb.push_str(&format!(
+            let _ = write!(
+                sb,
                 "<font color=\"{color}\"><button icon=\"quest\" align=\"left\" \
                  action=\"bypass npc_{npc_oid}_Script {}\"><fstring>{}{suffix}</fstring></button></font>",
                 q.name(),
-                q.npc_string_id(),
-            ));
+                q.npc_string_id()
+            );
         };
         let now = commons::util::now_millis();
         let qstate = world
@@ -194,7 +193,7 @@ fn show_quest_choose_window(
             // `qs == null || qs.isCreated() || (qs.isCompleted() &&
             // qs.isNowAvailable())`: a repeatable quest whose restart time
             // has passed is offered again like a new one.
-            None | Some((state::CREATED, _, _)) | Some((_, _, true)) => {
+            None | Some((state::CREATED, _, _) | (_, _, true)) => {
                 if !registry.is_start_npc(q.name(), npc_id) {
                     continue;
                 }
@@ -741,7 +740,7 @@ pub(crate) fn notify_olympiad_match_result(world: &mut World, player: i32, won: 
     };
     let scripts = world.quests.olympiad_result_quests();
     tell(world, scripts, (client_id, player, 0), |script, ctx| {
-        script.on_olympiad_match_result(ctx, won)
+        script.on_olympiad_match_result(ctx, won);
     });
 }
 
@@ -752,7 +751,7 @@ pub(crate) fn notify_ceremony_match_result(world: &mut World, player: i32) {
     };
     let scripts = world.quests.ceremony_result_quests();
     tell(world, scripts, (client_id, player, 0), |script, ctx| {
-        script.on_ceremony_match_result(ctx)
+        script.on_ceremony_match_result(ctx);
     });
 }
 
@@ -761,7 +760,7 @@ pub(crate) fn notify_ceremony_match_result(world: &mut World, player: i32) {
 /// global-event script. `npc` is 0.
 pub(crate) fn notify_login(world: &mut World, client_id: u32, player: i32) {
     tell_everyone(world, (client_id, player, 0), |script, ctx| {
-        script.on_login(ctx)
+        script.on_login(ctx);
     });
 }
 
@@ -791,7 +790,7 @@ pub(crate) fn notify_item_improved(world: &mut World, client_id: u32, player: i3
 pub(crate) fn notify_item_create(world: &mut World, client_id: u32, player: i32, item_id: i32) {
     let scripts = world.quests.item_create_quests(item_id);
     tell(world, scripts, (client_id, player, 0), |script, ctx| {
-        script.on_item_create(ctx, item_id)
+        script.on_item_create(ctx, item_id);
     });
 }
 
@@ -835,7 +834,7 @@ pub(crate) fn notify_monster_kill(world: &mut World, killer: i32, npc: i32) {
 /// `ON_PLAYER_SUMMON_AGATHION` and `ON_PLAYER_UNSUMMON_AGATHION`.
 pub(crate) fn notify_agathion(world: &mut World, player: i32, agathion_id: i32, summoned: bool) {
     tell_player(world, player, 0, |script, ctx| {
-        script.on_agathion(ctx, agathion_id, summoned)
+        script.on_agathion(ctx, agathion_id, summoned);
     });
 }
 
@@ -847,7 +846,7 @@ pub(crate) fn notify_world_chat(world: &mut World, player: i32) {
 /// `ON_PLAYER_SOCIAL_ACTION`.
 pub(crate) fn notify_social_action(world: &mut World, player: i32, action_id: i32) {
     tell_player(world, player, 0, |s, ctx| {
-        s.on_social_action(ctx, action_id)
+        s.on_social_action(ctx, action_id);
     });
 }
 
@@ -1288,7 +1287,7 @@ pub(crate) fn notify_creature_death(world: &mut World, npc_oid: i32, npc_id: i32
 pub(crate) fn notify_level_changed(world: &mut World, player: i32, old_level: i32, new_level: i32) {
     let client_id = helpers::client_for_player(world, player).unwrap_or(0);
     tell_everyone(world, (client_id, player, 0), |script, ctx| {
-        script.on_level_changed(ctx, old_level, new_level)
+        script.on_level_changed(ctx, old_level, new_level);
     });
 }
 
@@ -1326,7 +1325,7 @@ pub(crate) fn handle_request_change_to_awakened_class(
         return;
     }
     tell_everyone(world, (client_id, player, 0), |script, ctx| {
-        script.on_change_to_awakened_class(ctx)
+        script.on_change_to_awakened_class(ctx);
     });
 }
 

@@ -71,7 +71,7 @@ impl QuestScript for DragonJewel {
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
         if ctx.player_level() < MIN_LEVEL {
             Some(self.page("02.html"))
-        } else if !(ctx.quest_items_count(self.stone) > 0) {
+        } else if ctx.quest_items_count(self.stone) <= 0 {
             Some(self.page("04.html"))
         } else {
             None

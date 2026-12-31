@@ -15,15 +15,15 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
 const ZENYA: i32 = 32140;
-const ADENA: (i32, i64) = (57, 498700);
-const EXP_REWARD: i32 = 24782300;
+const ADENA: (i32, i64) = (57, 498_700);
+const EXP_REWARD: i32 = 24_782_300;
 const SP_REWARD: i32 = 5947;
 const MIN_LEVEL: i32 = 80;
 const SUCCUBUS_OF_DEATH: i32 = 23191;
 const SUCCUBUS_OF_DARKNESS: i32 = 23192;
 const SUCCUBUS_OF_LUNACY: i32 = 23197;
 const SUCCUBUS_OF_SILENCE: i32 = 23198;
-const YOU_ARE_TRULY_AMAZING_FOR_DEFEATING_THE_SUCCUBUS_DISCIPLES: i32 = 537551;
+const YOU_ARE_TRULY_AMAZING_FOR_DEFEATING_THE_SUCCUBUS_DISCIPLES: i32 = 537_551;
 
 const NEEDED: i32 = 5;
 /// The two disciples of a step.

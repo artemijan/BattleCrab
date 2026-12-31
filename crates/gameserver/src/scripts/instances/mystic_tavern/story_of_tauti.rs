@@ -147,7 +147,7 @@ fn deton_goes(ctx: &mut QuestCtx, world: i32, to: (i32, i32, i32)) {
 
 fn deton_follows(ctx: &mut QuestCtx, world: i32, player: i32) {
     deton_runs(ctx, world, |ctx, deton| {
-        ctx.npc_follow_intention(deton, player)
+        ctx.npc_follow_intention(deton, player);
     });
 }
 

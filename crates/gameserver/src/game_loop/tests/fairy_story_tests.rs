@@ -24,8 +24,8 @@ const Q10310: &str = "Q10310_TwistedCreationTree";
 const Q10311: &str = "Q10311_PeacefulDaysAreOver";
 const Q10312: &str = "Q10312_AbandonedGodsCreature";
 
-/// Lada's letter comes with the mark once, its talk_page starts the quest, and the
-/// crystals come once. The wisp is paid for with a stone off the talk_page only.
+/// Lada's letter comes with the mark once, its `talk_page` starts the quest, and the
+/// crystals come once. The wisp is paid for with a stone off the `talk_page` only.
 #[test]
 fn q10301_shadow_of_terror() {
     let (mut world, mut rx) = ti_world(88);
@@ -96,7 +96,7 @@ fn q10301_shadow_of_terror() {
 
 /// 10302 goes round Arcan step by step and ends with the Old Roll of Paper,
 /// which a double click turns into 10304 at 90, though it is a quest item
-/// with no talk_page (F216).
+/// with no `talk_page` (F216).
 #[test]
 fn q10302_and_the_old_roll_of_paper() {
     let (mut world, mut rx) = ti_world(88);
@@ -257,7 +257,7 @@ fn q10304_for_forgotten_heroes() {
 }
 
 /// 10305 counts the cocoons broken, however it is done, but not a client's
-/// word for it; then Kimerian twice. 10307's talk_page sends on to its next step
+/// word for it; then Kimerian twice. 10307's `talk_page` sends on to its next step
 /// (F216).
 #[test]
 fn q10305_to_q10307() {

@@ -18,7 +18,7 @@ const ARCAN_IZAEL: i32 = 32894;
 const IZAEL: i32 = 33153;
 const RON: i32 = 25825;
 const MUKSHU: i32 = 25838;
-const MUKSHU_SPOT: (i32, i32, i32, i32) = (41904, -175320, -7974, 26675);
+const MUKSHU_SPOT: (i32, i32, i32, i32) = (41904, -175_320, -7974, 26675);
 
 const CHECK: &str = "check_fortuna_status";
 const BOSS_PAUSE: &str = "boss_pause";
@@ -30,29 +30,29 @@ const LAST_WAVE: i32 = 27;
 const TOP_CENTER: i32 = 2;
 const BOTTOM_RIGHT: i32 = 8;
 
-const DARKNESS_SWALLOW_EVERYTHING_AWAY: i32 = 8888008;
-const I_NOW_HAVE_TO_GO_AND_HANDLE_IT: i32 = 8888010;
+const DARKNESS_SWALLOW_EVERYTHING_AWAY: i32 = 8_888_008;
+const I_NOW_HAVE_TO_GO_AND_HANDLE_IT: i32 = 8_888_010;
 
 pub struct Fortuna;
 
 /// What is said when a wave comes.
 fn wave_line(wave: i32) -> Option<i32> {
     Some(match wave {
-        1 => 8888002,  // Who dare to interrupt our rest...
-        4 => 8888003,  // Those who came here looking for cursed ones... welcome.
-        6 => 8888005,  // Let's see how much you can endure...
-        10 => 8888027, // Weeping Yui appears.
-        11 => 8888004, // Bloodsucking creatures! Absorb the light ...
-        15 => 8888029, // Enraged Master Kinen appears.
-        16 => 8888013, // We need a little more...
-        18 => 8888031, // Magical Warrior Konyar appears.
-        19 => 8888016, // Bloodsucking creatures! Wake the soldiers now!
-        20 => 8888007, // This is only the start.
-        22 => 8888030, // Sir Lesyinda of the Black Shadow appears.
+        1 => 8_888_002,  // Who dare to interrupt our rest...
+        4 => 8_888_003,  // Those who came here looking for cursed ones... welcome.
+        6 => 8_888_005,  // Let's see how much you can endure...
+        10 => 8_888_027, // Weeping Yui appears.
+        11 => 8_888_004, // Bloodsucking creatures! Absorb the light ...
+        15 => 8_888_029, // Enraged Master Kinen appears.
+        16 => 8_888_013, // We need a little more...
+        18 => 8_888_031, // Magical Warrior Konyar appears.
+        19 => 8_888_016, // Bloodsucking creatures! Wake the soldiers now!
+        20 => 8_888_007, // This is only the start.
+        22 => 8_888_030, // Sir Lesyinda of the Black Shadow appears.
         23 => DARKNESS_SWALLOW_EVERYTHING_AWAY,
-        25 => 8888028, // Mukshu the Coward and Blind Hornafi appears.
+        25 => 8_888_028, // Mukshu the Coward and Blind Hornafi appears.
         26 => I_NOW_HAVE_TO_GO_AND_HANDLE_IT,
-        27 => 8888033, // Ron appears.
+        27 => 8_888_033, // Ron appears.
         _ => return None,
     })
 }

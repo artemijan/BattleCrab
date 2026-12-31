@@ -3,6 +3,7 @@
 
 use super::*;
 use data::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
+use data::model::formulas::physical::CritDamage;
 
 const PLAYER: i32 = 3001;
 
@@ -16,7 +17,7 @@ fn auto_attack_damage_bonus_multiplies_the_swing() {
             data::model::movement::Position::Front,
             50.0,
             false,
-            Default::default(),
+            CritDamage::default(),
             false,
             1.0,
             false,

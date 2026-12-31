@@ -93,7 +93,7 @@ fn seven_open_the_fight() {
     let anew = living(&world, CONTROLLER);
     assert!(anew.len() == 1 && anew[0] != controller);
     to_queen(&mut world, anew[0]);
-    assert!(living(&world, IMAGE).is_empty());
+    commons::assert_empty!(living(&world, IMAGE));
 }
 
 #[test]
@@ -143,7 +143,7 @@ fn the_queen_changes_twice_and_falls() {
     assert!(!RAID.iter().any(|&m| in_zone(&world, m, zone)));
     // A restart before her day, and one after it.
     ramona::start(&mut world);
-    assert!(living(&world, CONTROLLER).is_empty());
+    commons::assert_empty!(living(&world, CONTROLLER));
     global_vars::set(&mut world, "RamonaRespawn", 1);
     ramona::start(&mut world);
     assert_eq!(living(&world, CONTROLLER).len(), 1);
@@ -193,7 +193,7 @@ fn her_blows_are_those_of_her_form() {
         seen.retain(|s| !(16674..=16676).contains(s));
         assert!(seen.len() > 4, "she goes on by herself: {seen:?}");
         assert!(seen.iter().all(|s| blows[..count].contains(s)), "{seen:?}");
-        seen.sort();
+        seen.sort_unstable();
         seen.dedup();
         assert!(seen.len() > 1);
         if next != 0 {

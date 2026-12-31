@@ -227,15 +227,15 @@ pub(crate) fn on_item_equipped(world: &mut World, player_oid: i32, item_oid: i32
     decrease_mana(world, player_oid, item_oid, false, 1);
 }
 
-/// `EnterWorld.runImpl`'s inventory sweep: "if (item.isShadowItem() &&
-/// item.isEquipped()) item.decreaseMana(false)" — one point for the login, and
+/// `EnterWorld.runImpl`'s inventory sweep: "if (`item.isShadowItem()` &&
+/// `item.isEquipped()`) item.decreaseMana(false)" — one point for the login, and
 /// the beat starts from there. (The `isTimeLimitedItem` half of the same
 /// loop is `life_time::on_enter_world`.)
 pub(crate) fn on_enter_world(world: &mut World, player_oid: i32) {
     let worn: Vec<i32> = world
         .objects
         .get_component::<Inventory>(&player_oid)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.items()
                 .iter()
                 .filter(|it| {
@@ -243,8 +243,7 @@ pub(crate) fn on_enter_world(world: &mut World, player_oid: i32) {
                 })
                 .map(|it| it.object_id)
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     for item_oid in worn {
         decrease_mana(world, player_oid, item_oid, false, 1);
     }

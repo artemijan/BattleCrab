@@ -54,9 +54,9 @@ fn gm_startup_builder_hide_short_circuits() {
     assert!(world.admin_flags(6422).diet, "GMStartupDietMode applied");
 }
 
-/// `//silence` toggles message-refusal mode: on → MESSAGE_REFUSAL_MODE (177),
+/// `//silence` toggles message-refusal mode: on → `MESSAGE_REFUSAL_MODE` (177),
 /// flag set, and an `EtcStatusUpdate` with the refusal bit so the client draws
-/// the chat-block icon; a second toggle → MESSAGE_ACCEPTANCE_MODE (178), flag
+/// the chat-block icon; a second toggle → `MESSAGE_ACCEPTANCE_MODE` (178), flag
 /// cleared, and the bit cleared.
 #[test]
 fn admin_silence_toggles_refusal_mode() {
@@ -84,7 +84,7 @@ fn admin_silence_toggles_refusal_mode() {
 }
 
 /// `//gmspeed N` fixes every speed stat at **template base × N** (0 removes
-/// the fixed values) and rebroadcasts UserInfo.
+/// the fixed values) and rebroadcasts `UserInfo`.
 ///
 /// Java names the argument `runSpeedBoost` but feeds it to `addFixedValue`, and
 /// a fixed value is an *override* — `CreatureStat.getValue` returns it and never
@@ -160,10 +160,10 @@ fn admin_gmspeed_rejects_out_of_range() {
     }
 }
 
-/// `//hide` removes the GM from nearby players' view (DeleteObject) and sends
+/// `//hide` removes the GM from nearby players' view (`DeleteObject`) and sends
 /// the GM's own client an `ExUserInfoAbnormalVisualEffect` with the STEALTH
 /// effect present, so the invisible state renders; toggling it off
-/// re-introduces them (CharInfo) and clears the effect.
+/// re-introduces them (`CharInfo`) and clears the effect.
 #[test]
 fn admin_hide_shows_the_gm_stealth_and_others_nobody() {
     use server_packets::opcodes::{CHAR_INFO, DELETE_OBJECT};
@@ -177,7 +177,7 @@ fn admin_hide_shows_the_gm_stealth_and_others_nobody() {
         assert_eq!(world.comp::<AdminFlags>(7901).hidden, hidden, "{command}");
         assert_eq!(
             ave_effect_count(&drain(&mut gm_rx)),
-            Some(hidden as i32),
+            Some(i32::from(hidden)),
             "{command}: STEALTH is there only while hidden"
         );
         let seen = drain(&mut obs_rx);
@@ -386,7 +386,7 @@ fn admin_play_sound_plays() {
 /// `//effect <skill>` broadcasts a cosmetic `MagicSkillUse` (self animation).
 /// Java's branch is `command.startsWith("admin_effect")`, so `//effect_menu
 /// <skill>` — the Effects panel's "Effect" button — runs the same
-/// `MagicSkillUse` and only then re-serves the panel; an empty QuickBox is the
+/// `MagicSkillUse` and only then re-serves the panel; an empty `QuickBox` is the
 /// `catch` arm: the usage line, and the panel still returns. The port
 /// dispatched `admin_effect_menu` to a page-only handler, so the button redrew
 /// the panel with no animation: issue #21.
@@ -570,10 +570,10 @@ fn admin_settargetable_blocks_selection() {
     assert_eq!(selected(&world), Some(6493), "toggled back");
 }
 
-/// **The gm_menu "Invis" button works end-to-end.** `admin_invis_menu` was
+/// **The `gm_menu` "Invis" button works end-to-end.** `admin_invis_menu` was
 /// undispatched ("not implemented yet"): it must toggle invisibility — the
-/// observer's selection drops (TargetUnselected) before the DeleteObject —
-/// re-serve `gm_menu.htm`, suppress CharInfo rebroadcasts while hidden (the
+/// observer's selection drops (`TargetUnselected`) before the `DeleteObject` —
+/// re-serve `gm_menu.htm`, suppress `CharInfo` rebroadcasts while hidden (the
 /// old `broadcast_user_info` leaked the GM back onto nearby clients), and
 /// re-describe the GM on the second press.
 #[test]
@@ -812,8 +812,7 @@ fn effects_panel_menu_commands_reserve_their_pages() {
     assert!(
         drain(&mut rx)
             .iter()
-            .filter_map(|p| decode_npc_html(p))
-            .next()
+            .find_map(|p| decode_npc_html(p))
             .is_none(),
         "the bare command sends no html, as in Java"
     );

@@ -31,8 +31,8 @@ pub(super) fn check_target(world: &World, npc_oid: i32, target_oid: i32) -> bool
         ) else {
             return false;
         };
-        let reach = me.atk_range as f64 + me.collision_radius + target.collision_radius;
-        let (dx, dy) = ((target.x - me.x) as f64, (target.y - me.y) as f64);
+        let reach = f64::from(me.atk_range) + me.collision_radius + target.collision_radius;
+        let (dx, dy) = (f64::from(target.x - me.x), f64::from(target.y - me.y));
         if dx * dx + dy * dy > reach * reach {
             return false;
         }
@@ -58,8 +58,7 @@ pub(super) fn target_reconsider(world: &mut World, npc_oid: i32) -> Option<i32> 
     let candidates: Vec<(i32, f64)> = world
         .objects
         .get_component::<AggroList>(&npc_oid)
-        .map(|a| a.0.iter().map(|(&oid, i)| (oid, i.hate)).collect())
-        .unwrap_or_default();
+        .map_or_default(|a| a.0.iter().map(|(&oid, i)| (oid, i.hate)).collect());
     let best = candidates
         .iter()
         .filter(|&&(oid, _)| check_target(world, npc_oid, oid))
@@ -79,8 +78,7 @@ pub(super) fn target_reconsider_random(world: &mut World, npc_oid: i32) -> Optio
     let mut valid: Vec<i32> = world
         .objects
         .get_component::<AggroList>(&npc_oid)
-        .map(|a| a.0.keys().copied().collect())
-        .unwrap_or_default();
+        .map_or_default(|a| a.0.keys().copied().collect());
     valid.extend(aggro_range_candidates(world, npc_oid));
     valid.retain(|&oid| check_target(world, npc_oid, oid));
     if valid.is_empty() {
@@ -98,7 +96,7 @@ pub(super) fn aggro_range_candidates(world: &mut World, npc_oid: i32) -> Vec<i32
     if !template.is_aggressive {
         return Vec::new();
     }
-    let range = template.aggro_range as f64;
+    let range = f64::from(template.aggro_range);
     let (Some(pos), Some(region)) = (
         maybe_position(world, npc_oid),
         region_cell_of(world, npc_oid),
@@ -212,9 +210,9 @@ pub(super) fn players_in_range_los(
             continue;
         };
         // The distance first: it rules out nearly everyone in the block.
-        if ((pos.x - nx) as f64).powi(2)
-            + ((pos.y - ny) as f64).powi(2)
-            + ((pos.z - nz) as f64).powi(2)
+        if f64::from(pos.x - nx).powi(2)
+            + f64::from(pos.y - ny).powi(2)
+            + f64::from(pos.z - nz).powi(2)
             <= range_sq
             && player.get::<Vitals>().is_some_and(|v| !v.dead)
             && can_see_object(world, npc_oid, &from, pid, pos)
@@ -394,7 +392,8 @@ pub(super) fn guard_mob_scan(
     };
     let at = (from.x, from.y, from.z);
     let monster = |n: &data::model::npc::Npc, data: &data::GameData| {
-        n.template(data).is_some_and(|t| t.is_monster())
+        n.template(data)
+            .is_some_and(data::npc_data::NpcTemplate::is_monster)
     };
     let mobs: Vec<i32> = guards_in_range(world, npc_oid, region, at, monster)
         .into_iter()

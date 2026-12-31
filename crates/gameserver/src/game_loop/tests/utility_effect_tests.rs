@@ -178,7 +178,7 @@ fn the_class_change_sends_the_ability_list() {
 }
 
 /// Report Status (6040), the bot-report `Flag`: the debuff lands, its
-/// `onStart` raises the PvP flag, and its exit drops it.
+/// `onStart` raises the `PvP` flag, and its exit drops it.
 #[test]
 fn the_flag_debuff_lands_and_holds_the_pvp_flag() {
     let (mut world, ..) = combat_test_world();

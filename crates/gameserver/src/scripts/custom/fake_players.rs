@@ -1,4 +1,4 @@
-//! `custom/FakePlayers`: the fake players' PvP flag timer
+//! `custom/FakePlayers`: the fake players' `PvP` flag timer
 //! (`PvpFlaggingStopTask`) and the town walkers' Adventurer buffs
 //! (`RecieveAdventurerBuffs`). Both only ever see a fake player, which exists
 //! only with `EnableFakePlayers` on (False on this dist).

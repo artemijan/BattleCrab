@@ -28,6 +28,7 @@ use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets as sp;
+use std::fmt::Write as _;
 
 /// Java `Npc.INTERACTION_DISTANCE` — how close a buyer must stand.
 const INTERACTION_DISTANCE: f64 = 150.0;
@@ -137,7 +138,7 @@ fn start(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
         .get_component::<data::model::components::commerce::PrivateStore>(&player_oid)
         .cloned()
         .unwrap_or_default();
-    store.title = title.clone();
+    store.title.clone_from(&title);
     store.packaged = true;
     world.objects.add_components(&player_oid, store);
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
@@ -280,14 +281,16 @@ fn skill_cells(world: &World, skill: &data::model::skill::Skill) -> String {
 fn pager(bypass: &str, previous: Option<usize>, next: Option<usize>) -> String {
     let mut sb = String::from("<table width=\"250\" border=\"0\"><tr>");
     if let Some(i) = previous {
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<td align=left><button value=\"Previous Page\" action=\"bypass -h {bypass} {i}\" width=\"100\" height=\"30\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td>"
-        ));
+        );
     }
     if let Some(i) = next {
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<td align=right><button value=\"Next Page\" action=\"bypass -h {bypass} {i}\" width=\"100\" height=\"30\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td>"
-        ));
+        );
     }
     sb.push_str("</tr></table>");
     sb
@@ -323,10 +326,11 @@ fn build_skill_menu(world: &World, player_oid: i32, index: usize) -> String {
     } else {
         for skill in &page {
             let id = skill.id;
-            sb.push_str(&format!(
+            let _ = write!(
+                sb,
                 "<tr><td fixwidth=\"20\"></td>{}<td align=center><edit var=\"price_{id}\" width=120 type=\"number\"></td><td align=center fixwidth=\"50\"><button value=\"Add Buff\" action=\"bypass -h sellbuffaddskill {id} $price_{id}\" width=\"85\" height=\"26\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr><tr><td><br><br></td></tr>",
                 skill_cells(world, skill)
-            ));
+            );
         }
         sb.push_str("</table>");
     }
@@ -356,11 +360,12 @@ fn build_edit_menu(world: &World, player_oid: i32) -> String {
         else {
             continue;
         };
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<tr><td fixwidth=\"20\"></td>{}<td align=center> {} </td><td align=center><edit var=\"price_{skill_id}\" width=120 type=\"number\"></td><td align=center><button value=\"Edit\" action=\"bypass -h sellbuffchangeprice {skill_id} $price_{skill_id}\" width=\"85\" height=\"26\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td><td align=center><button value=\" X \" action=\"bypass -h sellbuffremove {skill_id}\" width=\"26\" height=\"26\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr><tr><td><br><br></td></tr>",
             skill_cells(world, &skill),
-            format_amount(price),
-        ));
+            format_amount(price)
+        );
     }
     sb.push_str("</table>");
     sb
@@ -475,12 +480,11 @@ fn remove_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str
     let removed = world
         .objects
         .get_component_mut::<Player>(&player_oid)
-        .map(|p| {
+        .is_some_and(|p| {
             let before = p.sell_buff_list.len();
             p.sell_buff_list.retain(|(id, _)| *id != skill_id);
             before != p.sell_buff_list.len()
-        })
-        .unwrap_or(false);
+        });
     if removed {
         let name = skill_name(world, skill_id, level);
         send_message(world, client_id, &format!("Skill {name} has been removed!"));
@@ -540,13 +544,12 @@ fn build_buff_menu(world: &World, seller_oid: i32, index: usize) -> String {
     let (cur_mp, max_mp) = world
         .objects
         .get_component::<data::model::components::stats::Vitals>(&seller_oid)
-        .map_or((0, 0), |v| (v.cur_mp as i64, v.max_mp as i64));
+        .map_or((0, 0), |v| (v.cur_mp as i64, i64::from(v.max_mp)));
     let payment = world
         .data
         .item_data
         .get(world.cfg.sell_buffs.payment_id)
-        .map(|t| t.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|t| t.name.clone());
     let mut sb = String::from("<br>");
     sb.push_str(&crate::game_loop::npc::view::gauge(
         250,
@@ -570,12 +573,13 @@ fn build_buff_menu(world: &World, seller_oid: i32, index: usize) -> String {
             empty_fields += 1;
             continue;
         };
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<tr><td fixwidth=\"20\"></td>{}<td align=center> <font color=\"1E90FF\">{}</font></td><td align=center> {} <font color=\"LEVEL\"> {payment}</font> </td><td align=center fixwidth=\"50\"><button value=\"Buy Buff\" action=\"bypass -h sellbuffbuyskill {seller_oid} {skill_id} {index}\" width=\"85\" height=\"26\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr><tr><td><br><br></td></tr>",
             skill_cells(world, &skill),
             skill.mp_consume * world.cfg.sell_buffs.mp_multiplier,
-            format_amount(price),
-        ));
+            format_amount(price)
+        );
     }
     for _ in 0..empty_fields {
         sb.push_str("<tr><td fixwidth=\"20\" height=\"32\"></td><td align=center></td><td align=left></td><td align=center></td><td align=center></font></td><td align=center></td><td align=center fixwidth=\"50\"></td></tr><tr><td><br><br></td></tr>");
@@ -614,7 +618,7 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
         return;
     };
     // Java checks the seller's MP before it looks for the listing.
-    let mp_cost = (skill.mp_consume * world.cfg.sell_buffs.mp_multiplier) as f64;
+    let mp_cost = f64::from(skill.mp_consume * world.cfg.sell_buffs.mp_multiplier);
     let seller_mp = world
         .objects
         .get_component::<data::model::components::stats::Vitals>(&seller_oid)
@@ -648,8 +652,7 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
             .data
             .item_data
             .get(payment_id)
-            .map(|t| t.name.clone())
-            .unwrap_or_default();
+            .map_or_default(|t| t.name.clone());
         let text = if item_name.is_empty() {
             "Not enough items!".to_string()
         } else {
@@ -709,8 +712,7 @@ fn skill_name(world: &World, skill_id: i32, level: i32) -> String {
         .data
         .skill_data
         .get(skill_id, level)
-        .map(|s| s.name.clone())
-        .unwrap_or_else(|| format!("Skill {skill_id}"))
+        .map_or_else(|| format!("Skill {skill_id}"), |s| s.name.clone())
 }
 
 fn read_page(world: &World, viewer_oid: i32, file: &str) -> String {

@@ -113,7 +113,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             // `,`-separated name, OR'd into a mask.
             let allow_weapons = value_at(params, "allowWeapons", level)
                 .filter(|v| !v.eq_ignore_ascii_case("ALL"))
-                .map(|v| {
+                .map_or(0, |v| {
                     v.split(',')
                         .map(|w| {
                             w.trim()
@@ -122,8 +122,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                                 .mask_bit()
                         })
                         .fold(0u32, |acc, b| acc | b)
-                })
-                .unwrap_or(0);
+                });
             let flag = |key: &str, default: bool| {
                 value_at(params, key, level).map_or(default, |v| v.eq_ignore_ascii_case("true"))
             };
@@ -157,8 +156,7 @@ fn damage_trigger(cx: &Cx<'_>) -> Option<skill::effects::DamageTrigger> {
     // halves of every entry.
     let trigger_skills = text("triggerSkills")
         .filter(|v| !v.is_empty())
-        .map(parse_tuples_separated_by_semicolon)
-        .unwrap_or_default();
+        .map_or_default(parse_tuples_separated_by_semicolon);
     Some(skill::effects::DamageTrigger {
         min_attacker_level: cx.int_param("minAttackerLevel", 1),
         max_attacker_level: cx.int_param("maxAttackerLevel", i32::MAX),

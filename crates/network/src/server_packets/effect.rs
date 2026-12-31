@@ -11,27 +11,32 @@ use commons::network::{
 /// Port of `serverpackets/Earthquake` — a localised screen-shake centred on
 /// `(x, y, z)`. Broadcast to the caster's surrounding regions.
 /// Java's trailing int is left out: no client uses it.
+#[must_use]
 pub fn earthquake(x: i32, y: i32, z: i32, intensity: i32, duration: i32) -> Vec<u8> {
     opcodes::EARTHQUAKE.ints(&[x, y, z, intensity, duration])
 }
 
 /// Port of `serverpackets/SunRise` (day) — a bodyless static packet.
+#[must_use]
 pub fn sun_rise() -> Vec<u8> {
     vec![opcodes::SUN_RISE]
 }
 
 /// Port of `serverpackets/SunSet` (night) — a bodyless static packet.
+#[must_use]
 pub fn sun_set() -> Vec<u8> {
     vec![opcodes::SUN_SET]
 }
 
 /// Port of `serverpackets/ExRedSky` — the blood-red sky, `duration` seconds.
+#[must_use]
 pub fn ex_red_sky(duration: i32) -> Vec<u8> {
     opcodes::EX_RED_SKY.ints(&[duration])
 }
 
 /// Port of `serverpackets/ExChangeClientEffectInfo`: `kind` 0 is the zone's
 /// state (the Ice Queen's throne hall whole, 1, or in ruins, 2).
+#[must_use]
 pub fn ex_change_client_effect_info(kind: i32, key: i32, value: i32) -> Vec<u8> {
     opcodes::EX_CHANGE_CLIENT_EFFECT_INFO.ints(&[kind, key, value])
 }
@@ -45,6 +50,7 @@ pub fn ex_change_client_effect_info(kind: i32, key: i32, value: i32) -> Vec<u8> 
 /// font, colour, shadow, effect and fade fields are the `(text, time)`
 /// constructor's defaults (all 0/false). For a client-side string see
 /// [`ex_show_screen_message_npc_string`].
+#[must_use]
 pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
     let mut w = screen_message_header(position, time, -1, false);
     w.write_string(text);
@@ -52,9 +58,10 @@ pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
 }
 
 /// `ExShowScreenMessage(String text, int position, int time, int size,
-/// boolean fade, boolean showEffect)` — the **type 1** banner the PvP events
+/// boolean fade, boolean showEffect)` — the **type 1** banner the `PvP` events
 /// and the Happy Hours coin grant send: free text with its own size, fade and
 /// effect flags.
+#[must_use]
 pub fn ex_show_screen_message_styled(
     text: &str,
     position: i32,
@@ -112,6 +119,7 @@ fn screen_message_header(
 /// when `npcString == -1`**, and otherwise writes the parameter strings. So a
 /// caller must not expect to send an npcString *and* a literal — passing an
 /// empty `params` is the no-substitution case and writes nothing at all.
+#[must_use]
 pub fn ex_show_screen_message_npc_string(
     npc_string_id: i32,
     position: i32,
@@ -123,6 +131,7 @@ pub fn ex_show_screen_message_npc_string(
 
 /// The `ExShowScreenMessage(npcString, position, time, showEffect, params)`
 /// overload: [`ex_show_screen_message_npc_string`] with the effect flag.
+#[must_use]
 pub fn ex_show_screen_message_npc_string_effect(
     npc_string_id: i32,
     position: i32,
@@ -142,10 +151,11 @@ pub const PVP_MATCH_INITIALIZE: i32 = 0;
 pub const PVP_MATCH_UPDATE: i32 = 1;
 pub const PVP_MATCH_FINISH: i32 = 2;
 
-/// `ExPVPMatchCCRecord(state, players)` — the TvT / command-channel scoreboard
+/// `ExPVPMatchCCRecord(state, players)` — the `TvT` / command-channel scoreboard
 /// (G28). `state` is 0 initialize / 1 update / 2 finish. `players` is
 /// `(name, score)`, capped at the client's 25 slots and pre-sorted by the caller
 /// (Java `Util.sortByValue(scores, descending)`).
+#[must_use]
 pub fn ex_pvp_match_cc_record(state: i32, players: &[(&str, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_PVP_MATCH_CCRECORD.writer();
     w.write_i32(state); // 0 initialize, 1 update, 2 finish
@@ -158,11 +168,13 @@ pub fn ex_pvp_match_cc_record(state: i32, players: &[(&str, i32)]) -> Vec<u8> {
 }
 
 /// `ExPVPMatchCCMyRecord`: the player's own points.
+#[must_use]
 pub fn ex_pvp_match_cc_my_record(points: i32) -> Vec<u8> {
     opcodes::EX_PVP_MATCH_CCMY_RECORD.ints(&[points])
 }
 
 /// `ExPVPMatchCCRetire`: the scoreboard goes away.
+#[must_use]
 pub fn ex_pvp_match_cc_retire() -> Vec<u8> {
     opcodes::EX_PVP_MATCH_CCRETIRE.packet(&[])
 }
@@ -173,6 +185,7 @@ pub type MatchTeam = (i32, Vec<(String, i32, i32)>);
 
 /// `ExPVPMatchRecord`: the Underground Coliseum's scoreboard, blue first.
 /// `state` is one of the `PVP_MATCH_*`; `winner` is 1 blue, 2 red, 0 nobody.
+#[must_use]
 pub fn ex_pvp_match_record(state: i32, winner: i32, teams: &[MatchTeam; 2]) -> Vec<u8> {
     let mut w = opcodes::EX_PVP_MATCH_RECORD.writer();
     w.write_i32(state);
@@ -194,6 +207,7 @@ pub fn ex_pvp_match_record(state: i32, winner: i32, teams: &[MatchTeam; 2]) -> V
 }
 
 /// `ExPVPMatchUserDie`: the two kill counts, blue first.
+#[must_use]
 pub fn ex_pvp_match_user_die(blue: i32, red: i32) -> Vec<u8> {
     opcodes::EX_PVP_MATCH_USER_DIE.ints(&[blue, red])
 }
@@ -211,6 +225,7 @@ pub fn ex_pvp_match_user_die(blue: i32, red: i32) -> Vec<u8> {
 /// own `reuseDelay` argument.
 /// `ground` is the caster's `getCurrentSkillWorldPosition()`, which the
 /// constructor reads for every player caster (`None` for anyone else).
+#[must_use]
 pub fn magic_skill_use_raw(
     caster: (i32, i32, i32, i32), // animation source: (object_id, x, y, z)
     target: (i32, i32, i32, i32), // packet target: (object_id, x, y, z)
@@ -238,6 +253,7 @@ pub fn magic_skill_use_raw(
 /// `ActionData.getSkillActionId`, so the owner's client shows that button's
 /// reuse; `-1`, anyone else, writes `0, 0`).
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn magic_skill_use_with_action(
     caster: (i32, i32, i32, i32),
     target: (i32, i32, i32, i32),
@@ -280,6 +296,7 @@ pub fn magic_skill_use_with_action(
 }
 
 /// `ExBrBroadcastEventState(event, state)`: an event's badge by the map.
+#[must_use]
 pub fn ex_br_broadcast_event_state(event: i32, state: i32) -> Vec<u8> {
     let mut w = opcodes::EX_BR_BROADCAST_EVENT_STATE.writer();
     w.write_i32(event);

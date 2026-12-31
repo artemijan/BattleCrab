@@ -256,7 +256,7 @@ fn wear(world: &mut World, oid: i32, skill_id: i32, abnormal: &str) {
     );
 }
 
-/// Two pack mobs with BUFF_A and BUFF_B. The caster already wears B, its
+/// Two pack mobs with `BUFF_A` and `BUFF_B`. The caster already wears B, its
 /// mate A, so A can only go to the caster and B only to the mate. The caster
 /// is walking, so `doCast` refuses ("Attackables cannot cast while moving")
 /// and every buff's `skillTargetReconsider` runs.

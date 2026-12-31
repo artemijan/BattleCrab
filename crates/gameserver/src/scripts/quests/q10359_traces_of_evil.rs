@@ -132,7 +132,7 @@ impl QuestScript for Q10359TracesOfEvil {
             | "30504-10.html" | "30158-10.html" | "32196-10.html" | "30155-10.html"
                 if (4..=11).contains(&ctx.cond()) =>
             {
-                ctx.add_exp_and_sp(1800000, 216);
+                ctx.add_exp_and_sp(1_800_000, 216);
                 ctx.exit_quest(false, true);
                 Some(event.to_string())
             }

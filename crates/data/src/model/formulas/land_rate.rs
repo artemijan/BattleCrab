@@ -14,6 +14,7 @@
 /// Note the quirk on the third line: a bonus that already exceeds +20 gets a
 /// *further* flat +20, so high-WIT revivers jump rather than scale smoothly.
 /// Ported as written.
+#[must_use]
 pub fn calc_resurrect_restore_percent(base: f64, wit_bonus: f64) -> f64 {
     if base == 0.0 || base == 100.0 {
         return base;
@@ -67,6 +68,7 @@ impl Default for LandRateBounds {
     }
 }
 impl LandRateBounds {
+    #[must_use]
     pub fn of(cfg: &crate::config::CharacterConfig) -> Self {
         Self {
             min: cfg.min_abnormal_state_success_rate,
@@ -75,6 +77,7 @@ impl LandRateBounds {
     }
 }
 
+#[must_use]
 pub fn calc_effect_land_rate(
     magic_level: i32,
     activate_rate: i32,
@@ -115,8 +118,9 @@ pub fn calc_effect_land_rate(
     } else {
         magic_level
     };
-    let base_mod = ((magic_level - target_level + 3) * lvl_bonus_rate + activate_rate + 30) as f64
-        - target_basic_property;
+    let base_mod =
+        f64::from((magic_level - target_level + 3) * lvl_bonus_rate + activate_rate + 30)
+            - target_basic_property;
     // Invulnerability is *not* clamped: Java's
     // `finalRate = traitMod > 0 ? constrain(rate, min, max) : 0` short-circuits
     // past the 10 floor, so an immune target refuses the debuff outright rather
@@ -135,11 +139,12 @@ pub fn calc_effect_land_rate(
         * basic_property_resist
 }
 
-/// `Formulas.calcAttributeBonus`'s arithmetic tail (PLAN_G19_ATTRIBUTES.md):
+/// `Formulas.calcAttributeBonus`'s arithmetic tail (`PLAN_G19_ATTRIBUTES.md)`:
 /// `diff = attack − defence`; a positive gap scales up as
 /// `min(1.025 + √(diff³/2)·0.0001, 1.25)`, a negative one down as
 /// `max(0.975 − √(−diff³/2)·0.0001, 0.75)`, zero is exactly 1. Note the
 /// discontinuity at ±1 (1.0 jumps past 1.025) — Java's, kept.
+#[must_use]
 pub fn calc_attribute_bonus(attack: f64, defence: f64) -> f64 {
     let diff = attack - defence;
     let curve = (diff.abs().powi(3) / 2.0).sqrt() * 0.0001;
@@ -195,7 +200,7 @@ mod tests {
                 1.0,
                 0.0,
                 1.0,
-                Default::default(),
+                LandRateBounds::default(),
             );
             assert!((rate - expected).abs() < 1e-9, "{why}: {rate}");
         }
@@ -211,7 +216,7 @@ mod tests {
     #[test]
     fn effect_land_rate_folds_the_trait_bonus_in_before_clamping() {
         let rate = |activate_rate, debuff_resist, element, trait_mod| {
-            let bounds = Default::default();
+            let bounds = LandRateBounds::default();
             calc_effect_land_rate(
                 20,
                 activate_rate,

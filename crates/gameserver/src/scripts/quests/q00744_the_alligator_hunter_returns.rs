@@ -98,7 +98,7 @@ impl QuestScript for Q00744TheAlligatorHunterReturns {
                     return Some(ctx.no_quest_level_reward_html());
                 }
                 ctx.exit_quest_type(QuestType::Repeatable, true);
-                ctx.add_exp_and_sp(7574218, 1380);
+                ctx.add_exp_and_sp(7_574_218, 1380);
                 Some(event.to_string())
             }
             _ => None,

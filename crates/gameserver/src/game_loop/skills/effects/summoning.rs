@@ -16,7 +16,7 @@ use data::model::components::summons::SummonerRef;
 use data::model::skill::Skill;
 use network::server_packets;
 /// `SummonNpc.instant` — the `EffectPoint` branch drops the symbol totems
-/// (PLAN_G19_SYMBOLS.md); every other template type takes Java's **default**
+/// (`PLAN_G19_SYMBOLS.md`); every other template type takes Java's **default**
 /// plain-spawn branch (the Holiday Trees, Squash/Watermelon seeds, the death
 /// gates and portals). The `Decoy` branch is Confusion Decoy's (10775, Yul
 /// Moonlight Sentinel; `npc::decoy`).
@@ -58,7 +58,7 @@ pub(crate) fn summon_npc(
         || world
             .objects
             .get_component::<data::model::Player>(&target_oid)
-            .is_some_and(|p| p.is_mounted())
+            .is_some_and(data::model::Player::is_mounted)
     {
         return;
     }
@@ -72,8 +72,7 @@ pub(crate) fn summon_npc(
         world
             .objects
             .get_component::<data::model::components::space::GroundSkillTarget>(&target_oid)
-            .map(|g| (g.x, g.y, g.z))
-            .unwrap_or(fallback)
+            .map_or(fallback, |g| (g.x, g.y, g.z))
     } else {
         fallback
     };
@@ -81,8 +80,7 @@ pub(crate) fn summon_npc(
         let earlier: Vec<i32> = world
             .objects
             .get_component::<data::model::components::summons::SummonedNpcs>(&target_oid)
-            .map(|list| list.0.clone())
-            .unwrap_or_default()
+            .map_or_default(|list| list.0.clone())
             .into_iter()
             .filter(|&oid| crate::game_loop::npc::npc_id_of(world, oid) == Some(npc_id))
             .collect();
@@ -199,7 +197,7 @@ fn call_party_to(world: &mut World, caster_oid: i32, anchor: i32) {
 /// teleports to its selected player, gated as the recall is.
 ///
 /// F40: Java copies `checkSummonTargetStatus` without its `isOnEvent()` term,
-/// so anyone could jump into a TvT arena to a participant. The port runs the
+/// so anyone could jump into a `TvT` arena to a participant. The port runs the
 /// whole check.
 pub(crate) fn teleport_to_player(world: &mut World, caster_oid: i32) {
     let Some(target) = crate::game_loop::combat::target::current(world, caster_oid) else {
@@ -439,7 +437,7 @@ pub(crate) fn call_pc_player(
         world,
         target_oid,
         server_packets::confirm_dlg_with(
-            sm_ids::C1_WISHES_TO_SUMMON_YOU_FROM_S2_DO_YOU_ACCEPT as i32,
+            i32::from(sm_ids::C1_WISHES_TO_SUMMON_YOU_FROM_S2_DO_YOU_ACCEPT),
             &[SmParam::Text(name), SmParam::ZoneName { x, y, z }],
             30_000,
             caster_oid,
@@ -524,7 +522,7 @@ pub(crate) fn teleport_to_npc(
         let Some(from) = maybe_position(world, member) else {
             continue;
         };
-        let (dx, dy) = ((to.x - from.x) as f64, (to.y - from.y) as f64);
+        let (dx, dy) = (f64::from(to.x - from.x), f64::from(to.y - from.y));
         // `isInsideRadius2D(location, 900)`: strictly closer than 900.
         if dx * dx + dy * dy < 900.0 * 900.0 {
             blink_to(world, member, from, (to.x, to.y, to.z));
@@ -584,13 +582,13 @@ fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
 
     // Java: `convertHeadingToDegree(heading)` (heading / 182.044444444, i.e.
     // heading * 360 / 65536), + 180 wrapped into 0..360, then to radians.
-    let mut degrees = to.heading as f64 * 360.0 / 65536.0 + 180.0;
+    let mut degrees = f64::from(to.heading) * 360.0 / 65536.0 + 180.0;
     if degrees > 360.0 {
         degrees -= 360.0;
     }
     let radians = degrees.to_radians();
-    let x = (to.x as f64 + 25.0 * radians.cos()) as i32;
-    let y = (to.y as f64 + 25.0 * radians.sin()) as i32;
+    let x = (f64::from(to.x) + 25.0 * radians.cos()) as i32;
+    let y = (f64::from(to.y) + 25.0 * radians.sin()) as i32;
     let dest = world
         .geo_of(caster_oid)
         .get_valid_location(from.x, from.y, from.z, x, y, to.z);

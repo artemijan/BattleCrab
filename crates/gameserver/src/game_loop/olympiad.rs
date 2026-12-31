@@ -328,6 +328,10 @@ pub(crate) use registration::{register, unregister};
 pub(crate) use season::{class_leader_board, handle_olympiad_end, handle_validation_end};
 pub(crate) use stadium::announce_next;
 
+/// The scripts whose Java constructors register nothing while `OlympiadEnabled`
+/// is off.
+pub(crate) const SCRIPTS: [&str; 3] = ["OlyBuffer", "OlyManager", "MonumentOfHeroes"];
+
 /// Apply the boot-loaded `olympiad_data` + `olympiad_nobles` (Java
 /// `Olympiad.load` / `loadNoblesRank`) into the live state.
 pub(crate) fn apply_loaded(
@@ -374,7 +378,13 @@ pub(crate) fn apply_loaded(
 
 /// `Olympiad.saveOlympiadStatus` + `saveNobleData` — persist the period row and
 /// every noble record. Called on shutdown (and can be called on demand).
+///
+/// J, fixed: with `OlympiadEnabled` off nothing was loaded, and Java writes that
+/// empty state over the stored cycle. Here the stored one is left alone.
 pub(crate) fn save_all(world: &World) {
+    if !world.cfg.olympiad.enabled {
+        return;
+    }
     let oly = &world.olympiad;
     let nobles = oly
         .nobles

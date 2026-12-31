@@ -32,8 +32,9 @@ pub struct ClanLevelData {
 }
 
 impl ClanLevelData {
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
-        let content = crate::xml::read_required("ClanLevelData", file_path, CLAN_LEVEL_FILE);
+        let content = xml::read_required("ClanLevelData", file_path, CLAN_LEVEL_FILE);
         Self::parse_str(&content)
     }
 
@@ -78,22 +79,26 @@ impl ClanLevelData {
     }
 
     /// Java `getLevelExp(clanLevel)` — the reputation the next level costs.
+    #[must_use]
     pub fn level_exp(&self, level: i32) -> i32 {
         Self::at(&self.exp, level)
     }
 
     /// Java `getCommonMemberLimit(clanLevel)`.
+    #[must_use]
     pub fn common_member_limit(&self, level: i32) -> i32 {
         Self::at(&self.common_members, level)
     }
 
     /// Java `getEliteMemberLimit(clanLevel)`.
+    #[must_use]
     pub fn elite_member_limit(&self, level: i32) -> i32 {
         Self::at(&self.elite_members, level)
     }
 
     /// The cap every Java caller spells inline as `pledgeType == 0 ?
     /// getCommonMemberLimit(level) : getEliteMemberLimit(level)`.
+    #[must_use]
     pub fn member_limit(&self, level: i32, pledge_type: i32) -> usize {
         let limit = if pledge_type == 0 {
             self.common_member_limit(level)
@@ -104,6 +109,7 @@ impl ClanLevelData {
     }
 
     /// Java `getMaxLevel()`.
+    #[must_use]
     pub fn max_level(&self) -> i32 {
         self.max_level
     }

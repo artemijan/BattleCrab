@@ -187,6 +187,7 @@ pub struct SkillLearn {
 impl SkillLearn {
     /// Whether learning this entry costs a book (Java
     /// `!getRequiredItems().isEmpty()`).
+    #[must_use]
     pub fn requires_item(&self) -> bool {
         !self.required_items.is_empty()
     }
@@ -252,6 +253,7 @@ pub struct SkillTreeData {
 }
 
 impl SkillTreeData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -286,7 +288,7 @@ impl SkillTreeData {
                 data.file_block(block, cid, player_class);
             }
         }
-        let total: usize = data.trees.values().map(|v| v.len()).sum();
+        let total: usize = data.trees.values().map(std::vec::Vec::len).sum();
         info!(
             "SkillTreeData: Loaded skill trees for {} classes ({total} skill levels), {} common + {} hero skills.",
             data.trees.len(),
@@ -381,6 +383,7 @@ impl SkillTreeData {
     /// (child before parent before common, matching Java's `putAll` layering
     /// where the earliest-inserted key survives an identical re-put). Returns
     /// borrowed entries so the per-class queries can filter without cloning.
+    #[must_use]
     pub fn complete_entries(&self, class_id: i32) -> Vec<&SkillLearn> {
         let mut out: Vec<&SkillLearn> = Vec::new();
         let mut seen: FxHashSet<(i32, i32)> = FxHashSet::default();
@@ -407,6 +410,7 @@ impl SkillTreeData {
 
     /// Java `SkillTreeData.getHeroSkillTree` — the `(skill_id, level)` list
     /// granted while a player holds hero status.
+    #[must_use]
     pub fn hero_skills(&self) -> &[Skill] {
         &self.hero_skills
     }
@@ -424,6 +428,7 @@ impl SkillTreeData {
     /// `coverage_census::datapack_skill_coverage_census` scans the
     /// `skillTrees/**` XML directly, deliberately not through these loaders, so
     /// that it cannot measure the port against itself.
+    #[must_use]
     pub fn all_learnable_skill_ids(&self) -> std::collections::BTreeSet<i32> {
         self.trees
             .values()
@@ -447,6 +452,7 @@ impl SkillTreeData {
 
     /// Java `SkillTreeData.addSkills(gm, auraSkills)` — the whole tree, no
     /// conditions.
+    #[must_use]
     pub fn gm_skills(&self, aura: bool) -> &[Skill] {
         if aura {
             &self.gm_aura_skills
@@ -479,6 +485,7 @@ impl SkillTreeData {
     /// Java clamps the level to `SkillData.getMaxLevel(skillId)` before hashing,
     /// which is what lets an *enchanted* skill (level 100+) match its level-`max`
     /// tree entry. `max_skill_level` supplies that clamp.
+    #[must_use]
     pub fn is_skill_allowed(
         &self,
         class_id: i32,
@@ -540,6 +547,7 @@ impl SkillTreeData {
     /// that matters — a hero stripped of the crown while offline, or a nobless
     /// revoked, would keep the skills forever, because nothing re-derives a row
     /// that is already there.
+    #[must_use]
     pub fn is_hero_or_noble_skill(&self, skill_id: i32) -> bool {
         lists_skill(&self.hero_skills, skill_id) || lists_skill(&self.noble_skills, skill_id)
     }
@@ -549,12 +557,14 @@ impl SkillTreeData {
     /// GM who logs in once must not carry Super Haste in `character_skills`
     /// forever, least of all after the config is turned back off. Same shape
     /// as the transform-skill filter that flush already has.
+    #[must_use]
     pub fn is_gm_skill(&self, skill_id: i32) -> bool {
         lists_skill(&self.gm_skills, skill_id) || lists_skill(&self.gm_aura_skills, skill_id)
     }
 
     /// `PlayerClass.getNextClasses()`: the classes that advance from this
     /// one, lowest id first.
+    #[must_use]
     pub fn next_classes(&self, class_id: i32) -> Vec<i32> {
         let mut out: Vec<i32> = self
             .parents
@@ -570,6 +580,7 @@ impl SkillTreeData {
     /// search: the skill at its datapack `max_level` is in the class's own
     /// tree (`isCurrentClassSkillNoParent`), on its `removeSkill` list, on its
     /// awakening-save list, or is an alchemy skill at its current `level`.
+    #[must_use]
     pub fn kept_upon_awakening(
         &self,
         class_id: i32,
@@ -601,11 +612,13 @@ impl SkillTreeData {
     }
 
     /// The class this one advanced from (`ClassId.getParent`), if any.
+    #[must_use]
     pub fn parent_class(&self, class_id: i32) -> Option<i32> {
         self.parents.get(&class_id).copied()
     }
 
     /// Walk up to the class's root (1st-occupation) ancestor, inclusive.
+    #[must_use]
     pub fn class_lineage(&self, class_id: i32) -> Vec<i32> {
         let mut out = vec![class_id];
         let mut cur = class_id;
@@ -632,23 +645,22 @@ impl SkillTreeData {
     }
 
     /// Java `SkillTreeData.getNobleSkillTree`.
+    #[must_use]
     pub fn noble_skills(&self) -> &[Skill] {
         &self.noble_skills
     }
 
     /// The skills a freshly created character of `class_id` starts with
     /// (Java `getAvailableSkills(..., includeAutoGet=true)` at level 1).
+    #[must_use]
     pub fn initial_skills(&self, class_id: i32) -> Vec<Skill> {
-        self.trees
-            .get(&class_id)
-            .map(|entries| {
-                entries
-                    .iter()
-                    .filter(|s| s.auto_get)
-                    .map(|s| (s.skill_id, s.skill_level))
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.trees.get(&class_id).map_or_default(|entries| {
+            entries
+                .iter()
+                .filter(|s| s.auto_get)
+                .map(|s| (s.skill_id, s.skill_level))
+                .collect()
+        })
     }
 
     /// Java `SkillTreeData.getAvailableSkills(player, playerClass, false,
@@ -728,6 +740,7 @@ impl SkillTreeData {
     /// Java `SkillTreeData.hasAvailableSkills`: some complete-tree entry the
     /// level reaches is one level past what is known. No auto-get, forgotten
     /// scroll or Divine Inspiration entry counts.
+    #[must_use]
     pub fn has_available_skills(&self, class_id: i32, level: i32, known: &KnownSkills) -> bool {
         self.complete_entries(class_id).into_iter().any(|s| {
             s.skill_id != DIVINE_INSPIRATION_SKILL_ID
@@ -745,6 +758,7 @@ impl SkillTreeData {
     /// one level past what they know, up to `PLAYER_MAXIMUM_LEVEL`. No
     /// remove-skill, awakening or max-level filter, as in Java. Ends with
     /// `Self::drop_removed_by_known`.
+    #[must_use]
     pub fn next_available_skills(
         &self,
         learner: &Learner,
@@ -874,6 +888,7 @@ impl SkillTreeData {
     /// book-gated skills; `include_divine_inspiration` (Java
     /// `AutoLearnDivineInspiration`, or GM) keeps Divine Inspiration — both
     /// otherwise withheld from the free auto-learn grant.
+    #[must_use]
     pub fn all_available_skills(
         &self,
         class_id: i32,
@@ -991,6 +1006,7 @@ impl SkillTreeData {
 
     /// Java `getSkillLearn(skillType, id, lvl, player)` for every tree but the
     /// pledge ones, which `PledgeSkillTreeData` keeps.
+    #[must_use]
     pub fn typed_skill_learn(
         &self,
         kind: AcquireSkillType,
@@ -1020,6 +1036,7 @@ impl SkillTreeData {
     }
 
     /// `getAvailableFishingSkills`.
+    #[must_use]
     pub fn available_fishing(
         &self,
         known: &KnownSkills,
@@ -1035,6 +1052,7 @@ impl SkillTreeData {
 
     /// `getAvailableRevelationSkills(player, BASECLASS | DUALCLASS)`: every
     /// entry of a skill the player does not know.
+    #[must_use]
     pub fn available_revelation(&self, known: &KnownSkills, dual: bool) -> Vec<&SkillLearn> {
         unknown_skills(self.all_revelation(dual), known)
     }
@@ -1047,17 +1065,20 @@ impl SkillTreeData {
     }
 
     /// `getAbilitySkillTree().values()`.
+    #[must_use]
     pub fn ability_tree(&self) -> &[SkillLearn] {
         &self.ability
     }
 
     /// `getAbilitySkill(id, level)`.
+    #[must_use]
     pub fn ability_skill(&self, id: i32, level: i32) -> Option<&SkillLearn> {
         find_learn(&self.ability, id, level)
     }
 
     /// The ability-tree entries `known` holds at exactly their level: the
     /// count and list `ExAcquireAPSkillList` and `restoreSkills` take.
+    #[must_use]
     pub fn known_ability_skills(&self, known: &KnownSkills) -> Vec<(i32, i32)> {
         self.ability
             .iter()
@@ -1067,6 +1088,7 @@ impl SkillTreeData {
     }
 
     /// `getAvailableAlchemySkills`.
+    #[must_use]
     pub fn available_alchemy(&self, known: &KnownSkills, level: i32) -> Vec<&SkillLearn> {
         self.alchemy
             .iter()
@@ -1075,17 +1097,20 @@ impl SkillTreeData {
     }
 
     /// `getAvailableCollectSkills`.
+    #[must_use]
     pub fn available_collect(&self, known: &KnownSkills) -> Vec<&SkillLearn> {
         next_levels(&self.collect, known)
     }
 
     /// `getAvailableTransferSkills`: the class's transfer entries for skills
     /// the player does not know.
+    #[must_use]
     pub fn available_transfer(&self, known: &KnownSkills, class_id: i32) -> Vec<&SkillLearn> {
         unknown_skills(self.transfer_tree(class_id), known)
     }
 
     /// Whether the class has a transfer tree (`_transferSkillTrees.containsKey`).
+    #[must_use]
     pub fn has_transfer_tree(&self, class_id: i32) -> bool {
         self.transfer.contains_key(&class_id)
     }
@@ -1096,6 +1121,7 @@ impl SkillTreeData {
     }
 
     /// `getAvailableTransformSkills`.
+    #[must_use]
     pub fn available_transform(
         &self,
         known: &KnownSkills,
@@ -1110,6 +1136,7 @@ impl SkillTreeData {
 
     /// `getMinLevelForNewSkill(player, tree)`: the lowest `getLevel` above the
     /// player's level among the entries, 0 when none (fishing / transform).
+    #[must_use]
     pub fn min_level_for_new(&self, fishing: bool, level: i32) -> i32 {
         let tree = if fishing {
             &self.fishing
@@ -1126,22 +1153,26 @@ impl SkillTreeData {
     /// A sub- or dual-class certification skill: learned with `store =
     /// false` and granted again from `SubSkillList` / `DualSkillList`, so no
     /// class's skill rows keep it.
+    #[must_use]
     pub fn is_certification_skill(&self, skill_id: i32) -> bool {
         self.sub_class.iter().any(|s| s.skill_id == skill_id)
             || self.dual_class.iter().any(|s| s.skill_id == skill_id)
     }
 
     /// `isAlchemySkill(id, level)`.
+    #[must_use]
     pub fn is_alchemy_skill(&self, skill_id: i32, level: i32) -> bool {
         find_learn(&self.alchemy, skill_id, level).is_some()
     }
 
     /// The whole `collectSkillTree`.
+    #[must_use]
     pub fn all_collect(&self) -> &[SkillLearn] {
         &self.collect
     }
 
     /// `getMinLevelForNewSkill(player, getCompleteClassSkillTree(class))`.
+    #[must_use]
     pub fn min_class_level_for_new(&self, class_id: i32, level: i32) -> i32 {
         self.complete_entries(class_id)
             .into_iter()
@@ -1152,11 +1183,13 @@ impl SkillTreeData {
     }
 
     /// `getAvailableSubClassSkills`.
+    #[must_use]
     pub fn available_sub_class(&self, known: &KnownSkills) -> Vec<&SkillLearn> {
         next_levels(&self.sub_class, known)
     }
 
     /// `getAvailableDualClassSkills`, sorted by skill id.
+    #[must_use]
     pub fn available_dual_class(&self, known: &KnownSkills) -> Vec<&SkillLearn> {
         let mut out: Vec<&SkillLearn> = self
             .dual_class
@@ -1169,6 +1202,7 @@ impl SkillTreeData {
 
     /// The `SkillLearn` for a specific `(class_id, skill_id, skill_level)`,
     /// used by `RequestAcquireSkill` to re-validate the client's request.
+    #[must_use]
     pub fn skill_learn(
         &self,
         class_id: i32,
@@ -1190,6 +1224,7 @@ impl SkillTreeData {
     /// `getClassSkill` → null → skip).
     ///
     /// A 9-level grace applies to every skill but Expertise, which has none.
+    #[must_use]
     pub fn delevel_skill_changes(
         &self,
         class_id: i32,
@@ -1220,7 +1255,7 @@ impl SkillTreeData {
             }
             // deacreaseSkillLevel: highest level of this skill still reachable.
             let mut next = -1;
-            for s in entries.iter() {
+            for s in &entries {
                 if s.skill_id == skill_id
                     && s.skill_level > next
                     && level >= (s.get_level - level_diff)
@@ -1235,6 +1270,7 @@ impl SkillTreeData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             trees: FxHashMap::default(),
@@ -1612,7 +1648,7 @@ mod tests {
             .iter()
             .map(|s| (s.skill_id, s.skill_level))
             .collect();
-        v.sort();
+        v.sort_unstable();
         v
     }
 
@@ -1625,7 +1661,7 @@ mod tests {
         ]);
 
         // Below the level gate: nothing learnable.
-        assert!(avail(&data, 4, &FxHashMap::default()).is_empty());
+        commons::assert_empty!(avail(&data, 4, &FxHashMap::default()));
 
         // At the gate: both level-1 entries, not the level-2 (still gated by
         // its own getLevel *and* by not knowing level 1 yet).
@@ -1702,7 +1738,7 @@ mod tests {
             .into_iter()
             .map(|(id, _)| id)
             .collect();
-        ids.sort();
+        ids.sort_unstable();
         ids
     }
 
@@ -1725,7 +1761,7 @@ mod tests {
                 .iter()
                 .map(|s| s.skill_id)
                 .collect();
-            v.sort();
+            v.sort_unstable();
             v
         };
         assert_eq!(ids(false), [10, 20, 30, 999]);
@@ -1755,7 +1791,7 @@ mod tests {
                 .iter()
                 .map(|s| (s.skill_id, s.skill_level))
                 .collect();
-            v.sort();
+            v.sort_unstable();
             v
         };
         // 91/2 needs 91/1 first; 93 is past the level cap.
@@ -1764,7 +1800,7 @@ mod tests {
             next(10, &FxHashMap::from_iter([(91, 1)])),
             [(91, 2), (92, 1)]
         );
-        assert!(next(95, &FxHashMap::default()).is_empty());
+        commons::assert_empty!(next(95, &FxHashMap::default()));
     }
 
     /// The unlearn tail: a known skill whose entry (or level-1 entry) lists a
@@ -1810,14 +1846,14 @@ mod tests {
         // Level below any gate: nothing but the level-1 autoGet skill.
         let mut got: Vec<(i32, i32)> =
             data.all_available_skills(0, 1, &FxHashMap::default(), true, true);
-        got.sort();
+        got.sort_unstable();
         assert_eq!(got, vec![(1000, 1)]);
 
         // At level 10, skill 91 jumps straight to its level-2 max (not 1), plus
         // skill 3 and the autoGet — all in one pass (Java's holder loop).
         let mut got: Vec<(i32, i32)> =
             data.all_available_skills(0, 10, &FxHashMap::default(), true, true);
-        got.sort();
+        got.sort_unstable();
         assert_eq!(got, vec![(3, 1), (91, 2), (1000, 1)]);
 
         // Already knowing 91 at level 2 and the autoGet: only the still-missing
@@ -1826,7 +1862,7 @@ mod tests {
         known.insert(91, 2);
         known.insert(1000, 1);
         let mut got: Vec<(i32, i32)> = data.all_available_skills(0, 20, &known, true, true);
-        got.sort();
+        got.sort_unstable();
         assert_eq!(got, vec![(3, 1), (91, 3)]);
     }
 
@@ -1843,10 +1879,7 @@ mod tests {
         let known = |pairs: &[(i32, i32)]| pairs.iter().copied().collect::<FxHashMap<i32, i32>>();
 
         // Within the grace (skill-2 getLevel 40, level 31 ≥ 40-9): keep.
-        assert!(
-            data.delevel_skill_changes(0, 31, &known(&[(91, 2)]))
-                .is_empty()
-        );
+        commons::assert_empty!(data.delevel_skill_changes(0, 31, &known(&[(91, 2)])));
 
         // Below grace for level 2 (30 < 40-9) but still fine for level 1
         // (30 ≥ 20-9): downgrade 91 to level 1.
@@ -1867,16 +1900,14 @@ mod tests {
             data.delevel_skill_changes(0, 19, &known(&[(EXPERTISE_SKILL_ID, 1)])),
             vec![(EXPERTISE_SKILL_ID, None)]
         );
-        assert!(
-            data.delevel_skill_changes(0, 20, &known(&[(EXPERTISE_SKILL_ID, 1)]))
-                .is_empty()
-        );
+        commons::assert_empty!(data.delevel_skill_changes(
+            0,
+            20,
+            &known(&[(EXPERTISE_SKILL_ID, 1)])
+        ));
 
         // A skill not in this class tree is left untouched.
-        assert!(
-            data.delevel_skill_changes(0, 1, &known(&[(777, 5)]))
-                .is_empty()
-        );
+        commons::assert_empty!(data.delevel_skill_changes(0, 1, &known(&[(777, 5)])));
     }
 
     /// `complete_entries` (Java `getCompleteClassSkillTree`) unions the class's
@@ -2086,7 +2117,7 @@ mod tests {
                 .iter()
                 .map(|s| (s.skill_id, s.skill_level))
                 .collect();
-            ids.sort();
+            ids.sort_unstable();
             ids
         };
         assert_eq!(

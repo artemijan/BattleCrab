@@ -38,9 +38,9 @@ const KILLS: [i32; 11] = [
 ];
 const MISSIVE_SCRAPS: i32 = 39722;
 const MESSAGES: [i32; 3] = [
-    578351, // I will give you death!
-    578352, // Back for more, huh?
-    578353, // You little punk! Take that!
+    578_351, // I will give you death!
+    578_352, // Back for more, huh?
+    578_353, // You little punk! Take that!
 ];
 
 const MIN_LEVEL: i32 = 56;
@@ -62,7 +62,7 @@ const BUTTONS: &[Button] = &[
     ("33866-05.htm", Accept),
     (
         "33866-08.html",
-        Do(2, &[StoryReward, ExpSp(12146608, 1315), Finish]),
+        Do(2, &[StoryReward, ExpSp(12_146_608, 1315), Finish]),
     ),
 ];
 
@@ -118,7 +118,7 @@ impl QuestScript for Q10783TracesOfAnAmbush {
             }
         } else if ctx.roll(100) < SPAWN_RATE
             && let Some(at) = ctx.npc_location(ctx.npc)
-            && let Some(mob) = ctx.add_spawn(EMBRYO_PREDATOR, at, false, 120000, 0)
+            && let Some(mob) = ctx.add_spawn(EMBRYO_PREDATOR, at, false, 120_000, 0)
         {
             ctx.npc_attack_player_desire(mob, ctx.player);
             let say = MESSAGES[ctx.roll(MESSAGES.len() as i32) as usize];

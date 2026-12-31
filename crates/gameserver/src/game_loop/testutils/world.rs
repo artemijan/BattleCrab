@@ -143,7 +143,7 @@ pub(crate) fn human_fighter_template() -> data::player_template::PlayerTemplate 
         base_men: 25,
         hp_table,
         mp_table,
-        creation_points: vec![(-71338, 258271, -3104)],
+        creation_points: vec![(-71338, 258_271, -3104)],
         // Every one of the 89 dist class templates declares 4; the blow
         // formula reads it bare-handed when the fist template is not loaded.
         base_crit_rate: 4,
@@ -210,7 +210,7 @@ pub(crate) fn cast_test_template() -> data::player_template::PlayerTemplate {
     }
 }
 
-/// Region 20_18 covers world x,y ∈ [0, 32768): flat ground at z = 0 with
+/// Region `20_18` covers world x,y ∈ [0, 32768): flat ground at z = 0 with
 /// a north-south wall at local cell x == 10 (world x 160..176) — 200
 /// units tall, not enterable, and the approach cells block their east
 /// exit (how real geodata encodes walls).
@@ -567,7 +567,7 @@ pub(crate) fn teleporter_world(adena: i64) -> (World, UnboundedReceiver<bytes::B
                 y: 2000,
                 z: -30,
                 name: None,
-                npc_string_id: 1010004,
+                npc_string_id: 1_010_004,
                 fee_id: 57,
                 fee_count: 9400,
                 castle_ids: Vec::new(),

@@ -1,4 +1,4 @@
-//! What a TvT and a party duel leave behind: their timers and their arena.
+//! What a `TvT` and a party duel leave behind: their timers and their arena.
 //! Deterministic: every roll that matters is forced.
 
 use super::tvt_tests::fighting_arena;
@@ -41,7 +41,7 @@ fn is_tvt_task(t: &ScheduledTask) -> bool {
     )
 }
 
-/// A stopped TvT leaves none of its phase timers behind to fire into the
+/// A stopped `TvT` leaves none of its phase timers behind to fire into the
 /// next event (Java cancels them with the event).
 #[test]
 fn a_stopped_tvt_leaves_no_phase_timer_behind() {

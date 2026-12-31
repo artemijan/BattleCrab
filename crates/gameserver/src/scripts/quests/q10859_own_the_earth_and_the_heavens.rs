@@ -15,6 +15,6 @@ pub(in crate::scripts) const QUEST: KekropusBossQuest = KekropusBossQuest {
     page_prefix: "leader_kekrops_q10859_",
     boss: HELIOS,
     reward_item: BLOODY_ETERNAL_STONE_FRAGMENT,
-    exp: 895909764,
-    sp: 63997290,
+    exp: 895_909_764,
+    sp: 63_997_290,
 };

@@ -33,6 +33,7 @@ pub struct ConnectionFloodGuard {
 }
 
 impl ConnectionFloodGuard {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -63,8 +64,8 @@ impl ConnectionFloodGuard {
 
         entry.connection_number += 1;
         let too_fast = (entry.connection_number > cfg.fast_connection_limit
-            && (now - entry.last_connection) < cfg.normal_connection_time as i64)
-            || (now - entry.last_connection) < cfg.fast_connection_time as i64
+            && (now - entry.last_connection) < i64::from(cfg.normal_connection_time))
+            || (now - entry.last_connection) < i64::from(cfg.fast_connection_time)
             || entry.connection_number > cfg.max_connection_per_ip;
         if too_fast {
             // Java bumps `lastConnection` on the refused attempt too, so a

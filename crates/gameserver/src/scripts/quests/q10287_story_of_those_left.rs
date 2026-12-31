@@ -20,7 +20,7 @@ pub const QUEST_NAME: &str = "Q10287_StoryOfThoseLeft";
 const RAFFORTY: i32 = 32020;
 const JINIA: i32 = 32760;
 const KEGOR: i32 = 32761;
-const EXIT_LOC: (i32, i32, i32) = (113793, -109342, -845);
+const EXIT_LOC: (i32, i32, i32) = (113_793, -109_342, -845);
 const MIN_LEVEL: i32 = 82;
 const SCROLLS: [i32; 6] = [10549, 10550, 10551, 10552, 10553, 14219];
 

@@ -10,11 +10,11 @@ use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 7701;
 /// Town of Goddard, where the scroll pack's buyer stands.
-const GODDARD: (i32, i32, i32) = (147491, -56633, -2776);
+const GODDARD: (i32, i32, i32) = (147_491, -56633, -2776);
 const KETRA_SCROLL: i32 = 37035;
 const SCROLL_OID: i32 = 990_301;
 /// Skill 9976's `Teleport`.
-const KETRA: (i32, i32) = (146718, -67185);
+const KETRA: (i32, i32) = (146_718, -67185);
 
 /// J, fixed: an etc item with skills but no handler and no default action gets
 /// `ItemSkills` and `SKILL_REDUCE` when every one of its skills teleports.

@@ -8,6 +8,7 @@
 
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
+use std::fmt::Write as _;
 
 use super::send_message;
 
@@ -369,17 +370,19 @@ pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) 
                 5 => "<br><br></font></td></tr><br>",
                 _ => "<br1></font></td></tr><br>",
             };
-            html.push_str(&format!(
+            let _ = write!(
+                html,
                 "<tr><td>{label}: <font color=\"LEVEL\"> x{}{tail}",
                 f(*base)
-            ));
+            );
         }
         html.push_str("<tr><td><center>Premium Info & Rules<br></td></tr>");
         for (label, base, mult) in &rates {
-            html.push_str(&format!(
+            let _ = write!(
+                html,
                 "<tr><td>{label}: <font color=\"LEVEL\"> x{}<br1></font></td></tr>",
                 fm(*base, *mult)
-            ));
+            );
         }
         html.push_str(concat!(
             "<tr><td> <font color=\"70FFCA\">1. Premium benefits CAN NOT BE TRANSFERED.<br1></font></td></tr>",
@@ -394,19 +397,22 @@ pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) 
         for (i, (label, base, mult)) in rates.iter().enumerate() {
             // Java's Rate SP row has two spaces before `<br1>`.
             let gap = if i == 1 { "  " } else { " " };
-            html.push_str(&format!(
+            let _ = write!(
+                html,
                 "<tr><td>{label}: <font color=\"LEVEL\">x{}{gap}<br1></font></td></tr>",
                 fm(*base, *mult)
-            ));
+            );
         }
-        html.push_str(&format!(
+        let _ = write!(
+            html,
             "<tr><td>Expires: <font color=\"00A5FF\">{}</font></td></tr>",
             format_datetime(end_date)
-        ));
-        html.push_str(&format!(
+        );
+        let _ = write!(
+            html,
             "<tr><td>Current Date: <font color=\"70FFCA\">{}<br><br></font></td></tr>",
             format_datetime(commons::util::now_millis())
-        ));
+        );
         html.push_str(concat!(
             "<tr><td><center>Premium Info & Rules<br></center></td></tr>",
             "<tr><td><font color=\"70FFCA\">1. Premium accounts CAN NOT BE TRANSFERED.<br1></font></td></tr>",

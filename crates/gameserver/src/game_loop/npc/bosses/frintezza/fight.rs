@@ -66,7 +66,7 @@ pub(crate) fn on_scarlet_killed(world: &mut World, killer_oid: i32) {
     world.instances.set_var(instance_id, "fightActive", 0);
     world
         .instances
-        .set_var(instance_id, "finisher", killer_oid as i64);
+        .set_var(instance_id, "finisher", i64::from(killer_oid));
     let frintezza = var_oid(world, instance_id, "frintezza");
     if frintezza != 0 {
         instances::broadcast_to_instance(
@@ -383,8 +383,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
             let (x, y, z, h) = world
                 .objects
                 .get_component::<Position>(&scarlet)
-                .map(|p| (p.x, p.y, p.z, p.heading))
-                .unwrap_or(SCARLET_POS);
+                .map_or(SCARLET_POS, |p| (p.x, p.y, p.z, p.heading));
             let heading = facing_heading(h);
             for (key, value) in [
                 ("scarletX", x),
@@ -467,7 +466,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
             if let Some(scarlet2) = spawn_frozen(world, instance_id, SCARLET2, x, y, z, h, true) {
                 world
                     .instances
-                    .set_var(instance_id, "activeScarlet", scarlet2 as i64);
+                    .set_var(instance_id, "activeScarlet", i64::from(scarlet2));
                 hold_weapon(world, scarlet2, SECOND_SCARLET_WEAPON, true);
                 camera(
                     world,
@@ -507,7 +506,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
 
 /// `_CAMERA_4`'s turn: the reverse of Scarlet's heading, in degrees.
 fn facing_heading(heading: i32) -> i32 {
-    let degrees = (f64::from(heading) / 182.044444444) as i32;
+    let degrees = (f64::from(heading) / 182.044_444_444) as i32;
     if heading < 32768 {
         (180 - degrees).abs()
     } else {
@@ -552,7 +551,7 @@ const MAX_DEMONS: i64 = 24;
 const SONG_SKILL: i32 = 5007;
 /// The song's matching debuff (Java `skillEffect = SkillHolder(5008, random)`).
 const SONG_EFFECT_SKILL: i32 = 5008;
-/// The five songs' banners (Java `SKILL_MSG`, by song level 1-5): NpcStrings
+/// The five songs' banners (Java `SKILL_MSG`, by song level 1-5): `NpcStrings`
 /// 1000522 Requiem of Hatred, 1000527 Rondo of Solitude, 1000524 Frenetic
 /// Toccata, 1000523 Fugue of Jubilation, 1000525 Hypnotic Mazurka.
 const SONG_MSGS: [i32; 5] = [1_000_522, 1_000_527, 1_000_524, 1_000_523, 1_000_525];

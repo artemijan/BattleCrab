@@ -44,7 +44,6 @@ impl UnsavedMoves {
         self.groups
             .iter()
             .position(|g| g.contains(&object_id))
-            .map(|i| self.groups.swap_remove(i))
-            .unwrap_or_default()
+            .map_or_default(|i| self.groups.swap_remove(i))
     }
 }

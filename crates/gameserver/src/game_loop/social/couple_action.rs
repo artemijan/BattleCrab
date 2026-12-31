@@ -44,7 +44,7 @@ fn riding(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<Player>(&oid)
-        .is_some_and(|p| p.is_mounted())
+        .is_some_and(data::model::Player::is_mounted)
         || crate::game_loop::space::shuttles::in_boat_or_air_ship(world, oid)
 }
 
@@ -248,7 +248,7 @@ pub(crate) fn on_next_action(world: &World, player: i32, cast_ended: bool) {
     }
 }
 
-/// A new order of the kind that drops the parked ask: MOVE_TO drops the
+/// A new order of the kind that drops the parked ask: `MOVE_TO` drops the
 /// arrival one, CAST the cast one.
 pub(crate) fn on_intention(world: &mut World, player: i32, cast: bool) {
     if world

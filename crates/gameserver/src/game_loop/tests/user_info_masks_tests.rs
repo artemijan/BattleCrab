@@ -100,7 +100,7 @@ fn the_night_flip_sends_the_stats_block() {
 }
 
 /// `Options.apply` / `Options.remove` end in `recalculateStats(true)`: an
-/// option moving max HP sends MAX_HPCPMP when it goes on and when it comes
+/// option moving max HP sends `MAX_HPCPMP` when it goes on and when it comes
 /// off. The port sent nothing for an option without passive skills.
 #[test]
 fn an_option_sends_the_blocks_it_moves() {
@@ -234,7 +234,7 @@ fn a_weight_band_sends_the_masked_then_the_full_user_info() {
         objects
             .get_component_mut::<Inventory>(&PLAYER)
             .unwrap()
-            .add_item(&data.item_data, 7_400_001, BRICK, max as i64 / 1000 + 1);
+            .add_item(&data.item_data, 7_400_001, BRICK, i64::from(max) / 1000 + 1);
     }
     drain(&mut rx);
 
@@ -245,7 +245,7 @@ fn a_weight_band_sends_the_masked_then_the_full_user_info() {
     let full = mask_of(&UserInfoType::VALUES);
     assert_eq!(masks.len(), 2, "the masked UserInfo, then the full one");
     let multiplier = mask_of(&[UserInfoType::Multiplier]);
-    assert!(masks[0].1 != full);
+    assert_ne!(masks[0].1, full);
     assert!(
         (0..3).all(|i| masks[0].1[i] & multiplier[i] == multiplier[i]),
         "the speed block"
@@ -321,7 +321,7 @@ fn a_grade_penalty_at_login_rides_the_enter_world_burst() {
 
     assert_eq!(grade_penalty(&world, &pkts), ((1, 0), (1, 0)));
     let lists: Vec<_> = pkts.iter().filter(|p| p[0] == SKILL_LIST).collect();
-    assert!(!lists.is_empty());
+    assert_ne!(lists, [] as [&std::vec::Vec<u8>; 0]);
     assert!(lists.iter().all(|p| skill_list_has(p, 6209, 1)));
     assert!(all_user_info_full(&pkts));
 }

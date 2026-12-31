@@ -2,7 +2,7 @@
 //! and `Player.getInventoryLimit`/`isInventoryUnder80`.
 //!
 //! Three separate deferrals across this port were waiting on "no weight calc
-//! exists": `//diet`'s overload immunity, TvT's `isInventoryUnder80` +
+//! exists": `//diet`'s overload immunity, `TvT`'s `isInventoryUnder80` +
 //! `getWeightPenalty()` registration gates, and the inventory-full refusals.
 //! They all read from here now.
 //!
@@ -140,7 +140,7 @@ pub(crate) fn penalty_level(load: i64, max_load: i32, diet: bool) -> i32 {
     if max_load <= 0 {
         return 0;
     }
-    let permille = load.saturating_mul(1000) / max_load as i64;
+    let permille = load.saturating_mul(1000) / i64::from(max_load);
     if diet || permille < 500 {
         0
     } else if permille < 666 {
@@ -164,7 +164,7 @@ fn weight_band(load: i64, max: i32, bonus: i64, diet: bool) -> components::stats
     // otherwise — so a diet-mode GM is never overloaded however much they
     // carry, which is the point of the flag. It weighs `getCurrentLoad() >
     // maxLoad`, the whole load: the weight bonus moves the band, not this.
-    let overloaded = level > 0 && !diet && load > max as i64;
+    let overloaded = level > 0 && !diet && load > i64::from(max);
     components::stats::WeightPenalty { level, overloaded }
 }
 
@@ -224,24 +224,21 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     // re-derivation is the rot guard the sweep's doc-comment worries about: a
     // new count-mutating `Inventory` method that forgets to unsettle the
     // cache fails the whole test suite, not production.
-    let load = match inventory.cached_load() {
-        Some(cached) => {
-            #[cfg(debug_assertions)]
-            assert_eq!(
-                cached,
-                total_load(inventory, &world.data),
-                "stale cached inventory load for {object_id} — a count-mutating \
-                 Inventory method missed `load_settled = false`"
-            );
-            cached
+    let load = if let Some(cached) = inventory.cached_load() {
+        #[cfg(debug_assertions)]
+        assert_eq!(
+            cached,
+            total_load(inventory, &world.data),
+            "stale cached inventory load for {object_id} — a count-mutating \
+             Inventory method missed `load_settled = false`"
+        );
+        cached
+    } else {
+        let computed = total_load(inventory, &world.data);
+        if let Some(inv) = world.objects.get_component_mut::<Inventory>(&object_id) {
+            inv.settle_load(computed);
         }
-        None => {
-            let computed = total_load(inventory, &world.data);
-            if let Some(inv) = world.objects.get_component_mut::<Inventory>(&object_id) {
-                inv.settle_load(computed);
-            }
-            computed
-        }
+        computed
     };
     let diet = world
         .objects
@@ -342,7 +339,7 @@ pub(crate) fn refresh_pet_weight_penalty(world: &mut World, pet_oid: i32) {
         &pet_oid,
         components::stats::WeightPenalty {
             level,
-            overloaded: level > 0 && load >= max as i64,
+            overloaded: level > 0 && load >= i64::from(max),
         },
     );
     crate::game_loop::servitor::recalculate_pet_stats(world, pet_oid);
@@ -369,7 +366,7 @@ pub(crate) fn is_overloaded(world: &World, object_id: i32) -> bool {
     world
         .objects
         .get_component::<Inventory>(&object_id)
-        .is_some_and(|inv| total_load(inv, &world.data) > max as i64)
+        .is_some_and(|inv| total_load(inv, &world.data) > i64::from(max))
 }
 
 /// Re-apply the weight penalty for every in-game player.
@@ -393,7 +390,7 @@ pub(crate) fn sweep(world: &mut World) {
 }
 
 /// `Player.getWeightPenalty()` — the live band, computed rather than read off
-/// the component so callers gating on it (TvT registration) are never told a
+/// the component so callers gating on it (`TvT` registration) are never told a
 /// stale answer.
 pub(crate) fn current_penalty(world: &World, object_id: i32) -> i32 {
     let max = max_load(world, object_id);
@@ -426,7 +423,7 @@ pub(crate) fn inventory_limit(world: &World, object_id: i32) -> i32 {
     data::model::stat_finalize::finalize(
         mods,
         data::model::stats::Stat::InventoryNormal,
-        base as f64,
+        f64::from(base),
     ) as i32
 }
 
@@ -439,7 +436,7 @@ pub(crate) fn is_inventory_under_80(world: &World, object_id: i32) -> bool {
         return true;
     };
     let used = inventory.non_quest_size(&world.data.item_data) as f64;
-    used <= inventory_limit(world, object_id) as f64 * 0.8
+    used <= f64::from(inventory_limit(world, object_id)) * 0.8
 }
 
 fn penalty_effects(world: &World, level: i32) -> Option<(i32, Vec<StatModifierEffect>)> {

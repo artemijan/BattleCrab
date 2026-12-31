@@ -32,7 +32,7 @@ fn cw_idx(world: &World, item_id: i32) -> usize {
 
 /// The killer's monster drops Zariche; returns the ground item, free for all.
 fn drop_zariche(world: &mut World) -> i32 {
-    add_test_npc(world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
+    add_test_npc(world, MONSTER_OID, 900_001, "Monster", 20, 500, 600, 0);
     world.force_roll(0);
     cursed_weapon::on_monster_killed(world, MONSTER_OID, KILLER_OID);
     // The drop is the killer's for 15 s (`Npc.dropItem`'s protection).
@@ -71,7 +71,7 @@ fn monster_kill_drops_cursed_weapon() {
     load_cursed_weapons(&mut world);
     let mut killer_rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     drain(&mut killer_rx);
-    add_test_npc(&mut world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
+    add_test_npc(&mut world, MONSTER_OID, 900_001, "Monster", 20, 500, 600, 0);
 
     // Force the FIRST candidate's roll to land (0 < dropRate); the loop breaks
     // before the second weapon rolls.
@@ -109,13 +109,20 @@ fn monster_kill_drops_cursed_weapon() {
 fn what_a_kill_needs_to_drop_a_cursed_weapon() {
     for (case, rolls, npc_id, kind, wields, dropped) in [
         // dropRate is 50; a roll of 50 is NOT < 50.
-        ("both weapons miss", [50, 50], 900001, "Monster", 0, false),
-        ("the second one hits", [50, 49], 900001, "Monster", 0, true),
+        ("both weapons miss", [50, 50], 900_001, "Monster", 0, false),
+        ("the second one hits", [50, 49], 900_001, "Monster", 0, true),
         // Java's `checkDrop` does not ask whether the looter already wields a
         // cursed weapon (round 17).
-        ("a cursed killer", [50, 0], 900001, "Monster", ZARICHE, true),
+        (
+            "a cursed killer",
+            [50, 0],
+            900_001,
+            "Monster",
+            ZARICHE,
+            true,
+        ),
         // Java excludes `GrandBoss`.
-        ("a grand boss", [0, 0], 900002, "GrandBoss", 0, false),
+        ("a grand boss", [0, 0], 900_002, "GrandBoss", 0, false),
     ] {
         let (mut world, _db, _db_rx, _l) = test_world();
         load_cursed_weapons(&mut world);
@@ -307,7 +314,7 @@ fn death_path_triggers_drop() {
     let (mut world, _db, _db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
     let _rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
-    add_test_npc(&mut world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
+    add_test_npc(&mut world, MONSTER_OID, 900_001, "Monster", 20, 500, 600, 0);
 
     // Guaranteed drop rate so no forced roll is needed (reward rolls in
     // npc_do_die would otherwise consume the queue first).
@@ -657,7 +664,7 @@ fn cursed_kill_scores_and_burns_time() {
     let idx = restore_activated_on(&mut world, ZARICHE, KILLER_OID);
     world.player_mut(KILLER_OID).cursed_weapon_equipped_id = ZARICHE;
     let before_end = world.cursed_weapons[idx].end_time;
-    let duration_lost = world.cursed_weapons[idx].duration_lost as i64;
+    let duration_lost = i64::from(world.cursed_weapons[idx].duration_lost);
     while db_rx.try_recv().is_ok() {}
 
     let handled = cursed_weapon::on_player_kill(&mut world, KILLER_OID, PICKER_OID);
@@ -836,7 +843,7 @@ fn any_real_death_drops_the_cursed_weapon() {
         let mut world = curse_world();
         let _v = ingame_player_access(&mut world, 1, PICKER_OID, 0);
         let _k = ingame_player_access(&mut world, 2, KILLER_OID, 0);
-        add_test_npc(&mut world, MONSTER_OID, 900003, "Guard", 40, 500, 600, 0);
+        add_test_npc(&mut world, MONSTER_OID, 900_003, "Guard", 40, 500, 600, 0);
         let idx = wield(&mut world, ZARICHE, PICKER_OID);
         assert!(world.cursed_weapons[idx].is_activated, "{case}");
 
@@ -983,7 +990,7 @@ fn cursed_weapon_moves_max_cp_and_gives_it_back() {
 #[test]
 fn death_drop_takes_the_cursed_cp_back() {
     let (mut world, base_cp, _rx) = uncursed_picker();
-    add_test_npc(&mut world, MONSTER_OID, 900004, "Guard", 40, 500, 600, 0);
+    add_test_npc(&mut world, MONSTER_OID, 900_004, "Guard", 40, 500, 600, 0);
 
     wield(&mut world, AKAMANAH, PICKER_OID);
     assert!(
@@ -1055,7 +1062,7 @@ fn enter_world_scrubs_a_cursed_skill_with_no_curse_behind_it() {
 /// The port used to send `SysString(0)` here — parameter type 13 carrying a
 /// system-string id of zero, which the client renders as nothing. Java sends
 /// `addZoneName(x, y, z)`: parameter type **7** with the coordinates, and the
-/// *client* resolves the region name. So the marker on these sites ("MapRegion
+/// *client* resolves the region name. So the marker on these sites ("`MapRegion`
 /// carries no sysstring id yet") had the mechanism wrong — no server-side
 /// region table is involved at all.
 ///
@@ -1072,7 +1079,7 @@ fn the_drop_announce_carries_the_zone_coordinates() {
     add_test_npc(
         &mut world,
         MONSTER_OID,
-        900001,
+        900_001,
         "Monster",
         20,
         1234,

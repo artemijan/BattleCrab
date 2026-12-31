@@ -11,6 +11,7 @@ use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::castle::CastleSide;
 use network::server_packets::sm_ids;
+use std::fmt::Write as _;
 
 /// Resolve the `<castleId[1-9] | castleName>` argument to an index into
 /// `world.castles` (Java: digit → `getCastleById`, else `getCastle(name)`).
@@ -277,7 +278,7 @@ fn start_siege(world: &mut World, client_id: u32, idx: usize) {
     if world
         .sieges
         .get(&castle_id)
-        .is_some_and(|s| s.has_attackers())
+        .is_some_and(data::model::siege::Siege::has_attackers)
     {
         crate::game_loop::siege::start_siege(world, castle_id, commons::util::now_millis());
     } else {
@@ -348,17 +349,20 @@ pub(super) fn admin_manor(world: &mut World, client_id: u32) {
     for (castle_id, name) in castles {
         let current = super::super::manor::manor_cost(world, castle_id, false);
         let next = super::super::manor::manor_cost(world, castle_id, true);
-        info.push_str(&format!(
+        let _ = write!(
+            info,
             "<tr><td>Name:</td><td><font color=008000>{name}</font></td></tr>"
-        ));
-        info.push_str(&format!(
+        );
+        let _ = write!(
+            info,
             "<tr><td>Current period cost:</td><td><font color=FF9900>{} Adena</font></td></tr>",
             helpers::format_amount(current)
-        ));
-        info.push_str(&format!(
+        );
+        let _ = write!(
+            info,
             "<tr><td>Next period cost:</td><td><font color=FF9900>{} Adena</font></td></tr>",
             helpers::format_amount(next)
-        ));
+        );
         info.push_str(
             "<tr><td><font color=808080>--------------------------</font></td>\
              <td><font color=808080>--------------------------</font></td></tr>",

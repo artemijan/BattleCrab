@@ -5,6 +5,7 @@ use commons::network::{Field::U8, Opcode};
 
 /// `ExOlympiadMode` (`EX_OLYMPIAD_MODE`, 0xFE:0x7D): `2` for a fighter, `3`
 /// for a spectator, `0` out of either (the client swaps its HUD/camera).
+#[must_use]
 pub fn ex_olympiad_mode(mode: u8) -> Vec<u8> {
     0x7D_i16.packet(&[U8(mode)])
 }
@@ -22,6 +23,7 @@ pub struct HeroListRow {
 
 /// `ExHeroList` (`EX_HERO_LIST`, 0xFE:0x7A): the roll of currently-crowned
 /// heroes shown by the Monument of Heroes / Olympiad Manager.
+#[must_use]
 pub fn ex_hero_list(heroes: &[HeroListRow]) -> Vec<u8> {
     let mut w = 0x7A_i16.writer();
     w.write_i32(heroes.len() as i32);
@@ -39,12 +41,14 @@ pub fn ex_hero_list(heroes: &[HeroListRow]) -> Vec<u8> {
 }
 
 /// `ExOlympiadMatchEnd` (0xFE:0x2D): the arena is no longer a combat zone.
+#[must_use]
 pub fn ex_olympiad_match_end() -> Vec<u8> {
     0x2D_i16.packet(&[])
 }
 
 /// `ExOlympiadUserInfo` (0xFE:0x7B): the HP/CP bar of one side (1 or 2).
 /// `hp` and `cp` are `(current, maximum)`.
+#[must_use]
 pub fn ex_olympiad_user_info(
     side: u8,
     object_id: i32,
@@ -67,6 +71,7 @@ pub fn ex_olympiad_user_info(
 
 /// `ExOlympiadSpelledInfo` (0xFE:0x7C): a fighter's effects, for the
 /// spectators.
+#[must_use]
 pub fn ex_olympiad_spelled_info(
     object_id: i32,
     buffs: &data::model::components::skills::Buffs,
@@ -97,6 +102,7 @@ pub struct OlympiadResultRow {
 
 /// `ExOlympiadMatchResult` (`EX_RECEIVE_OLYMPIAD`, 0xFE:0xD5, type 1). `team`
 /// is the side that won: 1 or 2, or 0 for neither.
+#[must_use]
 pub fn ex_olympiad_match_result(
     tie: bool,
     team: i32,
@@ -137,6 +143,7 @@ pub struct OlympiadMatchRow {
 
 /// `ExOlympiadMatchList` (`EX_RECEIVE_OLYMPIAD`, 0xFE:0xD5): the list of ongoing
 /// matches a spectator can jump between.
+#[must_use]
 pub fn ex_olympiad_match_list(games: &[OlympiadMatchRow]) -> Vec<u8> {
     let mut w = 0xD5_i16.writer();
     w.write_i32(0); // 0 = match list (1 = match result)

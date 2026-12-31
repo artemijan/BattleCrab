@@ -1,7 +1,7 @@
 //! Monster Race Track (G26.5) — port of Java `MonsterRace` + the `RaceManager`
 //! NPC: the pure race math (per-lane speed roll → winner, pari-mutuel odds), the
 //! 1-second race-cycle state machine (board/animation via `MonRaceInfo`), the
-//! `mdt_history`/`mdt_bets` persistence, and the RaceManager betting dialog
+//! `mdt_history`/`mdt_bets` persistence, and the `RaceManager` betting dialog
 //! (buy a lane ticket, view odds/history, cash a winning ticket out).
 
 use crate::game_loop::helpers::send_action_failed;
@@ -9,6 +9,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use data::item_data::ADENA_ID;
 use rustc_hash::FxHashMap;
+use std::fmt::Write as _;
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
@@ -25,7 +26,7 @@ use network::server_packets::{self, SmParam, sm_ids};
 
 /// The Monster Race ticket item (Java 4443) + the eight bet-price tiers.
 const RACE_TICKET_ITEM: i32 = 4443;
-const TICKET_PRICES: [i64; LANES] = [100, 500, 1000, 5000, 10000, 20000, 50000, 100000];
+const TICKET_PRICES: [i64; LANES] = [100, 500, 1000, 5000, 10000, 20000, 50000, 100_000];
 /// The racer NPC templates (Java `for i in 31003..31027`).
 const FIRST_RACER_TEMPLATE: i32 = 31003;
 const LAST_RACER_TEMPLATE: i32 = 31026;
@@ -304,8 +305,9 @@ fn race_packet(world: &World, code: (i32, i32)) -> Vec<u8> {
             .data
             .npc_data
             .get(template)
-            .map(|t| (t.display_id, t.collision_height, t.collision_radius))
-            .unwrap_or((template, 0.0, 0.0));
+            .map_or((template, 0.0, 0.0), |t| {
+                (t.display_id, t.collision_height, t.collision_radius)
+            });
         *m = (world.monster_race.monsters[lane], display, coll_h, coll_r);
     }
     server_packets::mon_race_info(code.0, code.1, &monsters, &world.monster_race.speeds)
@@ -347,7 +349,7 @@ fn announce(world: &World, message: i16, params: &[i32]) {
 // The RaceManager NPC dialog (Java `RaceManager.onBypassFeedback`, NPC 30995)
 // ---------------------------------------------------------------------------
 
-/// Route a RaceManager bypass verb (`BuyTicket`/`ShowOdds`/…) to its handler.
+/// Route a `RaceManager` bypass verb (`BuyTicket`/`ShowOdds`/…) to its handler.
 pub(crate) fn race_bypass(
     world: &mut World,
     client_id: u32,
@@ -541,10 +543,14 @@ fn show_tickets(world: &mut World, client_id: u32, player: i32, npc_oid: i32) {
         for it in inv.items() {
             // ticket: item 4443, enchant = race id; skip the current race.
             if it.item_id == RACE_TICKET_ITEM && it.enchant_level != race_number {
-                rows.push_str(&format!(
+                let _ = write!(
+                    rows,
                     "<tr><td><a action=\"bypass -h npc_{npc_oid}_ShowTicket {}\">{} Race Number</a></td><td align=right><font color=\"LEVEL\">{}</font> Number</td><td align=right><font color=\"LEVEL\">{}</font> Adena</td></tr>",
-                    it.object_id, it.enchant_level, it.custom_type1, it.custom_type2 * 100
-                ));
+                    it.object_id,
+                    it.enchant_level,
+                    it.custom_type1,
+                    it.custom_type2 * 100
+                );
             }
         }
     }
@@ -634,7 +640,7 @@ fn cash_ticket(world: &mut World, client_id: u32, player: i32, oid: i32) {
     let have = world
         .objects
         .get_component::<Inventory>(&player)
-        .map_or(0, |i| i.adena());
+        .map_or(0, data::model::inventory::Inventory::adena);
     let asked = payout;
     let payout = payout.min(world.cfg.character.max_adena - have).max(0);
     if payout > 0 {
@@ -686,13 +692,14 @@ fn view_history(world: &mut World, client_id: u32, npc_oid: i32) {
     // `0, 0` lanes: `max(1)` shows it as Java does without re-meaning the
     // stored `mdt_history` rows.
     for info in world.monster_race.history.iter().rev().take(7) {
-        rows.push_str(&format!(
+        let _ = write!(
+            rows,
             "<tr><td><font color=\"LEVEL\">{}</font> th</td><td><font color=\"LEVEL\">{}</font> Lane </td><td><font color=\"LEVEL\">{}</font> Lane</td><td align=right><font color=00ffff>{:.2}</font> Times</td></tr>",
             info.race_id,
             info.first.max(1),
             info.second.max(1),
             info.odd_rate
-        ));
+        );
     }
     let html = page_for_client(world, client_id, npc_oid, 9).replace("%infos%", &rows);
     finalize(world, client_id, npc_oid, html);
@@ -734,7 +741,7 @@ fn ticket_fields(world: &World, player: i32, oid: i32) -> Option<(i32, i32, i64)
                     (
                         i.enchant_level,
                         i.custom_type1,
-                        (i.custom_type2 * 100) as i64,
+                        i64::from(i.custom_type2 * 100),
                     )
                 })
         })
@@ -751,8 +758,7 @@ fn mob_name(world: &World, lane: i32) -> String {
         .data
         .npc_data
         .get(template)
-        .map(|t| t.name.clone())
-        .unwrap_or_default()
+        .map_or_default(|t| t.name.clone())
 }
 
 /// Replace `Mob1..Mob8` with the current racers' names.
@@ -763,7 +769,7 @@ fn mob_names(mut html: String, world: &World) -> String {
     html
 }
 
-/// Read a RaceManager html page (`data/html/default/<npcId>-<page>.htm`).
+/// Read a `RaceManager` html page (`data/html/default/<npcId>-<page>.htm`).
 /// [`page`] for the handlers that hold only a client id.
 fn page_for_client(world: &World, client_id: u32, npc_oid: i32, page_no: i32) -> String {
     page(

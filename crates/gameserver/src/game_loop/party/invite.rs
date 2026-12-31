@@ -229,12 +229,12 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
         return;
     }
     let player = |oid| world.objects.get_component::<Player>(&oid);
-    let on_event = |oid| player(oid).is_some_and(|p| p.is_registered_on_event());
+    let on_event = |oid| player(oid).is_some_and(data::model::Player::is_registered_on_event);
     if on_event(requestor) || on_event(target) {
-        let refusal = if !world.cfg.general.allow_party_in_same_event
-            || !(helpers::instance_of(world, requestor) == helpers::instance_of(world, target)
-                && on_event(requestor)
-                && on_event(target))
+        let refusal = if !(world.cfg.general.allow_party_in_same_event
+            && helpers::instance_of(world, requestor) == helpers::instance_of(world, target)
+            && on_event(requestor)
+            && on_event(target))
         {
             Some("Event paticipants cannot be invited to parties.")
         } else if player(requestor).map(|p| p.team) != player(target).map(|p| p.team) {

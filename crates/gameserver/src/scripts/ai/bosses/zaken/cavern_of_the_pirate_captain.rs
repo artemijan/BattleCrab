@@ -32,26 +32,26 @@ const TICKS_A_MINUTE: i64 = 600;
 /// The floors are alike.
 const FLOORS: [i32; 3] = [-3498, -3226, -2954];
 const CANDLES: [(i32, i32); 12] = [
-    (53313, 220133),
-    (53313, 218079),
-    (54240, 221045),
-    (54325, 219095),
-    (54240, 217155),
-    (55257, 220028),
-    (55257, 218172),
-    (56280, 221045),
-    (56195, 219095),
-    (56280, 217155),
-    (57215, 220133),
-    (57215, 218079),
+    (53313, 220_133),
+    (53313, 218_079),
+    (54240, 221_045),
+    (54325, 219_095),
+    (54240, 217_155),
+    (55257, 220_028),
+    (55257, 218_172),
+    (56280, 221_045),
+    (56195, 219_095),
+    (56280, 217_155),
+    (57215, 220_133),
+    (57215, 218_079),
 ];
 /// The five rooms of a floor, and the candles at their corners.
 const ROOMS: [(i32, i32, [usize; 4]); 5] = [
-    (54240, 220133, [0, 2, 3, 5]),
-    (54240, 218073, [1, 4, 3, 6]),
-    (55265, 219095, [3, 8, 5, 6]),
-    (56289, 220133, [7, 10, 5, 8]),
-    (56289, 218073, [9, 11, 6, 8]),
+    (54240, 220_133, [0, 2, 3, 5]),
+    (54240, 218_073, [1, 4, 3, 6]),
+    (55265, 219_095, [3, 8, 5, 6]),
+    (56289, 220_133, [7, 10, 5, 8]),
+    (56289, 218_073, [9, 11, 6, 8]),
 ];
 /// The room of a floor whose crew comes to each red candle.
 const CREW_ROOMS: [usize; 12] = [0, 1, 0, 2, 1, 2, 2, 3, 2, 4, 3, 4];
@@ -70,9 +70,9 @@ const RED_GLOW: &str = "BURN_RED2";
 const SHOW_ZAKEN: &str = "SHOW_ZAKEN";
 
 const MIDDLE_CENTER: i32 = 5;
-const ELAPSED_TIME: i32 = 1911119;
-const THE_CANDLES_CAN_LEAD_YOU_TO_ZAKEN: i32 = 1800866;
-const WHO_DARES_AWAKEN_THE_MIGHTY_ZAKEN: i32 = 1800867;
+const ELAPSED_TIME: i32 = 1_911_119;
+const THE_CANDLES_CAN_LEAD_YOU_TO_ZAKEN: i32 = 1_800_866;
+const WHO_DARES_AWAKEN_THE_MIGHTY_ZAKEN: i32 = 1_800_867;
 
 pub struct CavernOfThePirateCaptain;
 

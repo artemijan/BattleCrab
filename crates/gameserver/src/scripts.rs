@@ -69,6 +69,7 @@ pub fn install(world: &mut World) {
     clippy::too_many_lines,
     reason = "one ordered list of every script; its order is the registration order"
 )]
+#[must_use]
 pub fn build_registry() -> QuestRegistry {
     let mut scripts: Vec<Arc<dyn QuestScript>> = vec![
         Arc::new(quests::q00032_an_obvious_lie::Q00032AnObviousLie),

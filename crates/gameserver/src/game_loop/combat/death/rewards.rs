@@ -76,7 +76,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     // Damage shares (players only, > 1 damage, still within reward range —
     // `calculateDistance3D(attacker) > ALT_PARTY_RANGE` drops the entry, so
     // the range is 3D and inclusive).
-    let reward_range = world.cfg.character.alt_party_range as f64;
+    let reward_range = f64::from(world.cfg.character.alt_party_range);
     // Java `calculateRewards`: `info.getAttacker().getActingPlayer()` — every
     // damage dealer is resolved to the player behind it, so a **summon's**
     // damage counts for its owner. Without this a summoner's pet did all the
@@ -215,8 +215,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             let dead = world
                 .objects
                 .get_component::<Vitals>(&player_oid)
-                .map(|v| v.dead)
-                .unwrap_or(true);
+                .is_none_or(|v| v.dead);
             if dead {
                 continue;
             }
@@ -259,8 +258,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             let dead = world
                 .objects
                 .get_component::<Vitals>(&m)
-                .map(|v| v.dead)
-                .unwrap_or(true);
+                .is_none_or(|v| v.dead);
             if dead {
                 // A dead member's share stays in Java's `rewards` map and
                 // rewards nothing: when its own turn comes, every live
@@ -291,8 +289,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             let level = world
                 .objects
                 .get_component::<Player>(&m)
-                .map(|p| p.level)
-                .unwrap_or(0);
+                .map_or(0, |p| p.level);
             party_lvl = party_lvl.max(level);
             // `Party.getValidMembers`: only a member in the monster's own
             // instance shares the split. Java keeps the others in
@@ -395,8 +392,7 @@ fn damage_shares(
         let merged = shares
             .iter()
             .find(|(id, _)| *id == player_oid)
-            .map(|(_, d)| *d)
-            .unwrap_or(damage);
+            .map_or(damage, |(_, d)| *d);
         if max_dealer.is_none_or(|(_, d)| merged > d) {
             max_dealer = Some((player_oid, merged));
         }
@@ -437,7 +433,12 @@ fn top_party_leader(world: &World, entries: &[(i32, f64)], max_damage: f64) -> O
     }
     most_damage_party
         .filter(|&(_, damage)| damage > max_damage)
-        .and_then(|(pid, _)| world.parties.get(&pid).map(|p| p.leader()))
+        .and_then(|(pid, _)| {
+            world
+                .parties
+                .get(&pid)
+                .map(data::model::party::Party::leader)
+        })
 }
 
 /// `doItemDrop` for `looter`: the cursed-weapon check, the spoil roll, the
@@ -523,10 +524,7 @@ fn drop_loot(
         } else {
             auto_loots(world, item_id, is_raid)
         };
-        if !(t.flying || auto) {
-            // `dropItem(player, drop)`: scattered around the corpse.
-            drop_item_from_npc(world, npc_oid, item_id, count, looter);
-        } else {
+        if t.flying || auto {
             match party_id {
                 // `Player.doAutoLoot`: a herb is never shared out.
                 Some(pid) if !is_herb(world, item_id) => crate::game_loop::party::distribute_item(
@@ -539,6 +537,9 @@ fn drop_loot(
                 ),
                 _ => give_item(world, looter, item_id, count),
             }
+        } else {
+            // `dropItem(player, drop)`: scattered around the corpse.
+            drop_item_from_npc(world, npc_oid, item_id, count, looter);
         }
         // "Broadcast message if RaidBoss was defeated" — once per drop,
         // looted or on the ground.

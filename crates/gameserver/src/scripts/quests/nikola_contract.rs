@@ -99,7 +99,7 @@ impl Contract {
                 ctx.exit_quest(false, true);
                 ctx.give_adena(72527, true);
                 if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                    ctx.add_exp_and_sp(203717, 14032);
+                    ctx.add_exp_and_sp(203_717, 14032);
                 }
                 page
             }

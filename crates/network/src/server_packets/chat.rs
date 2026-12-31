@@ -14,15 +14,17 @@ use commons::network::{
 /// already-resolved count as an argument keeps that arithmetic in one place
 /// (`game_loop::social::chat::channels::world_chat_points_left`) instead of duplicating the
 /// level check at each of the three call sites.
+#[must_use]
 pub fn ex_world_chat_cnt(points_left: i32) -> Vec<u8> {
     opcodes::EX_WORLD_CHAT_CNT.ints(&[points_left])
 }
 
 /// Port of `serverpackets/CreatureSay` (the plain-text player branch):
-/// sender object id, chat channel, sender name, the NpcString id slot (-1 =
+/// sender object id, chat channel, sender name, the `NpcString` id slot (-1 =
 /// literal text), the text — and, for player WHISPERs only, the trailing
 /// receiver-relation mask byte + sender level (`whisper_tail`; the level is
 /// left out when the mask carries the GM bit 0x10).
+#[must_use]
 pub fn creature_say(
     sender_object_id: i32,
     chat_type: data::enums::ChatType,
@@ -47,6 +49,7 @@ pub fn creature_say(
 
 /// Port of `PetitionVotePacket` (G31) — the empty opcode-only packet that
 /// prompts the petitioner's feedback dialog once a consultation ends.
+#[must_use]
 pub fn petition_vote() -> Vec<u8> {
     opcodes::PETITION_VOTE.packet(&[])
 }
@@ -54,6 +57,7 @@ pub fn petition_vote() -> Vec<u8> {
 /// Port of `Snoop` (G31) — one eavesdropped chat line delivered to a snooping
 /// GM: the snooped player's id + name, the channel, and the actual speaker +
 /// text (for whispers the speaker differs from the snooped player).
+#[must_use]
 pub fn snoop(
     snooped_object_id: i32,
     snooped_name: &str,
@@ -72,10 +76,11 @@ pub fn snoop(
 }
 
 /// Port of `CreatureSay(Creature, ChatType, NpcStringId)` with its
-/// `addStringParameter`s: the speaker's object id and name, the NpcString id,
+/// `addStringParameter`s: the speaker's object id and name, the `NpcString` id,
 /// then each parameter (no text). Java's NPC scripts use it where most send
 /// an `NpcSay`; unlike `NpcSay` it is a `CreatureSay`, so a snooped receiver
 /// mirrors it.
+#[must_use]
 pub fn creature_say_npc_string(
     sender_object_id: i32,
     chat_type: data::enums::ChatType,
@@ -88,7 +93,9 @@ pub fn creature_say_npc_string(
     w.write_i32(chat_type.client_id());
     w.write_string(sender_name);
     w.write_i32(npc_string_id);
-    params.iter().for_each(|p| w.write_string(p));
+    for p in params {
+        w.write_string(p);
+    }
     w.into_bytes()
 }
 
@@ -98,6 +105,7 @@ pub fn creature_say_npc_string(
 /// branch): for a small id the high two bytes are zero, so the client reads it
 /// as an (empty) UTF-16 string and then the message id. Used for the ferry
 /// boarding/departure announcements (`charId` 801, `ChatType::Boat`).
+#[must_use]
 pub fn creature_say_system(
     chat_type: data::enums::ChatType,
     char_id: i32,

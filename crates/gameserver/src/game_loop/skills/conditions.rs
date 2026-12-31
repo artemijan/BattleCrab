@@ -1,5 +1,5 @@
 //! Skill conditions — Java `Skill.checkCondition` / `checkConditions`
-//! (`handlers/skillconditionhandlers/*`), PLAN_G34_SKILL_PARITY.md §S1.
+//! (`handlers/skillconditionhandlers/*`), `PLAN_G34_SKILL_PARITY.md` §S1.
 //!
 //! Before this module the port enforced exactly **one** skill condition
 //! (`OpExistNpc`, inline in [`super::cast`]) and ignored the rest, so 215 of the

@@ -140,8 +140,7 @@ pub(crate) fn grant_and_notify(world: &mut World, target_oid: i32, grants: &[(i3
                 .data
                 .item_data
                 .get(item_id)
-                .map(|t| t.is_stackable)
-                .unwrap_or(false)
+                .is_some_and(|t| t.is_stackable)
             && let Some(inv) = world.objects.get_component_mut::<Inventory>(&target_oid)
         {
             for &(oid, _) in &added {
@@ -190,7 +189,8 @@ fn magic_success_input<'a>(
     // `isAutoAttackable` — a peaceful Folk on either side takes the PvP branch.
     let is_attackable = |oid: i32| {
         crate::game_loop::combat::is_npc_oid(oid)
-            && npc::npc_template(world, oid).is_some_and(|t| t.is_attackable_class())
+            && npc::npc_template(world, oid)
+                .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
     };
 
     let caster_player_level = world
@@ -234,13 +234,11 @@ fn magic_success_input<'a>(
         magic_accuracy: world
             .objects
             .get_component::<CombatStats>(&caster_oid)
-            .map(|c| c.magic_accuracy)
-            .unwrap_or(0),
+            .map_or(0, |c| c.magic_accuracy),
         magic_evasion: world
             .objects
             .get_component::<CombatStats>(&target_oid)
-            .map(|c| c.magic_evasion)
-            .unwrap_or(0),
+            .map_or(0, |c| c.magic_evasion),
     }
 }
 
@@ -270,7 +268,7 @@ pub(super) fn magic_succeeds(
 ///    the attacker is a player. An NPC caster that fails the first roll deals
 ///    **full** damage; only the player target's "You resisted" line is sent.
 /// 2. Both the attacker-side and target-side messages fire on the same failure,
-///    so a resisted PvP nuke messages caster and victim.
+///    so a resisted `PvP` nuke messages caster and victim.
 pub(crate) fn roll_magic_failure(
     world: &mut World,
     caster_oid: i32,
@@ -648,7 +646,7 @@ pub(crate) fn random_damage_multiplier_of(world: &mut World, oid: i32) -> f64 {
 }
 
 /// `VitalityPointUp.instant`: a player only (`canStart`), the rate-free,
-/// not-quiet `updateVitalityPoints`, then the `VITA_FAME` UserInfo. Essence's
+/// not-quiet `updateVitalityPoints`, then the `VITA_FAME` `UserInfo`. Essence's
 /// item refresh a second on is Essence-only.
 pub(crate) fn vitality_point_up(world: &mut World, target_oid: i32, value: i32) {
     if !world

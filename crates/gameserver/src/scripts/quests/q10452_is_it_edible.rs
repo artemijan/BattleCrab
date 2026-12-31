@@ -40,7 +40,7 @@ const BUTTONS: &[Button] = &[
     ("32743-03.htm", Accept),
     (
         "32743-07.html",
-        Do(3, &[Adena(299940), ExpSp(14120400, 3388), Finish]),
+        Do(3, &[Adena(299_940), ExpSp(14_120_400, 3388), Finish]),
     ),
 ];
 

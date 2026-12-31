@@ -1,6 +1,7 @@
 //! NPCs: their templates, where they stand, and killing them.
 
 use super::*;
+use std::collections::HashMap;
 
 pub(crate) fn insert_positions_for(world: &mut World, npc_id: i32) -> Vec<(i32, i32, i32)> {
     let mut out = Vec::new();
@@ -98,7 +99,7 @@ pub(crate) fn ai_intention_test(world: &mut World, oid: i32, intention: NpcInten
 /// region index (the test-side mirror of `model::npc::spawn_one`).
 /// Register a synthetic NPC template — the datapack has no row for these test
 /// ids, so a fixture that spawns one has to invent it. `type_name` selects the
-/// behaviour branch ("Monster", "Folk", "GrandBoss", …); everything else is
+/// behaviour branch ("Monster", "Folk", "`GrandBoss`", …); everything else is
 /// [`data::npc_data::default_template`]'s, level 85 included.
 pub(crate) fn register_npc_kind(world: &mut World, npc_id: i32, type_name: &str) {
     let mut t = data::npc_data::default_template(npc_id);
@@ -242,13 +243,13 @@ pub(crate) fn day_night_test_template(day_npc: i32, night_npc: i32) -> SpawnTemp
         db_save: false,
         locations: Vec::new(),
         minions: Vec::new(),
-        parameters: Default::default(),
+        parameters: HashMap::default(),
     };
     SpawnTemplate {
         file: "test/day-night.xml".to_string(),
         name: Some("test-day-night".to_string()),
         ai: Some("DayNightSpawns".to_string()),
-        parameters: Default::default(),
+        parameters: HashMap::default(),
         territories: Vec::new(),
         banned_territories: Vec::new(),
         groups: vec![
@@ -330,7 +331,7 @@ pub(crate) fn spawn_line(npc_id: i32) -> data::spawn_data::NpcSpawnDef {
         db_save: false,
         locations: Vec::new(),
         minions: Vec::new(),
-        parameters: Default::default(),
+        parameters: HashMap::default(),
     }
 }
 
@@ -341,7 +342,7 @@ pub(crate) fn spawn_line_template(
         file: "test/lines.xml".to_string(),
         name: None,
         ai: None,
-        parameters: Default::default(),
+        parameters: HashMap::default(),
         territories: Vec::new(),
         banned_territories: Vec::new(),
         groups: vec![data::spawn_data::SpawnGroup {

@@ -21,8 +21,7 @@ pub(in crate::game_loop::admin) fn online_players(world: &World) -> Vec<i32> {
         world
             .objects
             .get_component::<Player>(oid)
-            .map(|p| p.name.clone())
-            .unwrap_or_default()
+            .map_or_default(|p| p.name.clone())
     });
     ids.dedup();
     ids

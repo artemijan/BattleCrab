@@ -10,6 +10,7 @@ use crate::game_loop::world::World;
 use crate::game_loop::{clans, helpers};
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};
+use std::fmt::Write as _;
 
 use super::send_message;
 use crate::game_loop::combat::target;
@@ -116,8 +117,7 @@ fn pledge_create(
     let penalty = world
         .objects
         .get_component::<Player>(&player)
-        .map(|p| p.clan_create_expiry_time)
-        .unwrap_or(0);
+        .map_or(0, |p| p.clan_create_expiry_time);
     if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
         p.clan_create_expiry_time = 0;
     }
@@ -311,12 +311,12 @@ pub(super) fn admin_clan_show_pending(world: &mut World, client_id: u32) {
             .members
             .iter()
             .find(|m| m.char_id == clan.new_leader_id)
-            .map(|m| m.name.as_str())
-            .unwrap_or("");
-        data.push_str(&format!(
+            .map_or("", |m| m.name.as_str());
+        let _ = write!(
+            data,
             "<tr><td>{}</td><td>{new_leader}</td><td><a action=\"bypass -h admin_clan_force_pending {}\">Force</a></td></tr>",
             clan.name, clan.id
-        ));
+        );
     }
     super::menu::show_admin_html_replace(world, client_id, "clanchanges.htm", &[("data", data)]);
 }

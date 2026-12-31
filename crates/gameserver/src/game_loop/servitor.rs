@@ -146,7 +146,7 @@ pub(crate) fn servitors_of(world: &World, owner_oid: i32) -> Vec<i32> {
     world
         .objects
         .get_component::<data::model::components::summons::SummonRef>(&owner_oid)
-        .map(|r| {
+        .map_or_default(|r| {
             // Validated on read: a despawn path that forgot to clear the link
             // drops out here rather than leaving a dangling id.
             r.servitors
@@ -155,7 +155,6 @@ pub(crate) fn servitors_of(world: &World, owner_oid: i32) -> Vec<i32> {
                 .filter(|oid| world.objects.has_component::<data::model::npc::Npc>(oid))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// Java `Player.getFirstServitor()` (and `getAnyServitor()`, the same pick
@@ -360,13 +359,12 @@ fn copy_owner_buffs(world: &mut World, owner_oid: i32, servitor_oid: i32) {
     let buffs: Vec<(i32, i32, u64)> = world
         .objects
         .get_component::<data::model::components::skills::Buffs>(&owner_oid)
-        .map(|b| {
+        .map_or_default(|b| {
             b.0.iter()
                 .filter(|b| !b.passive)
                 .map(|b| (b.skill_id, b.skill_level, b.expires_at_tick))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     for (skill_id, skill_level, expires_at_tick) in buffs {
         let Some(skill) = crate::game_loop::skills::skill_by_id(world, skill_id, skill_level)
         else {

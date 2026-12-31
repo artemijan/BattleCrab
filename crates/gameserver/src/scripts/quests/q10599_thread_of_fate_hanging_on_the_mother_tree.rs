@@ -29,7 +29,7 @@ const RUNE_STONE: i32 = 39738;
 const HUNTERS_AMULET: i32 = 47739;
 const MIN_LEVEL: i32 = 103;
 const KILL_COUNT_VAR: &str = "KillCount";
-const DEFEAT_REPEAT: (i32, bool) = (559912, true);
+const DEFEAT_REPEAT: (i32, bool) = (559_912, true);
 
 /// The last level the faction has.
 const TRUST: i32 = 6;

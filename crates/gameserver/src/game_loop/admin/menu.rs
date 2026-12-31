@@ -349,8 +349,7 @@ pub(super) fn admin_recall_party_menu(
     }
     let leader = members
         .first()
-        .map(|&l| crate::game_loop::helpers::player_name_or_empty(world, l))
-        .unwrap_or_default();
+        .map_or_default(|&l| crate::game_loop::helpers::player_name_or_empty(world, l));
     send_message(
         world,
         client_id,
@@ -395,11 +394,7 @@ pub(super) fn admin_recall_clan_menu(
             "Your clan is being teleported by an Admin.",
         );
     }
-    let clan_name = world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.name.clone())
-        .unwrap_or_default();
+    let clan_name = world.clans.get(&clan_id).map_or_default(|c| c.name.clone());
     send_message(
         world,
         client_id,

@@ -241,8 +241,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             ignore_shield_defence: value_at(params, "ignoreShieldDefence", level) == Some("true"),
         }],
         "DeathLink" => param("power")
-            .map(|power| vec![skill::effects::SkillEffect::DeathLink { power }])
-            .unwrap_or_default(),
+            .map_or_default(|power| vec![skill::effects::SkillEffect::DeathLink { power }]),
         _ => return None,
     })
 }

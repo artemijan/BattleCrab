@@ -40,6 +40,7 @@ pub struct Query {
 }
 
 /// A statement whose rows decode as a tuple, `(A,)`, `(A, B)`, ….
+#[must_use]
 pub fn q(sql: &str) -> Query {
     Query {
         sql: sql.to_string(),
@@ -48,6 +49,7 @@ pub fn q(sql: &str) -> Query {
 }
 
 /// A statement whose single column decodes as one value.
+#[must_use]
 pub fn scalar(sql: &str) -> Scalar {
     Scalar(q(sql))
 }

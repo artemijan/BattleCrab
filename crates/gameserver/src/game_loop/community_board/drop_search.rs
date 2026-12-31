@@ -6,6 +6,7 @@ use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
 use network::server_packets as sp;
+use std::fmt::Write as _;
 use tracing::warn;
 /// Port of `DropSearchBoard.parseCommunityBoardCommand`. Java splits the raw
 /// command on spaces and switches on `params[0]`, so the nav "Search" button
@@ -86,11 +87,12 @@ pub(super) fn build_item_search_result(world: &World, item_name: &str) -> String
             sb.push_str("<tr>");
         }
         let icon = world.data.item_data.icon(it.item_id);
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<td><button value=\".\" action=\"bypass _bbs_search_drop {id} 1 $order $level\" \
              width=32 height=32 back=\"{icon}\" fore=\"{icon}\"></td><td width=200>&#{id};</td>",
             id = it.item_id
-        ));
+        );
         if col == 2 {
             sb.push_str("</tr>");
             col = 0;
@@ -141,7 +143,8 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
             );
             let min = fmt_amount(d.min as f64 * rate_amount);
             let max = fmt_amount(d.max as f64 * rate_amount);
-            result.push_str(&format!(
+            let _ = write!(
+                result,
                 "<tr><td width=30>{lvl}</td>\
                  <td width=170><a action=\"bypass _bbs_npc_trace {npc}\">&@{npc};</a></td>\
                  <td width=80 align=CENTER>{min}-{max}</td>\
@@ -150,16 +153,17 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
                 lvl = d.npc_level,
                 npc = d.npc_id,
                 chance = fmt_chance(d.chance * rate_chance),
-                kind = if d.is_spoil { "Spoil" } else { "Drop" },
-            ));
+                kind = if d.is_spoil { "Spoil" } else { "Drop" }
+            );
         }
     }
 
     let mut pages_html = String::from("<tr>");
     for p in 1..=pages {
-        pages_html.push_str(&format!(
+        let _ = write!(
+            pages_html,
             "<td><a action=\"bypass -h _bbs_search_drop {item_id} {p} $order $level\">{p}</a></td>"
-        ));
+        );
     }
     pages_html.push_str("</tr>");
 

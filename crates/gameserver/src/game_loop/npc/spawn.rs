@@ -789,7 +789,7 @@ fn polygon_territory_contains(xs: &[i32], ys: &[i32], x: i32, y: i32) -> bool {
 }
 
 /// `ZoneForm.getRandomPoint`: uniform in the bounding box, rejection-sampled
-/// into the shape (Java caps the NPoly retry at 1000 and returns the last
+/// into the shape (Java caps the `NPoly` retry at 1000 and returns the last
 /// candidate regardless; same here).
 fn random_point_2d(rng: &mut rand::rngs::StdRng, territory: &Territory) -> Option<(i32, i32)> {
     use rand::RngExt;
@@ -827,7 +827,7 @@ fn random_point_2d(rng: &mut rand::rngs::StdRng, territory: &Territory) -> Optio
 /// **Only the datapack spawn path calls this.** A script or admin spawn goes
 /// through [`spawn_npc_at`], which does not jitter: Java's `AbstractScript.
 /// addSpawn` explicitly *undoes* the offset for a scripted monster ("retain
-/// monster original position if ENABLE_RANDOM_MONSTER_SPAWNS is enabled"),
+/// monster original position if `ENABLE_RANDOM_MONSTER_SPAWNS` is enabled"),
 /// because a script that places a mob at a computed spot means that spot.
 pub(crate) fn randomize_spawn_point(
     world: &mut World,

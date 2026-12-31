@@ -30,6 +30,6 @@ pub(in crate::scripts) const QUEST: ErtheiaAssassination = ErtheiaAssassination 
     wrong_class: WRONG_CLASS,
     not_yet: NOT_YET,
     previous: crate::scripts::quests::q10526_the_dark_secret_of_the_ketra_orcs::QUEST_NAME,
-    reward_exp: 327446943,
+    reward_exp: 327_446_943,
     avenger: None,
 };

@@ -44,7 +44,7 @@ const EXP: i64 = 474_767_890;
 const SP: i64 = 5026;
 const MIN_LEVEL: i32 = 70;
 const MAX_LEVEL: i32 = 75;
-const YOU_CAN_GATHER_MORE_POWERFUL_DARK_MALICE: i32 = 1802545;
+const YOU_CAN_GATHER_MORE_POWERFUL_DARK_MALICE: i32 = 1_802_545;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "noLevel.html")];

@@ -1,4 +1,4 @@
-//! TersisHerald — port of `ai/others/TersisHerald`. When Antharas, Valakas or
+//! `TersisHerald` — port of `ai/others/TersisHerald`. When Antharas, Valakas or
 //! Lindvior falls the whole world is told, and Tersi's Heralds stand in the
 //! nine towns for four hours, handing out Fall of the Dragon.
 //!
@@ -17,22 +17,22 @@ const LINDVIOR: i32 = 29240;
 const DRAGON_BUFF: (i32, i32) = (23312, 1);
 
 const SPAWNS: [(i32, i32, i32, i32); 9] = [
-    (-13865, 122081, -2984, 32768), // Gludio
-    (16200, 142823, -2696, 17736),  // Dion
-    (83273, 148396, -3400, 0),      // Giran
-    (82272, 53278, -1488, 16384),   // Oren
-    (147134, 25925, -2008, 48679),  // Aden
-    (111620, 219189, -3536, 49152), // Heine
-    (148166, -55833, -2776, 53663), // Goddard
-    (44153, -48520, -792, 32768),   // Rune
-    (86971, -142772, -1336, 14324), // Schuttgart
+    (-13865, 122_081, -2984, 32768),  // Gludio
+    (16200, 142_823, -2696, 17736),   // Dion
+    (83273, 148_396, -3400, 0),       // Giran
+    (82272, 53278, -1488, 16384),     // Oren
+    (147_134, 25925, -2008, 48679),   // Aden
+    (111_620, 219_189, -3536, 49152), // Heine
+    (148_166, -55833, -2776, 53663),  // Goddard
+    (44153, -48520, -792, 32768),     // Rune
+    (86971, -142_772, -1336, 14324),  // Schuttgart
 ];
 
 const DESPAWN_MS: u64 = 4 * 60 * 60 * 1000;
 const SPAM_MS: u64 = 300_000;
 /// "Show respect to the heroes…", "Shout to celebrate the victory…",
 /// "Praise the achievement of the heroes…".
-const SPAM_MSGS: [i32; 3] = [1910172, 1910173, 1910174];
+const SPAM_MSGS: [i32; 3] = [1_910_172, 1_910_173, 1_910_174];
 const TOP_CENTER: i32 = 2;
 
 pub struct TersisHerald;
@@ -106,12 +106,12 @@ impl QuestScript for TersisHerald {
         let line = match ctx.npc_id {
             // "The evil Land Dragon Antharas has been defeated by brave
             // heroes!!!"
-            ANTHARAS => 901900150,
+            ANTHARAS => 901_900_150,
             // "The evil Fire Dragon Valakas has been defeated!"
-            VALAKAS => 901900151,
+            VALAKAS => 901_900_151,
             // "Honorable warriors have driven off Lindvior, the evil wind
             // dragon!"
-            LINDVIOR => 14211715,
+            LINDVIOR => 14_211_715,
             _ => return,
         };
         ctx.world.broadcast_to_all_online(

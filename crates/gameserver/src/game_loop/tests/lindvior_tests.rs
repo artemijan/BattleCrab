@@ -44,7 +44,7 @@ fn to_generators(world: &mut World, kato: i32) -> Vec<i32> {
     event(world, kato, "KatoSicanus", "teleport");
     appear(world);
     assert_eq!((within(world), lindvior_status(world)), (RAID.len(), 1));
-    assert!(living(world, GENERATOR).is_empty());
+    commons::assert_empty!(living(world, GENERATOR));
     pass(world, 4);
     let generators = living(world, GENERATOR);
     assert_eq!((generators.len(), living(world, GUARD).len()), (4, 8));
@@ -148,7 +148,7 @@ fn a_generator_lost_is_the_fight_lost() {
     activate(&mut world, &generators[3..]);
     assert!(!invul(&world, generators[0]), "now they can be hurt");
     npc_do_die(&mut world, generators[2], 0);
-    assert!(living(&world, GUARD).is_empty());
+    commons::assert_empty!(living(&world, GUARD));
     pass(&mut world, 18);
     assert_eq!((lindvior_status(&world), within(&world)), (1, RAID.len()));
     pass(&mut world, 3);
@@ -208,7 +208,7 @@ fn a_small_whirlwind_throws_whoever_is_near() {
     to_the_air(&mut world, kato);
     let cyclones = living(&world, CYCLONE);
     assert_eq!(cyclones.len(), 5);
-    assert!(living(&world, GIANT).is_empty());
+    commons::assert_empty!(living(&world, GIANT));
 
     let vortex = cyclones[0];
     let at = pos_of(&world, vortex).unwrap();

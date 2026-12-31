@@ -59,17 +59,12 @@ pub enum BidOutcome {
 /// `ClanHallAuction.getHighestBid` — the top bid, or the hall's minimum when
 /// there are none.
 pub(crate) fn highest_bid(world: &World, hall_id: i32) -> i64 {
-    let floor = world
-        .clan_halls
-        .get(&hall_id)
-        .map(|h| h.min_bid)
-        .unwrap_or(0);
+    let floor = world.clan_halls.get(&hall_id).map_or(0, |h| h.min_bid);
     world
         .clan_hall_bids
         .get(&hall_id)
         .and_then(|b| b.values().map(|x| x.amount).max())
-        .map(|top| top.max(floor))
-        .unwrap_or(floor)
+        .map_or(floor, |top| top.max(floor))
 }
 
 /// `ClanHallAuction.getHighestBidder` — the top bidding clan and its amount.
@@ -196,8 +191,7 @@ pub(crate) fn open_close_hall_doors(world: &mut World, hall_id: i32, open: bool)
     let doors = world
         .clan_halls
         .get(&hall_id)
-        .map(|h| h.doors.clone())
-        .unwrap_or_default();
+        .map_or_default(|h| h.doors.clone());
     for door_id in doors {
         crate::game_loop::npc::doors::set_door_by_id(world, door_id, open);
     }
@@ -429,8 +423,7 @@ pub(crate) fn revoke_hall(world: &mut World, hall_id: i32) {
         let functions: Vec<i32> = world
             .clan_hall_functions
             .get(&hall_id)
-            .map(|f| f.keys().copied().collect())
-            .unwrap_or_default();
+            .map_or_default(|f| f.keys().copied().collect());
         for func_id in functions {
             crate::game_loop::clans::hall_function::remove_function(world, hall_id, func_id);
         }
@@ -657,8 +650,7 @@ pub(crate) fn bid_count(world: &World, hall_id: i32) -> usize {
     world
         .clan_hall_bids
         .get(&hall_id)
-        .map(|b| b.len())
-        .unwrap_or(0)
+        .map_or(0, std::collections::HashMap::len)
 }
 
 /// Take `amount` adena from a clan's warehouse; `false` if it hasn't enough.

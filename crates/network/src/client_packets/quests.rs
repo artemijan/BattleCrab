@@ -10,6 +10,7 @@ pub struct RequestTutorialLinkHtml {
 }
 
 impl RequestTutorialLinkHtml {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let after_unused_int = body_after_opcode.get(4..)?;
         read_named(after_unused_int, |bypass| Self { bypass })
@@ -23,6 +24,7 @@ pub struct RequestTutorialPassCmd {
 }
 
 impl RequestTutorialPassCmd {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         read_named(body_after_opcode, |bypass| Self { bypass })
     }
@@ -35,6 +37,7 @@ pub struct RequestTutorialQuestionMark {
 }
 
 impl RequestTutorialQuestionMark {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         r.read_u8()?; // the mark type
@@ -48,6 +51,7 @@ pub struct RequestQuestAbort {
 }
 
 impl RequestQuestAbort {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let [quest_id] = PacketReader::new(body_after_opcode).read_i32_array()?;
         Some(Self { quest_id })

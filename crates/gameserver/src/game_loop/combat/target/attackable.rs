@@ -125,8 +125,8 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     // struck keeps the guard as its target (`checkTarget`) and fights back.
     // Its aggro scan still seeds no hate on one — Java's scan hates only fake
     // players, playables and (with `GuardAttackAggroMob`) monsters.
-    if npc_template(world, target_oid).is_some_and(|t| t.is_guard()) {
-        if npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
+    if npc_template(world, target_oid).is_some_and(data::npc_data::NpcTemplate::is_guard) {
+        if npc_template(world, attacker_oid).is_some_and(data::npc_data::NpcTemplate::is_monster)
             && !crate::game_loop::npc::fake_player::is_fake(world, attacker_oid)
         {
             return true;
@@ -154,7 +154,7 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     if (crate::game_loop::commerce::shop::is_merchant(world, target_oid)
         || npc_template(world, target_oid)
             .is_some_and(|t| OPEN_TO_A_MONSTER.contains(&t.type_name.as_str())))
-        && npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
+        && npc_template(world, attacker_oid).is_some_and(data::npc_data::NpcTemplate::is_monster)
     {
         return true;
     }
@@ -170,10 +170,10 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     // (False on the dist) an aggressive monster is open to a town guard.
     let target_tpl = npc_template(world, target_oid);
     let attacker_tpl = npc_template(world, attacker_oid);
-    let target_is_monster = target_tpl.is_some_and(|t| t.is_monster());
+    let target_is_monster = target_tpl.is_some_and(data::npc_data::NpcTemplate::is_monster);
     if world.cfg.npc.guard_attack_aggro_mob
         && target_tpl.is_some_and(|t| t.is_monster() && t.is_aggressive)
-        && attacker_tpl.is_some_and(|t| t.is_guard())
+        && attacker_tpl.is_some_and(data::npc_data::NpcTemplate::is_guard)
     {
         return true;
     }
@@ -222,7 +222,7 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
         // `Enemy.java` asks exactly this question, and without the rule a
         // mob's offensive skill would happily accept a faction-mate the AI
         // handed it.
-        if attacker_tpl.is_some_and(|t| t.is_monster()) {
+        if attacker_tpl.is_some_and(data::npc_data::NpcTemplate::is_monster) {
             return crate::game_loop::npc::fake_player::is_fake(world, attacker_oid);
         }
         // "Anything considers monsters friendly except Players, Attackables
@@ -247,8 +247,8 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     // `getHating(this) > 0`. Round 48: the port answered the template's
     // `_isAutoAttackable` here, which let a guard's offensive skills and
     // `checkTarget` take any monster.
-    let attacker_is_attackable =
-        !attacker_is_summon && attacker_tpl.is_some_and(|t| t.is_attackable_class());
+    let attacker_is_attackable = !attacker_is_summon
+        && attacker_tpl.is_some_and(data::npc_data::NpcTemplate::is_attackable_class);
     // Round 50: `!isTargetable()` closes the `_isAutoAttackable` leg too —
     // the port asked it of an `Attackable` attacker only, so a player's
     // area skill swept up an untargetable monster.
@@ -259,7 +259,7 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
         !in_my_clan(world, target_oid, attacker_oid)
             && crate::game_loop::npc::ai::hate::hating(world, attacker_oid, target_oid) > 0.0
     } else {
-        target_tpl.is_some_and(|t| t.is_auto_attackable())
+        target_tpl.is_some_and(data::npc_data::NpcTemplate::is_auto_attackable)
             || world
                 .objects
                 .has_component::<components::combat::AutoAttackableNpc>(&target_oid)

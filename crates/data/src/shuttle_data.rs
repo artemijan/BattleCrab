@@ -84,6 +84,7 @@ impl ShuttleData {
         Self { shuttles }
     }
 
+    #[must_use]
     pub fn get(&self, id: i32) -> Option<&ShuttleTemplate> {
         self.shuttles.iter().find(|s| s.id == id)
     }

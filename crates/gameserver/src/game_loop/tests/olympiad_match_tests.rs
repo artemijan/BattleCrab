@@ -14,7 +14,7 @@ use network::server_packets::sm_ids;
 const ONE: i32 = 7501;
 const TWO: i32 = 7502;
 const GUEST: i32 = 7503;
-const HOME: (i32, i32, i32) = (82698, 148638, -3473);
+const HOME: (i32, i32, i32) = (82698, 148_638, -3473);
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 

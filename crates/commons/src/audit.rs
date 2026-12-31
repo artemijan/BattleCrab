@@ -92,6 +92,7 @@ impl Category {
     ];
 
     /// Filename stem, matching the Java logger/handler names.
+    #[must_use]
     pub fn file_stem(self) -> &'static str {
         self.into()
     }
@@ -318,7 +319,7 @@ fn timestamp() -> String {
 
 /// Reading back what the code under test recorded, for this crate's users.
 pub mod testing {
-    use super::*;
+    use super::{AuditConfig, AuditGuard, Category, Value, init};
 
     /// The audit sink, writing to a directory of its own. One per process, as
     /// the sink is: nextest gives each test a process.
@@ -328,6 +329,7 @@ pub mod testing {
     }
 
     impl Recording {
+        #[must_use]
         pub fn start(tag: &str) -> Self {
             let root = std::env::temp_dir().join(format!("l2r-audit-{tag}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
@@ -337,6 +339,7 @@ pub mod testing {
         }
 
         /// Stops the sink and returns the records of `category`, oldest first.
+        #[must_use]
         pub fn finish(self, category: Category) -> Vec<Value> {
             drop(self.guard); // joins the writer
             let prefix = format!("{}.", category.file_stem());

@@ -15,8 +15,8 @@ const PIO: i32 = 33963;
 const SOE_GLUDIN_VILLAGE: i32 = 39491;
 const SOE_WINDY_HILL: i32 = 39492;
 
-const TRY_USING_THE_TELEPORT_SCROLL_LEVIAN_GAVE_YOU: i32 = 1802587;
-const GROW_STRONGER_HERE_UNTIL_THE_NEXT_LETTER_AT_LV_30: i32 = 1802670;
+const TRY_USING_THE_TELEPORT_SCROLL_LEVIAN_GAVE_YOU: i32 = 1_802_587;
+const GROW_STRONGER_HERE_UNTIL_THE_NEXT_LETTER_AT_LV_30: i32 = 1_802_670;
 
 pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     name: QUEST_NAME,
@@ -24,7 +24,7 @@ pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     letter: Letter {
         quest_id: 10755,
         start_soe: SOE_GLUDIN_VILLAGE,
-        teleport: (-79816, 150828, -3040),
+        teleport: (-79816, 150_828, -3040),
         ertheia: true,
         start_sound: "Npcdialog1.serenia_quest_1",
         min_level: 20,
@@ -34,7 +34,7 @@ pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     npcs: [LEVIAN, PIO],
     scrolls: [SOE_GLUDIN_VILLAGE, SOE_WINDY_HILL],
     scroll_hint: Some((TRY_USING_THE_TELEPORT_SCROLL_LEVIAN_GAVE_YOU, 5000)),
-    reward_exp: 120960,
+    reward_exp: 120_960,
     reward_sp: 29,
     farewell: GROW_STRONGER_HERE_UNTIL_THE_NEXT_LETTER_AT_LV_30,
     answers: Answers::Everything,

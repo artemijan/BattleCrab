@@ -1,5 +1,5 @@
 //! The Good-vs-Evil custom (`Custom/FactionSystem.ini`, `EnableFactionSystem =
-//! False` on the dist): the PvP legs, the kill check, the base respawn, the chat
+//! False` on the dist): the `PvP` legs, the kill check, the base respawn, the chat
 //! split, Unstuck, the login colours and balance, and the faction manager.
 //! Each test runs the system off first: nothing changes on the dist.
 //! Deterministic: the one roll (the scrambled general chat) comes from a
@@ -96,7 +96,7 @@ fn the_pvp_title_ladder_stands_down_for_the_sides() {
         // really sets a title.
         world.cfg.pvp_title_color.ranks = vec![data::config::custom_pvp::PvpRank {
             kills: 1,
-            color: 0x00FF00,
+            color: 0x0000_FF00,
             title: "Fighter".to_string(),
         }];
         world.cfg.custom_misc.faction_system_enabled = enabled;
@@ -245,14 +245,14 @@ fn a_player_of_a_side_logs_in_in_its_colours() {
     let mut world = world;
     world.cfg.custom_misc.faction_system_enabled = true;
     good_evil::enter_world_colors(&world, &mut p);
-    assert_eq!((p.name_color, p.title_color), (0x00FF00, 0x00FF00));
+    assert_eq!((p.name_color, p.title_color), (0x0000_FF00, 0x0000_FF00));
     assert_eq!(
         good_evil::enter_world_greeting(&world, &p).as_deref(),
         Some("Welcome P4601, you are fighting for the Good faction.")
     );
     let mut e = player(&world, EVIL).clone();
     good_evil::enter_world_colors(&world, &mut e);
-    assert_eq!(e.name_color, 0x0000FF);
+    assert_eq!(e.name_color, 0x0000_00FF);
     p.is_good = false;
     assert_eq!(good_evil::enter_world_greeting(&world, &p), None, "no side");
 }
@@ -319,7 +319,7 @@ fn the_faction_manager_sets_the_side_and_it_is_stored() {
         let cfg = &mut world.cfg.custom_misc;
         cfg.faction_good_team_name = "Dawn".into();
         cfg.faction_evil_team_name = "Dusk".into();
-        cfg.faction_good_name_color = 0x123456;
+        cfg.faction_good_name_color = 0x0012_3456;
         cfg.faction_good_base_location = (1_200, 3_400, 0);
     }
     crate::game_loop::quests::notify_first_talk(&mut world, 1, GOOD, MANAGER_OID, 500);
@@ -343,7 +343,7 @@ fn the_faction_manager_sets_the_side_and_it_is_stored() {
     );
     let p = player(&world, GOOD);
     assert!(p.is_good && !p.is_evil);
-    assert_eq!((p.name_color, p.title_color), (0x123456, 0x123456));
+    assert_eq!((p.name_color, p.title_color), (0x0012_3456, 0x0012_3456));
     assert_eq!(p.title, "Dawn");
     let (x, y, _) = crate::game_loop::space::position::pos_of(&world, GOOD).unwrap();
     assert_eq!((x, y), (1_200, 3_400), "sent to the good base");

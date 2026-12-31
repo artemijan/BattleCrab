@@ -36,10 +36,10 @@ pub struct SeedOfDestructionData {
 }
 
 impl SeedOfDestructionData {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         std::fs::read_to_string(format!("{root}{SEED_OF_DESTRUCTION_FILE}"))
-            .map(|content| Self::parse(&content))
-            .unwrap_or_default()
+            .map_or_default(|content| Self::parse(&content))
     }
 
     fn parse(content: &str) -> Self {

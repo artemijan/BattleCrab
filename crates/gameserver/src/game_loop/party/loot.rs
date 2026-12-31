@@ -20,6 +20,7 @@ use network::client_packets as cp;
 use network::server_packets;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
+use std::collections::HashSet;
 pub(crate) fn handle_request_party_loot_modification(
     world: &mut World,
     client_id: u32,
@@ -43,7 +44,7 @@ pub(crate) fn handle_request_party_loot_modification(
         let party = world.parties.get_mut(&party_id).expect("checked");
         party.loot_change = Some(LootChangeRequest {
             rule,
-            answers: Default::default(),
+            answers: HashSet::default(),
         });
         party.seq = seq; // NOTE: shared generation — see handle_loot_change_timeout
     }
@@ -119,7 +120,7 @@ pub(super) fn finish_loot_change(world: &mut World, party_id: u32, success: bool
     } else {
         party.distribution
     };
-    let set = server_packets::ex_set_party_looting(success as i32, rule.id());
+    let set = server_packets::ex_set_party_looting(i32::from(success), rule.id());
     broadcast_to_party(world, party_id, &set, None);
     let sm = if success {
         server_packets::system_message_with(
@@ -201,7 +202,7 @@ fn actual_looter(
     if !picks {
         return player; // FINDERS_KEEPERS, or spoil under a rule that keeps it
     }
-    let range = world.cfg.character.alt_party_range as f64;
+    let range = f64::from(world.cfg.character.alt_party_range);
     let eligible: Vec<i32> = members_within(world, &members, origin, range)
         .into_iter()
         .filter(|&m| has_room_for(world, m, item_id))
@@ -246,7 +247,7 @@ pub(crate) fn distribute_item(
     corpse: (i32, i32),
 ) {
     const ADENA_ID: i32 = data::item_data::ADENA_ID;
-    let range = world.cfg.character.alt_party_range as f64;
+    let range = f64::from(world.cfg.character.alt_party_range);
     let Some(members) = world.parties.get(&party_id).map(|p| p.members.clone()) else {
         crate::game_loop::death::give_item(world, killer, item_id, count);
         return;

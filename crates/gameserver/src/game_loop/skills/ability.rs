@@ -37,7 +37,7 @@ fn ability_points(level: i32) -> i32 {
 }
 
 fn used_var(world: &World, oid: i32) -> &'static str {
-    if player(world, oid).is_some_and(|p| p.is_dual_class_active()) {
+    if player(world, oid).is_some_and(data::model::Player::is_dual_class_active) {
         ABILITY_POINTS_USED_DUAL_CLASS
     } else {
         ABILITY_POINTS_USED_MAIN_CLASS

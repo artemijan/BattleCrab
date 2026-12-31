@@ -1,5 +1,5 @@
 //! Per-connection tokio task + the acceptor. Replaces Async-mmocore's AIO
-//! read/write handlers (THREADING_MODEL §1).
+//! read/write handlers (`THREADING_MODEL` §1).
 //!
 //! One task per socket owns the TLS stream and the [`Transport`] state. It
 //! reads a frame and either answers the transport handshake (`ProtocolVersion`
@@ -74,7 +74,7 @@ pub struct NetworkConfig {
 /// lasts. Not config: like the frame-size limit, it is a structural bound far
 /// above anything a real client queues (a tick drains the whole backlog), not
 /// an operator tunable. Java has no equivalent — its unbounded instant pool
-/// queue is one of the defects THREADING_MODEL §3 lists.
+/// queue is one of the defects `THREADING_MODEL` §3 lists.
 const MAX_PACKETS_IN_FLIGHT: usize = 256;
 
 /// Java `FloodProtectedListener.ForeignConnection`: what one address is doing.

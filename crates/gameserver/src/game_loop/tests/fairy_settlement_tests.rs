@@ -151,7 +151,7 @@ fn q773_and_q774_party_and_windows() {
     assert_eq!(mate_kills(&world), 1, "1300 away");
     talk(&mut world, nerupa, Q774);
     event(&mut world, nerupa, Q774, "30370-04.htm");
-    assert!(quest_log(&mut world, PLAYER, Q774).is_empty());
+    commons::assert_empty!(quest_log(&mut world, PLAYER, Q774));
     drain(&mut rx);
     kill(&mut world, 23763);
     assert_eq!(quest_log(&mut world, PLAYER, Q774), [(77405, true, 1)]);

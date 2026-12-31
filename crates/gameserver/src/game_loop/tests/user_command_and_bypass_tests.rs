@@ -307,7 +307,7 @@ fn a_help_link_with_a_bad_item_id_sends_nothing() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
     bypass(&mut world, 1, "player_help 1.htm#x");
-    assert!(htmls(&drain(&mut rx)).is_empty());
+    commons::assert_empty!(htmls(&drain(&mut rx)));
     bypass(&mut world, 1, "player_help 1.htm#7");
     assert_eq!(htmls(&drain(&mut rx)).len(), 1);
 }
@@ -365,7 +365,7 @@ fn npc_view_with_a_bad_id_does_not_fall_back_to_the_target() {
         data::model::components::combat::TargetRef(Some(NPC_OID)),
     );
     bypass(&mut world, 1, "NpcViewMod view abc");
-    assert!(htmls(&drain(&mut rx)).is_empty());
+    commons::assert_empty!(htmls(&drain(&mut rx)));
     bypass(&mut world, 1, "NpcViewMod view");
     assert_eq!(htmls(&drain(&mut rx)).len(), 1, "no argument: the target");
 }

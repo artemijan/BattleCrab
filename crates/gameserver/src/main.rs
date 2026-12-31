@@ -1,6 +1,6 @@
 //! Port of `org.l2jmobius.gameserver.GameServer` — bootstrap in the same order
-//! (GUI dropped by decision #10; ThreadPool replaced by the game thread + tokio
-//! runtime per THREADING_MODEL): logging and the monitor, config, the
+//! (GUI dropped by decision #10; `ThreadPool` replaced by the game thread + tokio
+//! runtime per `THREADING_MODEL)`: logging and the monitor, config, the
 //! datapack, geodata and its pathfinding worker, the DB thread, the game
 //! thread (handed `scripts::install`), the login link and the client listener;
 //! then it waits for shutdown and joins the threads in turn.
@@ -43,7 +43,7 @@ fn heap_bytes() -> Option<u64> {
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             std::ptr::null_mut(),
-            &mut current_commit,
+            &raw mut current_commit,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
         );
@@ -360,7 +360,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     // of leaving a listener attached to a dead game loop.
     let mut game_join = tokio::task::spawn_blocking(move || game_thread.join());
     let game_result = tokio::select! {
-        _ = commons::shutdown::wait_for_signal() => {
+        () = commons::shutdown::wait_for_signal() => {
             info!("GameServer: shutting down.");
             shutdown.request();
             // Join the game thread so its final tick (drain + save) completes.

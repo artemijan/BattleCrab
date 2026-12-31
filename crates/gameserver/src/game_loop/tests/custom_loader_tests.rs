@@ -2,7 +2,7 @@
 //! content keys.
 //!
 //! `NpcData` once read `stats/npcs` without its `custom/` subdirectory, so the
-//! TvT event manager had no template and `//event_start TvT` spawned nothing.
+//! `TvT` event manager had no template and `//event_start TvT` spawned nothing.
 //! `tvt_tests` registers that template by hand, which is how the gap survived.
 
 use crate::game_loop::testutils::with_datapack_file;

@@ -1,4 +1,4 @@
-//! LaVieEnRose — port of `ai/others/LaVieEnRose`: the Beauty Shop's
+//! `LaVieEnRose` — port of `ai/others/LaVieEnRose`: the Beauty Shop's
 //! hostess opens the shop on its change or restore page, and the shop
 //! helper calls passers-by in every five minutes.
 
@@ -8,9 +8,9 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 const LA_VIE_EN_ROSE: i32 = 33825;
 const BEAUTY_SHOP_HELPER: i32 = 33854;
 
-const THE_BEAUTY_SHOP_IS_OPEN: i32 = 1600058;
-const YOU_CAN_LOOK_GOOD_TOO: i32 = 1600059;
-const GANGNAM_STYLE: i32 = 1600062;
+const THE_BEAUTY_SHOP_IS_OPEN: i32 = 1_600_058;
+const YOU_CAN_LOOK_GOOD_TOO: i32 = 1_600_059;
+const GANGNAM_STYLE: i32 = 1_600_062;
 
 pub struct LaVieEnRose;
 
@@ -28,7 +28,7 @@ fn can_use_beauty_shop(ctx: &mut QuestCtx) -> bool {
         .world
         .objects
         .get_component::<data::model::Player>(&oid)
-        .is_some_and(|p| p.is_registered_on_event())
+        .is_some_and(data::model::Player::is_registered_on_event)
     {
         crate::game_loop::helpers::send_message(
             ctx.world,

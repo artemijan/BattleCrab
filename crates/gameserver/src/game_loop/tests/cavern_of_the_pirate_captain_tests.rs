@@ -7,7 +7,7 @@ use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{PLAYER, RAID, appear, npc_here, open_chat, raid};
 
 const SCRIPT: &str = "CavernOfThePirateCaptain";
-const ELAPSED_TIME: i32 = 1911119;
+const ELAPSED_TIME: i32 = 1_911_119;
 /// In order: his id, and the Doll Blader, the Veil Master, the Pirate Zombie
 /// and their captain.
 const DAY: [i32; 5] = [29176, 29023, 29024, 29027, 29026];
@@ -57,10 +57,10 @@ fn count_line(rx: &mut UnboundedReceiver<bytes::Bytes>, line: i32) -> usize {
 
 /// Room 8 of the middle floor: its corners are the candles 16, 18, 19 and 21.
 const CORNERS: [(i32, i32, i32); 4] = [
-    (54325, 219095, -3226),
-    (55257, 220028, -3226),
-    (55257, 218172, -3226),
-    (56195, 219095, -3226),
+    (54325, 219_095, -3226),
+    (55257, 220_028, -3226),
+    (55257, 218_172, -3226),
+    (56195, 219_095, -3226),
 ];
 
 #[test]
@@ -69,7 +69,7 @@ fn the_candles_lead_to_zaken() {
         let (mut world, mut rx, id) = inside(button, 7);
         assert_eq!(count_line(&mut rx, ELAPSED_TIME), 1, "the clock");
         // The same corner two floors lower is no corner of his.
-        let red = light(&mut world, (54325, 219095, -3498));
+        let red = light(&mut world, (54325, 219_095, -3498));
         open_chat(&mut world, red);
         pass(&mut world, 1);
         assert_eq!(glow(&world, red), 1);
@@ -79,7 +79,7 @@ fn the_candles_lead_to_zaken() {
         assert_eq!(crew(&world, &ids), [0, 1, 1, 1, 1]);
         let came = world.npcs_with_id(ids[1])[0];
         let (x, y, z) = pos_of(&world, came).unwrap();
-        assert!((x - 55265).abs() < 600 && (y - 219095).abs() < 600 && z == -3498);
+        assert!((x - 55265).abs() < 600 && (y - 219_095).abs() < 600 && z == -3498);
         assert_eq!(instance_of(&world, came), id);
 
         for at in &CORNERS[..3] {
@@ -94,11 +94,11 @@ fn the_candles_lead_to_zaken() {
         assert_eq!(glow(&world, blue), 3);
         pass(&mut world, 2);
         assert_eq!(crew(&world, &ids), [1, 2, 1, 2, 2]);
-        assert_eq!(count_line(&mut rx, 1800867), speaks, "F234");
+        assert_eq!(count_line(&mut rx, 1_800_867), speaks, "F234");
         let zaken = world.npcs_with_id(ids[0])[0];
         // He goes for the player at once.
         let (x, y, z) = pos_of(&world, zaken).unwrap();
-        assert!((x - 55265).abs() < 600 && (y - 219095).abs() < 600 && z == -3226);
+        assert!((x - 55265).abs() < 600 && (y - 219_095).abs() < 600 && z == -3226);
     }
 }
 
@@ -107,10 +107,10 @@ fn the_candles_lead_to_zaken() {
 fn zaken_comes_once() {
     let (mut world, _rx, _) = inside("enter83", 14);
     for (x, y) in [
-        (56280, 217155),
-        (57215, 218079),
-        (55257, 218172),
-        (56195, 219095),
+        (56280, 217_155),
+        (57215, 218_079),
+        (55257, 218_172),
+        (56195, 219_095),
     ] {
         light(&mut world, (x, y, -2954));
     }

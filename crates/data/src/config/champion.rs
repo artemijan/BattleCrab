@@ -112,6 +112,7 @@ impl Default for ChampionConfig {
 
 impl ChampionConfig {
     /// Java `Attackable.useVitalityRate()`: `!_champion || CHAMPION_ENABLE_VITALITY`.
+    #[must_use]
     pub fn uses_vitality_rate(&self, champion: bool) -> bool {
         !champion || self.enable_vitality
     }
@@ -134,6 +135,7 @@ impl ChampionConfig {
     /// `roll` is the caller's `Rnd.get(100)` so the RNG stays on the world's
     /// stream; it is only consumed on the arm whose level test matched, as in
     /// Java (`&&` short-circuits).
+    #[must_use]
     pub fn suppresses_reward_items(&self, victim_level: i32, killer_level: i32, roll: i32) -> bool {
         if victim_level < killer_level {
             return roll < self.reward_lower_level_item_chance;
@@ -159,20 +161,24 @@ impl IniSection for ChampionConfig {
             min_level: p.get_int("ChampionMinLevel", d.min_level),
             max_level: p.get_int("ChampionMaxLevel", d.max_level),
             hp: p.get_int("ChampionHp", d.hp),
-            hp_regen: p.get_float("ChampionHpRegen", d.hp_regen as f32) as f64,
-            rewards_exp_sp: p.get_float("ChampionRewardsExpSp", d.rewards_exp_sp as f32) as f64,
-            rewards_chance: p.get_float("ChampionRewardsChance", d.rewards_chance as f32) as f64,
-            rewards_amount: p.get_float("ChampionRewardsAmount", d.rewards_amount as f32) as f64,
-            adenas_rewards_chance: p.get_float(
+            hp_regen: f64::from(p.get_float("ChampionHpRegen", d.hp_regen as f32)),
+            rewards_exp_sp: f64::from(p.get_float("ChampionRewardsExpSp", d.rewards_exp_sp as f32)),
+            rewards_chance: f64::from(
+                p.get_float("ChampionRewardsChance", d.rewards_chance as f32),
+            ),
+            rewards_amount: f64::from(
+                p.get_float("ChampionRewardsAmount", d.rewards_amount as f32),
+            ),
+            adenas_rewards_chance: f64::from(p.get_float(
                 "ChampionAdenasRewardsChance",
                 d.adenas_rewards_chance as f32,
-            ) as f64,
-            adenas_rewards_amount: p.get_float(
+            )),
+            adenas_rewards_amount: f64::from(p.get_float(
                 "ChampionAdenasRewardsAmount",
                 d.adenas_rewards_amount as f32,
-            ) as f64,
-            atk: p.get_float("ChampionAtk", d.atk as f32) as f64,
-            spd_atk: p.get_float("ChampionSpdAtk", d.spd_atk as f32) as f64,
+            )),
+            atk: f64::from(p.get_float("ChampionAtk", d.atk as f32)),
+            spd_atk: f64::from(p.get_float("ChampionSpdAtk", d.spd_atk as f32)),
             reward_lower_level_item_chance: p.get_int(
                 "ChampionRewardLowerLvlItemChance",
                 d.reward_lower_level_item_chance,

@@ -20,7 +20,7 @@ const NOBLESS_TIARA: i32 = 7694;
 /// has to be a compile-time slice, so the id is fixed here rather than read
 /// from the config; the *behaviour* still honours every other key, and an
 /// operator who repoints `NpcId` gets a documented no-op instead of a crash.
-const NOBLESS_MASTER: i32 = 1003000;
+const NOBLESS_MASTER: i32 = 1_003_000;
 
 impl QuestScript for NoblessMaster {
     fn id(&self) -> i32 {
@@ -63,8 +63,7 @@ impl QuestScript for NoblessMaster {
             .world
             .objects
             .get_component::<data::model::Player>(&ctx.player)
-            .map(|p| (p.is_noble, p.level))
-            .unwrap_or((false, 0));
+            .map_or((false, 0), |p| (p.is_noble, p.level));
         if is_noble {
             return Some("1003000-3.htm".to_string());
         }

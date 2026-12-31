@@ -24,8 +24,8 @@ const BURNSTEIN: i32 = 23587;
 const DARK_RIDER: i32 = 26102;
 const MIN_LEVEL: i32 = 99;
 const KILL_COUNT_VAR: &str = "KillCount";
-const DEFEAT_COMMANDER_BURNSTEIN_2: i32 = 535509;
-const DEFEAT_MONSTERS_IN_THE_ENCHANTED_VALLEY_2: i32 = 535510;
+const DEFEAT_COMMANDER_BURNSTEIN_2: i32 = 535_509;
+const DEFEAT_MONSTERS_IN_THE_ENCHANTED_VALLEY_2: i32 = 535_510;
 
 const BURNSTEIN_IN_POST: i32 = 26136;
 /// The leaders, then every monster of the Enchanted Valley (step 7).

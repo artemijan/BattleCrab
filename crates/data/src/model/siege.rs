@@ -5,7 +5,7 @@
 //! Scope: the registration/state slice — add/remove siege clans and the
 //! start/stop transition. The siege combat this header once listed as "a later
 //! milestone" landed with G24 and lives in `game_loop::siege`: control and
-//! flame towers, siege flags, siege guards, the siege zone and its PvP,
+//! flame towers, siege flags, siege guards, the siege zone and its `PvP`,
 //! teleport-to-siege, the scheduled window, and ownership-on-victory.
 
 use enum_ordinalize::Ordinalize;
@@ -46,6 +46,7 @@ pub struct SiegeSpawn {
 
 impl SiegeSpawn {
     /// A tower: `Siege.ini` gives it no heading.
+    #[must_use]
     pub const fn tower(npc_id: i32, at: (i32, i32, i32)) -> Self {
         Self {
             npc_id,
@@ -95,7 +96,7 @@ pub struct Siege {
     /// during a siege — the revive is refused whatever the count says, so this
     /// only chooses between "the guardian tower has been destroyed…" and the
     /// generic battleground line (the Battleground Resurrection scroll 2393 and
-    /// any AoE resurrection bypass the whole condition). And the castle mass
+    /// any `AoE` resurrection bypass the whole condition). And the castle mass
     /// gatekeeper stretches its evacuation timer from 30 s to **8 minutes**
     /// once the count hits 0, which is the real cost of losing the towers.
     ///
@@ -152,6 +153,7 @@ pub struct StationedGuard {
 }
 
 impl Siege {
+    #[must_use]
     pub fn new(castle_id: i32) -> Self {
         Self {
             castle_id,
@@ -171,11 +173,13 @@ impl Siege {
     }
 
     /// How many HQ flags a clan has planted (`SiegeClan.getNumFlags`).
+    #[must_use]
     pub fn flag_count(&self, clan_id: i32) -> i32 {
         self.flags.iter().filter(|&&(c, _)| c == clan_id).count() as i32
     }
 
     /// A clan's HQ flag oid, if it has one (`getFlag(clan)` — the respawn point).
+    #[must_use]
     pub fn flag_of(&self, clan_id: i32) -> Option<i32> {
         self.flags
             .iter()
@@ -198,6 +202,7 @@ impl Siege {
     /// *pending* defenders are deliberately not counted: Java's
     /// `getDefenderClans()` holds only approved ones, and an unapproved
     /// applicant is a spectator on the field, not a side.
+    #[must_use]
     pub fn is_defender(&self, clan_id: i32) -> bool {
         self.clans.iter().any(|c| {
             c.clan_id == clan_id && matches!(c.kind, SiegeClanType::Owner | SiegeClanType::Defender)
@@ -205,6 +210,7 @@ impl Siege {
     }
 
     /// Java `checkIsAttacker(clan)`.
+    #[must_use]
     pub fn is_attacker(&self, clan_id: i32) -> bool {
         self.clans
             .iter()
@@ -213,6 +219,7 @@ impl Siege {
 
     /// Java `Player.getSiegeState()` for a member of `clan_id`: 1 attacker,
     /// 2 defender, 0 uninvolved.
+    #[must_use]
     pub fn side_of(&self, clan_id: i32) -> u8 {
         if self.is_attacker(clan_id) {
             1
@@ -224,6 +231,7 @@ impl Siege {
     }
 
     /// `getDefenderClans()` — the owner and the approved defenders.
+    #[must_use]
     pub fn defender_count(&self) -> usize {
         self.clans
             .iter()
@@ -232,6 +240,7 @@ impl Siege {
     }
 
     /// `getAttackerClans().size()`.
+    #[must_use]
     pub fn attacker_count(&self) -> usize {
         self.clans
             .iter()
@@ -240,12 +249,14 @@ impl Siege {
     }
 
     /// Any clan registered as an ATTACKER (`getAttackerClans().isEmpty()`).
+    #[must_use]
     pub fn has_attackers(&self) -> bool {
         self.clans.iter().any(|c| c.kind == SiegeClanType::Attacker)
     }
 
     /// Whether `clan_id` is registered for this siege in any role
     /// (`SiegeManager.checkIsRegistered`, narrowed to this castle).
+    #[must_use]
     pub fn is_registered(&self, clan_id: i32) -> bool {
         self.clans.iter().any(|c| c.clan_id == clan_id)
     }
@@ -262,6 +273,7 @@ impl Siege {
     }
 
     /// A human-readable roster for the (unported) registration window.
+    #[must_use]
     pub fn summary(&self) -> String {
         let count = |k: SiegeClanType| self.clans.iter().filter(|c| c.kind == k).count();
         format!(

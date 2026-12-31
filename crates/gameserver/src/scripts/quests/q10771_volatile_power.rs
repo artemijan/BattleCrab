@@ -32,11 +32,11 @@ const NORMAL_FRAGMENT_DUST: i32 = 39714;
 const MIN_LEVEL: i32 = 44;
 const ERTHEIA: i32 = 6;
 
-const THE_CRUSHER_IS_ACTIVATED: i32 = 1802536;
-const S1_OBJECT_S_DESTROYED: i32 = 1802537;
-const THE_DEVICE_RAN_OUT_OF_MAGIC: i32 = 1802538;
-const THE_DEVICE_RAN_OUT_OF_MAGIC_TRY_LOOKING_FOR_ANOTHER: i32 = 1802539;
-const KILL_THEM_DONT_LET_THEM_GET_AWAY: i32 = 1802540;
+const THE_CRUSHER_IS_ACTIVATED: i32 = 1_802_536;
+const S1_OBJECT_S_DESTROYED: i32 = 1_802_537;
+const THE_DEVICE_RAN_OUT_OF_MAGIC: i32 = 1_802_538;
+const THE_DEVICE_RAN_OUT_OF_MAGIC_TRY_LOOKING_FOR_ANOTHER: i32 = 1_802_539;
+const KILL_THEM_DONT_LET_THEM_GET_AWAY: i32 = 1_802_540;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -59,7 +59,7 @@ const BUTTONS: &[Button] = &[
     ),
     (
         "30484-08.html",
-        ShowAndDo(3, &[StoryReward, ExpSp(4150144, 650), Finish]),
+        ShowAndDo(3, &[StoryReward, ExpSp(4_150_144, 650), Finish]),
     ),
 ];
 

@@ -19,6 +19,7 @@ pub struct DoorSiege {
 
 /// Port of `serverpackets/DoorStatusUpdate`.
 /// `max_hp` is `Door.getMaxHp()`, the upgrade ratio included.
+#[must_use]
 pub fn door_status_update(
     door: &data::model::door::Door,
     max_hp: i32,
@@ -27,9 +28,9 @@ pub fn door_status_update(
 ) -> Vec<u8> {
     opcodes::DOOR_STATUS_UPDATE.ints(&[
         door.object_id,
-        !open as i32,                                           // "isClosed"
+        i32::from(!open),                                       // "isClosed"
         damage_grade(door.current_hp, max_hp, siege.residence), // getDamage()
-        siege.enemy as i32,                                     // isEnemy
+        i32::from(siege.enemy),                                 // isEnemy
         door.door_id,
         door.current_hp,
         max_hp,
@@ -41,6 +42,7 @@ pub fn door_status_update(
 /// targetable)`, `_isTargetable = door.isTargetable() || targetable`.
 /// `Door.sendInfo` passes false; `DoorShiftClick` passes `isGM()`, and
 /// `broadcastStatusUpdate` true for a GM or a residence door.
+#[must_use]
 pub fn static_object_info_door(
     door: &data::model::door::Door,
     t: &data::door_data::DoorTemplate,
@@ -53,20 +55,21 @@ pub fn static_object_info_door(
         door.door_id, // staticObjectId
         door.object_id,
         1, // type: door
-        (t.targetable || targetable) as i32,
-        1,                  // mesh index
-        !open as i32,       // isClosed
-        siege.enemy as i32, // isEnemy
+        i32::from(t.targetable || targetable),
+        1,                      // mesh index
+        i32::from(!open),       // isClosed
+        i32::from(siege.enemy), // isEnemy
         door.current_hp,
         max_hp, // max HP
-        t.show_hp as i32,
+        i32::from(t.show_hp),
         damage_grade(door.current_hp, max_hp, siege.residence),
     ])
 }
 
-/// Port of `serverpackets/StaticObjectInfo`'s StaticObject constructor —
+/// Port of `serverpackets/StaticObjectInfo`'s `StaticObject` constructor —
 /// Java hardcodes type 0/targetable/no HP for the decoration kind regardless
 /// of the template's `type` attribute.
+#[must_use]
 pub fn static_object_info(object: &data::model::static_object::StaticObj) -> Vec<u8> {
     opcodes::STATIC_OBJECT.ints(&[
         object.static_id,
@@ -91,17 +94,19 @@ fn damage_grade(current_hp: i32, max_hp: i32, residence: bool) -> i32 {
     if !residence || max_hp <= 0 {
         return 0;
     }
-    let ratio = current_hp as f64 / max_hp as f64;
+    let ratio = f64::from(current_hp) / f64::from(max_hp);
     ((6.0 - (ratio * 6.0).ceil()) as i32).clamp(0, 6)
 }
 
 /// Port of `serverpackets/ShowTownMap`: a map post's picture.
+#[must_use]
 pub fn show_town_map(texture: &str, x: i32, y: i32) -> Vec<u8> {
     opcodes::SHOW_TOWN_MAP.packet(&[Str(&format!("town_map.{texture}")), I32(x), I32(y)])
 }
 
 /// `ExColosseumFenceInfo` (0xFE 0x03): a fence `width` by `length` around
 /// `pos`.
+#[must_use]
 pub fn ex_colosseum_fence_info(
     object_id: i32,
     state: data::fence_data::FenceState,

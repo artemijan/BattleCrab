@@ -88,12 +88,14 @@ const DEFAULTS: [(FloodAction, i32, i32); FloodAction::COUNT] = [
 ];
 
 impl FloodAction {
+    #[must_use]
     pub fn index(self) -> usize {
         self as usize
     }
 
     /// Java `FloodProtectorConfig.FLOOD_PROTECTOR_TYPE` — the name that leads
     /// every log line, kept verbatim so operator-facing output matches.
+    #[must_use]
     pub fn type_name(self) -> String {
         format!("{}FloodProtector", self.into_str())
     }
@@ -152,13 +154,15 @@ impl FloodProtectorConfig {
     /// A protector with `interval <= 0` is off: Java's `curTick < _nextGameTick`
     /// can never hold once the interval stops advancing the next tick past the
     /// current one, so every request passes.
+    #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.interval > 0
     }
 
     /// Ticks of interval a client may run up ahead of time.
+    #[must_use]
     pub fn burst_ticks(&self) -> i64 {
-        (self.burst as i64 - 1).max(0) * self.interval as i64
+        (i64::from(self.burst) - 1).max(0) * i64::from(self.interval)
     }
 }
 
@@ -185,6 +189,7 @@ impl Default for FloodProtectorsConfig {
 }
 
 impl FloodProtectorsConfig {
+    #[must_use]
     pub fn get(&self, action: FloodAction) -> &FloodProtectorConfig {
         &self.by_action[action.index()]
     }
@@ -198,6 +203,7 @@ impl FloodProtectorsConfig {
     /// silently throttled fixtures are how a real assertion gets weakened to
     /// make a test pass again. The protector's own behaviour is covered by
     /// `game_loop::tests::flood_tests`, which turns it back on explicitly.
+    #[must_use]
     pub fn disabled() -> Self {
         Self {
             by_action: [FloodProtectorConfig::default(); FloodAction::COUNT],
@@ -240,9 +246,9 @@ impl IniSection for FloodProtectorsConfig {
                         .trim(),
                 ),
                 // Java: `getInt(...) * 60000L` — the ini is in minutes.
-                punishment_time_millis: p.get_int(&format!("FloodProtector{stem}PunishmentTime"), 0)
-                    as i64
-                    * 60_000,
+                punishment_time_millis: i64::from(
+                    p.get_int(&format!("FloodProtector{stem}PunishmentTime"), 0),
+                ) * 60_000,
             };
         }
         Self { by_action }

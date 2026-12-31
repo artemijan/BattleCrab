@@ -266,12 +266,9 @@ fn layer_jump_guard(
         else {
             continue;
         };
-        let heading = world
-            .objects
-            .get_component::<Position>(&id)
-            .map_or(0, |p| p.heading);
         // `relocate_npc` stops the move, clears the aggro list (the attack-by
-        // list is the same structure here) and drops the AI to rest.
-        crate::game_loop::npc::relocate_npc(world, id, spawn.0, spawn.1, spawn.2, heading);
+        // list is the same structure here) and drops the AI to rest; heading 0 keeps the one
+        // it has.
+        crate::game_loop::npc::relocate_npc(world, id, spawn.0, spawn.1, spawn.2, 0);
     }
 }

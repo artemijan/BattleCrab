@@ -397,8 +397,7 @@ impl ClanHallManager {
             .world
             .objects
             .get_component::<Vitals>(&ctx.npc)
-            .map(|v| v.cur_mp as i32)
-            .unwrap_or(0);
+            .map_or(0, |v| v.cur_mp as i32);
         ctx.get_htm(file).replace("%manaLeft%", &mana.to_string())
     }
 

@@ -49,7 +49,7 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
     );
     // `ClientPackets.newPacket`'s `Config.DEBUG_CLIENT_PACKETS` trace — the
     // opcode stands in for Java's packet class name, see `log_client_packet`.
-    log_client_packet(world, opcode as u16, false);
+    log_client_packet(world, u16::from(opcode), false);
     // The GM Debug panel's packet toggle (Java `Config.DEBUG_CLIENT_PACKETS`,
     // flipped at runtime by `//debug packets on|off`).
     if world.debug_packets {
@@ -101,7 +101,7 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         | cop::START_ROTATING
         | cop::FINISH_ROTATING
         | cop::CANNOT_MOVE_ANYMORE_IN_VEHICLE => {
-            dispatch_movement_packet(world, client_id, opcode, body)
+            dispatch_movement_packet(world, client_id, opcode, body);
         }
         cop::ACTION
         | cop::ATTACK
@@ -215,7 +215,7 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         | cop::REQUEST_RECIPE_SHOP_MANAGE_QUIT
         | cop::REQUEST_RECIPE_SHOP_MAKE_INFO
         | cop::REQUEST_RECIPE_SHOP_MAKE_ITEM => {
-            dispatch_commerce_packet(world, client_id, opcode, body)
+            dispatch_commerce_packet(world, client_id, opcode, body);
         }
         cop::REQUEST_BYPASS_TO_SERVER
         | cop::REQUEST_SHOW_BOARD
@@ -251,7 +251,7 @@ fn dispatch_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         // RequestBuySeed (IN_GAME): a player buys seeds at a Manor Manager.
         // Gated on `AllowManor` (off on this dist) like the rest of the system.
         cop::REQUEST_BUY_SEED if world.cfg.general.allow_manor => {
-            crate::game_loop::manor::handle_request_buy_seed(world, client_id, body)
+            crate::game_loop::manor::handle_request_buy_seed(world, client_id, body);
         }
         cop::REQUEST_TUTORIAL_CLIENT_EVENT => {}
         cop::EX_PACKET => on_ex_packet(world, client_id, body),
@@ -346,13 +346,13 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         | exop::REQUEST_FLY_MOVE
         | exop::REQUEST_STOP_MOVE
         | exop::EX_SEND_SELECTED_QUEST_ZONE_ID => {
-            dispatch_movement_ex_packet(world, client_id, sub, ex_body)
+            dispatch_movement_ex_packet(world, client_id, sub, ex_body);
         }
         exop::REQUEST_DUEL_START
         | exop::REQUEST_DUEL_ANSWER_START
         | exop::REQUEST_DUEL_SURRENDER
         | exop::REQUEST_TARGET_ACTION_MENU => {
-            dispatch_combat_ex_packet(world, client_id, sub, ex_body)
+            dispatch_combat_ex_packet(world, client_id, sub, ex_body);
         }
         exop::REQUEST_EX_MAGIC_SKILL_USE_GROUND
         | exop::REQUEST_EX_ENCHANT_SKILL_INFO
@@ -403,7 +403,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         | exop::REQUEST_CRYSTALLIZE_ESTIMATE
         | exop::REQUEST_CRYSTALLIZE_ITEM_CANCEL
         | exop::REQUEST_WITHDRAW_PREMIUM_ITEM => {
-            dispatch_item_ex_packet(world, client_id, sub, ex_body)
+            dispatch_item_ex_packet(world, client_id, sub, ex_body);
         }
         exop::EX_BOOKMARK_PACKET
         | exop::REQUEST_USER_FACTION_INFO
@@ -418,7 +418,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         | exop::REQUEST_IN_ZONE_WAITING_TIME
         | exop::REQUEST_CHANGE_NICKNAME_COLOR
         | exop::REQUEST_RESET_NICKNAME => {
-            dispatch_character_ex_packet(world, client_id, sub, ex_body)
+            dispatch_character_ex_packet(world, client_id, sub, ex_body);
         }
         exop::REQUEST_EX_RQ_ITEM_LINK
         | exop::REQUEST_POST_ITEM_LIST
@@ -472,7 +472,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         | exop::REQUEST_EX_SHOW_CONTACT_LIST
         | exop::REQUEST_EX_ADD_CONTACT_TO_CONTACT_LIST
         | exop::REQUEST_EX_DELETE_CONTACT_FROM_CONTACT_LIST => {
-            dispatch_social_ex_packet(world, client_id, sub, ex_body)
+            dispatch_social_ex_packet(world, client_id, sub, ex_body);
         }
         exop::REQUEST_ALL_CASTLE_INFO
         | exop::REQUEST_ALL_FORTRESS_INFO
@@ -517,7 +517,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         | exop::REQUEST_PLEDGE_WAITING_APPLIED
         | exop::REQUEST_ALL_AGIT_INFO
         | exop::REQUEST_CLAN_ASK_JOIN_BY_NAME => {
-            dispatch_clan_siege_ex_packet(world, client_id, sub, ex_body)
+            dispatch_clan_siege_ex_packet(world, client_id, sub, ex_body);
         }
         exop::REQUEST_MANOR_LIST
         | exop::SET_PRIVATE_STORE_WHOLE_MSG
@@ -535,14 +535,14 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         | exop::REQUEST_BUY_SELL_UI_CLOSE
         | exop::REQUEST_REFUND_ITEM
         | exop::REQUEST_ITEM_AUCTION_STATUS => {
-            dispatch_commerce_ex_packet(world, client_id, sub, ex_body)
+            dispatch_commerce_ex_packet(world, client_id, sub, ex_body);
         }
         exop::REQUEST_CALL_TO_CHANGE_CLASS
         | exop::REQUEST_CHANGE_TO_AWAKENED_CLASS
         | exop::REQUEST_SEED_PHASE
         | exop::REQUEST_ADD_EXPAND_QUEST_ALARM
         | exop::REQUEST_RAIDBOSS_SPAWN_INFO => {
-            dispatch_npc_ex_packet(world, client_id, sub, ex_body)
+            dispatch_npc_ex_packet(world, client_id, sub, ex_body);
         }
         exop::REQUEST_JOIN_CURIOUS_HOUSE
         | exop::REQUEST_CANCEL_CURIOUS_HOUSE
@@ -556,10 +556,10 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         | exop::REQUEST_EX_AUTO_FISH
         | exop::BR_EVENT_RANKER_LIST
         | exop::REQUEST_WRITE_HERO_WORDS => {
-            dispatch_event_ex_packet(world, client_id, sub, ex_body)
+            dispatch_event_ex_packet(world, client_id, sub, ex_body);
         }
         exop::END_SCENE_PLAYER | exop::REQUEST_EX_ESCAPE_SCENE => {
-            dispatch_admin_ex_packet(world, client_id, sub, ex_body)
+            dispatch_admin_ex_packet(world, client_id, sub, ex_body);
         }
         // `RequestKeyMapping` (ENTERING + IN_GAME): replay the stored UI key
         // mapping. Java answers nothing at all when `StoreCharUiSettings` is
@@ -576,7 +576,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         // `RequestSaveKeyMapping` opens with `if (!STORE_UI_SETTINGS … ) return`
         // — with the key off the layout is dropped rather than stored.
         exop::REQUEST_SAVE_KEY_MAPPING if world.cfg.character.store_ui_settings => {
-            super::settings::handle_save_key_mapping(world, client_id, ex_body)
+            super::settings::handle_save_key_mapping(world, client_id, ex_body);
         }
         // RequestProcureCropList (IN_GAME): a player sells crops at a Manor
         // Manager.
@@ -657,11 +657,9 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
         _ => None,
     };
     let revive_dialog = answer.message_id
-        == server_packets::sm_ids::C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT
-            as i32
+        == i32::from(server_packets::sm_ids::C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT)
         || answer.message_id
-            == server_packets::sm_ids::YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW
-                as i32;
+            == i32::from(server_packets::sm_ids::YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW);
     if let Some(oid) = oid {
         crate::game_loop::siege::handle_mercenary_confirm(world, oid, answer.accepted);
     }
@@ -674,7 +672,7 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
         // echoes which summoner it is answering, and a prompt must not be
         // answered into a *different* summoner's teleport.
         || (answer.message_id
-            == server_packets::sm_ids::C1_WISHES_TO_SUMMON_YOU_FROM_S2_DO_YOU_ACCEPT as i32
+            == i32::from(server_packets::sm_ids::C1_WISHES_TO_SUMMON_YOU_FROM_S2_DO_YOU_ACCEPT)
             && oid.is_some_and(|oid| {
                 crate::game_loop::skills::effects::summoning::accept_summon_request(
                     world,
@@ -686,21 +684,21 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
         // `DoorClick`'s "Would you like to open / close the gate?", matched
         // by the echoed message id as Java's `DlgAnswer` does.
         || ((answer.message_id
-            == server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE as i32
+            == i32::from(server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE)
             || answer.message_id
-                == server_packets::sm_ids::WOULD_YOU_LIKE_TO_CLOSE_THE_GATE as i32)
+                == i32::from(server_packets::sm_ids::WOULD_YOU_LIKE_TO_CLOSE_THE_GATE))
             && oid.is_some_and(|oid| {
                 crate::game_loop::combat::target::doors::answer_door_request(
                     world,
                     oid,
                     answer.message_id
-                        == server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE as i32,
+                        == i32::from(server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE),
                     answer.accepted,
                 )
             }))
         // `.offline`'s "Do you wish to exit the game?" — matched by the
         // echoed message id, as Java's `DlgAnswer` does.
-        || (answer.message_id == server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32
+        || (answer.message_id == i32::from(server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME)
             && crate::game_loop::commerce::offline_trade::handle_exit_game_answer(world, client_id, answer.accepted))
         // `//zone_build_save`'s "Do you wish to save the zone?", claimed by
         // the pending save as Java's `removeAction(ADMIN_SAVE_ZONE)` is —

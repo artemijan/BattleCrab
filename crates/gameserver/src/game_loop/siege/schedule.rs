@@ -20,11 +20,11 @@ use network::server_packets::sm_ids;
 pub(crate) fn next_siege_millis(now_millis: i64, weekday: u32, hour: u32) -> i64 {
     let now_day = now_millis.div_euclid(MILLIS_PER_DAY);
     let now_weekday = (now_day + 3).rem_euclid(7) as u32;
-    let mut delta = (weekday as i64 - now_weekday as i64).rem_euclid(7);
-    let mut candidate = (now_day + delta) * MILLIS_PER_DAY + hour as i64 * MILLIS_PER_HOUR;
+    let mut delta = (i64::from(weekday) - i64::from(now_weekday)).rem_euclid(7);
+    let mut candidate = (now_day + delta) * MILLIS_PER_DAY + i64::from(hour) * MILLIS_PER_HOUR;
     if candidate <= now_millis {
         delta += 7;
-        candidate = (now_day + delta) * MILLIS_PER_DAY + hour as i64 * MILLIS_PER_HOUR;
+        candidate = (now_day + delta) * MILLIS_PER_DAY + i64::from(hour) * MILLIS_PER_HOUR;
     }
     candidate
 }
@@ -113,10 +113,10 @@ pub(crate) fn next_siege_date(
     let from_sunday = |wd: i64| (wd + 1).rem_euclid(7);
     let base_wd = (base_day + 3).rem_euclid(7);
     let week_start = base_day - from_sunday(base_wd);
-    let mut date =
-        (week_start + from_sunday(weekday as i64)) * MILLIS_PER_DAY + hour as i64 * MILLIS_PER_HOUR;
+    let mut date = (week_start + from_sunday(i64::from(weekday))) * MILLIS_PER_DAY
+        + i64::from(hour) * MILLIS_PER_HOUR;
     if date < now {
-        date += cycle_weeks as i64 * MILLIS_PER_WEEK;
+        date += i64::from(cycle_weeks) * MILLIS_PER_WEEK;
     }
     date
 }
@@ -199,8 +199,7 @@ pub(crate) fn effective_siege_millis(world: &World, castle_id: i32, now_millis: 
         .castles
         .iter()
         .find(|c| c.id == castle_id)
-        .map(|c| c.siege_date)
-        .unwrap_or(0);
+        .map_or(0, |c| c.siege_date);
     if stored != 0 {
         // The stored date wins even once it is **in the past** — that is how the
         // auto-task chain detects "the moment has arrived". Returning a derived
@@ -212,8 +211,7 @@ pub(crate) fn effective_siege_millis(world: &World, castle_id: i32, now_millis: 
         .siege_schedule
         .get(&castle_id)
         .filter(|e| e.enabled)
-        .map(|e| next_siege_millis(now_millis, e.weekday, e.hour))
-        .unwrap_or(0)
+        .map_or(0, |e| next_siege_millis(now_millis, e.weekday, e.hour))
 }
 
 /// Whether the castle owner may still pick the siege hour (Java
@@ -321,17 +319,13 @@ fn time_registration_end_millis(world: &World, castle_id: i32) -> i64 {
 /// owner's approval (`siege_clans.type = 2`) once registration closes. An
 /// unapproved defender does not become one by default.
 fn clear_siege_waiting_clans(world: &mut World, castle_id: i32) {
-    let waiting: Vec<i32> = world
-        .sieges
-        .get(&castle_id)
-        .map(|s| {
-            s.clans
-                .iter()
-                .filter(|c| c.kind == SiegeClanType::DefenderPending)
-                .map(|c| c.clan_id)
-                .collect()
-        })
-        .unwrap_or_default();
+    let waiting: Vec<i32> = world.sieges.get(&castle_id).map_or_default(|s| {
+        s.clans
+            .iter()
+            .filter(|c| c.kind == SiegeClanType::DefenderPending)
+            .map(|c| c.clan_id)
+            .collect()
+    });
     if waiting.is_empty() {
         return;
     }

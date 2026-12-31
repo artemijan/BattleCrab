@@ -189,15 +189,15 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     assert_eq!(cond(&world), Some(6));
     event_beside(&mut world, hayuk, "EvilIncubator", "selectHelper");
     assert_eq!(cond(&world), Some(7));
-    assert!(in_world(&world, id, ALICE).is_empty());
-    assert!(in_world(&world, id, ELIYAH).is_empty());
+    commons::assert_empty!(in_world(&world, id, ALICE));
+    commons::assert_empty!(in_world(&world, id, ELIYAH));
     assert_eq!(in_world(&world, id, BARTON), vec![barton]);
     let at = *world.position(barton);
-    assert_eq!((at.x, at.y), (56005, -175536));
+    assert_eq!((at.x, at.y), (56005, -175_536));
 
     event_beside(&mut world, adolph, "EvilIncubator", "teamSelected");
     assert_eq!(cond(&world), Some(8));
-    assert!(alive_monsters(&world, id).is_empty());
+    commons::assert_empty!(alive_monsters(&world, id));
     advance_ticks(&mut world, 60);
     assert_eq!(wave(&world, id), 2);
     assert_eq!(alive_monsters(&world, id).len(), 5, "wave_1");

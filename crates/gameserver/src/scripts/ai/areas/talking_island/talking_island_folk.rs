@@ -17,7 +17,6 @@ use std::sync::LazyLock;
 use crate::game_loop::combat::{combatant, has_attack_stance};
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::net::broadcast::broadcast_from;
-use crate::game_loop::npc::npc_template;
 use crate::game_loop::npc::say::npc_say_within;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::npc::Talkable;
@@ -714,11 +713,7 @@ impl QuestScript for TalkingIslandFolk {
                 // One monster in sight by lot; a dead or busy one spares the
                 // rest this round.
                 if !has_attack_stance(ctx.world, npc) {
-                    let monsters: Vec<i32> = ctx
-                        .visible_npcs(npc, Some(1000))
-                        .into_iter()
-                        .filter(|&oid| npc_template(ctx.world, oid).is_some_and(|t| t.is_monster()))
-                        .collect();
+                    let monsters = ctx.visible_monsters(npc, 1000);
                     if !monsters.is_empty() {
                         let one = monsters[ctx.roll(monsters.len() as i32) as usize];
                         if !is_dead(ctx.world, one) && !has_attack_stance(ctx.world, one) {

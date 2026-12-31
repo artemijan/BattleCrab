@@ -80,6 +80,7 @@ pub struct MultisellList {
 
 impl MultisellList {
     /// `MultisellListHolder.isNpcAllowed`.
+    #[must_use]
     pub fn is_npc_allowed(&self, npc_id: i32) -> bool {
         self.npcs_allowed
             .as_ref()
@@ -87,12 +88,14 @@ impl MultisellList {
     }
 
     /// `MultisellListHolder.isNpcOnly` — true when a `<npcs>` allow-list exists.
+    #[must_use]
     pub fn is_npc_only(&self) -> bool {
         self.npcs_allowed.is_some()
     }
 
     /// `PreparedMultisellListHolder.getIngredientCount` for the no-npc/no-tax
     /// community-board case (tax rate 0): apply the ingredient multiplier.
+    #[must_use]
     pub fn ingredient_count(&self, ing: &Ingredient) -> i64 {
         self.ingredient_count_taxed(ing, 0.0)
     }
@@ -101,6 +104,7 @@ impl MultisellList {
     /// rides on the **adena** ingredient only, and only for a list that declares
     /// `applyTaxes` (Java's `getTaxRate()` returns 0 otherwise, whatever the
     /// NPC's castle charges).
+    #[must_use]
     pub fn ingredient_count_taxed(&self, ing: &Ingredient, tax_rate: f64) -> i64 {
         let tax = if self.apply_taxes { tax_rate } else { 0.0 };
         if ing.id == super::item_data::ADENA_ID {
@@ -111,6 +115,7 @@ impl MultisellList {
     }
 
     /// `PreparedMultisellListHolder.getProductCount`.
+    #[must_use]
     pub fn product_count(&self, prod: &Product) -> i64 {
         (prod.count as f64 * self.product_multiplier).round() as i64
     }
@@ -135,7 +140,7 @@ impl MultisellData {
         let subs: &[&str] = if custom { &["", "/custom"] } else { &[""] };
         for sub in subs {
             let dir = format!("{file_path}{MULTISELL_DIR}{sub}");
-            for path in crate::xml::xml_files_in(&dir) {
+            for path in xml::xml_files_in(&dir) {
                 let Some(list_id) = path
                     .file_stem()
                     .and_then(|s| s.to_str())
@@ -153,6 +158,7 @@ impl MultisellData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -162,14 +168,17 @@ impl MultisellData {
         self.by_id.insert(list.list_id, list);
     }
 
+    #[must_use]
     pub fn get(&self, list_id: i32) -> Option<&MultisellList> {
         self.by_id.get(&list_id)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_id.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_id.is_empty()
     }
@@ -230,11 +239,7 @@ fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool
                 let attr = |key: &str| attr_str(&e, key);
                 match e.name().as_ref() {
                     "list" => {
-                        let b = |k: &str| {
-                            attr(k)
-                                .map(|v| v.eq_ignore_ascii_case("true"))
-                                .unwrap_or(false)
-                        };
+                        let b = |k: &str| attr(k).is_some_and(|v| v.eq_ignore_ascii_case("true"));
                         list.is_chance_multisell = b("isChanceMultisell");
                         list.apply_taxes = b("applyTaxes");
                         list.maintain_enchantment = b("maintainEnchantment");
@@ -252,7 +257,7 @@ fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool
                             ingredients: Vec::new(),
                             products: Vec::new(),
                             stackable: true,
-                        })
+                        });
                     }
                     "ingredient" => {
                         if let Some(entry) = cur.as_mut() {
@@ -260,8 +265,7 @@ fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool
                                 continue;
                             };
                             let maintain = attr("maintainIngredient")
-                                .map(|v| v.eq_ignore_ascii_case("true"))
-                                .unwrap_or(false);
+                                .is_some_and(|v| v.eq_ignore_ascii_case("true"));
                             if item_exists(id, count, items) {
                                 entry.ingredients.push(Ingredient {
                                     id,
@@ -362,7 +366,10 @@ fn correct_entry_price(entry: &mut MultisellEntry, items: &ItemData, list_id: i3
         .products
         .iter()
         .map(|p| {
-            let sell_value = items.get(p.id).map(|t| t.sell_price()).unwrap_or(0) * p.count;
+            let sell_value = items
+                .get(p.id)
+                .map_or(0, super::item_data::template::ItemTemplate::sell_price)
+                * p.count;
             // Java's `chance > 0` branch — a `chance="0"` product is priced in
             // full, like an unset one.
             match p.chance {

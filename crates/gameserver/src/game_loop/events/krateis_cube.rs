@@ -108,7 +108,7 @@ pub(crate) fn start(world: &mut World) {
     if count == 0 {
         return;
     }
-    world.events.krateis.arenas = (0..count).map(|_| Default::default()).collect();
+    world.events.krateis.arenas = (0..count).map(|_| KrateisArenaState::default()).collect();
     open_registration(world);
 }
 

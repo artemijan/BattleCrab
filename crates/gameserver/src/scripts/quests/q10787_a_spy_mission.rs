@@ -105,7 +105,7 @@ impl QuestScript for Q10787ASpyMission {
                 if ctx.is_started() && ctx.is_cond(2) {
                     ctx.give_story_quest_reward();
                     if ctx.player_level() >= MIN_LEVEL {
-                        ctx.add_exp_and_sp(17234475, 750);
+                        ctx.add_exp_and_sp(17_234_475, 750);
                     }
                     ctx.exit_quest(false, true);
                 }

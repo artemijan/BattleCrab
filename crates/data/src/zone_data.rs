@@ -9,7 +9,7 @@
 //! Spatial index: Java buckets zones into a `ZoneRegion[][]` grid of
 //! `SHIFT_BY = 15` cells (32768 units — one map tile), each region holding
 //! every zone whose bounding box overlaps it; a point query walks its cell's
-//! (few) zones. Same structure here as a FxHashMap keyed by cell coordinate.
+//! (few) zones. Same structure here as a `FxHashMap` keyed by cell coordinate.
 //!
 //! `NoRestartZone`'s `restartTime`/`restartAllowedTime` `<stat>`s are not
 //! stored: their only Java consumer is `onPlayerLoginInside`'s
@@ -18,6 +18,7 @@
 //! after it's set), so the zone only tracks membership for now.
 
 use quick_xml::events::Event;
+use std::collections::HashMap;
 use tracing::info;
 
 use super::spawn_data::Territory;
@@ -151,6 +152,7 @@ pub enum ZoneKind {
 
 impl ZoneKind {
     /// Bit in a [`ZoneData::mask_at`] / `ZoneFlags` membership mask.
+    #[must_use]
     pub fn bit(self) -> u8 {
         match self {
             ZoneKind::Peace => 1,
@@ -269,7 +271,7 @@ pub struct ZoneRules {
     /// `default_enabled = false` on a kind with no params struct of its own
     /// (`NoRestartZone`, `ScriptZone`).
     pub disabled: bool,
-    /// `PeaceZone`'s `allowStore = false`: the zone also hands out NO_STORE.
+    /// `PeaceZone`'s `allowStore = false`: the zone also hands out `NO_STORE`.
     pub no_store: bool,
     /// `NoRestartZone`'s `restartTime` and `restartAllowedTime`, in ms.
     pub restart_time_ms: i64,
@@ -385,6 +387,7 @@ pub struct ZoneData {
 }
 
 impl ZoneData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -491,7 +494,7 @@ impl ZoneData {
         }
         let mut data = Self {
             zones,
-            grid: Default::default(),
+            grid: HashMap::default(),
             residence_teleport_spawns,
         };
         data.build_grid();
@@ -508,6 +511,7 @@ impl ZoneData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -570,6 +574,7 @@ impl ZoneData {
     /// A siege zone of no residence (Gainak's) adds nothing: Java's
     /// `SiegeZone.onEnter` sets no flag while its siege is off, and the
     /// `GainakSiege` script's war is applied with the zone config.
+    #[must_use]
     pub fn mask_at(&self, x: i32, y: i32, z: i32) -> u8 {
         self.zones_at(x, y, z)
             .filter(|zn| !is_castleless_siege(zn))
@@ -595,12 +600,14 @@ impl ZoneData {
 
     /// The castle id of the `SiegeZone` covering the point, if any (Java
     /// `getZone(x, y, z, SiegeZone.class).getSiege().getCastle()`).
+    #[must_use]
     pub fn siege_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         self.siege_residences_at(x, y, z).find(|&id| !is_fort(id))
     }
 
     /// Java `FortManager.getFort(x, y, z)`: the fortress whose `SiegeZone`
     /// covers the point.
+    #[must_use]
     pub fn siege_fort_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         self.siege_residences_at(x, y, z).find(|&id| is_fort(id))
     }
@@ -611,12 +618,14 @@ impl ZoneData {
     }
 
     /// The fortress whose grounds (`FortZone`) cover the point.
+    #[must_use]
     pub fn fort_zone_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         let fort = self.of_kind_at(ZoneKind::Fort, x, y, z).next()?;
         Some(fort.castle_id)
     }
 
     /// Java `FortManager.findNearestFort(obj)` — `Npc.getFort()`.
+    #[must_use]
     pub fn nearest_fort_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         self.siege_fort_at(x, y, z)
             .or_else(|| self.nearest_siege_zone(x, y, is_fort))
@@ -652,6 +661,7 @@ impl ZoneData {
     ///
     /// Zones carrying no `castleId` (Gainak's, which `GainakSiege` runs)
     /// belong to no castle and are skipped — Java iterates castles, not zones.
+    #[must_use]
     pub fn nearest_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         if let Some(id) = self.siege_castle_at(x, y, z) {
             return Some(id);
@@ -661,6 +671,7 @@ impl ZoneData {
 
     /// A castle's `ResidenceTeleportZone` (Java `Castle.getTeleZone()`) — the
     /// owner-restart territory the mass gatekeeper ousts players from.
+    #[must_use]
     pub fn residence_teleport_zone(&self, castle_id: i32) -> Option<&Zone> {
         self.zones
             .iter()
@@ -669,6 +680,7 @@ impl ZoneData {
 
     /// That zone's `<spawn>` points — where the ousted land
     /// (`ZoneRespawn.getSpawnLoc()` picks one at random).
+    #[must_use]
     pub fn residence_teleport_spawns(&self, castle_id: i32) -> &[(i32, i32, i32)] {
         self.residence_teleport_spawns
             .get(&castle_id)
@@ -677,6 +689,7 @@ impl ZoneData {
 
     /// The clan hall whose interior contains `(x, y, z)` (Java
     /// `ClanHallZone.getResidenceId` via `ZoneManager`), if any.
+    #[must_use]
     pub fn clan_hall_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         let hall = self.of_kind_at(ZoneKind::ClanHall, x, y, z).next()?;
         Some(hall.clan_hall_id)
@@ -687,12 +700,14 @@ impl ZoneData {
     /// exception to the water branch: `isInWater = WATER && !CASTLE`, so a
     /// castle's moat still slows you down (that's the plain WATER bit) but
     /// keeps geodata and pathfinding on.
+    #[must_use]
     pub fn in_castle_zone(&self, x: i32, y: i32, z: i32) -> bool {
         self.in_kind(ZoneKind::Castle, x, y, z)
     }
 
     /// The castle whose residence `CastleZone` contains `(x, y, z)`, if any
     /// (Java `ZoneManager.getZone(player, CastleZone.class).getResidenceId()`).
+    #[must_use]
     pub fn castle_zone_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         self.residences_at(ZoneKind::Castle, x, y, z).next()
     }
@@ -700,20 +715,23 @@ impl ZoneData {
     /// Whether `(x, y, z)` is inside a `NoLandingZone` (Java
     /// `isInsideZone(ZoneId.NO_LANDING)`) — a wyvern rider cannot dismount
     /// here.
+    #[must_use]
     pub fn in_no_landing_zone(&self, x: i32, y: i32, z: i32) -> bool {
         self.in_kind(ZoneKind::NoLanding, x, y, z)
     }
 
     /// Whether `(x, y, z)` is inside a `JailZone` (Java `isInsideZone(ZoneId
     /// .JAIL)`) — the confinement check for jailed players (G31).
+    #[must_use]
     pub fn in_jail_zone(&self, x: i32, y: i32, z: i32) -> bool {
         self.in_kind(ZoneKind::Jail, x, y, z)
     }
 
-    /// Which TvT headquarters peace zone covers `(x, y, z)` — `1` for
+    /// Which `TvT` headquarters peace zone covers `(x, y, z)` — `1` for
     /// `colosseum_peace1` (blue), `2` for `colosseum_peace2` (red), `0` for
     /// neither. Java holds the two `ZoneType`s by name and compares identity;
     /// the port resolves the same two names by geometry.
+    #[must_use]
     pub fn tvt_hq_zone_at(&self, x: i32, y: i32, z: i32) -> u8 {
         self.zones_at(x, y, z)
             .find_map(|zn| match zn.name.as_str() {
@@ -727,6 +745,7 @@ impl ZoneData {
     /// The castle whose `TaxZone` covers `(x, y, z)` — Java `Npc.getTaxCastle()`
     /// via the zone the NPC stands in. `None` outside every tax zone, which is
     /// where most of the map is (only the nine castle territories are covered).
+    #[must_use]
     pub fn tax_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
         let tax = self.of_kind_at(ZoneKind::Tax, x, y, z).next()?;
         Some(tax.castle_id)
@@ -736,6 +755,7 @@ impl ZoneData {
     /// set it: a `NoSummonFriendZone` and a `ResidenceTeleportZone` (its
     /// "FIXME: Custom ?" flag). An active `SiegeZone` adds it too, which needs
     /// the siege state (`zones::in_no_summon_friend`).
+    #[must_use]
     pub fn in_no_summon_friend_zone(&self, x: i32, y: i32, z: i32) -> bool {
         self.zones_at(x, y, z).any(|zn| {
             matches!(
@@ -747,12 +767,14 @@ impl ZoneData {
 
     /// Java `ZoneManager.getZone(creature, SayuneZone.class)` — the index
     /// (into [`Self::zones`]) of the first Sayune zone covering the point.
+    #[must_use]
     pub fn sayune_zone_at(&self, x: i32, y: i32, z: i32) -> Option<usize> {
         self.zone_indices_at(x, y, z)
             .find(|&i| self.zones[i].kind == ZoneKind::Sayune)
     }
 
     /// Java `isInsideZone(ZoneId.LANDING)`.
+    #[must_use]
     pub fn in_landing_zone(&self, x: i32, y: i32, z: i32) -> bool {
         self.in_kind(ZoneKind::Landing, x, y, z)
     }
@@ -760,12 +782,14 @@ impl ZoneData {
     /// Java `isInsideZone(ZoneId.HQ)` — any headquarters area covers this
     /// point (`BuildCampSkillCondition`'s last gate). Java never asks which
     /// residence the area belongs to.
+    #[must_use]
     pub fn in_hq_zone(&self, x: i32, y: i32, z: i32) -> bool {
         self.in_kind(ZoneKind::Hq, x, y, z)
     }
 
     /// Java `isInsideZone(ZoneId.NO_BOOKMARK)` — a `ConditionZone` declaring
     /// `NoBookmark` covers this point, so My Teleports refuse it.
+    #[must_use]
     pub fn no_bookmark_at(&self, x: i32, y: i32, z: i32) -> bool {
         self.zones_at(x, y, z)
             .any(|zn| zn.condition.is_some_and(|c| c.no_bookmark))
@@ -773,6 +797,7 @@ impl ZoneData {
 
     /// Java `isInsideZone(ZoneId.NO_ITEM_DROP)` — a `ConditionZone` declaring
     /// `NoItemDrop` covers this point, so `RequestDropItem` must refuse.
+    #[must_use]
     pub fn no_item_drop_at(&self, x: i32, y: i32, z: i32) -> bool {
         self.zones_at(x, y, z)
             .any(|zn| zn.condition.is_some_and(|c| c.no_item_drop))
@@ -780,6 +805,7 @@ impl ZoneData {
 }
 
 /// Castles are residences 1 to 9, fortresses 101 to 121.
+#[must_use]
 pub fn is_fort(residence_id: i32) -> bool {
     residence_id > 100
 }
@@ -1183,6 +1209,7 @@ impl ZoneData {
     /// is Queen Ant's lair), so it is the entry point the whole `ai/bosses`
     /// family needs. Linear over the zone list: there are ~3k zones and this
     /// runs at script init, not per tick.
+    #[must_use]
     pub fn by_id(&self, id: i32) -> Option<&Zone> {
         self.zones.iter().find(|z| z.id == id)
     }
@@ -1190,6 +1217,7 @@ impl ZoneData {
 
 impl Zone {
     /// Java `ZoneType.isInsideZone(x, y, z)`.
+    #[must_use]
     pub fn contains(&self, x: i32, y: i32, z: i32) -> bool {
         z >= self.territory.min_z && z <= self.territory.max_z && self.territory.contains_2d(x, y)
     }
@@ -1260,7 +1288,7 @@ mod tests {
             mother_tree: None,
             sayune_map_id: -1,
             sayune_shut: false,
-            rules: Default::default(),
+            rules: ZoneRules::default(),
             teleport: None,
         });
         assert_eq!(data.mask_at(500, 500, 0), ZoneKind::Peace.bit());
@@ -1335,7 +1363,7 @@ mod tests {
             [(1, ZoneKind::Water), (2, ZoneKind::Pvp)]
         );
         let off = mixed.replace("<list>", r#"<list enabled="false">"#);
-        assert!(kinds(ZoneKind::Water, &off).is_empty());
+        commons::assert_empty!(kinds(ZoneKind::Water, &off));
     }
 
     /// A script file gives its `ScriptZone`s and the siege zone of no castle
@@ -1365,7 +1393,7 @@ mod tests {
         let bare = zone("EffectZone", &[]);
         assert!(bare.damage.is_none() && bare.swamp.is_none());
         let p = bare.effect.expect("an effect zone carries params");
-        assert!(p.skills.is_empty());
+        commons::assert_empty!(p.skills);
         assert_eq!((p.chance, p.initial_delay, p.reuse), (100, 0, 30_000));
         assert!(p.enabled && p.casts_on_players && p.show_danger_icon);
         assert!(!p.remove_effects_on_exit);
@@ -1603,7 +1631,7 @@ mod tests {
         assert_eq!(data.residence_teleport_zone(3).map(|z| z.id), Some(1));
         assert!(data.residence_teleport_zone(4).is_none());
         assert_eq!(data.residence_teleport_spawns(3), [(1, 2, 3), (4, 5, 6)]);
-        assert!(data.residence_teleport_spawns(4).is_empty());
+        commons::assert_empty!(data.residence_teleport_spawns(4));
         assert!(data.in_no_summon_friend_zone(50, 50, 0));
     }
 }

@@ -8,6 +8,7 @@
 /// microseconds. `getrusage(RUSAGE_SELF)` sums every thread on both Linux and
 /// macOS, so the game thread, the tokio workers and the writers all count.
 #[cfg(unix)]
+#[must_use]
 pub fn cpu_micros() -> u64 {
     let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
     // SAFETY: `usage` is a valid, writable `rusage`; RUSAGE_SELF is always a
@@ -66,6 +67,7 @@ pub fn rss_bytes() -> Option<u64> {
 /// No procfs off Linux. `None` is stored as SQL `NULL`, so local macOS dev
 /// shows memory as unavailable while prod (Linux) reports it.
 #[cfg(not(target_os = "linux"))]
+#[must_use]
 pub fn rss_bytes() -> Option<u64> {
     None
 }

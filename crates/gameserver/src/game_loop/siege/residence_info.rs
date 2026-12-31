@@ -37,8 +37,7 @@ pub(crate) fn ex_show_castle_info(world: &World) -> Vec<u8> {
             .clans
             .values()
             .find(|c| c.castle_id == castle.id)
-            .map(|c| c.name.as_str())
-            .unwrap_or("");
+            .map_or("", |c| c.name.as_str());
         w.write_string(owner);
         w.write_i32(castle.tax_percent(&world.cfg.feature, TaxType::Buy));
         // `getSiegeDate().getTimeInMillis() / 1000`.

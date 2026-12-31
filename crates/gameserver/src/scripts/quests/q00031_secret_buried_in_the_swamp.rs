@@ -82,7 +82,7 @@ impl QuestScript for Q00031SecretBuriedInTheSwamp {
                 ctx.set_cond(next, true);
             }
             "31555-08.html" if ctx.is_started() && ctx.is_cond(7) => {
-                ctx.give_adena(343430, true);
+                ctx.give_adena(343_430, true);
                 if ctx.player_level() >= MIN_LEVEL {
                     ctx.add_exp_and_sp(1_650_970, 396);
                 }

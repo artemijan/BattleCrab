@@ -2,7 +2,6 @@ use super::ParsedSkills;
 use super::SkillData;
 use super::parse::parse_str;
 use crate::dist;
-use crate::model::skill;
 
 use crate::model::skill::condition::SkillCondition;
 use crate::model::skill::effects::SkillEffect;
@@ -285,7 +284,7 @@ fn a_legacy_msg_id_conditions_block_adds_no_condition() {
     </list>"#;
     let out = parsed(xml);
     let s = out.skills.get(&(1429, 1)).expect("parsed");
-    assert_eq!(s.conditions, vec![skill::condition::SkillCondition::CallPc]);
+    assert_eq!(s.conditions, vec![SkillCondition::CallPc]);
     assert!(out.gaps.borrow().conditions.is_empty());
 }
 
@@ -332,7 +331,7 @@ fn parses_wind_strike_shaped_skill() {
     let out = parsed(xml);
 
     let l1 = out.skills.get(&(1177, 1)).expect("level 1 parsed");
-    assert_eq!(l1.target_type, skill::target::TargetType::EnemyOnly);
+    assert_eq!(l1.target_type, TargetType::EnemyOnly);
     assert_eq!(l1.magic_type, 1);
     assert_eq!(l1.effect_point, -92);
     assert!(l1.is_bad());
@@ -343,13 +342,13 @@ fn parses_wind_strike_shaped_skill() {
     assert_eq!(l1.mp_consume, 7);
     assert_eq!(l1.mp_initial_consume, 2);
     assert!(
-        matches!(l1.effects.as_slice(), [skill::effects::SkillEffect::MagicalDamage { power, .. }] if *power == 12.0)
+        matches!(l1.effects.as_slice(), [SkillEffect::MagicalDamage { power, .. }] if *power == 12.0)
     );
 
     let l2 = out.skills.get(&(1177, 2)).expect("level 2 parsed");
-    assert_eq!(l2.target_type, skill::target::TargetType::Enemy);
+    assert_eq!(l2.target_type, TargetType::Enemy);
     assert!(
-        matches!(l2.effects.as_slice(), [skill::effects::SkillEffect::MagicalDamage { power, .. }] if *power == 13.0)
+        matches!(l2.effects.as_slice(), [SkillEffect::MagicalDamage { power, .. }] if *power == 13.0)
     );
 }
 
@@ -411,7 +410,7 @@ fn skill_duration_list_overrides_abnormal_time() {
     );
 
     // Enchanted levels (100..=140) add rather than replace.
-    let enchanted = skill::Skill {
+    let enchanted = Skill {
         self_continuous: false,
         level: 101,
         ..sd.get(1078, 1).unwrap().clone()
@@ -858,16 +857,13 @@ fn dist_effects_in(dir: &str) -> Vec<(String, FxHashMap<String, String>)> {
     for file in crate::xml::xml_files_in(format!("{}{dir}", crate::DIST_GAME)) {
         let text = std::fs::read_to_string(&file).expect("dist file");
         for c in effect.captures_iter(&text) {
-            let params = c
-                .get(3)
-                .map(|body| {
-                    param
-                        .captures_iter(body.as_str())
-                        .filter(|p| p[1] == p[3])
-                        .map(|p| (p[1].to_string(), p[2].trim().to_string()))
-                        .collect()
-                })
-                .unwrap_or_default();
+            let params = c.get(3).map_or_default(|body| {
+                param
+                    .captures_iter(body.as_str())
+                    .filter(|p| p[1] == p[3])
+                    .map(|p| (p[1].to_string(), p[2].trim().to_string()))
+                    .collect()
+            });
             out.push((c[1].to_string(), params));
         }
     }
@@ -912,9 +908,9 @@ fn every_dist_effect_name_is_built() {
         if !super::option_effects(name, params).iter().any(|e| {
             matches!(
                 e,
-                crate::model::skill::effects::SkillEffect::StatModifier(_)
-                    | crate::model::skill::effects::SkillEffect::AttackTrait { .. }
-                    | crate::model::skill::effects::SkillEffect::DefenceTrait { .. }
+                SkillEffect::StatModifier(_)
+                    | SkillEffect::AttackTrait { .. }
+                    | SkillEffect::DefenceTrait { .. }
             )
         }) {
             dropped.insert(name);

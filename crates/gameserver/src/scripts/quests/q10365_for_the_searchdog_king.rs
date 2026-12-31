@@ -30,7 +30,7 @@ const KINGS_TONIC: i32 = 47607;
 const MIN_LEVEL: i32 = 15;
 const MAX_LEVEL: i32 = 25;
 const TOP_CENTER: i32 = 2;
-const USE_THE_DEVICE_TO_AREA_5: i32 = 536505;
+const USE_THE_DEVICE_TO_AREA_5: i32 = 536_505;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -46,7 +46,7 @@ const BUTTONS: &[Button] = &[
     ("33453-02.htm", Show),
     ("33453-03.htm", Show),
     ("33453-04.htm", Accept),
-    ("32978-02.html", Do(2, &[ExpSp(172000, 15), Finish])),
+    ("32978-02.html", Do(2, &[ExpSp(172_000, 15), Finish])),
 ];
 
 pub struct Q10365ForTheSearchdogKing;

@@ -267,7 +267,7 @@ fn a_full_pet_bag_still_takes_a_herb() {
     let (mut world, _rx) = items_world();
     world
         .objects
-        .add_components(&PLAYER, (PetInventory(Default::default()),));
+        .add_components(&PLAYER, (PetInventory(Inventory::default()),));
     let herb = world
         .data
         .item_data

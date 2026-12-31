@@ -54,11 +54,13 @@ impl AgathionData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
     /// `getSkills(agathionId)`.
+    #[must_use]
     pub fn skills(&self, item_id: i32) -> Option<&AgathionSkills> {
         self.skills.get(&item_id)
     }
@@ -160,9 +162,9 @@ mod tests {
         assert_eq!(charm.main_skills(0), [(10, 1), (20, 1)]);
         assert_eq!(charm.sub_skills(0), [(20, 1)]);
         assert_eq!(charm.main_skills(5), [(10, 2)]);
-        assert!(charm.sub_skills(5).is_empty());
+        commons::assert_empty!(charm.sub_skills(5));
         // An enchant with no line grants nothing, not the step below.
-        assert!(charm.main_skills(4).is_empty());
+        commons::assert_empty!(charm.main_skills(4));
         assert!(data.skills(9).is_none(), "no such item");
     }
 
@@ -179,10 +181,10 @@ mod tests {
             </list>"#,
         );
         let charm = data.skills(1).unwrap();
-        assert!(charm.main_skills(1).is_empty());
-        assert!(charm.sub_skills(1).is_empty());
+        commons::assert_empty!(charm.main_skills(1));
+        commons::assert_empty!(charm.sub_skills(1));
         assert_eq!(charm.main_skills(2), [(10, 2)]);
-        assert!(charm.sub_skills(2).is_empty());
+        commons::assert_empty!(charm.sub_skills(2));
         assert!(data.skills(2).is_none(), "its first line was the bad one");
     }
 }

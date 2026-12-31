@@ -59,7 +59,7 @@ const BUTTONS: &[Button] = &[
         "33849-07.html",
         Do(
             2,
-            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 161046201, 4072)],
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 161_046_201, 4072)],
         ),
     ),
 ];
@@ -99,7 +99,7 @@ impl QuestScript for Q10413EmbryoInTheForestOfTheDead {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        HUNT.on_kill(ctx)
+        HUNT.on_kill(ctx);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

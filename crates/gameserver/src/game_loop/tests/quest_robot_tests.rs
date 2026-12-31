@@ -417,8 +417,7 @@ impl Robot {
         let mut vars: Vec<_> = quests
             .0
             .get(self.script.name())
-            .map(|qs| qs.vars.clone().into_iter().collect())
-            .unwrap_or_default();
+            .map_or_default(|qs| qs.vars.clone().into_iter().collect());
         vars.sort();
         let items: Vec<_> = self
             .script
@@ -537,7 +536,7 @@ impl Robot {
 
     fn hunt(&mut self) {
         let cond = self.cond();
-        for &mob in self.script.kill_npcs().to_vec().iter() {
+        for &mob in &self.script.kill_npcs().to_vec() {
             if self.world.data.npc_data.get(mob).is_none() {
                 continue;
             }

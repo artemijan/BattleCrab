@@ -62,7 +62,7 @@ fn engage(world: &mut World, oid: i32) {
     ai.attack_timeout_tick = tick + 10_000;
 }
 
-/// The leash fired on `oid`: it holds a MOVE_TO intention and is moving to
+/// The leash fired on `oid`: it holds a `MOVE_TO` intention and is moving to
 /// `home` (the test world has no geodata, so the leg ends on the point).
 fn walking_home(world: &World, oid: i32, home: (i32, i32)) -> bool {
     world.comp::<NpcAi>(oid).intention == NpcIntention::MoveTo
@@ -88,8 +88,8 @@ fn a_mob_dragged_past_the_leash_walks_home_at_full_hp() {
     assert_eq!(at(&world, MOB), (2000, 0, 0), "no teleport");
     assert!(walking_home(&world, MOB, (0, 0)), "MOVE_TO the spawn");
     let v = world.vitals(MOB);
-    assert_eq!(v.cur_hp, v.max_hp as f64, "healed to full HP");
-    assert_eq!(v.cur_mp, v.max_mp as f64, "healed to full MP");
+    assert_eq!(v.cur_hp, f64::from(v.max_hp), "healed to full HP");
+    assert_eq!(v.cur_mp, f64::from(v.max_mp), "healed to full MP");
     assert_eq!(hate_count(&world, MOB), 0, "forgot every attacker");
 }
 
@@ -255,7 +255,7 @@ fn the_escort_returns_home_with_its_leader() {
             "minion walks to the leader's spawn point"
         );
         let v = world.vitals(oid);
-        assert_eq!(v.cur_hp, v.max_hp as f64, "minion healed to full");
+        assert_eq!(v.cur_hp, f64::from(v.max_hp), "minion healed to full");
         assert_eq!(hate_count(&world, oid), 0, "minion forgot its attacker");
     }
 }

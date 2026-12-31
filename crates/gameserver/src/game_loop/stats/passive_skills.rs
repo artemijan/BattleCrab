@@ -231,11 +231,7 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     // `AbstractConditionalHpEffect` reads the live HP percentage, so this
     // recompute is also what turns Final Frenzy / Final Fortress on and off as
     // the bar crosses 30 %.
-    let hp_percent = world
-        .objects
-        .get_component::<data::model::components::stats::Vitals>(&object_id)
-        .map(|v| data::model::max_vitals::hp_percent_of(v.cur_hp, v.max_hp))
-        .unwrap_or(100);
+    let hp_percent = crate::game_loop::combat::hp_percent_of(world, object_id);
     // `checkConditions(PASSIVE, _creature, _creature.getTarget())`, every
     // condition kind, against the current selection.
     let target = crate::game_loop::skills::conditions::passive_target(world, object_id);
@@ -313,7 +309,9 @@ fn refold_conditioned_buffs(world: &mut World, object_id: i32) -> bool {
     }) {
         return false;
     }
-    crate::game_loop::stats::context::with_stat_ctx(world, object_id, |ctx| ctx.rebuild());
+    crate::game_loop::stats::context::with_stat_ctx(world, object_id, |ctx| {
+        ctx.rebuild();
+    });
     crate::game_loop::skills::effects::recompute_max_vitals(world, object_id);
     true
 }

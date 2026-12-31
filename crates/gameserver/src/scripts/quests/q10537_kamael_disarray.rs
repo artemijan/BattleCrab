@@ -28,8 +28,8 @@ const ELEXIR_OF_MIND: i32 = 37098;
 const ELEXIR_OF_CP: i32 = 37099;
 const INJECT_SHINE_ENERGY: i32 = 18583;
 const MIN_LEVEL: i32 = 100;
-/// The NpcString of the counter in the quest log.
-const LOG: (i32, bool) = (553706, true);
+/// The `NpcString` of the counter in the quest log.
+const LOG: (i32, bool) = (553_706, true);
 
 /// How many giants, under the name the log has always kept them.
 const KILLED: &str = "AncientGhosts";
@@ -128,9 +128,9 @@ impl QuestScript for Q10537KamaelDisarray {
                 ctx.set_cond(5, true);
             }
             "spawn" if ctx.is_cond(5) => {
-                ctx.add_spawn(STHOR, (183825, 47249, -4360, 13558), false, SCENE_MS, 0);
+                ctx.add_spawn(STHOR, (183_825, 47249, -4360, 13558), false, SCENE_MS, 0);
                 if let Some(vetle) =
-                    ctx.add_spawn(VETLE, (183872, 47271, -4360, 28150), false, SCENE_MS, 0)
+                    ctx.add_spawn(VETLE, (183_872, 47271, -4360, 28150), false, SCENE_MS, 0)
                 {
                     let retbach = ctx.npc;
                     ctx.set_npc_var_int_of(vetle, "retbach", retbach);

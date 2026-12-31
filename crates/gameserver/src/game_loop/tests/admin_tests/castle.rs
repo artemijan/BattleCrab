@@ -124,7 +124,7 @@ fn castlemanage_world() -> (
 
 /// `//castlemanage` shows a castle's page; `setOwner` assigns the targeted
 /// clanned player's clan + side, `switchSide` flips it, `takeCastle` strips it.
-/// Port of AdminCastle.
+/// Port of `AdminCastle`.
 #[test]
 fn admin_castlemanage_ownership_and_side() {
     use model::castle::CastleSide;
@@ -177,7 +177,7 @@ fn admin_castlemanage_ownership_and_side() {
 }
 
 /// The `//castlemanage <id>` siege actions: attackers go in and out of
-/// `siege_clans`, and a siege needs one to start. Port of AdminCastle's siege
+/// `siege_clans`, and a siege needs one to start. Port of `AdminCastle`'s siege
 /// branch over the model/siege slice.
 #[test]
 fn admin_castlemanage_registers_and_removes_attackers() {

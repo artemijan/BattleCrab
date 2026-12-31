@@ -28,15 +28,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "DefenceTrait" | "AttackTrait" => {
             // Every param is a trait name → percent; Java divides by
             // 100 (and a defence value >= 1.0 is invulnerable).
-            let traits: Vec<(crate::model::skill::traits::TraitType, f64)> = params
+            let traits: Vec<(skill::traits::TraitType, f64)> = params
                 .keys()
                 .filter_map(|key| {
                     let raw = value_at(params, key, level)?;
                     let pct: f64 = raw.parse().ok()?;
-                    Some((
-                        crate::model::skill::traits::TraitType::from_xml(key),
-                        pct / 100.0,
-                    ))
+                    Some((skill::traits::TraitType::from_xml(key), pct / 100.0))
                 })
                 .collect();
             vec![if xml_name == "DefenceTrait" {

@@ -147,11 +147,11 @@ fn target_of(intent: PlayerIntent) -> i32 {
 /// `CreatureAI.onActionForgetObject` at a player's AI, for `object_id`
 /// leaving its sight (`World.removeVisibleObject` / `switchRegion`): when the
 /// AI's target is the object, `setTarget(null)`, a running follow stops
-/// (`clientStopMoving` + `stopFollow`), and, the intention not being MOVE_TO,
+/// (`clientStopMoving` + `stopFollow`), and, the intention not being `MOVE_TO`,
 /// `setIntention(ACTIVE)` — IDLE. The AI target may be one an ended intention
 /// left behind (an attack's, under a CAST that waits rooted or a cast in
 /// flight), so this can end a CAST, drop the action a good-skill cast saved
-/// and clear a held-back move. MOVE_TO is the ordered walk
+/// and clear a held-back move. `MOVE_TO` is the ordered walk
 /// ([`position::move_to::is_move_to_intention`]); a move no intention ordered goes
 /// IDLE like any other. The handler opens with its `abortCast` of a cast aimed at the
 /// object. Call it before the caller's own `setTarget(null)`, as Java's

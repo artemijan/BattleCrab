@@ -24,6 +24,7 @@ pub struct IpConfig {
 }
 
 impl IpConfig {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -45,6 +46,7 @@ impl IpConfig {
     }
 
     /// (subnet, host) pairs for `AuthRequest`; Java's empty-list fallbacks apply.
+    #[must_use]
     pub fn pairs(&self) -> Vec<(String, String)> {
         if self.subnets.is_empty() {
             return vec![("0.0.0.0/0".to_string(), "127.0.0.1".to_string())];
@@ -57,6 +59,7 @@ impl IpConfig {
     }
 
     /// Java `IPConfigData.getHosts()`: the advertised host per subnet.
+    #[must_use]
     pub fn hosts(&self) -> &[String] {
         &self.hosts
     }
@@ -74,7 +77,7 @@ impl IpConfig {
         let mut default_address: Option<String> = None;
         loop {
             match reader.read_event() {
-                Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
+                Ok(Event::Start(e) | Event::Empty(e)) => {
                     let name = e.name();
                     if name.as_ref().eq_ignore_ascii_case("gameserver") {
                         default_address =
@@ -98,12 +101,11 @@ impl IpConfig {
             }
         }
         // The default (catch-all) server address.
-        match default_address {
-            Some(addr) => self.hosts.push(addr),
-            None => {
-                warn!("Failed to load {IPCONFIG_FILE} file - default server address is missing.");
-                self.hosts.push("127.0.0.1".to_string());
-            }
+        if let Some(addr) = default_address {
+            self.hosts.push(addr);
+        } else {
+            warn!("Failed to load {IPCONFIG_FILE} file - default server address is missing.");
+            self.hosts.push("127.0.0.1".to_string());
         }
         self.subnets.push("0.0.0.0/0".to_string());
     }

@@ -35,6 +35,7 @@ pub enum MatchingMemberType {
 }
 
 impl MatchingMemberType {
+    #[must_use]
     pub fn id(self) -> i32 {
         self as i32
     }
@@ -51,6 +52,7 @@ pub enum RoomLevelFilter {
 
 impl RoomLevelFilter {
     /// Java: `readInt() == 0 ? MY_LEVEL_RANGE : ALL`.
+    #[must_use]
     pub fn from_wire(v: i32) -> Self {
         if v == 0 {
             Self::MyLevelRange
@@ -82,6 +84,7 @@ pub struct MatchingRoom {
 
 impl MatchingRoom {
     #[allow(clippy::too_many_arguments)]
+    #[must_use]
     pub fn new(
         id: i32,
         kind: RoomKind,
@@ -106,6 +109,7 @@ impl MatchingRoom {
     }
 
     /// Leader first, then joiners — the order the room-member packets use.
+    #[must_use]
     pub fn all_members(&self) -> Vec<i32> {
         let mut v = Vec::with_capacity(self.members.len() + 1);
         v.push(self.leader);
@@ -114,19 +118,23 @@ impl MatchingRoom {
     }
 
     /// Java `getMembersCount()` (the leader counts).
+    #[must_use]
     pub fn member_count(&self) -> i32 {
         self.members.len() as i32 + 1
     }
 
+    #[must_use]
     pub fn contains(&self, object_id: i32) -> bool {
         self.leader == object_id || self.members.contains(&object_id)
     }
 
+    #[must_use]
     pub fn is_leader(&self, object_id: i32) -> bool {
         self.leader == object_id
     }
 
     /// Java `MatchingRoom.addMember`'s gate: the level band and the cap.
+    #[must_use]
     pub fn accepts(&self, level: i32) -> bool {
         level >= self.min_level && level <= self.max_level && self.member_count() < self.max_members
     }
@@ -192,6 +200,7 @@ impl MatchingRoomManager {
         }
     }
 
+    #[must_use]
     pub fn get(&self, room_id: i32) -> Option<&MatchingRoom> {
         self.rooms.get(&room_id)
     }
@@ -202,10 +211,12 @@ impl MatchingRoomManager {
 
     /// The room a player is currently in, if any (Java `Player._matchingRoom`,
     /// which this port derives instead of mirroring on the player).
+    #[must_use]
     pub fn room_of(&self, object_id: i32) -> Option<&MatchingRoom> {
         self.rooms.values().find(|r| r.contains(object_id))
     }
 
+    #[must_use]
     pub fn room_id_of(&self, object_id: i32) -> Option<i32> {
         self.room_of(object_id).map(|r| r.id)
     }
@@ -254,10 +265,12 @@ impl MatchingRoomManager {
         self.waiting.retain(|&o| o != object_id);
     }
 
+    #[must_use]
     pub fn is_waiting(&self, object_id: i32) -> bool {
         self.waiting.contains(&object_id)
     }
 
+    #[must_use]
     pub fn waiting_list(&self) -> &[i32] {
         &self.waiting
     }

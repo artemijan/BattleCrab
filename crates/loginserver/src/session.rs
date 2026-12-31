@@ -13,6 +13,7 @@ pub struct SessionKey {
 }
 
 impl SessionKey {
+    #[must_use]
     pub fn random() -> Self {
         Self {
             login_ok1: rnd::next_int(),

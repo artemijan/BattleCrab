@@ -21,15 +21,15 @@ const ENCHANT_ARMOR_C: i32 = 952;
 const LETTER: Letter = Letter {
     quest_id: 10769,
     start_soe: SOE_DION_TOWN,
-    teleport: (16014, 142326, -2688),
+    teleport: (16014, 142_326, -2688),
     ertheia: true,
     start_sound: "Npcdialog1.serenia_quest_3",
     min_level: 40,
     max_level: 45,
     mark: Mark::Anyone,
 };
-const TRY_USING_THE_TELEPORT_SCROLL_SYLVAIN_GAVE_YOU: i32 = 1802591;
-const GROW_STRONGER_UNTIL_NAVARI_AT_LV_46: i32 = 1802671;
+const TRY_USING_THE_TELEPORT_SCROLL_SYLVAIN_GAVE_YOU: i32 = 1_802_591;
+const GROW_STRONGER_UNTIL_NAVARI_AT_LV_46: i32 = 1_802_671;
 
 pub struct Q10769LettersFromTheQueenCrumaTowerPart1;
 
@@ -82,7 +82,7 @@ impl QuestScript for Q10769LettersFromTheQueenCrumaTowerPart1 {
                     ctx.give_items(ENCHANT_WEAPON_C, 1);
                     ctx.give_items(ENCHANT_ARMOR_C, 1);
                     ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(370440, 88);
+                    ctx.add_exp_and_sp(370_440, 88);
                     ctx.send_screen_message_npc_string(
                         GROW_STRONGER_UNTIL_NAVARI_AT_LV_46,
                         TOP_CENTER,

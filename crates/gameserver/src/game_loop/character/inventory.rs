@@ -89,7 +89,7 @@ pub(crate) fn adena(world: &World, object_id: i32) -> i64 {
     world
         .objects
         .get_component::<Inventory>(&object_id)
-        .map_or(0, |inv| inv.adena())
+        .map_or(0, data::model::inventory::Inventory::adena)
 }
 
 /// The object id of a **usable** instance of `item_id` the player is carrying,
@@ -123,7 +123,7 @@ pub(crate) fn item_id_of(world: &World, owner_object_id: i32, item_object_id: i3
 /// it's always followed by the adena counter (`ExAdenaInvenCount`) and the
 /// weight bar (`ExUserInfoInvenWeight`), so any inventory change refreshes both.
 /// Ported paths that only sent the bare `InventoryUpdate` left the adena display
-/// stale (e.g. `//create_coin Adena`). `iu` is the already-built InventoryUpdate.
+/// stale (e.g. `//create_coin Adena`). `iu` is the already-built `InventoryUpdate`.
 pub(crate) fn send_inventory_update(
     world: &World,
     player_id: i32,
@@ -434,8 +434,7 @@ fn add_inventory_item_inner(
         .data
         .item_data
         .get(item_id)
-        .map(|t| t.is_stackable)
-        .unwrap_or(false);
+        .is_some_and(|t| t.is_stackable);
     if stackable {
         let existing_stack = world
             .objects
@@ -531,8 +530,7 @@ pub(crate) fn record_item_change(
         .data
         .item_data
         .get(item_id)
-        .map(|t| t.is_equipable())
-        .unwrap_or(false);
+        .is_some_and(data::item_data::template::ItemTemplate::is_equipable);
     if !world.cfg.general.should_log_item(item_id, equipable) {
         return;
     }
@@ -571,14 +569,16 @@ pub(crate) fn drain_item_audit(world: &mut World) {
     // Cheap common case: nothing was removed this tick from anyone.
     let owners: Vec<i32> = world
         .in_game_player_oids()
-        .filter(|oid| world.comp_is::<Inventory>(*oid, |inv| inv.has_pending_audit()))
+        .filter(|oid| {
+            world.comp_is::<Inventory>(*oid, data::model::inventory::Inventory::has_pending_audit)
+        })
         .collect();
 
     for oid in owners {
         let Some(pending) = world
             .objects
             .get_component_mut::<Inventory>(&oid)
-            .map(|inv| inv.take_pending_audit())
+            .map(data::model::inventory::Inventory::take_pending_audit)
         else {
             continue;
         };

@@ -39,6 +39,7 @@ impl CastleRespawnPoints {
     /// `getSpawnLoc()` / `getChaoticSpawnLoc()` — Java picks at random; the
     /// caller supplies the roll so the choice stays testable. Falls back to the
     /// lawful list when a castle declares no chaotic points.
+    #[must_use]
     pub fn pick(&self, chaotic: bool, pick: usize) -> Option<(i32, i32, i32)> {
         let list = if chaotic && !self.chaotic.is_empty() {
             &self.chaotic
@@ -51,6 +52,7 @@ impl CastleRespawnPoints {
 
 /// The `<spawn>` restart points per residence id, split by `type` exactly as
 /// Java's `ZoneRespawn.parseLoc` splits them.
+#[must_use]
 pub fn load_residence_restart_points(file_path: &str) -> FxHashMap<i32, CastleRespawnPoints> {
     let mut out = FxHashMap::default();
     for file in RESIDENCE_FILES {

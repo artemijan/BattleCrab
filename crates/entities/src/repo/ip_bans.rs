@@ -21,6 +21,7 @@ use crate::entity::ip_bans::{ActiveModel, Column, Entity, Model};
 /// Every ban entry that would cover `ip`: the address itself, then its
 /// `.0`, `.0.0` and `.0.0.0` subnets. Anything that is not a dotted quad
 /// (IPv6, garbage) can only be matched exactly.
+#[must_use]
 pub fn covering(ip: &str) -> Vec<String> {
     let mut out = vec![ip.to_string()];
     let parts: Vec<&str> = ip.split('.').collect();

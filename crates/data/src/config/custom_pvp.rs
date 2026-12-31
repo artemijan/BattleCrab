@@ -9,8 +9,8 @@ use rustc_hash::FxHashSet;
 use commons::config::{IniSection, PropertiesParser};
 use commons::ini_settings;
 
-/// `Custom/PvpRewardItem.ini` — an item paid to the killer on a PvP or PK kill.
-/// **300 000 adena per PvP kill** on this dist; the PK arm ships off.
+/// `Custom/PvpRewardItem.ini` — an item paid to the killer on a `PvP` or PK kill.
+/// **300 000 adena per `PvP` kill** on this dist; the PK arm ships off.
 #[derive(Debug, Clone)]
 pub struct PvpRewardConfig {
     /// `RewardPvpItem` (True here) — pay out when the victim was **flagged**.
@@ -45,7 +45,7 @@ ini_settings!(PvpRewardConfig, "config/Custom/PvpRewardItem.ini", {
     disable_in_pvp_zones: get_bool("DisableRewardsInPvpZones", false),
 });
 
-/// One rung of the PvP title ladder: at `kills` or more (and below the next
+/// One rung of the `PvP` title ladder: at `kills` or more (and below the next
 /// rung's), wear `title` in `color`.
 #[derive(Debug, Clone)]
 pub struct PvpRank {
@@ -57,7 +57,7 @@ pub struct PvpRank {
 }
 
 /// `Custom/PvpTitleColor.ini` — a five-rung ladder that renames and recolours a
-/// player's title as their PvP count climbs.
+/// player's title as their `PvP` count climbs.
 #[derive(Debug, Clone, Default)]
 pub struct PvpTitleColorConfig {
     /// `EnablePvPColorSystem` (True here).
@@ -69,6 +69,7 @@ pub struct PvpTitleColorConfig {
 impl PvpTitleColorConfig {
     /// The rung `pvp_kills` earns, or `None` below the first. Java's chain of
     /// `>= amountN && < amountN+1` tests, with the last one open-ended.
+    #[must_use]
     pub fn rank_for(&self, pvp_kills: i32) -> Option<&PvpRank> {
         if !self.enabled {
             return None;
@@ -165,7 +166,7 @@ pub struct NoblessMasterConfig {
 
 ini_settings!(NoblessMasterConfig, "config/Custom/NoblessMaster.ini", {
     enabled: get_bool("Enabled", false),
-    npc_id: get_int("NpcId", 1003000),
+    npc_id: get_int("NpcId", 1_003_000),
     level: get_int("LevelRequirement", 80),
     item_id: get_int("ItemId", 57),
     item_count: get_long("ItemCount", 0),

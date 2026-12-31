@@ -74,7 +74,7 @@ fn walking(world: &mut World, oid: i32) {
 
 // --- What ends an intention ---------------------------------------------------------
 
-/// `onActionArrivedBlocked` on a plain walk (MOVE_TO): the player's IDLE stops
+/// `onActionArrivedBlocked` on a plain walk (`MOVE_TO)`: the player's IDLE stops
 /// it at the server's position, and the client's reported point is never
 /// applied — one `StopMove`, from where the server has the player.
 #[test]
@@ -93,7 +93,7 @@ fn a_blocked_plain_walk_stops_at_the_server_position() {
     assert_eq!(drain_count(&mut rx, opcodes::STOP_MOVE), 1);
 }
 
-/// A blocked attack chase keeps its intention (only MOVE_TO and CAST go), so
+/// A blocked attack chase keeps its intention (only `MOVE_TO` and CAST go), so
 /// `clientStopMoving(location)` lands the player on the client's point.
 #[test]
 fn a_blocked_attack_chase_lands_on_the_client_point() {
@@ -174,11 +174,11 @@ fn a_non_attack_weapon_keeps_the_attack_dormant() {
         world.tick += 1;
         combat::player_combat_tick(&mut world);
     }
-    assert!(ids_after_opcode(&drain(&mut out), opcodes::SYSTEM_MESSAGE).is_empty());
+    commons::assert_empty!(ids_after_opcode(&drain(&mut out), opcodes::SYSTEM_MESSAGE));
 
     combat::start_attack_intent(&mut world, CID, ATTACKER, NPC_OID);
     let pkts = drain(&mut out);
-    assert!(ids_after_opcode(&pkts, opcodes::SYSTEM_MESSAGE).is_empty());
+    commons::assert_empty!(ids_after_opcode(&pkts, opcodes::SYSTEM_MESSAGE));
     assert_eq!(count_opcode(&pkts, opcodes::ACTION_FAIL), 1);
 }
 
@@ -219,8 +219,8 @@ fn a_teleport_forgets_a_queued_move() {
     assert!(!world.objects.has_component::<QueuedAction>(&ME));
 }
 
-/// A new intention ends MOVE_TO: an attack set over a walk, then dropped,
-/// does not bring the walk's MOVE_TO back.
+/// A new intention ends `MOVE_TO`: an attack set over a walk, then dropped,
+/// does not bring the walk's `MOVE_TO` back.
 #[test]
 fn another_intention_ends_move_to() {
     let (mut world, _db, _l) = combat_test_world();
@@ -238,7 +238,7 @@ fn another_intention_ends_move_to() {
     assert!(!position::move_to::is_move_to_intention(&world, ME));
 }
 
-/// `//editchar`'s intention name: a move no MOVE_TO ordered is not MOVE_TO,
+/// `//editchar`'s intention name: a move no `MOVE_TO` ordered is not `MOVE_TO`,
 /// the ordered walk is, and a cast in flight is CAST.
 #[test]
 fn editchar_intention_name_reads_the_intention_not_the_walk() {

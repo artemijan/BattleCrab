@@ -26,6 +26,7 @@ pub struct SayuneEntry {
 }
 
 impl SayuneEntry {
+    #[must_use]
     pub fn xyz(&self) -> (i32, i32, i32) {
         (self.x, self.y, self.z)
     }
@@ -39,8 +40,7 @@ pub struct SayuneData {
 impl SayuneData {
     pub fn load_from(file_path: &str) -> Self {
         let data = std::fs::read_to_string(format!("{file_path}{SAYUNE_DATA_FILE}"))
-            .map(|content| Self::parse(&content))
-            .unwrap_or_default();
+            .map_or_default(|content| Self::parse(&content));
         info!("SayuneData: Loaded {} maps.", data.maps.len());
         data
     }
@@ -100,6 +100,7 @@ impl SayuneData {
     }
 
     /// Java `getMap(id)`.
+    #[must_use]
     pub fn map(&self, id: i32) -> Option<&SayuneEntry> {
         self.maps.get(&id)
     }

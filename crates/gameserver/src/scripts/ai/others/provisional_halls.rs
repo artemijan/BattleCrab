@@ -1,4 +1,4 @@
-//! ProvisionalHalls — port of `ai/others/ProvisionalHalls`. On weekends Kerry
+//! `ProvisionalHalls` — port of `ai/others/ProvisionalHalls`. On weekends Kerry
 //! leases a clan leader one of nine provisional clan halls for two weeks at
 //! 50 000 000 adena; the members enter through her and leave through the
 //! hall's maid. The lease lives in global variables, so it survives a
@@ -18,15 +18,15 @@ const TWO_WEEKS: i64 = 1_209_600_000;
 
 /// In Java's order (`LinkedHashMap`): the first free one is leased.
 const CLAN_HALLS: [(i32, (i32, i32, i32, i32)); 9] = [
-    (187, (-122200, -116552, -5798, 1779)),
-    (186, (-122264, -122392, -5870, 15229)),
-    (188, (-121864, -111240, -6014, 30268)),
-    (190, (-117080, -116551, -5771, 1779)),
-    (189, (-117000, -122052, -5845, 15229)),
-    (191, (-117074, -111237, -5989, 30268)),
-    (193, (-111717, -116550, -5773, 1779)),
-    (192, (-111726, -122378, -5845, 15229)),
-    (194, (-111158, -111230, -5989, 30268)),
+    (187, (-122_200, -116_552, -5798, 1779)),
+    (186, (-122_264, -122_392, -5870, 15229)),
+    (188, (-121_864, -111_240, -6014, 30268)),
+    (190, (-117_080, -116_551, -5771, 1779)),
+    (189, (-117_000, -122_052, -5845, 15229)),
+    (191, (-117_074, -111_237, -5989, 30268)),
+    (193, (-111_717, -116_550, -5773, 1779)),
+    (192, (-111_726, -122_378, -5845, 15229)),
+    (194, (-111_158, -111_230, -5989, 30268)),
 ];
 
 const HALL_OWNER_VAR: &str = "PCH_OWNER_";

@@ -89,48 +89,48 @@ pub(super) fn shutdown_flush(world: &mut World) {
     // ahead of the `DbCommand::Shutdown` `main` sends only after this thread
     // joins, so the DB thread drains them first.
     save(world, "net::save_all_players", |world| {
-        net::save_all_players(world)
+        net::save_all_players(world);
     });
     // `Shutdown` → `OfflineTraderTable.storeOffliners()` — only meaningful with
     // realtime storing off; with it on (this dist) the rows are already current
     // and Java skips the sweep entirely.
     save(world, "offline_trade::store_offliners", |world| {
-        offline_trade::store_offliners(world)
+        offline_trade::store_offliners(world);
     });
     // `Shutdown` → `BotReportTable.saveReportedCharData()`.
     save(world, "bot_report::save_reports", |world| {
-        bot_report::save_reports(world)
+        bot_report::save_reports(world);
     });
     // `DBSpawnManager.updateDb` — every living raid boss's current HP/MP, so a
     // restart mid-fight resumes at the HP the boss was left on.
     save(world, "boss_respawn::save_all_bosses", |world| {
-        boss_respawn::save_all_bosses(world)
+        boss_respawn::save_all_bosses(world);
     });
     // `GrandBossManager.storeMe` at `cleanUp`: the grand bosses' place and HP.
     save(world, "npc::bosses::grand_boss::store_all", |world| {
-        crate::game_loop::npc::bosses::grand_boss::store_all(world)
+        crate::game_loop::npc::bosses::grand_boss::store_all(world);
     });
     // `Olympiad.saveOlympiadStatus` — the period row + every noble's points.
     save(world, "olympiad::save_all", |world| {
-        olympiad::save_all(world)
+        olympiad::save_all(world);
     });
     // `Shutdown` → `CursedWeaponsManager.saveData()`: every live weapon's row.
     // Only `activate`/`increaseKills` write it during play, so without this the
     // kill tally and the time already burned off a wielded weapon are lost on
     // restart — it would come back with its count and deadline as of pickup.
     save(world, "cursed_weapon::save_all", |world| {
-        cursed_weapon::save_all(world)
+        cursed_weapon::save_all(world);
     });
     // `Shutdown`: "Save all manor data", guarded by `!ALT_MANOR_SAVE_ALL_ACTIONS`
     // exactly as Java guards it — with per-action saving on, the rows are
     // already current and the sweep is redundant.
     save(world, "manor::save_all_on_shutdown", |world| {
-        manor::save_all_on_shutdown(world)
+        manor::save_all_on_shutdown(world);
     });
     // `Shutdown` → `ItemsOnGroundManager.saveInDb()`: the ground set is
     // in-memory between periodic writes, so without this every item dropped
     // since the last one is lost. A no-op while `SaveDroppedItem` is off.
     save(world, "ground_items::store_all", |world| {
-        ground_items::store_all(world)
+        ground_items::store_all(world);
     });
 }

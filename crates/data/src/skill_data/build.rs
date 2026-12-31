@@ -97,7 +97,7 @@ pub(crate) fn build_skill(
         let abnormal_visuals: Vec<i16> = value_at(values, "abnormalVisualEffect", level)
             .unwrap_or("")
             .split(';')
-            .filter_map(|n| crate::model::skill::abnormal::abnormal_visual_client_id(n.trim()))
+            .filter_map(|n| skill::abnormal::abnormal_visual_client_id(n.trim()))
             .collect();
         // `overHit` is an **effect** parameter, not a skill field — the damage
         // handlers (Backstab, EnergyDamage, PhysicalDamage, …) each read
@@ -117,9 +117,8 @@ pub(crate) fn build_skill(
         let toggle_group_id = get_i("toggleGroupId", 0);
         // `<trait>` — the debuff's own trait, matched against the target's
         // `DefenceTrait` resistances when it lands.
-        let trait_type = value_at(values, "trait", level)
-            .map(crate::model::skill::traits::TraitType::from_xml)
-            .unwrap_or_default();
+        let trait_type =
+            value_at(values, "trait", level).map_or_default(skill::traits::TraitType::from_xml);
         // Absent, the scope is SINGLE and the object ALL (Java's `Skill` ctor).
         let affect_scope = parse_or_gap(
             value_at(values, "affectScope", level),
@@ -135,23 +134,19 @@ pub(crate) fn build_skill(
         );
         let affect_range = get_i("affectRange", 0);
         // `<affectLimit>min-max</affectLimit>`; a bare value sets min only.
-        let affect_limit = value_at(values, "affectLimit", level)
-            .map(|v| {
-                let mut parts = v.split('-').map(|p| p.trim().parse::<i32>().unwrap_or(0));
-                (parts.next().unwrap_or(0), parts.next().unwrap_or(0))
-            })
-            .unwrap_or((0, 0));
+        let affect_limit = value_at(values, "affectLimit", level).map_or((0, 0), |v| {
+            let mut parts = v.split('-').map(|p| p.trim().parse::<i32>().unwrap_or(0));
+            (parts.next().unwrap_or(0), parts.next().unwrap_or(0))
+        });
         // `<fanRange>unk;startDegree;fanAffectRange;fanAffectAngle</fanRange>`
         // (Java splits on ';' into `_fanRange[4]`); level-valued in the XML.
-        let fan_range = value_at(values, "fanRange", level)
-            .map(|v| {
-                let mut out = [0i32; 4];
-                for (slot, part) in out.iter_mut().zip(v.split(';')) {
-                    *slot = part.trim().parse().unwrap_or(0);
-                }
-                out
-            })
-            .unwrap_or([0; 4]);
+        let fan_range = value_at(values, "fanRange", level).map_or([0; 4], |v| {
+            let mut out = [0i32; 4];
+            for (slot, part) in out.iter_mut().zip(v.split(';')) {
+                *slot = part.trim().parse().unwrap_or(0);
+            }
+            out
+        });
 
         // Java keeps one condition list per `SkillConditionScope`; unported
         // names drop out here (see `build_condition`'s fail-open note).
@@ -440,15 +435,13 @@ fn parse_or_gap<T: FromStr>(
 /// A `;`-separated `<param>` as its trimmed, non-empty entries (Java's
 /// `params.getString(key).split(";")`); empty when the param is absent.
 pub(super) fn semicolon_list(values: &LeveledValues, key: &str, level: i32) -> Vec<String> {
-    value_at(values, key, level)
-        .map(|v| {
-            v.split(';')
-                .map(str::trim)
-                .filter(|t| !t.is_empty())
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default()
+    value_at(values, key, level).map_or_default(|v| {
+        v.split(';')
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map(str::to_owned)
+            .collect()
+    })
 }
 
 /// A param's `;` list of ids; empty when the param is absent.

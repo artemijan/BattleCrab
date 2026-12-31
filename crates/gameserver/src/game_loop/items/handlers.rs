@@ -231,7 +231,7 @@ fn equip_allowed(
             let mounted = world
                 .objects
                 .get_component::<data::model::Player>(&object_id)
-                .is_some_and(|p| p.is_mounted());
+                .is_some_and(data::model::Player::is_mounted);
             let disarmed = crate::game_loop::skills::abnormal::flags_of(world, object_id)
                 & data::model::skill::effect_flag::DISARMED
                 != 0;

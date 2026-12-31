@@ -116,7 +116,7 @@ fn the_captives_of_gludin() {
         assert_eq!(commanders.len(), 1);
         let x = pos_of(&world, commanders[0]).unwrap().0;
         assert_eq!(x, if wave == 1 { -81911 } else { -83028 });
-        assert!(alive(&world, id, 34151).is_empty());
+        commons::assert_empty!(alive(&world, id, 34151));
         npc_do_die(&mut world, commanders[0], PLAYER);
     }
     assert_eq!(status(&world, id), 3);
@@ -155,7 +155,7 @@ fn the_tasks_of_gludin() {
     assert_eq!(pos_of(&world, altar), at);
     let (world, _all, id, _) = gludin(34096);
     assert!(alive(&world, id, 34102).is_empty() && alive(&world, id, 34103).is_empty());
-    assert!(alive(&world, id, 23650).is_empty());
+    commons::assert_empty!(alive(&world, id, 23650));
 }
 
 const FIRST_GATE: (i32, i32, i32) = (-44036, 43258, -8780);
@@ -202,9 +202,12 @@ fn the_first_gate_of_the_command_post() {
     drain(&mut all[0]);
     clear_the_hall(&mut world, id);
     // These may live.
-    assert!(!alive(&world, id, 23601).is_empty());
+    assert_ne!(alive(&world, id, 23601), [] as [i32; 0]);
     pass_with_sweeps(&mut world, 4);
-    assert!(received(&mut all[0], &banner(1803018, 2, 2000, true, &[])));
+    assert!(received(
+        &mut all[0],
+        &banner(1_803_018, 2, 2000, true, &[])
+    ));
     assert_eq!(status(&world, id), 2);
 
     // One has gone home; five go up, and the last one after them.
@@ -250,9 +253,9 @@ fn the_cells_of_the_command_post() {
     {
         let cell = cell as i32;
         assert_eq!(status(&world, id), 4 + cell, "F249");
-        assert!(door_open(&world, id, 18190100 + 2 * cell));
+        assert!(door_open(&world, id, 18_190_100 + 2 * cell));
         if cell < 3 {
-            assert!(!door_open(&world, id, 18190102 + 2 * cell));
+            assert!(!door_open(&world, id, 18_190_102 + 2 * cell));
         }
         pass_with_sweeps(&mut world, 25);
         let out: Vec<i32> = inmates(&world, id, ids)
@@ -268,7 +271,7 @@ fn the_cells_of_the_command_post() {
         pass_with_sweeps(&mut world, 4);
     }
     assert_eq!(status(&world, id), 8);
-    assert!(alive(&world, id, 26135).is_empty());
+    commons::assert_empty!(alive(&world, id, 26135));
     pass_with_sweeps(&mut world, 20);
     for (freed, x) in (34090..=34094).zip([-44020, -43922, -44014, -44120, -44072]) {
         let npc = alive(&world, id, freed)[0];
@@ -320,7 +323,7 @@ fn a_latecomer_joins_the_fight_with_burnstein() {
     npc_do_die(&mut world, boss[0], PLAYER);
     assert!(received(
         &mut all[0],
-        &banner(1803021, 2, 10_000, true, &[])
+        &banner(1_803_021, 2, 10_000, true, &[])
     ));
     let end = world.instances.get(id).unwrap().end_tick.unwrap();
     assert!(end - world.tick <= 5 * 600);

@@ -41,15 +41,15 @@ const PREY: &str = "prey";
 const GUARDIANS: &str = "GUARDIANS";
 
 // NpcStringIds
-const FOR_THE_GODDESS: i32 = 1801273;
-const YOU_WILL_DIE: i32 = 1801275;
-const YOU_WILL_BE_DESTROYED: i32 = 1801276;
-const I_WILL_SHOW_YOU_THE_JUSTICE_OF_ADEN: i32 = 1801302;
-const IT_S_NOT_OVER: i32 = 1801303;
-const DIE_3: i32 = 1801306;
-const POWER_OF_LIGHT_PROTECT_US: i32 = 1801314;
-const VANGUARD_OF_ADEN_WE_HAVE_RETURNED: i32 = 1801321;
-const DEFEAT_ALL_THE_MONSTERS: i32 = 1801322;
+const FOR_THE_GODDESS: i32 = 1_801_273;
+const YOU_WILL_DIE: i32 = 1_801_275;
+const YOU_WILL_BE_DESTROYED: i32 = 1_801_276;
+const I_WILL_SHOW_YOU_THE_JUSTICE_OF_ADEN: i32 = 1_801_302;
+const IT_S_NOT_OVER: i32 = 1_801_303;
+const DIE_3: i32 = 1_801_306;
+const POWER_OF_LIGHT_PROTECT_US: i32 = 1_801_314;
+const VANGUARD_OF_ADEN_WE_HAVE_RETURNED: i32 = 1_801_321;
+const DEFEAT_ALL_THE_MONSTERS: i32 = 1_801_322;
 const ELECTRIFYING_RECHARGE: i32 = 36701;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -117,7 +117,7 @@ fn alive(ctx: &QuestCtx, world: i32, ids: &[i32]) -> Option<i32> {
 /// A monster it may attack: not a mirror, and neither untargetable nor out
 /// of sight.
 fn is_prey(ctx: &QuestCtx, npc: i32, target: i32) -> bool {
-    npc_template(ctx.world, target).is_some_and(|t| t.is_monster())
+    npc_template(ctx.world, target).is_some_and(data::npc_data::NpcTemplate::is_monster)
         && !npc_id_of(ctx.world, target).is_some_and(|id| MIRRORS.contains(&id))
         && !ctx.is_oid_dead(target)
         && ctx.is_targetable(target)

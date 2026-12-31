@@ -55,8 +55,9 @@ fn focus_attack_grants_the_single_target_stat_and_gives_it_back() {
         world
             .objects
             .get_component::<model::components::stats::StatModifiers>(&CASTER)
-            .map(|m| model::stat_finalize::finalize(m, Stat::PhysicalPolearmTargetSingle, 0.0))
-            .unwrap_or(0.0)
+            .map_or(0.0, |m| {
+                model::stat_finalize::finalize(m, Stat::PhysicalPolearmTargetSingle, 0.0)
+            })
     };
     assert_eq!(stat(&world), 0.0, "nothing before the toggle");
 
@@ -106,8 +107,7 @@ fn residence_death_fortune_softens_a_mob_death_but_not_a_pvp_one() {
             - world
                 .objects
                 .get_component::<Player>(&CASTER)
-                .map(|p| p.exp)
-                .unwrap_or(0)
+                .map_or(0, |p| p.exp)
     };
 
     let plain_mob = lost_against(&mut world, mob);

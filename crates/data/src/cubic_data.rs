@@ -112,19 +112,23 @@ pub struct CubicData {
 }
 
 impl CubicData {
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
     /// Java `CubicData.getCubicTemplate(id, level)`.
+    #[must_use]
     pub fn get(&self, id: i32, level: i32) -> Option<&CubicTemplate> {
         self.by_key.get(&(id, level))
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_key.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_key.is_empty()
     }
@@ -172,7 +176,7 @@ impl CubicData {
             let event = reader.read_event_into(&mut buf);
             let opens = matches!(event, Ok(Event::Start(_)));
             match event {
-                Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
+                Ok(Event::Start(e) | Event::Empty(e)) => {
                     let name = e.name();
                     let tag = name.as_ref().to_string();
                     let attr = |key: &str| super::xml::attr_str(&e, key);
@@ -219,8 +223,7 @@ impl CubicData {
                                         .and_then(|v| v.parse().ok())
                                         .unwrap_or(100),
                                     can_use_on_static_objects: attr("canUseOnStaticObjects")
-                                        .map(|v| v == "true")
-                                        .unwrap_or(false),
+                                        .is_some_and(|v| v == "true"),
                                     target_type: attr("target")
                                         .map(|v| v.parse().unwrap_or_default()),
                                     target_debuff: attr("targetDebuff")

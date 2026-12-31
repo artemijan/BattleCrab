@@ -276,7 +276,11 @@ pub(super) fn admin_geosaveall(world: &mut World, client_id: u32) {
     let Some(dir) = geoedit_dir(world, client_id) else {
         return;
     };
-    let Some(out) = world.clients.get(&client_id).map(|cs| cs.outbound()) else {
+    let Some(out) = world
+        .clients
+        .get(&client_id)
+        .map(super::super::session::ClientSession::outbound)
+    else {
         return;
     };
     let geo = world.geo.clone();

@@ -117,7 +117,7 @@ fn orders_reach_every_servitor() {
         .objects
         .add_components(&OWNER, data::model::components::combat::TargetRef(None));
     handle_servitor_action(&mut world, CID, OWNER, "UnsummonServitor", 0, false, false);
-    assert!(servitors_of(&world, OWNER).is_empty());
+    commons::assert_empty!(servitors_of(&world, OWNER));
 }
 
 /// Logout keeps a row per servitor, and login brings both back.
@@ -129,7 +129,7 @@ fn both_bears_come_back_after_a_relog() {
     cast_bear(&mut world);
     cast_bear(&mut world);
     on_owner_leave_world(&mut world, OWNER);
-    assert!(servitors_of(&world, OWNER).is_empty());
+    commons::assert_empty!(servitors_of(&world, OWNER));
     assert_eq!(
         world
             .comp::<data::model::components::summons::PlayerSummons>(OWNER)
@@ -157,7 +157,7 @@ fn spirit_of_the_cat_unsummons_every_servitor() {
             .any(|e| matches!(e, SkillEffect::UnsummonServitors))
     );
     crate::game_loop::skills::effects::apply_skill_effects(&mut world, OWNER, OWNER, &spirit);
-    assert!(servitors_of(&world, OWNER).is_empty());
+    commons::assert_empty!(servitors_of(&world, OWNER));
 }
 
 /// Servitor Balance Life (11299): the owner and both bears end on the

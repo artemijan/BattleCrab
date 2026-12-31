@@ -36,6 +36,7 @@ pub struct InitialShortcutData {
 }
 
 impl InitialShortcutData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -67,7 +68,7 @@ impl InitialShortcutData {
         loop {
             let event = reader.read_event();
             match event {
-                Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
+                Ok(Event::Start(ref e) | Event::Empty(ref e)) => {
                     // A self-closing element gets no End event — flush the
                     // in-flight command at the bottom of this arm.
                     let self_closing = matches!(event, Ok(Event::Empty(_)));
@@ -89,7 +90,7 @@ impl InitialShortcutData {
                             };
                             match scope {
                                 Some(class_id) => {
-                                    self.by_class.entry(*class_id).or_default().push(sc)
+                                    self.by_class.entry(*class_id).or_default().push(sc);
                                 }
                                 None => self.global.push(sc),
                             }
@@ -174,6 +175,7 @@ impl InitialShortcutData {
         }
     }
 
+    #[must_use]
     pub fn global(&self) -> &[InitialShortcut] {
         &self.global
     }
@@ -182,11 +184,13 @@ impl InitialShortcutData {
         self.by_class.get(&class_id).map_or(&[], Vec::as_slice)
     }
 
+    #[must_use]
     pub fn macro_preset(&self, macro_id: i32) -> Option<&Macro> {
         self.macro_presets.get(&macro_id)
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }

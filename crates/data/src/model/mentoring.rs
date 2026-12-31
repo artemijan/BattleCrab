@@ -48,11 +48,13 @@ impl Mentoring {
     }
 
     /// `isMentor`.
+    #[must_use]
     pub fn is_mentor(&self, object_id: i32) -> bool {
         self.mentees.contains_key(&object_id)
     }
 
     /// `getMentor(menteeId)`'s id.
+    #[must_use]
     pub fn mentor_of(&self, mentee: i32) -> Option<i32> {
         self.mentees
             .iter()
@@ -61,6 +63,7 @@ impl Mentoring {
     }
 
     /// `isMentee`.
+    #[must_use]
     pub fn is_mentee(&self, object_id: i32) -> bool {
         self.mentor_of(object_id).is_some()
     }
@@ -71,10 +74,12 @@ impl Mentoring {
     }
 
     /// `getMentee(mentorId, menteeId) != null`.
+    #[must_use]
     pub fn is_pair(&self, mentor: i32, mentee: i32) -> bool {
         self.mentees_of(mentor).contains(&mentee)
     }
 
+    #[must_use]
     pub fn info(&self, object_id: i32) -> Option<&MemberInfo> {
         self.info.get(&object_id)
     }

@@ -190,7 +190,7 @@ async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String
     send(&mut write, &auth_login(&t.account, &t.password)).await?;
     let reply = recv(&mut read).await?;
     if reply[0] != 0x03 {
-        return Err(format!("login refused: {:02x?}", reply));
+        return Err(format!("login refused: {reply:02x?}"));
     }
     let lo1 = i32::from_le_bytes(reply[1..5].try_into().unwrap());
     let lo2 = i32::from_le_bytes(reply[5..9].try_into().unwrap());
@@ -214,7 +214,7 @@ async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String
     send(&mut write, &w.into_bytes()).await?;
     let play = recv(&mut read).await?;
     if play[0] != 0x07 {
-        return Err(format!("PlayOk expected, got {:02x?}", play));
+        return Err(format!("PlayOk expected, got {play:02x?}"));
     }
     Ok((
         game,

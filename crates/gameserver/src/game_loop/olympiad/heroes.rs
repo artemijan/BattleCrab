@@ -13,6 +13,7 @@ use db::HeroRow;
 use network::server_packets as sp;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
+use std::fmt::Write as _;
 /// Apply the boot-loaded `heroes` rows (Java `Hero.init`) into the live crown.
 pub(crate) fn apply_heroes_loaded(
     world: &mut World,
@@ -92,8 +93,7 @@ pub(crate) fn claim_hero(world: &mut World, object_id: i32) {
     let (clan_id, name) = world
         .objects
         .get_component::<Player>(&object_id)
-        .map(|p| (p.clan_id, p.name.clone()))
-        .unwrap_or((0, String::new()));
+        .map_or((0, String::new()), |p| (p.clan_id, p.name.clone()));
     let points = world.cfg.feature.hero_points;
     if clan_id != 0 && world.clans.get(&clan_id).is_some_and(|c| c.level >= 5) {
         crate::game_loop::clans::add_clan_reputation(world, clan_id, points);
@@ -205,8 +205,7 @@ pub(crate) fn show_hero_fights(world: &mut World, client_id: u32, args: &str) {
         .olympiad
         .hero_info
         .get(&char_id)
-        .map(|i| i.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|i| i.name.clone());
     let fights = world
         .olympiad
         .hero_fights
@@ -237,15 +236,16 @@ pub(crate) fn show_hero_fights(world: &mut World, client_id: u32, args: &str) {
             .class_list
             .class_name(fight.opponent_class)
             .unwrap_or_default();
-        list.push_str(&format!(
+        let _ = write!(
+            list,
             "<tr><td>{bg}<tr><td width=220><font color=\"LEVEL\">{}</font>&nbsp;&nbsp;{result}</td>\
              <td width=50 align=right>{classed}</td></tr>\
              <tr><td width=220>vs {} ({opponent_class})</td><td width=50 align=right>({})</td></tr>\
              <tr><td colspan=2>&nbsp;</td></tr></table></td></tr>",
             fight_date(fight.start),
             fight.opponent,
-            fight_time(fight.time),
-        ));
+            fight_time(fight.time)
+        );
     }
     let button = |label: &str, page: usize| {
         format!(
@@ -322,10 +322,11 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
         } else {
             "<table width=270>"
         };
-        list.push_str(&format!(
+        let _ = write!(
+            list,
             "<tr><td>{bg}<tr><td width=270><font color=\"LEVEL\">{date}:xx</font></td></tr>\
              <tr><td width=270>{action}</td></tr><tr><td>&nbsp;</td></tr></table></td></tr>"
-        ));
+        );
         color = !color;
     }
 
@@ -376,15 +377,13 @@ fn diary_action_text(world: &World, action: i8, param: i32) -> String {
             .data
             .npc_data
             .get(param)
-            .map(|t| format!("{} was defeated", t.name))
-            .unwrap_or_default(),
+            .map_or_default(|t| format!("{} was defeated", t.name)),
         2 => "Gained Hero status".to_string(),
         3 => world
             .castles
             .iter()
             .find(|c| c.id == param)
-            .map(|c| format!("{} Castle was successfuly taken", c.name))
-            .unwrap_or_default(),
+            .map_or_default(|c| format!("{} Castle was successfuly taken", c.name)),
         _ => String::new(),
     }
 }
@@ -426,15 +425,12 @@ pub(crate) fn send_hero_list(world: &World, client_id: u32) {
         .iter()
         .map(|&(char_id, class_id)| {
             let info = world.olympiad.hero_info.get(&char_id);
-            let name = info.map(|i| i.name.clone()).unwrap_or_default();
+            let name = info.map_or_default(|i| i.name.clone());
             let clan = info.and_then(|i| world.clans.get(&i.clan_id));
-            let (clan_name, clan_crest) = clan
-                .map(|c| (c.name.clone(), c.crest_id))
-                .unwrap_or_default();
+            let (clan_name, clan_crest) = clan.map_or_default(|c| (c.name.clone(), c.crest_id));
             let (ally_name, ally_crest) = clan
                 .filter(|c| c.ally_id != 0)
-                .map(|c| (c.ally_name.clone(), c.ally_crest_id))
-                .unwrap_or_default();
+                .map_or_default(|c| (c.ally_name.clone(), c.ally_crest_id));
             sp::HeroListRow {
                 name,
                 class_id,
@@ -471,7 +467,7 @@ pub(crate) fn handle_request_write_hero_words(world: &mut World, client_id: u32,
         return;
     }
     if let Some(info) = world.olympiad.hero_info.get_mut(&player) {
-        info.message = words.clone();
+        info.message.clone_from(&words);
     }
     let _ = world.db.send(db::DbCommand::UpdateHeroMessage {
         char_id: player,

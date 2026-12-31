@@ -11,7 +11,7 @@ pub const BOT_REPORT_PUNISHMENTS_FILE: &str = "config/BotReportPunishments.xml";
 pub struct BotReportPunishment {
     /// `neededReportCount`. **Negative means a range**: the punishment applies
     /// at `|n|` reports *and above*, which is how the shipped `-150` entry
-    /// keeps the PvP flag on a persistent offender.
+    /// keeps the `PvP` flag on a persistent offender.
     pub needed_report_count: i32,
     pub skill_id: i32,
     pub skill_level: i32,
@@ -36,11 +36,13 @@ pub struct BotReportConfig {
 }
 
 impl BotReportConfig {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let xml = crate::xml::read_or_warn("BotReport", root, BOT_REPORT_PUNISHMENTS_FILE);
         Self::from_parts(&general_ini(root), &xml)
     }
 
+    #[must_use]
     pub fn from_parts(p: &PropertiesParser, punishments_xml: &str) -> Self {
         let enabled = p.get_bool("EnableBotReportButton", false);
         // Java only builds the tables when the feature is on, and logs nothing
@@ -49,7 +51,7 @@ impl BotReportConfig {
         Self {
             enabled,
             reset_hour: parse_reset_hour(&p.get_string("BotReportPointsResetHour", "00:00")),
-            report_delay_millis: p.get_int("BotReportDelay", 30) as i64 * 60_000,
+            report_delay_millis: i64::from(p.get_int("BotReportDelay", 30)) * 60_000,
             allow_reports_from_same_clan_members: p
                 .get_bool("AllowReportsFromSameClanMembers", false),
             punishments,
@@ -83,7 +85,7 @@ fn parse_punishments(xml: &str) -> Vec<BotReportPunishment> {
     let mut out = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Empty(e)) | Ok(Event::Start(e)) if e.name().as_ref() == "punishment" => {
+            Ok(Event::Empty(e) | Event::Start(e)) if e.name().as_ref() == "punishment" => {
                 let mut needed_report_count = None;
                 let mut skill_id = None;
                 let mut skill_level = 1;
@@ -98,16 +100,16 @@ fn parse_punishments(xml: &str) -> Vec<BotReportPunishment> {
                         _ => {}
                     }
                 }
-                match (needed_report_count, skill_id) {
-                    (Some(needed_report_count), Some(skill_id)) => {
-                        out.push(BotReportPunishment {
-                            needed_report_count,
-                            skill_id,
-                            skill_level,
-                            sys_message_id,
-                        });
-                    }
-                    _ => tracing::warn!("BotReportPunishments: skipping malformed <punishment>."),
+                if let (Some(needed_report_count), Some(skill_id)) = (needed_report_count, skill_id)
+                {
+                    out.push(BotReportPunishment {
+                        needed_report_count,
+                        skill_id,
+                        skill_level,
+                        sys_message_id,
+                    });
+                } else {
+                    tracing::warn!("BotReportPunishments: skipping malformed <punishment>.");
                 }
             }
             Ok(Event::Eof) => break,

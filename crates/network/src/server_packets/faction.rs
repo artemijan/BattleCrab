@@ -5,6 +5,7 @@
 /// faction; `open` brings the window up.
 use super::opcodes;
 use commons::network::Opcode;
+#[must_use]
 pub fn ex_faction_info(player: i32, open: bool, factions: &[(i32, i32, f32)]) -> Vec<u8> {
     let mut w = opcodes::EX_FACTION_INFO.writer();
     w.write_i32(player);

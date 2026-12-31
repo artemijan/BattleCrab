@@ -53,6 +53,7 @@ fn item(e: &quick_xml::events::BytesStart) -> BeautyItem {
 }
 
 impl BeautyShopData {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let path = format!("{root}{BEAUTY_SHOP_FILE}");
         let Ok(content) = std::fs::read_to_string(&path) else {
@@ -111,6 +112,7 @@ impl BeautyShopData {
     }
 
     /// Java `getBeautyData(race, sex)`.
+    #[must_use]
     pub fn get(&self, race: i32, female: bool) -> Option<&BeautyData> {
         self.lists.get(&(race, female))
     }

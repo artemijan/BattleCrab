@@ -264,7 +264,7 @@ fn a_raid_boss_may_drop_a_cursed_weapon() {
     let (mut world, _db, _db_rx, _l) = test_world();
     cursed_world(&mut world);
     let _k = ingame_player_access(&mut world, 1, 6201, 0);
-    add_test_npc(&mut world, MONSTER, 900003, "RaidBoss", 60, 500, 600, 0);
+    add_test_npc(&mut world, MONSTER, 900_003, "RaidBoss", 60, 500, 600, 0);
     world.force_roll(0);
     crate::game_loop::items::cursed_weapon::on_monster_killed(&mut world, MONSTER, 6201);
     assert!(world.cursed_weapons.iter().any(|c| c.is_dropped));
@@ -290,7 +290,7 @@ fn a_dropped_cursed_weapon_is_the_looters_for_15_seconds() {
     world.id_pool = 0x3000_0000..0x3000_0100; // the wielded item's oid
     let _k = ingame_player_access(&mut world, 1, 6201, 0);
     let mut stranger = ingame_player_access(&mut world, 2, 6202, 0);
-    add_test_npc(&mut world, MONSTER, 900001, "Monster", 20, 500, 600, 0);
+    add_test_npc(&mut world, MONSTER, 900_001, "Monster", 20, 500, 600, 0);
     world.force_roll(0);
     crate::game_loop::items::cursed_weapon::on_monster_killed(&mut world, MONSTER, 6201);
     let idx = crate::game_loop::admin::cursed_weapons::idx_by_item(&world, ZARICHE).unwrap();

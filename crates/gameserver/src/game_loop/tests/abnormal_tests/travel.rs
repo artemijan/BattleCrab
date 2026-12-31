@@ -4,7 +4,7 @@ use super::*;
 
 /// **`CallParty`** (Chant of Gate 1429) — recall every *other* party member to
 /// the caster. Two halves matter: it is **not** Summon Friend, so there is no
-/// `ConfirmDlg` and the members get no say; and each one is gated by CallPc's
+/// `ConfirmDlg` and the members get no say; and each one is gated by `CallPc`'s
 /// shared `checkSummonTargetStatus`, whose refusals are messaged to the
 /// **caster**, not the member left behind.
 #[test]

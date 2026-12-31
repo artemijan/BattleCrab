@@ -333,7 +333,7 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
                 room.min_level = pkt.min_level;
                 room.max_level = pkt.max_level;
                 room.max_members = pkt.max_members.max(1);
-                room.title = pkt.title.clone();
+                room.title.clone_from(&pkt.title);
             }
             broadcast_room_info(world, room_id);
         }
@@ -526,8 +526,7 @@ fn remove_member_party(world: &mut World, room_id: i32, player: i32, kicked: boo
         let members: Vec<i32> = world
             .matching_rooms
             .get(room_id)
-            .map(|r| r.all_members())
-            .unwrap_or_default();
+            .map_or_default(data::model::matching_room::MatchingRoom::all_members);
         let views = member_views(world, room_id);
         let info = room_info_packet(world, room_id);
         for oid in members {

@@ -31,7 +31,7 @@ pub(crate) fn level(world: &World, player_oid: i32) -> i32 {
 ///
 /// No roll for a player under Salvation/Phoenix (`RESURRECTION_SPECIAL`), a
 /// lucky newbie, one on an event or under `PROTECT_DEATH_PENALTY`, one in a
-/// PvP zone or a running siege, or a GM; none at all without a killer. Otherwise an `isDeathPenalty` NPC always
+/// `PvP` zone or a running siege, or a GM; none at all without a killer. Otherwise an `isDeathPenalty` NPC always
 /// afflicts, and anything else does on `DeathPenaltyChance` percent scaled by
 /// the matching `REDUCE_DEATH_PENALTY_BY_*`; a playable killer only when the
 /// victim's reputation is negative.
@@ -64,9 +64,9 @@ pub(crate) fn on_death(world: &mut World, player_oid: i32, killer_oid: i32) {
     }
     let template = crate::game_loop::npc::npc_template(world, killer_oid);
     let killer_playable = helpers::is_playable(world, killer_oid);
-    let reduce = if template.is_some_and(|t| t.is_raid()) {
+    let reduce = if template.is_some_and(data::npc_data::NpcTemplate::is_raid) {
         Some(Stat::ReduceDeathPenaltyByRaid)
-    } else if template.is_some_and(|t| t.is_monster()) {
+    } else if template.is_some_and(data::npc_data::NpcTemplate::is_monster) {
         Some(Stat::ReduceDeathPenaltyByMob)
     } else if killer_playable {
         Some(Stat::ReduceDeathPenaltyByPvp)

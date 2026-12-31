@@ -17,8 +17,8 @@ const SOE_TOWN_OF_GODDARD: i32 = 37119;
 const SOE_WALL_OF_ARGOS: i32 = 37032;
 
 const MIN_LEVEL: i32 = 70;
-const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_76: i32 = 1802572;
-const WALL_OF_ARGOS_IS_A_GOOD_HUNTING_ZONE: i32 = 1802559;
+const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_76: i32 = 1_802_572;
+const WALL_OF_ARGOS_IS_A_GOOD_HUNTING_ZONE: i32 = 1_802_559;
 
 pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     name: QUEST_NAME,
@@ -26,7 +26,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     letter: Letter {
         quest_id: 10415,
         start_soe: SOE_TOWN_OF_GODDARD,
-        teleport: (147491, -56633, -2776),
+        teleport: (147_491, -56633, -2776),
         ertheia: false,
         start_sound: "Npcdialog1.kekrops_quest_8",
         min_level: MIN_LEVEL,
@@ -37,7 +37,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     ext: ["html", "html"],
     reward_page: "02",
     scrolls: [SOE_TOWN_OF_GODDARD, SOE_WALL_OF_ARGOS],
-    reward: (1088640, 261),
+    reward: (1_088_640, 261),
     reward_level: MIN_LEVEL,
     farewell: GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_76,
     good_hunting_zone: WALL_OF_ARGOS_IS_A_GOOD_HUNTING_ZONE,

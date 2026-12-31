@@ -2,6 +2,7 @@
 //! about: `GrandBoss { status: 1, ..test_grand_boss(BOSS) }`.
 
 use super::*;
+use data::instance_data::ReenterType;
 use data::instance_data::{EnterType, ExitType, InstanceTemplate};
 use data::model::CastState;
 use data::model::components::summons::{PetOf, ServitorOf};
@@ -9,7 +10,9 @@ use data::model::grand_boss::GrandBoss;
 pub(crate) use data::model::skill::effects::stat_modifier_for_test as stat_modifier;
 use data::multisell_data::{Ingredient, MultisellEntry, MultisellList, Product};
 use data::npc_data::DropHolder;
+use data::zone_data::ZoneRules;
 use data::zone_data::{Zone, ZoneKind};
+use std::collections::HashMap;
 
 pub(crate) fn test_grand_boss(boss_id: i32) -> GrandBoss {
     GrandBoss {
@@ -99,10 +102,10 @@ pub(crate) fn test_instance(id: i32) -> InstanceTemplate {
         groups: Vec::new(),
         conditions: Vec::new(),
         reenter: Vec::new(),
-        reenter_type: Default::default(),
+        reenter_type: ReenterType::default(),
         remove_buffs: false,
         is_pvp: false,
-        params: Default::default(),
+        params: HashMap::default(),
     }
 }
 
@@ -122,7 +125,7 @@ pub(crate) fn test_zone(kind: ZoneKind, territory: Territory) -> Zone {
         sayune_map_id: 0,
         sayune_shut: false,
         teleport: None,
-        rules: Default::default(),
+        rules: ZoneRules::default(),
     }
 }
 

@@ -513,10 +513,10 @@ fn run_combat_task(world: &mut World, task: ScheduledTask) {
             // `abortAttack` (a stun, a paralysis, …) cancelled the finish:
             // nothing held back is replayed, a queued skill waits for the
             // next `thinkAttack`.
-            if !world
+            if world
                 .objects
                 .get_component::<data::model::components::combat::AttackState>(&object_id)
-                .is_some_and(|st| st.swing_seq != swing_seq)
+                .is_none_or(|st| st.swing_seq == swing_seq)
             {
                 crate::game_loop::combat::run_queued_action(world, object_id, false);
             }
@@ -558,7 +558,7 @@ fn run_boss_task(world: &mut World, task: ScheduledTask) {
         ScheduledTask::SailrenBeginFight => sailren::begin_fight(world),
         ScheduledTask::SailrenSpawn => sailren::handle_spawn_sailren(world),
         ScheduledTask::SailrenAttackEnable { sailren_oid } => {
-            sailren::handle_attack_enable(world, sailren_oid)
+            sailren::handle_attack_enable(world, sailren_oid);
         }
         ScheduledTask::SailrenTimeOut { seq } => sailren::handle_time_out(world, seq),
         ScheduledTask::SailrenCheckAttack { seq } => sailren::handle_check_attack(world, seq),
@@ -629,22 +629,22 @@ fn run_boss_task(world: &mut World, task: ScheduledTask) {
         }
         ScheduledTask::OrfenDespawnGuards => orfen::handle_despawn_guards(world),
         ScheduledTask::FrintezzaIntro { instance_id, step } => {
-            frintezza::intro::handle_intro_step(world, instance_id, step)
+            frintezza::intro::handle_intro_step(world, instance_id, step);
         }
         ScheduledTask::FrintezzaFight { instance_id, step } => {
-            frintezza::fight::handle_fight_step(world, instance_id, step)
+            frintezza::fight::handle_fight_step(world, instance_id, step);
         }
         ScheduledTask::FrintezzaSong { instance_id } => {
-            frintezza::fight::handle_song(world, instance_id)
+            frintezza::fight::handle_song(world, instance_id);
         }
         ScheduledTask::FrintezzaDemons { instance_id } => {
-            frintezza::fight::handle_demon_spawn(world, instance_id)
+            frintezza::fight::handle_demon_spawn(world, instance_id);
         }
         ScheduledTask::FrintezzaFinish { instance_id, step } => {
-            frintezza::fight::handle_finish_step(world, instance_id, step)
+            frintezza::fight::handle_finish_step(world, instance_id, step);
         }
         ScheduledTask::ScarletSkill { instance_id } => {
-            frintezza::scarlet_ai::handle_scarlet_skill(world, instance_id)
+            frintezza::scarlet_ai::handle_scarlet_skill(world, instance_id);
         }
         ScheduledTask::BossRespawn { spawn_ref } => {
             boss_respawn::handle_boss_respawn(world, spawn_ref);
@@ -931,10 +931,10 @@ fn run_moderation_task(world: &mut World, task: ScheduledTask) {
             bot_report::handle_points_reset(world);
         }
         ScheduledTask::PunishmentExpire { punishment_id } => {
-            punishment::on_expire(world, punishment_id)
+            punishment::on_expire(world, punishment_id);
         }
         ScheduledTask::ChatBanVisual { object_id } => {
-            punishment::show_chat_ban_visual(world, object_id)
+            punishment::show_chat_ban_visual(world, object_id);
         }
         ScheduledTask::JailTeleport {
             object_id,
@@ -946,7 +946,7 @@ fn run_moderation_task(world: &mut World, task: ScheduledTask) {
             punishment,
             offender,
         } => {
-            punishment::on_illegal_action_punish(world, object_id, &message, punishment, &offender)
+            punishment::on_illegal_action_punish(world, object_id, &message, punishment, &offender);
         }
         _ => unreachable!("`apply_due_tasks` routed another task to `run_moderation_task`"),
     }
@@ -1005,7 +1005,7 @@ fn run_server_task(world: &mut World, task: ScheduledTask) {
 }
 
 /// Events and mini-games: Block Checker, Krateis Cube, the coliseum, Ceremony
-/// of Chaos, long-time events, TvT, the monster race, fishing and the Four
+/// of Chaos, long-time events, `TvT`, the monster race, fishing and the Four
 /// Sepulchers.
 fn run_event_task(world: &mut World, task: ScheduledTask) {
     match task {
@@ -1176,13 +1176,13 @@ fn run_space_task(world: &mut World, task: ScheduledTask) {
             instances::handle_eject_dead(world, player_object_id);
         }
         ScheduledTask::InstanceEmptyCheck { instance_id } => {
-            instances::handle_empty_check(world, instance_id)
+            instances::handle_empty_check(world, instance_id);
         }
         ScheduledTask::InstanceCleanUp { instance_id, seq } => {
-            instances::handle_clean_up(world, instance_id, seq)
+            instances::handle_clean_up(world, instance_id, seq);
         }
         ScheduledTask::InstanceDestroy { instance_id, seq } => {
-            instances::handle_timed_destroy(world, instance_id, seq)
+            instances::handle_timed_destroy(world, instance_id, seq);
         }
         ScheduledTask::InstanceNpcRespawn {
             instance_id,
@@ -1282,7 +1282,7 @@ fn run_commerce_task(world: &mut World, task: ScheduledTask) {
             mail::handle_expiry(world, message_id);
         }
         ScheduledTask::ItemAuctionState { auction_id } => {
-            item_auction::run_state_task(world, auction_id)
+            item_auction::run_state_task(world, auction_id);
         }
         _ => unreachable!("`apply_due_tasks` routed another task to `run_commerce_task`"),
     }

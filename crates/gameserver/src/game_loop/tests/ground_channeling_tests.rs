@@ -1,5 +1,5 @@
-//! GROUND casts + channeling (G19, PLAN_G19_GROUND_CHANNELING.md): the
-//! ex-0x41 world-position flow, the ground-centred POINT_BLANK sweep, the
+//! GROUND casts + channeling (G19, `PLAN_G19_GROUND_CHANNELING.md)`: the
+//! ex-0x41 world-position flow, the ground-centred `POINT_BLANK` sweep, the
 //! `SkillChannelizer` tick (MP upkeep, re-sweep, CHANNELING effects), the
 //! static channeling cast time, and the reagent gate/consume.
 
@@ -390,7 +390,7 @@ fn channeled_skill(level: i32) -> Skill {
         effects: vec![SkillEffect::StatModifier(stat_modifier(
             Stat::PhysicalAttack,
             model::stats::StatModifierType::Diff,
-            (5 * level) as f64,
+            f64::from(5 * level),
         ))],
         ..Default::default()
     }
@@ -494,7 +494,7 @@ fn stopping_a_channel_drops_that_channeler_from_the_stack() {
             .channelized
             .get(&ALLY)
             .and_then(|m| m.get(&CHANNELED))
-            .map_or(0, |s| s.len()),
+            .map_or(0, std::collections::HashSet::len),
         1,
         "only the still-channeling caster remains registered"
     );

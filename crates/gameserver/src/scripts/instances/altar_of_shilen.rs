@@ -41,17 +41,17 @@ const INVISIBLE: i32 = 8561;
 const ETINA: [i32; 6] = [23132, 23133, 23134, 23135, 23136, 23137];
 /// Whose death opens which door of the third floor.
 const DOOR_KEEPERS: [(i32, i32, &str); 3] = [
-    (23132, 25180004, "CLOSE_4"),
-    (23134, 25180005, "CLOSE_5"),
-    (23135, 25180006, "CLOSE_6"),
+    (23132, 25_180_004, "CLOSE_4"),
+    (23134, 25_180_005, "CLOSE_5"),
+    (23135, 25_180_006, "CLOSE_6"),
 ];
 /// The offerings of the first and of the second floor.
 const OFFERINGS: [i32; 2] = [19142, 19147];
 
 const PROTECTED_ALTAR: (i32, i32) = (14496, 1);
 
-const FLOOR_DOORS: [i32; 3] = [25180001, 25180002, 25180003];
-const ALTAR_DOOR: i32 = 25180007;
+const FLOOR_DOORS: [i32; 3] = [25_180_001, 25_180_002, 25_180_003];
+const ALTAR_DOOR: i32 = 25_180_007;
 
 const LAST_MALISS_AT: (i32, i32, i32, i32) = (178_146, 14356, -13688, 0);
 const SECOND_FLOOR: (i32, i32, i32) = (179_357, 13664, -9828);
@@ -66,23 +66,23 @@ const UI_REMOVE: i32 = 1;
 const UI_GP_TIMER: i32 = 4;
 const UI_NORNIL: i32 = 5;
 
-const SACRIFICE_KILLED_S1_LEFT: i32 = 2518001;
-const ALL_OFFERINGS_SACRIFICED: i32 = 2518002;
-const SACRIFICE_LEFT_S1: i32 = 2518003;
-const STOP_THE_ALTAR: i32 = 2518004;
-const ALTAR_HAS_STOPPED: i32 = 2518005;
-const ALTAR_IS_STARTING: i32 = 2518006;
-const FOCUS_FIRE_THE_ALTAR: i32 = 2518007;
-const ALTAR_SUSPENDED: i32 = 2518008;
-const ALTAR_DESTROYED: i32 = 2518011;
-const MOVE_TO_THE_NEXT_FLOOR: i32 = 2518015;
-const CAPTAIN_IS_BLESSED: i32 = 2518016;
-const HIGH_PRIEST_IS_BLESSED: i32 = 2518017;
-const ACTIVATED_IN_10_SECONDS: i32 = 1034718;
-const ACTIVATED_IN_5_SECONDS: i32 = 1034719;
+const SACRIFICE_KILLED_S1_LEFT: i32 = 2_518_001;
+const ALL_OFFERINGS_SACRIFICED: i32 = 2_518_002;
+const SACRIFICE_LEFT_S1: i32 = 2_518_003;
+const STOP_THE_ALTAR: i32 = 2_518_004;
+const ALTAR_HAS_STOPPED: i32 = 2_518_005;
+const ALTAR_IS_STARTING: i32 = 2_518_006;
+const FOCUS_FIRE_THE_ALTAR: i32 = 2_518_007;
+const ALTAR_SUSPENDED: i32 = 2_518_008;
+const ALTAR_DESTROYED: i32 = 2_518_011;
+const MOVE_TO_THE_NEXT_FLOOR: i32 = 2_518_015;
+const CAPTAIN_IS_BLESSED: i32 = 2_518_016;
+const HIGH_PRIEST_IS_BLESSED: i32 = 2_518_017;
+const ACTIVATED_IN_10_SECONDS: i32 = 1_034_718;
+const ACTIVATED_IN_5_SECONDS: i32 = 1_034_719;
 
 /// I need help! … Only death awaits for the weak!
-const SHOUTS: std::ops::RangeInclusive<i32> = 1622009..=1622020;
+const SHOUTS: std::ops::RangeInclusive<i32> = 1_622_009..=1_622_020;
 
 const TIME: &str = "time";
 const VICTIMS: &str = "victims";

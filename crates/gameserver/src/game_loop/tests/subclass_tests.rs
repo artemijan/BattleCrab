@@ -1,6 +1,7 @@
 //! Subclasses (G17 slice 2) — `addSubClass` / `setActiveClass`.
 
 use super::*;
+use data::model::stats::BaseStatValues;
 
 use crate::game_loop::character::subclass::{AddError, add_subclass, set_active_class};
 use data::model::Player;
@@ -200,7 +201,7 @@ fn set_henna(world: &mut World, slot: usize, dye: i32) {
     world.data.hennas.insert_for_test(data::henna_data::Henna {
         dye_id: dye,
         dye_item_id: 0,
-        stats: Default::default(),
+        stats: BaseStatValues::default(),
         wear_count: 0,
         wear_fee: 0,
         cancel_count: 0,
@@ -235,8 +236,7 @@ fn shortcut_ids(world: &World) -> Vec<i32> {
     world
         .objects
         .get_component::<Shortcuts>(&PLAYER)
-        .map(|s| s.0.values().map(|sc| sc.id).collect())
-        .unwrap_or_default()
+        .map_or_default(|s| s.0.values().map(|sc| sc.id).collect())
 }
 
 /// Java clears `_henna` and calls `restoreHenna()` inside `setActiveClass`:
@@ -460,7 +460,9 @@ fn modify_subclass_wipes_the_slot_and_replaces_it() {
         "the old slot's banked hennas are gone"
     );
     assert!(
-        pl.skills_by_index.get(&1).is_none_or(|v| v.is_empty()),
+        pl.skills_by_index
+            .get(&1)
+            .is_none_or(std::vec::Vec::is_empty),
         "…and its banked skills"
     );
     assert!(

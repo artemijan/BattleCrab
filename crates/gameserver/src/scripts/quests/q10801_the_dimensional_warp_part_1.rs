@@ -16,6 +16,6 @@ pub(in crate::scripts) const QUEST: DimensionalWarp = DimensionalWarp {
     mob: DIMENSIONAL_BUGBEAR,
     killed_var: "killed_23465",
     previous: None,
-    reward_exp: 44442855977,
+    reward_exp: 44_442_855_977,
     reward_item: Some(DIMENSIONAL_BRACELET_STAGE_1),
 };

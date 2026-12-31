@@ -284,12 +284,12 @@ pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i3
         return;
     };
     let radians = match effector.and_then(|e| maybe_position(world, e)) {
-        Some(src) => ((pos.y - src.y) as f64).atan2((pos.x - src.x) as f64),
+        Some(src) => f64::from(pos.y - src.y).atan2(f64::from(pos.x - src.x)),
         // `Util.convertHeadingToDegree`: heading / 182.044444444, in degrees.
-        None => (pos.heading as f64 / 182.044_444_444).to_radians(),
+        None => (f64::from(pos.heading) / 182.044_444_444).to_radians(),
     };
-    let dest_x = (pos.x as f64 + FEAR_RANGE * radians.cos()) as i32;
-    let dest_y = (pos.y as f64 + FEAR_RANGE * radians.sin()) as i32;
+    let dest_x = (f64::from(pos.x) + FEAR_RANGE * radians.cos()) as i32;
+    let dest_y = (f64::from(pos.y) + FEAR_RANGE * radians.sin()) as i32;
     // Java projects at the victim's *own* z and lets geodata correct it.
     let (vx, vy, vz) = world
         .geo_of(effected)
@@ -360,7 +360,7 @@ pub(crate) fn start_effects(world: &mut World, caster_oid: i32, target_oid: i32,
             // `PhysicalDamageMute.onStart`: the swing in flight, raid or not.
             // `PhysicalMute.onStart` only notifies the AI.
             SkillEffect::PhysicalDamageMute => {
-                crate::game_loop::combat::abort_attack(world, target_oid)
+                crate::game_loop::combat::abort_attack(world, target_oid);
             }
             // `Fear.onStart` — the first shove, directly away from the caster.
             // The repeats come off the tick chain.
@@ -670,8 +670,7 @@ pub(crate) fn bluff(
     let target_heading = world
         .objects
         .get_component::<data::model::components::space::Position>(&target_oid)
-        .map(|p| p.heading)
-        .unwrap_or(0);
+        .map_or(0, |p| p.heading);
     for pkt in [
         server_packets::start_rotation(target_oid, target_heading, 1, 65535),
         server_packets::stop_rotation(target_oid, caster_heading, 65535),
@@ -751,7 +750,7 @@ pub(crate) fn skill_turning(
 /// chance to shake off a stun (`BreakStun`, **True** on this dist and `false`
 /// in Java's own default, so the dist opts *into* it).
 ///
-/// Java's removal is narrower than "every BLOCK_ACTIONS effect": it needs a
+/// Java's removal is narrower than "every `BLOCK_ACTIONS` effect": it needs a
 /// `STUN` whose `info.getTime() <= info.getSkill().getAbnormalTime()` — a stun
 /// doubled by a Skill Mastery proc is spared until it has burned back down to
 /// the normal length — and then takes every `STUN`.
@@ -898,17 +897,17 @@ pub(crate) fn knock_back(
     };
     // `Util.calculateAngleFrom(effector, effected)` — the bearing the victim
     // lies on, which is the direction they are thrown.
-    let radians = ((at.y - from.y) as f64).atan2((at.x - from.x) as f64);
-    let x = (at.x as f64 + distance as f64 * radians.cos()) as i32;
-    let y = (at.y as f64 + distance as f64 * radians.sin()) as i32;
+    let radians = f64::from(at.y - from.y).atan2(f64::from(at.x - from.x));
+    let x = (f64::from(at.x) + f64::from(distance) * radians.cos()) as i32;
+    let y = (f64::from(at.y) + f64::from(distance) * radians.sin()) as i32;
     let dest = world
         .geo_of(effected_oid)
         .get_valid_location(at.x, at.y, at.z, x, y, at.z);
     if knock_down {
         // `setHeading(Util.calculateHeadingFrom(effected, effector))`.
         let heading = data::model::movement::calculate_heading(
-            (from.x - at.x) as f64,
-            (from.y - at.y) as f64,
+            f64::from(from.x - at.x),
+            f64::from(from.y - at.y),
         );
         position::set_position_heading(world, effected_oid, (at.x, at.y, at.z), heading);
     }
@@ -1147,8 +1146,12 @@ pub(crate) fn blink(
     let Some(at) = maybe_position(world, effected_oid) else {
         return;
     };
-    let (x, y, z) =
-        position::heading_offset(&at, at.heading, (angle as f64).to_radians(), range as f64);
+    let (x, y, z) = position::heading_offset(
+        &at,
+        at.heading,
+        f64::from(angle).to_radians(),
+        f64::from(range),
+    );
     let dest = world
         .geo_of(effected_oid)
         .get_valid_location(at.x, at.y, at.z, x, y, z);
@@ -1163,7 +1166,8 @@ pub(crate) fn blink(
 /// never scheduled (no `ticks`), and would throw on the `null` effector it
 /// passes.
 pub(crate) fn compelling_start(world: &mut World, caster_oid: i32, target_oid: i32) {
-    let attackable = npc::npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class());
+    let attackable = npc::npc_template(world, target_oid)
+        .is_some_and(data::npc_data::NpcTemplate::is_attackable_class);
     // `isNpc() && !isAttackable()` is subsumed by the closing
     // `isPlayable() || isAttackable()` (a summon is playable, not an NPC).
     if npc::is_raid_npc(world, target_oid)

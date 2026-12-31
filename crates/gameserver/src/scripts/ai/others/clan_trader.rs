@@ -1,4 +1,4 @@
-//! ClanTrader — port of `ai/others/ClanTrader`. Mulia and Ilia turn a
+//! `ClanTrader` — port of `ai/others/ClanTrader`. Mulia and Ilia turn a
 //! clan's Blood Alliance, Blood Oaths and Knight's Epaulettes into clan
 //! reputation, for the leader or a member with the `MEMBER_FAME` right.
 

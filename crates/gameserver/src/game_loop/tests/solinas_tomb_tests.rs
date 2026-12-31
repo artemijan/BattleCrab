@@ -129,7 +129,7 @@ fn elcadia_keeps_up_in_the_library() {
     talk(&mut world, sophia, LIBRARY);
     let elcadia = inner(&world, 32785)[0];
     drain(&mut rx);
-    let spoke = |out: &[Vec<u8>]| (1029351..=1029354).any(|line| says(out, line));
+    let spoke = |out: &[Vec<u8>]| (1_029_351..=1_029_354).any(|line| says(out, line));
     seconds(&mut world, 2);
     assert!(!spoke(&drain(&mut rx)));
     seconds(&mut world, 2);
@@ -209,7 +209,7 @@ fn q10294_to_the_monastery_of_silence() {
     assert_eq!(quest_cond(&world, PLAYER, Q10294), Some(2));
     press(&mut world, ERIS, Q10294, "RIGHT_BOOK1");
     press(&mut world, ERIS, MONASTERY, "TELE2");
-    assert_eq!(pos(&world, PLAYER), (85794, -249788));
+    assert_eq!(pos(&world, PLAYER), (85794, -249_788));
     assert_eq!(movie(&mut world), None);
     seconds(&mut world, 3);
     assert_eq!(movie(&mut world), Some(24));
@@ -217,10 +217,10 @@ fn q10294_to_the_monastery_of_silence() {
     assert_eq!(quest_cond(&world, PLAYER, Q10294), Some(2), "F210: no book");
 
     for (device, way, room) in [
-        (32817, "EAST", (88665, -249784)),
-        (32818, "WEST", (82531, -249405)),
-        (32819, "NORTH", (85792, -252336)),
-        (32820, "SOUTH", (85798, -246566)),
+        (32817, "EAST", (88665, -249_784)),
+        (32818, "WEST", (82531, -249_405)),
+        (32819, "NORTH", (85792, -252_336)),
+        (32820, "SOUTH", (85798, -246_566)),
     ] {
         press(&mut world, device, MONASTERY, way);
         assert_eq!(pos(&world, PLAYER), room);
@@ -231,7 +231,7 @@ fn q10294_to_the_monastery_of_silence() {
     press(&mut world, 32821, Q10294, "RIGHT_BOOK1");
     press(&mut world, 32821, Q10294, "RIGHT_BOOK1");
     seconds(&mut world, 21);
-    assert!(inner(&world, 32888).is_empty());
+    commons::assert_empty!(inner(&world, 32888));
     seconds(&mut world, 2);
     assert_eq!(inner(&world, 32888).len(), 1);
     assert_eq!(inner(&world, 27415).len(), 1);
@@ -271,20 +271,23 @@ fn elcadia_in_the_monastery() {
     drain(&mut rx);
     seconds(&mut world, 4);
     let out = drain(&mut rx);
-    assert!((1029450..=1029452).any(|line| says(&out, line)));
+    assert!((1_029_450..=1_029_452).any(|line| says(&out, line)));
     created(&mut world, Q10295);
     seconds(&mut world, 10);
-    assert!(says(&drain(&mut rx), 1029552), "the relics");
+    assert!(says(&drain(&mut rx), 1_029_552), "the relics");
     complete(&mut world, Q10295);
     seconds(&mut world, 10);
     let out = drain(&mut rx);
-    assert!(!(1029450..=1029552).any(|line| says(&out, line)), "nothing");
+    assert!(
+        !(1_029_450..=1_029_552).any(|line| says(&out, line)),
+        "nothing"
+    );
     let until = world.tick + data::model::ticks::ms_to_ticks(15_000u64);
     world
         .comp_mut::<data::model::components::combat::AttackState>(PLAYER)
         .stance_until_tick = until;
     seconds(&mut world, 10);
-    assert!(says(&drain(&mut rx), 1029550), "in a fight");
+    assert!(says(&drain(&mut rx), 1_029_550), "in a fight");
 }
 
 const RELICS: [(i32, &str, i32, &str, i32, i32); 4] = [
@@ -352,8 +355,8 @@ fn q10295_solinas_tomb() {
     event(&mut world, eris, Q10295, "32792-03.htm");
     drain(&mut rx);
     event(&mut world, eris, Q10295, "intro_movie");
-    assert_eq!(pos(&world, PLAYER), (45545, -249423));
-    assert!(says(&drain(&mut rx), 21100206), "the altars glow");
+    assert_eq!(pos(&world, PLAYER), (45545, -249_423));
+    assert!(says(&drain(&mut rx), 21_100_206), "the altars glow");
     assert_eq!(movie(&mut world), Some(26));
 
     for (altar, take, device, enable, guardian, relic) in RELICS {
@@ -361,12 +364,12 @@ fn q10295_solinas_tomb() {
         assert_eq!(barrier(&world, guardian), (true, true));
         press(&mut world, device, Q10295, enable);
         assert_eq!(barrier(&world, guardian), (true, true), "F210: no relic");
-        assert!(!door_open_inside(&world, 21100001));
+        assert!(!door_open_inside(&world, 21_100_001));
         press(&mut world, altar, Q10295, take);
         press(&mut world, altar, Q10295, take);
         assert_eq!(item_count(&world, PLAYER, relic), 1);
     }
-    for wall in [21100001, 21100006, 21100010, 21100014] {
+    for wall in [21_100_001, 21_100_006, 21_100_010, 21_100_014] {
         assert!(door_open_inside(&world, wall), "{wall}");
     }
     for (_, _, device, enable, guardian, relic) in RELICS {
@@ -385,20 +388,20 @@ fn q10295_solinas_tomb() {
     talk(&mut world, eris, Q10295);
     assert!(any_html(&mut rx).contains("teleport_to_room"), "F210");
     event(&mut world, eris, Q10295, "teleport_to_room_2");
-    assert_ne!(pos(&world, PLAYER), (55955, -250394), "not yet");
+    assert_ne!(pos(&world, PLAYER), (55955, -250_394), "not yet");
     event(&mut world, eris, Q10295, "teleport_to_room");
-    assert_eq!(pos(&world, PLAYER), (56078, -252944));
+    assert_eq!(pos(&world, PLAYER), (56078, -252_944));
     press(&mut world, 32843, Q10295, "activate_trap");
     press(&mut world, 32843, Q10295, "activate_trap");
     let mut trap = inner(&world, 27403);
     trap.extend(inner(&world, 27404));
     assert_eq!(trap.len(), 28, "F210: sprung once");
-    assert!(door_open_inside(&world, 21100101));
+    assert!(door_open_inside(&world, 21_100_101));
 
     // Starting the room over empties it.
     press(&mut world, 32837, Q10295, "teleport_to_room");
-    assert!(inner(&world, 27403).is_empty());
-    assert!(!door_open_inside(&world, 21100101));
+    commons::assert_empty!(inner(&world, 27403));
+    assert!(!door_open_inside(&world, 21_100_101));
     press(&mut world, 32843, Q10295, "activate_trap");
     let mut trap = inner(&world, 27403);
     trap.extend(inner(&world, 27404));
@@ -407,23 +410,23 @@ fn q10295_solinas_tomb() {
     for &monster in &trap[..26] {
         slay(&mut world, PLAYER, monster);
     }
-    assert!(!door_open_inside(&world, 21100018));
+    assert!(!door_open_inside(&world, 21_100_018));
     slay(&mut world, PLAYER, trap[26]);
-    assert!(door_open_inside(&world, 21100018), "one left is none");
+    assert!(door_open_inside(&world, 21_100_018), "one left is none");
     assert!(
         click(&mut world, &mut rx, 32843).contains("stone wall"),
         "F210: the tomb knows"
     );
 
     press(&mut world, 32842, Q10295, "teleport_to_room_2");
-    assert_eq!(pos(&world, PLAYER), (55955, -250394));
+    assert_eq!(pos(&world, PLAYER), (55955, -250_394));
     press(&mut world, 32793, Q10295, "32793-04.html");
     press(&mut world, 32793, Q10295, "32793-08.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10295), Some(3));
     press(&mut world, 32793, Q10295, "32793-04.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10295), Some(3), "F210");
     press(&mut world, 32793, Q10295, "teleport_back");
-    assert_eq!(pos(&world, PLAYER), (120727, -86868));
+    assert_eq!(pos(&world, PLAYER), (120_727, -86868));
     warp_to_npc(&mut world, eris);
     talk(&mut world, eris, Q10295);
     assert!(quest_completed(&world, PLAYER, Q10295));
@@ -464,7 +467,7 @@ fn q10295_a_new_tomb_starts_over() {
     press(&mut world, ERIS, Q10295, "teleport_to_room");
     assert_eq!(
         pos(&world, PLAYER),
-        (56078, -252944),
+        (56078, -252_944),
         "the guardians are done"
     );
 }
@@ -486,17 +489,17 @@ fn q10296_power_of_the_seal() {
     event(&mut world, eris, Q10296, "start_video_1");
     assert_eq!(movie(&mut world), Some(29));
     seconds(&mut world, 61);
-    assert_eq!(pos(&world, PLAYER), (76707, -241022));
+    assert_eq!(pos(&world, PLAYER), (76707, -241_022));
     assert_eq!(quest_cond(&world, PLAYER, Q10296), Some(2));
     press(&mut world, ELCADIA, Q10296, "exit_instance");
     assert_ne!(inside(&world), 0, "F210: Etis first");
-    assert!(inner(&world, 18949).is_empty());
+    commons::assert_empty!(inner(&world, 18949));
     seconds(&mut world, 10);
     let etis = inner(&world, 18949)[0];
     warp_to_npc(&mut world, etis);
     slay(&mut world, PLAYER, etis);
     assert_eq!(movie(&mut world), Some(30));
-    assert!(inner(&world, ELCADIA).is_empty());
+    commons::assert_empty!(inner(&world, ELCADIA));
     seconds(&mut world, 61);
     drain(&mut rx);
     inner_talk(&mut world, ELCADIA, Q10296);

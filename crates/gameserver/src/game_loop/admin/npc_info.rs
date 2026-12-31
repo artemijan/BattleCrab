@@ -53,8 +53,7 @@ pub(crate) fn send_npc_info(
         .objects
         .get_component::<Speeds>(&npc_object_id)
         // `getRunSpeed()`: the run stat (swim run in water), walking or not.
-        .map(|s| if s.swimming { s.swim_run_spd } else { s.run_spd } * s.move_multiplier)
-        .unwrap_or(t.base_run_spd);
+        .map_or(t.base_run_spd, |s| if s.swimming { s.swim_run_spd } else { s.run_spd } * s.move_multiplier);
 
     let (d2d, d3d) = match world.objects.get_component::<Position>(&viewer_object_id) {
         Some(v) => (
@@ -74,8 +73,7 @@ pub(crate) fn send_npc_info(
         .clan_halls
         .values()
         .find(|h| h.npcs.contains(&t.id))
-        .map(|h| h.name.clone())
-        .unwrap_or_else(|| "none".to_string());
+        .map_or_else(|| "none".to_string(), |h| h.name.clone());
 
     let (spawn_file, spawn_name, spawn_group, spawn_ai) = spawn_line_labels(world, npc, t);
     let replacements: Vec<(&str, String)> = vec![
@@ -296,7 +294,7 @@ fn ai_rows(world: &World, npc_object_id: i32, t: &NpcTemplate) -> Vec<(&'static 
     let ignore_clans = t
         .ignore_clan_npc_ids
         .iter()
-        .map(|id| id.to_string())
+        .map(std::string::ToString::to_string)
         .collect::<Vec<_>>()
         .join(", ");
     vec![

@@ -51,7 +51,7 @@ const BUTTONS: &[Button] = &[
     ),
     (
         "30484-04.html",
-        ShowAndDo(3, &[StoryReward, ExpSp(4175045, 562), Finish]),
+        ShowAndDo(3, &[StoryReward, ExpSp(4_175_045, 562), Finish]),
     ),
 ];
 

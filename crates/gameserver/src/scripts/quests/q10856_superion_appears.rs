@@ -79,7 +79,7 @@ impl QuestScript for Q10856SuperionAppears {
                 ctx.set_cond(3, true);
             }
             "teleport" if ctx.is_cond(3) => {
-                ctx.teleport_to(79827, 152588, 2309);
+                ctx.teleport_to(79827, 152_588, 2309);
                 return None;
             }
             "finish" if ctx.is_cond(3) => {

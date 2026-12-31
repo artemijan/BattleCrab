@@ -12,7 +12,7 @@ const REGISTRATION_CLOSE_BEFORE_MS: i64 = 86_400_000;
 /// The result of a clan trying to register for a siege — each variant is one
 /// branch of Java's `checkIfCanRegister` (plus the two side-specific pre-checks
 /// in `registerAttacker`/`registerDefender`), so the caller can pick the right
-/// SystemMessage without re-deriving why.
+/// `SystemMessage` without re-deriving why.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RegisterOutcome {
     /// The clan may register (and, from [`register`], now has).
@@ -101,8 +101,8 @@ pub(crate) fn check_can_register(
     if attacker {
         // Allied with the owner? A castle owner's allies can't besiege it.
         if let Some(owner_id) = owner {
-            let owner_ally = world.clans.get(&owner_id).map(|c| c.ally_id).unwrap_or(0);
-            let my_ally = world.clans.get(&clan_id).map(|c| c.ally_id).unwrap_or(0);
+            let owner_ally = world.clans.get(&owner_id).map_or(0, |c| c.ally_id);
+            let my_ally = world.clans.get(&clan_id).map_or(0, |c| c.ally_id);
             if owner_ally != 0 && my_ally == owner_ally {
                 return RegisterOutcome::AllianceWithOwner;
             }

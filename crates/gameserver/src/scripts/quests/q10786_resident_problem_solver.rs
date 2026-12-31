@@ -23,7 +23,7 @@ const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 65;
 const ERTHEIA: i32 = 6;
 const KILL_COUNT_VAR: &str = "KillCount";
-const KILL_MONSTERS_IN_THE_FIELDS_OF_MASSACRE: (i32, bool) = (578611, true);
+const KILL_MONSTERS_IN_THE_FIELDS_OF_MASSACRE: (i32, bool) = (578_611, true);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -40,7 +40,7 @@ const BUTTONS: &[Button] = &[
         "33867-08.html",
         ShowAndDo(
             2,
-            &[StoryReward, ExpSpFrom(MIN_LEVEL, 38226567, 1500), Finish],
+            &[StoryReward, ExpSpFrom(MIN_LEVEL, 38_226_567, 1500), Finish],
         ),
     ),
 ];

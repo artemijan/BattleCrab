@@ -114,10 +114,12 @@ impl Default for CommunityBoardConfig {
 impl CommunityBoardConfig {
     /// Boot load: reads `General.ini` + `config/Custom/CommunityBoard.ini`
     /// relative to the game cwd — the same relative paths Java uses.
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let general = general_ini(root);
         let cb = PropertiesParser::load_rel(root, CUSTOM_COMMUNITY_BOARD_CONFIG_FILE);
@@ -126,6 +128,7 @@ impl CommunityBoardConfig {
 
     /// Split out so tests can point at the real dist ini files without a cwd
     /// dependency.
+    #[must_use]
     pub fn from_parsers(general: &PropertiesParser, cb: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {

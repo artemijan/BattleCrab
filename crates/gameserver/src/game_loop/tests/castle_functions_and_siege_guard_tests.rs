@@ -301,9 +301,9 @@ fn an_upgraded_gate_comes_back_upgraded() {
     world.sieges.insert(CASTLE, siege_with_attacker(CASTLE));
     let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(24190001, DoorOpenMethod::None),
+        test_door(24_190_001, DoorOpenMethod::None),
     );
-    treasury::set_door_upgrade(&mut world, 24190001, 2);
+    treasury::set_door_upgrade(&mut world, 24_190_001, 2);
     world.comp_mut::<Door>(door).current_hp = 0;
 
     crate::game_loop::siege::start_siege(&mut world, CASTLE, 0);

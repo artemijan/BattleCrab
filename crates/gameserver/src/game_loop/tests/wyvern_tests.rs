@@ -3,6 +3,7 @@
 //! `WyvernManager` NPC script (`ai/others/WyvernManager`).
 
 use super::*;
+use network::server_packets::CharInfoState;
 
 use data::model::Player;
 use data::model::inventory::{Inventory, PaperdollSlot};
@@ -276,7 +277,7 @@ fn wyvern_manager_gates_on_ownership_and_seal_of_strife() {
 }
 
 /// **The full exchange: strider + 25 B-crystals → wyvern.** With the config
-/// gate open, RideWyvern refuses a lord who isn't riding a level-55 strider,
+/// gate open, `RideWyvern` refuses a lord who isn't riding a level-55 strider,
 /// then — once riding one with the fee in the bags — takes the crystals,
 /// swaps the strider for the wyvern (flying, ride speed), and serves the
 /// success page.
@@ -360,7 +361,7 @@ fn glow_offsets(world: &mut World, oid: i32) -> (usize, usize) {
         let relation = crate::game_loop::character::player_info::calculate_relation(world, v.p);
         (
             network::user_info::user_info(&v, &world.data, &world.cfg.character, relation),
-            server_packets::char_info(&v, &[], &[], &Default::default()),
+            server_packets::char_info(&v, &[], &[], &CharInfoState::default()),
         )
     };
     let was = world.player(oid).hero_aura;

@@ -118,7 +118,7 @@ pub(crate) fn refresh_threat(
         return;
     };
 
-    for slot in t.slots.iter_mut() {
+    for slot in &mut t.slots {
         if slot.0 == attacker_oid {
             if slot.1 < floor {
                 slot.1 = new_val;
@@ -175,7 +175,7 @@ pub(crate) fn take_top_threat_by(
     if world.roll(100) < THREAT_DECAY_CHANCE
         && let Some(t) = world.objects.get_component_mut::<BossThreat>(&boss_oid)
     {
-        for slot in t.slots.iter_mut() {
+        for slot in &mut t.slots {
             if slot.0 == target {
                 slot.1 = THREAT_DECAY_TO;
             }
@@ -235,7 +235,7 @@ fn prune_threat(world: &mut World, boss_oid: i32) {
 }
 
 /// Fire the chosen skill. `on_self` is Java's `castOnTarget == false`, which
-/// casts with the **boss itself** as the target — the AoE skills are centred on
+/// casts with the **boss itself** as the target — the `AoE` skills are centred on
 /// him, not on the player who drew them.
 pub(crate) fn cast_boss_skill(
     world: &mut World,

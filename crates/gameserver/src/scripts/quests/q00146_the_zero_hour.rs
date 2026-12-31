@@ -84,7 +84,7 @@ impl QuestScript for Q00146TheZeroHour {
             "31554-06.html"
         } else {
             ctx.give_items(KAHMANS_SUPPLY_BOX, 1);
-            ctx.add_exp_and_sp(154616, 12500);
+            ctx.add_exp_and_sp(154_616, 12500);
             ctx.exit_quest(false, true);
             "31554-05.html"
         };

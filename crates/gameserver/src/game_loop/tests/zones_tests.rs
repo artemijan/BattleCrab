@@ -11,7 +11,7 @@ fn siege_in_progress(castle_id: i32) -> Siege {
     siege
 }
 
-/// (auto-attackable, relation bits) for the RelationChanged about `about`:
+/// (auto-attackable, relation bits) for the `RelationChanged` about `about`:
 /// the `SEND_MULTI` form, whose first entry starts after the count.
 fn relation_about(pkts: &[Vec<u8>], about: i32) -> Option<(u8, i32)> {
     let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
@@ -228,7 +228,7 @@ fn walk_into_the_siege(
 
 /// `SiegeZone.onEnter`/`onExit`: entering an active siege zone sends the
 /// combat-zone message (no flag while inside); leaving sends the exit message
-/// and raises the PvP flag, which then blinks out.
+/// and raises the `PvP` flag, which then blinks out.
 #[test]
 fn siege_zone_combat_messages_and_leave_flag() {
     use data::model::components::combat::PvpState;
@@ -272,7 +272,7 @@ fn siege_zone_combat_messages_and_leave_flag() {
 /// **The siege *icon* is a different question from attackability.** Java's
 /// `getRelation` sets INSIEGE off the viewer's own `_siegeState`, which only a
 /// registered participant has, while `isAutoAttackable` makes the whole active
-/// siege zone hostile (its "siege PvP zone" arm). So two clanless bystanders
+/// siege zone hostile (its "siege `PvP` zone" arm). So two clanless bystanders
 /// caught in the battlefield *are* attackable but carry **no** siege bits —
 /// which is what this asserts, and what the port used to get wrong by deriving
 /// the icon from the zone.
@@ -308,8 +308,8 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
 }
 
 /// A clan leader's siege `RelationChanged` carries the leader bit (`0x80`,
-/// `RELATION_LEADER`) that draws the on-head crown — the RelationChanged layout,
-/// distinct from UserInfo's (where the leader bit is `0x40`).
+/// `RELATION_LEADER`) that draws the on-head crown — the `RelationChanged` layout,
+/// distinct from `UserInfo`'s (where the leader bit is `0x40`).
 #[test]
 fn siege_relation_carries_clan_leader_crown_bit() {
     let mut world = siege_ground_world();
@@ -332,7 +332,7 @@ fn siege_relation_carries_clan_leader_crown_bit() {
     );
 }
 
-/// The UserInfo relation's in-siege bit (0x80 — the siege crown) is set for a
+/// The `UserInfo` relation's in-siege bit (0x80 — the siege crown) is set for a
 /// registered siege participant standing in the active siege zone, and only
 /// then: not for a non-participant in the same zone, and not once the siege ends.
 #[test]
@@ -400,7 +400,7 @@ fn zone_revalidation_distance_filter() {
     assert!(!world.comp::<Speeds>(3001).swimming, "forced — recomputed");
 }
 
-/// Enter-world burst includes StaticObjectInfo + DoorStatusUpdate for a
+/// Enter-world burst includes `StaticObjectInfo` + `DoorStatusUpdate` for a
 /// nearby door (and nothing for a far one).
 #[test]
 fn enter_world_sends_door_info_for_nearby_doors() {
@@ -488,7 +488,7 @@ fn opened_door_auto_closes_after_close_time() {
     );
 }
 
-/// BY_TIME doors cycle on their own: closed → open after `closeTime`,
+/// `BY_TIME` doors cycle on their own: closed → open after `closeTime`,
 /// open → closed after `openTime` (Java `TimerOpen`), forever.
 #[test]
 fn by_time_door_cycles() {
@@ -516,7 +516,10 @@ fn by_time_door_cycles() {
 #[test]
 fn enter_world_sends_static_object_info_nearby() {
     let (mut world, ..) = test_world();
-    for (id, name, at) in [(17250001, "town_map", 100), (17250002, "far_map", 60_000)] {
+    for (id, name, at) in [
+        (17_250_001, "town_map", 100),
+        (17_250_002, "far_map", 60_000),
+    ] {
         let panel = data::static_object_data::StaticObjectTemplate {
             id,
             name: name.into(),
@@ -538,7 +541,7 @@ fn enter_world_sends_static_object_info_nearby() {
     assert_eq!(so.len(), 1, "only the nearby panel renders");
     assert_eq!(
         i32::from_le_bytes(so[0][1..5].try_into().unwrap()),
-        17250001
+        17_250_001
     );
     // type field (offset 9..13) is 0, targetable (13..17) is 1.
     assert_eq!(i32::from_le_bytes(so[0][9..13].try_into().unwrap()), 0);

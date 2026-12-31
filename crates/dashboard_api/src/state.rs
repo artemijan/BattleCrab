@@ -50,6 +50,7 @@ pub struct App {
 }
 
 impl App {
+    #[must_use]
     pub fn new(db: DatabaseConnection, config: DashboardConfig) -> Self {
         let key = SigningKey::new(&config.session_secret);
         let mut origin_policy = OriginPolicy::parse(&config.allowed_origins);

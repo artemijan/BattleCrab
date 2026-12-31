@@ -76,7 +76,7 @@ const BUTTONS: &[Button] = &[
     ("33853-04.htm", Accept),
     (
         "33853-07.html",
-        Do(2, &[NeedLevel(MIN_LEVEL), ExpSp(492760460, 5519), Finish]),
+        Do(2, &[NeedLevel(MIN_LEVEL), ExpSp(492_760_460, 5519), Finish]),
     ),
 ];
 
@@ -123,7 +123,7 @@ impl QuestScript for Q10522TheDarkSecretOfVarkaSilenos {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        SECRET.on_kill(ctx)
+        SECRET.on_kill(ctx);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

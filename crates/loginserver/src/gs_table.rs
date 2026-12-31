@@ -55,6 +55,7 @@ pub struct Subnet {
 }
 
 impl Subnet {
+    #[must_use]
     pub fn parse(s: &str) -> Option<Self> {
         let (ip, bits) = match s.split_once('/') {
             Some((ip, bits)) => (ip, bits.parse::<u32>().ok()?),
@@ -72,6 +73,7 @@ impl Subnet {
         })
     }
 
+    #[must_use]
     pub fn matches(&self, ip: std::net::Ipv4Addr) -> bool {
         (u32::from(ip) & self.mask) == self.addr
     }
@@ -96,6 +98,7 @@ pub struct GameServerEntry {
 }
 
 impl GameServerEntry {
+    #[must_use]
     pub fn new(id: i32, hex_id: Vec<u8>) -> Self {
         Self {
             id,
@@ -122,6 +125,7 @@ impl GameServerEntry {
     }
 
     /// `getServerAddress(clientAddr)`: first matching subnet's host.
+    #[must_use]
     pub fn address_for(&self, client_ip: std::net::Ipv4Addr) -> Option<&str> {
         self.addresses
             .iter()
@@ -130,6 +134,7 @@ impl GameServerEntry {
     }
 
     /// `canLogin`.
+    #[must_use]
     pub fn can_login(&self, access_level: i32) -> bool {
         if self.status == server_status::STATUS_DOWN {
             return false;
@@ -163,14 +168,13 @@ impl GameServerTable {
             .await
             .unwrap_or_default();
         for row in rows {
-            match hexid_from_string(&row.hexid) {
-                Some(hex) => {
-                    servers.insert(row.server_id, GameServerEntry::new(row.server_id, hex));
-                }
-                None => warn!(
+            if let Some(hex) = hexid_from_string(&row.hexid) {
+                servers.insert(row.server_id, GameServerEntry::new(row.server_id, hex));
+            } else {
+                warn!(
                     "Invalid hexid for server {} in gameservers table.",
                     row.server_id
-                ),
+                );
             }
         }
         info!("Loaded {} registered Game Servers.", servers.len());
@@ -195,7 +199,7 @@ fn load_server_names() -> HashMap<i32, String> {
     let mut reader = quick_xml::Reader::from_str(&content);
     loop {
         match reader.read_event() {
-            Ok(quick_xml::events::Event::Empty(e)) | Ok(quick_xml::events::Event::Start(e))
+            Ok(quick_xml::events::Event::Empty(e) | quick_xml::events::Event::Start(e))
                 if e.name().as_ref() == "server" =>
             {
                 let mut id = None;

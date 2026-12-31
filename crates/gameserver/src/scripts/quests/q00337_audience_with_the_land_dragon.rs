@@ -97,7 +97,7 @@ fn watchman(ctx: &mut QuestCtx, drop: &str, items: &[i32], marks: i64) -> i32 {
             4
         };
     }
-    if items.iter().any(|&item| !(ctx.quest_items_count(item) > 0)) {
+    if items.iter().any(|&item| ctx.quest_items_count(item) <= 0) {
         return 1;
     }
     for &item in items {
@@ -335,7 +335,7 @@ impl QuestScript for Q00337AudienceWithTheLandDragon {
         }
         let id = ctx.npc_id;
         if let Some(&(_, step, item)) = DROPS_ON_KILL.iter().find(|(mob, ..)| *mob == id) {
-            if ctx.is_cond(step) && ctx.roll(100) < 50 && !(ctx.quest_items_count(item) > 0) {
+            if ctx.is_cond(step) && ctx.roll(100) < 50 && (ctx.quest_items_count(item) <= 0) {
                 ctx.give_items(item, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);
             }
@@ -346,7 +346,7 @@ impl QuestScript for Q00337AudienceWithTheLandDragon {
                 if ctx.is_cond(1)
                     && ctx.roll(100) < 70
                     && ctx.get_int("drop1") == 1
-                    && !(ctx.quest_items_count(REMAINS_OF_SACRIFIED) > 0) =>
+                    && (ctx.quest_items_count(REMAINS_OF_SACRIFIED) <= 0) =>
             {
                 brood(ctx, SACRIFICE_OF_THE_SACRIFICED, 10, 100);
             }
@@ -354,14 +354,14 @@ impl QuestScript for Q00337AudienceWithTheLandDragon {
                 if ctx.is_cond(1)
                     && ctx.roll(100) < 70
                     && ctx.get_int("drop2") == 1
-                    && !(ctx.quest_items_count(TOTEM_OF_LAND_DRAGON) > 0) =>
+                    && (ctx.quest_items_count(TOTEM_OF_LAND_DRAGON) <= 0) =>
             {
                 brood(ctx, HARIT_LIZARDMAN_ZEALOT, 3, 100);
             }
             CAVE_MAIDEN | CAVE_KEEPER
                 if ctx.is_cond(4)
                     && ctx.roll(100) < 50
-                    && !(ctx.quest_items_count(THIRD_FRAGMENT_OF_ABYSS_JEWEL) > 0) =>
+                    && (ctx.quest_items_count(THIRD_FRAGMENT_OF_ABYSS_JEWEL) <= 0) =>
             {
                 brood(ctx, ABYSSAL_JEWEL_3, 1, 50);
             }
@@ -385,7 +385,7 @@ impl QuestScript for Q00337AudienceWithTheLandDragon {
         }
         let before = ctx.npc_hp_ratio() + ctx.attack_damage() / max;
         if before < 0.33 {
-            if !(ctx.quest_items_count(fragment) > 0) {
+            if ctx.quest_items_count(fragment) <= 0 {
                 ctx.give_items(fragment, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);
             }

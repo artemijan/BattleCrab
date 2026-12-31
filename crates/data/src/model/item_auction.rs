@@ -46,6 +46,7 @@ pub struct ItemAuctionBid {
 }
 
 impl ItemAuctionBid {
+    #[must_use]
     pub fn is_canceled(&self) -> bool {
         self.last_bid <= 0
     }
@@ -77,6 +78,7 @@ pub struct ItemAuction {
 }
 
 impl ItemAuction {
+    #[must_use]
     pub fn new(
         auction_id: i32,
         instance_id: i32,
@@ -101,6 +103,7 @@ impl ItemAuction {
     }
 
     /// The current highest bid (Java `_highestBid`), ignoring a canceled one.
+    #[must_use]
     pub fn highest_bid(&self) -> Option<&ItemAuctionBid> {
         self.highest_bidder
             .and_then(|p| self.bid_of(p))
@@ -119,6 +122,7 @@ impl ItemAuction {
         }
     }
 
+    #[must_use]
     pub fn bid_of(&self, player_obj_id: i32) -> Option<&ItemAuctionBid> {
         self.bids.iter().find(|b| b.player_obj_id == player_obj_id)
     }
@@ -165,6 +169,7 @@ impl ItemAuctionManager {
 /// The next occurrence of a schedule at or after `now_millis` (Java
 /// `AuctionDateGenerator.nextDate`), computed in UTC like the siege schedule.
 /// `weekday` is `Mon=0..=Sun=6`; exactly one of `weekday`/`interval_days` is set.
+#[must_use]
 pub fn next_date(
     now_millis: i64,
     weekday: Option<u32>,
@@ -173,16 +178,16 @@ pub fn next_date(
     minute: u32,
 ) -> i64 {
     let now_day = now_millis.div_euclid(MILLIS_PER_DAY);
-    let time_of_day = hour as i64 * MILLIS_PER_HOUR + minute as i64 * MILLIS_PER_MINUTE;
+    let time_of_day = i64::from(hour) * MILLIS_PER_HOUR + i64::from(minute) * MILLIS_PER_MINUTE;
     if let Some(target) = weekday {
         // This week's target weekday at hh:mm, then roll forward by whole weeks.
         let now_weekday = (now_day + 3).rem_euclid(7) as u32; // 1970-01-01 was Thu
-        let delta = target as i64 - now_weekday as i64;
+        let delta = i64::from(target) - i64::from(now_weekday);
         let candidate = (now_day + delta) * MILLIS_PER_DAY + time_of_day;
         calc_dest_time(candidate, now_millis, MILLIS_PER_WEEK)
     } else {
         // Today at hh:mm, then roll forward by whole intervals.
-        let interval = interval_days.unwrap_or(1).max(1) as i64 * MILLIS_PER_DAY;
+        let interval = i64::from(interval_days.unwrap_or(1).max(1)) * MILLIS_PER_DAY;
         let candidate = now_day * MILLIS_PER_DAY + time_of_day;
         calc_dest_time(candidate, now_millis, interval)
     }

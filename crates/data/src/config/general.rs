@@ -40,6 +40,7 @@ pub enum ChatScope {
 }
 
 impl ChatScope {
+    #[must_use]
     pub fn parse(raw: &str) -> Self {
         if raw.eq_ignore_ascii_case("on") {
             Self::Region
@@ -140,7 +141,7 @@ pub struct GeneralConfig {
     ///
     /// **Only the world-chat branch consumes this today.** Java gates two
     /// places on it: `ChatWorld.handleChat` (ported) and `Say2`'s own guard
-    /// over WHISPER/SHOUT/TRADE/HERO_VOICE, which this port has never had —
+    /// over `WHISPER/SHOUT/TRADE/HERO_VOICE`, which this port has never had —
     /// ported 2026-08-07 alongside the olympiad gate beside it, so both
     /// call sites now consume this key.
     pub jail_disable_chat: bool,
@@ -224,7 +225,7 @@ pub struct GeneralConfig {
     /// changes while standing in the zone keeps whatever flag they entered
     /// with, which is Java's behaviour and not an oversight to tidy.
     pub peace_zone_mode: i32,
-    /// `JailIsPvp` (dist **False**) — whether the GM prison is also a PvP zone.
+    /// `JailIsPvp` (dist **False**) — whether the GM prison is also a `PvP` zone.
     /// Java sets `ZoneId.PVP` on entry and sends "you have entered a combat
     /// zone", clearing both on exit.
     pub jail_is_pvp: bool,
@@ -317,7 +318,7 @@ pub struct GeneralConfig {
     /// `CustomNpcData` (dist **True**) — also parse `stats/npcs/custom/`.
     ///
     /// The port read that directory nowhere, so 14 templates were missing —
-    /// including the TvT event manager, which made `//event_start TvT` spawn
+    /// including the `TvT` event manager, which made `//event_start TvT` spawn
     /// no NPC at all.
     pub custom_npc_data: bool,
     /// `CustomSkillsLoad` (dist **True**) — `stats/skills/custom/`, one file
@@ -657,10 +658,12 @@ pub struct GeneralConfig {
 }
 
 impl GeneralConfig {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let mut g = Self::from_parser(&general_ini(root));
         g.apply_development(&PropertiesParser::load_rel(root, DEVELOPMENT_CONFIG_FILE));
@@ -836,8 +839,7 @@ impl GeneralConfig {
             alt_item_auction_enabled: p.get_bool("AltItemAuctionEnabled", true),
             alt_item_auction_expired_after_days: p.get_int("AltItemAuctionExpiredAfter", 14),
             // Java parses seconds then converts to millis for the extend amount.
-            alt_item_auction_time_extends_on_bid: p.get_int("AltItemAuctionTimeExtendsOnBid", 0)
-                as i64
+            alt_item_auction_time_extends_on_bid: i64::from(p.get_int("AltItemAuctionTimeExtendsOnBid", 0))
                 * 1000,
             // Java's code defaults, not `d.*`: the derived `Default` would make
             // `world_chat_enabled` false, inverting the meaning (same trap as
@@ -859,7 +861,7 @@ impl GeneralConfig {
                 &p.get_string("DefaultPunish", "KICK"),
             ),
             // Java: `0` means "one hundred years in seconds".
-            default_punish_param: match p.get_int("DefaultPunishParam", 0) as i64 {
+            default_punish_param: match i64::from(p.get_int("DefaultPunishParam", 0)) {
                 0 => 3_155_695_200,
                 v => v,
             },
@@ -870,6 +872,7 @@ impl GeneralConfig {
     /// log and the id list are *overrides* that admit their own items even when
     /// the broad branch is off. Ported as one predicate so the four call sites
     /// cannot drift apart.
+    #[must_use]
     pub fn should_log_item(&self, item_id: i32, equipable: bool) -> bool {
         const ADENA_ID: i32 = crate::item_data::ADENA_ID;
         (self.log_items && !self.log_items_small_log && !self.log_items_ids_only)

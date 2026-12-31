@@ -1,5 +1,5 @@
 //! Henna / dye symbols (G16) — port of the `RequestHenna*` packet family +
-//! `Player.addHenna`/`removeHenna`/`getHennaEmptySlots` + the SymbolMaker NPC
+//! `Player.addHenna`/`removeHenna`/`getHennaEmptySlots` + the `SymbolMaker` NPC
 //! bypass. A worn dye's six base-stat bonuses are folded into `BaseStats` (see
 //! `Player::from_char`), so drawing/removing one recomputes `BaseStats =
 //! template + henna` and re-runs the stat finalizers.
@@ -72,7 +72,7 @@ fn class_id_of(world: &World, oid: i32) -> i32 {
 
 // --- windows (SymbolMaker "Draw"/"Remove") --------------------------------
 
-/// `RequestHennaItemList` / SymbolMaker "Draw" → `HennaEquipList`: the dyes the
+/// `RequestHennaItemList` / `SymbolMaker` "Draw" → `HennaEquipList`: the dyes the
 /// player's class may wear and currently holds the item for.
 pub(crate) fn handle_item_list(world: &mut World, client_id: u32) {
     let Some(oid) = player_of(world, client_id) else {
@@ -85,7 +85,7 @@ pub(crate) fn handle_item_list(world: &mut World, client_id: u32) {
     );
 }
 
-/// `RequestHennaRemoveList` / SymbolMaker "Remove" → `HennaRemoveList`: every
+/// `RequestHennaRemoveList` / `SymbolMaker` "Remove" → `HennaRemoveList`: every
 /// worn dye, the premium slot's included. Java's two counts: the "max" is 4
 /// while the premium slot holds a dye and 3 otherwise, and the "used" is that
 /// max minus `getHennaEmptySlots()`.
@@ -225,8 +225,7 @@ pub(crate) fn handle_equip(world: &mut World, client_id: u32, symbol_id: i32) {
     let count = world
         .objects
         .get_component::<Inventory>(&oid)
-        .map(|i| i.count_of(henna.dye_item_id))
-        .unwrap_or(0);
+        .map_or(0, |i| i.count_of(henna.dye_item_id));
     let class_allowed = henna.is_allowed_class(class_id);
     let ok = class_allowed
         && count >= henna.wear_count
@@ -633,8 +632,7 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
     let (class_id, base_class_id) = world
         .objects
         .get_component::<Player>(&oid)
-        .map(|p| (p.class_id, p.base_class_id))
-        .unwrap_or((0, 0));
+        .map_or((0, 0), |p| (p.class_id, p.base_class_id));
     let t = world
         .data
         .player_templates
@@ -683,8 +681,8 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
             Some(inventory),
             mods,
         ) as i32;
-        vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
-        vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
+        vitals.cur_hp = vitals.cur_hp.min(f64::from(vitals.max_hp));
+        vitals.cur_mp = vitals.cur_mp.min(f64::from(vitals.max_mp));
     }
 
     // `HennaInfo` first, then `broadcastUserInfo`, as `addHenna`/`removeHenna`
@@ -731,7 +729,7 @@ fn equip_henna_lines(world: &World, oid: i32) -> Vec<sp::HennaLine> {
 /// The stats the player's dyes add up to.
 pub(crate) fn worn_stat_sums(world: &World, oid: i32) -> data::model::stats::BaseStatValues<i32> {
     let slots = world.comp_opt::<components::skills::HennaSlots>(oid);
-    let slots = slots.map(|h| h.0).unwrap_or_default();
+    let slots = slots.map_or_default(|h| h.0);
     world.data.hennas.stat_sums(&slots)
 }
 

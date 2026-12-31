@@ -37,7 +37,7 @@ pub(super) fn calc_buff_debuff_reflection(
     if chance <= 0.0 {
         return false;
     }
-    chance > world.roll(100) as f64
+    chance > f64::from(world.roll(100))
 }
 
 /// Java's PVE/PVP scope selector:
@@ -64,7 +64,8 @@ pub(super) fn matchup_effects(
     if world.objects.has_component::<Player>(&target_oid) {
         return Some(skill.pvp_effects.clone());
     }
-    let attackable = npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class());
+    let attackable = npc_template(world, target_oid)
+        .is_some_and(data::npc_data::NpcTemplate::is_attackable_class);
     attackable.then(|| skill.pve_effects.clone())
 }
 
@@ -91,9 +92,9 @@ pub(crate) fn caster_has_player(world: &World, caster_oid: i32) -> bool {
     }
 }
 
-/// The per-target half of Java's `callSkill`: PvP flagging, monster hate and
+/// The per-target half of Java's `callSkill`: `PvP` flagging, monster hate and
 /// the AI wake. Split out of [`handle_skill_finish`] when affect scopes landed
-/// so every creature an AoE touches gets the same treatment the single target
+/// so every creature an `AoE` touches gets the same treatment the single target
 /// used to get.
 pub(crate) fn apply_cast_consequences(
     world: &mut World,
@@ -105,7 +106,8 @@ pub(crate) fn apply_cast_consequences(
     // Monster proxy: an NPC whose template is auto-attackable (same test the
     // targeting code uses for "is this a monster").
     let target_is_monster = !target_is_player
-        && npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable());
+        && npc_template(world, target_oid)
+            .is_some_and(data::npc_data::NpcTemplate::is_auto_attackable);
     if skill.is_bad() {
         // Bad skill on a player, or on a player's servitor or pet → flag the
         // caster against that target (`updatePvPStatus(target)` resolves the
@@ -167,7 +169,7 @@ pub(crate) fn apply_cast_consequences(
                     true,
                 );
             }
-            let hate = (-skill.effect_point) as f64;
+            let hate = f64::from(-skill.effect_point);
             // `addDamageHate` refuses itself: a monster's harmful skill on
             // itself (an egg of Teredor's poison) is no reason to strike itself.
             if hate != 0.0

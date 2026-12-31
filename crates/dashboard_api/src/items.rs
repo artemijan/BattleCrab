@@ -6,7 +6,7 @@
 //! files change only on deploy.
 //!
 //! Parsing is line-oriented rather than a full XML walk, matching how these
-//! generated files are actually shaped (`tools`' npc_xml takes the same view):
+//! generated files are actually shaped (`tools`' `npc_xml` takes the same view):
 //! every `<item …>` opening tag sits on one line with `id`, `name` and `type`
 //! as its first attributes, and the icon is a `<set name="icon" …/>` line
 //! inside the element. A malformed file degrades to fewer catalog entries, not
@@ -113,6 +113,7 @@ impl Catalog {
         Catalog { items }
     }
 
+    #[must_use]
     pub fn get(&self, id: i32) -> Option<&ItemDef> {
         self.items.get(&id)
     }

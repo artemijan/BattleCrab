@@ -40,7 +40,7 @@ const BUTTONS: &[Button] = &[
     ("33509-02.htm", Show),
     ("31795-05.html", Show),
     ("33509-03.html", Accept),
-    ("31795-06.html", Do(3, &[ExpSp(500000, 120), Finish])),
+    ("31795-06.html", Do(3, &[ExpSp(500_000, 120), Finish])),
 ];
 
 /// What its NPCs say.

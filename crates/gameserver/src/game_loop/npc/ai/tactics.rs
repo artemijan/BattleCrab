@@ -17,9 +17,7 @@ use data::model::npc::NpcAi;
 use data::npc_data::AiType;
 /// `npc.getAiType()`, defaulting to `FIGHTER` for a template we can't read.
 pub(super) fn ai_type_of(world: &World, npc_oid: i32) -> AiType {
-    npc_template(world, npc_oid)
-        .map(|t| t.ai_type)
-        .unwrap_or(AiType::Fighter)
+    npc_template(world, npc_oid).map_or(AiType::Fighter, |t| t.ai_type)
 }
 
 /// `Creature.isMovementDisabled()` for a monster: the abnormal states that pin
@@ -58,7 +56,7 @@ pub(super) fn shuffle_off_a_stacked_mob(world: &mut World, npc_oid: i32, target_
     let (new_x, new_y) = shuffle_spot(world, &target, combined);
     // `if (!npc.isInsideRadius2D(newX, newY, 0, collision))` — don't bother
     // shuffling onto the spot we already occupy.
-    let (dx, dy) = ((new_x - me.x) as f64, (new_y - me.y) as f64);
+    let (dx, dy) = (f64::from(new_x - me.x), f64::from(new_y - me.y));
     if dx * dx + dy * dy > collision * collision {
         let new_z = me.z + 30;
         let (vx, vy, vz) = world
@@ -91,7 +89,7 @@ pub(super) fn crowded_on(
                 .objects
                 .get_component::<Position>(&other)
                 .is_some_and(|p| {
-                    let (dx, dy) = ((p.x - me.x) as f64, (p.y - me.y) as f64);
+                    let (dx, dy) = (f64::from(p.x - me.x), f64::from(p.y - me.y));
                     dx * dx + dy * dy <= collision * collision
                 })
         })
@@ -146,7 +144,7 @@ pub(super) fn archer_backs_off(world: &mut World, npc_oid: i32, target_oid: i32)
         return false;
     };
     let combined = me.collision_radius + target.collision_radius;
-    let (dx, dy) = ((target.x - me.x) as f64, (target.y - me.y) as f64);
+    let (dx, dy) = (f64::from(target.x - me.x), f64::from(target.y - me.y));
     if dx * dx + dy * dy > (60.0 + combined) * (60.0 + combined) {
         return false;
     }
@@ -218,7 +216,7 @@ pub(super) fn raid_target_chaos(world: &mut World, npc_oid: i32) -> bool {
     let change = if is_grand && chaos_time > cfg.grand_chaos_time {
         let chaos_rate = 100.0 - hp_fraction * 300.0;
         (chaos_rate <= 10.0 && world.roll(100) <= 10)
-            || (chaos_rate > 10.0 && (world.roll(100) as f64) <= chaos_rate)
+            || (chaos_rate > 10.0 && f64::from(world.roll(100)) <= chaos_rate)
     } else if is_raid && chaos_time > cfg.raid_chaos_time {
         // `hasMinions() ? 200 : 100` — a boss with an escort shuffles sooner.
         let multiplier = if world
@@ -230,9 +228,9 @@ pub(super) fn raid_target_chaos(world: &mut World, npc_oid: i32) -> bool {
         } else {
             100.0
         };
-        (world.roll(100) as f64) <= 100.0 - hp_fraction * multiplier
+        f64::from(world.roll(100)) <= 100.0 - hp_fraction * multiplier
     } else if is_minion && chaos_time > cfg.minion_chaos_time {
-        (world.roll(100) as f64) <= 100.0 - hp_fraction * 200.0
+        f64::from(world.roll(100)) <= 100.0 - hp_fraction * 200.0
     } else {
         return false;
     };

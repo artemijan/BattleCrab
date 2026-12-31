@@ -37,7 +37,7 @@ pub(in crate::scripts) const ERTHEIA: i32 = 6;
 /// `PlayerClass.MARAUDER`.
 pub(in crate::scripts) const MARAUDER: i32 = 184;
 const KILL_COUNT: &str = "KillCounts";
-const KILL_STAKATOS: (i32, bool) = (579011, true);
+const KILL_STAKATOS: (i32, bool) = (579_011, true);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -86,7 +86,7 @@ impl QuestScript for Q10790AMercenaryHelper {
             {
                 ctx.exit_quest(false, true);
                 ctx.give_story_quest_reward();
-                ctx.add_exp_and_sp(134158421, 226);
+                ctx.add_exp_and_sp(134_158_421, 226);
             }
             _ => return None,
         }

@@ -373,7 +373,7 @@ fn kaysens_button_does_nothing_at_another_npc() {
     pass(&mut world, 4);
     assert!(pos_of(&world, other).is_some());
     assert_eq!(item_count(&world, PLAYER, 57), 0);
-    assert!(living(&world, 23329).is_empty());
+    commons::assert_empty!(living(&world, 23329));
 }
 
 #[test]

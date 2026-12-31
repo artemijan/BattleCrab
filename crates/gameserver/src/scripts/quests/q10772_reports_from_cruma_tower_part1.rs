@@ -15,12 +15,12 @@ pub const QUEST_NAME: &str = "Q10772_ReportsFromCrumaTowerPart1";
 
 const JANSSEN: i32 = 30484;
 pub(in crate::scripts) const MAGIC_OWL: i32 = 33991;
-const OWL_LOC: (i32, i32, i32, i32) = (17698, 115064, -11736, 0);
+const OWL_LOC: (i32, i32, i32, i32) = (17698, 115_064, -11736, 0);
 const OWL_TELEPORT: i32 = 2588;
 
 const MIN_LEVEL: i32 = 45;
 const ERTHEIA: i32 = 6;
-pub(in crate::scripts) const TO_QUEEN_NAVARI_OF_FAERON: i32 = 1802541;
+pub(in crate::scripts) const TO_QUEEN_NAVARI_OF_FAERON: i32 = 1_802_541;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -113,7 +113,7 @@ impl QuestScript for Q10772ReportsFromCrumaTowerPart1 {
             "30484-09.html" => {
                 if ctx.is_cond(2) {
                     ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(838290, 30);
+                    ctx.add_exp_and_sp(838_290, 30);
                     ctx.exit_quest(false, true);
                 }
             }
@@ -127,6 +127,6 @@ impl QuestScript for Q10772ReportsFromCrumaTowerPart1 {
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        despawn_owl(ctx, event)
+        despawn_owl(ctx, event);
     }
 }

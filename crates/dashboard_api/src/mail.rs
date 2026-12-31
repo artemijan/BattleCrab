@@ -101,6 +101,7 @@ impl Mailer {
         }
     }
 
+    #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.transport.is_some()
     }
@@ -255,7 +256,7 @@ fn html_escape(s: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// "https://battlecrab.com" -> "Battlecrab", for use in subjects and greetings.
+/// "<https://battlecrab.com>" -> "Battlecrab", for use in subjects and greetings.
 fn site_name_from(site_base_url: &str) -> String {
     let host = site_base_url
         .trim_start_matches("https://")

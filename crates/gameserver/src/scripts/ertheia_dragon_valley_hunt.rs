@@ -44,7 +44,7 @@ pub(super) struct ErtheiaDragonValleyHunt {
     pub previous: Option<(&'static str, &'static str)>,
     /// The quest variable that counts the kills.
     pub count_var: &'static str,
-    /// The NpcString of the kill counter in the quest log.
+    /// The `NpcString` of the kill counter in the quest log.
     pub subjugation: i32,
     /// The SP of the reward; the experience is the same.
     pub sp: i64,
@@ -117,7 +117,7 @@ impl QuestScript for ErtheiaDragonValleyHunt {
                 ctx.exit_quest(false, true);
                 ctx.give_story_quest_reward();
                 ctx.give_items(stone, 30);
-                ctx.add_exp_and_sp(543080087, self.sp);
+                ctx.add_exp_and_sp(543_080_087, self.sp);
                 return Some("33973-08.html".to_string());
             }
         }

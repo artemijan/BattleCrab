@@ -42,7 +42,7 @@ fn install_enchant_data(world: &mut World) {
             sub_level: sub,
             // A big, visible power step so the cast test can tell +N landed.
             effects: vec![SkillEffect::MagicalDamage {
-                power: 1.0 + (sub - 1000) as f64 * 10.0,
+                power: 1.0 + f64::from(sub - 1000) * 10.0,
                 debuff_modifier: 1.0,
                 races: Vec::new(),
                 race_modifier: 1.0,

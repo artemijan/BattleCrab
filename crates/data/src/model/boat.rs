@@ -16,7 +16,7 @@ use bevy_ecs::component::Component;
 /// ignored — Java departs in the same `case` that shouts "leaving now").
 #[derive(Debug, Clone)]
 pub struct DwellStage {
-    /// SystemMessageId ids to broadcast as `CreatureSay(BOAT, ...)`.
+    /// `SystemMessageId` ids to broadcast as `CreatureSay(BOAT, ...)`.
     pub messages: Vec<u32>,
     /// Delay before the next stage fires.
     pub then_ms: u64,
@@ -95,6 +95,7 @@ pub struct RouteDef {
 
 impl RouteDef {
     /// The dwell schedule of a harbor waypoint, if it has one.
+    #[must_use]
     pub fn schedule_of(&self, wp: &VehiclePathPoint) -> Option<&DockSchedule> {
         wp.schedule.map(|i| &self.schedules[i as usize])
     }
@@ -117,6 +118,7 @@ impl BoatRoutes {
         RouteId(self.0.len() as u32 - 1)
     }
 
+    #[must_use]
     pub fn get(&self, id: RouteId) -> &RouteDef {
         &self.0[id.0 as usize]
     }
@@ -161,6 +163,7 @@ pub struct InVehicle {
 
 impl InVehicle {
     /// The place in the vehicle, from its middle.
+    #[must_use]
     pub fn seat(&self) -> (i32, i32, i32) {
         (self.seat_x, self.seat_y, self.seat_z)
     }
@@ -168,6 +171,7 @@ impl InVehicle {
 
 impl Boat {
     /// The waypoint the boat is heading to (`route` must be this boat's route).
+    #[must_use]
     pub fn target(&self, route: &RouteDef) -> VehiclePathPoint {
         route.waypoints[self.leg]
     }
@@ -176,6 +180,7 @@ impl Boat {
         self.leg = (self.leg + 1) % route.waypoints.len();
     }
     /// Where the ferry is at `tick` on its current leg toward `to`.
+    #[must_use]
     pub fn along(&self, to: (i32, i32, i32), tick: u64) -> (i32, i32, i32) {
         let t = if self.travel_ticks == 0 {
             1.0

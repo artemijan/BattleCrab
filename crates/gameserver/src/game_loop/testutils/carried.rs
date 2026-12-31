@@ -3,7 +3,11 @@
 use super::*;
 use data::item_data::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;
+use data::item_data::template::TradeFlags;
+use data::model::attributes::ItemAttributes;
 use data::model::components::commerce::GroundItem;
+use data::model::inventory::ItemAppearance;
+use std::collections::BTreeMap;
 
 /// One `items` row as the DB hands it back, with the eight fields no fixture
 /// varies already set: no enchant, no augment, no mana timer, no custom types.
@@ -32,8 +36,8 @@ pub(crate) fn item_row_at(
         augment_option2: 0,
         ensoul_options: [0; 2],
         ensoul_special_option: 0,
-        appearance: Default::default(),
-        attributes: Default::default(),
+        appearance: ItemAppearance::default(),
+        attributes: ItemAttributes::default(),
     }
 }
 
@@ -65,7 +69,7 @@ pub(crate) fn inventory_rows(inv: &Inventory) -> Vec<data::model::char_data::Ite
                 } else {
                     "INVENTORY"
                 },
-                slot.map(|s| s as i32).unwrap_or(0),
+                slot.map_or(0, |s| s as i32),
             )
         })
         .collect()
@@ -238,7 +242,7 @@ pub(crate) fn shot_template(
         equip_reuse_delay_ms: 0,
         reuse_delay: 0,
         shared_reuse_group: 0,
-        enchant_options: Default::default(),
+        enchant_options: BTreeMap::default(),
         is_appearanceable: false,
         ..data::item_data::template::ItemTemplate::for_test()
     }
@@ -290,7 +294,11 @@ pub(crate) fn grant_and_equip(
 pub(crate) const FULL_PRICE_CLOCK: i64 = 1_767_787_200_000;
 
 pub(crate) fn ground_item_count(world: &World) -> usize {
-    world.ground_item_regions.values().map(|v| v.len()).sum()
+    world
+        .ground_item_regions
+        .values()
+        .map(std::vec::Vec::len)
+        .sum()
 }
 
 /// A player on client 1 with these `(item, count)`s of the dist in the bag.
@@ -324,7 +332,7 @@ pub(crate) fn use_item(world: &mut World, object_id: i32) {
 
 pub(crate) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate {
     ItemTemplate {
-        trade_flags: Default::default(),
+        trade_flags: TradeFlags::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,
         is_event_restricted: false,
@@ -334,7 +342,7 @@ pub(crate) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate
         ensoul_normal_slots: 0,
         ensoul_special_slots: 0,
         elementable: false,
-        attributes: Default::default(),
+        attributes: ItemAttributes::default(),
         time: -1,
         duration: -1,
         immediate_effect: false,
@@ -373,7 +381,7 @@ pub(crate) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate
         equip_reuse_delay_ms: 0,
         reuse_delay: 0,
         shared_reuse_group: 0,
-        enchant_options: Default::default(),
+        enchant_options: BTreeMap::default(),
         is_appearanceable: false,
         etc_item_type: EtcItemType::Other,
         enchant_enabled: false,

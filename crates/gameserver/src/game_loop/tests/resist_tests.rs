@@ -4,6 +4,7 @@ use super::*;
 use crate::game_loop::helpers::stat_mul;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::effects::handle_buff_expire;
+use data::model::formulas::land_rate::LandRateBounds;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
@@ -107,7 +108,7 @@ fn resist_multiplier_lowers_the_landing_rate() {
         (1.3, 90.0, "Touch of Death: 104, clamped after the multiply"),
         (0.01, 10.0, "the floor holds under a crushing resistance"),
     ] {
-        let no_ranges = Default::default();
+        let no_ranges = LandRateBounds::default();
         let got = calc_effect_land_rate(40, 50, 0, 40, resistance, 1.0, 1.0, 0.0, 1.0, no_ranges);
         assert!((got - expected).abs() < 1e-9, "{why}: got {got}");
     }
@@ -115,7 +116,18 @@ fn resist_multiplier_lowers_the_landing_rate() {
     // An always-lands debuff (`activate_rate == -1`) ignores resistance
     // entirely, as in Java (the early return precedes the whole formula).
     assert_eq!(
-        calc_effect_land_rate(40, -1, 0, 40, 0.01, 1.0, 1.0, 0.0, 1.0, Default::default()),
+        calc_effect_land_rate(
+            40,
+            -1,
+            0,
+            40,
+            0.01,
+            1.0,
+            1.0,
+            0.0,
+            1.0,
+            LandRateBounds::default()
+        ),
         100.0
     );
 }

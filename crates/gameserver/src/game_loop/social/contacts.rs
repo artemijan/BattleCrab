@@ -64,8 +64,7 @@ fn add(world: &mut World, player: i32, name: &str) -> bool {
     let own_name = world
         .objects
         .get_component::<Player>(&player)
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|p| p.name.clone());
     let contact_id = mail::char_id_by_name(world, name);
     if list.iter().any(|c| c == name) {
         send_sm_to_player(

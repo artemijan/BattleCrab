@@ -431,7 +431,9 @@ mod tests {
     };
 
     fn at(day: i64, hour: i32, min: i32) -> i64 {
-        day * MILLIS_PER_DAY + hour as i64 * MILLIS_PER_HOUR + min as i64 * MILLIS_PER_MINUTE
+        day * MILLIS_PER_DAY
+            + i64::from(hour) * MILLIS_PER_HOUR
+            + i64::from(min) * MILLIS_PER_MINUTE
     }
 
     #[test]

@@ -279,7 +279,7 @@ fn unstuck_says_nothing_when_the_cast_is_refused() {
 
 /// `/loc` (user command 0): inside a mapped region the region's `locId` is
 /// sent as the system-message id with the three coordinates; outside any
-/// region the CURRENT_LOCATION_S1 fallback carries them as text. Unknown
+/// region the `CURRENT_LOCATION_S1` fallback carries them as text. Unknown
 /// command ids are silent for ordinary players.
 #[test]
 fn loc_user_command_reports_region() {
@@ -447,9 +447,9 @@ fn the_noble_list_page_gates_on_nobless() {
 const TELE_DIST: &str = data::DIST_GAME;
 
 /// Roxxy's real Talking Island spawn (`spawns/Gludio/Gludio.xml`).
-const ROXXY: (i32, i32, i32) = (-84108, 244604, -3729);
+const ROXXY: (i32, i32, i32) = (-84108, 244_604, -3729);
 /// Inside Gludio castle's `SiegeZone` (the blacksmith's dist spawn).
-const IN_GLUDIO_CASTLE: (i32, i32, i32) = (-17680, 109519, -2656);
+const IN_GLUDIO_CASTLE: (i32, i32, i32) = (-17680, 109_519, -2656);
 
 /// `Teleporter.showChatWindow` resolves its castle through
 /// `CastleManager.getCastle(this)` — strict `checkIfInZone` containment — not

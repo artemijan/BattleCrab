@@ -87,12 +87,12 @@ const CHANCE_BIG: i32 = 10;
 const VANISH_SKILL: i32 = 6234;
 
 // The barks (client `NpcStringId`s).
-const SAY_BRIBE: i32 = 1800832; // Wait... save me, and I'll give you 10,000,000 adena!
-const SAY_SCARED: [i32; 2] = [1800833, 1800834]; // I don't want to fight / Is this really necessary?
-const SAY_THANKS: [i32; 2] = [1800835, 1800836]; // Th-thanks... / I'll give you 10,000,000 adena like I promised!
-const SAY_SORRY: [i32; 2] = [1800835, 1800871]; // Th-thanks... / Sorry, but this is all I have...
-const SAY_LIE: [i32; 2] = [1800837, 1800838]; // ...was a lie, see ya! / You're pretty dumb...
-const SAY_DEATH: [i32; 2] = [1800839, 1800840]; // A curse upon you! / I really didn't want to fight...
+const SAY_BRIBE: i32 = 1_800_832; // Wait... save me, and I'll give you 10,000,000 adena!
+const SAY_SCARED: [i32; 2] = [1_800_833, 1_800_834]; // I don't want to fight / Is this really necessary?
+const SAY_THANKS: [i32; 2] = [1_800_835, 1_800_836]; // Th-thanks... / I'll give you 10,000,000 adena like I promised!
+const SAY_SORRY: [i32; 2] = [1_800_835, 1_800_871]; // Th-thanks... / Sorry, but this is all I have...
+const SAY_LIE: [i32; 2] = [1_800_837, 1_800_838]; // ...was a lie, see ya! / You're pretty dumb...
+const SAY_DEATH: [i32; 2] = [1_800_839, 1_800_840]; // A curse upon you! / I really didn't want to fight...
 
 pub struct FrightenedRagnaOrc;
 
@@ -147,7 +147,7 @@ impl QuestScript for FrightenedRagnaOrc {
                     .world
                     .objects
                     .get_component::<data::model::components::stats::Vitals>(&npc)
-                    .is_some_and(|v| v.cur_hp < v.max_hp as f64 * 0.2);
+                    .is_some_and(|v| v.cur_hp < f64::from(v.max_hp) * 0.2);
                 if low_hp {
                     ctx.add_timer("reward", 10_000, npc, attacker);
                     ctx.npc_say(SAY_BRIBE);

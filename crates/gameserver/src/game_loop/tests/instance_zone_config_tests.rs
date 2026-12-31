@@ -172,7 +172,7 @@ fn a_zero_eject_time_arms_nothing() {
     instances::enter(&mut world, 100, iid);
     mark_dead(&mut world, 100);
     instances::arm_eject_on_death(&mut world, 100);
-    assert!(world.scheduler.pending_ticks_for_test().is_empty());
+    commons::assert_empty!(world.scheduler.pending_ticks_for_test());
 }
 
 /// `RestorePlayerInstance` (**True**) remembers the instance across a logout

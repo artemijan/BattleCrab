@@ -71,7 +71,8 @@ pub(crate) fn on_monster_killed(world: &mut World, killer_oid: i32, monster_oid:
     }
     // `player instanceof Player`: a summon's kill is not its owner's.
     if !world.objects.has_component::<Player>(&killer_oid)
-        || !crate::game_loop::npc::npc_template(world, monster_oid).is_some_and(|t| t.is_monster())
+        || !crate::game_loop::npc::npc_template(world, monster_oid)
+            .is_some_and(data::npc_data::NpcTemplate::is_monster)
     {
         return;
     }

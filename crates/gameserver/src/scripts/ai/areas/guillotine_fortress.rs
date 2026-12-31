@@ -21,7 +21,7 @@ const MONSTERS: [i32; 16] = [
 ];
 const CHAOS_SHIELD: (i32, i32) = (15208, 9);
 const PROOF_OF_SURVIVAL: i32 = 34898;
-const CHAOS_SHIELD_BREAKTHROUGH: i32 = 1801773;
+const CHAOS_SHIELD_BREAKTHROUGH: i32 = 1_801_773;
 const BOTTOM_CENTER: i32 = 7;
 
 /// The script value of a monster whose shield is up, and broken.
@@ -139,9 +139,9 @@ impl QuestScript for Spirit {
     fn on_timer_event(&self, ctx: &mut QuestCtx, _event: &str) {
         // Their lines follow each other in the client's table.
         let (first, count) = match ctx.npc_id {
-            33682 => (1801495, 12),
-            33683 => (1801507, 9),
-            _ => (1801516, 11),
+            33682 => (1_801_495, 12),
+            33683 => (1_801_507, 9),
+            _ => (1_801_516, 11),
         };
         let line = first + ctx.roll(count);
         // `broadcastSay(NPC_GENERAL, line, 1000)`: heard within 1000, not

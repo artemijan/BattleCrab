@@ -29,7 +29,7 @@ pub(super) fn show_shell(
     }
 }
 
-/// `//bbs` (AdminBBS) — the GM shortcut onto the board's home page.
+/// `//bbs` (`AdminBBS`) — the GM shortcut onto the board's home page.
 pub(crate) fn open_home_for_admin(world: &mut World, client_id: u32, object_id: i32) {
     show_home(world, client_id, object_id, "_bbshome");
 }
@@ -69,7 +69,10 @@ pub(super) fn show_home(world: &mut World, client_id: u32, object_id: i32, comma
         // Retail home counters. The favorite count reads the same store the
         // `FavoriteBoard` maintains; region/clan stay 0 with the retail forum
         // boards (see the module header's deferral).
-        let favs = world.bbs_favorites.get(&object_id).map_or(0, |f| f.len());
+        let favs = world
+            .bbs_favorites
+            .get(&object_id)
+            .map_or(0, std::vec::Vec::len);
         html = html.replace("%fav_count%", &favs.to_string());
         // `getRegionCount` returns 0 in Java itself (left unimplemented there).
         html = html.replace("%region_count%", "0");

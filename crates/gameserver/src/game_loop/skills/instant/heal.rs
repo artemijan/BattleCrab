@@ -37,13 +37,11 @@ pub(in crate::game_loop::skills) fn hp_drain(
     let cur_hp = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.cur_hp.floor())
-        .unwrap_or(0.0);
+        .map_or(0.0, |v| v.cur_hp.floor());
     let cur_cp = world
         .objects
         .get_component::<data::model::components::stats::PlayerVitals>(&target_oid)
-        .map(|v| v.cur_cp.floor())
-        .unwrap_or(0.0);
+        .map_or(0.0, |v| v.cur_cp.floor());
     let drain = if cur_cp > 0.0 {
         if damage < cur_cp {
             0.0
@@ -63,8 +61,7 @@ pub(in crate::game_loop::skills) fn hp_drain(
             let cur = world
                 .objects
                 .get_component::<Vitals>(&caster_oid)
-                .map(|v| v.cur_hp as i32)
-                .unwrap_or(0);
+                .map_or(0, |v| v.cur_hp as i32);
             helpers::send_to_client(
                 world,
                 client_id,
@@ -120,7 +117,7 @@ fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) 
         // NPCs have no CP pool at all.
         return;
     };
-    let max_cp = cp.max_cp as f64;
+    let max_cp = f64::from(cp.max_cp);
     let ceiling = crate::game_loop::helpers::stat_value(
         world,
         target_oid,
@@ -142,20 +139,20 @@ fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) 
         }
         effects::broadcast_vitals(world, target_oid);
     }
-    if target_oid != caster_oid {
+    if target_oid == caster_oid {
+        helpers::send_sm_to_player(
+            world,
+            target_oid,
+            sm_ids::S1_CP_HAS_BEEN_RESTORED,
+            &[SmParam::Int(amount as i32)],
+        );
+    } else {
         let caster_name = effects::caster_display_name(world, caster_oid);
         helpers::send_sm_to_player(
             world,
             target_oid,
             sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1,
             &[SmParam::Text(caster_name), SmParam::Int(amount as i32)],
-        );
-    } else {
-        helpers::send_sm_to_player(
-            world,
-            target_oid,
-            sm_ids::S1_CP_HAS_BEEN_RESTORED,
-            &[SmParam::Int(amount as i32)],
         );
     }
 }
@@ -174,7 +171,7 @@ fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
         if vitals.dead {
             return;
         }
-        vitals.cur_hp = (vitals.cur_hp + amount).min(vitals.max_hp as f64);
+        vitals.cur_hp = (vitals.cur_hp + amount).min(f64::from(vitals.max_hp));
     }
     broadcast_hp_bar(world, target_oid, 0);
 }
@@ -230,10 +227,10 @@ enum HealLine {
 
 /// `HealPercent`/`Hp`'s choice: `effector != effected` names the effector.
 fn restored_line(caster_oid: i32, target_oid: i32) -> HealLine {
-    if caster_oid != target_oid {
-        HealLine::RestoredBy
-    } else {
+    if caster_oid == target_oid {
         HealLine::Restored
+    } else {
+        HealLine::RestoredBy
     }
 }
 
@@ -271,8 +268,7 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64,
     let cur_hp = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.cur_hp as i32)
-        .unwrap_or(0);
+        .map_or(0, |v| v.cur_hp as i32);
     helpers::send_to_client(
         world,
         client_id,
@@ -447,7 +443,7 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
             world,
             target_oid,
             Stat::MaxRecoverableCp,
-            cp.max_cp as f64,
+            f64::from(cp.max_cp),
         );
         let cp_amount = (amount - heal_amount).min(max_cp - cp.cur_cp).max(0.0);
         if cp_amount != 0.0 {
@@ -458,7 +454,14 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
             if let Some(v) = world.objects.get_component_mut::<PlayerVitals>(&target_oid) {
                 v.cur_cp = new_cp + additional_cp;
             }
-            if caster_oid != target_oid {
+            if caster_oid == target_oid {
+                helpers::send_sm_to_player(
+                    world,
+                    target_oid,
+                    sm_ids::S1_CP_HAS_BEEN_RESTORED,
+                    &[SmParam::Int((cp_amount + additional_cp) as i32)],
+                );
+            } else {
                 let name = effects::caster_display_name(world, caster_oid);
                 helpers::send_sm_to_player(
                     world,
@@ -468,13 +471,6 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
                         SmParam::Text(name),
                         SmParam::Int((cp_amount + additional_cp) as i32),
                     ],
-                );
-            } else {
-                helpers::send_sm_to_player(
-                    world,
-                    target_oid,
-                    sm_ids::S1_CP_HAS_BEEN_RESTORED,
-                    &[SmParam::Int((cp_amount + additional_cp) as i32)],
                 );
             }
         }
@@ -562,7 +558,7 @@ pub(in crate::game_loop::skills) fn heal_percent(
     let Some(max_hp) = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.max_hp as f64)
+        .map(|v| f64::from(v.max_hp))
     else {
         return;
     };

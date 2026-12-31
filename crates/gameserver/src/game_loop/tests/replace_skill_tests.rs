@@ -20,7 +20,7 @@ fn panel(world: &World) -> (i32, i32) {
     (sc.id, sc.level)
 }
 
-/// Resonant Halo: while it lasts, Radiant Crash is Radiant Crash (AoE), in
+/// Resonant Halo: while it lasts, Radiant Crash is Radiant Crash (`AoE`), in
 /// the book and on the panel; the save keeps the original; at the end it all
 /// comes back.
 #[test]

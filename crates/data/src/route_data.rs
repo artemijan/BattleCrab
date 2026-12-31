@@ -67,6 +67,7 @@ pub struct RouteData {
 }
 
 impl RouteData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -112,12 +113,12 @@ impl RouteData {
             };
             match e.name().as_ref() {
                 "route" => {
-                    let repeat = crate::xml::attr_str_ci(&e, "repeat").as_deref() == Some("true");
-                    let repeat_style = crate::xml::attr_str_ci(&e, "repeatStyle")
+                    let repeat = xml::attr_str_ci(&e, "repeat").as_deref() == Some("true");
+                    let repeat_style = xml::attr_str_ci(&e, "repeatStyle")
                         .and_then(|s| s.parse().ok())
                         .unwrap_or(RepeatStyle::None);
                     cur = Some(WalkRoute {
-                        name: crate::xml::attr_str_ci(&e, "name").unwrap_or_default(),
+                        name: xml::attr_str_ci(&e, "name").unwrap_or_default(),
                         repeat,
                         repeat_style,
                         nodes: Vec::new(),
@@ -126,9 +127,7 @@ impl RouteData {
                 "target" => {
                     // Java parses all four with `Integer.parseInt` and skips the
                     // target on any failure.
-                    let num = |k: &str| {
-                        crate::xml::attr_str_ci(&e, k).and_then(|v| v.parse::<i32>().ok())
-                    };
+                    let num = |k: &str| xml::attr_str_ci(&e, k).and_then(|v| v.parse::<i32>().ok());
                     if let (Some(id), Some(x), Some(y), Some(z)) =
                         (num("id"), num("spawnX"), num("spawnY"), num("spawnZ"))
                     {
@@ -146,11 +145,11 @@ impl RouteData {
                             x: attr_i(&e, "X"),
                             y: attr_i(&e, "Y"),
                             z: attr_i(&e, "Z"),
-                            delay: crate::xml::attr_str_ci(&e, "delay")
+                            delay: xml::attr_str_ci(&e, "delay")
                                 .and_then(|v| v.parse().ok())
                                 .unwrap_or(0),
-                            run: crate::xml::attr_str_ci(&e, "run").as_deref() == Some("true"),
-                            chat: crate::xml::attr_str_ci(&e, "string").unwrap_or_default(),
+                            run: xml::attr_str_ci(&e, "run").as_deref() == Some("true"),
+                            chat: xml::attr_str_ci(&e, "string").unwrap_or_default(),
                         });
                     }
                 }
@@ -165,6 +164,7 @@ impl RouteData {
     /// `WalkingManager.onSpawn` → `NpcRoutesHolder.getRouteName(npc)`: the
     /// route a spawn of `npc_id` at `spawn_loc` walks. An id that is targeted
     /// but spawned somewhere no target names walks nothing.
+    #[must_use]
     pub fn route_for_spawn(
         &self,
         npc_id: i32,
@@ -175,10 +175,12 @@ impl RouteData {
     }
 
     /// `WalkingManager.isTargeted(npc)` — any route names this npc id.
+    #[must_use]
     pub fn is_targeted(&self, npc_id: i32) -> bool {
         self.by_npc.contains_key(&npc_id)
     }
 
+    #[must_use]
     pub fn get(&self, idx: usize) -> Option<&WalkRoute> {
         self.routes.get(idx)
     }
@@ -192,13 +194,14 @@ impl RouteData {
             .insert(spawn_loc, route_idx);
     }
 
+    #[must_use]
     pub fn attached_npcs(&self) -> usize {
         self.by_npc.len()
     }
 }
 
 fn attr_i(e: &quick_xml::events::BytesStart, key: &str) -> i32 {
-    crate::xml::attr_str_ci(e, key)
+    xml::attr_str_ci(e, key)
         .and_then(|v| v.parse().ok())
         .unwrap_or(0)
 }

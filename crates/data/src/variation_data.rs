@@ -70,15 +70,14 @@ impl OptionCategory {
 /// category is one entry, with the later chance (kept at its first place).
 fn merge_repeated_options(category: &mut OptionCategory) {
     let mut at: FxHashMap<i32, usize> =
-        FxHashMap::with_capacity_and_hasher(category.options.len(), Default::default());
+        FxHashMap::with_capacity_and_hasher(category.options.len(), rustc_hash::FxBuildHasher);
     let mut merged: Vec<(i32, f64)> = Vec::with_capacity(category.options.len());
     for &(id, chance) in &category.options {
-        match at.get(&id) {
-            Some(&i) => merged[i].1 = chance,
-            None => {
-                at.insert(id, merged.len());
-                merged.push((id, chance));
-            }
+        if let Some(&i) = at.get(&id) {
+            merged[i].1 = chance;
+        } else {
+            at.insert(id, merged.len());
+            merged.push((id, chance));
         }
     }
     category.options = merged;
@@ -149,13 +148,15 @@ pub struct VariationData {
 }
 
 impl VariationData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
     /// [`Self::load_from`], then Java's `OptionData.getOptions(id) == null`
-    /// skip: an option id OptionData does not know is left out of its
+    /// skip: an option id `OptionData` does not know is left out of its
     /// category (Java logs "Null option for id … mineral …").
+    #[must_use]
     pub fn load_checked(file_path: &str, options: &crate::OptionData) -> Self {
         let mut data = Self::load_from(file_path);
         for (&mineral, variation) in &mut data.variations {
@@ -194,16 +195,19 @@ impl VariationData {
         data
     }
 
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
     /// Number of loaded life-stone variations (Java `getVariationCount`).
+    #[must_use]
     pub fn variation_count(&self) -> usize {
         self.variations.len()
     }
 
     /// Whether `mineral_id` is a known life stone.
+    #[must_use]
     pub fn has_variation(&self, mineral_id: i32) -> bool {
         self.variations.contains_key(&mineral_id)
     }
@@ -232,12 +236,14 @@ impl VariationData {
     }
 
     /// The make/cancel fee for augmenting `item_id` with `mineral_id`.
+    #[must_use]
     pub fn fee(&self, item_id: i32, mineral_id: i32) -> Option<&VariationFee> {
         self.fees.get(&item_id)?.get(&mineral_id)
     }
 
     /// Java `hasFeeData`: whether `item_id` can be augmented at all, whichever
     /// mineral is used.
+    #[must_use]
     pub fn has_fee_data(&self, item_id: i32) -> bool {
         self.fees.contains_key(&item_id)
     }
@@ -245,6 +251,7 @@ impl VariationData {
     /// Java `getCancelFee`: the adena cost to remove `item_id`'s augment. Falls
     /// back to any fee for the item when the exact mineral isn't listed;
     /// `None` when the item has no fee data at all.
+    #[must_use]
     pub fn cancel_fee(&self, item_id: i32, mineral_id: i32) -> Option<i64> {
         let fees = self.fees.get(&item_id)?;
         fees.get(&mineral_id)
@@ -320,10 +327,12 @@ impl VariationData {
                         let group_id = attr(&e, "itemGroup").and_then(parse_i32).unwrap_or(0);
                         let fee = VariationFee {
                             item_id: attr(&e, "itemId").and_then(parse_i32).unwrap_or(0),
-                            item_count: attr(&e, "itemCount").and_then(parse_i32).unwrap_or(0)
-                                as i64,
-                            cancel_fee: attr(&e, "cancelFee").and_then(parse_i32).unwrap_or(0)
-                                as i64,
+                            item_count: i64::from(
+                                attr(&e, "itemCount").and_then(parse_i32).unwrap_or(0),
+                            ),
+                            cancel_fee: i64::from(
+                                attr(&e, "cancelFee").and_then(parse_i32).unwrap_or(0),
+                            ),
                         };
                         cur_fee = Some((group_id, fee));
                         cur_fee_minerals = Vec::new();
@@ -346,7 +355,7 @@ impl VariationData {
                 Event::End(e) => match e.name().as_ref() {
                     "optionCategory" => {
                         merge_repeated_options(&mut cur_category);
-                        cur_group.categories.push(std::mem::take(&mut cur_category))
+                        cur_group.categories.push(std::mem::take(&mut cur_category));
                     }
                     "optionGroup" => {
                         let slot = cur_order.min(1);

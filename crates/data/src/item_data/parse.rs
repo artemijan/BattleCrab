@@ -1,4 +1,4 @@
-//! Reading `data/stats/items/*.xml` into [`super::ItemTemplate`]s — the port
+//! Reading `data/stats/items/*.xml` into [`ItemTemplate`]s — the port
 //! of Java's `DocumentItem`.
 
 use super::kinds::{
@@ -16,12 +16,14 @@ use super::{
     slot_mask,
 };
 use crate::item_cond::{self, CondBuilder, ItemCondition};
+use crate::model::attributes::ItemAttributes;
 use crate::model::stats::{Element, Stat};
 use crate::xml;
 use crate::xml::{attr_f64, attr_i32, attr_i64, attr_pairs, attr_parse, attr_str};
 use commons::util::lookup;
 use quick_xml::events::Event;
 use rustc_hash::FxHashMap;
+use std::collections::BTreeMap;
 use std::str::FromStr;
 
 /// `damage_range` is `a;b;radius;angle`; Java only reads it when all four parts
@@ -107,7 +109,7 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                 cur_item_skills.clear();
                 cur_conditions.clear();
                 cur_stats = ItemStats::default();
-                cur_attributes = Default::default();
+                cur_attributes = ItemAttributes::default();
             }
             Event::Start(e) if e.name().as_ref() == "stats" => {
                 in_stats = true;
@@ -318,7 +320,11 @@ fn make_template(
     pre_conditions: Vec<ItemCondition>,
 ) -> ItemTemplate {
     let is_quest_item = flag(attrs, "is_questitem", false);
-    let part = slot_mask(attrs.get("bodypart").map(|s| s.as_str()).unwrap_or("none"));
+    let part = slot_mask(
+        attrs
+            .get("bodypart")
+            .map_or("none", std::string::String::as_str),
+    );
 
     let (type1, type2) = match kind {
         ItemKind::Weapon => (TYPE1_WEAPON_RING_EARRING_NECKLACE, TYPE2_WEAPON),
@@ -430,7 +436,7 @@ fn make_template(
         equip_reuse_delay_ms: number(attrs, "equip_reuse_delay", 0i32).saturating_mul(1000),
         reuse_delay,
         shared_reuse_group: number(attrs, "shared_reuse_group", 0),
-        enchant_options: Default::default(),
+        enchant_options: BTreeMap::default(),
         is_appearanceable: flag(attrs, "isAppearanceable", false),
         etc_item_type: parsed(attrs, "etcitem_type").unwrap_or_default(),
         enchant_enabled: flag(attrs, "enchant_enabled", false),
@@ -459,7 +465,7 @@ fn make_template(
         ensoul_normal_slots: number(attrs, "ensoulNormalSlots", 0),
         ensoul_special_slots: number(attrs, "ensoulSpecialSlots", 0),
         elementable: flag(attrs, "element_enabled", false),
-        attributes: Default::default(),
+        attributes: ItemAttributes::default(),
     }
 }
 

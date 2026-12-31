@@ -1,5 +1,5 @@
 //! Life-state commands — `AdminHeal`/`AdminRes`, the `//set_hp`/`//set_mp`/
-//! `//set_cp` EditChar vitals, and `AdminKill`. All operate on the current
+//! `//set_cp` `EditChar` vitals, and `AdminKill`. All operate on the current
 //! target (or the GM) and push the resulting `StatusUpdate`.
 
 use crate::game_loop::admin::lookup::find_online_player;
@@ -47,7 +47,7 @@ pub(super) fn admin_heal(world: &mut World, client_id: u32, object_id: i32, args
 }
 
 /// Java `//heal` on one creature: HP/MP → max (CP → max for players), no revive.
-/// StatusUpdate goes to the player (+ party), or is broadcast near an NPC.
+/// `StatusUpdate` goes to the player (+ party), or is broadcast near an NPC.
 /// Also the `_bbsheal` community-board action.
 pub(crate) fn heal_creature(world: &mut World, target: i32) {
     let is_player = world.objects.has_component::<Player>(&target);
@@ -60,13 +60,13 @@ pub(crate) fn heal_creature(world: &mut World, target: i32) {
         if v.dead {
             return;
         }
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
+        v.cur_hp = f64::from(v.max_hp);
+        v.cur_mp = f64::from(v.max_mp);
         (v.max_hp, v.max_mp)
     };
     let mut updates = vec![(sut::CUR_HP, max_hp), (sut::CUR_MP, max_mp)];
     if is_player && let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&target) {
-        pv.cur_cp = pv.max_cp as f64;
+        pv.cur_cp = f64::from(pv.max_cp);
         updates.push((sut::CUR_CP, pv.max_cp));
     }
     let packet = server_packets::status_update(
@@ -234,16 +234,13 @@ pub(super) fn set_vital(
                 let Some(v) = world.objects.get_component_mut::<Vitals>(&target) else {
                     return;
                 };
-                match vital {
-                    Vital::Hp => {
-                        v.cur_hp = value.clamp(0.0, v.max_hp as f64);
-                        v.dead = v.cur_hp < 0.5;
-                        (sut::CUR_HP, v.cur_hp as i32)
-                    }
-                    _ => {
-                        v.cur_mp = value.clamp(0.0, v.max_mp as f64);
-                        (sut::CUR_MP, v.cur_mp as i32)
-                    }
+                if vital == Vital::Hp {
+                    v.cur_hp = value.clamp(0.0, f64::from(v.max_hp));
+                    v.dead = v.cur_hp < 0.5;
+                    (sut::CUR_HP, v.cur_hp as i32)
+                } else {
+                    v.cur_mp = value.clamp(0.0, f64::from(v.max_mp));
+                    (sut::CUR_MP, v.cur_mp as i32)
                 }
             }
             Vital::Cp => {
@@ -251,7 +248,7 @@ pub(super) fn set_vital(
                 let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&target) else {
                     return;
                 };
-                pv.cur_cp = value.clamp(0.0, pv.max_cp as f64);
+                pv.cur_cp = value.clamp(0.0, f64::from(pv.max_cp));
                 (sut::CUR_CP, pv.cur_cp as i32)
             }
         }
@@ -344,8 +341,8 @@ fn kill_sweep(world: &World, center: i32, gm_oid: i32, radius: i32, players: boo
         .into_iter()
         .filter(|&oid| oid != gm_oid)
         .filter(|&oid| {
-            !crate::game_loop::npc::npc_template(world, oid)
-                .is_some_and(|t| t.type_name == "FriendlyNpc")
+            crate::game_loop::npc::npc_template(world, oid)
+                .is_none_or(|t| t.type_name != "FriendlyNpc")
         })
         .collect()
 }

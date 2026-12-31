@@ -14,6 +14,7 @@ use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets::{self, sm_ids};
+use std::fmt::Write as _;
 
 use super::{lookup::find_online_player, send_message};
 
@@ -280,19 +281,18 @@ pub(super) fn admin_snoop(world: &mut World, client_id: u32, object_id: i32, ful
     } else {
         None
     };
-    let target = match named {
-        Some(t) => t,
-        None => {
-            let Some(t) = target::current(world, object_id) else {
-                send_sm_bare_to_client(world, client_id, sm_ids::SELECT_TARGET);
-                return;
-            };
-            if !world.objects.has_component::<Player>(&t) {
-                send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-                return;
-            }
-            t
+    let target = if let Some(t) = named {
+        t
+    } else {
+        let Some(t) = target::current(world, object_id) else {
+            send_sm_bare_to_client(world, client_id, sm_ids::SELECT_TARGET);
+            return;
+        };
+        if !world.objects.has_component::<Player>(&t) {
+            send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+            return;
         }
+        t
     };
     // `player.addSnooper(gm)` + `gm.addSnooped(player)`, both deduplicated.
     if let Some(t) = world.objects.get_component_mut::<Player>(&target)
@@ -341,8 +341,7 @@ fn gm_name(world: &World, object_id: i32) -> String {
     world
         .objects
         .get_component::<Player>(&object_id)
-        .map(|p| p.name.clone())
-        .unwrap_or_else(|| "System".to_string())
+        .map_or_else(|| "System".to_string(), |p| p.name.clone())
 }
 
 /// [`gm_name`] of the player on `client_id`.
@@ -412,8 +411,7 @@ pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32
             let ip = player_ip(world, target).unwrap_or_else(|| "null".to_string());
             let hwid = super::helpers::client_for_player(world, target)
                 .and_then(|cid| world.hwids.get(&cid))
-                .map(|h| h.mac_address.clone())
-                .unwrap_or_else(|| "Unknown".to_string());
+                .map_or_else(|| "Unknown".to_string(), |h| h.mac_address.clone());
             super::menu::show_admin_html_replace(
                 world,
                 client_id,
@@ -466,10 +464,11 @@ fn punishment_info(world: &mut World, client_id: u32, key: Option<&str>, af: Opt
                 "never".to_string()
             };
             let t = ptype.into_str();
-            rows.push_str(&format!(
+            let _ = write!(
+                rows,
                 "<tr><td><font color=\"LEVEL\">{t}</font></td><td>{expire}</td><td><a action=\"bypass -h admin_punishment_remove {name} {} {t}\">Remove</a></td></tr>",
                 affect.into_str()
-            ));
+            );
         }
     }
     super::menu::show_admin_html_replace(
@@ -597,17 +596,16 @@ pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id:
 /// blocking the game thread for the lookup as Java blocks its handler (a GM
 /// command, rare). The key stays as typed either way.
 fn check_ban_ip(game_server_hosts: &[String], key: &str) -> Result<(), String> {
-    let addr: std::net::IpAddr = match key.parse() {
-        Ok(addr) => addr,
-        Err(_) => {
-            use std::net::ToSocketAddrs;
-            (key, 0)
-                .to_socket_addrs()
-                .ok()
-                .and_then(|mut addrs| addrs.next())
-                .map(|a| a.ip())
-                .ok_or_else(|| format!("{key}: Name or service not known"))?
-        }
+    let addr: std::net::IpAddr = if let Ok(addr) = key.parse() {
+        addr
+    } else {
+        use std::net::ToSocketAddrs;
+        (key, 0)
+            .to_socket_addrs()
+            .ok()
+            .and_then(|mut addrs| addrs.next())
+            .map(|a| a.ip())
+            .ok_or_else(|| format!("{key}: Name or service not known"))?
     };
     if addr.is_loopback() {
         return Err("You cannot ban any local address!".to_string());

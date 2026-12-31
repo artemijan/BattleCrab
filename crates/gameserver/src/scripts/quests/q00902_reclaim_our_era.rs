@@ -31,9 +31,9 @@ const BOSSES: [(i32, i32, i32); 7] = [
 const KILL_NPCS: [i32; 7] = [25309, 25299, 25667, 25668, 25669, 25670, 25701];
 /// Each mark: the proofs and adena it pays.
 const PAY: [(i32, i64, i64); 3] = [
-    (SHATTERED_BONES, 1, 134038),
-    (STAKATO_CLAW, 3, 210119),
-    (ANAIS_SCROLL, 3, 348155),
+    (SHATTERED_BONES, 1, 134_038),
+    (STAKATO_CLAW, 3, 210_119),
+    (ANAIS_SCROLL, 3, 348_155),
 ];
 const MIN_LEVEL: i32 = 80;
 

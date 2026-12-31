@@ -374,14 +374,14 @@ fn the_call_to_awaken() {
     set_level_class(&mut world, PLAYER, 84, 88);
     drain(&mut rx);
     quests::dispatch::notify_level_changed(&mut world, PLAYER, 83, 84);
-    assert!(calls(&drain(&mut rx)).is_empty());
+    commons::assert_empty!(calls(&drain(&mut rx)));
     quests::dispatch::handle_request_call_to_change_class(&mut world, 1);
     assert_eq!(instance_of(&world, PLAYER), 0);
     set_level_class(&mut world, PLAYER, 85, 88);
     quests::dispatch::notify_level_changed(&mut world, PLAYER, 84, 85);
     let next = world.data.skill_trees.next_classes(88);
     assert_eq!(calls(&drain(&mut rx)), next);
-    assert!(!next.is_empty());
+    assert_ne!(next, [] as [i32; 0]);
 }
 
 #[test]

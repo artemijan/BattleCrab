@@ -45,6 +45,7 @@ pub struct ActionData {
 }
 
 impl ActionData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -52,7 +53,7 @@ impl ActionData {
         let mut action_ids = Vec::new();
         let mut rows: FxHashMap<i32, ActionRow> = FxHashMap::default();
         let mut skill_actions: FxHashMap<i32, i32> = FxHashMap::default();
-        let content = crate::xml::read_required("ActionData", file_path, ACTION_DATA_FILE);
+        let content = xml::read_required("ActionData", file_path, ACTION_DATA_FILE);
         for event in xml::events(&content) {
             match event {
                 Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "action" => {
@@ -88,6 +89,7 @@ impl ActionData {
         }
     }
 
+    #[must_use]
     pub fn action_ids(&self) -> &[i32] {
         &self.action_ids
     }
@@ -95,11 +97,13 @@ impl ActionData {
     /// The row an action id dispatches through, if the file declares one.
     /// `None` here is Java's `actionHolder == null` — the fallback switch in
     /// `RequestActionUse.runImpl`.
+    #[must_use]
     pub fn row(&self, action_id: i32) -> Option<&ActionRow> {
         self.rows.get(&action_id)
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -107,6 +111,7 @@ impl ActionData {
     /// Java `getSkillActionId`: the summon action-bar button that casts
     /// `skill_id`, or `-1`. `SkillCaster.startCasting` puts it in a summon's
     /// `MagicSkillUse` so the client greys that button for the reuse.
+    #[must_use]
     pub fn skill_action_id(&self, skill_id: i32) -> i32 {
         self.skill_actions.get(&skill_id).copied().unwrap_or(-1)
     }
@@ -121,6 +126,7 @@ impl ActionData {
     /// `ServitorSkillUse` bindings. 105 rows ship on this dist; 13 name a skill
     /// one of the six summonable servitors actually has, which is what makes
     /// them reachable.
+    #[must_use]
     pub fn servitor_skill(&self, action_id: i32) -> Option<i32> {
         self.bound_skill(action_id, "ServitorSkillUse")
     }
@@ -128,6 +134,7 @@ impl ActionData {
     /// The skill an action id tells the **pet** to cast (`PetSkillUse`, 57
     /// rows). Unlike the servitor bindings the option is a skill id whose
     /// *level* comes from the pet's own `PetData`, not from the row.
+    #[must_use]
     pub fn pet_skill(&self, action_id: i32) -> Option<i32> {
         self.bound_skill(action_id, "PetSkillUse")
     }

@@ -30,13 +30,14 @@ use crate::item_data::{SLOT_HAIR, SLOT_HAIR2, SLOT_HAIRALL, SLOT_LR_HAND};
 /// it. Every other grade takes the default arm, so below R the defence bonus
 /// is **grade-independent**: a +4 D-grade helmet gains exactly what a +4
 /// S-grade one does.
+#[must_use]
 pub fn enchant_def_bonus(crystal: CrystalType, blessed: bool, enchant: i32) -> f64 {
     match crystal.plus() {
         CrystalType::R => {
             let b = blessed_bonus(blessed);
-            2.0 * b * enchant as f64 + 6.0 * b * 0.max(enchant - 3) as f64
+            2.0 * b * f64::from(enchant) + 6.0 * b * f64::from(0.max(enchant - 3))
         }
-        _ => enchant as f64 + 3.0 * 0.max(enchant - 3) as f64,
+        _ => f64::from(enchant) + 3.0 * f64::from(0.max(enchant - 3)),
     }
 }
 
@@ -57,9 +58,10 @@ fn blessed_bonus(blessed: bool) -> f64 {
 /// Unlike the defence table this one *is* graded — and note that `default`
 /// catches both D-grade and no-grade, so a gradeless staff still gains 2 per
 /// level.
+#[must_use]
 pub fn enchant_m_atk_bonus(crystal: CrystalType, blessed: bool, enchant: i32) -> f64 {
-    let over = 0.max(enchant - 3) as f64;
-    let enchant = enchant as f64;
+    let over = f64::from(0.max(enchant - 3));
+    let enchant = f64::from(enchant);
     match crystal.plus() {
         CrystalType::R => {
             let b = blessed_bonus(blessed);
@@ -90,6 +92,7 @@ pub fn enchant_m_atk_bonus(crystal: CrystalType, blessed: bool, enchant: i32) ->
 /// both, and a polearm — which occupies the same slot — is paid as if it were
 /// one-handed. The gradeless arm has no two-hand split at all, only ranged vs
 /// not.
+#[must_use]
 pub fn enchant_p_atk_bonus(
     crystal: CrystalType,
     blessed: bool,
@@ -97,8 +100,8 @@ pub fn enchant_p_atk_bonus(
     weapon_type: WeaponType,
     enchant: i32,
 ) -> f64 {
-    let over = 0.max(enchant - 3) as f64;
-    let e = enchant as f64;
+    let over = f64::from(0.max(enchant - 3));
+    let e = f64::from(enchant);
     let two_hand = body_part == SLOT_LR_HAND && weapon_type != WeaponType::Pole;
     let ranged = matches!(
         weapon_type,
@@ -179,6 +182,7 @@ pub fn enchant_p_atk_bonus(
 /// promises mDef, and it resolves the disagreement by paying both. Everything
 /// else has to already carry a positive value for the stat being finalized,
 /// which is what keeps an enchanted necklace out of the P.Atk sum.
+#[must_use]
 pub fn enchant_bonus_applies(body_part: i64, declares_stat: bool, is_defence_stat: bool) -> bool {
     if body_part == SLOT_HAIR || body_part == SLOT_HAIR2 || body_part == SLOT_HAIRALL {
         is_defence_stat
@@ -235,6 +239,7 @@ pub const BODY_PART_SPEED: BodyPartRate = BodyPartRate {
 /// R-grade armour enchanted to +4 or more adds a small flat amount to one stat
 /// per slot. The finalizers add it to the base before their stat bonus, and
 /// only for a player.
+#[must_use]
 pub fn body_part_enchant_bonus(
     crystal: CrystalType,
     blessed: bool,
@@ -245,7 +250,7 @@ pub fn body_part_enchant_bonus(
         return 0.0;
     }
     let r = if blessed { rate.blessed } else { rate.plain };
-    (r * 0.max(enchant - 3) as f64) + (r * 0.max(enchant - 6) as f64)
+    (r * f64::from(0.max(enchant - 3))) + (r * f64::from(0.max(enchant - 6)))
 }
 
 /// `ShotsBonusFinalizer`:
@@ -274,6 +279,7 @@ pub fn body_part_enchant_bonus(
 /// modifier, so `Stat.defaultValue`'s mul/add pair is the identity.
 ///
 /// `asPlayer()` is null for a servitor, which keeps its shots at a flat 1.
+#[must_use]
 pub fn shots_bonus(weapon_enchant_level: i32) -> f64 {
     // Up to +0 the weapon is not enchanted and adds nothing.
     1.0 + f64::from(weapon_enchant_level.max(0)) * 0.7 / 100.0

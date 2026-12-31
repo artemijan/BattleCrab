@@ -151,12 +151,11 @@ fn parse_period(period: &str, current_year: i64) -> Option<(i64, i64)> {
     let [a, b] = dates.as_slice() else {
         return None;
     };
-    match (parse_date(a), parse_date(b)) {
-        (Some(a), Some(b)) => Some((a, b)),
-        _ => {
-            warn!("Invalid Date Format: {full}");
-            None
-        }
+    if let (Some(a), Some(b)) = (parse_date(a), parse_date(b)) {
+        Some((a, b))
+    } else {
+        warn!("Invalid Date Format: {full}");
+        None
     }
 }
 
@@ -225,7 +224,7 @@ pub(crate) fn parse_config(
             ev.enable_shrines =
                 xml::attr_str(e, "enableShrines").is_some_and(|v| v.eq_ignore_ascii_case("true"));
             if drop_period.is_empty() {
-                drop_period = period.clone();
+                drop_period.clone_from(&period);
             }
             if let Some((s, t)) = parse_period(&period, current_year) {
                 ev.start = Some(s);
@@ -272,20 +271,20 @@ pub(crate) fn parse_config(
                 };
                 let chance = xml::attr_str(e, "chance").unwrap_or_default();
                 let chance = match chance.strip_suffix('%') {
-                    Some(v) if !chance.is_empty() => match v.parse::<f64>() {
-                        Ok(v) => v,
-                        Err(_) => {
+                    Some(v) if !chance.is_empty() => {
+                        if let Ok(v) = v.parse::<f64>() {
+                            v
+                        } else {
                             warn!(
                                 "Wrong number format in config.xml droplist block for {script} event"
                             );
                             continue;
                         }
-                    },
+                    }
                     _ => 0.0,
                 };
                 let monster_ids = xml::attr_str(e, "monsterIds")
-                    .map(|v| v.split(',').filter_map(|id| id.parse().ok()).collect())
-                    .unwrap_or_default();
+                    .map_or_default(|v| v.split(',').filter_map(|id| id.parse().ok()).collect());
                 if !item_known(item_id) {
                     warn!(
                         "{script} event: {item_id} is wrong item id, item was not added in droplist"

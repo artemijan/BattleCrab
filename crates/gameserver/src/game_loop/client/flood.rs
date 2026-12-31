@@ -126,7 +126,7 @@ impl FloodProtectors {
         let wait = slot.next_tick - cfg.burst_ticks() - now_tick;
         if wait > 0 {
             if cfg.log_flooding && !slot.logged {
-                let early = (cfg.interval as i64 - wait) * MILLIS_IN_TICK;
+                let early = (i64::from(cfg.interval) - wait) * MILLIS_IN_TICK;
                 tracing::warn!(
                     "{}: {who} called command {} ~{early} ms after previous command.",
                     action.type_name(),
@@ -154,10 +154,10 @@ impl FloodProtectors {
                 "{}: {who} issued {} extra requests within ~{} ms.",
                 action.type_name(),
                 slot.count,
-                cfg.interval as i64 * MILLIS_IN_TICK
+                i64::from(cfg.interval) * MILLIS_IN_TICK
             );
         }
-        slot.next_tick = slot.next_tick.max(now_tick) + cfg.interval as i64;
+        slot.next_tick = slot.next_tick.max(now_tick) + i64::from(cfg.interval);
         slot.logged = false;
         slot.count = 0;
         FloodOutcome::Allow
@@ -182,7 +182,7 @@ impl FloodProtectors {
 /// `Chat` and `ClanSearch` ones, whose packets Java leaves unlimited. Three Java
 /// sites have no row because the port does not dispatch the packet:
 /// `RequestCrystallizeEstimate`, `RequestCrystallizeItemCancel` and
-/// `RequestOneDayRewardReceive` (PlayerAction) — each unported for its own
+/// `RequestOneDayRewardReceive` (`PlayerAction`) — each unported for its own
 /// reasons, and each will need a row here when it lands. `RequestPreviewItem`
 /// charges `Transaction` itself, with its "buying too fast" text.
 pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
@@ -269,7 +269,7 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
 pub(crate) fn refuse_opcode(world: &mut World, client_id: u32, opcode: u8) {
     match opcode {
         cop::REQUEST_HENNA_REMOVE => {
-            crate::game_loop::helpers::send_action_failed(world, client_id)
+            crate::game_loop::helpers::send_action_failed(world, client_id);
         }
         // `MultiSellChoose` drops the open list, so a flooded window cannot
         // be exchanged against once the burst subsides.
@@ -283,7 +283,7 @@ pub(crate) fn refuse_opcode(world: &mut World, client_id: u32, opcode: u8) {
             }
         }
         cop::SAY2 | cop::REQUEST_SEND_FRIEND_MSG => {
-            crate::game_loop::helpers::send_message(world, client_id, "You are chatting too fast.")
+            crate::game_loop::helpers::send_message(world, client_id, "You are chatting too fast.");
         }
         _ => {}
     }
@@ -293,10 +293,10 @@ pub(crate) fn refuse_opcode(world: &mut World, client_id: u32, opcode: u8) {
 pub(crate) fn refuse_ex_opcode(world: &mut World, client_id: u32, sub: u16) {
     match sub {
         exop::REQUEST_BID_ITEM_AUCTION => {
-            crate::game_loop::helpers::send_message(world, client_id, "You are bidding too fast.")
+            crate::game_loop::helpers::send_message(world, client_id, "You are bidding too fast.");
         }
         exop::REQUEST_TARGET_ACTION_MENU => {
-            crate::game_loop::helpers::send_action_failed(world, client_id)
+            crate::game_loop::helpers::send_action_failed(world, client_id);
         }
         exop::REQUEST_PLEDGE_RECRUIT_BOARD_SEARCH
         | exop::REQUEST_PLEDGE_DRAFT_LIST_SEARCH
@@ -430,7 +430,7 @@ fn apply_punishment(
                 PunishmentType::Ban,
                 expiration,
                 String::new(),
-                type_name.to_string(),
+                type_name.clone(),
             );
         }
         FloodPunishment::Jail => {
@@ -446,7 +446,7 @@ fn apply_punishment(
                 PunishmentType::Jail,
                 expiration,
                 String::new(),
-                type_name.to_string(),
+                type_name.clone(),
             );
         }
         FloodPunishment::None => {}

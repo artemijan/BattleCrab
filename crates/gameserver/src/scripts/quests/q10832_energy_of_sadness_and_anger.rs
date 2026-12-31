@@ -136,7 +136,7 @@ impl QuestScript for Q10832EnergyOfSadnessAndAnger {
                 return;
             }
         };
-        if ctx.roll(100) < 50 && !(ctx.quest_items_count(energy) > 0) {
+        if ctx.roll(100) < 50 && (ctx.quest_items_count(energy) <= 0) {
             ctx.give_items(energy, 1);
             if (ctx.quest_items_count(ANGRY_ENERGY) > 0) && (ctx.quest_items_count(SAD_ENERGY) > 0)
             {

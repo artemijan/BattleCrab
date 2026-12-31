@@ -16,6 +16,7 @@
 use crate::game_loop::character::subclass;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::class_names;
+use std::fmt::Write as _;
 
 const HARDIN: i32 = 33870;
 const CHAOS_ESSENCE: i32 = 36949;
@@ -123,9 +124,8 @@ fn offered_classes(ctx: &QuestCtx, s: &State) -> Vec<i32> {
         .filter(|&c| {
             let race = class_names::class_race(c).unwrap_or(-1);
             let level = class_names::class_level(c);
-            let skip = (level != 4 && race != ERTHEIA)
-                || (cfg.hardin_enable_ertheias && race == ERTHEIA && level != 3)
-                || (!cfg.hardin_enable_ertheias && race == ERTHEIA)
+            let skip = (race != ERTHEIA && level != 4)
+                || (race == ERTHEIA && (level != 3 || !cfg.hardin_enable_ertheias))
                 || class_names::is_retired(c)
                 || c == s.class_id
                 || c == s.base_template_class;
@@ -272,11 +272,12 @@ impl QuestScript for Hardin {
             let mut rows = String::new();
             for c in offered_classes(ctx, &s) {
                 let name = ctx.world.data.class_list.class_name(c).unwrap_or_default();
-                rows.push_str(&format!(
+                let _ = write!(
+                    rows,
                     "<button value=\"{name}\" action=\"bypass -h Script Hardin try_{c}\" \
                      width=\"200\" height=\"31\" back=\"L2UI_CT1.HtmlWnd_DF_Awake_Down\" \
                      fore=\"L2UI_CT1.HtmlWnd_DF_Awake\"><br1>"
-                ));
+                );
             }
             rows.push_str("<br><br><br><br><br>");
             return Some(

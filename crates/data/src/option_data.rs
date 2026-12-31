@@ -62,6 +62,7 @@ pub struct OptionEntry {
 
 impl OptionEntry {
     /// Java `Options.hasEffects` — any `<effect>` that built something.
+    #[must_use]
     pub fn has_effects(&self) -> bool {
         !self.effects.is_empty()
             || !self.attack_traits.is_empty()
@@ -75,6 +76,7 @@ pub struct OptionData {
 }
 
 impl OptionData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -103,6 +105,7 @@ impl OptionData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -113,14 +116,17 @@ impl OptionData {
     }
 
     /// Java `OptionData.getOptions(id)`.
+    #[must_use]
     pub fn get(&self, id: i32) -> Option<&OptionEntry> {
         self.by_id.get(&id)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_id.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_id.is_empty()
     }
@@ -140,7 +146,7 @@ fn parse_str(text: &str, out: &mut FxHashMap<i32, OptionEntry>) {
 
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
+            Ok(Event::Start(e) | Event::Empty(e)) => {
                 let attr = |key: &str| super::xml::attr_str(&e, key);
                 let num = |key: &str| attr(key).and_then(|v| v.parse::<f64>().ok());
                 match e.name().as_ref() {
@@ -198,10 +204,10 @@ fn parse_str(text: &str, out: &mut FxHashMap<i32, OptionEntry>) {
                             match effect {
                                 SkillEffect::StatModifier(m) => o.effects.push(m),
                                 SkillEffect::AttackTrait { traits } => {
-                                    o.attack_traits.extend(traits)
+                                    o.attack_traits.extend(traits);
                                 }
                                 SkillEffect::DefenceTrait { traits } => {
-                                    o.defence_traits.extend(traits)
+                                    o.defence_traits.extend(traits);
                                 }
                                 _ => {}
                             }
@@ -285,7 +291,7 @@ mod tests {
             ]
         );
         assert!(!o.has_effects());
-        assert!(data.get(2).expect("option 2").active_skills.is_empty());
+        commons::assert_empty!(data.get(2).expect("option 2").active_skills);
     }
 
     /// `StatUp` becomes a flat add to the base stat it names.
@@ -342,6 +348,6 @@ mod tests {
         assert!(attack.has_effects());
         let defence = with_effect("DefenceTrait", "<HOLD>100</HOLD>");
         assert_eq!(defence.defence_traits, [(TraitType::Hold, 1.0)]);
-        assert!(defence.attack_traits.is_empty());
+        commons::assert_empty!(defence.attack_traits);
     }
 }

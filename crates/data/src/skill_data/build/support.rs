@@ -30,7 +30,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // DIFF the flat addend.
         "HealEffect" => cx.stat_mod_by_mode(Stat::HealEffect, Stat::HealEffectAdd),
         // `amount` instead of `power` throws in the constructor.
-        "HpCpHeal" if super::super::value_at(params, "amount", level).is_none() => {
+        "HpCpHeal" if super::value_at(params, "amount", level).is_none() => {
             vec![skill::effects::SkillEffect::HpCpHeal {
                 power: cx.param("power").unwrap_or(0.0),
             }]
@@ -57,8 +57,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `getMaxRecoverableCp()`. `power == 100` is the full
         // pool (Java special-cases it to the same number).
         "CpHealPercent" => param("power")
-            .map(|power| vec![skill::effects::SkillEffect::CpHealPercent { power }])
-            .unwrap_or_default(),
+            .map_or_default(|power| vec![skill::effects::SkillEffect::CpHealPercent { power }]),
         "CpHeal" => vec![skill::effects::SkillEffect::CpHeal {
             power: param("power").unwrap_or(0.0),
         }],
@@ -66,8 +65,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // — Life Scavenge (46) and Corpse Life Drain (1151) top
         // the *caster* up off a corpse.
         "HpByLevel" => param("power")
-            .map(|power| vec![skill::effects::SkillEffect::HpByLevel { power }])
-            .unwrap_or_default(),
+            .map_or_default(|power| vec![skill::effects::SkillEffect::HpByLevel { power }]),
         // `Hp.java` — a raw instant HP change, not a `Heal`:
         // no `calcHeal`, no healing-stat scaling, no overheal
         // message. `DIFF` is a flat amount, `PER` a share of
@@ -163,12 +161,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }],
         "AbsorbDamage" => vec![skill::effects::SkillEffect::AbsorbDamage {
             damage: cx.param("damage").unwrap_or(0.0),
-            per: super::super::value_at(params, "mode", level) == Some("PER"),
+            per: super::value_at(params, "mode", level) == Some("PER"),
         }],
         "CheatDeath" => {
             // `triggerSkill`: `id[,level];…`, level 1 when left out; a bad
             // number throws in Java.
-            let trigger_skills = super::super::value_at(params, "triggerSkill", level)
+            let trigger_skills = super::value_at(params, "triggerSkill", level)
                 .unwrap_or("")
                 .split(';')
                 .filter(|s| !s.is_empty())
@@ -187,7 +185,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 hp_percent: cx.int_param("hpPercent", -1),
                 mp_percent: cx.int_param("mpPercent", -1),
                 cp_percent: cx.int_param("cpPercent", -1),
-                removed: super::super::value_at(params, "removed", level)
+                removed: super::value_at(params, "removed", level)
                     .is_none_or(|v| v.eq_ignore_ascii_case("true")),
                 trigger_skills,
             }]

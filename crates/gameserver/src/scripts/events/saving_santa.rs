@@ -20,6 +20,7 @@
 //! written, so the port has no such line either.
 
 use crate::scripts::events::seasonal_events::{self, pay};
+use std::fmt::Write as _;
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{self, player};
@@ -245,7 +246,8 @@ impl SavingSanta {
                 "<font color=8ae2ffb>NO</font>"
             };
             let name = ctx.item_name(item);
-            rows += &format!(
+            let _ = write!(
+                rows,
                 "<tr><td>{name}</td><td width=40>{held}</td><td width=40>{mark}</td></tr>"
             );
         }

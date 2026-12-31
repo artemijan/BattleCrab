@@ -14,16 +14,19 @@ use data::model::inventory::PaperdollSlot;
 /// client a cipher key; the connection is under TLS here, so there is none.
 ///
 /// `result` — 1 = protocol ok, 0 = wrong protocol.
+#[must_use]
 pub fn key_packet(result: u8, server_id: i32, is_classic: bool) -> Vec<u8> {
-    opcodes::VERSION_CHECK.packet(&[U8(result), I32(server_id), U8(is_classic as u8)])
+    opcodes::VERSION_CHECK.packet(&[U8(result), I32(server_id), U8(u8::from(is_classic))])
 }
 
 /// Port of `serverpackets/LoginFail`. `LoginFail.LOGIN_SUCCESS` = `(-1, 0)`.
+#[must_use]
 pub fn login_fail(success: i32, reason: i32) -> Vec<u8> {
     opcodes::LOGIN_FAIL.ints(&[success, reason])
 }
 
 /// `LoginFail.LOGIN_SUCCESS`.
+#[must_use]
 pub fn login_success() -> Vec<u8> {
     login_fail(-1, 0)
 }
@@ -136,6 +139,7 @@ fn variable_int(c: &data::model::char_data::CharData, key: &str, default: i32) -
 }
 
 /// Port of `serverpackets/CharSelectionInfo` (protocol 140).
+#[must_use]
 pub fn char_selection_info(
     login_name: &str,
     session_id: i32,
@@ -148,11 +152,11 @@ pub fn char_selection_info(
     let size = chars.len() as i32;
     w.write_i32(size); // created character count
     w.write_i32(ctx.max_characters);
-    w.write_u8((size == ctx.max_characters) as u8); // 1 = can't create new char
+    w.write_u8(u8::from(size == ctx.max_characters)); // 1 = can't create new char
     w.write_u8(1); // 1 = can play free until level 85
     w.write_i32(2); // client region flag
     w.write_u8(0); // gift message for inactive accounts
-    w.write_u8(ctx.balthus_knights as u8);
+    w.write_u8(u8::from(ctx.balthus_knights));
 
     let active_id = if active_id == -1 {
         lobby_active_id(chars)
@@ -233,8 +237,8 @@ pub fn char_selection_info(
         w.write_i32(variable_int(c, VISUAL_HAIR_ID, c.hair_style));
         w.write_i32(variable_int(c, VISUAL_HAIR_COLOR_ID, c.hair_color));
         w.write_i32(variable_int(c, VISUAL_FACE_ID, c.face));
-        w.write_f64(c.max_hp as f64);
-        w.write_f64(c.max_mp as f64);
+        w.write_f64(f64::from(c.max_hp));
+        w.write_f64(f64::from(c.max_mp));
         w.write_i32(if c.access_level < 0 {
             -1 // banned
         } else if c.delete_time > 0 {
@@ -243,7 +247,7 @@ pub fn char_selection_info(
             0
         });
         w.write_i32(c.class_id);
-        w.write_i32((i as i32 == active_id) as i32);
+        w.write_i32(i32::from(i as i32 == active_id));
         w.write_u8(inv.paperdoll_enchant_level(PaperdollSlot::RHand).min(127) as u8); // rhand weapon enchant (capped 127)
         // The worn weapon's augmentation (`item_variations`), 0 when none.
         let weapon = inv.paperdoll_item(PaperdollSlot::RHand);
@@ -265,14 +269,14 @@ pub fn char_selection_info(
             data::model::components::player::VITALITY_ITEMS_USED,
             0,
         ));
-        w.write_i32((c.access_level != -100) as i32); // char active
-        w.write_u8(c.noble as u8);
-        w.write_u8(ctx.olympiad.is_hero(c.object_id) as u8); // hero glow
-        w.write_u8(variable_bool(
+        w.write_i32(i32::from(c.access_level != -100)); // char active
+        w.write_u8(u8::from(c.noble));
+        w.write_u8(u8::from(ctx.olympiad.is_hero(c.object_id))); // hero glow
+        w.write_u8(u8::from(variable_bool(
             c,
             data::model::components::player::HAIR_ACCESSORY_ENABLED,
             true,
-        ) as u8);
+        )));
     }
     w.into_bytes()
 }
@@ -292,6 +296,7 @@ fn exp_percent(exp: &data::ExperienceData, current_exp: i64, level: i32) -> f64 
 
 /// `serverpackets/NewCharacterSuccess` — the base-stat table for the creation
 /// screen (one entry per offered template).
+#[must_use]
 pub fn new_character_success(
     templates: &[(
         i32,
@@ -327,45 +332,53 @@ pub fn new_character_success(
 }
 
 /// `serverpackets/CharCreateOk`.
+#[must_use]
 pub fn char_create_ok() -> Vec<u8> {
     opcodes::CHAR_CREATE_SUCCESS.ints(&[1])
 }
 
 /// `serverpackets/CharCreateFail` (`CharCreateFail.REASON_*`).
+#[must_use]
 pub fn char_create_fail(reason: i32) -> Vec<u8> {
     opcodes::CHAR_CREATE_FAIL.ints(&[reason])
 }
 
 /// `serverpackets/CharDeleteSuccess`.
+#[must_use]
 pub fn char_delete_success() -> Vec<u8> {
     opcodes::CHAR_DELETE_SUCCESS.packet(&[])
 }
 
 /// `serverpackets/CharDeleteFail` (`CharacterDeleteFailType`).
+#[must_use]
 pub fn char_delete_fail(reason: i32) -> Vec<u8> {
     opcodes::CHAR_DELETE_FAIL.ints(&[reason])
 }
 
 /// Port of `serverpackets/ExIsCharNameCreatable`. `allowed` = -1 when the name
 /// may be used; 1..5 is a `RequestCharacterNameCreatable` failure reason.
+#[must_use]
 pub fn ex_is_char_name_creatable(allowed: i32) -> Vec<u8> {
     opcodes::EX_IS_CHAR_NAME_CREATABLE.ints(&[allowed])
 }
 
 /// `Ex2ndPasswordCheck`: the PIN window — `PASSWORD_NEW` 0, `PASSWORD_PROMPT`
 /// 1, `PASSWORD_OK` 2.
+#[must_use]
 pub fn ex_2nd_password_check(window_type: i32) -> Vec<u8> {
     opcodes::EX_2ND_PASSWORD_CHECK.ints(&[window_type, 0])
 }
 
 /// `Ex2ndPasswordVerify`: `PASSWORD_OK` 0, `PASSWORD_WRONG` 1,
 /// `PASSWORD_BAN` 2, and the wrong tries so far.
+#[must_use]
 pub fn ex_2nd_password_verify(mode: i32, wrong_tentatives: i32) -> Vec<u8> {
     opcodes::EX_2ND_PASSWORD_VERIFY.ints(&[mode, wrong_tentatives])
 }
 
 /// `Ex2ndPasswordAck`: the request (`_changePass`) and whether the PIN broke
 /// the pattern (`response == WRONG_PATTERN`, 1).
+#[must_use]
 pub fn ex_2nd_password_ack(status: u8, wrong_pattern: bool) -> Vec<u8> {
     opcodes::EX_2ND_PASSWORD_ACK.packet(&[U8(status), I32(i32::from(wrong_pattern)), I32(0)])
 }
@@ -374,6 +387,7 @@ pub fn ex_2nd_password_ack(status: u8, wrong_pattern: bool) -> Vec<u8> {
 /// starts the enter-world loading screen. `game_time` is game-minutes of the
 /// in-game day (`game_time::game_time_minutes`, G33; the client self-advances
 /// from it).
+#[must_use]
 pub fn char_selected(v: &data::model::PlayerView, session_id: i32, game_time: i32) -> Vec<u8> {
     let data::model::PlayerView { p, pos, vitals, .. } = v;
     let mut w = opcodes::CHAR_SELECTED.writer();
@@ -383,7 +397,7 @@ pub fn char_selected(v: &data::model::PlayerView, session_id: i32, game_time: i3
     w.write_i32(session_id);
     w.write_i32(p.clan_id);
     w.write_i32(0);
-    w.write_i32(p.is_female as i32);
+    w.write_i32(i32::from(p.is_female));
     w.write_i32(p.race);
     w.write_i32(p.class_id);
     w.write_i32(1); // active
@@ -412,25 +426,29 @@ pub fn char_selected(v: &data::model::PlayerView, session_id: i32, game_time: i3
 /// Port of `serverpackets/RestartResponse` (`TRUE`/`FALSE` statics): whether
 /// the `RequestRestart` was accepted — `true` sends the client back to the
 /// character-selection screen (a `CharSelectionInfo` must follow).
+#[must_use]
 pub fn restart_response(result: bool) -> Vec<u8> {
-    opcodes::RESTART_RESPONSE.ints(&[result as i32])
+    opcodes::RESTART_RESPONSE.ints(&[i32::from(result)])
 }
 
 /// Port of `serverpackets/LeaveWorld` (`LOG_OUT_OK`): the "safe to quit"
 /// acknowledgement for the client's `Logout`; the server closes the connection
 /// right after it.
+#[must_use]
 pub fn leave_world() -> Vec<u8> {
     opcodes::LOG_OUT_OK.packet(&[])
 }
 
 /// Port of `serverpackets/ServerClose` (`SEVER_CLOSE`): sent before the server
 /// closes a connection it refuses (`CharacterSelect`'s ban gate).
+#[must_use]
 pub fn server_close() -> Vec<u8> {
     opcodes::SEVER_CLOSE.packet(&[])
 }
 
 /// Port of `serverpackets/NetPing` — the answer to the base `RequestNetPing`:
 /// the in-game time (`GameTimeTaskManager.getGameTime`, game-minutes).
+#[must_use]
 pub fn net_ping(game_time: i32) -> Vec<u8> {
     opcodes::NET_PING.ints(&[game_time])
 }
@@ -438,7 +456,9 @@ pub fn net_ping(game_time: i32) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::lobby_active_id;
+    use data::model::attributes::ItemAttributes;
     use data::model::char_data::CharData;
+    use data::model::inventory::ItemAppearance;
 
     fn chr(last_access: i64, delete_time: i64) -> CharData {
         CharData {
@@ -557,8 +577,8 @@ mod tests {
             augment_option2: 22,
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
-            appearance: Default::default(),
-            attributes: Default::default(),
+            appearance: ItemAppearance::default(),
+            attributes: ItemAttributes::default(),
         };
         let c = CharData {
             object_id: 7,

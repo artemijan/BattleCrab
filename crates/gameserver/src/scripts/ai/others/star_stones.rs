@@ -1,4 +1,4 @@
-//! StarStones — port of `ai/others/StarStones`. Star Stone Collection
+//! `StarStones` — port of `ai/others/StarStones`. Star Stone Collection
 //! (skill 932) on a red, blue or green star stone extracts its stone and
 //! removes it; the higher the skill level, the better the odds.
 

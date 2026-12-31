@@ -154,7 +154,9 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // other NPC all but those that last through death. A pet or servitor is
     // `Playable.doDie`'s (`store_effects_on_death` above).
     if !crate::game_loop::helpers::is_playable(world, npc_oid) {
-        if npc_template(world, npc_oid).is_some_and(|t| t.is_attackable_class()) {
+        if npc_template(world, npc_oid)
+            .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
+        {
             crate::game_loop::skills::effects::expire_active_buffs(world, npc_oid);
         } else {
             crate::game_loop::skills::effects::stop_effects_on_death(world, npc_oid, 0);

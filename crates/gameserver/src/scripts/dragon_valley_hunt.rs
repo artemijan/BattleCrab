@@ -20,7 +20,7 @@ pub(super) struct DragonValleyHunt {
     pub html_dir: &'static str,
     /// The monsters of this half of the valley.
     pub monsters: &'static [i32],
-    /// The NpcString of the kill counter in the quest log.
+    /// The `NpcString` of the kill counter in the quest log.
     pub subjugation: i32,
     /// The SP of the reward; the experience is the same.
     pub sp: i64,
@@ -64,7 +64,7 @@ impl QuestScript for DragonValleyHunt {
                 if ctx.player_level() < MIN_LEVEL {
                     return Some(ctx.no_quest_level_reward_html());
                 }
-                ctx.add_exp_and_sp(651696104, self.sp);
+                ctx.add_exp_and_sp(651_696_104, self.sp);
                 ctx.exit_quest_type(QuestType::OneTime, true);
             }
             _ => return None,

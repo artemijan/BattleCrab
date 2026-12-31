@@ -198,8 +198,8 @@ mod clan_hall {
     /// z -5900..-5300.
     const ORCHID_2: i32 = 189;
     const ORCHID_1: i32 = 186;
-    const HALL_X: i32 = -117013;
-    const HALL_Y: i32 = -122052;
+    const HALL_X: i32 = -117_013;
+    const HALL_Y: i32 = -122_052;
     const HALL_Z: i32 = -5845;
 
     const CLAN: i32 = 2300;

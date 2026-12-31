@@ -72,16 +72,11 @@ fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
     }
 
     // Java `GrandBossManager.getStatus` → -1 when the boss isn't stored.
-    let status = world
-        .grand_bosses
-        .get(&boss_id)
-        .map(|b| b.status)
-        .unwrap_or(-1);
+    let status = world.grand_bosses.get(&boss_id).map_or(-1, |b| b.status);
     let respawn = world
         .grand_bosses
         .get(&boss_id)
-        .map(|b| b.respawn_time)
-        .unwrap_or(0);
+        .map_or(0, |b| b.respawn_time);
 
     let html_patch = match boss_id {
         ANTHARAS => "grandboss/grandboss_antharas.htm",

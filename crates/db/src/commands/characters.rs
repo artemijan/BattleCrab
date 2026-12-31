@@ -458,7 +458,7 @@ async fn move_offline_character(
 async fn repair_character(db: &DatabaseConnection, char_name: &str) {
     let town = [
         (Char::X, (-84318).into()),
-        (Char::Y, 244579.into()),
+        (Char::Y, 244_579.into()),
         (Char::Z, (-3730).into()),
     ];
     warn_err(update::<characters::Entity>(db, town, [Char::CharName.eq(char_name)]).await);

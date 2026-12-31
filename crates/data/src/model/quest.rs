@@ -18,6 +18,7 @@ pub mod state {
     pub const STARTED: u8 = 1;
     pub const COMPLETED: u8 = 2;
 
+    #[must_use]
     pub fn name(state: u8) -> &'static str {
         match state {
             STARTED => "Started",
@@ -26,6 +27,7 @@ pub mod state {
         }
     }
 
+    #[must_use]
     pub fn from_name(name: &str) -> u8 {
         match name {
             "Started" => STARTED,
@@ -54,24 +56,29 @@ pub struct QuestState {
 }
 
 impl QuestState {
+    #[must_use]
     pub fn is_created(&self) -> bool {
         self.state == state::CREATED
     }
 
+    #[must_use]
     pub fn is_started(&self) -> bool {
         self.state == state::STARTED
     }
 
+    #[must_use]
     pub fn is_completed(&self) -> bool {
         self.state == state::COMPLETED
     }
 
     /// `QuestState.getInt`: missing/empty/non-numeric parse as 0.
+    #[must_use]
     pub fn get_int(&self, var: &str) -> i32 {
         self.vars.get(var).and_then(|v| v.parse().ok()).unwrap_or(0)
     }
 
     /// `QuestState.getCond`: the current step, 0 unless STARTED.
+    #[must_use]
     pub fn cond(&self) -> i32 {
         if self.is_started() {
             self.get_int(COND_VAR)
@@ -81,6 +88,7 @@ impl QuestState {
     }
 
     /// `QuestState.isNowAvailable`: a restart time is set and has passed.
+    #[must_use]
     pub fn is_now_available(&self, now_ms: i64) -> bool {
         self.vars
             .get(RESTART_VAR)
@@ -89,6 +97,7 @@ impl QuestState {
     }
 
     /// `QuestState.isCond`.
+    #[must_use]
     pub fn is_cond(&self, condition: i32) -> bool {
         self.cond() == condition
     }
@@ -97,6 +106,7 @@ impl QuestState {
     /// quest. Normally the plain cond int; the bit-31 branch unpacks legacy
     /// rows where the cond column itself holds a skipped-step flag word
     /// (pre-Mobius servers stored it there) down to the highest step.
+    #[must_use]
     pub fn cond_bit_set(&self) -> i32 {
         if !self.is_started() {
             return 0;
@@ -122,6 +132,7 @@ impl QuestState {
 /// the var must become (`None` = delete it). Java interleaves unset/set
 /// calls; the net effect is a single transition, reproduced branch-for-
 /// branch below. Shifts use `wrapping_shl` to match Java's mod-32 `<<`.
+#[must_use]
 pub fn updated_cond_flags(cond: i32, old: i32, stored: Option<i32>) -> Option<i32> {
     if cond == old {
         return stored;

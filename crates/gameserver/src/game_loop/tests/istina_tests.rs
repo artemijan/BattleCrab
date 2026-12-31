@@ -17,7 +17,7 @@ const INSIDE: i32 = 33293;
 const BALLISTA: i32 = 19021;
 const ERUPTION: i32 = 18919;
 const CREATION: i32 = 23125;
-const DOOR: i32 = 14220100;
+const DOOR: i32 = 14_220_100;
 const CONTROL_DEVICE: i32 = 17608;
 const Q149: &str = "Q00149_PrimalMotherIstina";
 const Q150: &str = "Q00150_ExtremeChallengePrimalMotherResurrected";
@@ -167,7 +167,7 @@ fn the_common_cavern_and_q149() {
     assert_eq!(item_count(&world, PLAYER, 30371), 1);
     instances::exit(&mut world, PLAYER);
     pass(&mut world, 24);
-    assert!(alive(&world, id, 29195).is_empty());
+    commons::assert_empty!(alive(&world, id, 29195));
     assert_eq!(quest_cond(&world, RAID[13], Q149), Some(2), "F229");
 }
 
@@ -180,7 +180,7 @@ fn an_istina_the_ballista_missed_gets_away() {
     // Nobody charges it.
     pass(&mut world, 75);
     assert_eq!(world.instances.status(id), 4);
-    assert!(alive(&world, id, 29196).is_empty());
+    commons::assert_empty!(alive(&world, id, 29196));
     assert_eq!(quest_cond(&world, RAID[13], Q150), Some(1), "F229");
     let rumiese = alive(&world, id, INSIDE)[0];
     event(&mut world, rumiese, SCRIPT, "giveReward");

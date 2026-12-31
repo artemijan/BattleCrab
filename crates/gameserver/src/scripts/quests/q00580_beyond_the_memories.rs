@@ -32,7 +32,7 @@ const MIN_LEVEL: i32 = 85;
 const NEEDED: i32 = 200;
 /// How many ghosts have fallen; Java's name.
 const KILLS: &str = "AncientGhosts";
-const HARNAK_UNDERGROUND_RUINS: (i32, i32, i32) = (-114700, 147909, -7715);
+const HARNAK_UNDERGROUND_RUINS: (i32, i32, i32) = (-114_700, 147_909, -7715);
 /// `NpcStringId.DEFEAT_MONSTERS_IN_THE_UNDERGROUND_RUINS`.
 const DEFEAT_MONSTERS: i32 = 58011;
 

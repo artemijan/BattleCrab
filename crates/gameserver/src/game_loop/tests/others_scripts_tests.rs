@@ -13,7 +13,7 @@ const DIST: &str = data::DIST_GAME;
 
 /// The Blacksmith of Mammon's first exchange list — `<npcs><npc>31126</npc>`,
 /// i.e. openable *only* from him.
-const BLACKSMITH_LIST: i32 = 31126001;
+const BLACKSMITH_LIST: i32 = 31_126_001;
 
 /// The list is npc-restricted: `bypass -h npc_<oid>_multisell 31126001` opens
 /// it on the Blacksmith of Mammon, as the bypass passes the NPC through to
@@ -212,8 +212,8 @@ const GLUDIO_BLACKSMITH: i32 = 35098;
 const GLUDIO_WAREHOUSE: i32 = 35099;
 const GLUDIO_MERC_MANAGER: i32 = 35102;
 const GLUDIO_DOORMAN_OUTER: i32 = 35096;
-const BLACKSMITH_POS: (i32, i32, i32) = (-17680, 109519, -2656);
-const DOORMAN_POS: (i32, i32, i32) = (-18452, 113261, -2750);
+const BLACKSMITH_POS: (i32, i32, i32) = (-17680, 109_519, -2656);
+const DOORMAN_POS: (i32, i32, i32) = (-18452, 113_261, -2750);
 const GLUDIO: i32 = 1;
 
 /// A world with the real castle zones + htmls, one castle, and a clan that owns
@@ -447,8 +447,8 @@ fn castle_warehouse_pays_out_blood_alliances_once() {
 #[test]
 fn mass_teleport_ousts_only_the_restart_territory() {
     let (mut world, _db, _l) = castle_world(35095, BLACKSMITH_POS);
-    let zone_point = (-16700, 109300, -1700); // inside Gludio's restart polygon
-    let outside = (-20000, 120000, -2000);
+    let zone_point = (-16700, 109_300, -1700); // inside Gludio's restart polygon
+    let outside = (-20000, 120_000, -2000);
     let spawn = world.data.zone_data.residence_teleport_spawns(GLUDIO)[0];
 
     let mut rx_in = ingame_player(
@@ -1022,7 +1022,7 @@ fn rows_of(world: &World, player: i32) -> Vec<model::components::commerce::Prepa
 
 /// Pinter (Blacksmith) and his unsealing exchange list.
 const EXCHANGE_NPC: i32 = 30298;
-const EXCHANGE_LIST: i32 = 311262506;
+const EXCHANGE_LIST: i32 = 311_262_506;
 /// Sealed Dark Crystal Breastplate: 1 + 347,250 adena → Dark Crystal Breastplate.
 const SEALED_BREASTPLATE: i32 = 5287;
 

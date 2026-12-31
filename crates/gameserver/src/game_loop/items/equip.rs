@@ -189,7 +189,7 @@ pub(crate) fn unwear_hero_items_at_restore(
                 .data
                 .item_data
                 .get(row.item_id)
-                .is_some_and(|t| t.is_hero_item())
+                .is_some_and(data::item_data::template::ItemTemplate::is_hero_item)
         {
             row.loc = "INVENTORY".to_string();
         }
@@ -239,7 +239,7 @@ pub(crate) fn may_equip(world: &World, object_id: i32, item_id: i32) -> bool {
         .data
         .item_data
         .get(item_id)
-        .is_some_and(|t| t.is_hero_item());
+        .is_some_and(data::item_data::template::ItemTemplate::is_hero_item);
     !hero_item || p.is_hero || p.is_gm(&world.data)
 }
 
@@ -335,8 +335,7 @@ pub(crate) fn unequip_recording(
     let changed = world
         .objects
         .get_component_mut::<Inventory>(&object_id)
-        .map(|inv| inv.unequip_item(item_oid))
-        .unwrap_or_default();
+        .map_or_default(|inv| inv.unequip_item(item_oid));
     if changed.is_empty() {
         return changed;
     }
@@ -462,8 +461,7 @@ pub(crate) fn unequip_if_worn(world: &mut World, client_id: u32, object_id: i32,
     let changed = world
         .objects
         .get_component_mut::<Inventory>(&object_id)
-        .map(|inv| inv.unequip_item(item_oid))
-        .unwrap_or_default();
+        .map_or_default(|inv| inv.unequip_item(item_oid));
     finish_equip_change(world, client_id, object_id, &changed);
 }
 
@@ -508,7 +506,7 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
                 .objects
                 .get_component::<Inventory>(&object_id)
                 .and_then(|inv| inv.by_object_id(item_oid))
-                .cloned();
+                .copied();
             // `ItemSkillsListener.notifyUnequiped`: `if (item.isWeapon())
             // player.unchargeAllShots()` — a charge does not carry over to the
             // next weapon. An item that has left the bag altogether (a
@@ -679,8 +677,7 @@ pub(crate) fn destroy_item_by_id(
     let changes = world
         .objects
         .get_component_mut::<Inventory>(&owner_oid)
-        .map(|inv| inv.remove_item(item_id, count))
-        .unwrap_or_default();
+        .map_or_default(|inv| inv.remove_item(item_id, count));
     settle_destroyed(world, owner_oid, &before, &changes);
     changes
 }
@@ -814,14 +811,13 @@ pub(crate) fn finish_equipped_item_destroyed(
     let cascaded: Vec<i32> = world
         .objects
         .get_component::<Inventory>(&object_id)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.paperdoll_events()
                 .iter()
                 .filter(|e| !e.equipped && inv.by_object_id(e.item.object_id).is_some())
                 .map(|e| e.item.object_id)
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     super::item_skills::run_paperdoll_events(world, object_id);
     // Takes the *instances*, not their ids, because the option ids have to be
     // read off the snapshot: routing through `apply_paperdoll_change` here
@@ -927,8 +923,8 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
             Some(inventory),
             mods,
         ) as i32;
-        vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
-        vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
+        vitals.cur_hp = vitals.cur_hp.min(f64::from(vitals.max_hp));
+        vitals.cur_mp = vitals.cur_mp.min(f64::from(vitals.max_mp));
     }
 
     let Some(packet) = equip_slot_packet(world, object_id) else {
@@ -1035,7 +1031,7 @@ pub(crate) fn item_slot_blocked(world: &World, object_id: i32, body_part: i64) -
 pub struct DisarmoredItem(pub i32);
 
 /// `Disarmor.continuousInstant`: whatever `slot` holds comes off
-/// (`unEquipItemInBodySlotAndRecord`), with the `InventoryUpdate`, UserInfo
+/// (`unEquipItemInBodySlotAndRecord`), with the `InventoryUpdate`, `UserInfo`
 /// and an "unequipped" line for the first item; then the slot is blocked and
 /// the item remembered. Nothing at all when the slot is empty.
 pub(crate) fn disarmor_start(world: &mut World, target: i32, slot: i64) {
@@ -1240,7 +1236,7 @@ pub(crate) fn convert_weapon(world: &mut World, target: i32) {
     let Some(wpn) = inv
         .paperdoll_item(PaperdollSlot::RHand)
         .or_else(|| inv.paperdoll_item(PaperdollSlot::LHand))
-        .cloned()
+        .copied()
     else {
         return;
     };
@@ -1254,8 +1250,7 @@ pub(crate) fn convert_weapon(world: &mut World, target: i32) {
     let unequipped = world
         .objects
         .get_component_mut::<Inventory>(&target)
-        .map(|inv| inv.unequip_body_part(body_part))
-        .unwrap_or_default();
+        .map_or_default(|inv| inv.unequip_body_part(body_part));
     finish_equip_change(world, client_id, target, &unequipped);
     if unequipped.is_empty() {
         return;

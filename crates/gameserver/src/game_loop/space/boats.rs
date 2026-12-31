@@ -191,7 +191,7 @@ fn gludin_rune() -> boat::RouteDef {
     let gludin = ten_minute_dwell(
         boat::Fare {
             ticket_item_id: 7905,
-            oust: (-90015, 150422, -3610),
+            oust: (-90015, 150_422, -3610),
         },
         V_GLUDIN_TO_RUNE,
         &[986, 1625],
@@ -218,15 +218,15 @@ fn gludin_rune() -> boat::RouteDef {
     ); // leaves for Gludin
     boat::RouteDef {
         waypoints: vec![
-            first(vp(-95686, 155514, -3610, 150, 800)), // GLUDIN_TO_RUNE
-            vp(-98112, 159040, -3610, 150, 800),
-            vp(-104192, 160608, -3610, 200, 1800),
-            vp(-109952, 159616, -3610, 250, 1800),
-            vp(-112768, 154784, -3610, 290, 1800),
-            vp(-114688, 139040, -3610, 290, 1800),
-            vp(-115232, 134368, -3610, 290, 1800),
-            vp(-113888, 121696, -3610, 290, 1800),
-            vp(-107808, 104928, -3610, 290, 1800),
+            first(vp(-95686, 155_514, -3610, 150, 800)), // GLUDIN_TO_RUNE
+            vp(-98112, 159_040, -3610, 150, 800),
+            vp(-104_192, 160_608, -3610, 200, 1800),
+            vp(-109_952, 159_616, -3610, 250, 1800),
+            vp(-112_768, 154_784, -3610, 290, 1800),
+            vp(-114_688, 139_040, -3610, 290, 1800),
+            vp(-115_232, 134_368, -3610, 290, 1800),
+            vp(-113_888, 121_696, -3610, 290, 1800),
+            vp(-107_808, 104_928, -3610, 290, 1800),
             vp(-97152, 75520, -3610, 290, 800),
             vp(-85536, 67264, -3610, 290, 1800),
             vp(-64640, 55840, -3610, 290, 1800),
@@ -263,12 +263,12 @@ fn gludin_rune() -> boat::RouteDef {
             vp(-64640, 55840, -3610, 290, 800),
             vp(-85552, 67248, -3610, 290, 800),
             vp(-97168, 85264, -3610, 290, 800),
-            vp(-107824, 104912, -3610, 290, 800),
-            vp(-102151, 135704, -3610, 290, 800),
-            vp(-96686, 140595, -3610, 290, 800),
-            vp(-95686, 147717, -3610, 250, 800),
-            vp(-95686, 148218, -3610, 200, 800),
-            first(dka(-95686, 150514, -3610, 150, 800, 0)), // GLUDIN_DOCK (→ Rune)
+            vp(-107_824, 104_912, -3610, 290, 800),
+            vp(-102_151, 135_704, -3610, 290, 800),
+            vp(-96686, 140_595, -3610, 290, 800),
+            vp(-95686, 147_717, -3610, 250, 800),
+            vp(-95686, 148_218, -3610, 200, 800),
+            first(dka(-95686, 150_514, -3610, 150, 800, 0)), // GLUDIN_DOCK (→ Rune)
         ],
         schedules: vec![gludin, rune],
     }
@@ -280,7 +280,7 @@ fn innadril_tour() -> boat::RouteDef {
     let innadril = ten_minute_dwell(
         boat::Fare {
             ticket_item_id: 0,
-            oust: (107092, 219098, -3952),
+            oust: (107_092, 219_098, -3952),
         },
         V_INNADRIL_TOUR,
         &[998],
@@ -293,38 +293,38 @@ fn innadril_tour() -> boat::RouteDef {
     );
     boat::RouteDef {
         waypoints: vec![
-            first(vp(105129, 226240, -3610, 150, 800)), // TOUR
-            vp(90604, 238797, -3610, 150, 800),
-            vp(74853, 237943, -3610, 150, 800),
-            vp(68207, 235399, -3610, 150, 800),
-            vp(63226, 230487, -3610, 150, 800),
-            vp(61843, 224797, -3610, 150, 800),
-            vp(61822, 203066, -3610, 150, 800),
-            vp(59051, 197685, -3610, 150, 800),
-            vp(54048, 195298, -3610, 150, 800),
-            vp(41609, 195687, -3610, 150, 800),
-            vp(35821, 200284, -3610, 150, 800),
-            vp(35567, 205265, -3610, 150, 800),
-            vp(35617, 222471, -3610, 150, 800),
-            vp(37932, 226588, -3610, 150, 800),
-            vp(42932, 229394, -3610, 150, 800),
-            vp(74324, 245231, -3610, 150, 800),
-            vp(81872, 250314, -3610, 150, 800),
-            vp(101692, 249882, -3610, 150, 800),
-            vp(107907, 256073, -3610, 150, 800),
-            vp(112317, 257133, -3610, 150, 800),
-            vp(126273, 255313, -3610, 150, 800),
-            vp(128067, 250961, -3610, 150, 800),
-            vp(128520, 238249, -3610, 150, 800),
-            vp(126428, 235072, -3610, 150, 800),
-            vp(121843, 234656, -3610, 150, 800),
-            vp(120096, 234268, -3610, 150, 800),
-            vp(118572, 233046, -3610, 150, 800),
-            vp(117671, 228951, -3610, 150, 800),
-            vp(115936, 226540, -3610, 150, 800),
-            vp(113628, 226240, -3610, 150, 800),
-            vp(111300, 226240, -3610, 150, 800),
-            dka(111264, 226240, -3610, 150, 800, 0), // Innadril dock
+            first(vp(105_129, 226_240, -3610, 150, 800)), // TOUR
+            vp(90604, 238_797, -3610, 150, 800),
+            vp(74853, 237_943, -3610, 150, 800),
+            vp(68207, 235_399, -3610, 150, 800),
+            vp(63226, 230_487, -3610, 150, 800),
+            vp(61843, 224_797, -3610, 150, 800),
+            vp(61822, 203_066, -3610, 150, 800),
+            vp(59051, 197_685, -3610, 150, 800),
+            vp(54048, 195_298, -3610, 150, 800),
+            vp(41609, 195_687, -3610, 150, 800),
+            vp(35821, 200_284, -3610, 150, 800),
+            vp(35567, 205_265, -3610, 150, 800),
+            vp(35617, 222_471, -3610, 150, 800),
+            vp(37932, 226_588, -3610, 150, 800),
+            vp(42932, 229_394, -3610, 150, 800),
+            vp(74324, 245_231, -3610, 150, 800),
+            vp(81872, 250_314, -3610, 150, 800),
+            vp(101_692, 249_882, -3610, 150, 800),
+            vp(107_907, 256_073, -3610, 150, 800),
+            vp(112_317, 257_133, -3610, 150, 800),
+            vp(126_273, 255_313, -3610, 150, 800),
+            vp(128_067, 250_961, -3610, 150, 800),
+            vp(128_520, 238_249, -3610, 150, 800),
+            vp(126_428, 235_072, -3610, 150, 800),
+            vp(121_843, 234_656, -3610, 150, 800),
+            vp(120_096, 234_268, -3610, 150, 800),
+            vp(118_572, 233_046, -3610, 150, 800),
+            vp(117_671, 228_951, -3610, 150, 800),
+            vp(115_936, 226_540, -3610, 150, 800),
+            vp(113_628, 226_240, -3610, 150, 800),
+            vp(111_300, 226_240, -3610, 150, 800),
+            dka(111_264, 226_240, -3610, 150, 800, 0), // Innadril dock
         ],
         schedules: vec![innadril],
     }
@@ -582,7 +582,9 @@ pub(crate) fn run_dwell_stage(world: &mut World, boat_oid: i32, stage_idx: usize
     let then_ms = stage.then_ms;
     let is_last = stage_idx + 1 >= sched.stages.len();
 
-    if !is_last {
+    if is_last {
+        depart(world, boat_oid);
+    } else {
         let fire_at = world.tick + ms_to_ticks(then_ms);
         world.scheduler.schedule(
             fire_at,
@@ -591,8 +593,6 @@ pub(crate) fn run_dwell_stage(world: &mut World, boat_oid: i32, stage_idx: usize
                 stage: stage_idx + 1,
             },
         );
-    } else {
-        depart(world, boat_oid);
     }
 }
 
@@ -734,8 +734,7 @@ fn pay_for_ride(world: &mut World, boat_oid: i32, fare: boat::Fare) {
         let changes = world
             .objects
             .get_component_mut::<data::model::inventory::Inventory>(&player)
-            .map(|inv| inv.remove_item(fare.ticket_item_id, 1))
-            .unwrap_or_default();
+            .map_or_default(|inv| inv.remove_item(fare.ticket_item_id, 1));
         if changes.is_empty() {
             // No ticket: Java sends the message and teleports them off.
             send_sm_bare_to_player(
@@ -800,7 +799,7 @@ fn move_to_next(world: &mut World, boat_oid: i32) {
     };
     // Travel time: distance / speed (units per second → ms).
     let dist = distance_2d_xy(target.x, target.y, cur.x, cur.y);
-    let travel_ms = (dist / target.move_speed.max(1) as f64 * 1000.0).max(100.0) as u64;
+    let travel_ms = (dist / f64::from(target.move_speed.max(1)) * 1000.0).max(100.0) as u64;
     let travel_ticks = ms_to_ticks(travel_ms);
     let tick = world.tick;
     let mut leg = 0;
@@ -917,8 +916,7 @@ pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
     let heading = world
         .objects
         .get_component::<boat::Boat>(&boat_oid)
-        .map(|b| b.heading)
-        .unwrap_or(0);
+        .map_or(0, |b| b.heading);
     place_vehicle(world, boat_oid, (target.x, target.y, target.z), description);
     let info = sp::vehicle_info(boat_oid, target.x, target.y, target.z, heading);
     broadcast::broadcast_near_region(world, region_of(target.x, target.y, target.z), &info);

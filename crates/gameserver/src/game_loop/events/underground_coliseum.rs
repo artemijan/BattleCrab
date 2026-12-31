@@ -38,6 +38,7 @@ use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
 use data::arena_events::ColiseumArena;
 use data::model::Player;
+use data::model::event::ColiseumTeam;
 use data::model::event::{ColiseumEntry, ColiseumFighter, ColiseumState, ColiseumStep};
 use data::model::ticks::ms_to_ticks;
 use db::DbCommand;
@@ -88,8 +89,7 @@ fn party_members(world: &World, party: u32) -> Vec<i32> {
     world
         .parties
         .get(&party)
-        .map(|p| p.members.clone())
-        .unwrap_or_default()
+        .map_or_default(|p| p.members.clone())
 }
 
 /// `Party.getUCState() != null`
@@ -112,7 +112,8 @@ pub(super) fn is_registered(world: &World, player: i32) -> bool {
 /// `UndergroundColiseumManager.load`
 pub(crate) fn start(world: &mut World) {
     let count = world.data.arena_events.coliseum.len();
-    world.events.underground_coliseum.arenas = (0..count).map(|_| Default::default()).collect();
+    world.events.underground_coliseum.arenas =
+        (0..count).map(|_| ColiseumState::default()).collect();
     let now = commons::util::now_millis();
     if period(world).1 <= now && !generate_period(world, now) {
         return;
@@ -359,8 +360,7 @@ fn begin(world: &mut World, i: usize) {
     for team in 0..2 {
         let members = arena(world, i).teams[team]
             .party
-            .map(|e| party_members(world, e.party))
-            .unwrap_or_default();
+            .map_or_default(|e| party_members(world, e.party));
         arena_mut(world, i).teams[team].members = members;
     }
     arena_mut(world, i).fighting = true;
@@ -641,7 +641,7 @@ fn finish(world: &mut World, i: usize) -> usize {
     a.fighting = false;
     a.loser = None;
     let beaten = a.teams[1 - winner].party.map(|e| e.party);
-    a.teams[1 - winner] = Default::default();
+    a.teams[1 - winner] = ColiseumTeam::default();
     let t = &mut a.teams[winner];
     t.last_opponent = beaten;
     t.members.clear();
@@ -687,7 +687,7 @@ fn reward(world: &mut World, i: usize, winner: usize) {
             .is_none_or(|&(_, best)| wins > best)
         && let Some(leader) = party
             .and_then(|e| world.parties.get(&e.party))
-            .map(|p| p.leader())
+            .map(data::model::party::Party::leader)
     {
         let leader = helpers::player_name_or_empty(world, leader);
         world
@@ -823,8 +823,7 @@ pub(crate) fn manager_bypass(
                 let team: String = arena(world, i)
                     .waiting
                     .get(n)
-                    .map(|e| party_members(world, e.party))
-                    .unwrap_or_default()
+                    .map_or_default(|e| party_members(world, e.party))
                     .into_iter()
                     .map(|m| helpers::player_name_or_empty(world, m) + ";")
                     .collect();

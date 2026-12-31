@@ -144,18 +144,22 @@ impl IniSection for PremiumConfig {
         let d = Self::default();
         Self {
             enabled: p.get_bool("EnablePremiumSystem", d.enabled),
-            rate_xp: p.get_float("PremiumRateXp", d.rate_xp as f32) as f64,
-            rate_sp: p.get_float("PremiumRateSp", d.rate_sp as f32) as f64,
-            rate_drop_chance: p.get_float("PremiumRateDropChance", d.rate_drop_chance as f32)
-                as f64,
-            rate_drop_amount: p.get_float("PremiumRateDropAmount", d.rate_drop_amount as f32)
-                as f64,
-            rate_spoil_chance: p.get_float("PremiumRateSpoilChance", d.rate_spoil_chance as f32)
-                as f64,
-            rate_spoil_amount: p.get_float("PremiumRateSpoilAmount", d.rate_spoil_amount as f32)
-                as f64,
-            rate_quest_xp: p.get_float("PremiumRateQuestXp", d.rate_quest_xp as f32) as f64,
-            rate_quest_sp: p.get_float("PremiumRateQuestSp", d.rate_quest_sp as f32) as f64,
+            rate_xp: f64::from(p.get_float("PremiumRateXp", d.rate_xp as f32)),
+            rate_sp: f64::from(p.get_float("PremiumRateSp", d.rate_sp as f32)),
+            rate_drop_chance: f64::from(
+                p.get_float("PremiumRateDropChance", d.rate_drop_chance as f32),
+            ),
+            rate_drop_amount: f64::from(
+                p.get_float("PremiumRateDropAmount", d.rate_drop_amount as f32),
+            ),
+            rate_spoil_chance: f64::from(
+                p.get_float("PremiumRateSpoilChance", d.rate_spoil_chance as f32),
+            ),
+            rate_spoil_amount: f64::from(
+                p.get_float("PremiumRateSpoilAmount", d.rate_spoil_amount as f32),
+            ),
+            rate_quest_xp: f64::from(p.get_float("PremiumRateQuestXp", d.rate_quest_xp as f32)),
+            rate_quest_sp: f64::from(p.get_float("PremiumRateQuestSp", d.rate_quest_sp as f32)),
             rate_drop_chance_by_id: super::rates::parse_id_multiplier_list(
                 &p.get_string("PremiumRateDropChanceByItemId", ""),
             ),
@@ -189,7 +193,8 @@ impl IniSection for PremiumConfig {
             ),
             // Java: `if (PC_CAFE_POINT_RATE < 0) PC_CAFE_POINT_RATE = 1;`
             pc_cafe_point_rate: {
-                let v = p.get_float("AcquisitionPointsRate", d.pc_cafe_point_rate as f32) as f64;
+                let v =
+                    f64::from(p.get_float("AcquisitionPointsRate", d.pc_cafe_point_rate as f32));
                 if v < 0.0 { 1.0 } else { v }
             },
             pc_cafe_random_point: p.get_bool("AcquisitionPointsRandom", d.pc_cafe_random_point),

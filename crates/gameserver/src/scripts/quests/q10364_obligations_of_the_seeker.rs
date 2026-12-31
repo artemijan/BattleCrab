@@ -25,8 +25,8 @@ const LEATHER_SHOES: i32 = 37;
 const MIN_LEVEL: i32 = 13;
 const MAX_LEVEL: i32 = 25;
 const TOP_CENTER: i32 = 2;
-const USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_3: i32 = 536341;
-const USE_THE_DEVICE_TO_AREA_4: i32 = 536442;
+const USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_3: i32 = 536_341;
+const USE_THE_DEVICE_TO_AREA_4: i32 = 536_442;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -106,7 +106,7 @@ impl QuestScript for Q10364ObligationsOfTheSeeker {
             }
             "33453-04.html" if ctx.is_cond(3) => {
                 ctx.give_items(LEATHER_SHOES, 1);
-                ctx.add_exp_and_sp(114000, 14);
+                ctx.add_exp_and_sp(114_000, 14);
                 ctx.exit_quest(false, true);
                 Some(event.to_string())
             }

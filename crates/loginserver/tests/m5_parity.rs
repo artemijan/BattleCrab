@@ -1,6 +1,6 @@
-//! M5 acceptance: ReplyCharacters → char counts in ServerList,
-//! RequestTempBan → account_data + IP ban, ChangePassword roundtrip,
-//! PlayerTracert → accounts columns.
+//! M5 acceptance: `ReplyCharacters` → char counts in `ServerList`,
+//! `RequestTempBan` → `account_data` + IP ban, `ChangePassword` roundtrip,
+//! `PlayerTracert` → accounts columns.
 
 mod common;
 
@@ -113,8 +113,8 @@ async fn reply_characters_lands_in_server_list() {
     assert_eq!(list[chars_block + 1], 3, "3 characters on Bartz");
 }
 
-/// With two game servers connected, the ServerList must wait for *both*
-/// ReplyCharacters before it is sent — a fast first server no longer
+/// With two game servers connected, the `ServerList` must wait for *both*
+/// `ReplyCharacters` before it is sent — a fast first server no longer
 /// short-circuits a slower second one (regression: the char map went non-empty
 /// after the first reply and the wait exited early, dropping server 2's count).
 #[tokio::test]

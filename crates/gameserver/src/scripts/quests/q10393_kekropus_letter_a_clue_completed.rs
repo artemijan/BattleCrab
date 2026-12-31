@@ -16,8 +16,8 @@ const KELIOS: i32 = 33862;
 const SOE_TOWN_OF_OREN: i32 = 37113;
 const SOE_OUTLAW_FOREST: i32 = 37026;
 
-const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_52: i32 = 1802567;
-const OUTLAW_FOREST_IS_A_GOOD_HUNTING_ZONE: i32 = 1802553;
+const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_52: i32 = 1_802_567;
+const OUTLAW_FOREST_IS_A_GOOD_HUNTING_ZONE: i32 = 1_802_553;
 
 pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     name: QUEST_NAME,
@@ -36,7 +36,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     ext: ["html", "html"],
     reward_page: "02",
     scrolls: [SOE_TOWN_OF_OREN, SOE_OUTLAW_FOREST],
-    reward: (483840, 116),
+    reward: (483_840, 116),
     // Java checks no level here.
     reward_level: 1,
     farewell: GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_52,

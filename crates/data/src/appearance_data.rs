@@ -168,6 +168,7 @@ impl AppearanceStone {
     /// magic blunt fits both. The port takes the one that names a magic type
     /// first, then the first in file order, so a magic weapon gets the magic
     /// look every time.
+    #[must_use]
     pub fn find_visual_change(
         &self,
         items: &ItemData,
@@ -209,12 +210,14 @@ impl AppearanceStone {
     }
 
     /// The `races` / `racesNot` test, by race ordinal.
+    #[must_use]
     pub fn allows_race(&self, race: i32) -> bool {
         let has = |list: &[Race]| list.iter().any(|&r| r as i32 == race);
         (self.races.is_empty() || has(&self.races)) && !has(&self.races_not)
     }
 
     /// `getTargetTypes().stream().findFirst()`.
+    #[must_use]
     pub fn first_target(&self) -> Option<AppearanceTargetType> {
         self.target_types.first().copied()
     }
@@ -237,6 +240,7 @@ impl AppearanceData {
     }
 
     /// `AppearanceItemData.getStone(id)`.
+    #[must_use]
     pub fn stone(&self, id: i32) -> Option<&AppearanceStone> {
         self.stones.get(&id)
     }
@@ -244,6 +248,7 @@ impl AppearanceData {
     /// `Item.getVisualId()` for an item its owner (of race ordinal `race`)
     /// holds: the stored visual id, or 0 when the FIXED stone that set it
     /// excludes the race.
+    #[must_use]
     pub fn visual_id(&self, a: &crate::model::inventory::ItemAppearance, race: i32) -> i32 {
         if a.visual_id > 0
             && a.stone_id > 0
@@ -255,10 +260,12 @@ impl AppearanceData {
         a.visual_id
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.stones.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.stones.is_empty()
     }
@@ -311,7 +318,7 @@ impl AppearanceData {
                         "grade" => stone.add_crystal(text.parse().unwrap_or_default()),
                         "targetType" => stone.add_target(text.parse().unwrap_or_default()),
                         "bodyPart" => {
-                            push_unique(&mut stone.body_parts, crate::item_data::slot_mask(&text))
+                            push_unique(&mut stone.body_parts, crate::item_data::slot_mask(&text));
                         }
                         "race" => {
                             if let Ok(r) = text.parse() {
@@ -341,6 +348,7 @@ impl AppearanceData {
 }
 
 /// The `handType` check: one-handed wants `rhand`, two-handed `lrhand`.
+#[must_use]
 pub fn hand_fits(hand: HandType, body_part: i64) -> bool {
     match hand {
         HandType::None => true,
@@ -350,6 +358,7 @@ pub fn hand_fits(hand: HandType, body_part: i64) -> bool {
 }
 
 /// The `magicType` check against `isMagicWeapon()`.
+#[must_use]
 pub fn magic_fits(magic: MagicType, is_magic_weapon: bool) -> bool {
     match magic {
         MagicType::None => true,
@@ -360,6 +369,7 @@ pub fn magic_fits(magic: MagicType, is_magic_weapon: bool) -> bool {
 
 /// The `armorType` check: only SHIELD and SIGIL are tested; any other armor
 /// type passes.
+#[must_use]
 pub fn armor_fits(want: ArmorType, is_armor: bool, armor_type: ArmorType) -> bool {
     match want {
         ArmorType::Shield | ArmorType::Sigil => is_armor && armor_type == want,
@@ -394,30 +404,29 @@ fn new_stone(e: &quick_xml::events::BytesStart) -> AppearanceStone {
     }
     // No grade: every grade the target type allows — accessories and "all"
     // also take no-grade items; `EVENT` never.
-    match attr("grade") {
-        Some(g) => stone.add_crystal(g.parse().unwrap_or_default()),
-        None => {
-            if matches!(
-                target,
-                AppearanceTargetType::Accessory | AppearanceTargetType::All
-            ) {
-                stone.add_crystal(CrystalType::None);
-            }
-            if target != AppearanceTargetType::None {
-                for c in [
-                    CrystalType::D,
-                    CrystalType::C,
-                    CrystalType::B,
-                    CrystalType::A,
-                    CrystalType::S,
-                    CrystalType::S80,
-                    CrystalType::S84,
-                    CrystalType::R,
-                    CrystalType::R95,
-                    CrystalType::R99,
-                ] {
-                    stone.add_crystal(c);
-                }
+    if let Some(g) = attr("grade") {
+        stone.add_crystal(g.parse().unwrap_or_default());
+    } else {
+        if matches!(
+            target,
+            AppearanceTargetType::Accessory | AppearanceTargetType::All
+        ) {
+            stone.add_crystal(CrystalType::None);
+        }
+        if target != AppearanceTargetType::None {
+            for c in [
+                CrystalType::D,
+                CrystalType::C,
+                CrystalType::B,
+                CrystalType::A,
+                CrystalType::S,
+                CrystalType::S80,
+                CrystalType::S84,
+                CrystalType::R,
+                CrystalType::R95,
+                CrystalType::R99,
+            ] {
+                stone.add_crystal(c);
             }
         }
     }

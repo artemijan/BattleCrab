@@ -51,8 +51,7 @@ pub(crate) async fn load_olympiad(db: &DatabaseConnection) -> DbEvent {
             name: chars
                 .iter()
                 .find(|c| c.char_id == r.char_id)
-                .map(|c| c.char_name.clone())
-                .unwrap_or_default(),
+                .map_or_default(|c| c.char_name.clone()),
             class_id: r.class_id,
             points: r.olympiad_points,
             comp_done: r.competitions_done,
@@ -92,8 +91,7 @@ async fn load_olympiad_eom(db: &DatabaseConnection) -> Vec<OlympiadEomRow> {
             name: chars
                 .iter()
                 .find(|c| c.char_id == r.char_id)
-                .map(|c| c.char_name.clone())
-                .unwrap_or_default(),
+                .map_or_default(|c| c.char_name.clone()),
             points: r.olympiad_points,
             comp_done: r.competitions_done,
             comp_won: r.competitions_won,
@@ -129,7 +127,7 @@ pub(crate) async fn load_heroes(db: &DatabaseConnection) -> (Vec<HeroRow>, Vec<(
                 char_id: h.char_id,
                 class_id: h.class_id,
                 count: h.count,
-                name: c.map(|c| c.char_name.clone()).unwrap_or_default(),
+                name: c.map_or_default(|c| c.char_name.clone()),
                 clan_id: c.and_then(|c| c.clanid).unwrap_or(0),
                 message: h.message,
                 // Java `Boolean.parseBoolean(rset.getString(CLAIMED))` — anything

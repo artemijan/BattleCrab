@@ -21,7 +21,7 @@ fn world_with_captcha() -> (World, UnboundedReceiver<bytes::Bytes>) {
 
 fn kill(world: &mut World, times: usize) {
     beats(world, times, |w| {
-        captcha::on_monster_killed(w, PLAYER, NPC_OID)
+        captcha::on_monster_killed(w, PLAYER, NPC_OID);
     });
 }
 

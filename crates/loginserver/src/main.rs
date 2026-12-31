@@ -1,5 +1,5 @@
 //! Port of `loginserver/LoginServer.java` — bootstrap in the same order
-//! (GUI dropped by decision; ThreadPool replaced by the tokio runtime).
+//! (GUI dropped by decision; `ThreadPool` replaced by the tokio runtime).
 
 use commons::config::IniSection;
 use std::sync::Arc;
@@ -76,7 +76,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         loginserver::controller::ControllerSettings {
             auto_create_accounts: config.auto_create_accounts,
             login_try_before_ban: config.login_try_before_ban,
-            login_block_after_ban_ms: config.login_block_after_ban as i64 * 1000,
+            login_block_after_ban_ms: i64::from(config.login_block_after_ban) * 1000,
             show_licence: config.show_licence,
             accept_new_gameserver: config.accept_new_gameserver,
         },
@@ -126,7 +126,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let restart_requested = tokio::select! {
-        _ = commons::shutdown::wait_for_signal() => false,
+        () = commons::shutdown::wait_for_signal() => false,
         r = restart => r,
     };
 

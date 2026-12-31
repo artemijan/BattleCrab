@@ -111,7 +111,7 @@ fn adena_past_the_cap_earns_what_fits_then_fails() {
 }
 
 /// Drop → the item leaves the inventory and becomes a `GroundItem` world entity
-/// (DropItem broadcast) **where the client asked**, not at the player's feet:
+/// (`DropItem` broadcast) **where the client asked**, not at the player's feet:
 /// Java reads `_x/_y/_z` off the packet and hands them to `Player.dropItem` →
 /// `Item.dropMe`. A click (`Action`) picks it back up.
 #[test]
@@ -429,7 +429,7 @@ fn distant_ground_item_is_walked_to_before_pickup() {
     );
     let end = *world.position(PLAYER);
     assert!(
-        ((end.x - start.x) as f64).hypot((end.y - start.y) as f64) > 400.0,
+        f64::from(end.x - start.x).hypot(f64::from(end.y - start.y)) > 400.0,
         "the character actually travelled to the loot"
     );
 }
@@ -610,7 +610,7 @@ fn an_npc_drop_is_protected_for_the_killers_party_for_15_seconds() {
     assert_eq!(stranger_takes(&mut world, ground), (1, false), "15 s");
 }
 
-/// `Item.pickupMe` drops a MaintainEnchantment multisell window; any other
+/// `Item.pickupMe` drops a `MaintainEnchantment` multisell window; any other
 /// window stays open.
 #[test]
 fn picking_up_closes_a_maintain_enchantment_multisell() {

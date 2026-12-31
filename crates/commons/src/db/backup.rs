@@ -92,8 +92,7 @@ impl Folder {
             url: url.to_string(),
             file_name: source
                 .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+                .map_or_default(|n| n.to_string_lossy().into_owned()),
         })
     }
 
@@ -118,6 +117,7 @@ impl Folder {
     }
 
     /// How long until the newest backup is `every` old; zero without one.
+    #[must_use]
     pub fn due_in(&self, every: Duration, now: u64) -> Duration {
         self.list().last().map_or(Duration::ZERO, |(stamp, _)| {
             every.saturating_sub(Duration::from_secs(now.saturating_sub(*stamp)))
@@ -229,7 +229,7 @@ mod tests {
         ] {
             std::fs::write(dir.join(name), "").unwrap();
         }
-        assert_eq!(folder.due_in(hour, 800), Duration::from_secs(3000));
+        assert_eq!(folder.due_in(hour, 800), Duration::from_mins(50));
         folder.prune(0, 100 * DAY);
         assert!(dir.join("x.db.100.bak").exists(), "0 days keeps all");
         folder.prune(30, 100 * DAY);

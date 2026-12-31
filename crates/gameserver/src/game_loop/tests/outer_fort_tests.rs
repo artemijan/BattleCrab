@@ -204,7 +204,7 @@ fn twelve_commanders_and_the_fort_is_taken() {
         assert_eq!(alive(&world, id, 34300).len(), before + 2);
         assert_eq!(world.instances.get(id).unwrap().status, n);
     }
-    assert!(alive(&world, id, 24014).is_empty());
+    commons::assert_empty!(alive(&world, id, 24014));
     let end = world.instances.get(id).unwrap().end_tick.unwrap();
     assert_eq!(end - world.tick, 3000);
 }
@@ -242,7 +242,7 @@ fn the_dungeon_under_the_castle() {
         let there = |world: &World| -> Vec<i32> {
             gang.iter().flat_map(|&g| alive(world, id, g)).collect()
         };
-        assert!(there(&world).is_empty());
+        commons::assert_empty!(there(&world));
         pass_with_sweeps(&mut world, 4);
         let leader = there(&world);
         assert_eq!(leader.len(), 1);

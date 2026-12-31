@@ -2,6 +2,7 @@
 
 use super::visibility_tests::players_at;
 use super::*;
+use std::collections::HashMap;
 
 use data::model::components::space::InstanceId;
 use network::server_packets::opcodes;
@@ -98,7 +99,7 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
             respawn_secs: 0,
             respawn_random_secs: 0,
             in_territory: false,
-            parameters: Default::default(),
+            parameters: HashMap::default(),
             minions: Vec::new(),
             spawn_animation: false,
         }],
@@ -120,7 +121,7 @@ use crate::game_loop::net::broadcast::broadcast_to_others;
 use data::door_data::{DoorOpenMethod, DoorTemplate};
 use data::model::components::space::InstanceDoorOpen;
 
-const TEST_DOOR_ID: i32 = 24190001;
+const TEST_DOOR_ID: i32 = 24_190_001;
 
 /// The copies shut the way each in its own instance from the start.
 #[test]

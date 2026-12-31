@@ -16,6 +16,6 @@ pub(in crate::scripts) const QUEST: KekropusBossQuest = KekropusBossQuest {
     page_prefix: "leader_kekrops_q10858_",
     boss: RAMONA,
     reward_item: SUPER_GIANT_CHAPTER_1,
-    exp: 1630746824,
-    sp: 14221620,
+    exp: 1_630_746_824,
+    sp: 14_221_620,
 };

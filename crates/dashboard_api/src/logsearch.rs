@@ -32,6 +32,7 @@ pub struct LogSearch {
 }
 
 impl LogSearch {
+    #[must_use]
     pub fn new(local: Source, bounds: Bounds, concurrency: usize) -> Self {
         Self {
             local,

@@ -194,7 +194,7 @@ pub(crate) fn schedule_server_restart(world: &mut World) {
         );
         return;
     };
-    let countdown_ms = cfg.server_restart_schedule_countdown as i64 * 1000;
+    let countdown_ms = i64::from(cfg.server_restart_schedule_countdown) * 1000;
     let fire_in_ms = (delay_ms - countdown_ms).max(0);
     let at = world.tick + ms_to_ticks(fire_in_ms);
     world
@@ -250,7 +250,8 @@ mod tests {
             (0, &["08:00"], &[99], None),
         ];
         for (hour, times, days, want) in cases {
-            let schedule: Vec<String> = times.iter().map(|s| s.to_string()).collect();
+            let schedule: Vec<String> =
+                times.iter().map(std::string::ToString::to_string).collect();
             assert_eq!(
                 next_restart_delay_ms(hour * H, &schedule, days),
                 want,

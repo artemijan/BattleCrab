@@ -162,31 +162,28 @@ async fn search(
         }),
     );
 
-    let mut outcome = match remote {
-        Some(m) => {
-            let answer = m.log_search(&service, &request).await;
-            drop(permit);
-            answer
-                .expect("checked is_target above")
-                .map_err(|e| ApiError::Upstream(format!("{service} did not answer: {e}")))?
-        }
-        None => {
-            let ls2 = ls.clone();
-            let found = tokio::task::spawn_blocking(move || {
-                let _permit = permit;
-                logsearch::search(&ls2.local, &query, &bounds)
-            })
-            .await
-            .map_err(|_| {
-                ApiError::Internal(crate::error::anyhow_lite::Error("log search failed".into()))
-            })?;
-            match serde_json::to_value(found) {
-                Ok(serde_json::Value::Object(o)) => o,
-                _ => {
-                    return Err(ApiError::Internal(crate::error::anyhow_lite::Error(
-                        "log search failed".into(),
-                    )));
-                }
+    let mut outcome = if let Some(m) = remote {
+        let answer = m.log_search(&service, &request).await;
+        drop(permit);
+        answer
+            .expect("checked is_target above")
+            .map_err(|e| ApiError::Upstream(format!("{service} did not answer: {e}")))?
+    } else {
+        let ls2 = ls.clone();
+        let found = tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            logsearch::search(&ls2.local, &query, &bounds)
+        })
+        .await
+        .map_err(|_| {
+            ApiError::Internal(crate::error::anyhow_lite::Error("log search failed".into()))
+        })?;
+        match serde_json::to_value(found) {
+            Ok(serde_json::Value::Object(o)) => o,
+            _ => {
+                return Err(ApiError::Internal(crate::error::anyhow_lite::Error(
+                    "log search failed".into(),
+                )));
             }
         }
     };

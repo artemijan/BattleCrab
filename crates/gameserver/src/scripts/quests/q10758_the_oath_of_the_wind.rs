@@ -26,8 +26,8 @@ const MIN_LEVEL: i32 = 28;
 const WINDIMA_SPAWN: (i32, i32, i32, i32) = (-93427, 89595, -3216, 0);
 /// F167: the object id of the player's live Windima.
 const WINDIMA_VAR: &str = "windima";
-const ARGHH: i32 = 1802504;
-const I_AM_LOYAL_TO_YOU_MASTER_OF_THE_WINDS: i32 = 1802621;
+const ARGHH: i32 = 1_802_504;
+const I_AM_LOYAL_TO_YOU_MASTER_OF_THE_WINDS: i32 = 1_802_621;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -100,7 +100,7 @@ impl QuestScript for Q10758TheOathOfTheWind {
             "33963-06.html" => {
                 if ctx.is_cond(2) {
                     ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(561645, 134);
+                    ctx.add_exp_and_sp(561_645, 134);
                     ctx.exit_quest(false, true);
                 }
             }

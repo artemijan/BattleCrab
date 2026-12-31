@@ -38,11 +38,13 @@ pub enum PetitionType {
 
 impl PetitionType {
     /// Java `PetitionType.values()[type - 1]` — the wire value is 1-indexed.
+    #[must_use]
     pub fn from_wire(type_id: i32) -> Option<Self> {
         Self::from_ordinal(type_id.checked_sub(1)?)
     }
 
     /// Java `Petition.getTypeAsString` (enum name with `_`→space).
+    #[must_use]
     pub fn as_label(self) -> String {
         self.into_str().replace('_', " ")
     }
@@ -82,6 +84,7 @@ pub struct Petition {
 
 impl Petition {
     /// Whether `object_id` is a live participant (petitioner or responder).
+    #[must_use]
     pub fn involves(&self, object_id: i32) -> bool {
         self.petitioner == object_id || self.responder == Some(object_id)
     }
@@ -140,6 +143,7 @@ impl PetitionManager {
 
     /// Java `getPlayerTotalPetitionCount`: pending + completed petitions this
     /// player has filed (the per-day cap counts both).
+    #[must_use]
     pub fn player_total_petition_count(&self, petitioner: i32) -> usize {
         self.pending
             .values()
@@ -150,11 +154,13 @@ impl PetitionManager {
 
     /// Java `isPlayerPetitionPending`: the player has a pending (not-yet-ended)
     /// petition.
+    #[must_use]
     pub fn is_player_petition_pending(&self, petitioner: i32) -> bool {
         self.pending.values().any(|p| p.petitioner == petitioner)
     }
 
     /// The pending petition this player filed, if any (its id).
+    #[must_use]
     pub fn pending_id_of(&self, petitioner: i32) -> Option<i32> {
         self.pending
             .values()
@@ -163,14 +169,16 @@ impl PetitionManager {
     }
 
     /// Java `isPlayerInConsultation`: the player is a participant in an
-    /// IN_PROCESS petition.
+    /// `IN_PROCESS` petition.
+    #[must_use]
     pub fn is_player_in_consultation(&self, object_id: i32) -> bool {
         self.pending
             .values()
             .any(|p| p.state == PetitionState::InProcess && p.involves(object_id))
     }
 
-    /// The active (IN_PROCESS) petition this player participates in, if any.
+    /// The active (`IN_PROCESS`) petition this player participates in, if any.
+    #[must_use]
     pub fn active_id_of(&self, object_id: i32) -> Option<i32> {
         self.pending
             .values()
@@ -180,6 +188,7 @@ impl PetitionManager {
 
     /// The pending petition this player participates in, as `(id, is_petitioner)`
     /// — `false` means they are the responding GM.
+    #[must_use]
     pub fn participation_of(&self, object_id: i32) -> Option<(i32, bool)> {
         self.pending.values().find_map(|p| {
             if p.petitioner == object_id {
@@ -193,12 +202,14 @@ impl PetitionManager {
     }
 
     /// Java `isPetitionInProcess()`: any petition currently under consultation.
+    #[must_use]
     pub fn any_in_process(&self) -> bool {
         self.pending
             .values()
             .any(|p| p.state == PetitionState::InProcess)
     }
 
+    #[must_use]
     pub fn pending_count(&self) -> usize {
         self.pending.len()
     }

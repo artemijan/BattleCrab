@@ -46,7 +46,7 @@ pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, c
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&player_object_id) else {
             return;
         };
-        if vitals.cur_mp < skill.mp_per_channeling as f64 {
+        if vitals.cur_mp < f64::from(skill.mp_per_channeling) {
             send_sm_bare_to_player(
                 world,
                 player_object_id,
@@ -55,7 +55,7 @@ pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, c
             abort_cast(world, player_object_id);
             return;
         }
-        vitals.cur_mp -= skill.mp_per_channeling as f64;
+        vitals.cur_mp -= f64::from(skill.mp_per_channeling);
         let mp = vitals.cur_mp as i32;
         if let Some(cid) = client_id {
             send_to_client(
@@ -228,7 +228,7 @@ fn apply_channeled_skill(world: &mut World, channelizer: i32, target: i32, skill
         .channelized
         .get(&target)
         .and_then(|m| m.get(&channeled_id))
-        .map_or(0, |s| s.len()) as i32;
+        .map_or(0, std::collections::HashSet::len) as i32;
     let level = count.min(world.data.skill_data.max_level(channeled_id));
     if level <= 0 {
         return;

@@ -461,7 +461,7 @@ fn admin_setlw_sets_and_clears() {
     );
     let report: Vec<u8> = "from None to None."
         .encode_utf16()
-        .flat_map(|c| c.to_le_bytes())
+        .flat_map(u16::to_le_bytes)
         .collect();
     let out = drain(&mut gm_rx);
     assert!(

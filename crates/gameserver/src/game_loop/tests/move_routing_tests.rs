@@ -310,7 +310,7 @@ fn an_npc_on_a_route_ignores_a_re_path_to_the_same_cell() {
 
 /// `moveToLocation`'s first gate, "If no distance to go through, the movement
 /// is canceled": `distance < 1` → `notifyAction(ARRIVED)` with no leg, off the
-/// geodata too. MOVE_TO becomes ACTIVE; so does ATTACK, whose arrival think
+/// geodata too. `MOVE_TO` becomes ACTIVE; so does ATTACK, whose arrival think
 /// finds nobody to hate.
 #[test]
 fn an_npc_move_under_one_unit_arrives_at_once() {

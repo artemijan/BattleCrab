@@ -140,7 +140,7 @@ fn the_empty_requests_answer_nothing() {
         p.extend_from_slice(&[0; 8]);
         on_packet(&mut world, 1, p);
     }
-    assert!(drain(&mut rx).is_empty());
+    commons::assert_empty!(drain(&mut rx));
 }
 
 /// `bypass/npc/VoiceCommand` (round 7): `voice .<command>` from an html

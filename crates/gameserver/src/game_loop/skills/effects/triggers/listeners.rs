@@ -39,7 +39,7 @@ pub(in crate::game_loop::skills::effects) fn absorb_damage_start(
 /// The overriding listeners of `OnCreatureDamageReceived`, in the order the
 /// buffs started: each sees the event's own damage, and the last override is
 /// the damage that goes on (`EventDispatcher` keeps a later result only when
-/// it overrides). `AbsorbDamage` always overrides and skips DoT ticks;
+/// it overrides). `AbsorbDamage` always overrides and skips `DoT` ticks;
 /// `SphericBarrier` overrides to 0 only for an attacker beyond its range.
 /// `None` when nothing overrode.
 pub(crate) fn absorb_damage(

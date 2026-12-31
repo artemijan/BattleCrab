@@ -21,10 +21,10 @@ async fn connected(
         let (from_client, to_client) = client.into_split();
         let (from_server, to_server) = TcpStream::connect(server_at).await.unwrap().into_split();
         tokio::spawn(carry(from_client, to_server, move |r| {
-            change(End::Client, r)
+            change(End::Client, r);
         }));
         tokio::spawn(carry(from_server, to_client, move |r| {
-            change(End::Server, r)
+            change(End::Server, r);
         }));
     });
     let acceptor = key.acceptor();

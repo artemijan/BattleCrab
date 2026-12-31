@@ -165,10 +165,12 @@ pub struct ServerConfig {
 }
 
 impl ServerConfig {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let p = PropertiesParser::load_rel(root, SERVER_CONFIG_FILE);
         let db = PropertiesParser::load_rel(root, DATABASE_CONFIG_FILE);
@@ -240,6 +242,7 @@ impl ServerConfig {
 }
 
 /// Port of `Config.getServerTypeId` — comma-separated type names → bitmask.
+#[must_use]
 pub fn parse_server_type(types: &str) -> i32 {
     let mut server_type = 0;
     for c_type in types.split(',') {

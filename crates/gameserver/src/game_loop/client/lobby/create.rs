@@ -236,7 +236,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         name: pkt.name,
         race: race.ordinal(),
         class_id: pkt.class_id,
-        sex: pkt.is_female as i32,
+        sex: i32::from(pkt.is_female),
         face: pkt.face,
         hair_style: pkt.hair_style,
         hair_color: pkt.hair_color,

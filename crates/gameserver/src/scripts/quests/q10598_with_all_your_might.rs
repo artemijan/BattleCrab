@@ -128,7 +128,7 @@ impl QuestScript for Q10598WithAllYourMight {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         kills::each_near(ctx, |ctx| {
-            kills::collect_one(ctx, 2, LITHRAS_CONSIDERATION, NEEDED)
+            kills::collect_one(ctx, 2, LITHRAS_CONSIDERATION, NEEDED);
         });
     }
 }

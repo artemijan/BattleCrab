@@ -14,7 +14,7 @@ use network::server_packets::sm_ids;
 const PLAYER: i32 = 7601;
 const OTHER: i32 = 7602;
 const RECRUITER: i32 = 4378;
-const SPOT: (i32, i32, i32) = (83290, 148397, -3400);
+const SPOT: (i32, i32, i32) = (83290, 148_397, -3400);
 const MINUTE: i64 = 60_000;
 
 fn camp_world(level: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>, i32) {
@@ -174,7 +174,7 @@ fn entering_holds_the_character_at_the_camp() {
         &pkts,
         sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED
     ));
-    assert!(crate::game_loop::items::auto_shots(&world, PLAYER).is_empty());
+    commons::assert_empty!(crate::game_loop::items::auto_shots(&world, PLAYER));
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(c,
         db::DbCommand::StoreAccountVar { var, .. } if var == TRAINING_CAMP)));
     // The save keeps the spot the character entered from.

@@ -152,11 +152,13 @@ impl Default for OlympiadConfig {
 
 impl OlympiadConfig {
     /// The competition window's opening time, as milliseconds past midnight.
+    #[must_use]
     pub fn comp_start_ms_of_day(&self) -> i64 {
         (self.start_hour * 60 + self.start_minute) * 60 * 1000
     }
 
     /// `OlympiadVPeriod` in whole days, for the validation-window arithmetic.
+    #[must_use]
     pub fn validation_days(&self) -> i64 {
         (self.validation_period_ms / MILLIS_PER_DAY).max(0)
     }
@@ -275,7 +277,7 @@ mod tests {
     fn a_reward_list_is_pairs_or_none() {
         let cfg = olympiad("OlympiadWinReward = 57,100;5575, 2\nOlympiadLoserReward = None\n");
         assert_eq!(cfg.win_reward, vec![(57, 100), (5575, 2)]);
-        assert!(cfg.loser_reward.is_empty());
+        commons::assert_empty!(cfg.loser_reward);
     }
 
     #[test]

@@ -60,12 +60,13 @@ fn ruine_teleports() {
     event(&mut world, ruine, "Ruine", "rift_teleport");
     assert_eq!(pos(&world, PLAYER), stood);
     event(&mut world, ruine, "Ruine", "crack_teleport");
-    assert_eq!(pos(&world, PLAYER), (-119304, -182456));
+    assert_eq!(pos(&world, PLAYER), (-119_304, -182_456));
     set_level(&mut world, PLAYER, 100);
     let ruine =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, RUINE, -119304, -182456, -6752, 0).unwrap();
+        game_loop::npc::spawn::spawn_npc_at(&mut world, RUINE, -119_304, -182_456, -6752, 0)
+            .unwrap();
     event(&mut world, ruine, "Ruine", "rift_teleport");
-    assert_eq!(pos(&world, PLAYER), (140629, 79672));
+    assert_eq!(pos(&world, PLAYER), (140_629, 79672));
 }
 
 /// Sizrak, Fergason, Aku, 200 kills (the plain Kundas too, F225), Fergason.

@@ -177,6 +177,7 @@ impl ClanVariables {
 
     /// `getBoolean(var, false)` — `Boolean.parseBoolean`, so only "true"
     /// (any case) is true.
+    #[must_use]
     pub fn get_bool(&self, var: &str) -> bool {
         self.get(var)
             .is_some_and(|v| v.eq_ignore_ascii_case("true"))
@@ -190,11 +191,13 @@ impl ClanVariables {
     }
 
     /// `getInt(var, 0)`.
+    #[must_use]
     pub fn get_int(&self, var: &str) -> i32 {
         self.number(var)
     }
 
     /// `getLong(var, 0)`.
+    #[must_use]
     pub fn get_long(&self, var: &str) -> i64 {
         self.number(var)
     }
@@ -210,22 +213,26 @@ impl ClanVariables {
 
 impl Clan {
     /// Java `hasMastery(id)`.
+    #[must_use]
     pub fn has_mastery(&self, id: i32) -> bool {
         self.variables.get_bool(&format!("{CLAN_MASTERY}{id}"))
     }
 
     /// Java `getUsedDevelopmentPoints()`.
+    #[must_use]
     pub fn used_development_points(&self) -> i32 {
         self.variables.get_int(CLAN_DEVELOPMENT_POINTS)
     }
 
     /// Java `getTotalDevelopmentPoints()` — one point per level past 4.
+    #[must_use]
     pub fn total_development_points(&self) -> i32 {
         (self.level - 4).max(0)
     }
 
     /// Java `getMasterySkillRemainingTime(id)`: -1 when no end time is
     /// stored, else the signed ms left (negative once past), cast to `int`.
+    #[must_use]
     pub fn mastery_skill_remaining_time(&self, id: i32, now_ms: i64) -> i32 {
         let end = self
             .variables
@@ -235,14 +242,15 @@ impl Clan {
 }
 
 impl Clan {
+    #[must_use]
     pub fn leader_name(&self) -> &str {
         self.members
             .iter()
             .find(|m| m.char_id == self.leader_id)
-            .map(|m| m.name.as_str())
-            .unwrap_or("")
+            .map_or("", |m| m.name.as_str())
     }
 
+    #[must_use]
     pub fn member(&self, char_id: i32) -> Option<&ClanMember> {
         self.members.iter().find(|m| m.char_id == char_id)
     }
@@ -258,6 +266,7 @@ impl Clan {
     ///
     /// Keyed by name rather than by [`member`](Self::member)'s char id because
     /// these packets carry no id — the client sends what is drawn in the list.
+    #[must_use]
     pub fn member_by_name(&self, name: &str) -> Option<&ClanMember> {
         crate::model::named::find_named(&self.members, name)
     }
@@ -270,9 +279,10 @@ impl Clan {
     /// clan below level 4 takes Java's `default` arm, 1 for everyone. The
     /// noble and hero floors are the player's, not the clan's: see
     /// [`pledge_class_floor`] and `clans::pledge_class_in`.
+    #[must_use]
     pub fn pledge_class_of(&self, char_id: i32) -> u8 {
         let is_leader = char_id == self.leader_id;
-        let pledge_type = self.member(char_id).map(|m| m.pledge_type).unwrap_or(0);
+        let pledge_type = self.member(char_id).map_or(0, |m| m.pledge_type);
         let level = self.level;
         match level {
             4 => return if is_leader { 3 } else { 0 },
@@ -315,6 +325,7 @@ impl Clan {
 /// The tail of Java `ClanMember.calculatePledgeClass`: a noble holds at
 /// least pledge class 5 and a hero at least 8, whatever the clan gives.
 /// Java's `Player.restore` applies the same two floors to a clanless player.
+#[must_use]
 pub fn pledge_class_floor(class: u8, noble: bool, hero: bool) -> u8 {
     let mut class = class;
     if noble && class < 5 {
@@ -369,12 +380,12 @@ pub const SUBUNIT_KNIGHT4: i32 = 2002;
 impl Clan {
     /// Java `Clan.getLeaderSubPledge(leaderId)` — the pledge-type id of the
     /// sub-unit `leaderId` captains, or 0 if they don't lead one.
+    #[must_use]
     pub fn leader_sub_pledge_of(&self, leader_id: i32) -> i32 {
         self.sub_pledges
             .values()
             .find(|sp| sp.leader_id != 0 && sp.leader_id == leader_id)
-            .map(|sp| sp.id)
-            .unwrap_or(0)
+            .map_or(0, |sp| sp.id)
     }
 }
 
@@ -395,6 +406,7 @@ pub const CL_DISMISS: i32 = 1 << 6;
 pub const SUBUNIT_ACADEMY: i32 = -1;
 
 /// The main pledge (0) or one of Java's `Clan.SUBUNIT_*` types.
+#[must_use]
 pub fn is_known_pledge_type(pledge_type: i32) -> bool {
     matches!(
         pledge_type,
@@ -491,8 +503,8 @@ pub const ALLY_PENALTY_TYPE_CLAN_DISMISSED: i32 = 2;
 pub const ALLY_PENALTY_TYPE_DISMISS_CLAN: i32 = 3;
 pub const ALLY_PENALTY_TYPE_DISSOLVE_ALLY: i32 = 4;
 
-/// The only rights bestowable on rank 9 (academy): CL_VIEW_WAREHOUSE (3),
-/// CH_OPEN_DOOR (11), CS_OPEN_DOOR (**16**) — Java `RequestPledgePower`'s mask.
+/// The only rights bestowable on rank 9 (academy): `CL_VIEW_WAREHOUSE` (3),
+/// `CH_OPEN_DOOR` (11), `CS_OPEN_DOOR` (**16**) — Java `RequestPledgePower`'s mask.
 /// (The bit was 15 here until the G22 castle-staff slice named the CS_ block:
 /// 15 is `CH_SET_FUNCTIONS`, so academy members kept hall-function rights and
 /// lost the castle-door right the mask is supposed to grant.)
@@ -500,6 +512,7 @@ pub const RANK9_PRIVS_MASK: i32 = CL_VIEW_WAREHOUSE | CH_OPEN_DOOR | CS_OPEN_DOO
 
 impl Clan {
     /// Java `getRankPrivs(rank).getBitmask()` — an unset rank is an empty mask.
+    #[must_use]
     pub fn rank_privs_of(&self, rank: i32) -> i32 {
         self.rank_privs.get(&rank).copied().unwrap_or(0)
     }
@@ -507,6 +520,7 @@ impl Clan {
 
 impl Clan {
     /// Java `getSubPledgeMembersCount(pledgeType)`.
+    #[must_use]
     pub fn sub_pledge_members_count(&self, pledge_type: i32) -> usize {
         let in_unit = |m: &&ClanMember| m.pledge_type == pledge_type;
         self.members.iter().filter(in_unit).count()
@@ -517,6 +531,7 @@ impl Clan {
     /// Whether `char_id` holds `privilege` (a `CL_*` bit): the leader always
     /// does (Java `Player.hasClanPrivilege` short-circuits for the leader),
     /// otherwise it's tested against the member's stored `clan_privs`.
+    #[must_use]
     pub fn has_privilege(&self, char_id: i32, member_privs: i32, privilege: i32) -> bool {
         char_id == self.leader_id || (member_privs & privilege) != 0
     }
@@ -541,6 +556,7 @@ impl ClanWarState {
     /// Inverse of [`ClanWarState::id`], falling back to `Declaration` — a
     /// stored state this port doesn't know reads as a fresh declaration rather
     /// than dropping the war row.
+    #[must_use]
     pub fn from_i32(v: i32) -> Self {
         Self::checked_from_i32(v).unwrap_or(Self::Declaration)
     }
@@ -548,7 +564,7 @@ impl ClanWarState {
 
 /// Java `ClanWar` — one war between two clans (`clan_wars` row). The declarer
 /// is the *attacker*; the war turns MUTUAL when the attacked side declares
-/// back or kills 5 attackers during BLOOD_DECLARATION.
+/// back or kills 5 attackers during `BLOOD_DECLARATION`.
 #[derive(Debug, Clone)]
 pub struct ClanWar {
     pub attacker_id: i32,
@@ -567,6 +583,7 @@ pub const WAR_TIMEOUT_MS: i64 = 7 * 86_400_000;
 
 impl ClanWar {
     /// Whether the two clans are its sides, in either order.
+    #[must_use]
     pub fn is_between(&self, a: i32, b: i32) -> bool {
         let sides = (self.attacker_id, self.attacked_id);
         sides == (a, b) || sides == (b, a)
@@ -574,6 +591,7 @@ impl ClanWar {
 
     /// A war as it starts: no kills scored, no winner, no end date. Only the
     /// two sides, the opening state and when it began differ between callers.
+    #[must_use]
     pub fn new(attacker_id: i32, attacked_id: i32, state: ClanWarState, start_time: i64) -> Self {
         Self {
             attacker_id,
@@ -587,10 +605,12 @@ impl ClanWar {
         }
     }
 
+    #[must_use]
     pub fn involves(&self, clan_id: i32) -> bool {
         self.attacker_id == clan_id || self.attacked_id == clan_id
     }
 
+    #[must_use]
     pub fn opposing(&self, clan_id: i32) -> i32 {
         if self.attacker_id == clan_id {
             self.attacked_id
@@ -601,6 +621,7 @@ impl ClanWar {
 
     /// Java `getClanWarState(clan)` — a set winner turns the shared state into
     /// this side's WIN/LOSS view.
+    #[must_use]
     pub fn state_for(&self, clan_id: i32) -> ClanWarState {
         if self.winner_id > 0 {
             if self.winner_id == clan_id {
@@ -614,6 +635,7 @@ impl ClanWar {
     }
 
     /// Java `getKillDifference(clan)` — this side's score in the war list.
+    #[must_use]
     pub fn kill_difference(&self, clan_id: i32) -> i32 {
         if self.attacker_id == clan_id {
             self.attacker_kills - self.attacked_kills
@@ -623,6 +645,7 @@ impl ClanWar {
     }
 
     /// Java `getKillToStart` — attacker kills still needed to force MUTUAL.
+    #[must_use]
     pub fn kill_to_start(&self) -> i32 {
         if self.state == ClanWarState::BloodDeclaration {
             5 - self.attacked_kills
@@ -633,6 +656,7 @@ impl ClanWar {
 
     /// Java `getRemainingTime` — the seconds left of the 7-day answer window,
     /// as the war list shows them (negative once it has run out).
+    #[must_use]
     pub fn remaining_time(&self, now_ms: i64) -> i32 {
         ((self.start_time + WAR_TIMEOUT_MS - now_ms) / 1000) as i32
     }
@@ -640,6 +664,7 @@ impl ClanWar {
     /// Java `calculateWarProgress(clan).ordinal()` — this side's score banded
     /// into `VERY_LOW` (≤ −50), `LOW` (≤ −20), `NORMAL` (≤ 19), `HIGH` (≤ 49)
     /// and `VERY_HIGH`, 0–4.
+    #[must_use]
     pub fn war_progress(&self, clan_id: i32) -> i32 {
         match self.kill_difference(clan_id) {
             ..=-50 => 0,
@@ -654,6 +679,9 @@ impl ClanWar {
 #[cfg(test)]
 mod pledge_class_tests {
     use super::*;
+    use crate::model::inventory::Warehouse;
+    use std::collections::BTreeMap;
+    use std::collections::HashMap;
 
     fn unit(id: i32, name: &str, leader_id: i32) -> SubPledge {
         SubPledge {
@@ -685,17 +713,17 @@ mod pledge_class_tests {
                     pledge_type: pt,
                     apprentice: 0,
                     sponsor: 0,
-                    contribution: Default::default(),
+                    contribution: MemberContribution::default(),
                 })
                 .collect(),
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
+            skills: HashMap::default(),
+            sub_pledge_skills: BTreeMap::default(),
+            warehouse: Warehouse::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
+            rank_privs: HashMap::default(),
             new_leader_id: 0,
-            sub_pledges: Default::default(),
+            sub_pledges: HashMap::default(),
             ally_id: 0,
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
@@ -703,7 +731,7 @@ mod pledge_class_tests {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
-            variables: Default::default(),
+            variables: ClanVariables::default(),
             mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
             blood_oath_count: 0,

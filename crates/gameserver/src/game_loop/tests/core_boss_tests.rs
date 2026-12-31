@@ -22,7 +22,7 @@ fn core_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         CORE,
         model::grand_boss::GrandBoss {
             loc_x: 17726,
-            loc_y: 108299,
+            loc_y: 108_299,
             loc_z: -6488,
             status: ALIVE,
             ..test_grand_boss(CORE)
@@ -74,7 +74,7 @@ fn a_minion_killed_while_core_lives_respawns_where_it_fell() {
     let (mut world, _db, _l) = core_world();
     core_boss::on_core_spawned(&mut world, CORE_OID);
     let knight = npcs_of(&mut world, DEATH_KNIGHT)[0];
-    crate::game_loop::space::position::set_position(&mut world, knight, (17500, 109900, -6600));
+    crate::game_loop::space::position::set_position(&mut world, knight, (17500, 109_900, -6600));
 
     core_boss::on_minion_killed(&mut world, knight, DEATH_KNIGHT);
     crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, knight);
@@ -90,7 +90,7 @@ fn a_minion_killed_while_core_lives_respawns_where_it_fell() {
     assert!(
         back.iter().any(
             |&oid| crate::game_loop::space::position::pos_of(&world, oid)
-                == Some((17500, 109900, -6600))
+                == Some((17500, 109_900, -6600))
         ),
         "at the spot where the knight fell"
     );
@@ -222,7 +222,7 @@ fn core_leaves_two_exit_cubes_that_lead_out() {
     let _rx = ingame_caster(&mut world, 1, 9980, 0, 0);
     assert!(core_boss::cube_teleport(&mut world, 9980, Some(1)));
     let p = crate::game_loop::space::position::pos_of(&world, 9980).unwrap();
-    assert_eq!((p.0, p.1), (17253, 114232), "above ground");
+    assert_eq!((p.0, p.1), (17253, 114_232), "above ground");
     assert!(!core_boss::cube_teleport(&mut world, 9980, Some(2)));
 
     advance_ticks(&mut world, 9000);

@@ -18,7 +18,7 @@ const MONSTERS: [i32; 11] = [
     23354, 23355, 23356, 23357, 23358, 23360, 23361, 23362, 23363, 23364, 23365,
 ];
 const MIN_LEVEL: i32 = 99;
-const I_HOPE_THEY_ARE_SAFE: i32 = 545621;
+const I_HOPE_THEY_ARE_SAFE: i32 = 545_621;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

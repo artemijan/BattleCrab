@@ -145,8 +145,8 @@ impl Q00662AGameOfCards {
         let i9 = ex / 100;
         let i1 = v1 % 100;
         let i2 = (v1 % 10000) / 100;
-        let i3 = (v1 % 1000000) / 10000;
-        let i4 = (v1 % 100000000) / 1000000;
+        let i3 = (v1 % 1_000_000) / 10000;
+        let i4 = (v1 % 100_000_000) / 1_000_000;
         (i1, i2, i3, i4, i5, i9)
     }
 
@@ -201,7 +201,7 @@ impl Q00662AGameOfCards {
         );
         ctx.set_var(
             "v1",
-            (i4 * 1000000 + i3 * 10000 + i2 * 100 + i1).to_string(),
+            (i4 * 1_000_000 + i3 * 10000 + i2 * 100 + i1).to_string(),
         );
         ctx.set_var("ExMemoState", i5.to_string());
         ctx.take_items(RED_GEM, REQUIRED_CHIP_COUNT);

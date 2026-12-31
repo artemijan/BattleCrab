@@ -61,8 +61,7 @@ fn allow_discard_item_off_refuses_the_drop_unless_gm() {
         let gone = world
             .objects
             .get_component::<data::model::inventory::Inventory>(&100)
-            .map(|i| i.by_object_id(90_101).is_none())
-            .unwrap_or(false);
+            .is_some_and(|i| i.by_object_id(90_101).is_none());
         assert_eq!(
             gone, expect_dropped,
             "AllowDiscardItem = {key}, gm = {is_gm}"
@@ -134,8 +133,7 @@ fn allow_refund_off_destroys_the_sold_stack_instead_of_filing_it() {
         let filed: Vec<(i32, i64)> = world
             .objects
             .get_component::<data::model::inventory::Refund>(&SELLER)
-            .map(|r| r.items().iter().map(|i| (i.item_id, i.count)).collect())
-            .unwrap_or_default();
+            .map_or_default(|r| r.items().iter().map(|i| (i.item_id, i.count)).collect());
         let want = if key { vec![(POTION, 5)] } else { Vec::new() };
         assert_eq!(filed, want, "AllowRefund = {key}: what can be bought back");
     }

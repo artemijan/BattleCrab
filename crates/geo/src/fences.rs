@@ -58,7 +58,10 @@ impl FenceGrid {
         self.closed.read().is_ok_and(|all| {
             all.iter().any(|f| {
                 // `min`/`max` are the centre less/plus the same half extent.
-                let home = region((f.min.0 + f.max.0) / 2, (f.min.1 + f.max.1) / 2);
+                let home = region(
+                    i32::midpoint(f.min.0, f.max.0),
+                    i32::midpoint(f.min.1, f.max.1),
+                );
                 f.instance == instance
                     && (home.0 - start.0).abs() <= 1
                     && (home.1 - start.1).abs() <= 1

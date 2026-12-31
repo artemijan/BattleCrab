@@ -56,15 +56,18 @@ impl OriginPolicy {
         ));
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.rules.is_empty()
     }
 
+    #[must_use]
     pub fn rules(&self) -> &[OriginRule] {
         &self.rules
     }
 
     /// Whether an `Origin` header value is allowed.
+    #[must_use]
     pub fn allows(&self, origin: &str) -> bool {
         let origin = origin.trim();
         // "null" is what a sandboxed iframe or a file:// page sends. Never trust it.
@@ -117,7 +120,7 @@ fn matches_domain(origin: &str, domain: &str) -> bool {
     // browsers never send) and doubled dots ("..battlecrab.com") — the last of
     // which slipped past an earlier "prefix is longer than one char" version of
     // this function.
-    if host.is_empty() || host.split('.').any(|label| label.is_empty()) {
+    if host.is_empty() || host.split('.').any(str::is_empty) {
         return false;
     }
 

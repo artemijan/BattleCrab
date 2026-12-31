@@ -7,7 +7,7 @@ use crate::game_loop::quests::QuestCtx;
 use network::server_packets::quest_sounds;
 
 /// "You dare interfere with Embryo? Surely you wish for death!"
-const YOU_DARE_INTERFERE_WITH_EMBRYO: i32 = 1802372;
+const YOU_DARE_INTERFERE_WITH_EMBRYO: i32 = 1_802_372;
 
 /// The kill count of [`EmbryoHunt`].
 const KILL_COUNT: &str = "KillCount";

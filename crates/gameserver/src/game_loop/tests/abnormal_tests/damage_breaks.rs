@@ -79,7 +79,7 @@ fn a_mastery_doubled_stun_holds_until_it_is_back_to_normal_length() {
 }
 
 /// `calcRealTargetBreak`: `Rnd.get(100) <= 3` strips the mark, on a player and
-/// on a monster; a DoT tick never rolls.
+/// on a monster; a `DoT` tick never rolls.
 #[test]
 fn a_hit_can_strip_a_real_target_mark() {
     let (mut world, _db, _l) = breaks_world();

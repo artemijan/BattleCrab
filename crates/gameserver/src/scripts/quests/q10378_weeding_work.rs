@@ -21,8 +21,8 @@ const MANDRAGORA_ROOT: i32 = 34975;
 const SCROLL_GUILLOTINE_FORTRESS: i32 = 35292;
 const NEEDED: i64 = 5;
 const MIN_LEVEL: i32 = 95;
-const PLEASE_HELP_US: i32 = 537851;
-const IT_WILL_HELP_THE_RESEARCH: i32 = 537852;
+const PLEASE_HELP_US: i32 = 537_851;
+const IT_WILL_HELP_THE_RESEARCH: i32 = 537_852;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];

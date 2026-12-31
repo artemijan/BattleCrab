@@ -33,7 +33,7 @@ fn register(world: &mut World, id: i32, type_name: &str, clans: &[&str], help_ra
     register_npc_with(world, id, type_name, 5, 500.0, |t| {
         t.name = format!("Npc {id}");
         t.collision_radius = 10.0;
-        t.clans = clans.iter().map(|s| s.to_string()).collect();
+        t.clans = clans.iter().map(std::string::ToString::to_string).collect();
         t.clan_help_range = help_range;
     });
 }
@@ -157,7 +157,7 @@ fn unsummon_tells_the_owner_their_servitor_vanished() {
     let erase = skill(1356, SkillEffect::Unsummon { chance: -1 });
     effects::apply_skill_effects(&mut world, CASTER, bear, &erase);
 
-    assert!(crate::game_loop::servitor::servitors_of(&world, OWNER).is_empty());
+    commons::assert_empty!(crate::game_loop::servitor::servitors_of(&world, OWNER));
     assert!(has_sm(
         &drain(&mut owner_rx),
         sm_ids::YOUR_SERVITOR_HAS_VANISHED_YOU_LL_NEED_TO_SUMMON_A_NEW_ONE

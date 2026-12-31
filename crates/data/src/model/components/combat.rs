@@ -44,7 +44,7 @@ pub struct AttackState {
     pub auto_attacking: bool,
 }
 
-/// PvP flag state (Java `Player._pvpFlag` + `_pvpFlagLasts`), runtime-only —
+/// `PvP` flag state (Java `Player._pvpFlag` + `_pvpFlagLasts`), runtime-only —
 /// never persisted, so it lives in its own component rather than on the stored
 /// `Player`. `flag` is the broadcast value: 0 = clean, 1 = solid purple,
 /// 2 = blinking (the last 20 s before it clears). `expires_tick` is when the
@@ -111,9 +111,9 @@ pub struct AiTarget(pub i32);
 /// `setIntention(MOVE_TO)` (`position::move_to::intention_move_to`: a move click, a
 /// replayed held-back move, a GM `//move_to`, fear, a pull; and auto-play's
 /// walks), dropped by every other intention change — IDLE (the arrival
-/// included), ATTACK, INTERACT, FOLLOW, PICK_UP, CAST, REST, fake death,
+/// included), ATTACK, INTERACT, FOLLOW, `PICK_UP`, CAST, REST, fake death,
 /// death. A move no intention ordered (a knock-back, a charge) is not
-/// MOVE_TO. Read only through `position::move_to::is_move_to_intention`, which also
+/// `MOVE_TO`. Read only through `position::move_to::is_move_to_intention`, which also
 /// asks that no intention component or cast stands.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MoveToIntent;
@@ -133,7 +133,7 @@ pub struct CastTargetLastSeen {
 }
 
 /// The one order a busy actor holds back — Java's `PlayerAI._nextIntention`
-/// MOVE_TO and `Player._queuedSkill` folded into a single presence-based
+/// `MOVE_TO` and `Player._queuedSkill` folded into a single presence-based
 /// slot. Written while a cast or attack swing is in flight, consumed when it
 /// stops (`stop_casting` / the `AttackFinish` task), dropped on
 /// death/teleport. The slot is last-click-wins, matching Java's observable
@@ -188,7 +188,7 @@ pub struct RangedReload {
 
 /// A refused ranged shot's re-think time: Java schedules
 /// `NotifyAITask(READY_TO_ACT)` 300 ms after a reload refusal and 1000 ms
-/// after a NOT_ENOUGH_MP one instead of trying again at once. The port's
+/// after a `NOT_ENOUGH_MP` one instead of trying again at once. The port's
 /// attack think runs every tick, so it waits out this tick first — otherwise
 /// the refusal (and its message) repeats ten times a second.
 #[derive(Component, Debug, Clone, Copy, Default)]
@@ -273,7 +273,7 @@ pub struct KnockbackLock {
 /// Distinct from `hasBlockActions()` (a stun/sleep/paralyze, derived from the
 /// buff list) and from [`Immobilized`] (movement only): Java's
 /// `isAllSkillsDisabled()` is `_allSkillsDisabled || hasBlockActions()`, so
-/// this blocks **casting only** and leaves walking and swinging alone. The TvT
+/// this blocks **casting only** and leaves walking and swinging alone. The `TvT`
 /// freeze sets all three at once, which is what makes them easy to conflate.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct SkillsDisabled;

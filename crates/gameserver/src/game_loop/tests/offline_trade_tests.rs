@@ -315,7 +315,7 @@ fn the_offline_command_confirms_before_detaching() {
         .expect("the exit-game confirmation");
     assert_eq!(
         i32::from_le_bytes([dlg[1], dlg[2], dlg[3], dlg[4]]),
-        server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32
+        i32::from(server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME)
     );
     assert!(world.clients.contains_key(&1), "asking is not leaving");
 

@@ -12,6 +12,7 @@ use crate::model::skill::target::TargetType;
 use crate::model::stats::StatModifierType::{Diff, Per};
 use crate::model::stats::{Element, MoveType, Stat, StatModifierType, StatQualifier};
 use crate::skill_data::{ParsedSkills, SkillGaps, parse::parse_str};
+use std::fmt::Write as _;
 
 /// (effect name, its params, the `Debug` text of what it builds).
 type Row = (&'static str, &'static str, &'static str);
@@ -44,7 +45,8 @@ fn check(rows: &[Row]) {
         let got: Vec<String> = built.iter().map(|e| format!("{e:?}")).collect();
         let got = got.join("; ");
         if got != want || !gaps.effects.is_empty() {
-            wrong += &format!(
+            let _ = write!(
+                wrong,
                 "\n{name} [{params}]\n   got {got}\n  want {want}\n  gaps {:?}",
                 gaps.effects
             );
@@ -182,7 +184,7 @@ const DISPEL_AND_GATHERING: &[Row] = &[
     ("StealAbnormal", "rate=25 max=5", "StealAbnormal { slot: Buff, rate: 25, max: 5 }"),
     ("DispelAll", "", "DispelAll"),
     // Its mode defaults to DEBUFF, not DIFF.
-    ("AbnormalTimeChange", "", r#"AbnormalTimeChange { slots: [], time: -1, debuff: true }"#),
+    ("AbnormalTimeChange", "", r"AbnormalTimeChange { slots: [], time: -1, debuff: true }"),
     ("AbnormalTimeChange", "slot=STUN;ROOT", r#"AbnormalTimeChange { slots: ["STUN", "ROOT"], time: -1, debuff: true }"#),
     ("AbnormalTimeChange", "slot=STUN time=30 mode=DIFF", r#"AbnormalTimeChange { slots: ["STUN"], time: 30, debuff: false }"#),
     ("Spoil", "", "Spoil"),

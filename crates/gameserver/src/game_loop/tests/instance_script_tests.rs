@@ -9,6 +9,7 @@ use crate::game_loop::space::instances;
 use data::instance_data::{EnterCondition, InstanceTemplate, TemplateDoor, TemplateSpawn};
 use data::model::components::space::InstanceId;
 use network::server_packets::sm_ids;
+use std::collections::HashMap;
 
 const ZONE: i32 = 930;
 const OTHER_ZONE: i32 = 931;
@@ -44,7 +45,7 @@ fn zone_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         respawn_secs: 7,
         respawn_random_secs: 0,
         in_territory: false,
-        parameters: Default::default(),
+        parameters: HashMap::default(),
         minions: Vec::new(),
         spawn_animation: false,
     };

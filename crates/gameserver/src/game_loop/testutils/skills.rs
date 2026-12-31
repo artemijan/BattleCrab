@@ -1,6 +1,7 @@
 //! Made-up skills, learning and landing them.
 
 use super::*;
+use data::model::skill::NextAction;
 
 /// The buffs on `oid`, in the order they are held — passive stat-pump markers
 /// included. None when the object has no `Buffs` component.
@@ -158,7 +159,7 @@ pub(crate) fn cast_test_base_skill() -> data::model::skill::Skill {
         cast_range: 600,
         effect_range: 1100,
         hit_time: 4000,
-        next_action: Default::default(),
+        next_action: NextAction::default(),
         abnormal_resists: Vec::new(),
         hit_cancel_time: 0.0,
         cool_time: 0,

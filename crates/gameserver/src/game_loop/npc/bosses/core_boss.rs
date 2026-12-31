@@ -14,43 +14,43 @@ use crate::game_loop::world::World;
 
 pub const CORE: i32 = 29006;
 /// `CORE_DEFAULT_SPAWN`: where Core comes back after death.
-pub(crate) const CORE_DEFAULT_SPAWN: (i32, i32, i32) = (17726, 108915, -6480);
+pub(crate) const CORE_DEFAULT_SPAWN: (i32, i32, i32) = (17726, 108_915, -6480);
 const DEATH_KNIGHT: i32 = 29007;
 const DOOM_WRAITH: i32 = 29008;
 const SUSCEPTOR: i32 = 29011;
 
 /// `MINION_SPAWN_POINTS`, all nineteen.
 const MINION_SPAWNS: [(i32, i32, i32, i32); 19] = [
-    (DEATH_KNIGHT, 17191, 109298, -6488),
-    (DEATH_KNIGHT, 17564, 109548, -6488),
-    (DEATH_KNIGHT, 17855, 109552, -6488),
-    (DEATH_KNIGHT, 18280, 109202, -6488),
-    (DEATH_KNIGHT, 18784, 109253, -6488),
-    (DEATH_KNIGHT, 18059, 108314, -6488),
-    (DEATH_KNIGHT, 17300, 108444, -6488),
-    (DEATH_KNIGHT, 17148, 110071, -6648),
-    (DEATH_KNIGHT, 18318, 110077, -6648),
-    (DEATH_KNIGHT, 17726, 110391, -6648),
-    (DOOM_WRAITH, 17113, 110970, -6648),
-    (DOOM_WRAITH, 17496, 110880, -6648),
-    (DOOM_WRAITH, 18061, 110990, -6648),
-    (DOOM_WRAITH, 18384, 110698, -6648),
-    (DOOM_WRAITH, 17993, 111458, -6584),
-    (SUSCEPTOR, 17297, 111470, -6584),
-    (SUSCEPTOR, 17893, 110198, -6648),
-    (SUSCEPTOR, 17706, 109423, -6488),
-    (SUSCEPTOR, 17849, 109388, -6480),
+    (DEATH_KNIGHT, 17191, 109_298, -6488),
+    (DEATH_KNIGHT, 17564, 109_548, -6488),
+    (DEATH_KNIGHT, 17855, 109_552, -6488),
+    (DEATH_KNIGHT, 18280, 109_202, -6488),
+    (DEATH_KNIGHT, 18784, 109_253, -6488),
+    (DEATH_KNIGHT, 18059, 108_314, -6488),
+    (DEATH_KNIGHT, 17300, 108_444, -6488),
+    (DEATH_KNIGHT, 17148, 110_071, -6648),
+    (DEATH_KNIGHT, 18318, 110_077, -6648),
+    (DEATH_KNIGHT, 17726, 110_391, -6648),
+    (DOOM_WRAITH, 17113, 110_970, -6648),
+    (DOOM_WRAITH, 17496, 110_880, -6648),
+    (DOOM_WRAITH, 18061, 110_990, -6648),
+    (DOOM_WRAITH, 18384, 110_698, -6648),
+    (DOOM_WRAITH, 17993, 111_458, -6584),
+    (SUSCEPTOR, 17297, 111_470, -6584),
+    (SUSCEPTOR, 17893, 110_198, -6648),
+    (SUSCEPTOR, 17706, 109_423, -6488),
+    (SUSCEPTOR, 17849, 109_388, -6480),
 ];
 
 /// `TELEPORT_CUBE_NPC_ID`, and where `onKill` places the two of them.
 pub(crate) const TELEPORT_CUBE: i32 = 899_099;
-const CUBE_SPOTS: [(i32, i32, i32); 2] = [(16502, 110165, -6394), (18948, 110166, -6397)];
+const CUBE_SPOTS: [(i32, i32, i32); 2] = [(16502, 110_165, -6394), (18948, 110_166, -6397)];
 /// `TELEPORT_CUBE_DESPAWN_MS`.
 const CUBE_DESPAWN_MS: i64 = 900_000;
 /// The cube's two buttons (`899099.html`, `teleport OTHER 0/1`): the 3rd floor
 /// of Cruma's core (`LOCATION_CRUMA_CORE_FLOOR3`) and the tower's entrance
 /// (`LOCATION_CRUMA_ENTRANCE`).
-const CUBE_DESTINATIONS: [(i32, i32, i32); 2] = [(17719, 115590, -6584), (17253, 114232, -3440)];
+const CUBE_DESTINATIONS: [(i32, i32, i32); 2] = [(17719, 115_590, -6584), (17253, 114_232, -3440)];
 
 /// Core's lines (`NpcStringId`). The two intro lines fire **once**, on the
 /// first hit of a life; `REMOVING_INTRUDERS` is a 1-in-100 taunt thereafter.

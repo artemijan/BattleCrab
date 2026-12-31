@@ -14,6 +14,7 @@ const CLAN_HALLS_DIR: &str = "data/residences/clanHalls";
 
 /// Load every clan hall, keyed by id. Ownership fields default to unowned; the
 /// `clanhall` table is overlaid at boot.
+#[must_use]
 pub fn load_clan_halls(file_path: &str) -> FxHashMap<i32, ClanHall> {
     let mut out = FxHashMap::default();
     let root = format!("{file_path}{CLAN_HALLS_DIR}");

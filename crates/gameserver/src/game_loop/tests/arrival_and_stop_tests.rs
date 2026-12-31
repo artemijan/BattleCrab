@@ -68,7 +68,7 @@ fn pawn_offset_of_player(world: &World) -> i32 {
 }
 
 /// A mob standing at (300, 0) on the last few units of a leg toward (290, 0),
-/// in the MOVE_TO intention, with a `moveToPawn` offset on `ME`. Its own think
+/// in the `MOVE_TO` intention, with a `moveToPawn` offset on `ME`. Its own think
 /// is held off so nothing re-chases after the arrival.
 fn mob_on_a_chase_leg(world: &mut World) {
     add_test_npc(world, MOB, MOB_ID, "Monster", 5, 300, 0, 0);
@@ -108,7 +108,7 @@ fn a_chase_leg_ending_on_the_movement_tick_sends_stop_move() {
 }
 
 /// `notifyAction(ARRIVED)` skips `onActionArrived` while the NPC casts: the
-/// intention stays MOVE_TO, the offset stays set and no `StopMove` goes out.
+/// intention stays `MOVE_TO`, the offset stays set and no `StopMove` goes out.
 #[test]
 fn a_casting_npc_ignores_its_movement_tick_arrival() {
     let (mut world, _db, _l) = combat_test_world();
@@ -286,7 +286,7 @@ fn a_sub_unit_move_drops_a_plain_leg_under_way() {
 }
 
 /// A move on a geodata route goes on to its next route point instead: the
-/// intention stays MOVE_TO and the new segment is announced.
+/// intention stays `MOVE_TO` and the new segment is announced.
 #[test]
 fn a_sub_unit_move_on_a_route_goes_on_to_the_next_point() {
     let (mut world, _db, _l) = combat_test_world();

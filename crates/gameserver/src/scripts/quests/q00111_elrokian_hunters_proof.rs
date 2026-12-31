@@ -174,9 +174,7 @@ impl QuestScript for Q00111ElrokianHuntersProof {
                 9 => "32115-05.html".to_string(),
                 10 => "32115-07.html".to_string(),
                 11 => {
-                    if !has_trophies(ctx) {
-                        "32115-10.html".to_string()
-                    } else {
+                    if has_trophies(ctx) {
                         ctx.set_memo_state(12);
                         ctx.set_cond(12, true);
                         ctx.give_items(PRACTICE_ELROKIAN_TRAP, 1);
@@ -184,6 +182,8 @@ impl QuestScript for Q00111ElrokianHuntersProof {
                         ctx.take_items(DEINONYCHUS_BONE, -1);
                         ctx.take_items(PACHYCEPHALOSAURUS_SKIN, -1);
                         "32115-11.html".to_string()
+                    } else {
+                        "32115-10.html".to_string()
                     }
                 }
                 12 => "32115-12.html".to_string(),
@@ -299,8 +299,8 @@ impl QuestScript for Q00111ElrokianHuntersProof {
                         ctx.take_items(PRACTICE_ELROKIAN_TRAP, -1);
                         ctx.give_items(ELROKIAN_TRAP, 1);
                         ctx.give_items(TRAP_STONE, 100);
-                        ctx.give_adena(1702800, true);
-                        ctx.add_exp_and_sp(19973970, 4793);
+                        ctx.give_adena(1_702_800, true);
+                        ctx.add_exp_and_sp(19_973_970, 4793);
                         ctx.exit_quest(false, true);
                         Some(event.to_string())
                     } else {

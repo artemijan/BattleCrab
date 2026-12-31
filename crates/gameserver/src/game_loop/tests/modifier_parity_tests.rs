@@ -532,7 +532,7 @@ fn the_counter_attack_reads_the_defenders_table_java_side_up() {
         );
         let after = world.vitals(attacker).cur_hp;
         // Refill so each run measures its own hit.
-        let max_hp = world.vitals(attacker).max_hp as f64;
+        let max_hp = f64::from(world.vitals(attacker).max_hp);
         world.vitals_mut(attacker).cur_hp = max_hp;
         before - after
     };

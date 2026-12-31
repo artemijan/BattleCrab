@@ -12,6 +12,7 @@ use super::{SigningKey, now_unix};
 pub const COOKIE_NAME: &str = "bc_session";
 
 /// Builds the `Set-Cookie` value for a fresh session.
+#[must_use]
 pub fn issue(
     key: &SigningKey,
     login: &str,
@@ -27,6 +28,7 @@ pub fn issue(
 }
 
 /// Expires the cookie client-side. Nothing server-side to delete.
+#[must_use]
 pub fn clear(secure: bool) -> String {
     let secure_flag = if secure { "; Secure" } else { "" };
     format!("{COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure_flag}")
@@ -44,6 +46,7 @@ fn encode(key: &SigningKey, login: &str, password_hash: &str, expiry: i64) -> St
 
 /// Returns the login the cookie authenticates, if the signature is valid, the
 /// cookie has not expired, and the password hash still matches.
+#[must_use]
 pub fn authenticate(key: &SigningKey, raw: &str, current_password_hash: &str) -> Option<String> {
     let mut parts = raw.splitn(3, '|');
     let login = parts.next()?;

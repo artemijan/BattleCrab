@@ -17,7 +17,7 @@ const Q10306: &str = "Q10306_TheCorruptedLeader";
 
 const APHERUS: i32 = 25775;
 const KEY: i32 = 17373;
-const DOOR: i32 = 26210041;
+const DOOR: i32 = 26_210_041;
 const ZONE: i32 = 60060;
 
 /// Teleported there and arrived, so the instance and its zones notice.
@@ -177,7 +177,7 @@ fn kimerian_illusion_and_flight() {
         advance_world(&mut world, 45);
         assert_eq!(inner(&world, 25747).len(), 1);
         advance_world(&mut world, 30);
-        assert!(inner(&world, 25747).is_empty());
+        commons::assert_empty!(inner(&world, 25747));
         let noeti = inner(&world, 33131)[0];
         teleport_onto(&mut world, noeti);
         let page = page_after(&mut world, &mut rx, |w| open_chat(w, noeti));

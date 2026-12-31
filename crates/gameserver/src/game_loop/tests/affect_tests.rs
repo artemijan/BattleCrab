@@ -74,7 +74,7 @@ fn two_players_at_a_cluster(
 /// SINGLE resolves to exactly its primary target. RANGE puts the target first
 /// and sweeps everything within `affect_range` of **it**; a range of 0 (a scope
 /// with no radius in the XML) is the target alone rather than the world. An
-/// ordinary AoE takes no corpse, and NOT_FRIEND keeps the caster out of their
+/// ordinary `AoE` takes no corpse, and `NOT_FRIEND` keeps the caster out of their
 /// own even when they stand inside its radius.
 #[test]
 fn range_scope_sweeps_the_living_enemies_around_the_target() {
@@ -98,7 +98,7 @@ fn range_scope_sweeps_the_living_enemies_around_the_target() {
     }
 }
 
-/// POINT_BLANK rings the **target** — `PointBlank.java` is
+/// `POINT_BLANK` rings the **target** — `PointBlank.java` is
 /// `forEachVisibleObjectInRange(target, …)`, the same reference object
 /// `Range.java` uses — and, unlike RANGE, the target itself is left out of its
 /// own blast: `Range.java` re-adds the object of origin, `PointBlank.java` has
@@ -157,8 +157,8 @@ fn affect_limit_caps_the_sweep() {
 // Affect-object filtering
 // ---------------------------------------------------------------------------
 
-/// A party mate is a "friend": a NOT_FRIEND AoE skips them, while a FRIEND
-/// scope picks them up. This is the filter that stops an AoE nuke from
+/// A party mate is a "friend": a `NOT_FRIEND` `AoE` skips them, while a FRIEND
+/// scope picks them up. This is the filter that stops an `AoE` nuke from
 /// shredding your own party.
 #[test]
 fn party_mates_are_friends() {
@@ -336,7 +336,7 @@ fn a_toggle_replaces_its_group_sibling_even_a_necessary_one() {
 // End to end: the milestone gate
 // ---------------------------------------------------------------------------
 
-/// **G19 gate — "an AoE nuke hits a cluster".** Cast a real RANGE-scope nuke
+/// **G19 gate — "an `AoE` nuke hits a cluster".** Cast a real RANGE-scope nuke
 /// through the whole pipeline (`use_magic` → cast phases → `handle_skill_finish`
 /// → per-target effects) and confirm every mob in the sweep took damage while
 /// the one outside it did not.
@@ -784,7 +784,7 @@ fn hidden_place_passes_nothing_and_wyvern_object_reads_the_category() {
 // ---------------------------------------------------------------------------
 
 /// Caster partied with `mate`, clanned with `clannie`, and a `stranger` who is
-/// neither — the fixture both PARTY_PLEDGE scopes read.
+/// neither — the fixture both `PARTY_PLEDGE` scopes read.
 fn party_and_clan(world: &mut World) -> (i32, i32, i32) {
     let (mate, clannie, stranger) = (2002, 2003, 2004);
     for (cid, oid, x) in [(2, mate, 50), (3, clannie, 100), (4, stranger, 150)] {
@@ -835,7 +835,7 @@ fn range_sort_by_hp_orders_from_the_lowest_hp() {
     add_test_npc(&mut world, c, 20001, "Monster", 5, 0, 100, 0);
     for (oid, percent) in [(a, 0.6), (b, 0.2), (c, 0.9)] {
         let v = world.vitals_mut(oid);
-        v.cur_hp = v.max_hp as f64 * percent;
+        v.cur_hp = f64::from(v.max_hp) * percent;
     }
 
     let skill = aoe_skill(1553, AffectScope::RangeSortByHp, AffectObject::All, 200);
@@ -880,7 +880,7 @@ fn static_object_scope_sweeps_doors_only() {
     );
 
     skill.affect_object = AffectObject::HiddenPlace;
-    assert!(targets_affected(&mut world, CASTER, CASTER, &skill).is_empty());
+    commons::assert_empty!(targets_affected(&mut world, CASTER, CASTER, &skill));
 }
 
 /// `VALAKAS_SCOPE` and `WYVERN_SCOPE` are empty bodies in Java, so the cast
@@ -894,10 +894,20 @@ fn valakas_and_wyvern_scopes_affect_nobody() {
     let (valakas, _b, _far) = spawn_cluster(&mut world);
 
     let meteor_storm = aoe_skill(4690, AffectScope::Valakas, AffectObject::All, 200);
-    assert!(targets_affected(&mut world, valakas, valakas, &meteor_storm).is_empty());
+    commons::assert_empty!(targets_affected(
+        &mut world,
+        valakas,
+        valakas,
+        &meteor_storm
+    ));
 
     let wyvern_breath = aoe_skill(4289, AffectScope::Wyvern, AffectObject::WyvernObject, 200);
-    assert!(targets_affected(&mut world, CASTER, valakas, &wyvern_breath).is_empty());
+    commons::assert_empty!(targets_affected(
+        &mut world,
+        CASTER,
+        valakas,
+        &wyvern_breath
+    ));
 }
 
 /// `Friend.checkAffectedObject`'s last line: any neutral player, neither
@@ -934,7 +944,7 @@ fn servitor_at(world: &mut World, oid: i32, owner: i32, x: i32) {
     world.set_summon_owner(oid, servitor_of(owner));
 }
 
-/// `Single.java` asks the affect object about the target: a NOT_FRIEND nuke
+/// `Single.java` asks the affect object about the target: a `NOT_FRIEND` nuke
 /// forced onto a neutral player lands on nobody, the same nuke on a monster
 /// lands, and a GROUND single skill lands on the caster once.
 #[test]
@@ -942,7 +952,7 @@ fn single_scope_asks_the_affect_object() {
     let (mut world, _out, stranger, mob) = two_players_at_a_cluster(cast_test_world().0);
     let mut skill = aoe_skill(9101, AffectScope::Single, AffectObject::NotFriend, 0);
 
-    assert!(targets_affected(&mut world, CASTER, stranger, &skill).is_empty());
+    commons::assert_empty!(targets_affected(&mut world, CASTER, stranger, &skill));
     assert_eq!(targets_affected(&mut world, CASTER, mob, &skill), vec![mob]);
 
     skill.target_type = TargetType::Ground;

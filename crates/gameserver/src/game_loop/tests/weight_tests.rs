@@ -128,12 +128,12 @@ fn crossing_a_band_replaces_the_4270_passive_and_unloading_removes_it() {
     assert!(levels(&world).is_empty(), "an empty bag carries no penalty");
 
     // Just over half the limit → band 1.
-    carry(&mut world, (max as i64 / 1000 / 2) + 1);
+    carry(&mut world, (i64::from(max) / 1000 / 2) + 1);
     weight::refresh_weight_penalty(&mut world, PLAYER);
     assert_eq!(levels(&world), [1], "past 50% → penalty level 1");
 
     // Past the limit entirely → band 4, and overloaded.
-    carry(&mut world, max as i64 / 1000);
+    carry(&mut world, i64::from(max) / 1000);
     weight::refresh_weight_penalty(&mut world, PLAYER);
     assert_eq!(levels(&world), [4], "past 100% → penalty level 4");
     assert!(weight::is_overloaded(&world, PLAYER), "and overloaded");
@@ -153,7 +153,7 @@ fn a_dieting_gm_is_never_overloaded() {
     let (mut world, _db, _l) = weight_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let max = weight::max_load(&world, PLAYER);
-    carry(&mut world, (max as i64 / 1000) * 4);
+    carry(&mut world, (i64::from(max) / 1000) * 4);
     assert!(
         weight::is_overloaded(&world, PLAYER),
         "baseline: this load overloads a normal character"
@@ -172,7 +172,7 @@ fn a_dieting_gm_is_never_overloaded() {
 }
 
 /// `isInventoryUnder80` counts **slots**, not weight — a different limit from
-/// everything above, and the one TvT's registration gate reads.
+/// everything above, and the one `TvT`'s registration gate reads.
 #[test]
 fn the_inventory_slot_gate_is_about_slots_not_weight() {
     let (mut world, _db, _l) = weight_world();
@@ -222,7 +222,7 @@ fn being_overloaded_disables_movement() {
     );
 
     let max = weight::max_load(&world, PLAYER);
-    carry(&mut world, (max as i64 / 1000) + 1);
+    carry(&mut world, (i64::from(max) / 1000) + 1);
 
     assert!(
         abnormal::is_movement_disabled(&world, PLAYER),

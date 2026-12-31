@@ -89,7 +89,10 @@ fn a_confirmed_ticket_posts_a_mercenary() {
         "the placement is confirmed first"
     );
     assert!(
-        world.mercenaries.get(&CASTLE).is_none_or(|v| v.is_empty()),
+        world
+            .mercenaries
+            .get(&CASTLE)
+            .is_none_or(std::vec::Vec::is_empty),
         "and nothing is posted until it is answered"
     );
 
@@ -112,7 +115,12 @@ fn a_declined_ticket_is_kept() {
     use_mercenary_ticket(&mut world, CID, LORD, obj, TICKET);
     handle_mercenary_confirm(&mut world, LORD, false);
 
-    assert!(world.mercenaries.get(&CASTLE).is_none_or(|v| v.is_empty()));
+    assert!(
+        world
+            .mercenaries
+            .get(&CASTLE)
+            .is_none_or(std::vec::Vec::is_empty)
+    );
     assert_eq!(
         world.bag(LORD).count_of(TICKET),
         5,
@@ -217,7 +225,7 @@ fn posting_needs_the_owning_clan_and_the_privilege() {
             "{who}: the refusal"
         );
         assert_eq!(
-            world.mercenaries.get(&CASTLE).map_or(0, |v| v.len()),
+            world.mercenaries.get(&CASTLE).map_or(0, std::vec::Vec::len),
             usize::from(may),
             "{who}: the posting"
         );
@@ -234,7 +242,12 @@ fn mercenaries_cannot_be_posted_once_the_siege_starts() {
 
     place(&mut world);
 
-    assert!(world.mercenaries.get(&CASTLE).is_none_or(|v| v.is_empty()));
+    assert!(
+        world
+            .mercenaries
+            .get(&CASTLE)
+            .is_none_or(std::vec::Vec::is_empty)
+    );
 }
 
 /// **The payoff.** A posting is only a row and a ticket on the ground until the
@@ -312,7 +325,10 @@ fn a_change_of_ownership_clears_the_postings() {
 
     assert_eq!(world.clans[&SIEGE_FIXTURE_ATTACKER].castle_id, CASTLE);
     assert!(
-        world.mercenaries.get(&CASTLE).is_none_or(|v| v.is_empty()),
+        world
+            .mercenaries
+            .get(&CASTLE)
+            .is_none_or(std::vec::Vec::is_empty),
         "postings gone"
     );
     assert!(

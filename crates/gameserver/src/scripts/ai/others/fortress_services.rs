@@ -169,7 +169,7 @@ impl QuestScript for FortressSiegeManager {
                     .world
                     .sieges
                     .get(&fort_id(ctx)?)
-                    .is_some_and(|s| s.has_attackers());
+                    .is_some_and(data::model::siege::Siege::has_attackers);
                 siege_page(if attacked { 21 } else { 20 })
             }
             _ => None,
@@ -352,8 +352,7 @@ impl QuestScript for CastleAmbassador {
         let castle = ctx
             .world
             .castle(castle_of_envoy(ctx))
-            .map(|c| c.name.clone())
-            .unwrap_or_default();
+            .map_or_default(|c| c.name.clone());
         Some(ctx.get_htm(page).replace("%castleName%", &castle))
     }
 

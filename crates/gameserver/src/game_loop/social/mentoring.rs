@@ -1,5 +1,5 @@
 //! Mentoring: Java's `MentorManager`, the five `clientpackets/mentoring`
-//! handlers, and the listener half of the MentorGuide script
+//! handlers, and the listener half of the `MentorGuide` script
 //! (`ai/others/MentorGuide`), whose NPC half is the `mentor_guide` script.
 //!
 //! An awakened character (`SIXTH_CLASS_GROUP`) offers to mentor someone below
@@ -204,7 +204,7 @@ fn mentoring_buffs(world: &World, object_id: i32) -> Vec<i32> {
     world
         .objects
         .get_component::<data::model::components::skills::Buffs>(&object_id)
-        .map(|b| {
+        .map_or_default(|b| {
             b.0.iter()
                 .filter(|b| {
                     world
@@ -216,7 +216,6 @@ fn mentoring_buffs(world: &World, object_id: i32) -> Vec<i32> {
                 .map(|b| b.skill_id)
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// `MentorManager.cancelAllMentoringBuffs`.
@@ -282,7 +281,7 @@ fn send_named(world: &World, to: i32, message_id: i16, name: &str) {
 }
 
 fn name_of(world: &World, object_id: i32) -> String {
-    member(world, object_id).map(|m| m.name).unwrap_or_default()
+    member(world, object_id).map_or_default(|m| m.name)
 }
 
 // ---------------------------------------------------------------------------

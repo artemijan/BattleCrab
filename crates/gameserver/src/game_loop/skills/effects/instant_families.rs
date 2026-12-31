@@ -65,10 +65,10 @@ pub(super) fn instant_damage(
             *race_modifier,
         ),
         SkillEffect::MagicalSoulDamage { power } => {
-            instant::magic::magical_soul_attack(world, ctx, skill, *power)
+            instant::magic::magical_soul_attack(world, ctx, skill, *power);
         }
         SkillEffect::MagicalDamageByAbnormal { power } => {
-            instant::magic::magical_attack_by_abnormal(world, ctx, skill, *power)
+            instant::magic::magical_attack_by_abnormal(world, ctx, skill, *power);
         }
         SkillEffect::MagicalDamageByAbnormalSlot { power, abnormals } => {
             if damage::has_any_abnormal(world, target_oid, abnormals) {
@@ -92,7 +92,14 @@ pub(super) fn instant_damage(
             critical,
             critical_limit,
         } => {
-            instant::magic::magical_attack_mp(world, ctx, skill, *power, *critical, *critical_limit)
+            instant::magic::magical_attack_mp(
+                world,
+                ctx,
+                skill,
+                *power,
+                *critical,
+                *critical_limit,
+            );
         }
         SkillEffect::PhysicalDamage {
             power,
@@ -238,14 +245,14 @@ pub(super) fn instant_damage(
                 *chance_boost,
                 *critical_chance,
                 *backstab,
-            )
+            );
         }
         SkillEffect::Lethal {
             full_lethal,
             half_lethal,
         } => instant::physical::lethal(world, ctx, skill, *full_lethal, *half_lethal),
         SkillEffect::HpDrain { power, percentage } => {
-            instant::heal::hp_drain(world, ctx, skill, *power, *percentage)
+            instant::heal::hp_drain(world, ctx, skill, *power, *percentage);
         }
         // `DeathLink.instant` — Curse Death Link (1159). The power scales
         // with how close the **caster** is to death:
@@ -376,7 +383,7 @@ pub(super) fn instant_vitals(
         SkillEffect::Heal { .. } if faced_off(world, caster_oid, target_oid) => {}
         SkillEffect::Heal { power } => instant::heal::heal(world, ctx, skill, *power),
         SkillEffect::HealPercent { power } => {
-            instant::heal::heal_percent(world, ctx, skill, *power)
+            instant::heal::heal_percent(world, ctx, skill, *power);
         }
         SkillEffect::Recovery => {
             if world
@@ -396,7 +403,7 @@ pub(super) fn instant_vitals(
         // from a potion or elixir item; no skill on this dist grants that
         // stat, so the term is 1:1 with 0 and is not modelled.
         SkillEffect::Hp { amount, percent } => {
-            instant::heal::hp(world, ctx, skill, *amount, *percent)
+            instant::heal::hp(world, ctx, skill, *amount, *percent);
         }
         // `RebalanceHP.instant` — Balance Life (1043). Pool the HP of every
         // living party member (and their pets/servitors) inside the skill's
@@ -640,7 +647,7 @@ pub(super) fn instant_control(
             bluff(world, caster_oid, target_oid, skill, *chance);
         }
         SkillEffect::TransferHate { chance } => {
-            aggro::transfer_hate(world, caster_oid, target_oid, skill, *chance)
+            aggro::transfer_hate(world, caster_oid, target_oid, skill, *chance);
         }
         SkillEffect::Detection => control::detection(world, caster_oid, target_oid),
         // `TargetCancel.instant` — roll `chance`, then drop the victim's
@@ -648,7 +655,7 @@ pub(super) fn instant_control(
         // to IDLE; the ported AI reaches the same state once the intent is
         // cleared).
         SkillEffect::TargetCancel { chance } => {
-            instant::dispel::target_cancel(world, ctx, skill, *chance)
+            instant::dispel::target_cancel(world, ctx, skill, *chance);
         }
         SkillEffect::SkillTurning {
             chance,
@@ -814,7 +821,7 @@ pub(super) fn instant_skill_call(
     } = *ctx;
     match effect {
         SkillEffect::TriggerSkill { .. } => {
-            triggers::call_skill::trigger_skill(world, caster_oid, target_oid, skill, effect)
+            triggers::call_skill::trigger_skill(world, caster_oid, target_oid, skill, effect);
         }
         SkillEffect::CallRandomSkill { skills } => {
             let (id, level) = skills[world.roll(skills.len() as i32) as usize];
@@ -873,16 +880,16 @@ pub(super) fn instant_skill_call(
         }
         SkillEffect::DispelAll => super::suppress::suppress_all(world, target_oid),
         SkillEffect::DispelBySlot { dispel } => {
-            instant::dispel::dispel_by_slot(world, ctx, skill, dispel)
+            instant::dispel::dispel_by_slot(world, ctx, skill, dispel);
         }
         SkillEffect::DispelBySlotProbability { dispel, rate } => {
-            instant::dispel::dispel_by_slot_probability(world, ctx, skill, dispel, *rate)
+            instant::dispel::dispel_by_slot_probability(world, ctx, skill, dispel, *rate);
         }
         SkillEffect::DispelByCategory { slot, rate, max } => {
-            dispel_by_category(world, target_oid, skill, slot, *rate, *max);
+            dispel_by_category(world, target_oid, skill, *slot, *rate, *max);
         }
         SkillEffect::StealAbnormal { slot, rate, max } => {
-            dispel::steal_abnormal(world, caster_oid, target_oid, skill, slot, *rate, *max);
+            dispel::steal_abnormal(world, caster_oid, target_oid, skill, *slot, *rate, *max);
         }
         _ => unreachable!("not an instant_skill_call effect"),
     }
@@ -1025,7 +1032,7 @@ pub(super) fn instant_gathering(
     match effect {
         // `OpenDoor.instant` — the lock-picking half of Unlock (27).
         SkillEffect::OpenDoor { chance, is_item } => {
-            instant::open_door(world, ctx, skill, *chance, *is_item)
+            instant::open_door(world, ctx, skill, *chance, *is_item);
         }
         // `OpenChest.instant` — the treasure-box half of Unlock (27), and a
         // *level* check rather than a chance roll: within 6 levels (5 above

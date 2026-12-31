@@ -135,7 +135,7 @@ impl QuestScript for Q00745TheOutlawsAreIncoming {
                     for (item, count) in COUNTS {
                         ctx.take_items(item, count);
                     }
-                    ctx.add_exp_and_sp(39862785, 3750);
+                    ctx.add_exp_and_sp(39_862_785, 3750);
                 }
             }
             _ => return None,

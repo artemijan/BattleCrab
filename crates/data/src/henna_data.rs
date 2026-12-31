@@ -46,6 +46,7 @@ pub struct Henna {
 
 impl Henna {
     /// `Henna.isAllowedClass(classId)`.
+    #[must_use]
     pub fn is_allowed_class(&self, class_id: i32) -> bool {
         self.wear_classes.contains(&class_id)
     }
@@ -162,11 +163,13 @@ impl XmlTable for HennaData {
 }
 
 impl HennaData {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         Self::read(root)
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -177,12 +180,14 @@ impl HennaData {
     }
 
     /// `HennaData.getHenna(id)`.
+    #[must_use]
     pub fn get(&self, dye_id: i32) -> Option<&Henna> {
         self.hennas.get(&dye_id)
     }
 
     /// `HennaData.getHennaList(classId)` — the dyes a class may draw, dye-id
     /// order (stable so the equip/remove windows list them consistently).
+    #[must_use]
     pub fn list_for_class(&self, class_id: i32) -> Vec<&Henna> {
         let mut list: Vec<&Henna> = self
             .hennas
@@ -195,6 +200,7 @@ impl HennaData {
 
     /// Sum the eight base-stat bonuses of the worn dyes (Java `_hennaBaseStats`,
     /// rebuilt by `recalcHennaStats`). Unknown dye ids contribute nothing.
+    #[must_use]
     pub fn stat_sums(&self, slots: &[Option<i32>]) -> HennaStats {
         let mut s = HennaStats::default();
         for dye_id in slots.iter().filter_map(|d| *d) {
@@ -205,10 +211,12 @@ impl HennaData {
         s
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.hennas.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.hennas.is_empty()
     }
@@ -219,7 +227,7 @@ mod tests {
     use super::*;
 
     fn parse(content: &str) -> HennaData {
-        crate::xml::parsed(HennaData::parse, content)
+        xml::parsed(HennaData::parse, content)
     }
 
     #[test]
@@ -256,7 +264,7 @@ mod tests {
         };
         assert_eq!(dyes(11), [1, 5], "by dye id");
         assert_eq!(dyes(12), [5]);
-        assert!(dyes(0).is_empty());
+        commons::assert_empty!(dyes(0));
 
         let sums = data.stat_sums(&[Some(5), None, Some(1), Some(999)]);
         assert_eq!((sums.str_, sums.con, sums.luc), (5, -3, 2));

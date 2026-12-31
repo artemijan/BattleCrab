@@ -25,12 +25,14 @@ pub trait IniSection: Sized {
 
     /// Reads [`Self::FILE`] under `root`, a prefix joined straight onto it: it
     /// ends in `/`, or is empty for the working directory.
+    #[must_use]
     fn load_from(root: &str) -> Self {
         Self::from_parser(&PropertiesParser::load_rel(root, Self::FILE))
     }
 
     /// The settings an in-memory ini body gives, for tests and for callers
     /// that assemble a config without a file on disk.
+    #[must_use]
     fn from_content(content: &str) -> Self {
         Self::from_parser(&PropertiesParser::from_content(Self::FILE, content))
     }
@@ -79,6 +81,7 @@ impl PropertiesParser {
     /// inside `dist/game` the key is `CONFIG_DATABASE_URL`, started from the repo
     /// root it becomes `DIST_GAME_CONFIG_DATABASE_URL`. An override that works in
     /// one deployment would then silently do nothing in the other.
+    #[must_use]
     pub fn load_rel(root: &str, relative: &str) -> Self {
         let mut parser = Self::load(format!("{root}{relative}"));
         parser.env_path_prefix = Self::env_prefix(Path::new(relative));
@@ -88,6 +91,7 @@ impl PropertiesParser {
     /// Builds a parser over an in-memory ini body, for tests and for callers
     /// that assemble config without a file on disk. `name` only ever shows up
     /// in the missing-key / invalid-value warnings.
+    #[must_use]
     pub fn from_content(name: &str, content: &str) -> Self {
         let mut properties = HashMap::new();
         parse_properties(content, &mut properties);
@@ -102,17 +106,17 @@ impl PropertiesParser {
         let path = path.as_ref();
         let file_name = path
             .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|n| n.to_string_lossy().into_owned());
         let env_path_prefix = Self::env_prefix(path);
 
         let mut properties = HashMap::new();
         match std::fs::read_to_string(path) {
             Ok(content) => parse_properties(&content, &mut properties),
             Err(e) => {
-                let attempted = std::env::current_dir()
-                    .map(|d| d.join(path).display().to_string())
-                    .unwrap_or_else(|_| path.display().to_string());
+                let attempted = std::env::current_dir().map_or_else(
+                    |_| path.display().to_string(),
+                    |d| d.join(path).display().to_string(),
+                );
                 tracing::error!(
                     "[{file_name}] Could not load config file {attempted}: {e} — ALL keys will use defaults"
                 );
@@ -126,6 +130,7 @@ impl PropertiesParser {
         }
     }
 
+    #[must_use]
     pub fn contains_key(&self, key: &str) -> bool {
         self.properties.contains_key(key)
     }
@@ -143,18 +148,19 @@ impl PropertiesParser {
             .or_else(|| self.properties.get(key).cloned())
     }
 
+    #[must_use]
     pub fn get_string(&self, key: &str, default: &str) -> String {
-        match self.value(key) {
-            Some(v) => v,
-            None => {
-                self.warn_missing(key, default);
-                default.to_string()
-            }
+        if let Some(v) = self.value(key) {
+            v
+        } else {
+            self.warn_missing(key, default);
+            default.to_string()
         }
     }
 
     /// The values of a `separator`-separated list; what does not parse is left
     /// out. `default` is the list's text for an absent key.
+    #[must_use]
     pub fn get_list<T: FromStr, C: FromIterator<T>>(
         &self,
         key: &str,
@@ -168,26 +174,29 @@ impl PropertiesParser {
     /// **`false` for everything else**, `"True "` included — silently, since
     /// `parseBoolean` never throws and Java never falls back to the default
     /// for a present value.
+    #[must_use]
     pub fn get_bool(&self, key: &str, default: bool) -> bool {
-        match self.value(key) {
-            Some(v) => v.eq_ignore_ascii_case("true"),
-            None => {
-                self.warn_missing(key, default);
-                default
-            }
+        if let Some(v) = self.value(key) {
+            v.eq_ignore_ascii_case("true")
+        } else {
+            self.warn_missing(key, default);
+            default
         }
     }
 
+    #[must_use]
     pub fn get_int(&self, key: &str, default: i32) -> i32 {
         self.get_with(key, default, |v| v.parse().ok())
     }
 
+    #[must_use]
     pub fn get_long(&self, key: &str, default: i64) -> i64 {
         self.get_with(key, default, |v| v.parse().ok())
     }
 
     /// `Float.parseFloat` trims surrounding whitespace, unlike the integer
     /// parsers (`"5 "` is a `NumberFormatException` for `getInt`).
+    #[must_use]
     pub fn get_float(&self, key: &str, default: f32) -> f32 {
         self.get_with(key, default, |v| v.trim().parse().ok())
     }
@@ -205,16 +214,15 @@ impl PropertiesParser {
             self.warn_missing(key, default_secs);
             return default_secs;
         };
-        match crate::util::parse_duration_ms(raw.trim()) {
-            Some(ms) => ms / 1000,
-            None => {
-                warn!(
-                    "[{}] Invalid value specified for key: {key} specified value: {raw} \
-                     should be time pattern using default value: {default_secs}s",
-                    self.file_name
-                );
-                default_secs
-            }
+        if let Some(ms) = crate::util::parse_duration_ms(raw.trim()) {
+            ms / 1000
+        } else {
+            warn!(
+                "[{}] Invalid value specified for key: {key} specified value: {raw} \
+                 should be time pattern using default value: {default_secs}s",
+                self.file_name
+            );
+            default_secs
         }
     }
 
@@ -231,15 +239,14 @@ impl PropertiesParser {
     /// A present-but-unparseable value still warns, since that is drift.
     pub fn get_int_opt(&self, key: &str) -> Option<i32> {
         let raw = self.value(key)?;
-        match raw.parse() {
-            Ok(parsed) => Some(parsed),
-            Err(_) => {
-                warn!(
-                    "[{}] Invalid value specified for key: {key} specified value: {raw} — ignored",
-                    self.file_name
-                );
-                None
-            }
+        if let Ok(parsed) = raw.parse() {
+            Some(parsed)
+        } else {
+            warn!(
+                "[{}] Invalid value specified for key: {key} specified value: {raw} — ignored",
+                self.file_name
+            );
+            None
         }
     }
 

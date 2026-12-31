@@ -41,6 +41,7 @@ struct Table {
 }
 
 impl RateLimiter {
+    #[must_use]
     pub fn new(limit: u32, window_secs: u64) -> Self {
         Self {
             limit,

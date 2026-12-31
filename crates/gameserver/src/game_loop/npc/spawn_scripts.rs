@@ -1,7 +1,7 @@
 //! `ai/others/Spawns/*` — the two scripts that own spawn *templates* rather
 //! than NPC ids: `DayNightSpawns` and `NoRandomActivity`.
 //!
-//! ## DayNightSpawns — the templates whose population follows the clock
+//! ## `DayNightSpawns` — the templates whose population follows the clock
 //!
 //! 231 templates on this dist carry `ai="DayNightSpawns"`, mostly with a lone
 //! `nightTime` group, and most of their groups spawn by default. Java tracks
@@ -19,7 +19,7 @@
 //! The clock itself is G33's (`game_time::is_night_at`), polled by the minute
 //! beat in [`area::handle_day_night_check`].
 //!
-//! ## NoRandomActivity — the templates that pin their NPCs down
+//! ## `NoRandomActivity` — the templates that pin their NPCs down
 //!
 //! One template on this dist (Rune's Chapel Guards) declares
 //! `disableRandomWalk`. Java's `onSpawnNpc` clears that NPC's random-walk and
@@ -225,13 +225,7 @@ pub(crate) fn apply_spawn_ai(world: &mut World, npc_oid: i32, spawn_idx: usize) 
     if template.ai.as_deref() != Some(NO_RANDOM_ACTIVITY_AI) {
         return;
     }
-    let flag = |name: &str| {
-        template
-            .parameters
-            .get(name)
-            .map(|v| v == "true")
-            .unwrap_or(false)
-    };
+    let flag = |name: &str| template.parameters.get(name).is_some_and(|v| v == "true");
     let activity = SpawnActivity {
         random_walk: !flag("disableRandomWalk"),
         random_animation: !flag("disableRandomAnimation"),

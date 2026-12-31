@@ -223,7 +223,7 @@ fn the_red_thread_of_fate() {
     assert!(stands_near(&world, (210_799, 13_426, -3720)));
     button(&mut world, 30031, "30031-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(21));
-    assert!(alive(&world, id, 33751).is_empty());
+    commons::assert_empty!(alive(&world, id, 33751));
     let watcher = npc(&world, 18919);
     step_to(&mut world, watcher);
     pass(&mut world, 2);
@@ -364,7 +364,7 @@ fn the_sanctum_of_dawn() {
     let device = alive(&world, id, 32578);
     step_to(&mut world, device[0]);
     talk(&mut world, device[0], SCRIPT);
-    assert!(door_open(&world, id, 17240001) && !door_open(&world, id, 17240003));
+    assert!(door_open(&world, id, 17_240_001) && !door_open(&world, id, 17_240_003));
 
     // A guard sends the player back, every time.
     let guard = alive(&world, id, 18834)[0];
@@ -384,9 +384,9 @@ fn the_sanctum_of_dawn() {
 
     step_to(&mut world, device[1]);
     talk(&mut world, device[1], SCRIPT);
-    assert!(door_open(&world, id, 17240003));
+    assert!(door_open(&world, id, 17_240_003));
     assert_eq!(movie(&mut world), Some(11));
-    assert!(alive(&world, id, 18828).is_empty());
+    commons::assert_empty!(alive(&world, id, 18828));
     step(&mut world, PLAYER, SAVE_POINT[3]);
     pass(&mut world, 36);
     assert_eq!(alive(&world, id, 18828).len(), 6, "F246: the priests");
@@ -394,7 +394,7 @@ fn the_sanctum_of_dawn() {
     let password = alive(&world, id, 32577)[0];
     step_to(&mut world, password);
     talk(&mut world, password, SCRIPT);
-    assert!(door_open(&world, id, 17240005));
+    assert!(door_open(&world, id, 17_240_005));
     let shelf = alive(&world, id, 32580)[0];
     step_to(&mut world, shelf);
     talk(&mut world, shelf, Q195);
@@ -427,7 +427,7 @@ fn the_disciples_necropolis() {
     event(&mut world, wizard, Q196, "32598-02.html");
 
     // The two locks, with the water and the staff.
-    for (item, door) in [(13808, 17240101), (13809, 17240103)] {
+    for (item, door) in [(13808, 17_240_101), (13809, 17_240_103)] {
         let oid = game_loop::space::instances::find_door(&world, id, door).unwrap();
         step_to(&mut world, oid);
         use_on(&mut world, item, oid);
@@ -440,11 +440,11 @@ fn the_disciples_necropolis() {
         .collect::<Vec<_>>();
     assert_eq!(lilim.len(), 40);
     let doors = [
-        (4, 17240102),
-        (10, 17240104),
-        (18, 17240106),
-        (28, 17240108),
-        (40, 17240110),
+        (4, 17_240_102),
+        (10, 17_240_104),
+        (18, 17_240_106),
+        (28, 17_240_108),
+        (40, 17_240_110),
     ];
     for (i, &npc) in lilim.iter().enumerate() {
         slay(&mut world, PLAYER, npc);
@@ -458,7 +458,7 @@ fn the_disciples_necropolis() {
     step_to(&mut world, keeper);
     drain(&mut rx);
     talk(&mut world, keeper, SCRIPT);
-    assert!(door_open(&world, id, 17240111));
+    assert!(door_open(&world, id, 17_240_111));
     assert_eq!(movie(&mut world), Some(12));
     assert!(any_html(&mut rx).is_empty(), "F246: no refusal");
     talk(&mut world, keeper, SCRIPT);
@@ -595,7 +595,7 @@ fn the_nursery() {
     clear(&mut world);
     world.vitals_mut(PLAYER).dead = false;
     pass(&mut world, left as u64 + 1);
-    assert!(monsters(&world).is_empty());
+    commons::assert_empty!(monsters(&world));
     assert_eq!(npc_var(&world, tie, "GAME_STAGE"), 2);
     assert_eq!(item_count(&world, PLAYER, 17610), 0);
     step_to(&mut world, tie);

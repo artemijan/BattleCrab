@@ -14,6 +14,7 @@ pub struct RequestMagicSkillUse {
 }
 
 impl RequestMagicSkillUse {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let magic_id = r.read_i32()?;
@@ -39,6 +40,7 @@ pub struct RequestExMagicSkillUseGround {
 }
 
 impl RequestExMagicSkillUseGround {
+    #[must_use]
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
         let [x, y, z, skill_id] = r.read_i32_array()?;
@@ -70,6 +72,7 @@ impl RequestAcquireSkill {
     pub const PLEDGE: i32 = 2;
     pub const SUBPLEDGE: i32 = 3;
 
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let skill_id = r.read_i32()?;
@@ -103,6 +106,7 @@ pub struct Action {
 }
 
 impl Action {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let (object_id, action_id) = read_click(body_after_opcode)?;
         Some(Self {
@@ -123,6 +127,7 @@ pub struct AttackRequest {
 }
 
 impl AttackRequest {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let (object_id, attack_id) = read_click(body_after_opcode)?;
         let shift = attack_id == 1;
@@ -138,6 +143,7 @@ pub struct RequestRestartPoint {
 }
 
 impl RequestRestartPoint {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let [point_type] = PacketReader::new(body_after_opcode).read_i32_array()?;
         Some(Self { point_type })
@@ -151,6 +157,7 @@ pub struct RequestTargetCanceld {
 }
 
 impl RequestTargetCanceld {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let target_lost = r.read_i16()? != 0;
@@ -171,12 +178,13 @@ pub struct RequestDispel {
 impl RequestDispel {
     /// `readImpl`: readInt objectId, readInt skillId, readShort skillLevel,
     /// readShort skillSubLevel. Called with the body after the 2-byte sub-opcode.
+    #[must_use]
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
         let object_id = r.read_i32()?;
         let skill_id = r.read_i32()?;
-        let skill_level = r.read_i16()? as i32;
-        let skill_sub_level = r.read_i16()? as i32;
+        let skill_level = i32::from(r.read_i16()?);
+        let skill_sub_level = i32::from(r.read_i16()?);
         Some(Self {
             object_id,
             skill_id,
@@ -188,11 +196,13 @@ impl RequestDispel {
 
 /// The single-int henna packets (`RequestHennaEquip`/`Remove`/`ItemInfo`/
 /// `ItemRemoveInfo`): one int `symbolId`.
+#[must_use]
 pub fn read_symbol_id(body: &[u8]) -> Option<i32> {
     PacketReader::new(body).read_i32()
 }
 
 /// `RequestDuelStart` — the challenged player's name and the party-duel flag.
+#[must_use]
 pub fn read_duel_start(body: &[u8]) -> Option<(String, i32)> {
     let mut r = PacketReader::new(body);
     let name = r.read_string()?;
@@ -203,6 +213,7 @@ pub fn read_duel_start(body: &[u8]) -> Option<(String, i32)> {
 /// `RequestDuelAnswerStart` — `(partyDuel, response)`, with an unused field
 /// between them. The response is 1 to accept, -1 for an automatic refusal,
 /// anything else to decline.
+#[must_use]
 pub fn read_duel_answer(body: &[u8]) -> Option<(i32, i32)> {
     let mut r = PacketReader::new(body);
     let party_duel = r.read_i32()?;
@@ -220,6 +231,7 @@ pub struct RequestActionUse {
 }
 
 impl RequestActionUse {
+    #[must_use]
     pub fn read(body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body);
         let action_id = r.read_i32()?;

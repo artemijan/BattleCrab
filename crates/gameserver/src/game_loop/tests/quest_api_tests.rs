@@ -68,13 +68,13 @@ impl quests::QuestScript for ApiScript {
         }
         None
     }
-    fn on_timer(&self, ctx: &mut quests::QuestCtx, name: &str) {
-        ctx.play_sound(name);
-    }
     fn on_kill(&self, ctx: &mut quests::QuestCtx) {
         if ctx.retarget_random_party_member_on_cond(1) {
             ctx.give_items(TOKEN, 1);
         }
+    }
+    fn on_timer(&self, ctx: &mut quests::QuestCtx, name: &str) {
+        ctx.play_sound(name);
     }
 }
 
@@ -147,7 +147,7 @@ fn take_items_says_what_disappeared() {
     );
 }
 
-/// `Quest.rewardItems` with `UseQuestRewardMultipliers` on: an EtcItem takes
+/// `Quest.rewardItems` with `UseQuestRewardMultipliers` on: an `EtcItem` takes
 /// its type's rate (potion here, else `RateQuestReward`), a weapon none; with
 /// it off, everything but adena takes the flat `RateQuestReward`.
 #[test]

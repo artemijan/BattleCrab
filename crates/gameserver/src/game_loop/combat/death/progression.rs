@@ -32,8 +32,7 @@ pub(crate) fn overhit_bonus(world: &mut World, npc_oid: i32, attacker_oid: i32, 
     let max_hp = world
         .objects
         .get_component::<components::stats::Vitals>(&npc_oid)
-        .map(|v| v.max_hp as f64)
-        .unwrap_or(0.0);
+        .map_or(0.0, |v| f64::from(v.max_hp));
     if max_hp <= 0.0 {
         return 0.0;
     }
@@ -162,7 +161,7 @@ pub(crate) fn add_exp_and_sp(
         crate::game_loop::skills::effects::support::on_exp_gained(world, player_oid, exp);
     }
 
-    let max_level = world.data.experience.max_level as i32;
+    let max_level = i32::from(world.data.experience.max_level);
     let cap = exp_cap(world, player_oid);
     let sp_ceiling = world.cfg.character.sp_ceiling();
     let (old_level, new_exp, sp_added) = {
@@ -243,7 +242,7 @@ fn can_gain_exp(world: &World, player_oid: i32) -> bool {
 /// The most exp the player may hold: one point short of the level above the
 /// highest one they may reach.
 fn exp_cap(world: &World, player_oid: i32) -> i64 {
-    let max_level = world.data.experience.max_level as i32;
+    let max_level = i32::from(world.data.experience.max_level);
     // `SubClassHolder.MAX_LEVEL` — a subclass has its own ceiling,
     // `min(MaxSubclassLevel, experienceTable.maxLevel - 1)`, below the base
     // class's. The port had none, so a subclass levelled all the way to the
@@ -293,7 +292,7 @@ pub(crate) fn add_exp(world: &mut World, player_oid: i32, value: i64) {
         (p.level, p.exp)
     };
     reduce_karma_for_exp(world, player_oid, value);
-    let max_level = world.data.experience.max_level as i32;
+    let max_level = i32::from(world.data.experience.max_level);
     let new_level = level_for_exp(world, new_exp, max_level);
     apply_level_change(world, player_oid, old_level, new_level);
 }
@@ -314,7 +313,7 @@ pub(crate) fn add_exp(world: &mut World, player_oid: i32, value: i64) {
 /// cheap to call unconditionally: only a player with **negative** reputation —
 /// a PK — has anything to work off. A cursed-weapon bearer is exempt because
 /// their karma is the weapon's, not theirs, and it is cleared when the weapon
-/// leaves. The arena gate exempts an *ordinary* player grinding inside a PvP
+/// leaves. The arena gate exempts an *ordinary* player grinding inside a `PvP`
 /// zone, but not a GM — Java's `isGM() ||` short-circuits ahead of it.
 fn reduce_karma_for_exp(world: &mut World, player_oid: i32, exp: i64) {
     let Some((reputation, level, cursed)) = world
@@ -400,7 +399,7 @@ pub(crate) fn remove_exp_and_sp(
     sp: i64,
     send_message: bool,
 ) {
-    let max_level = world.data.experience.max_level as i32;
+    let max_level = i32::from(world.data.experience.max_level);
     let can_delevel = world.cfg.character.player_delevel;
     let delevel_minimum = world.cfg.character.delevel_minimum;
     let (old_level, new_exp) = {
@@ -485,7 +484,7 @@ pub(crate) fn level_for_exp(world: &World, exp: i64, max_level: i32) -> i32 {
 /// at Java's own funnel rather than at each caller. `//set_level` also asks for
 /// it directly, to pick the exp that goes with the level it will actually get.
 pub(crate) fn cap_level(world: &World, level: i32) -> i32 {
-    let table_max = world.data.experience.max_level as i32;
+    let table_max = i32::from(world.data.experience.max_level);
     if table_max > 1 {
         level.clamp(1, table_max - 1)
     } else {
@@ -590,17 +589,17 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level
                 as i32;
         pvitals.max_cp = data::model::max_vitals::calc_max_cp(data, &t, base, p.level, mods) as i32;
         if leveled_up && refill_hp_mp {
-            vitals.cur_hp = vitals.max_hp as f64;
-            vitals.cur_mp = vitals.max_mp as f64;
+            vitals.cur_hp = f64::from(vitals.max_hp);
+            vitals.cur_mp = f64::from(vitals.max_mp);
         } else {
-            vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
-            vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
+            vitals.cur_hp = vitals.cur_hp.min(f64::from(vitals.max_hp));
+            vitals.cur_mp = vitals.cur_mp.min(f64::from(vitals.max_mp));
         }
         // `PlayerStat.addLevel`: a level gained refills CP.
         pvitals.cur_cp = if leveled_up {
-            pvitals.max_cp as f64
+            f64::from(pvitals.max_cp)
         } else {
-            pvitals.cur_cp.min(pvitals.max_cp as f64)
+            pvitals.cur_cp.min(f64::from(pvitals.max_cp))
         };
         p.recalculate_stats(data, base, mods, inventory, &mut speeds, &mut combat);
     }
@@ -1027,7 +1026,7 @@ pub(crate) fn check_player_skills(world: &mut World, player_oid: i32) {
                 let sub = enchant_sub_level(world, player_oid, skill_id);
                 crate::game_loop::client::shortcuts::update_skill_shortcuts(
                     world, player_oid, skill_id, new_level, sub,
-                )
+                );
             }
             None => crate::game_loop::client::shortcuts::remove_skill_shortcuts(
                 world, player_oid, skill_id,

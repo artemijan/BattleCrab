@@ -10,7 +10,8 @@ use data::model::skill::Skill;
 /// here too (it holds their attack order), so the list alone does not say
 /// "attackable": the template's class does.
 fn is_attackable(world: &World, oid: i32) -> bool {
-    crate::game_loop::npc::npc_template(world, oid).is_some_and(|t| t.is_attackable_class())
+    crate::game_loop::npc::npc_template(world, oid)
+        .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
 }
 
 /// `RandomizeHate.instant` — move the *caster's* accumulated hate onto a
@@ -309,7 +310,7 @@ pub(crate) fn transfer_hate(
         if hater == caster_oid
             || helpers::instance_of(world, hater) != instance
             || !crate::game_loop::npc::npc_template(world, hater)
-                .is_some_and(|t| t.is_attackable_class())
+                .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
             || !crate::game_loop::space::distance::within_3d(
                 world,
                 caster_oid,

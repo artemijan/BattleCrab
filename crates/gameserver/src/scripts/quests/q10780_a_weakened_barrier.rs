@@ -24,7 +24,7 @@ const MIN_LEVEL: i32 = 52;
 const MAX_LEVEL: i32 = 58;
 const ERTHEIA: i32 = 6;
 const KILL_COUNT_VAR: &str = "KillCount";
-const KILL_MONSTERS_NEAR_THE_SEA_OF_SPORES: (i32, bool) = (578011, true);
+const KILL_MONSTERS_NEAR_THE_SEA_OF_SPORES: (i32, bool) = (578_011, true);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -39,7 +39,7 @@ const BUTTONS: &[Button] = &[
     ("33845-06.htm", Accept),
     (
         "33846-03.html",
-        ShowAndDo(2, &[StoryReward, ExpSp(15108843, 914), Finish]),
+        ShowAndDo(2, &[StoryReward, ExpSp(15_108_843, 914), Finish]),
     ),
 ];
 

@@ -12,7 +12,7 @@ pub const QUEST_NAME: &str = "Q10524_TheAssassinationOfTheVarkaSilenosCommanderC
 const HANSEN: i32 = 33853;
 const CHIEF_HORUS: i32 = 27503;
 const KAMPF: i32 = 27516;
-const COME_KAMPF_PROTECT_ME: i32 = 1802369;
+const COME_KAMPF_PROTECT_ME: i32 = 1_802_369;
 const CLASS_GROUP: &str = "FIGHTER_GROUP";
 // The refusals: not Ertheia; not of the class group; level or 10523.
 const NOT_ERTHEIA: &str = "33853-00.html";
@@ -31,7 +31,7 @@ pub(in crate::scripts) const QUEST: ErtheiaAssassination = ErtheiaAssassination 
     not_yet: NOT_YET,
     previous:
         crate::scripts::quests::q10523_the_assassination_of_the_varka_silenos_commander::QUEST_NAME,
-    reward_exp: 351479151,
+    reward_exp: 351_479_151,
     avenger: Some(Avenger {
         npc: KAMPF,
         call: COME_KAMPF_PROTECT_ME,

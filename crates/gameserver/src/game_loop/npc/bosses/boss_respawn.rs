@@ -92,10 +92,10 @@ fn restore_vitals(world: &mut World, oid: i32, cur_hp: f64, cur_mp: f64) {
         // A row written for a *dead* boss holds 0 HP; spawning it at 0 would
         // kill it on the next tick, so only a positive value is restored.
         if cur_hp > 0.0 {
-            v.cur_hp = cur_hp.min(v.max_hp as f64);
+            v.cur_hp = cur_hp.min(f64::from(v.max_hp));
         }
         if cur_mp > 0.0 {
-            v.cur_mp = cur_mp.min(v.max_mp as f64);
+            v.cur_mp = cur_mp.min(f64::from(v.max_mp));
         }
     }
 }
@@ -109,8 +109,7 @@ pub(crate) fn persist_alive(world: &World, npc_id: i32, oid: i32) {
     let (cur_hp, cur_mp) = world
         .objects
         .get_component::<Vitals>(&oid)
-        .map(|v| (v.cur_hp, v.cur_mp))
-        .unwrap_or((0.0, 0.0));
+        .map_or((0.0, 0.0), |v| (v.cur_hp, v.cur_mp));
     let _ = world.db.send(DbCommand::StoreNpcRespawn {
         npc_id,
         x: pos.x,
@@ -132,7 +131,7 @@ pub(crate) fn persist_death_at(world: &World, npc_id: i32, pos: Position, respaw
         y: pos.y,
         z: pos.z,
         heading: pos.heading,
-        respawn_time: commons::util::now_millis() + respawn_delay_secs as i64 * 1000,
+        respawn_time: commons::util::now_millis() + i64::from(respawn_delay_secs) * 1000,
         cur_hp: 0.0,
         cur_mp: 0.0,
     });

@@ -15,6 +15,7 @@ const EX_BLOCK_UP_SET_STATE: i16 = 0x99;
 /// `ExCubeGameTeamList`: the lobby's two rosters. The client numbers the
 /// arenas from -1, so the 0-based `arena` goes out as `arena - 1` (Java's
 /// `roomNumber - 1`).
+#[must_use]
 pub fn ex_cube_game_team_list(
     arena: i32,
     red: &[(i32, String)],
@@ -35,36 +36,43 @@ pub fn ex_cube_game_team_list(
 }
 
 /// `ExCubeGameAddPlayer`.
+#[must_use]
 pub fn ex_cube_game_add_player(oid: i32, name: &str, red: bool) -> Vec<u8> {
-    EX_BLOCK_UP_SET_LIST.packet(&[I32(1), I32(-1), I32(red as i32), I32(oid), Str(name)])
+    EX_BLOCK_UP_SET_LIST.packet(&[I32(1), I32(-1), I32(i32::from(red)), I32(oid), Str(name)])
 }
 
 /// `ExCubeGameRemovePlayer`.
+#[must_use]
 pub fn ex_cube_game_remove_player(oid: i32, red: bool) -> Vec<u8> {
-    EX_BLOCK_UP_SET_LIST.ints(&[2, -1, red as i32, oid])
+    EX_BLOCK_UP_SET_LIST.ints(&[2, -1, i32::from(red), oid])
 }
 
 /// `ExCubeGameChangeTimeToStart`.
+#[must_use]
 pub fn ex_cube_game_change_time_to_start(seconds: i32) -> Vec<u8> {
     EX_BLOCK_UP_SET_LIST.ints(&[3, seconds])
 }
 
 /// `ExCubeGameRequestReady`.
+#[must_use]
 pub fn ex_cube_game_request_ready() -> Vec<u8> {
     EX_BLOCK_UP_SET_LIST.ints(&[4])
 }
 
 /// `ExCubeGameChangeTeam`.
+#[must_use]
 pub fn ex_cube_game_change_team(oid: i32, from_red: bool) -> Vec<u8> {
-    EX_BLOCK_UP_SET_LIST.ints(&[5, oid, from_red as i32, !from_red as i32])
+    EX_BLOCK_UP_SET_LIST.ints(&[5, oid, i32::from(from_red), i32::from(!from_red)])
 }
 
 /// `ExCubeGameCloseUI`.
+#[must_use]
 pub fn ex_cube_game_close_ui() -> Vec<u8> {
     EX_BLOCK_UP_SET_LIST.ints(&[-1])
 }
 
 /// `ExCubeGameExtendedChangePoints`: the scores plus one player's own.
+#[must_use]
 pub fn ex_cube_game_extended_change_points(
     time_left: i32,
     blue_points: i32,
@@ -78,18 +86,20 @@ pub fn ex_cube_game_extended_change_points(
         time_left,
         blue_points,
         red_points,
-        red as i32,
+        i32::from(red),
         oid,
         player_points,
     ])
 }
 
 /// `ExCubeGameEnd`.
+#[must_use]
 pub fn ex_cube_game_end(red_won: bool) -> Vec<u8> {
-    EX_BLOCK_UP_SET_STATE.ints(&[1, red_won as i32, 0])
+    EX_BLOCK_UP_SET_STATE.ints(&[1, i32::from(red_won), 0])
 }
 
 /// `ExCubeGameChangePoints`.
+#[must_use]
 pub fn ex_cube_game_change_points(time_left: i32, blue_points: i32, red_points: i32) -> Vec<u8> {
     EX_BLOCK_UP_SET_STATE.ints(&[2, time_left, blue_points, red_points])
 }
@@ -100,6 +110,7 @@ pub fn ex_cube_game_change_points(time_left: i32, blue_points: i32, red_points: 
 /// `(object_id, display_id, collision_height, collision_radius)` for lane index
 /// `i`; the 20 per-step speeds are written only on the setup packet
 /// (`code1 == 0`), else zeroed.
+#[must_use]
 pub fn mon_race_info(
     code1: i32,
     code2: i32,
@@ -111,7 +122,7 @@ pub fn mon_race_info(
     w.write_i32(code2);
     w.write_i32(8);
     for (i, &(object_id, display_id, coll_h, coll_r)) in monsters.iter().enumerate() {
-        let y = 181875 + 58 * (7 - i as i32);
+        let y = 181_875 + 58 * (7 - i as i32);
         w.write_i32(object_id);
         w.write_i32(display_id + 1_000_000);
         w.write_i32(14107); // origin X
@@ -132,6 +143,7 @@ pub fn mon_race_info(
 
 /// `ExCursedWeaponList` — every cursed-weapon item id the server knows (the
 /// client's window uses it to label the entries).
+#[must_use]
 pub fn ex_cursed_weapon_list(item_ids: &[i32]) -> Vec<u8> {
     opcodes::EX_CURSED_WEAPON_LIST.rows(item_ids, |&id| [I32(id)])
 }
@@ -139,6 +151,7 @@ pub fn ex_cursed_weapon_list(item_ids: &[i32]) -> Vec<u8> {
 /// `ExCursedWeaponLocation` — one entry per *live* cursed weapon: its item id,
 /// whether it is currently wielded (`1`) or lying on the ground (`0`), and
 /// where. Java sends nothing at all when the list is empty.
+#[must_use]
 pub fn ex_cursed_weapon_location(entries: &[(i32, i32, i32, i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_CURSED_WEAPON_LOCATION.writer();
     w.write_i32(entries.len() as i32);
@@ -153,16 +166,19 @@ pub fn ex_cursed_weapon_location(entries: &[(i32, i32, i32, i32, i32)]) -> Vec<u
 }
 
 /// `ExCuriousHouseState`: 0 idle, 1 registration, 2 registered, 3 starting.
+#[must_use]
 pub fn ex_curious_house_state(state: i32) -> Vec<u8> {
     opcodes::EX_CURIOUS_HOUSE_STATE.ints(&[state])
 }
 
 /// `ExCuriousHouseEnter`
+#[must_use]
 pub fn ex_curious_house_enter() -> Vec<u8> {
     opcodes::EX_CURIOUS_HOUSE_ENTER.packet(&[])
 }
 
 /// `ExCuriousHouseLeave`
+#[must_use]
 pub fn ex_curious_house_leave() -> Vec<u8> {
     opcodes::EX_CURIOUS_HOUSE_LEAVE.packet(&[])
 }
@@ -187,6 +203,7 @@ impl CuriousMember {
 }
 
 /// `ExCuriousHouseMemberList`
+#[must_use]
 pub fn ex_curious_house_member_list(max_players: i32, members: &[CuriousMember]) -> Vec<u8> {
     let mut w = opcodes::EX_CURIOUS_HOUSE_MEMBER_LIST.writer();
     w.write_i32(0); // arena
@@ -201,6 +218,7 @@ pub fn ex_curious_house_member_list(max_players: i32, members: &[CuriousMember])
 }
 
 /// `ExCuriousHouseMemberUpdate`
+#[must_use]
 pub fn ex_curious_house_member_update(member: &CuriousMember) -> Vec<u8> {
     let mut w = opcodes::EX_CURIOUS_HOUSE_MEMBER_UPDATE.writer();
     w.write_i32(member.object_id);
@@ -209,12 +227,14 @@ pub fn ex_curious_house_member_update(member: &CuriousMember) -> Vec<u8> {
 }
 
 /// `ExCuriousHouseRemainTime`, in seconds.
+#[must_use]
 pub fn ex_curious_house_remain_time(time: i32) -> Vec<u8> {
     opcodes::EX_CURIOUS_HOUSE_REMAIN_TIME.ints(&[time])
 }
 
 /// `ExCuriousHouseResult`: 0 a tie, 1 won, 2 lost; then the winners with
 /// their class and kills.
+#[must_use]
 pub fn ex_curious_house_result(
     result: i16,
     max_players: i32,
@@ -237,12 +257,14 @@ pub fn ex_curious_house_result(
 }
 
 /// `ExCuriousHouseObserveMode`: the byte is 0 while watching.
+#[must_use]
 pub fn ex_curious_house_observe_mode(watching: bool) -> Vec<u8> {
     opcodes::EX_CURIOUS_HOUSE_OBSERVE_MODE.packet(&[U8(u8::from(!watching))])
 }
 
 /// Port of `serverpackets/ExBrLoadEventTopRankers` — the event ranking
 /// answer to `BrEventRankerList`.
+#[must_use]
 pub fn ex_br_load_event_top_rankers(
     event_id: i32,
     day: i32,

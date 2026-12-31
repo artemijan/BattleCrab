@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop::character::inventory::{add_inventory_item, count_of};
+use crate::game_loop::combat::DamageHit;
 use crate::game_loop::events::long_time_event as lte;
 use crate::game_loop::quests::process_script_event;
 use data::model::components::player::LastFolkNpc;
@@ -116,7 +117,7 @@ fn an_event_runs_between_its_dates() {
     );
     lte::stop_event(&mut world, idx);
     assert!(!world.long_time_events.shrines_enabled());
-    assert!(lte::live_drops(&world, now).is_empty());
+    commons::assert_empty!(lte::live_drops(&world, now));
 }
 
 /// F262: Java looked at the drop period only when the event began.
@@ -126,9 +127,9 @@ fn the_drops_keep_to_their_own_dates() {
     let now = commons::util::now_millis();
     let ev = config("Halloween", -1, 9, Some((2, 4)));
     lte::init_one(&mut world, ev, now);
-    assert!(lte::live_drops(&world, now).is_empty());
+    commons::assert_empty!(lte::live_drops(&world, now));
     assert_eq!(lte::live_drops(&world, now + 3 * DAY).len(), 1);
-    assert!(lte::live_drops(&world, now + 6 * DAY).is_empty());
+    commons::assert_empty!(lte::live_drops(&world, now + 6 * DAY));
 
     let later = config("HungryHorse", 3, 9, None);
     lte::init_one(&mut world, later, now);
@@ -228,8 +229,8 @@ fn the_event_drop_goes_to_the_killing_blow() {
     }
     let wolf = beside(&mut world, 20_001);
     let whole = hp(&world, wolf);
-    combat::npc_receive_damage(&mut world, wolf, ME, whole - 1.0, Default::default());
-    combat::npc_receive_damage(&mut world, wolf, OTHER, 5.0, Default::default());
+    combat::npc_receive_damage(&mut world, wolf, ME, whole - 1.0, DamageHit::default());
+    combat::npc_receive_damage(&mut world, wolf, OTHER, 5.0, DamageHit::default());
     assert_eq!(count_of(&world, OTHER, EVENT_ITEM), 2, "the killer's");
     assert_eq!(count_of(&world, ME, EVENT_ITEM), 0);
 }
@@ -247,7 +248,7 @@ fn a_monster_of_an_event_drops_its_item() {
     for (mine, expected) in [(level + 10, 0), (level + 9, 2)] {
         set(&mut world, mine);
         let wolf = beside(&mut world, 20_001);
-        game_loop::combat::npc_receive_damage(&mut world, wolf, ME, 1e9, Default::default());
+        game_loop::combat::npc_receive_damage(&mut world, wolf, ME, 1e9, DamageHit::default());
         assert_eq!(count_of(&world, ME, 34863), expected, "at {mine}");
     }
 }

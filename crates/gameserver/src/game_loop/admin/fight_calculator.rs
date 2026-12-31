@@ -18,6 +18,7 @@ use crate::game_loop::world::World;
 use data::model::formulas;
 use data::model::movement::get_position;
 use network::server_packets::sm_ids;
+use std::fmt::Write as _;
 
 const ROUNDS: i32 = 10_000;
 
@@ -48,10 +49,11 @@ fn mob_choice(
     let mut sb = format!("<html><title>Select {which} mob to fight</title><body><table>");
     for n in npc_data.all_of_level(level) {
         let (mid1, mid2) = picks(n.id);
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<tr><td><a action=\"bypass -h admin_fight_calculator lvl1 {lvl1} lvl2 {lvl2} mid1 {mid1} mid2 {mid2}\">{}</a></td></tr>",
             n.name
-        ));
+        );
     }
     sb.push_str("</table></body></html>");
     sb
@@ -243,11 +245,15 @@ fn report(
         None => sb.push_str(
             "<tr><td width=140>Parameter</td><td width=70>me</td><td width=70>target</td></tr>",
         ),
-        Some((_, _, n1, n2)) => sb.push_str(&format!(
-            "<tr><td width=140>Parameter</td><td width=70>{n1}</td><td width=70>{n2}</td></tr>"
-        )),
+        Some((_, _, n1, n2)) => {
+            let _ = write!(
+                sb,
+                "<tr><td width=140>Parameter</td><td width=70>{n1}</td><td width=70>{n2}</td></tr>"
+            );
+        }
     }
-    sb.push_str(&format!(
+    let _ = write!(
+        sb,
         "<tr><td>miss</td><td>{}%</td><td>{}%</td></tr>\
          <tr><td>shld</td><td>{}%</td><td>{}%</td></tr>\
          <tr><td>crit</td><td>{}%</td><td>{}%</td></tr>\
@@ -272,14 +278,15 @@ fn report(
         dmg1 as i32,
         dmg2 as i32,
         max_hp1 as i32,
-        max_hp2 as i32,
-    ));
+        max_hp2 as i32
+    );
     for (taken, regen, max_hp) in [(tdmg2, hp1, max_hp1), (tdmg1, hp2, max_hp2)] {
         if taken - regen > 1 {
-            sb.push_str(&format!(
+            let _ = write!(
+                sb,
                 "<td>{} sec</td>",
                 ((100.0 * max_hp) / f64::from(taken - regen)) as i32
-            ));
+            );
         } else {
             sb.push_str("<td>never</td>");
         }
@@ -289,10 +296,11 @@ fn report(
         None => "admin_fight_calculator_show".to_string(),
         Some((id1, id2, _, _)) => format!("admin_fight_calculator_show {id1} {id2}"),
     };
-    sb.push_str(&format!(
+    let _ = write!(
+        sb,
         "<button value=\"Retry\" action=\"bypass -h {retry}\"  width=100 height=15 \
          back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">"
-    ));
+    );
     sb.push_str("</center></body></html>");
     Some(sb)
 }

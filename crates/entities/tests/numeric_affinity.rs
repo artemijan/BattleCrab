@@ -60,7 +60,7 @@ fn double_columns<E: EntityTrait>(entity: E) -> Vec<String> {
         .get_columns()
         .iter()
         .filter(|col| matches!(col.get_column_type(), Some(ColumnType::Double)))
-        .map(|col| col.get_column_name())
+        .map(migration::ColumnDef::get_column_name)
         .collect()
 }
 
@@ -140,7 +140,7 @@ async fn a_dead_grand_boss_row_still_loads() {
     grandboss_data::ActiveModel {
         boss_id: Set(29001),
         loc_x: Set(-21610),
-        loc_y: Set(181594),
+        loc_y: Set(181_594),
         loc_z: Set(-5734),
         heading: Set(0),
         respawn_time: Set(0),

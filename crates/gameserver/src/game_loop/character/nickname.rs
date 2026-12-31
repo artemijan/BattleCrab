@@ -12,20 +12,20 @@ use network::server_packets;
 
 /// The dialog's ten colors, by the index the client sends.
 const COLORS: [i32; 10] = [
-    0x9393FF, // Pink
-    0x7C49FC, // Rose Pink
-    0x97F8FC, // Lemon Yellow
-    0xFA9AEE, // Lilac
-    0xFF5D93, // Cobalt Violet
-    0x00FCA0, // Mint Green
-    0xA0A601, // Peacock Green
-    0x7898AF, // Yellow Ochre
-    0x486295, // Chocolate
-    0x999999, // Silver
+    0x0093_93FF, // Pink
+    0x007C_49FC, // Rose Pink
+    0x0097_F8FC, // Lemon Yellow
+    0x00FA_9AEE, // Lilac
+    0x00FF_5D93, // Cobalt Violet
+    0x0000_FCA0, // Mint Green
+    0x00A0_A601, // Peacock Green
+    0x0078_98AF, // Yellow Ochre
+    0x0048_6295, // Chocolate
+    0x0099_9999, // Silver
 ];
 
 /// What `RequestResetNickname` sets the color back to.
-const RESET_COLOR: i32 = 0xFFFF77;
+const RESET_COLOR: i32 = 0x00FF_FF77;
 
 /// `RequestChangeNicknameColor`: one `NicknameColor` item buys a title and
 /// one of [`COLORS`].

@@ -26,7 +26,7 @@ pub(crate) const TRAINING_CAMP: &str = "TRAINING_CAMP";
 /// `Player.TRAINING_CAMP_DURATION`.
 pub(crate) const TRAINING_CAMP_DURATION: &str = "TRAINING_CAMP_DURATION";
 /// `TrainingCamp.TRAINING_LOCATION`.
-pub(crate) const TRAINING_LOCATION: (i32, i32, i32) = (-56516, 135938, -2672);
+pub(crate) const TRAINING_LOCATION: (i32, i32, i32) = (-56516, 135_938, -2672);
 
 /// Java `TrainingHolder`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

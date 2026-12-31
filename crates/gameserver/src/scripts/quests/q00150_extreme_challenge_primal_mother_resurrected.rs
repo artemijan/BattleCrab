@@ -65,6 +65,6 @@ impl QuestScript for Q00150ExtremeChallengePrimalMotherResurrected {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        istina::on_kill(ctx)
+        istina::on_kill(ctx);
     }
 }

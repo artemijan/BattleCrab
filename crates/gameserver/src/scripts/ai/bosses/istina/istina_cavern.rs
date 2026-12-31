@@ -48,11 +48,11 @@ const CONTROL_DEVICE: i32 = 17608;
 const BOX_CONTAINING_MAGIC_POWER: i32 = 30371;
 const MAGIC_FILLED_BOX: i32 = 30374;
 
-const ENTRANCE: (i32, i32, i32) = (-177119, 142292, -11266);
-const BOUND: (i32, i32, i32) = (-177120, 148782, -11384);
-const RUMIESE_AFTER: (i32, i32, i32) = (-177001, 147844, -11380);
-const BATTLE: (i32, i32, i32) = (-177111, 146802, -11384);
-const DOORS: [i32; 2] = [14220100, 14220101];
+const ENTRANCE: (i32, i32, i32) = (-177_119, 142_292, -11266);
+const BOUND: (i32, i32, i32) = (-177_120, 148_782, -11384);
+const RUMIESE_AFTER: (i32, i32, i32) = (-177_001, 147_844, -11380);
+const BATTLE: (i32, i32, i32) = (-177_111, 146_802, -11384);
+const DOORS: [i32; 2] = [14_220_100, 14_220_101];
 
 const MOVIE_KILLED: i32 = 32;
 const MOVIE_ESCAPED: i32 = 33;
@@ -65,13 +65,13 @@ const CHARGE_SECONDS: i32 = 30;
 const UI_ISTINA: i32 = 2;
 
 /// 1811138, red; blue and green follow.
-const SOUL_STONE_IN_RED: i32 = 1811138;
-const REFLECTING_SHEET: i32 = 1811148;
-const BALLISTA_STARTS_IN: i32 = 1811155;
-const ACID_ERUPTS: i32 = 1811156;
-const START_CHARGING: i32 = 1811172;
-const MARK_SHINES: i32 = 1811187;
-const REPLENISH_BALLISTA: i32 = 1811347;
+const SOUL_STONE_IN_RED: i32 = 1_811_138;
+const REFLECTING_SHEET: i32 = 1_811_148;
+const BALLISTA_STARTS_IN: i32 = 1_811_155;
+const ACID_ERUPTS: i32 = 1_811_156;
+const START_CHARGING: i32 = 1_811_172;
+const MARK_SHINES: i32 = 1_811_187;
+const REPLENISH_BALLISTA: i32 = 1_811_347;
 const TOP_CENTER: i32 = 2;
 const MIDDLE_CENTER: i32 = 5;
 
@@ -151,8 +151,7 @@ fn haters(ctx: &QuestCtx) -> Vec<(i32, f64, f64)> {
     ctx.world
         .objects
         .get_component::<AggroList>(&ctx.npc)
-        .map(|list| list.0.iter().map(|(&o, a)| (o, a.hate, a.damage)).collect())
-        .unwrap_or_default()
+        .map_or_default(|list| list.0.iter().map(|(&o, a)| (o, a.hate, a.damage)).collect())
 }
 
 fn is_player(ctx: &QuestCtx, oid: i32) -> bool {

@@ -60,6 +60,7 @@ struct SiteverifyResponse {
 
 impl TurnstileVerifier {
     /// Builds a verifier, or a pass-everything no-op when no secret is set.
+    #[must_use]
     pub fn from_config(config: &DashboardConfig) -> Self {
         if config.turnstile_secret.is_empty() {
             return Self::disabled();
@@ -88,10 +89,12 @@ impl TurnstileVerifier {
     /// A verifier pointed at a fake siteverify server. Test-only by contract;
     /// lives here because integration tests cannot reach private constructors.
     #[doc(hidden)]
+    #[must_use]
     pub fn for_tests(secret: &str, url: &str) -> Self {
         Self::new(secret, url)
     }
 
+    #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.inner.is_some()
     }
@@ -178,7 +181,7 @@ mod tests {
     fn resp(success: bool, codes: &[&str]) -> SiteverifyResponse {
         SiteverifyResponse {
             success,
-            error_codes: codes.iter().map(|c| c.to_string()).collect(),
+            error_codes: codes.iter().map(std::string::ToString::to_string).collect(),
         }
     }
 

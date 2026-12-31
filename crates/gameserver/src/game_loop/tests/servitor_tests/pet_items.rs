@@ -142,7 +142,7 @@ fn a_loaded_pet_takes_the_weight_penalty() {
         });
     }
     let pet = summoned_pet(&mut world);
-    let max = weight::max_load(&world, pet) as i64;
+    let max = i64::from(weight::max_load(&world, pet));
     assert!(max > 0);
     let penalty = |world: &World| {
         world

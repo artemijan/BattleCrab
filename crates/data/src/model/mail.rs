@@ -7,7 +7,7 @@
 //! store lives on `World` and every mutation writes through to the DB
 //! immediately (the clan-warehouse pattern, not the memory-first player one).
 //!
-//! Out of scope (see PLAN_G30_MAIL_PARTY_MATCHING.md): the commission-house and
+//! Out of scope (see `PLAN_G30_MAIL_PARTY_MATCHING.md)`: the commission-house and
 //! prime-shop mail types and their conditional packet blocks, and Mobius's
 //! `CustomMailManager`.
 
@@ -42,12 +42,14 @@ impl MailType {
     /// Inverse of [`MailType::id`], falling back to `Regular` — a stored type
     /// this port doesn't know reads as ordinary player mail rather than
     /// failing the whole mailbox load.
+    #[must_use]
     pub fn from_id(v: i32) -> Self {
         Self::checked_from_id(v).unwrap_or(Self::Regular)
     }
 
     /// Java `Message.getSenderName()` shows a literal "System" for every
     /// non-`REGULAR` type regardless of the stored sender.
+    #[must_use]
     pub fn is_system(self) -> bool {
         !matches!(self, Self::Regular)
     }
@@ -95,6 +97,7 @@ pub struct Message {
 
 impl Message {
     /// Java's player-to-player constructor.
+    #[must_use]
     pub fn new_player_mail(
         id: i32,
         sender_id: i32,
@@ -132,6 +135,7 @@ impl Message {
 
     /// Java's system-mail constructor: no live sender, and already "deleted"
     /// on the sender side so it never shows in anyone's outbox.
+    #[must_use]
     pub fn new_system_mail(
         id: i32,
         receiver_id: i32,
@@ -171,15 +175,18 @@ impl Message {
     }
 
     /// Java `isLocked()` — a COD mail cannot be opened without paying.
+    #[must_use]
     pub fn is_locked(&self) -> bool {
         self.req_adena > 0
     }
 
     /// Java `getExpirationSeconds()`.
+    #[must_use]
     pub fn expiration_seconds(&self) -> i32 {
         (self.expiration / 1000) as i32
     }
 
+    #[must_use]
     pub fn is_expired(&self, now_millis: i64) -> bool {
         now_millis >= self.expiration
     }
@@ -198,6 +205,7 @@ pub struct MailManager {
 pub const MAILBOX_LIMIT: usize = 240;
 
 impl MailManager {
+    #[must_use]
     pub fn get(&self, id: i32) -> Option<&Message> {
         self.messages.get(&id)
     }
@@ -215,19 +223,23 @@ impl MailManager {
     /// Java `getInbox` — everything addressed to a player that they have not
     /// deleted, newest first (Java loads `ORDER BY expiration` and the client
     /// shows them in list order).
+    #[must_use]
     pub fn inbox(&self, object_id: i32) -> Vec<&Message> {
         self.newest_first(|m| m.is_in_inbox_of(object_id))
     }
 
     /// Java `getOutbox`.
+    #[must_use]
     pub fn outbox(&self, object_id: i32) -> Vec<&Message> {
         self.newest_first(|m| m.is_in_outbox_of(object_id))
     }
 
+    #[must_use]
     pub fn inbox_size(&self, object_id: i32) -> usize {
         self.inbox(object_id).len()
     }
 
+    #[must_use]
     pub fn outbox_size(&self, object_id: i32) -> usize {
         self.outbox(object_id).len()
     }
@@ -235,6 +247,7 @@ impl MailManager {
     /// Java `getUnreadCount`. Note Java's sibling `hasUnreadPost()` ignores
     /// `deletedByReceiver` and so can disagree with this; the port uses the
     /// inbox-based definition everywhere.
+    #[must_use]
     pub fn unread_count(&self, object_id: i32) -> i32 {
         self.inbox(object_id).iter().filter(|m| m.unread).count() as i32
     }
@@ -282,6 +295,7 @@ impl MailListRow {
         }
     }
 
+    #[must_use]
     pub fn inbox(mgr: &MailManager, object_id: i32) -> Vec<Self> {
         mgr.inbox(object_id)
             .into_iter()
@@ -289,6 +303,7 @@ impl MailListRow {
             .collect()
     }
 
+    #[must_use]
     pub fn outbox(mgr: &MailManager, object_id: i32) -> Vec<Self> {
         mgr.outbox(object_id)
             .into_iter()
@@ -324,7 +339,7 @@ mod tests {
             1,
             20,
             "gift".into(),
-            "".into(),
+            String::new(),
             MailType::Birthday,
             NOW,
         ));

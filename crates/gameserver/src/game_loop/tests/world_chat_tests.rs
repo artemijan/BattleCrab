@@ -165,7 +165,7 @@ fn the_disabled_channel_is_silent_not_refused() {
         drain(&mut rx).is_empty(),
         "no refusal message — Java returns before sending anything"
     );
-    assert!(drain(&mut listener_rx).is_empty());
+    commons::assert_empty!(drain(&mut listener_rx));
     assert_eq!(used(&world, 2001), 0);
 }
 
@@ -180,7 +180,7 @@ fn jail_silences_world_chat_unless_gm() {
         ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
         vec![sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED]
     );
-    assert!(drain(&mut listener_rx).is_empty());
+    commons::assert_empty!(drain(&mut listener_rx));
 
     // `!activeChar.isGM()` — access level 100 is a GM on this dist.
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();

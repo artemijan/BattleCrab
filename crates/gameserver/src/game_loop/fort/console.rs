@@ -16,6 +16,7 @@ use data::model::clan::{CL_VIEW_WAREHOUSE, CS_DISMISS, CS_OPEN_DOOR, CS_SET_FUNC
 use data::model::components::stats::Vitals;
 use data::model::fort::{FortNpc, STATE_CONTRACTED};
 use network::server_packets;
+use std::fmt::Write as _;
 
 /// `Fort.FUNC_*`.
 pub(crate) const FUNC_TELEPORT: i32 = 1;
@@ -599,9 +600,10 @@ fn facility_cells(world: &World, talk: Talk, facility: &Facility) -> [(&'static 
         } else {
             format!("Level {level}")
         };
-        links.push_str(&format!(
+        let _ = write!(
+            links,
             "[<a action=\"bypass -h npc_%objectId%_manage {menu} edit_{key} {level}\">{label}</a>]"
-        ));
+        );
     }
     let [state, period, change] = facility.tags;
     let func = world

@@ -428,7 +428,7 @@ fn skill_world(target_at: (i32, i32)) -> (World, db::CmdRx, UnboundedReceiver<Lo
 
 fn wound_to(world: &mut World, fraction: f64) {
     let v = world.vitals_mut(ANTHARAS_OID);
-    v.cur_hp = v.max_hp as f64 * fraction;
+    v.cur_hp = f64::from(v.max_hp) * fraction;
 }
 
 /// Force a run of rolls, then choose.
@@ -646,7 +646,7 @@ fn assert_teleported(
 /// The full arc: an admitted player is teleported in, WAITING is set, and the
 /// clock is NOT restarted by a second entrant — the boss takes the platform
 /// exactly one window after the FIRST entry, crossing regions, flipping
-/// IN_FIGHT, sounding the lair and arming the camera chain.
+/// `IN_FIGHT`, sounding the lair and arming the camera chain.
 #[test]
 fn the_heart_admits_waits_and_spawns_antharas() {
     let (mut world, _db, _l) = gate_world();
@@ -664,7 +664,7 @@ fn the_heart_admits_waits_and_spawns_antharas() {
         None,
         "admitted"
     );
-    let nest = (179700..=180400, 113800..=115900, -7709);
+    let nest = (179_700..=180_400, 113_800..=115_900, -7709);
     assert_teleported(&world, LEADER, nest, "teleported into the nest");
     assert_eq!(boss_status(&world), Some(1), "WAITING");
 
@@ -684,11 +684,11 @@ fn the_heart_admits_waits_and_spawns_antharas() {
     let boss_pos = *world.position(ANTHARAS_OID);
     assert_eq!(
         (boss_pos.x, boss_pos.y, boss_pos.z),
-        (181323, 114850, -7618),
+        (181_323, 114_850, -7618),
         "on the platform (teleToLocation's z + 5)"
     );
     // The region index followed the cross-region teleport.
-    let new_region = data::model::region::region_of(181323, 114850, -7618);
+    let new_region = data::model::region::region_of(181_323, 114_850, -7618);
     assert!(
         world
             .npc_regions
@@ -732,7 +732,7 @@ fn the_heart_serves_the_refusal_htmls() {
 
 /// The status-model fix: a killed Antharas stores DEAD as **3** (not the
 /// two-state 1, which the four-state ladder reads as WAITING), entry refuses
-/// it as BossDead, and the boot branch still recognises 3 as dead — an
+/// it as `BossDead`, and the boot branch still recognises 3 as dead — an
 /// elapsed window respawns him.
 #[test]
 fn a_dead_antharas_stores_three_and_still_respawns() {
@@ -797,7 +797,7 @@ fn the_enter_bypass_reaches_the_ladder_through_the_router() {
 
     let pos = *world.position(LEADER);
     assert!(
-        (179700..=180400).contains(&pos.x),
+        (179_700..=180_400).contains(&pos.x),
         "the bypass admitted and teleported through the real router: {pos:?}"
     );
     assert_eq!(boss_status(&world), Some(1), "WAITING set");
@@ -822,7 +822,7 @@ fn the_enter_bypass_reaches_the_ladder_through_the_router() {
 
 const CUBE: i32 = 31859;
 /// A point inside the lair zone (12016) — Java's death-cube location.
-const LAIR_POINT: (i32, i32, i32) = (177615, 114941, -7709);
+const LAIR_POINT: (i32, i32, i32) = (177_615, 114_941, -7709);
 const MINION_A: i32 = NPC_OID + 140;
 const MINION_B: i32 = NPC_OID + 141;
 const KILLER: i32 = 9960;
@@ -909,7 +909,7 @@ fn the_death_cube_teleports_out_through_the_router() {
     world.objects.add_components(&KILLER, LastFolkNpc(cube_oid));
     bypass(&mut world, 1, "Script Antharas EXIT");
 
-    let giran_side = (79800..=80400, 151200..=152300, -3534);
+    let giran_side = (79800..=80400, 151_200..=152_300, -3534);
     let label = "the death cube teleported the player out";
     assert_teleported(&world, KILLER, giran_side, label);
 }

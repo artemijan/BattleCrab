@@ -61,12 +61,13 @@ async fn main() {
         }
     });
 
-    match &absolute {
-        Some(path) => tracing::info!("opening database {}", path.display()),
-        None => tracing::info!(
+    if let Some(path) = &absolute {
+        tracing::info!("opening database {}", path.display());
+    } else {
+        tracing::info!(
             "opening database {}",
             commons::db::redact(&config.database_url)
-        ),
+        );
     }
 
     // Refuse to create one. If the file is absent the URL is wrong.
@@ -108,10 +109,10 @@ async fn main() {
                  Point DIST_GAME_CONFIG_DASHBOARD_URL at the real salvation.db (the same \
                  one dist/login/config/Database.ini uses), and delete the empty file.",
                 missing.join(", "),
-                absolute
-                    .as_ref()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_else(|| commons::db::redact(&config.database_url)),
+                absolute.as_ref().map_or_else(
+                    || commons::db::redact(&config.database_url),
+                    |p| p.display().to_string()
+                ),
             );
             std::process::exit(1);
         }

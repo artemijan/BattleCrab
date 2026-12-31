@@ -91,9 +91,9 @@ impl QuestScript for Q00190LostDream {
                 (HEAD_BLACKSMITH_KUSTO, 2) => Some("30512-05.html"),
                 (HEAD_BLACKSMITH_KUSTO, 3 | 4) => Some("30512-07.html"),
                 (HEAD_BLACKSMITH_KUSTO, 5) => {
-                    ctx.give_adena(109427, true);
+                    ctx.give_adena(109_427, true);
                     if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                        ctx.add_exp_and_sp(309467, 20614);
+                        ctx.add_exp_and_sp(309_467, 20614);
                     }
                     ctx.exit_quest(false, true);
                     Some("30512-08.html")

@@ -25,6 +25,7 @@ use data::model::inventory::{ItemInstance, PaperdollSlot};
 /// the character is, as a fraction. Java divides in float (the numerator is
 /// cast to float) and writes the result as a double, so the caller computes
 /// it in `f32`.
+#[must_use]
 pub fn gm_view_character_info(
     v: &PlayerView,
     exp_percent: f64,
@@ -88,7 +89,7 @@ pub fn gm_view_character_info(
         w.write_i32(o2);
     }
     w.write_u8(slots.0 as u8);
-    w.write_u8(slots.1 as u8);
+    w.write_u8(u8::from(slots.1));
     w.write_i32(0);
     w.write_i16(0);
     crate::user_info::write_combat_stats(&mut w, combat);
@@ -171,6 +172,7 @@ pub fn gm_view_character_info(
 /// minutes, allowed)` — the raw `getDuration()`, not the time left.
 ///
 /// `values` is in [`super::HENNA_STAT_ORDER`].
+#[must_use]
 pub fn gm_henna_info(
     values: super::HennaStatWire,
     dye_ids: &[i32],
@@ -193,6 +195,7 @@ pub fn gm_henna_info(
 /// Port of `serverpackets/GMViewSkillInfo` (0x97): `Player.getSkillList()`,
 /// the rows `SkillList` writes (the clan and item skills included, the
 /// hidden ones left out), with 0 where `SkillList` has the reuse group.
+#[must_use]
 pub fn gm_view_skill_info(name: &str, skills: &[crate::enter_world::SkillListRow]) -> Vec<u8> {
     let mut w = opcodes::GM_VIEW_SKILL_INFO.writer();
     w.write_string(name);
@@ -212,6 +215,7 @@ pub fn gm_view_skill_info(name: &str, skills: &[crate::enter_world::SkillListRow
 
 /// Port of `serverpackets/GmViewQuestInfo` (0x99) — every started quest and
 /// its condition (`getAllActiveQuests`: started, quest id above 1). The trailing short is Java's own unexplained `0`.
+#[must_use]
 pub fn gm_view_quest_info(name: &str, quests: &[(i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::GM_VIEW_QUEST_INFO.writer();
     w.write_string(name);
@@ -230,6 +234,7 @@ pub fn gm_view_quest_info(name: &str, quests: &[(i32, i32)]) -> Vec<u8> {
 /// the player's, or for a clan its leader's; `owner` holds the object ids
 /// whose conditions fail on the owning player (none for a clan warehouse,
 /// whose items have no player owner).
+#[must_use]
 pub fn gm_view_warehouse_withdraw_list(
     send_type: u8,
     name: &str,

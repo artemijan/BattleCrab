@@ -108,7 +108,7 @@ pub(crate) fn can_pick_up(world: &World, player_oid: i32) -> bool {
     let mounted = world
         .objects
         .get_component::<data::model::Player>(&player_oid)
-        .is_some_and(|p| p.is_mounted());
+        .is_some_and(data::model::Player::is_mounted);
     if mounted {
         send_sm_bare_to_player(
             world,

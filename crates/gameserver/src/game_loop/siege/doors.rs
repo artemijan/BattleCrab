@@ -17,8 +17,7 @@ pub(crate) fn despawn_siege_npcs(world: &mut World, castle_id: i32) {
     let oids = world
         .sieges
         .get_mut(&castle_id)
-        .map(|s| std::mem::take(&mut s.spawned_npcs))
-        .unwrap_or_default();
+        .map_or_default(|s| std::mem::take(&mut s.spawned_npcs));
     crate::game_loop::npc::death::despawn_npcs(world, oids);
 }
 
@@ -284,15 +283,8 @@ pub(crate) fn engrave(world: &mut World, player_oid: i32, artifact_oid: i32, sid
 
     // `getSiege().announceToPlayer(CLAN_S1_HAS_SUCCEEDED_IN_S2, true)` — both
     // sides of the siege hear it.
-    let clan_name = world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.name.clone())
-        .unwrap_or_default();
-    let castle_name = world
-        .castle(castle_id)
-        .map(|c| c.name.clone())
-        .unwrap_or_default();
+    let clan_name = world.clans.get(&clan_id).map_or_default(|c| c.name.clone());
+    let castle_name = world.castle(castle_id).map_or_default(|c| c.name.clone());
     let params = [SmParam::Text(clan_name), SmParam::Text(castle_name)];
     for oid in super::registered_online_members(world, castle_id) {
         crate::game_loop::helpers::send_sm_to_player(
@@ -376,8 +368,7 @@ pub(super) fn teleport_non_owners(world: &mut World, castle_id: i32) {
         .clans
         .values()
         .find(|c| c.castle_id == castle_id)
-        .map(|c| c.id)
-        .unwrap_or(0);
+        .map_or(0, |c| c.id);
     // Collect first — teleporting mutates the world and re-runs visibility.
     let targets: Vec<i32> = world
         .in_game_player_oids()

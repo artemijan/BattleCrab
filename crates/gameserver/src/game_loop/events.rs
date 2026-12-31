@@ -10,7 +10,7 @@
 //! their own clocks. `Event`s start
 //! either from the cron schedule in their `config.xml` ([`schedule_at_boot`],
 //! Java's `loadConfig` + `Schedule<n>` timers) or by GM trigger
-//! (`//event_start`, `game_loop/admin/events.rs`). **On this dist the TvT
+//! (`//event_start`, `game_loop/admin/events.rs`). **On this dist the `TvT`
 //! schedule ships commented out**, so nothing auto-starts until an operator
 //! uncomments it — the loader is live either way.
 

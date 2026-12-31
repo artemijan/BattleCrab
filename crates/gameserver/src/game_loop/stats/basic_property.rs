@@ -1,5 +1,5 @@
 //! Mesmerizing-debuff resistance — Java `BasicPropertyResist` +
-//! `Formulas.getAbnormalResist`, G34 S2 (PLAN_G34_SKILL_PARITY.md).
+//! `Formulas.getAbnormalResist`, G34 S2 (`PLAN_G34_SKILL_PARITY.md`).
 //!
 //! # The mechanic
 //!
@@ -42,7 +42,7 @@
 //! `Player` overrides it to `isInCategory(CategoryType.SIXTH_CLASS_GROUP)`,
 //! the awakened classes. So the chain is **live for every NPC, monster, pet,
 //! servitor and awakened player, and off for players below awakening**.
-//! Getting that backwards silently rewrites PvP, so it is asserted in
+//! Getting that backwards silently rewrites `PvP`, so it is asserted in
 //! `basic_property_tests`.
 
 use crate::game_loop::helpers::stat_add;

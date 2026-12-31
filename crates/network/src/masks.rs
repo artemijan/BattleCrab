@@ -12,6 +12,7 @@ pub fn add_mask(masks: &mut [u8], mask: usize) {
 }
 
 /// Java `containsMask` — is the bit for component `mask` set?
+#[must_use]
 pub fn contains_mask(masks: &[u8], mask: usize) -> bool {
     masks[mask >> 3] & DEFAULT_FLAG_ARRAY[mask & 7] != 0
 }

@@ -134,7 +134,7 @@ fn on_query_result(world: &mut World, event: DbEvent) {
             items,
             fee,
         } => {
-            crate::game_loop::commerce::warehouse::on_freight_refused(world, sender_id, items, fee)
+            crate::game_loop::commerce::warehouse::on_freight_refused(world, sender_id, items, fee);
         }
         DbEvent::OfflineCharacterMoved {
             client_id,
@@ -155,7 +155,9 @@ fn on_query_result(world: &mut World, event: DbEvent) {
             name,
             detail,
         } => {
-            crate::game_loop::social::friends::on_char_detail_loaded(world, client_id, name, detail)
+            crate::game_loop::social::friends::on_char_detail_loaded(
+                world, client_id, name, detail,
+            );
         }
         DbEvent::SecondaryAuthLoaded {
             client_id,
@@ -700,8 +702,7 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
                     .data
                     .castle_siege_guards
                     .by_npc(castle_id, spawn.npc_id)
-                    .map(|h| h.item_id)
-                    .unwrap_or(0);
+                    .map_or(0, |h| h.item_id);
                 world.mercenaries.entry(castle_id).or_default().push(
                     data::model::siege::Mercenary {
                         item_id,
@@ -723,7 +724,7 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
             for (castle_id, spawn) in guards {
                 by_castle.entry(castle_id).or_default().push(spawn);
             }
-            let total: usize = by_castle.values().map(|v| v.len()).sum();
+            let total: usize = by_castle.values().map(std::vec::Vec::len).sum();
             info!(
                 "GameLoop: loaded {total} siege guards for {} castles.",
                 by_castle.len()
@@ -740,7 +741,13 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
 }
 
 /// The Olympiad state, heroes and hero fight records.
+///
+/// With `OlympiadEnabled` off none of it is taken: Java's `Olympiad` and `Hero`
+/// constructors load nothing then, and no season clock runs.
 fn on_olympiad_data_loaded(world: &mut World, event: DbEvent) {
+    if !world.cfg.olympiad.enabled {
+        return;
+    }
     match event {
         DbEvent::OlympiadLoaded {
             current_cycle,

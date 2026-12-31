@@ -67,9 +67,9 @@ impl QuestScript for Q00189ContractCompletion {
                 ctx.give_items(SCROLL_OF_DECODING, 1);
             }
             "30512-02.html" if memo == 4 => {
-                ctx.give_adena(121527, true);
+                ctx.give_adena(121_527, true);
                 if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                    ctx.add_exp_and_sp(309467, 20614);
+                    ctx.add_exp_and_sp(309_467, 20614);
                 }
                 ctx.exit_quest(false, true);
             }

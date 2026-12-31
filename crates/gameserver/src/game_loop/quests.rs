@@ -33,7 +33,7 @@ pub trait QuestScript: Send + Sync {
     /// Directory under `data/scripts/` holding this script's htmls
     /// (Java `Quest.getPath()`).
     fn html_dir(&self) -> &'static str;
-    /// `Quest.getNpcStringId()`: the NpcString block naming the quest on
+    /// `Quest.getNpcStringId()`: the `NpcString` block naming the quest on
     /// the chooser's buttons. Only The Zero Hour (146) overrides it.
     fn npc_string_id(&self) -> i32 {
         dispatch::quest_name_npc_string_id(self.id())
@@ -94,7 +94,7 @@ pub trait QuestScript: Send + Sync {
     }
     /// Utility scripts (id ≤ 0) opting in to run `on_talk` from the bare
     /// `Quest` (quest-window) bypass — the `ai/others` behaviors whose talk
-    /// *is* the behavior (TeleportWithCharm). Deliberate deviation: this
+    /// *is* the behavior (`TeleportWithCharm`). Deliberate deviation: this
     /// Mobius build's chooser short-circuits utility scripts out
     /// (`getId() > 0 && … && onTalk(...)`), leaving them unreachable even
     /// though the dist htmls point their buttons at the bare `Quest`
@@ -354,7 +354,7 @@ pub trait QuestScript: Send + Sync {
     fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {
         let _ = (ctx, creature);
     }
-    /// Whether this script subscribes to the GLOBAL_PLAYERS event stream
+    /// Whether this script subscribes to the `GLOBAL_PLAYERS` event stream
     /// (Java's `@RegisterEvent` login / tutorial-mark / item-pickup
     /// listeners). Opt-in so the enter-world path only builds a ctx for
     /// scripts that care.

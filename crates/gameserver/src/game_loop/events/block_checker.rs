@@ -8,7 +8,7 @@
 //! `BlockCheckerMinTeamMembers`, everyone is asked whether they are ready;
 //! more than half answering yes starts the match:
 //! - players are frozen for 10 s, transformed into their side's Smidge, put
-//!   in the arena (a PvP zone for them) and lose their buffs and summons;
+//!   in the arena (a `PvP` zone for them) and lose their buffs and summons;
 //! - 16 blocks appear, half red and half blue, then 20 more after a minute
 //!   and 14 after two; a side's score is the number of blocks in its colour;
 //! - Flip Block turns an enemy-coloured block to the flipper's colour, scoring

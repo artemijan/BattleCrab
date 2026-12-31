@@ -15,7 +15,7 @@ use network::server_packets::sm_ids;
 const CASTLE: i32 = 3;
 const PLAYER: i32 = 2001;
 const OWNER: i32 = 2002;
-const GATE: i32 = 24190001;
+const GATE: i32 = 24_190_001;
 
 /// A castle whose siege is running over x 0..1000, a gate of it at x = 100
 /// (`test_door`: a thin wall across the x axis) and a player beside it.

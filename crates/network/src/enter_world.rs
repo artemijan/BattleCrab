@@ -33,6 +33,7 @@ const ITEM_MASK_SOUL_CRYSTAL: u8 = 0x10;
 
 /// `ItemInfo`'s attribute fields in `writeItemElemental` order: the attack
 /// attribute's client id (-2 for none) and power, then the six defences.
+#[must_use]
 pub fn item_elementals(item: &ItemInstance, template: &ItemTemplate) -> [i16; 8] {
     let attack = data::model::attributes::attack_attribute(item, template);
     let mut out = [
@@ -82,11 +83,13 @@ pub struct OwnerRows {
 }
 
 impl OwnerRows {
+    #[must_use]
     pub fn is_available(&self, object_id: i32) -> bool {
         !self.unavailable.contains(&object_id)
     }
 
     /// `getVisualId()` for `item`.
+    #[must_use]
     pub fn visual_id(&self, item: &ItemInstance) -> i32 {
         if self.hidden_visuals.contains(&item.object_id) {
             0
@@ -156,7 +159,7 @@ pub(crate) fn write_item_row(
     w.write_i64(item.count);
     w.write_u8(template.type2 as u8);
     w.write_u8(item.custom_type1 as u8);
-    w.write_i16(equipped as i16);
+    w.write_i16(i16::from(equipped));
     w.write_i64(template.body_part);
     w.write_u8(item.enchant_level as u8);
     w.write_u8(item.custom_type2 as u8);
@@ -254,6 +257,7 @@ fn write_inventory_rows(
 /// header: no items) and then 2 (the items). Quest items go in
 /// `ExQuestItemList` instead. `owner` is the inventory owner's
 /// [`OwnerRows`].
+#[must_use]
 pub fn item_list(
     inventory: &data::model::inventory::Inventory,
     data: &GameData,
@@ -284,6 +288,7 @@ pub fn item_list(
 /// 2 (the item count again); both carry the items, with no quest-item filter.
 /// `owner` is the owner's [`OwnerRows`] (a pet's bag passes none: Java's
 /// `isAvailable()` is true at the `PET` location, and `asPlayer()` is null).
+#[must_use]
 pub fn gm_view_item_list(
     send_type: u8,
     name: &str,
@@ -322,6 +327,7 @@ pub fn gm_view_item_list(
 /// paperdoll, an enchant landing on a worn piece); a `Removed` instance is by
 /// definition off the paperdoll, and the entry falls back to unequipped when
 /// the owner has no inventory at all. `owner` is the owner's [`OwnerRows`].
+#[must_use]
 pub fn inventory_update_changes(
     data: &GameData,
     inventory: Option<&data::model::inventory::Inventory>,
@@ -336,6 +342,7 @@ pub fn inventory_update_changes(
 /// pet's bag. The same `AbstractInventoryUpdate.writeItems` body as
 /// [`inventory_update_changes`]; `inventory` is the pet's, for the worn flag.
 /// Every row is available: Java's `isAvailable()` is true for a `PET` item.
+#[must_use]
 pub fn pet_inventory_update_changes(
     data: &GameData,
     inventory: Option<&data::model::inventory::Inventory>,
@@ -398,6 +405,7 @@ fn item_changes_packet(
 /// via `SkillList.addSkill`): passive flag, level, sub-level, id, reuse-delay
 /// group (`Skill.reuseDelayGroup`, -1 when ungrouped), disabled (a clan
 /// skill while the clan's reputation is negative), enchantable; toggles last.
+#[must_use]
 pub fn skill_list(
     skills: &data::model::components::skills::SkillBook,
     enchants: &data::model::components::skills::SkillEnchants,
@@ -433,6 +441,7 @@ pub struct SkillListRow {
 }
 
 /// `Player.getSkillList()`: the rows of [`skill_list`], in its order.
+#[must_use]
 pub fn skill_list_rows(
     skills: &data::model::components::skills::SkillBook,
     enchants: &data::model::components::skills::SkillEnchants,
@@ -504,17 +513,18 @@ pub fn skill_list_rows(
 }
 
 /// `SkillList` (0x5F) from [`skill_list_rows`].
+#[must_use]
 pub fn skill_list_from_rows(rows: &[SkillListRow]) -> Vec<u8> {
     let mut w = 0x5F_u8.writer();
     w.write_i32(rows.len() as i32);
     for row in rows {
-        w.write_i32(row.passive as i32);
+        w.write_i32(i32::from(row.passive));
         w.write_i16(row.level as i16);
         w.write_i16(row.sub_level as i16);
         w.write_i32(row.id);
         w.write_i32(row.reuse_delay_group);
-        w.write_u8(row.disabled as u8);
-        w.write_u8(row.enchantable as u8);
+        w.write_u8(u8::from(row.disabled));
+        w.write_u8(u8::from(row.enchantable));
     }
     // `_lastLearnedSkillId`: 0 unless `sendSkillList(id)` set it (the learn
     // path patches this int).
@@ -524,12 +534,14 @@ pub fn skill_list_from_rows(rows: &[SkillListRow]) -> Vec<u8> {
 
 /// `OnEventTrigger` (0xCF) — toggle a client-side emitter (bridges, castle
 /// gates FX, …). `//event_trigger`'s payload.
+#[must_use]
 pub fn event_trigger(emitter_id: i32, enabled: bool) -> Vec<u8> {
-    0xCF_u8.packet(&[I32(emitter_id), U8(enabled as u8)])
+    0xCF_u8.packet(&[I32(emitter_id), U8(u8::from(enabled))])
 }
 
 /// `ExChangeNpcState` (0xFE 0xBF) — an NPC's display-effect state
 /// (`//set_displayeffect`).
+#[must_use]
 pub fn ex_change_npc_state(object_id: i32, state: i32) -> Vec<u8> {
     0xBF_i16.ints(&[object_id, state])
 }
@@ -537,20 +549,23 @@ pub fn ex_change_npc_state(object_id: i32, state: i32) -> Vec<u8> {
 /// `ExStartScenePlayer` (0xFE 0x9A) — play a client cinematic
 /// (`//playmovie`; `game_loop::admin::effects` holds the `MovieHolder`
 /// bookkeeping — the `InMovie` state, the end notice and the escape vote).
+#[must_use]
 pub fn ex_start_scene_player(movie_id: i32) -> Vec<u8> {
     0x9A_i16.ints(&[movie_id])
 }
 
 /// `ExStopScenePlayer` (0xFE 0xE7) — end the cinematic `movie_id` early
 /// (Java `Player.stopMovie`, reached from the escape vote).
+#[must_use]
 pub fn ex_stop_scene_player(movie_id: i32) -> Vec<u8> {
     0xE7_i16.ints(&[movie_id])
 }
 
 /// `ExEnchantSkillInfo` (0xFE 0x2A) — the routes a skill can enchant into
-/// (PLAN_G19_SKILL_ENCHANT.md). Java's per-route entry math ported verbatim,
+/// (`PLAN_G19_SKILL_ENCHANT.md`). Java's per-route entry math ported verbatim,
 /// including the `min(subLevel + 1, route + MAX_ENCHANT − 1)` clamp against
 /// the cost-table size (30) rather than the route's real 20-step span.
+#[must_use]
 pub fn ex_enchant_skill_info(
     skill_id: i32,
     level: i32,
@@ -563,8 +578,8 @@ pub fn ex_enchant_skill_info(
     w.write_i32(skill_id);
     w.write_i16(level as i16);
     w.write_i16(sub as i16);
-    w.write_i32(((sub % 1000) != max_enchant) as i32);
-    w.write_i32((sub > 1000) as i32);
+    w.write_i32(i32::from((sub % 1000) != max_enchant));
+    w.write_i32(i32::from(sub > 1000));
     w.write_i32(route_starts.len() as i32);
     for &route in route_starts {
         let route_id = route / 1000;
@@ -575,10 +590,10 @@ pub fn ex_enchant_skill_info(
             route
         };
         w.write_i16(level as i16);
-        w.write_i16(if current_route_id != route_id {
-            sub_level as i16
-        } else {
+        w.write_i16(if current_route_id == route_id {
             (sub_level + 1).min(route + (max_enchant - 1)) as i16
+        } else {
+            sub_level as i16
         });
     }
     w.into_bytes()
@@ -587,6 +602,7 @@ pub fn ex_enchant_skill_info(
 /// `ExEnchantSkillInfoDetail` (0xFE 0x5F) — one step's SP/chance/item cost.
 /// `cost` is `(sp, chance, items)` off the step's `EnchantSkillGroups` row;
 /// Java writes the four header fields alone when the row does not exist.
+#[must_use]
 pub fn ex_enchant_skill_info_detail(
     enchant_type: i32,
     skill_id: i32,
@@ -608,8 +624,9 @@ pub fn ex_enchant_skill_info_detail(
 }
 
 /// `ExEnchantSkillResult` (0xFE 0xA8).
+#[must_use]
 pub fn ex_enchant_skill_result(success: bool) -> Vec<u8> {
-    0xA8_i16.ints(&[success as i32])
+    0xA8_i16.ints(&[i32::from(success)])
 }
 
 /// `AcquireSkillList` (0x90, protocol 140) — `getAvailableSkills` followed by
@@ -620,6 +637,7 @@ pub fn ex_enchant_skill_result(success: bool) -> Vec<u8> {
 /// Java's set order is unspecified; this keeps the tree's. An Ertheia counts
 /// as awakened only on the dual class. The `isSubclassLocked` skip has
 /// nothing to guard: a class switch finishes within one tick.
+#[must_use]
 pub fn acquire_skill_list(
     p: &Player,
     skills: &data::model::components::skills::SkillBook,
@@ -656,7 +674,7 @@ pub fn acquire_skill_list(
         w.write_i64(s.level_up_sp);
         w.write_u8(s.get_level as u8);
         w.write_u8(s.get_dual_class_level as u8);
-        w.write_u8(!skills.0.contains_key(&s.skill_id) as u8); // new skill
+        w.write_u8(u8::from(!skills.0.contains_key(&s.skill_id))); // new skill
         // `getRequiredItems()` — the books the client lists beside the skill.
         // Java writes them unconditionally here (unlike `AcquireSkillInfo`, which
         // drops Divine Inspiration's when `DivineInspirationSpBookNeeded` is
@@ -685,6 +703,7 @@ pub fn acquire_skill_list(
 /// `charges` (G19, `Player.charges` — the Force resource), `souls`
 /// (`Player.souls`), the weight penalty (`refresh_weight_penalty`) and the weapon/armor grade-penalty
 /// bytes (`refresh_expertise_penalty`) all carry real state.
+#[must_use]
 pub fn etc_status_update(
     charges: i32,
     souls: i32,
@@ -756,6 +775,7 @@ pub fn quest_list(
 /// Not Java's: while a cancel keeps some of the buffs `suppressed`, they
 /// follow as a second list of the same shape, whose time is the seconds until
 /// the buff works again. A client that does not know it stops reading before.
+#[must_use]
 pub fn abnormal_status_update(
     buffs: &data::model::components::skills::Buffs,
     suppressed: &[data::model::components::skills::SuppressedBuff],
@@ -800,6 +820,7 @@ pub fn abnormal_status_update(
 /// list — passives live apart) except toggles: unlike the self bar there is
 /// no `isDisplayedForEffected` gate. A permanent entry reads `-1` seconds
 /// (`getTime()`), and the effector id feeds the "cast by" tooltip.
+#[must_use]
 pub fn ex_abnormal_status_update_from_target(
     object_id: i32,
     buffs: &data::model::components::skills::Buffs,
@@ -867,7 +888,7 @@ pub(crate) fn write_spelled_buff(
 /// Java `ServerPacket.writeOptionalInt`: a value below `Short.MAX_VALUE` is one
 /// short; otherwise a `Short.MAX_VALUE` marker short followed by the full int.
 pub(crate) fn write_optional_int(w: &mut PacketWriter, value: i32) {
-    if value >= i16::MAX as i32 {
+    if value >= i32::from(i16::MAX) {
         w.write_i16(i16::MAX);
         w.write_i32(value);
     } else {
@@ -877,12 +898,14 @@ pub(crate) fn write_optional_int(w: &mut PacketWriter, value: i32) {
 
 /// `MoveToLocation` (0x2F): destination == current position (Java sends this on
 /// enter so the client fixes the character's position).
+#[must_use]
 pub fn move_to_location(object_id: i32, pos: &data::model::components::space::Position) -> Vec<u8> {
     let here = (pos.x, pos.y, pos.z);
     crate::server_packets::move_to_location(object_id, here, here)
 }
 
 /// `SystemMessage` (0x62) with no parameters (e.g. the welcome message id 34).
+#[must_use]
 pub fn system_message(message_id: i16) -> Vec<u8> {
     0x62_u8.packet(&[
         I16(message_id),
@@ -902,6 +925,7 @@ pub const SM_WELCOME: i16 = 34;
 /// the cast binds tighter than the multiply, so the *truncated* multiplier is
 /// what gets scaled (×2.0 → 200; a hypothetical ×2.5 would also send 200, not
 /// 250). Faithful to Java, quirk included.
+#[must_use]
 pub fn ex_vitality_effect_info(p: &Player, bonus: f64, items_used: i32, max_items: i32) -> Vec<u8> {
     0x118_i16.packet(&[
         I32(p.vitality_points),
@@ -914,12 +938,14 @@ pub fn ex_vitality_effect_info(p: &Player, bonus: f64, items_used: i32, max_item
 
 /// `ExVitalityPointInfo` (0xA1) — the running pool, pushed whenever it moves
 /// (`PlayerStat.setVitalityPoints`).
+#[must_use]
 pub fn ex_vitality_point_info(points: i32) -> Vec<u8> {
     0xA1_i16.ints(&[points])
 }
 
 /// `ExGetBookMarkInfoPacket` (0x85) — the My Teleports window: the slot
 /// count, then every saved location in id order.
+#[must_use]
 pub fn ex_get_bookmark_info(player: &data::model::Player) -> Vec<u8> {
     let mut w = 0x85_i16.writer();
     w.write_i32(0); // dummy
@@ -955,6 +981,7 @@ fn write_inventory_block(w: &mut PacketWriter, inventory: &data::model::inventor
 /// `ExQuestItemList` (0xC7) — the quest-inventory tab, the `is_quest_item`
 /// complement of `item_list`. Sent as `send_type` 1 then 2 like `ItemList`,
 /// but both carry the items.
+#[must_use]
 pub fn ex_quest_item_list(
     inventory: &data::model::inventory::Inventory,
     data: &GameData,
@@ -981,6 +1008,7 @@ pub fn ex_quest_item_list(
 
 /// The four packets of `Player.sendItemList` and the enter-world burst:
 /// `ItemList` 1 and 2, then `ExQuestItemList` 1 and 2.
+#[must_use]
 pub fn item_lists(
     inventory: &data::model::inventory::Inventory,
     data: &GameData,
@@ -998,6 +1026,7 @@ pub fn item_lists(
 /// behind a shift-clicked chat link, so the client can pop its description
 /// window. Java's `ExRpItemLink` is an `AbstractItemPacket` whose entire body
 /// is one `writeItem`; `owner` is the owner's [`OwnerRows`].
+#[must_use]
 pub fn ex_rp_item_link(
     item: &ItemInstance,
     template: &ItemTemplate,
@@ -1012,6 +1041,7 @@ pub fn ex_rp_item_link(
 /// `ExBasicActionList` (0x60) — the default action-bar ids from `ActionData`.
 /// Java's `ExBasicActionList.STATIC_PACKET`, which is also what a player gets
 /// back when a transform ends.
+#[must_use]
 pub fn ex_basic_action_list(data: &GameData) -> Vec<u8> {
     ex_basic_action_list_ids(data.action_data.action_ids())
 }
@@ -1019,6 +1049,7 @@ pub fn ex_basic_action_list(data: &GameData) -> Vec<u8> {
 /// `ExBasicActionList` (0x60) over an explicit id list — a transform's
 /// `<actions>` block, sent by Java's `Transform.onTransform` in place of the
 /// default bar so the client offers only what that form can do.
+#[must_use]
 pub fn ex_basic_action_list_ids(ids: &[i32]) -> Vec<u8> {
     0x60_i16.rows(ids, |&id| [I32(id)])
 }
@@ -1031,6 +1062,7 @@ pub const SUBJOB_NEW_SLOT_USED: u8 = 1;
 pub const SUBJOB_CLASS_CHANGED: u8 = 2;
 
 /// `ExSubjobInfo` (0xEA) with its `SubclassInfoType`.
+#[must_use]
 pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
     let mut w = 0xEA_i16.writer();
     w.write_u8(info_type);
@@ -1074,6 +1106,7 @@ pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
 /// limit. `max_load` comes from `weight::max_load`; it used to be a hard-coded
 /// 80000, so the bar was drawn against the wrong denominator for every
 /// character regardless of CON.
+#[must_use]
 pub fn ex_user_info_inven_weight(
     object_id: i32,
     inventory: &data::model::inventory::Inventory,
@@ -1101,6 +1134,7 @@ pub fn ex_user_info_inven_weight(
 /// The field order is Salvation's: `_inventoryExtraSlots` before
 /// `_inventoryQuestItems`. An earlier chronicle's client read them the other
 /// way round, and this writer had kept that swap.
+#[must_use]
 pub fn ex_storage_max_count(
     race: i32,
     is_gm: bool,
@@ -1152,6 +1186,7 @@ pub fn ex_storage_max_count(
 }
 
 /// `ExAdenaInvenCount` (0x13E).
+#[must_use]
 pub fn ex_adena_inven_count(inventory: &data::model::inventory::Inventory) -> Vec<u8> {
     0x13E_i16.packet(&[I64(inventory.adena()), I16(inventory.items().len() as i16)])
 }
@@ -1160,6 +1195,7 @@ pub fn ex_adena_inven_count(inventory: &data::model::inventory::Inventory) -> Ve
 /// read from the real paperdoll. `only` is the paperdoll index of the one
 /// slot to send (Java's `addAll=false` plus `addComponentType`); `None` sends
 /// all 33.
+#[must_use]
 pub fn ex_user_info_equip_slot(
     object_id: i32,
     inventory: &data::model::inventory::Inventory,
@@ -1174,7 +1210,7 @@ pub fn ex_user_info_equip_slot(
         InventorySlot::VALUES
             .iter()
             .filter(|s| only.is_none_or(|i| s.slot() as usize == i))
-            .map(|s| s.mask()),
+            .map(data::enums::InventorySlot::mask),
     );
     w.write_bytes(&masks);
     for slot in InventorySlot::VALUES {
@@ -1201,8 +1237,11 @@ pub fn ex_user_info_equip_slot(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use data::appearance_data::AppearanceData;
     use data::item_data::{self, ItemData};
+    use data::model::attributes::ItemAttributes;
     use data::model::inventory::Inventory;
+    use data::model::inventory::ItemAppearance;
 
     // ---- Java ground-truth golden (jewelry-in-inventory differential) ----
     //
@@ -1212,7 +1251,7 @@ mod tests {
     // any assertion here fails, the Rust port diverged from the Java client
     // wire format for equipped items (the reported jewelry display bug).
 
-    /// The ExUserInfoEquipSlot mask when every one of the 38 components is set.
+    /// The `ExUserInfoEquipSlot` mask when every one of the 38 components is set.
     const JAVA_MASK_ALL_SLOTS: [u8; 5] = [0xff, 0xff, 0xff, 0xff, 0xfc];
 
     /// `(InventorySlot name, mask bit, backing paperdoll index)` in wire order.
@@ -1321,8 +1360,8 @@ mod tests {
             augment_option2: 0,
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
-            appearance: Default::default(),
-            attributes: Default::default(),
+            appearance: ItemAppearance::default(),
+            attributes: ItemAttributes::default(),
         }
     }
 
@@ -1340,7 +1379,11 @@ mod tests {
             );
         }
         assert_eq!(
-            masks::build_mask::<5>(InventorySlot::VALUES.iter().map(|s| s.mask())),
+            masks::build_mask::<5>(
+                InventorySlot::VALUES
+                    .iter()
+                    .map(data::enums::InventorySlot::mask)
+            ),
             JAVA_MASK_ALL_SLOTS,
             "all-slots mask bytes"
         );
@@ -1355,7 +1398,7 @@ mod tests {
             .collect();
         let inv = Inventory::from_rows(&rows);
 
-        let bytes = ex_user_info_equip_slot(3001, &inv, &Default::default(), 0, None);
+        let bytes = ex_user_info_equip_slot(3001, &inv, &AppearanceData::default(), 0, None);
 
         // Header: 1 (EX) + 2 (sub) + 4 (object id) + 2 (component count).
         assert_eq!(

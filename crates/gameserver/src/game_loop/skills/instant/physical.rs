@@ -45,8 +45,8 @@ pub(in crate::game_loop::skills) fn blow(
 
     let (p_atk, random_dmg, blow_rate_mod) = {
         let cs = world.objects.get_component::<CombatStats>(&caster_oid);
-        let p_atk = cs.map(|c| c.p_atk).unwrap_or(0.0);
-        let random_dmg = cs.map(|c| c.random_dmg).unwrap_or(0);
+        let p_atk = cs.map_or(0.0, |c| c.p_atk);
+        let random_dmg = cs.map_or(0, |c| c.random_dmg);
         // `Stat.BLOW_RATE` (`FatalBlowRate` — Focus Death, Critical
         // Blow, Mortal Strike, Assassination), default 1.0.
         let blow_rate_mod =
@@ -80,7 +80,7 @@ pub(in crate::game_loop::skills) fn blow(
                     .data
                     .player_templates
                     .get(p.class_id)
-                    .map_or(4.0, |t| t.base_crit_rate as f64)
+                    .map_or(4.0, |t| f64::from(t.base_crit_rate))
             } else {
                 npc::npc_template(world, caster_oid).map_or(4.0, |t| t.base_crit_rate)
             }
@@ -257,7 +257,8 @@ pub(in crate::game_loop::skills) fn lethal(
     // whose HP a lethal touches; a guard or other plain `Attackable` keeps it
     // (the caster still hears the strike).
     let hp_target = !is_player_target
-        && (npc::npc_template(world, target_oid).is_some_and(|t| t.is_monster())
+        && (npc::npc_template(world, target_oid)
+            .is_some_and(data::npc_data::NpcTemplate::is_monster)
             || crate::game_loop::servitor::owner_of(world, target_oid).is_some());
     // `Lethal.instant`'s `chanceMultiplier` — **both** halves:
     // `calcAttributeBonus * calcGeneralTraitBonus(…, false)`. It
@@ -399,8 +400,7 @@ pub(in crate::game_loop::skills) fn energy_attack(
     let p_atk = world
         .objects
         .get_component::<CombatStats>(&caster_oid)
-        .map(|c| c.p_atk)
-        .unwrap_or(0.0);
+        .map_or(0.0, |c| c.p_atk);
     let level_mod = effects::level_mod_of(world, caster_oid);
     let base_defence = effects::target_p_def(world, target_oid) * p_def_mod;
     let defence = effects::defence_after_shield(
@@ -413,7 +413,7 @@ pub(in crate::game_loop::skills) fn energy_attack(
     let crit = effects::roll_physical_skill_crit(world, caster_oid, critical_chance);
     // `energyChargesBoost = 1 + (charge * 0.1)` — 10% bonus damage
     // per charge spent, the whole point of building Force first.
-    let energy_charges_boost = 1.0 + charge as f64 * 0.1;
+    let energy_charges_boost = 1.0 + f64::from(charge) * 0.1;
     let damage = match defence {
         None => 1.0,
         Some(defence) => {

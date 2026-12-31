@@ -23,6 +23,7 @@ pub struct FailedLogins {
 impl FailedLogins {
     /// Failures count for as long as the ban they lead to: guessing slowly
     /// enough to stay below the limit is then no faster than being banned.
+    #[must_use]
     pub fn new(block_after_ban_ms: i64) -> Self {
         Self {
             window_ms: if block_after_ban_ms > 0 {

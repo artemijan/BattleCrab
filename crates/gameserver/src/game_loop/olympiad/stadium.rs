@@ -26,26 +26,26 @@ const ARENAS: [Arena; 4] = [
     // Grassy Arena.
     Arena {
         template_id: 147,
-        spawns: [(-89597, -252841, -3320), (-86544, -252846, -3320)],
-        spectators: (-88077, -252849, -3020),
+        spawns: [(-89597, -252_841, -3320), (-86544, -252_846, -3320)],
+        spectators: (-88077, -252_849, -3020),
     },
     // Three Bridges Arena.
     Arena {
         template_id: 148,
-        spawns: [(-76949, -252459, -7720), (-73995, -252460, -7720)],
-        spectators: (-75503, -252463, -7400),
+        spawns: [(-76949, -252_459, -7720), (-73995, -252_460, -7720)],
+        spectators: (-75503, -252_463, -7400),
     },
     // Heros's Vestiges Arena.
     Arena {
         template_id: 149,
-        spawns: [(-89480, -239358, -8450), (-86729, -239349, -8450)],
-        spectators: (-88099, -239359, -8150),
+        spawns: [(-89480, -239_358, -8450), (-86729, -239_349, -8450)],
+        spectators: (-88099, -239_359, -8150),
     },
     // Orbis Arena.
     Arena {
         template_id: 150,
-        spawns: [(-76817, -239184, -8192), (-74086, -239183, -8192)],
-        spectators: (-75455, -239607, -7850),
+        spawns: [(-76817, -239_184, -8192), (-74086, -239_183, -8192)],
+        spectators: (-75455, -239_607, -7850),
     },
 ];
 
@@ -62,10 +62,10 @@ const ANNOUNCE_PERIOD: u64 = 5;
 const NPC_SHOUT: i32 = 23;
 /// "Olympiad class-free individual match is going to begin in Arena $s1 in a
 /// moment."
-const CLASS_FREE_MATCH_IN_ARENA_S1: i32 = 1300166;
+const CLASS_FREE_MATCH_IN_ARENA_S1: i32 = 1_300_166;
 /// "Olympiad class individual match is going to begin in Arena $s1 in a
 /// moment."
-const CLASS_MATCH_IN_ARENA_S1: i32 = 1300167;
+const CLASS_MATCH_IN_ARENA_S1: i32 = 1_300_167;
 
 pub(super) fn arena_of(stadium: usize) -> &'static Arena {
     &ARENAS[stadium % ARENAS.len()]
@@ -124,8 +124,7 @@ pub(super) fn set_doors(world: &mut World, stadium: usize, open: bool) {
     let doors: Vec<i32> = world
         .instances
         .get(instance)
-        .map(|i| i.doors.clone())
-        .unwrap_or_default()
+        .map_or_default(|i| i.doors.clone())
         .iter()
         .filter_map(|oid| world.comp_opt::<Door>(*oid).map(|d| d.door_id))
         .collect();
@@ -142,14 +141,13 @@ pub(super) fn spawn_buffers(world: &mut World, stadium: usize) {
         .data
         .instance_templates
         .get(arena_of(stadium).template_id)
-        .map(|t| {
+        .map_or_default(|t| {
             t.groups
                 .iter()
                 .enumerate()
                 .flat_map(|(g, group)| (0..group.npcs.len()).map(move |n| (g, n)))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     for (group, npc) in places {
         instances::spawn_template_npc(world, instance, group, npc, None);
     }
@@ -163,8 +161,7 @@ pub(super) fn delete_buffers(world: &mut World, stadium: usize) {
     let buffers: Vec<i32> = world
         .instances
         .get(instance)
-        .map(|i| i.npcs.clone())
-        .unwrap_or_default()
+        .map_or_default(|i| i.npcs.clone())
         .into_iter()
         .filter(|&oid| crate::game_loop::npc::npc_id_of(world, oid) == Some(OLYMPIAD_BUFFER))
         .collect();

@@ -58,15 +58,18 @@ impl XmlTable for CategoryData {
 }
 
 impl CategoryData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         Self::read(root)
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -78,22 +81,25 @@ impl CategoryData {
     }
 
     /// `CategoryData.isInCategory(type, id)`.
+    #[must_use]
     pub fn contains(&self, category: &str, id: i32) -> bool {
         self.by_name.get(category).is_some_and(|s| s.contains(&id))
     }
 
     /// `CategoryData.getCategoryByType(type)` — every class id in a category.
+    #[must_use]
     pub fn ids(&self, category: &str) -> Vec<i32> {
         self.by_name
             .get(category)
-            .map(|s| s.iter().copied().collect())
-            .unwrap_or_default()
+            .map_or_default(|s| s.iter().copied().collect())
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_name.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_name.is_empty()
     }

@@ -159,10 +159,10 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         crate::game_loop::items::cursed_weapon::on_wielder_death(world, player_oid, killer_oid);
     } else if crate::game_loop::npc::teleporter::has_combat_flag(world, player_oid) {
         crate::game_loop::fort::flags::drop_flag(world, player_oid);
-    } else if !world
+    } else if world
         .objects
         .get_component::<Player>(&killer_oid)
-        .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
+        .is_none_or(|p| p.cursed_weapon_equipped_id == 0)
     {
         // `if ((pk == null) || !pk.isCursedWeaponEquipped())`: a death to a
         // cursed-weapon wielder drops nothing and costs no exp.
@@ -342,8 +342,7 @@ fn charm_of_courage_on_death(world: &mut World, player_oid: i32) {
             world,
             player_oid,
             server_packets::confirm_dlg_with(
-                sm_ids::YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW
-                    as i32,
+                i32::from(sm_ids::YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW),
                 &[],
                 60_000,
                 0,
@@ -385,9 +384,9 @@ fn reduce_exp_lost_mul(world: &World, player_oid: i32, killer_oid: Option<i32>) 
         .objects
         .get_component::<data::model::npc::Npc>(&killer)
         .and_then(|n| world.data.npc_data.get(n.npc_id));
-    let stat = if template.is_some_and(|t| t.is_raid()) {
+    let stat = if template.is_some_and(data::npc_data::NpcTemplate::is_raid) {
         Stat::ReduceExpLostByRaid
-    } else if template.is_some_and(|t| t.is_monster()) {
+    } else if template.is_some_and(data::npc_data::NpcTemplate::is_monster) {
         Stat::ReduceExpLostByMob
     } else if crate::game_loop::helpers::is_playable(world, killer) {
         Stat::ReduceExpLostByPvp
@@ -425,7 +424,7 @@ pub(crate) fn apply_death_exp_penalty_ex(
         };
         (p.level, p.exp)
     };
-    let max_level = world.data.experience.max_level as i32;
+    let max_level = i32::from(world.data.experience.max_level);
     let percent = world.data.experience_loss.percent_lost(level);
     let (lo, hi) = if level < max_level {
         (

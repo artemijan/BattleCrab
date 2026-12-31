@@ -8,7 +8,7 @@ use crate::game_loop::skills::abnormal::has_buff;
 use data::model::components::player::LastFolkNpc;
 
 const PLAYER: i32 = 7521;
-const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
+const SPOT: (i32, i32, i32) = (-114_500, 255_000, -1440);
 const GUIDE: i32 = 32327;
 const BLACK_JUDGE: i32 = 30981;
 const HUMAN: i32 = 0;

@@ -20,6 +20,7 @@ pub struct ItemAttributes([Option<(Element, i32)>; 6]);
 
 impl ItemAttributes {
     /// `getAttribute(type)`'s value.
+    #[must_use]
     pub fn get(&self, element: Element) -> Option<i32> {
         self.iter().find(|&(e, _)| e == element).map(|(_, v)| v)
     }
@@ -55,15 +56,18 @@ impl ItemAttributes {
         *self = Self::default();
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0[0].is_none()
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.iter().count()
     }
 
     /// The first element set, a weapon's attack attribute.
+    #[must_use]
     pub fn first(&self) -> Option<(Element, i32)> {
         self.0[0]
     }
@@ -75,6 +79,7 @@ impl ItemAttributes {
 
 /// `Item.getAttackAttribute`: a weapon's attack attribute, the template's
 /// first when the template has any, else the item's own first.
+#[must_use]
 pub fn attack_attribute(item: &ItemInstance, template: &ItemTemplate) -> Option<(Element, i32)> {
     if template.kind != ItemKind::Weapon {
         return None;
@@ -88,6 +93,7 @@ pub fn attack_attribute(item: &ItemInstance, template: &ItemTemplate) -> Option<
 
 /// `Item.getDefenceAttribute(element)`: an armor's defence in `element`, the
 /// template's when the template has any attributes, else the item's own.
+#[must_use]
 pub fn defence_attribute(item: &ItemInstance, template: &ItemTemplate, element: Element) -> i32 {
     if template.kind != ItemKind::Armor {
         return 0;
@@ -114,6 +120,7 @@ pub struct ItemElementBase {
 }
 
 impl ItemElementBase {
+    #[must_use]
     pub fn of(data: &GameData, inventory: &Inventory) -> Self {
         let mut base = Self::default();
         fn templated<'a>(
@@ -154,6 +161,7 @@ impl ItemElementBase {
 
 /// `getAttackElementValue` / `getDefenseElementValue`: `(int) getValue(stat)`
 /// over the gear base plus `template_base` (an NPC's own).
+#[must_use]
 pub fn element_value(
     mods: &StatModifiers,
     element: Element,
@@ -170,6 +178,7 @@ pub fn element_value(
 
 /// `CreatureStat.getAttackElement`: the weapon's attribute, else the first
 /// element whose attack value is strictly the highest above 0.
+#[must_use]
 pub fn attack_element(mods: &StatModifiers) -> Option<Element> {
     mods.item_elements
         .weapon

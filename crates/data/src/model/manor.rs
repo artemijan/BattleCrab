@@ -164,6 +164,7 @@ pub struct ManorState {
 
 impl ManorState {
     /// Java `getManorMode` — the current period phase.
+    #[must_use]
     pub fn mode(&self) -> ManorMode {
         self.mode
     }
@@ -175,36 +176,43 @@ impl ManorState {
     }
 
     /// Java `isManorApproved` — the settled phase (setup locked).
+    #[must_use]
     pub fn is_manor_approved(&self) -> bool {
         self.mode == ManorMode::Approved
     }
 
     /// Java `isModifiablePeriod` — the owner may edit the next-period setup.
+    #[must_use]
     pub fn is_modifiable_period(&self) -> bool {
         self.mode == ManorMode::Modifiable
     }
 
     /// Java `isUnderMaintenance` — the daily production/procure rollover window.
+    #[must_use]
     pub fn is_under_maintenance(&self) -> bool {
         self.mode == ManorMode::Maintenance
     }
 
     /// Java `getSeedProduction(castleId, nextPeriod)`.
+    #[must_use]
     pub fn seed_production(&self, castle: i32, next: bool) -> &[SeedProduction] {
         self.seeds.list(castle, next)
     }
 
     /// Java `getSeedProduct(castleId, seedId, nextPeriod)`.
+    #[must_use]
     pub fn seed_product(&self, castle: i32, seed_id: i32, next: bool) -> Option<&SeedProduction> {
         self.seeds.line(castle, seed_id, next)
     }
 
     /// Java `getCropProcure(castleId, nextPeriod)`.
+    #[must_use]
     pub fn crop_procure(&self, castle: i32, next: bool) -> &[CropProcure] {
         self.crops.list(castle, next)
     }
 
     /// Java `getCropProcure(castleId, cropId, nextPeriod)`.
+    #[must_use]
     pub fn crop_procure_for(&self, castle: i32, crop_id: i32, next: bool) -> Option<&CropProcure> {
         self.crops.line(castle, crop_id, next)
     }

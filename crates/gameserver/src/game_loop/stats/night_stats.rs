@@ -77,7 +77,7 @@ pub(crate) fn refresh_one(world: &mut World, object_id: i32, night: bool) -> boo
         for (skill_id, grants) in wanted {
             for b in buffs.0.iter_mut().filter(|b| b.skill_id == skill_id) {
                 if b.effects.len() != grants.len() {
-                    b.effects = grants.clone();
+                    b.effects.clone_from(&grants);
                     changed = true;
                 }
             }
@@ -89,7 +89,9 @@ pub(crate) fn refresh_one(world: &mut World, object_id: i32, night: bool) -> boo
 
     // Same rebuild-from-survivors the buff add/remove paths use: the maps
     // cannot be patched in place without drifting under rounding.
-    crate::game_loop::stats::context::with_stat_ctx(world, object_id, |ctx| ctx.rebuild());
+    crate::game_loop::stats::context::with_stat_ctx(world, object_id, |ctx| {
+        ctx.rebuild();
+    });
     true
 }
 

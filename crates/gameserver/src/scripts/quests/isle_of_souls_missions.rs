@@ -26,7 +26,7 @@ const PENNY: i32 = 34413;
 const HESED: i32 = 33780;
 const TAPOY: i32 = 30499;
 const SCROLL_OF_ESCAPE_TOWN_OF_ADEN: i32 = 48413;
-const TOWN_OF_ADEN: (i32, i32, i32) = (146632, 26760, -2213);
+const TOWN_OF_ADEN: (i32, i32, i32) = (146_632, 26760, -2213);
 /// Hesed has given the scroll home.
 const SCROLL_GIVEN: &str = "scroll";
 

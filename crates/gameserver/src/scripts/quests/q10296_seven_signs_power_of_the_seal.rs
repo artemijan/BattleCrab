@@ -27,7 +27,7 @@ const ELCADIA: i32 = 32784;
 const HARDIN: i32 = 30832;
 const WOOD: i32 = 32593;
 const FRANZ: i32 = 32597;
-const UNKNOWN_LOC: (i32, i32, i32) = (76707, -241022, -10832);
+const UNKNOWN_LOC: (i32, i32, i32) = (76707, -241_022, -10832);
 const CERTIFICATE_OF_DAWN: i32 = 17265;
 const MIN_LEVEL: i32 = 81;
 /// `Movie.SSQ2_BOSS_OPENING` and `SSQ2_BOSS_CLOSING`.

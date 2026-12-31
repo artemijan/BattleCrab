@@ -66,8 +66,7 @@ pub(crate) fn apply_item(world: &mut World, player_oid: i32, item_oid: i32) {
         .get_component::<Inventory>(&player_oid)
         .filter(|inv| inv.paperdoll_slot_of(item_oid).is_some())
         .and_then(|inv| inv.by_object_id(item_oid))
-        .map(option_ids)
-        .unwrap_or_default();
+        .map_or_default(option_ids);
     let skills: Vec<(i32, i32)> = options
         .iter()
         .filter_map(|&id| option_skill(&world.data, id))
@@ -135,8 +134,7 @@ pub(crate) fn clear_item(world: &mut World, player_oid: i32, item_oid: i32) {
         .objects
         .get_component::<Inventory>(&player_oid)
         .and_then(|inv| inv.by_object_id(item_oid))
-        .map(option_ids)
-        .unwrap_or_default();
+        .map_or_default(option_ids);
     clear_options(world, player_oid, &options);
 }
 
@@ -254,7 +252,7 @@ fn option_lists(world: &World, player_oid: i32, item_oid: i32) -> (Vec<i32>, Vec
         .objects
         .get_component::<Inventory>(&player_oid)
         .and_then(|inv| inv.by_object_id(item_oid))
-        .map(|it| {
+        .map_or_default(|it| {
             (
                 it.ensoul_options
                     .iter()
@@ -267,7 +265,6 @@ fn option_lists(world: &World, player_oid: i32, item_oid: i32) -> (Vec<i32>, Vec
                     .collect(),
             )
         })
-        .unwrap_or_default()
 }
 
 // ---------------------------------------------------------------------------
@@ -291,15 +288,15 @@ struct EnsoulEntry {
 fn read_item_ensoul(body: &[u8]) -> Option<(i32, i32, Option<Vec<Option<EnsoulEntry>>>)> {
     let mut r = PacketReader::new(body);
     let item_oid = r.read_i32()?;
-    let count = r.read_u8()? as i8 as i32;
+    let count = i32::from(r.read_u8()? as i8);
     let mut last_type = 0;
     if !(1..=3).contains(&count) {
         return Some((item_oid, last_type, None));
     }
     let mut entries = Vec::with_capacity(count as usize);
     for _ in 0..count {
-        last_type = r.read_u8()? as i8 as i32;
-        let position = r.read_u8()? as i8 as i32;
+        last_type = i32::from(r.read_u8()? as i8);
+        let position = i32::from(r.read_u8()? as i8);
         let crystal_oid = r.read_i32()?;
         let option_id = r.read_i32()?;
         entries.push(
@@ -607,8 +604,8 @@ pub(crate) fn handle_request_try_ensoul_extraction(world: &mut World, client_id:
     let mut r = PacketReader::new(body);
     let (Some(item_oid), Some(slot_type), Some(position)) = (
         r.read_i32(),
-        r.read_u8().map(|b| b as i8 as i32),
-        r.read_u8().map(|b| b as i8 as i32 - 1),
+        r.read_u8().map(|b| i32::from(b as i8)),
+        r.read_u8().map(|b| i32::from(b as i8) - 1),
     ) else {
         return;
     };

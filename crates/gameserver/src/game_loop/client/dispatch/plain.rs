@@ -44,7 +44,7 @@ pub(super) fn dispatch_session_packet(world: &mut World, client_id: u32, opcode:
         cop::CHARACTER_SELECT => lobby::select::handle_character_select(world, client_id, body),
         cop::ENTER_WORLD => {
             crate::game_loop::net::send_client_tracert(world, client_id, body);
-            lobby::enter_world::handle_enter_world(world, client_id)
+            lobby::enter_world::handle_enter_world(world, client_id);
         }
         // `RequestNetPing` (base 0xB1): answer `NetPing` with the game time.
         cop::NET_PING => {
@@ -68,21 +68,23 @@ pub(super) fn dispatch_movement_packet(world: &mut World, client_id: u32, opcode
     match opcode {
         // Boats (G24.5): board / step off a ferry — boatId + (x, y, z).
         cop::REQUEST_GET_ON_VEHICLE => {
-            crate::game_loop::space::boats::handle_get_on_off_vehicle(world, client_id, body, true)
+            crate::game_loop::space::boats::handle_get_on_off_vehicle(world, client_id, body, true);
         }
         cop::REQUEST_GET_OFF_VEHICLE => {
-            crate::game_loop::space::boats::handle_get_on_off_vehicle(world, client_id, body, false)
+            crate::game_loop::space::boats::handle_get_on_off_vehicle(
+                world, client_id, body, false,
+            );
         }
         // Boats: walk around on deck — boatId + target (x,y,z) + origin (x,y,z).
         cop::REQUEST_MOVE_TO_LOCATION_IN_VEHICLE => {
-            crate::game_loop::space::boats::handle_move_in_vehicle(world, client_id, body)
+            crate::game_loop::space::boats::handle_move_in_vehicle(world, client_id, body);
         }
         cop::MOVE_TO_LOCATION => handle_move_to_location(world, client_id, body),
         cop::VALIDATE_POSITION => handle_validate_position(world, client_id, body),
         cop::CANNOT_MOVE_ANYMORE => {
             crate::game_loop::space::position::move_to::handle_cannot_move_anymore(
                 world, client_id, body,
-            )
+            );
         }
         // ObserverReturn (IN_GAME): leave the Broadcasting Tower's spectator
         // mode. The Olympiad's viewer answers `RequestOlympiadObserverEnd`
@@ -100,12 +102,12 @@ pub(super) fn dispatch_movement_packet(world: &mut World, client_id: u32, opcode
         cop::FINISH_ROTATING => {
             crate::game_loop::space::position::requests::handle_finish_rotating(
                 world, client_id, body,
-            )
+            );
         }
         cop::CANNOT_MOVE_ANYMORE_IN_VEHICLE => {
             crate::game_loop::space::position::move_to::handle_cannot_move_anymore_in_vehicle(
                 world, client_id, body,
-            )
+            );
         }
         _ => unreachable!("`dispatch_packet` routed another opcode to `dispatch_movement_packet`"),
     }
@@ -160,7 +162,7 @@ pub(super) fn dispatch_skill_packet(world: &mut World, client_id: u32, opcode: u
             }
         }
         cop::REQUEST_MAGIC_SKILL_LIST => {
-            crate::game_loop::skills::handle_request_magic_skill_list(world, client_id, body)
+            crate::game_loop::skills::handle_request_magic_skill_list(world, client_id, body);
         }
         _ => unreachable!("`dispatch_packet` routed another opcode to `dispatch_skill_packet`"),
     }
@@ -174,12 +176,12 @@ pub(super) fn dispatch_item_packet(world: &mut World, client_id: u32, opcode: u8
         cop::USE_ITEM => handle_use_item(world, client_id, body),
         cop::REQUEST_UN_EQUIP_ITEM => handle_request_un_equip_item(world, client_id, body),
         cop::REQUEST_DESTROY_ITEM => {
-            crate::game_loop::items::handle_request_destroy_item(world, client_id, body)
+            crate::game_loop::items::handle_request_destroy_item(world, client_id, body);
         }
         cop::REQUEST_CRYSTALLIZE_ITEM => {
             crate::game_loop::items::crystallize::handle_request_crystallize_item(
                 world, client_id, body,
-            )
+            );
         }
         cop::REQUEST_DROP_ITEM => ground_items::handle_request_drop_item(world, client_id, body),
         cop::REQUEST_ENCHANT_ITEM => enchant::handle_enchant(world, client_id, body),
@@ -204,7 +206,7 @@ pub(super) fn dispatch_character_packet(
         // dispatched through `ActionData.xml`'s handler table
         // (`player_actions`) exactly as Java's `PlayerActionHandler` map is.
         cop::REQUEST_ACTION_USE => {
-            crate::game_loop::client::actions::handle_request_action_use(world, client_id, body)
+            crate::game_loop::client::actions::handle_request_action_use(world, client_id, body);
         }
         // RequestShowMiniMap (IN_GAME): empty body; open the world map.
         cop::REQUEST_SHOW_MINI_MAP => {
@@ -214,10 +216,10 @@ pub(super) fn dispatch_character_packet(
         }
         // Henna / dye symbols (G16).
         cop::REQUEST_HENNA_ITEM_LIST => {
-            crate::game_loop::character::henna::handle_item_list(world, client_id)
+            crate::game_loop::character::henna::handle_item_list(world, client_id);
         }
         cop::REQUEST_HENNA_REMOVE_LIST => {
-            crate::game_loop::character::henna::handle_remove_list(world, client_id)
+            crate::game_loop::character::henna::handle_remove_list(world, client_id);
         }
         cop::REQUEST_HENNA_ITEM_INFO => {
             if let Some(id) = cp::combat::read_symbol_id(body) {
@@ -249,19 +251,19 @@ pub(super) fn dispatch_servitor_packet(world: &mut World, client_id: u32, opcode
         cop::REQUEST_CHANGE_PET_NAME => {
             crate::game_loop::servitor::pet_name::handle_request_change_pet_name(
                 world, client_id, body,
-            )
+            );
         }
         cop::REQUEST_GIVE_ITEM_TO_PET => {
-            crate::game_loop::servitor::handle_give_item_to_pet(world, client_id, body)
+            crate::game_loop::servitor::handle_give_item_to_pet(world, client_id, body);
         }
         cop::REQUEST_GET_ITEM_FROM_PET => {
-            crate::game_loop::servitor::handle_get_item_from_pet(world, client_id, body)
+            crate::game_loop::servitor::handle_get_item_from_pet(world, client_id, body);
         }
         cop::REQUEST_PET_USE_ITEM => {
-            crate::game_loop::servitor::handle_pet_use_item(world, client_id, body)
+            crate::game_loop::servitor::handle_pet_use_item(world, client_id, body);
         }
         cop::REQUEST_PET_GET_ITEM => {
-            crate::game_loop::servitor::handle_request_pet_get_item(world, client_id, body)
+            crate::game_loop::servitor::handle_request_pet_get_item(world, client_id, body);
         }
         _ => unreachable!("`dispatch_packet` routed another opcode to `dispatch_servitor_packet`"),
     }
@@ -274,45 +276,45 @@ pub(super) fn dispatch_social_packet(world: &mut World, client_id: u32, opcode: 
         cop::REQUEST_BLOCK => block_list::handle_request_block(world, client_id, body),
         cop::SAY2 => handle_say2(world, client_id, body),
         cop::REQUEST_PETITION => {
-            crate::game_loop::moderation::petition::on_request_petition(world, client_id, body)
+            crate::game_loop::moderation::petition::on_request_petition(world, client_id, body);
         }
         cop::REQUEST_PETITION_CANCEL => {
-            crate::game_loop::moderation::petition::on_request_petition_cancel(world, client_id)
+            crate::game_loop::moderation::petition::on_request_petition_cancel(world, client_id);
         }
         cop::REQUEST_PETITION_FEEDBACK => {
             crate::game_loop::moderation::petition::on_request_petition_feedback(
                 world, client_id, body,
-            )
+            );
         }
         cop::REQUEST_JOIN_PARTY => party::handle_request_join_party(world, client_id, body),
         cop::REQUEST_ANSWER_JOIN_PARTY => {
-            party::handle_request_answer_join_party(world, client_id, body)
+            party::handle_request_answer_join_party(world, client_id, body);
         }
         cop::REQUEST_WITH_DRAWAL_PARTY => party::handle_request_withdrawal_party(world, client_id),
         cop::REQUEST_OUST_PARTY_MEMBER => {
-            party::handle_request_oust_party_member(world, client_id, body)
+            party::handle_request_oust_party_member(world, client_id, body);
         }
         cop::REQUEST_PARTY_MATCH_CONFIG => {
             crate::game_loop::party::rooms::handle_request_party_match_config(
                 world, client_id, body,
-            )
+            );
         }
         cop::REQUEST_PARTY_MATCH_LIST => {
-            crate::game_loop::party::rooms::handle_request_party_match_list(world, client_id, body)
+            crate::game_loop::party::rooms::handle_request_party_match_list(world, client_id, body);
         }
         cop::REQUEST_PARTY_MATCH_DETAIL => {
             crate::game_loop::party::rooms::handle_request_party_match_detail(
                 world, client_id, body,
-            )
+            );
         }
         cop::REQUEST_FRIEND_INVITE => friends::handle_request_friend_invite(world, client_id, body),
         cop::REQUEST_ANSWER_FRIEND_INVITE => {
-            friends::handle_request_answer_friend_invite(world, client_id, body)
+            friends::handle_request_answer_friend_invite(world, client_id, body);
         }
         cop::REQUEST_FRIEND_LIST => friends::handle_request_friend_list(world, client_id),
         cop::REQUEST_FRIEND_DEL => friends::handle_request_friend_del(world, client_id, body),
         cop::REQUEST_SEND_FRIEND_MSG => {
-            friends::handle_request_send_friend_msg(world, client_id, body)
+            friends::handle_request_send_friend_msg(world, client_id, body);
         }
         _ => unreachable!("`dispatch_packet` routed another opcode to `dispatch_social_packet`"),
     }
@@ -329,84 +331,84 @@ pub(super) fn dispatch_clan_siege_packet(
         // RequestSiegeAttackerList / RequestSiegeDefenderList (G24): view a
         // castle's registered attackers / owner + defenders.
         cop::REQUEST_SIEGE_ATTACKER_LIST => {
-            crate::game_loop::siege::handle_request_siege_attacker_list(world, client_id, body)
+            crate::game_loop::siege::handle_request_siege_attacker_list(world, client_id, body);
         }
         cop::REQUEST_SIEGE_DEFENDER_LIST => {
-            crate::game_loop::siege::handle_request_siege_defender_list(world, client_id, body)
+            crate::game_loop::siege::handle_request_siege_defender_list(world, client_id, body);
         }
         // RequestJoinSiege (G24): a clan leader registers/cancels for a siege.
         cop::REQUEST_JOIN_SIEGE => {
-            crate::game_loop::siege::handle_request_join_siege(world, client_id, body)
+            crate::game_loop::siege::handle_request_join_siege(world, client_id, body);
         }
         // RequestConfirmSiegeWaitingList (G24): the owner approves/rejects a
         // pending defender clan.
         cop::REQUEST_CONFIRM_SIEGE_WAITING_LIST => {
             crate::game_loop::siege::handle_request_confirm_siege_waiting_list(
                 world, client_id, body,
-            )
+            );
         }
         // RequestSetCastleSiegeTime (G24): the owner picks the siege hour.
         cop::REQUEST_SET_CASTLE_SIEGE_TIME => {
-            crate::game_loop::siege::handle_request_set_castle_siege_time(world, client_id, body)
+            crate::game_loop::siege::handle_request_set_castle_siege_time(world, client_id, body);
         }
         cop::REQUEST_PLEDGE_INFO => {
-            crate::game_loop::clans::handle_request_pledge_info(world, client_id, body)
+            crate::game_loop::clans::handle_request_pledge_info(world, client_id, body);
         }
         cop::REQUEST_JOIN_PLEDGE => {
-            crate::game_loop::clans::handle_request_join_pledge(world, client_id, body)
+            crate::game_loop::clans::handle_request_join_pledge(world, client_id, body);
         }
         cop::REQUEST_ANSWER_JOIN_PLEDGE => {
-            crate::game_loop::clans::handle_request_answer_join_pledge(world, client_id, body)
+            crate::game_loop::clans::handle_request_answer_join_pledge(world, client_id, body);
         }
         cop::REQUEST_WITHDRAWAL_PLEDGE => {
-            crate::game_loop::clans::handle_request_withdrawal_pledge(world, client_id)
+            crate::game_loop::clans::handle_request_withdrawal_pledge(world, client_id);
         }
         cop::REQUEST_OUST_PLEDGE_MEMBER => {
-            crate::game_loop::clans::handle_request_oust_pledge_member(world, client_id, body)
+            crate::game_loop::clans::handle_request_oust_pledge_member(world, client_id, body);
         }
         cop::REQUEST_PLEDGE_POWER => {
-            crate::game_loop::clans::handle_request_pledge_power(world, client_id, body)
+            crate::game_loop::clans::handle_request_pledge_power(world, client_id, body);
         }
         cop::REQUEST_START_PLEDGE_WAR => {
-            crate::game_loop::clans::handle_request_start_pledge_war(world, client_id, body)
+            crate::game_loop::clans::handle_request_start_pledge_war(world, client_id, body);
         }
         cop::REQUEST_STOP_PLEDGE_WAR => {
-            crate::game_loop::clans::handle_request_stop_pledge_war(world, client_id, body)
+            crate::game_loop::clans::handle_request_stop_pledge_war(world, client_id, body);
         }
         cop::REQUEST_SURRENDER_PLEDGE_WAR => {
-            crate::game_loop::clans::handle_request_surrender_pledge_war(world, client_id, body)
+            crate::game_loop::clans::handle_request_surrender_pledge_war(world, client_id, body);
         }
         cop::REQUEST_PLEDGE_MEMBER_LIST => {
-            crate::game_loop::clans::handle_request_pledge_member_list(world, client_id)
+            crate::game_loop::clans::handle_request_pledge_member_list(world, client_id);
         }
         cop::REQUEST_GIVE_NICK_NAME => {
-            crate::game_loop::clans::handle_request_give_nick_name(world, client_id, body)
+            crate::game_loop::clans::handle_request_give_nick_name(world, client_id, body);
         }
         cop::REQUEST_ALLY_INFO => {
-            crate::game_loop::clans::handle_request_ally_info(world, client_id)
+            crate::game_loop::clans::handle_request_ally_info(world, client_id);
         }
         cop::REQUEST_SET_PLEDGE_CREST => {
-            crate::game_loop::clans::handle_request_set_pledge_crest(world, client_id, body)
+            crate::game_loop::clans::handle_request_set_pledge_crest(world, client_id, body);
         }
         cop::REQUEST_PLEDGE_CREST => {
-            crate::game_loop::clans::handle_request_pledge_crest(world, client_id, body)
+            crate::game_loop::clans::handle_request_pledge_crest(world, client_id, body);
         }
         cop::REQUEST_SET_ALLY_CREST => {
-            crate::game_loop::clans::handle_request_set_ally_crest(world, client_id, body)
+            crate::game_loop::clans::handle_request_set_ally_crest(world, client_id, body);
         }
         cop::REQUEST_ALLY_CREST => {
-            crate::game_loop::clans::handle_request_ally_crest(world, client_id, body)
+            crate::game_loop::clans::handle_request_ally_crest(world, client_id, body);
         }
         cop::REQUEST_JOIN_ALLY => {
-            crate::game_loop::clans::handle_request_join_ally(world, client_id, body)
+            crate::game_loop::clans::handle_request_join_ally(world, client_id, body);
         }
         cop::REQUEST_ANSWER_JOIN_ALLY => {
-            crate::game_loop::clans::handle_request_answer_join_ally(world, client_id, body)
+            crate::game_loop::clans::handle_request_answer_join_ally(world, client_id, body);
         }
         cop::ALLY_LEAVE => crate::game_loop::clans::handle_ally_leave(world, client_id),
         cop::ALLY_DISMISS => crate::game_loop::clans::handle_ally_dismiss(world, client_id, body),
         cop::REQUEST_DISMISS_ALLY => {
-            crate::game_loop::clans::handle_request_dismiss_ally(world, client_id)
+            crate::game_loop::clans::handle_request_dismiss_ally(world, client_id);
         }
         _ => {
             unreachable!("`dispatch_packet` routed another opcode to `dispatch_clan_siege_packet`")
@@ -421,88 +423,91 @@ pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode
         cop::REQUEST_PACKAGE_SENDABLE_ITEM_LIST => {
             crate::game_loop::commerce::warehouse::handle_package_sendable_list(
                 world, client_id, body,
-            )
+            );
         }
         cop::REQUEST_PACKAGE_SEND => {
-            crate::game_loop::commerce::warehouse::handle_package_send(world, client_id, body)
+            crate::game_loop::commerce::warehouse::handle_package_send(world, client_id, body);
         }
         cop::SEND_WARE_HOUSE_DEPOSIT_LIST => {
-            crate::game_loop::commerce::warehouse::handle_deposit(world, client_id, body)
+            crate::game_loop::commerce::warehouse::handle_deposit(world, client_id, body);
         }
         cop::SEND_WARE_HOUSE_WITH_DRAW_LIST => {
-            crate::game_loop::commerce::warehouse::handle_withdraw(world, client_id, body)
+            crate::game_loop::commerce::warehouse::handle_withdraw(world, client_id, body);
         }
         cop::REQUEST_BUY_ITEM => {
-            crate::game_loop::commerce::shop::handle_request_buy_item(world, client_id, body)
+            crate::game_loop::commerce::shop::handle_request_buy_item(world, client_id, body);
         }
         cop::REQUEST_SELL_ITEM => {
-            crate::game_loop::commerce::shop::handle_request_sell_item(world, client_id, body)
+            crate::game_loop::commerce::shop::handle_request_sell_item(world, client_id, body);
         }
         cop::MULTI_SELL_CHOOSE => {
-            crate::game_loop::commerce::multisell::handle_multi_sell_choose(world, client_id, body)
+            crate::game_loop::commerce::multisell::handle_multi_sell_choose(world, client_id, body);
         }
         cop::REQUEST_PRIVATE_STORE_MANAGE_SELL => {
-            crate::game_loop::commerce::private_store::sell::handle_manage_sell(world, client_id)
+            crate::game_loop::commerce::private_store::sell::handle_manage_sell(world, client_id);
         }
         cop::SET_PRIVATE_STORE_LIST_SELL => {
-            crate::game_loop::commerce::private_store::sell::handle_set_list(world, client_id, body)
+            crate::game_loop::commerce::private_store::sell::handle_set_list(
+                world, client_id, body,
+            );
         }
         cop::REQUEST_PRIVATE_STORE_QUIT_SELL => {
-            crate::game_loop::commerce::private_store::handle_quit(world, client_id)
+            crate::game_loop::commerce::private_store::handle_quit(world, client_id);
         }
         cop::REQUEST_PRIVATE_STORE_BUY => {
-            crate::game_loop::commerce::private_store::sell::handle_buy(world, client_id, body)
+            crate::game_loop::commerce::private_store::sell::handle_buy(world, client_id, body);
         }
         // The buy-store half (G15's deferred sibling, landed with the
         // remaining-ports audit's row 6).
         cop::REQUEST_PRIVATE_STORE_MANAGE_BUY => {
-            crate::game_loop::commerce::private_store::buy::open_manage_buy(world, client_id)
+            crate::game_loop::commerce::private_store::buy::open_manage_buy(world, client_id);
         }
         cop::SET_PRIVATE_STORE_LIST_BUY => {
             crate::game_loop::commerce::private_store::buy::handle_set_list_buy(
                 world, client_id, body,
-            )
+            );
         }
         cop::REQUEST_PRIVATE_STORE_QUIT_BUY => {
-            crate::game_loop::commerce::private_store::handle_quit(world, client_id)
+            crate::game_loop::commerce::private_store::handle_quit(world, client_id);
         }
         cop::REQUEST_PRIVATE_STORE_SELL => {
             crate::game_loop::commerce::private_store::buy::handle_store_sell(
                 world, client_id, body,
-            )
+            );
         }
         // Store titles, both kinds.
         cop::SET_PRIVATE_STORE_MSG_SELL => {
-            crate::game_loop::commerce::private_store::handle_set_msg(world, client_id, body, false)
+            crate::game_loop::commerce::private_store::handle_set_msg(
+                world, client_id, body, false,
+            );
         }
         cop::SET_PRIVATE_STORE_MSG_BUY => {
-            crate::game_loop::commerce::private_store::handle_set_msg(world, client_id, body, true)
+            crate::game_loop::commerce::private_store::handle_set_msg(world, client_id, body, true);
         }
         cop::TRADE_REQUEST => {
-            crate::game_loop::commerce::trade::handle_request(world, client_id, body)
+            crate::game_loop::commerce::trade::handle_request(world, client_id, body);
         }
         cop::ANSWER_TRADE_REQUEST => {
-            crate::game_loop::commerce::trade::handle_answer(world, client_id, body)
+            crate::game_loop::commerce::trade::handle_answer(world, client_id, body);
         }
         cop::ADD_TRADE_ITEM => {
-            crate::game_loop::commerce::trade::handle_add_item(world, client_id, body)
+            crate::game_loop::commerce::trade::handle_add_item(world, client_id, body);
         }
         cop::TRADE_DONE => crate::game_loop::commerce::trade::handle_done(world, client_id, body),
         cop::REQUEST_PREVIEW_ITEM => {
-            crate::game_loop::commerce::shop::handle_request_preview_item(world, client_id, body)
+            crate::game_loop::commerce::shop::handle_request_preview_item(world, client_id, body);
         }
         cop::REQUEST_RECIPE_SHOP_MANAGE_PREV => {
             crate::game_loop::commerce::crafting::handle_request_recipe_shop_manage_prev(
                 world, client_id,
-            )
+            );
         }
         // RequestRecipeBookOpen (IN_GAME): the "Common Craft" / "Dwarven Craft"
         // action. Body is one int (`0` = dwarven).
         cop::REQUEST_RECIPE_BOOK_OPEN => {
             let is_dwarven = body
                 .get(..4)
-                .map(|b| i32::from_le_bytes([b[0], b[1], b[2], b[3]]) == 0)
-                .unwrap_or(true);
+                .is_none_or(|b| i32::from_le_bytes([b[0], b[1], b[2], b[3]]) == 0);
             crate::game_loop::commerce::crafting::request_book_open(world, client_id, is_dwarven);
         }
         cop::REQUEST_RECIPE_BOOK_DESTROY => {
@@ -523,7 +528,7 @@ pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode
             }
         }
         cop::REQUEST_RECIPE_SHOP_MANAGE_LIST => {
-            crate::game_loop::commerce::crafting::open_manage(world, client_id)
+            crate::game_loop::commerce::crafting::open_manage(world, client_id);
         }
         cop::REQUEST_RECIPE_SHOP_MESSAGE_SET => {
             if let Some(name) = cp::commerce::read_recipe_shop_message_set(body) {
@@ -536,7 +541,7 @@ pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode
             crate::game_loop::commerce::crafting::handle_list_set(world, client_id, lines);
         }
         cop::REQUEST_RECIPE_SHOP_MANAGE_QUIT => {
-            crate::game_loop::commerce::crafting::handle_manage_quit(world, client_id)
+            crate::game_loop::commerce::crafting::handle_manage_quit(world, client_id);
         }
         cop::REQUEST_RECIPE_SHOP_MAKE_INFO => {
             if let Some((shop, recipe)) = cp::commerce::read_recipe_shop_make_info(body) {
@@ -579,7 +584,7 @@ pub(super) fn dispatch_npc_packet(world: &mut World, client_id: u32, opcode: u8,
         // BypassUserCmd (IN_GAME): the client `/command` bar (`/loc`,
         // `/unstuck`, …).
         cop::BYPASS_USER_CMD => {
-            crate::game_loop::client::user_commands::handle_bypass_user_cmd(world, client_id, body)
+            crate::game_loop::client::user_commands::handle_bypass_user_cmd(world, client_id, body);
         }
         // DlgAnswer (IN_GAME): reply to a ConfirmDlg. Several flows share the
         // packet — a resurrection proposal, a Summon Friend prompt, `.offline`
@@ -587,10 +592,10 @@ pub(super) fn dispatch_npc_packet(world: &mut World, client_id: u32, opcode: u8,
         // was its own and the admin handler takes what is left.
         cop::DLG_ANSWER => dispatch_dlg_answer(world, client_id, body),
         cop::REQUEST_QUEST_LIST => {
-            crate::game_loop::quests::handle_request_quest_list(world, client_id)
+            crate::game_loop::quests::handle_request_quest_list(world, client_id);
         }
         cop::REQUEST_QUEST_ABORT => {
-            crate::game_loop::quests::handle_request_quest_abort(world, client_id, body)
+            crate::game_loop::quests::handle_request_quest_abort(world, client_id, body);
         }
         // Tutorial windows: link clicks and bypass presses run the same
         // handlers, and only a bypass press fires `ON_PLAYER_BYPASS`;
@@ -628,7 +633,7 @@ pub(super) fn dispatch_npc_packet(world: &mut World, client_id: u32, opcode: u8,
             }
         }
         cop::REQUEST_LINK_HTML => {
-            crate::game_loop::client::bypass::handle_request_link_html(world, client_id, body)
+            crate::game_loop::client::bypass::handle_request_link_html(world, client_id, body);
         }
         _ => unreachable!("`dispatch_packet` routed another opcode to `dispatch_npc_packet`"),
     }
@@ -652,10 +657,10 @@ pub(super) fn dispatch_admin_packet(world: &mut World, client_id: u32, opcode: u
         }
         cop::REQUEST_GM_LIST => crate::game_loop::admin::handle_request_gm_list(world, client_id),
         cop::SNOOP_QUIT => {
-            crate::game_loop::social::chat::snoop::handle_snoop_quit(world, client_id, body)
+            crate::game_loop::social::chat::snoop::handle_snoop_quit(world, client_id, body);
         }
         cop::REQUEST_GM_COMMAND => {
-            crate::game_loop::admin::gm_panel::handle_request_gm_command(world, client_id, body)
+            crate::game_loop::admin::gm_panel::handle_request_gm_command(world, client_id, body);
         }
         _ => unreachable!("`dispatch_packet` routed another opcode to `dispatch_admin_packet`"),
     }

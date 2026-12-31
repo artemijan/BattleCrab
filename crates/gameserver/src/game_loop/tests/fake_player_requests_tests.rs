@@ -201,7 +201,11 @@ fn a_request_to_a_fake_player_is_declined_ten_seconds_later() {
     type Request = fn(&mut World);
     let party: Request = |world| invite_to_party(world, "EVI");
     let friend: Request = |world| {
-        crate::game_loop::social::friends::handle_request_friend_invite(world, 1, &name_body("evi"))
+        crate::game_loop::social::friends::handle_request_friend_invite(
+            world,
+            1,
+            &name_body("evi"),
+        );
     };
     let duel: Request = |world| duel::handle_request_duel_start(world, 1, &duel_body("evi"));
     let trade: Request =

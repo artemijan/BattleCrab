@@ -34,6 +34,7 @@ pub struct Stacking {
 /// of the same abnormal type. Every conflicting buff is weighed in turn, as
 /// Java walks `_actives`. Asked both before anything only a landed buff may
 /// do and by `apply_buff` itself.
+#[must_use]
 pub fn stacking_verdict(
     data: &GameData,
     buffs: &Buffs,

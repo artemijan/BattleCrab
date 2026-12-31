@@ -141,8 +141,8 @@ impl QuestScript for Q10370MenacingTimes {
                 GERKENSHTEIN if ctx.is_cond(3) => Some("33648-03.html".to_string()),
                 GERKENSHTEIN if ctx.is_cond(4) => {
                     ctx.take_items(REMNANT_ASHES, -1);
-                    ctx.add_exp_and_sp(22451400, 5388);
-                    ctx.give_items(57, 479620);
+                    ctx.add_exp_and_sp(22_451_400, 5388);
+                    ctx.give_items(57, 479_620);
                     ctx.exit_quest(false, true);
                     Some("33648-04.html".to_string())
                 }

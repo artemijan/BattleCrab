@@ -23,6 +23,7 @@ pub enum CubeShare {
 }
 
 /// `ExAlchemyConversion`; two zeros are a failure.
+#[must_use]
 pub fn ex_alchemy_conversion(made: i32, spoiled: i32) -> Vec<u8> {
     opcodes::EX_ALCHEMY_CONVERSION.packet(&[
         U8(u8::from(made == 0 && spoiled == 0)),
@@ -32,6 +33,7 @@ pub fn ex_alchemy_conversion(made: i32, spoiled: i32) -> Vec<u8> {
 }
 
 /// `ExTryMixCube`: `(why, item, count)` of each.
+#[must_use]
 pub fn ex_try_mix_cube(outcome: CubeOutcome, items: &[(CubeShare, i32, i64)]) -> Vec<u8> {
     let mut w = opcodes::EX_TRY_MIX_CUBE.writer();
     w.write_u8(outcome as u8);

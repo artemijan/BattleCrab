@@ -24,7 +24,7 @@ const MONSTERS: [i32; 2] = [23816, 23817];
 const HUNTERS_STONE_FRAGMENT: i32 = 48166;
 const MIN_LEVEL: i32 = 102;
 const HUNTERS_STONE: i32 = 48167;
-const DEFEAT_THE_HUNTER: i32 = 556805;
+const DEFEAT_THE_HUNTER: i32 = 556_805;
 
 /// The last level the faction has.
 const TRUST: i32 = 6;

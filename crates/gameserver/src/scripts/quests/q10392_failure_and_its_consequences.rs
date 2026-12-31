@@ -48,7 +48,7 @@ const BUTTONS: &[Button] = &[
     ("33859-07.html", Do(2, &[SetCond(3)])),
     (
         "33858-04.html",
-        Do(3, &[Finish, StoryReward, ExpSp(4175045, 559)]),
+        Do(3, &[Finish, StoryReward, ExpSp(4_175_045, 559)]),
     ),
 ];
 

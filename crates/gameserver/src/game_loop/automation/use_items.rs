@@ -30,6 +30,7 @@ use data::model::components::skills::SkillBook;
 use data::model::inventory::Inventory;
 use data::model::skill::Skill;
 use data::model::skill::target::{AffectScope, TargetType};
+use std::fmt::Write as _;
 
 use crate::game_loop::helpers::client_for_player;
 
@@ -157,15 +158,14 @@ fn use_reusable(world: &mut World, player_oid: i32, item_object_id: i32, item_id
 /// the one chosen on `.playpotion`. A potion that has run out clears the slot.
 fn use_potion(world: &mut World, player_oid: i32) {
     let percent = crate::game_loop::automation::play::settings(world, player_oid)
-        .map(|s| s.potion_percent)
-        .unwrap_or(0);
+        .map_or(0, |s| s.potion_percent);
     if percent <= 0 {
         return;
     }
     let Some((cur, max)) = hp_pair(world, player_oid) else {
         return;
     };
-    if max <= 0.0 || (cur / max) * 100.0 >= percent as f64 {
+    if max <= 0.0 || (cur / max) * 100.0 >= f64::from(percent) {
         return;
     }
     let item_id = world
@@ -436,7 +436,8 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
             return;
         }
         // Guards only in the NPC and Any modes.
-        if crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_guard())
+        if crate::game_loop::npc::npc_template(world, target)
+            .is_some_and(data::npc_data::NpcTemplate::is_guard)
             && !matches!(
                 crate::game_loop::automation::play::settings(world, player_oid)
                     .map_or(0, |p| p.next_target_mode),
@@ -554,7 +555,7 @@ pub(crate) fn handle_voiced(
     params: Option<&str>,
 ) {
     // `params.split(" ")`.
-    let parts: Vec<&str> = params.map(|p| p.split(' ').collect()).unwrap_or_default();
+    let parts: Vec<&str> = params.map_or_default(|p| p.split(' ').collect());
     // J, fixed: Java's `Integer.parseInt` throws (and nothing is sent) on a
     // page or id that is not a number; here a bad page is page 1 and a bad id
     // toggles nothing.
@@ -662,8 +663,7 @@ fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
     let mut book: Vec<(i32, i32)> = world
         .objects
         .get_component::<SkillBook>(&player_oid)
-        .map(|b| b.0.iter().map(|(id, lv)| (*id, *lv)).collect())
-        .unwrap_or_default();
+        .map_or_default(|b| b.0.iter().map(|(id, lv)| (*id, *lv)).collect());
     if let Some(clan) = world
         .objects
         .get_component::<data::model::components::skills::ClanSkills>(&player_oid)
@@ -678,7 +678,7 @@ fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
     let worn: Vec<(i32, i32)> = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&player_oid)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.equipped_items()
                 .into_iter()
                 .filter_map(|it| world.data.item_data.get(it.item_id))
@@ -690,8 +690,7 @@ fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
                         .collect::<Vec<_>>()
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     book.sort_unstable();
     book.retain(|(id, _)| !SIEGE_SKILLS.contains(id));
     // Then each servitor's and the pet's skills: the template's
@@ -806,29 +805,30 @@ fn page_body(command: &str, empty: &str, rows: &[PageRow], requested: i64) -> St
                 "zoomin",
             )
         };
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<td height=40 width=40><img src=\"{}\" width=32 height=32></td><td width=190>{name}</td><td><button value=\" \" action=\"bypass voice .{command} {page} {}\" width=32 height=32 back=\"L2UI_CH3.mapbutton_{zoom}2\" fore=\"L2UI_CH3.mapbutton_{zoom}1\"></td>",
             r.icon, r.id
-        ));
+        );
         sb.push_str("</tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>");
     }
     sb.push_str("<br><img src=\"L2UI.SquareGray\" width=295 height=1><table width=\"100%\" bgcolor=000000><tr>");
     if page > 1 {
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<td align=left width=70><a action=\"bypass voice .{command} {}\"><font color=\"CDB67F\">Previous</font></a></td>",
             page - 1
-        ));
+        );
     } else {
         sb.push_str("<td align=left width=70><font color=\"B09878\">Previous</font></td>");
     }
-    sb.push_str(&format!(
-        "<td align=center width=100>Page {page} of {max}</td>"
-    ));
+    let _ = write!(sb, "<td align=center width=100>Page {page} of {max}</td>");
     if page < max {
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<td align=right width=70><a action=\"bypass voice .{command} {}\"><font color=\"CDB67F\">Next</font></a></td>",
             page + 1
-        ));
+        );
     } else {
         sb.push_str("<td align=right width=70><font color=\"B09878\">Next</font></td>");
     }
@@ -869,7 +869,7 @@ fn setting_list(
     player_oid: i32,
     pick: fn(&AutoUseSettings) -> &Vec<i32>,
 ) -> Vec<i32> {
-    world.comp_or(player_oid, Default::default(), |s: &AutoUseSettings| {
+    world.comp_or(player_oid, Vec::default(), |s: &AutoUseSettings| {
         pick(s).clone()
     })
 }
@@ -899,8 +899,7 @@ fn item_name(world: &World, item_id: i32) -> String {
         .data
         .item_data
         .get(item_id)
-        .map(|t| t.name.clone())
-        .unwrap_or_else(|| format!("Item {item_id}"))
+        .map_or_else(|| format!("Item {item_id}"), |t| t.name.clone())
 }
 
 fn busy_casting(world: &World, player_oid: i32) -> bool {
@@ -910,6 +909,5 @@ fn busy_casting(world: &World, player_oid: i32) -> bool {
 fn distance_3d(world: &World, a: i32, b: i32) -> Option<f64> {
     let p = crate::game_loop::space::position::maybe_position(world, a)?;
     let q = crate::game_loop::space::position::maybe_position(world, b)?;
-    let (dx, dy, dz) = ((p.x - q.x) as f64, (p.y - q.y) as f64, (p.z - q.z) as f64);
-    Some((dx * dx + dy * dy + dz * dz).sqrt())
+    Some(p.distance_3d(&q))
 }

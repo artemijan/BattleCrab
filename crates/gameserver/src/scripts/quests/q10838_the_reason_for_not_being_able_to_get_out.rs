@@ -24,7 +24,7 @@ const BLACKBIRD_SEAL: i32 = 46132;
 const DARK_ATELIA_NATURALIZER: i32 = 46133;
 const MIN_LEVEL: i32 = 101;
 const KILL_COUNT_VAR: &str = "KillCount";
-const DEFEAT_THE_EMBRYO: (i32, bool) = (583811, true);
+const DEFEAT_THE_EMBRYO: (i32, bool) = (583_811, true);
 
 const NEEDED: i32 = 150;
 
@@ -45,7 +45,7 @@ const BUTTONS: &[Button] = &[
             2,
             &[
                 Give(BLACKBIRD_REPORT_HURAK, 1),
-                ExpSp(9683068920, 23239200),
+                ExpSp(9_683_068_920, 23_239_200),
                 Finish,
                 Tell("Q10836_DisappearedClanMember", "REPORT"),
             ],

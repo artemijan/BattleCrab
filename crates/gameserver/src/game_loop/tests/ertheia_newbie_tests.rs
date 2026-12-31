@@ -5,7 +5,7 @@ use super::*;
 use crate::game_loop::testutils::story::{self, beside, complete};
 
 pub(super) const PLAYER: i32 = story::PLAYER;
-const SPOT: (i32, i32, i32) = (-80000, 249000, -3300);
+const SPOT: (i32, i32, i32) = (-80000, 249_000, -3300);
 pub(super) const ERTHEIA: i32 = 6;
 pub(super) const ERTHEIA_FIGHTER: i32 = 182;
 const ERTHEIA_WIZARD: i32 = 183;
@@ -223,7 +223,7 @@ fn q10735_runs_the_faeron_training_grounds() {
     let me = world.position_mut(PLAYER);
     (me.x, me.y, me.z) = (ayanthe_pos.x + 30, ayanthe_pos.y, ayanthe_pos.z);
     let (id, teacher) = enter(&mut world);
-    assert!(alive(&world, id, FLOATO2).is_empty());
+    commons::assert_empty!(alive(&world, id, FLOATO2));
     talk(&mut world, teacher, "FaeronTrainingGrounds1");
     let floatos = alive(&world, id, FLOATO2);
     assert_eq!(floatos.len(), 2, "F84: the stage's pair is back");
@@ -370,7 +370,7 @@ fn q10740_lights_the_remembrance_tower() {
     assert_eq!(item_count(&world, PLAYER, 39526), 0);
     let trigger = |on: u8| {
         let mut pkt = vec![0xCF];
-        pkt.extend_from_slice(&17250700i32.to_le_bytes());
+        pkt.extend_from_slice(&17_250_700_i32.to_le_bytes());
         pkt.push(on);
         pkt
     };
@@ -477,7 +477,7 @@ fn q10742_brings_ricky_home() {
     event(&mut world, wrong, Q10742, "spawn_ricky");
     assert!(any_html(&mut rx).contains("No Ricky"), "the wrong cave");
     assert_eq!(living(&world, KIKU).len(), 1, "a Kiku comes out");
-    assert!(living(&world, RICKY).is_empty());
+    commons::assert_empty!(living(&world, RICKY));
 
     teleport_by(&mut world, right);
     event(&mut world, right, Q10742, "spawn_ricky");
@@ -516,7 +516,7 @@ fn q10743_evolves_every_third_growler() {
     event(&mut world, leira, Q10743, "33952-03.htm");
     kill_beside(&mut world, 23455);
     kill_beside(&mut world, 23455);
-    assert!(living(&world, 23456).is_empty());
+    commons::assert_empty!(living(&world, 23456));
     kill_beside(&mut world, 23486);
     assert_eq!(living(&world, 23456).len(), 1, "the third evolves");
     assert_eq!(quest_var_int(&world, PLAYER, Q10743, "KillCount"), 3);
@@ -573,7 +573,7 @@ fn q10745_runs_the_karaphon_habitat() {
         id,
         KEEN_GROWLER,
         -82298,
-        246047,
+        246_047,
         -14152,
         0,
     )
@@ -698,7 +698,7 @@ fn q10746_sends_the_player_to_gludin() {
     assert_eq!(quest_cond(&world, PLAYER, Q10746), Some(2));
     event(&mut world, astiel, Q10746, "33948-03.html");
     let p = *world.position(PLAYER);
-    assert_eq!((p.x, p.y), (-80684, 149770), "Gludin");
+    assert_eq!((p.x, p.y), (-80684, 149_770), "Gludin");
     let levian = beside(&mut world, 30037);
     talk(&mut world, levian, Q10746);
     assert!(quest_completed(&world, PLAYER, Q10746));

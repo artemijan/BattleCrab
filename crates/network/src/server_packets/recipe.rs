@@ -13,9 +13,10 @@ use commons::network::{
 /// one craft type. `is_dwarven` selects the book (Java `_isDwarvenCraft`); the
 /// wire flag is its negation (`0` = Dwarven, `1` = Common). `recipes` are
 /// recipe-*list* ids in book order.
+#[must_use]
 pub fn recipe_book_item_list(is_dwarven: bool, max_mp: i32, recipes: &[i32]) -> Vec<u8> {
     let mut w = opcodes::RECIPE_BOOK_ITEM_LIST.writer();
-    w.write_i32((!is_dwarven) as i32); // 0 = Dwarven, 1 = Common
+    w.write_i32(i32::from(!is_dwarven)); // 0 = Dwarven, 1 = Common
     w.write_i32(max_mp);
     write_book(&mut w, recipes);
     w.into_bytes()
@@ -45,7 +46,7 @@ pub fn recipe_item_make_info(
 ) -> Vec<u8> {
     opcodes::RECIPE_ITEM_MAKE_INFO.packet(&[
         I32(id),
-        I32((!is_dwarven) as i32), // 0 = Dwarven, 1 = Common
+        I32(i32::from(!is_dwarven)), // 0 = Dwarven, 1 = Common
         I32(cur_mp),
         I32(max_mp),
         I32(success.map_or(-1, i32::from)),
@@ -59,6 +60,7 @@ pub fn recipe_item_make_info(
 /// `recipes` are recipe-list ids (book order); `store` is `(recipe_list_id,
 /// cost)` for the active manufacture list. Java always opens with `isDwarven`
 /// true; the caller passes the book it resolved.
+#[must_use]
 pub fn recipe_shop_manage_list(
     seller_oid: i32,
     adena: i32,
@@ -69,7 +71,7 @@ pub fn recipe_shop_manage_list(
     let mut w = opcodes::RECIPE_SHOP_MANAGE_LIST.writer();
     w.write_i32(seller_oid);
     w.write_i32(adena);
-    w.write_i32((!is_dwarven) as i32);
+    w.write_i32(i32::from(!is_dwarven));
     write_book(&mut w, recipes);
     w.write_i32(store.len() as i32);
     for &(recipe_id, cost) in store {
@@ -82,6 +84,7 @@ pub fn recipe_shop_manage_list(
 
 /// Port of `serverpackets/RecipeShopSellList` — the manufacture list a buyer
 /// sees on clicking the manufacturer. `store` is `(recipe_list_id, cost)`.
+#[must_use]
 pub fn recipe_shop_sell_list(
     manufacturer_oid: i32,
     cur_mp: i32,
@@ -125,6 +128,7 @@ pub fn recipe_shop_item_info(
 
 /// Port of `serverpackets/RecipeShopMsg` — the manufacture store's title,
 /// broadcast to nearby players (empty string clears it).
+#[must_use]
 pub fn recipe_shop_msg(player_oid: i32, title: &str) -> Vec<u8> {
     opcodes::RECIPE_SHOP_MSG.packet(&[I32(player_oid), Str(title)])
 }

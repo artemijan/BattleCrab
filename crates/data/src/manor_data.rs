@@ -42,6 +42,7 @@ pub struct ManorData {
 }
 
 impl ManorData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -58,6 +59,7 @@ impl ManorData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -69,6 +71,7 @@ impl ManorData {
 
     /// The castle ids that offer a manor (Java `ExSendManorList` — every castle
     /// with seed data), sorted ascending.
+    #[must_use]
     pub fn manor_castle_ids(&self) -> Vec<i32> {
         let mut ids: Vec<i32> = self.by_castle.keys().copied().collect();
         ids.sort_unstable();
@@ -80,6 +83,7 @@ impl ManorData {
     /// `_seeds.values()` in `FxHashMap` order and keeps the first seed seen for
     /// each crop; we iterate castles in id order (then file order within a
     /// castle) so the list is deterministic — the client doesn't rely on order.
+    #[must_use]
     pub fn all_crops(&self) -> Vec<&Seed> {
         let mut seen = rustc_hash::FxHashSet::default();
         let mut out = Vec::new();
@@ -94,6 +98,7 @@ impl ManorData {
     }
 
     /// The seed with a given seed id at a castle (Java `getSeed`).
+    #[must_use]
     pub fn seed(&self, castle_id: i32, seed_id: i32) -> Option<&Seed> {
         self.seeds_for_castle(castle_id)
             .iter()
@@ -107,12 +112,14 @@ impl ManorData {
     /// Java global `getSeed(seedId)` — the seed with this id, regardless of
     /// castle (Java's `_seeds` map is keyed by seed id). Seed ids are unique
     /// across the catalogue, so the first match is the only one.
+    #[must_use]
     pub fn seed_by_id(&self, seed_id: i32) -> Option<&Seed> {
         self.all_seeds().find(|s| s.seed_id == seed_id)
     }
 
     /// Java global `getSeedByCrop(cropId)` — the first seed yielding this crop,
     /// regardless of castle (used to resolve a procure line's level/rewards).
+    #[must_use]
     pub fn seed_by_crop(&self, crop_id: i32) -> Option<&Seed> {
         self.all_seeds().find(|s| s.crop_id == crop_id)
     }
@@ -133,7 +140,7 @@ fn parse(content: &str) -> FxHashMap<i32, Vec<Seed>> {
             Ok(Event::Start(e)) if e.name().as_ref() == "castle" => {
                 castle_id = attr_i32(&e, "id").unwrap_or(0);
             }
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == "crop" => {
+            Ok(Event::Start(e) | Event::Empty(e)) if e.name().as_ref() == "crop" => {
                 if let (Some(crop_id), Some(seed_id)) = (attr_i32(&e, "id"), attr_i32(&e, "seedId"))
                 {
                     let alternative = e

@@ -129,6 +129,7 @@ pub struct Monitor {
 }
 
 impl Monitor {
+    #[must_use]
     pub fn new(
         db: MetricsDb,
         targets: Vec<Target>,
@@ -426,7 +427,7 @@ fn rows_of<T: serde::de::DeserializeOwned>(
 
 /// Refuses an answer with a row of another service than `target`'s. A target
 /// answering as some other service is almost always two ports swapped in
-/// MonitorTargets. Storing its samples under the configured name would put
+/// `MonitorTargets`. Storing its samples under the configured name would put
 /// game traffic on the login server's charts.
 fn check_service<'a>(
     target: &Target,
@@ -489,6 +490,7 @@ async fn log_search(
 /// than `range / width` — a width of at least `range / (max_points - 1)` is
 /// what keeps the count at or under `max_points`. Rounded up to a whole
 /// number of sample periods, so no bucket ever splits a sample.
+#[must_use]
 pub fn bucket_ms(range_ms: i64, max_points: i64) -> i64 {
     let gaps = max_points.max(2) - 1;
     let raw = (range_ms.max(1) + gaps - 1) / gaps;
@@ -568,7 +570,7 @@ mod tests {
                 },
             ]
         );
-        assert!(parse_targets("").unwrap().is_empty());
+        commons::assert_empty!(parse_targets("").unwrap());
         assert!(parse_targets("game_server").is_err());
         assert!(parse_targets("=127.0.0.1:7779").is_err());
         assert!(parse_targets("game_server=7779").is_err());

@@ -17,9 +17,9 @@ const WARRIOR: i32 = 32651;
 const WARRIOR_MON: i32 = 22741;
 const EVIDENCE_OF_MIGRATION: i32 = 14876;
 const MIN_LEVEL: i32 = 80;
-const GRUNT_WHATS_WRONG_WITH_ME: i32 = 1800828;
-const GRUNT_OH: i32 = 1800829;
-const THE_WARRIOR_IS_ATTACKING_YOU: i32 = 1800830;
+const GRUNT_WHATS_WRONG_WITH_ME: i32 = 1_800_828;
+const GRUNT_OH: i32 = 1_800_829;
+const THE_WARRIOR_IS_ATTACKING_YOU: i32 = 1_800_830;
 /// `ExShowScreenMessage` position 5, as Java passes it.
 const MIDDLE_CENTER: i32 = 5;
 

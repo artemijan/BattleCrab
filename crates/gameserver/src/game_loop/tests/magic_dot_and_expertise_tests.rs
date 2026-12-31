@@ -8,6 +8,7 @@ use data::model::inventory::{Inventory, OpenSlots};
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::OperateType;
+use std::collections::HashMap;
 
 const PLAYER: i32 = 3001;
 
@@ -92,7 +93,7 @@ fn an_expertise_rune_lifts_the_grade_penalty() {
 
     world.objects.add_components(
         &PLAYER,
-        OptionSkills([(17569, 1)].into_iter().collect(), Default::default()),
+        OptionSkills([(17569, 1)].into_iter().collect(), HashMap::default()),
     );
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
     assert_eq!(penalty(&world), (0, 0));

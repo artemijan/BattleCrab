@@ -542,7 +542,7 @@ fn q10370_to_q10372_gerkenshtein() {
     event(&mut world, gerkenshtein, Q10371, "33648-08.html");
     assert!(quest_completed(&world, PLAYER, Q10371));
     let paid = item_count(&world, PLAYER, 57);
-    assert_eq!(paid, adena + 484990);
+    assert_eq!(paid, adena + 484_990);
     event(&mut world, gerkenshtein, Q10371, "33648-08.html");
     assert_eq!(item_count(&world, PLAYER, 57), paid, "F200: once");
 

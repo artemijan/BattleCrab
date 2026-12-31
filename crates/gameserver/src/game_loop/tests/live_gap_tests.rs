@@ -13,6 +13,7 @@ use data::model::components::skills::{Buffs, SkillBook};
 use data::model::components::space::Position;
 use data::model::skill::Skill;
 use data::model::skill::condition::{CompanionKind, ResidenceType, SkillCondition};
+use data::model::skill::effects::StatModifierEffect;
 use data::model::skill::effects::{EscapeDest, SkillEffect};
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 
@@ -108,7 +109,7 @@ fn dispel_all_strips_every_buff_but_spares_the_irreplacable_ones() {
     // Two buffs: an ordinary one and one Java would keep (the port folds
     // `<irreplaceableBuff>` into `stay_after_death`).
     for (id, stays) in [(9401, false), (9402, true)] {
-        let mut s = instant(id, SkillEffect::StatModifier(Default::default()));
+        let mut s = instant(id, SkillEffect::StatModifier(StatModifierEffect::default()));
         s.abnormal_type = format!("T{id}");
         s.abnormal_time = 600;
         s.is_continuous = true;

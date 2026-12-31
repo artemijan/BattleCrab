@@ -89,7 +89,7 @@ fn gm_on_itself(world: &mut World, oid: i32) -> UnboundedReceiver<bytes::Bytes> 
 }
 
 /// `//add_skill <id> <lvl>` puts the skill in the target's book and refreshes
-/// their SkillList; an unknown id is refused ("Error: there is no such skill.",
+/// their `SkillList`; an unknown id is refused ("Error: there is no such skill.",
 /// then the char-skills page); `//remove_skill` takes it back out;
 /// `//setskill <id> <lvl>` grants it to the GM, whoever is targeted.
 #[test]
@@ -318,7 +318,7 @@ fn stopallbuffs_clears_timed_buffs_after_the_confirm_and_keeps_passives() {
 
 /// `//sethero` toggles hero status on the target: grants/removes the hero skill
 /// tree and flips the aura; `//givehero` can't claim without an Olympiad-crowned
-/// hero list. Port of AdminAdmin's hero commands.
+/// hero list. Port of `AdminAdmin`'s hero commands.
 #[test]
 fn admin_sethero_toggles_status_skills_and_aura() {
     const ROOT: &str = data::DIST_GAME;
@@ -473,8 +473,8 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
 }
 
 /// `//give_clan_skills` refuses in Java's order and with Java's two distinct
-/// messages: no player target → INVALID_TARGET, a clanless target →
-/// THE_TARGET_MUST_BE_A_CLAN_MEMBER. The two ids are the whole point of the
+/// messages: no player target → `INVALID_TARGET`, a clanless target →
+/// `THE_TARGET_MUST_BE_A_CLAN_MEMBER`. The two ids are the whole point of the
 /// guard — the refusal paths had no cover before, so a swapped id was silent.
 #[test]
 fn give_clan_skills_refuses_with_javas_two_distinct_messages() {

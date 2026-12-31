@@ -40,7 +40,7 @@ fn goto_takes_an_area_then_a_player() {
     let pos = *world.position(9601);
     assert_eq!(
         (pos.x, pos.y),
-        (82698, 148638),
+        (82698, 148_638),
         "named area, case and spaces folded"
     );
     assert!(texts(&drain(&mut rx)).contains(&"You have been teleported.".to_string()));
@@ -339,5 +339,10 @@ fn fight_calculator_fights_two_templates_without_spawning_them() {
             "the paper fighters are gone"
         );
     }
-    assert!(world.npcs_by_id.get(&48101).is_none_or(|v| v.is_empty()));
+    assert!(
+        world
+            .npcs_by_id
+            .get(&48101)
+            .is_none_or(std::vec::Vec::is_empty)
+    );
 }

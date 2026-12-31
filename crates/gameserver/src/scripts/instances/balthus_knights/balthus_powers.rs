@@ -123,7 +123,7 @@ impl QuestScript for PowerHall {
         self.chosen
             .iter()
             .find(|page| **page == event)
-            .map(|page| page.to_string())
+            .map(std::string::ToString::to_string)
     }
 }
 

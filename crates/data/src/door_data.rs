@@ -75,7 +75,7 @@ pub struct DoorTemplate {
     /// `<openStatus default>` — "open" or "close" (every door declares it).
     pub open_by_default: bool,
     pub open_method: DoorOpenMethod,
-    /// BY_TIME cycle (seconds): stays open `open_time`, closed `close_time`,
+    /// `BY_TIME` cycle (seconds): stays open `open_time`, closed `close_time`,
     /// plus a random 0..`random_time` spread. `close_time` doubles as the
     /// auto-close delay for script-opened doors (−1 = never).
     pub open_time: i32,
@@ -87,9 +87,11 @@ pub struct DoorTemplate {
 }
 
 impl DoorTemplate {
+    #[must_use]
     pub fn z_min(&self) -> i32 {
         self.node_z
     }
+    #[must_use]
     pub fn z_max(&self) -> i32 {
         self.node_z + self.height
     }
@@ -102,6 +104,7 @@ pub struct DoorData {
 }
 
 impl DoorData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -117,6 +120,7 @@ impl DoorData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -136,6 +140,7 @@ impl DoorData {
             .collect();
     }
 
+    #[must_use]
     pub fn get(&self, door_id: i32) -> Option<&DoorTemplate> {
         self.by_id.get(&door_id).map(|&i| &self.doors[i as usize])
     }
@@ -187,7 +192,7 @@ fn build_door(attrs: &FxHashMap<String, String>, xs: &[i32], ys: &[i32]) -> Opti
         return None; // Java assumes exactly 4 collision nodes, as does the dist.
     }
     let get_i32 = |k: &str| attrs.get(k).and_then(|v| v.parse::<i32>().ok());
-    let get_bool = |k: &str, dflt: bool| attrs.get(k).map(|v| v == "true").unwrap_or(dflt);
+    let get_bool = |k: &str, dflt: bool| attrs.get(k).map_or(dflt, |v| v == "true");
     let id = get_i32("id")?;
     let node_z = get_i32("nodeZ")?;
     let z = get_i32("z")?;
@@ -208,7 +213,7 @@ fn build_door(attrs: &FxHashMap<String, String>, xs: &[i32], ys: &[i32]) -> Opti
         m_def: get_i32("baseMDef").unwrap_or(0),
         targetable: get_bool("targetable", true),
         show_hp: get_bool("showHp", true),
-        open_by_default: attrs.get("default").map(|v| v == "open").unwrap_or(false),
+        open_by_default: attrs.get("default").is_some_and(|v| v == "open"),
         open_method: attrs
             .get("openMethod")
             .and_then(|v| v.parse().ok())

@@ -227,14 +227,14 @@ impl DoorShape {
             if denominator == 0 {
                 continue;
             }
-            let multiplier1 = ((self.node_x[j] - self.node_x[i])
+            let multiplier1 = (self.node_x[j] - self.node_x[i])
                 .wrapping_mul(y - self.node_y[i])
-                .wrapping_sub((self.node_y[j] - self.node_y[i]).wrapping_mul(x - self.node_x[i])))
+                .wrapping_sub((self.node_y[j] - self.node_y[i]).wrapping_mul(x - self.node_x[i]))
                 as f32
                 / denominator as f32;
-            let multiplier2 = ((tx - x)
+            let multiplier2 = (tx - x)
                 .wrapping_mul(y - self.node_y[i])
-                .wrapping_sub((ty - y).wrapping_mul(x - self.node_x[i])))
+                .wrapping_sub((ty - y).wrapping_mul(x - self.node_x[i]))
                 as f32
                 / denominator as f32;
             if (0.0..=1.0).contains(&multiplier1) && (0.0..=1.0).contains(&multiplier2) {

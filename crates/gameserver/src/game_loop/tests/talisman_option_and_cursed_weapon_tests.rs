@@ -304,7 +304,7 @@ fn zariche(world: &World) -> usize {
 fn a_dropped_cursed_weapon_is_not_saved_as_held() {
     let (mut world, mut db_rx) = cursed_world();
     let _k = ingame_player_access(&mut world, 1, 6101, 0);
-    add_test_npc(&mut world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
+    add_test_npc(&mut world, MONSTER_OID, 900_001, "Monster", 20, 500, 600, 0);
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, 6101);
     while db_rx.try_recv().is_ok() {}
@@ -345,7 +345,7 @@ fn a_second_cursed_weapon_picked_up_disappears_with_an_announce() {
     let _k = ingame_player_access(&mut world, 1, 6103, 0);
     let mut picker = ingame_player_access(&mut world, 2, 6104, 0);
     world.player_mut(6104).cursed_weapon_equipped_id = 8689;
-    add_test_npc(&mut world, MONSTER_OID, 900001, "Monster", 20, 500, 600, 0);
+    add_test_npc(&mut world, MONSTER_OID, 900_001, "Monster", 20, 500, 600, 0);
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, 6103);
     advance_ticks(
@@ -395,7 +395,7 @@ fn a_restored_ground_item_does_not_take_an_npc_s_id() {
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     let taken = world.next_npc_object_id;
-    add_test_npc(&mut world, taken, 900001, "Monster", 20, 500, 600, 0);
+    add_test_npc(&mut world, taken, 900_001, "Monster", 20, 500, 600, 0);
     world.next_npc_object_id = taken + 1;
 
     assert_eq!(

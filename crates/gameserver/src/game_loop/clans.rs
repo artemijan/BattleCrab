@@ -27,6 +27,11 @@
 
 use crate::game_loop::helpers::{player_name_or_empty, send_to_client, send_to_player};
 use commons::network::PacketReader;
+use data::model::clan::ClanVariables;
+use data::model::clan::MemberContribution;
+use data::model::inventory::Warehouse;
+use std::collections::BTreeMap;
+use std::collections::HashMap;
 use tracing::warn;
 
 use crate::game_loop::world::World;
@@ -151,7 +156,7 @@ pub(crate) fn clan_dissolve_delay_ms(world: &World) -> i64 {
 }
 
 /// `CommonSkill.CLAN_ADVENT` (skill 19009 lv.1): the clan-leader-online aura —
-/// PAtk/PDef/MDef +5%, MAtk +6%, HP/MP regen +5 on every clan member while the
+/// PAtk/PDef/MDef +5%, `MAtk` +6%, HP/MP regen +5 on every clan member while the
 /// leader is logged in. `abnormalTime=-1` (permanent) + `irreplaceableBuff`, so
 /// it lasts until explicitly removed on the leader's logout / clan dispersal.
 pub(crate) const CLAN_ADVENT_SKILL_ID: i32 = 19009;
@@ -254,14 +259,14 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
             name: p.name.clone(),
             level: p.level,
             class_id: p.class_id,
-            sex: p.is_female as i32,
+            sex: i32::from(p.is_female),
             race: p.race,
             power_grade: 1, // Java restore: the leader holds grade 1
             title: p.title.clone(),
             pledge_type: 0,
             apprentice: 0,
             sponsor: 0,
-            contribution: Default::default(),
+            contribution: MemberContribution::default(),
         }
     };
     let clan = Clan {
@@ -272,14 +277,14 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         reputation_score: 0,
         castle_id: 0,
         members: vec![leader],
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
+        skills: HashMap::default(),
+        sub_pledge_skills: BTreeMap::default(),
+        warehouse: Warehouse::default(),
         char_penalty_expiry_time: 0,
         dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
+        rank_privs: HashMap::default(),
         new_leader_id: 0,
-        sub_pledges: Default::default(),
+        sub_pledges: HashMap::default(),
         ally_id: 0,
         ally_name: String::new(),
         ally_penalty_expiry_time: 0,
@@ -287,7 +292,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
-        variables: Default::default(),
+        variables: ClanVariables::default(),
         mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
         blood_oath_count: 0,
@@ -384,7 +389,7 @@ pub(crate) fn clear_expired_penalties(world: &mut World, now: i64) {
 /// the leader online — at level 5+ the siege/leader skills and the "can now
 /// accumulate reputation" line to the leader. Only after that does the clan
 /// get `YOUR_CLAN_LEVEL_HAS_RISEN` and `PledgeShowInfoUpdate`. Java sends
-/// nothing per member: no pledge-class recompute and no UserInfo, so a crown
+/// nothing per member: no pledge-class recompute and no `UserInfo`, so a crown
 /// that the new level would change shows at the member's next login. Below
 /// level 5 the online leader loses the siege skills (`removeSiegeSkills`).
 pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
@@ -611,7 +616,7 @@ pub(crate) fn send_about_clan(
 /// `RequestPledgeRecruitApplyInfo` (ex 0xDE): the clan window polls the
 /// player's clan-entry status on open. Java's `ClanEntryStatus`: DEFAULT=0,
 /// ORDERED=1 (the leader of a clan registered on the board),
-/// CLAN_REGISTRATION=2, UNKNOWN=3, WAITING=4 (a clanless player with a
+/// `CLAN_REGISTRATION=2`, UNKNOWN=3, WAITING=4 (a clanless player with a
 /// pending application to any clan).
 pub(crate) fn handle_request_pledge_recruit_apply_info(world: &World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
@@ -647,16 +652,12 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         return;
     }
     let level = p.level;
-    let (is_leader, pledge_class) = world
-        .clans
-        .get(&clan_id)
-        .map(|c| {
-            (
-                c.leader_id == object_id,
-                pledge_class_in(world, clan_id, object_id),
-            )
-        })
-        .unwrap_or((false, 0));
+    let (is_leader, pledge_class) = world.clans.get(&clan_id).map_or((false, 0), |c| {
+        (
+            c.leader_id == object_id,
+            pledge_class_in(world, clan_id, object_id),
+        )
+    });
     // Java `Player.restore`: the leader gets all privileges + grade 1; anyone
     // else gets their rank's mask (grade defaulting to 5) — the stored
     // `clan_privs` column never wins over the live rank table.
@@ -849,11 +850,10 @@ pub(crate) fn clan_leader_of(world: &World, player_oid: i32) -> Option<i32> {
 /// read the insignia off the player and never off the clan. Zeros when the
 /// clan is gone, which is what a clanless player carries anyway.
 pub(crate) fn sync_clan_insignia(world: &mut World, clan_id: i32, player_oid: i32) {
-    let (ally_id, ally_crest_id, clan_crest_id, clan_crest_large_id) = world
-        .clans
-        .get(&clan_id)
-        .map(|c| (c.ally_id, c.ally_crest_id, c.crest_id, c.crest_large_id))
-        .unwrap_or((0, 0, 0, 0));
+    let (ally_id, ally_crest_id, clan_crest_id, clan_crest_large_id) =
+        world.clans.get(&clan_id).map_or((0, 0, 0, 0), |c| {
+            (c.ally_id, c.ally_crest_id, c.crest_id, c.crest_large_id)
+        });
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.ally_id = ally_id;
         p.ally_crest_id = ally_crest_id;
@@ -1046,6 +1046,13 @@ pub(crate) fn is_clan_leader(world: &World, player_oid: i32) -> bool {
 /// only where the sentinel is genuinely the shape needed.
 pub(crate) fn clan_of_or_zero(world: &World, player_object_id: i32) -> i32 {
     clan_of(world, player_object_id).unwrap_or(0)
+}
+
+/// The alliance of the player's clan, 0 for none.
+pub(crate) fn ally_of_or_zero(world: &World, player_object_id: i32) -> i32 {
+    clan_of(world, player_object_id)
+        .and_then(|clan_id| world.clans.get(&clan_id))
+        .map_or(0, |clan| clan.ally_id)
 }
 
 /// Java `Clan.getHideoutId`: the clan hall the clan owns, 0 for none.

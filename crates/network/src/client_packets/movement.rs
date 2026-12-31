@@ -19,6 +19,7 @@ pub struct MoveToLocation {
 }
 
 impl MoveToLocation {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let [
             target_x,
@@ -51,6 +52,7 @@ pub struct ValidatePosition {
 }
 
 impl ValidatePosition {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let [x, y, z, heading, _vehicle_id] =
             PacketReader::new(body_after_opcode).read_i32_array()?;

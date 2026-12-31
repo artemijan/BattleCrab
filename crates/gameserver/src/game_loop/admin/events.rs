@@ -6,6 +6,7 @@
 use super::send_message;
 use crate::game_loop::events;
 use crate::game_loop::world::World;
+use std::fmt::Write as _;
 
 /// `AdminEvents.onCommand`.
 pub(super) fn admin_events(world: &mut World, client_id: u32, command: &str, args: &[&str]) {
@@ -42,13 +43,14 @@ pub(super) fn admin_events(world: &mut World, client_id: u32, command: &str, arg
 fn show_menu(world: &World, client_id: u32) {
     let mut list = String::new();
     for events::Event { name, .. } in events::EVENTS {
-        list.push_str(&format!(
+        let _ = write!(
+            list,
             "<tr><td><font color=\"LEVEL\">{name}:</font></td><br>\
              <td><button value=\"Start\" action=\"bypass -h admin_event_start_menu {name}\" \
              width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td>\
              <td><button value=\"Stop\" action=\"bypass -h admin_event_stop_menu {name}\" \
              width=80 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr>"
-        ));
+        );
     }
     super::menu::show_admin_html_replace(world, client_id, "gm_events.htm", &[("LIST", list)]);
 }

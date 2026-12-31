@@ -305,7 +305,7 @@ fn a_whisper_checks_the_receiver_before_it_is_delivered() {
     drain(&mut listener_rx);
     chat::handle_say2(&mut world, 1, &whisper);
     assert_only_told(&drain(&mut rx), "Player is in jail.");
-    assert!(drain(&mut listener_rx).is_empty());
+    commons::assert_empty!(drain(&mut listener_rx));
     world.player_mut(2002).jailed = false;
 
     // Chat-banned receiver: the message-refusal notice, on any channel list.
@@ -316,7 +316,7 @@ fn a_whisper_checks_the_receiver_before_it_is_delivered() {
         ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
         vec![sm_ids::THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE]
     );
-    assert!(drain(&mut listener_rx).is_empty());
+    commons::assert_empty!(drain(&mut listener_rx));
     assert!(crate::game_loop::moderation::punishment::stop_punishment(
         &mut world,
         "2002",

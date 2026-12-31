@@ -10,6 +10,7 @@ use commons::network::{Opcode, PacketWriter};
 /// `!isTimeRegistrationOver()`), the packet sends the selectable siege-time list
 /// instead of a fixed date; otherwise it sends `siege_date_secs`.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn siege_info(
     castle_id: i32,
     can_set_time: bool,
@@ -24,7 +25,7 @@ pub fn siege_info(
 ) -> Vec<u8> {
     let mut w = opcodes::CASTLE_SIEGE_INFO.writer();
     w.write_i32(castle_id);
-    w.write_i32(can_set_time as i32);
+    w.write_i32(i32::from(can_set_time));
     w.write_i32(owner_id);
     if owner_id > 0 {
         w.write_string(owner_name);
@@ -87,6 +88,7 @@ pub struct AttackerEntry {
 
 /// `serverpackets/SiegeAttackerList` (`CASTLE_SIEGE_ATTACKER_LIST`, 0xCA) — the
 /// castle's registered attacker clans.
+#[must_use]
 pub fn siege_attacker_list(castle_id: i32, attackers: &[AttackerEntry]) -> Vec<u8> {
     let mut w = opcodes::CASTLE_SIEGE_ATTACKER_LIST.writer();
     write_roster_header(&mut w, castle_id, attackers.len());
@@ -116,6 +118,7 @@ pub struct DefenderEntry {
 
 /// `serverpackets/SiegeDefenderList` (`CASTLE_SIEGE_DEFENDER_LIST`, 0xCB) — the
 /// owner's defender-management list (owner + confirmed + pending defenders).
+#[must_use]
 pub fn siege_defender_list(castle_id: i32, defenders: &[DefenderEntry]) -> Vec<u8> {
     let mut w = opcodes::CASTLE_SIEGE_DEFENDER_LIST.writer();
     write_roster_header(&mut w, castle_id, defenders.len());
@@ -138,6 +141,7 @@ pub fn siege_defender_list(castle_id: i32, defenders: &[DefenderEntry]) -> Vec<u
 
 /// `ExCastleState` (0xFE:0x12D) — the side a castle is on, as the ordinal of
 /// Java's `CastleSide` (neutral 0, light 1, dark 2).
+#[must_use]
 pub fn ex_castle_state(castle_id: i32, side: data::model::castle::CastleSide) -> Vec<u8> {
     use data::model::castle::CastleSide;
     let mut w = opcodes::EX_CASTLE_STATE.writer();

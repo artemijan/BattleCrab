@@ -113,7 +113,7 @@ fn an_item_leaving_the_bag_leaves_the_panel() {
     world.bag_mut(PLAYER).remove_by_object_id(0x4000_0001, 10);
     crate::game_loop::items::item_lock::drop_requests_of_removed(&mut world, PLAYER);
 
-    assert!(player_shortcuts(&world, PLAYER).is_empty());
+    commons::assert_empty!(player_shortcuts(&world, PLAYER));
     let pkts = drain(&mut rx);
     assert!(
         pkts.iter()

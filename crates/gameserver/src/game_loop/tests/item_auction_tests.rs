@@ -661,7 +661,7 @@ fn a_broken_auction_pays_everybody_back() {
     let cmds = boot_with_bids(AuctionState::Started, 99, now);
     assert_eq!(stored_for(&cmds, 100), [("INVENTORY", 57, 150_000, -1)]);
     assert_eq!(stored_for(&cmds, 200), [("INVENTORY", 57, 200_000, -1)]);
-    assert!(stored_for(&cmds, 300).is_empty());
+    commons::assert_empty!(stored_for(&cmds, 300));
 }
 
 /// The winner may be away, or on the way in: the prize is stored, with the mana

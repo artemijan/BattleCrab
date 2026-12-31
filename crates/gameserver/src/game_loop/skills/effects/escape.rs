@@ -25,7 +25,7 @@ pub(super) fn escape_to(
     let flying = world
         .objects
         .get_component::<data::model::Player>(&player_oid)
-        .is_some_and(|p| p.is_flying());
+        .is_some_and(data::model::Player::is_flying);
     if let Some((x, y, z)) = match dest {
         _ if flying => None,
         EscapeDest::Town => None,

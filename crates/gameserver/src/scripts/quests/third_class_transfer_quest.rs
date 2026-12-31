@@ -134,6 +134,7 @@ pub const KAMAELS_FATE: DayOfDestiny = DayOfDestiny::new(
 );
 
 /// The quest a race's Evil Incubator run belongs to (`EvilIncubator.RACE_QUESTS`).
+#[must_use]
 pub fn quest_name_for_race(race: i32) -> Option<&'static str> {
     [
         &HUMANS_FATE,

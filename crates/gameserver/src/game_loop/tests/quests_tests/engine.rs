@@ -2,8 +2,10 @@
 //! the client requests that sit alongside it.
 
 use super::*;
+use data::model::fort::Fort;
+use std::collections::HashMap;
 
-/// RequestShowMiniMap (0x6C): empty body, answered with `ShowMiniMap` —
+/// `RequestShowMiniMap` (0x6C): empty body, answered with `ShowMiniMap` —
 /// map id 0 (base world map) plus the Seven Signs state byte.
 #[test]
 fn request_show_mini_map_opens_world_map() {
@@ -40,7 +42,7 @@ fn map_castle_and_fortress_info_requests_answered() {
         .collect();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     drain(&mut a_rx);
-    world.forts = (101..=120).map(|id| (id, Default::default())).collect();
+    world.forts = (101..=120).map(|id| (id, Fort::default())).collect();
 
     on_packet(&mut world, 1, vec![cop::EX_PACKET, 0x39, 0x00]);
     let pkt = a_rx.try_recv().unwrap();
@@ -70,7 +72,7 @@ fn map_castle_and_fortress_info_requests_answered() {
     );
 }
 
-/// RequestSkillList (0x50): empty body, re-sends the `SkillList` packet
+/// `RequestSkillList` (0x50): empty body, re-sends the `SkillList` packet
 /// (`player.sendSkillList()`) — the client asks for this when it opens the
 /// skills panel.
 #[test]
@@ -220,7 +222,7 @@ fn quest_abort_wipes_state_and_items() {
     // above); the flush reconcile drops its rows — no per-action DB write.
 }
 
-/// TeleportWithCharm: the bare `Quest` click consumes the token and
+/// `TeleportWithCharm`: the bare `Quest` click consumes the token and
 /// teleports; without a token it shows the "come back with one" page.
 #[test]
 fn teleport_with_charm_consumes_token() {
@@ -248,7 +250,7 @@ fn teleport_with_charm_consumes_token() {
     let pos = world.position(3001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
-        (-80826, 149775, -3038),
+        (-80826, 149_775, -3038),
         "destination z lifted by 5 (teleToLocation)"
     );
     assert!(world.player(3001).teleporting);
@@ -258,7 +260,7 @@ fn teleport_with_charm_consumes_token() {
     );
 }
 
-/// TeleportToRaceTrack: a gatekeeper's free "Monster Race Track" button
+/// `TeleportToRaceTrack`: a gatekeeper's free "Monster Race Track" button
 /// (`Script TeleportToRaceTrack TELEPORT`, round 9: the event, as every dist
 /// html sends it, in any case, Java's `equalsIgnoreCase`) sends the player to
 /// the arena and records the origin in `MONSTER_RETURN`; the name alone is a
@@ -268,8 +270,8 @@ fn teleport_with_charm_consumes_token() {
 /// (Destination z is lifted by 5 by `teleToLocation`, as in the charm test.)
 #[test]
 fn the_race_track_and_back() {
-    const TRACK: (i32, i32, i32) = (12661, 181687, -3535);
-    const DION: (i32, i32, i32) = (15670, 142983, -2700);
+    const TRACK: (i32, i32, i32) = (12661, 181_687, -3535);
+    const DION: (i32, i32, i32) = (15670, 142_983, -2700);
     const SCRIPT: &str = "TeleportToRaceTrack";
     let origin = |w: &World| {
         w.comp::<model::components::player::PlayerVariables>(3001)
@@ -280,7 +282,7 @@ fn the_race_track_and_back() {
         // Trisha (Dion gatekeeper) and the Race Manager at the arena.
         let (trisha, manager) = (NPC_OID, NPC_OID + 1);
         add_test_npc(&mut world, trisha, 30059, "Teleporter", 70, 100, 0, 0);
-        let (x, y, z) = (12661, 181687, -3540);
+        let (x, y, z) = (12661, 181_687, -3540);
         add_test_npc(&mut world, manager, 30995, "RaceManager", 70, x, y, z);
         let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
         drain(&mut rx);
@@ -385,7 +387,7 @@ fn request_quest_list_resends_the_journal() {
     let mut rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
     world
         .objects
-        .add_components(&5001, model::components::social::Quests(Default::default()));
+        .add_components(&5001, model::components::social::Quests(HashMap::default()));
     drain(&mut rx);
 
     on_packet(&mut world, 1, vec![cop::REQUEST_QUEST_LIST]);

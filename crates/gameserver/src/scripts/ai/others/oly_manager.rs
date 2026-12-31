@@ -151,7 +151,7 @@ fn calculate_points_done(ctx: &mut QuestCtx) {
             ctx.world.cfg.olympiad.comp_reward_item,
             ctx.world.cfg.olympiad.mark_per_point,
         );
-        ctx.give_items(item, points as i64 * per_point);
+        ctx.give_items(item, i64::from(points) * per_point);
     }
 }
 
@@ -239,8 +239,7 @@ fn base_class_and_name(ctx: &QuestCtx) -> (i32, String) {
     ctx.world
         .objects
         .get_component::<Player>(&ctx.player)
-        .map(|p| (p.base_class_id, p.name.clone()))
-        .unwrap_or((0, String::new()))
+        .map_or((0, String::new()), |p| (p.base_class_id, p.name.clone()))
 }
 
 /// `rank_<classId>` — the class leaderboard: `Olympiad.getClassLeaderBoard`'s

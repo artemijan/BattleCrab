@@ -22,7 +22,7 @@
 //! - **True — eager.** The whole `data/` tree's `.htm`/`.html` (~9.8k files,
 //!   ~6 MB) is loaded before the game thread starts, and a miss means "no such
 //!   file": a dialog open never touches the disk, which is what
-//!   THREADING_MODEL rule 1 (no file syscalls on the game thread) asks for.
+//!   `THREADING_MODEL` rule 1 (no file syscalls on the game thread) asks for.
 //!   The cache is the existence oracle, as in Java — a file added after boot
 //!   stays invisible until `//reload html`.
 //! - **False — lazy.** A miss reads the disk once and remembers the hit (Java's
@@ -75,6 +75,7 @@ fn settings() -> HtmlSettings {
 /// Apply the `HtmCache.loadFile` text normalization: strip html comments, then
 /// tabs and newlines. Carriage returns are left alone, matching Java's
 /// character class.
+#[must_use]
 pub fn strip_htm(content: &str) -> String {
     strip_htm_with(content, settings(), "")
 }
@@ -104,12 +105,11 @@ fn strip_htm_inner(content: &str) -> String {
         out.push_str(&rest[..start]);
         // An unterminated comment stays: `(?s)<!--.*?-->` finds no match
         // for it, and Java leaves the dangling `<!--` and the rest in place.
-        match rest[start..].find("-->") {
-            Some(end) => rest = &rest[start + end + "-->".len()..],
-            None => {
-                rest = &rest[start..];
-                break;
-            }
+        if let Some(end) = rest[start..].find("-->") {
+            rest = &rest[start + end + "-->".len()..];
+        } else {
+            rest = &rest[start..];
+            break;
         }
     }
     out.push_str(rest);
@@ -141,6 +141,7 @@ pub struct CacheStats {
 }
 
 impl CacheStats {
+    #[must_use]
     pub fn megabytes(&self) -> f64 {
         self.bytes as f64 / 1_048_576.0
     }
@@ -211,7 +212,10 @@ fn data_dir(root: &str) -> PathBuf {
 }
 
 fn write(cache: &Cache) -> std::sync::RwLockWriteGuard<'_, FxHashMap<PathBuf, String>> {
-    cache.files.write().unwrap_or_else(|e| e.into_inner())
+    cache
+        .files
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// Java's `HTML_FILTER`: the name ends `.htm`/`.html`, any case.
@@ -293,7 +297,12 @@ pub fn read_htm(path: impl AsRef<Path>) -> Option<String> {
     let Some(cache) = CACHE.get() else {
         return load_file(p).map(|(text, _)| text);
     };
-    if let Some(hit) = cache.files.read().unwrap_or_else(|e| e.into_inner()).get(p) {
+    if let Some(hit) = cache
+        .files
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(p)
+    {
         return Some(hit.clone());
     }
     // Eager: everything was loaded at boot, so a miss is a missing file.

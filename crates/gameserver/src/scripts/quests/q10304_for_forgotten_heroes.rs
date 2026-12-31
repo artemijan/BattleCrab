@@ -35,7 +35,7 @@ const POUCH: i32 = 34861;
 const OLD_ROLL_OF_PAPER: i32 = 34033;
 const MIN_LEVEL: i32 = 90;
 const PARTY_SIZE: usize = 7;
-const YOU_CAN_USE_THE_OLD_ROLL_OF_PAPER: i32 = 530400;
+const YOU_CAN_USE_THE_OLD_ROLL_OF_PAPER: i32 = 530_400;
 
 /// What its NPCs say.
 const TALK: &[TalkPage] = &[

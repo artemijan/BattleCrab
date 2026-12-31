@@ -48,6 +48,7 @@ impl FishingBait {
     /// `roll` is a caller-supplied `0..100` value (so the RNG stays testable).
     /// A roll past a table whose chances sum below 100 (Practice Bait's 70)
     /// catches nothing.
+    #[must_use]
     pub fn pick_catch(&self, roll: i32) -> Option<&FishingCatch> {
         let mut acc = 0;
         self.catches.iter().find(|c| {
@@ -105,13 +106,16 @@ impl FishingData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
+    #[must_use]
     pub fn bait(&self, item_id: i32) -> Option<&FishingBait> {
         self.baits.get(&item_id)
     }
+    #[must_use]
     pub fn rod(&self, item_id: i32) -> Option<&FishingRod> {
         self.rods.get(&item_id)
     }
@@ -161,8 +165,7 @@ impl FishingData {
                                         wait_min,
                                         wait_max: num("waitMax").unwrap_or(wait_min),
                                         premium_only: attr("isPremiumOnly")
-                                            .map(|s| s == "true")
-                                            .unwrap_or(false),
+                                            .is_some_and(|s| s == "true"),
                                         catches: Vec::new(),
                                     },
                                 ));

@@ -55,6 +55,7 @@ pub struct Product {
 
 impl Product {
     /// `Product.hasLimitedStock()`.
+    #[must_use]
     pub fn has_limited_stock(&self) -> bool {
         self.max_count > -1
     }
@@ -65,6 +66,7 @@ impl Product {
     /// ships as 1, so this is an identity here; it is a getter in Java and
     /// stays a getter here rather than being folded in at load, because the
     /// rate is config and the load is not.
+    #[must_use]
     pub fn price_at(&self, template: &crate::item_data::template::ItemTemplate, rate: f64) -> i64 {
         if template.etc_item_type == crate::item_data::kinds::EtcItemType::CastleGuard {
             return (self.price as f64 * rate) as i64;
@@ -73,6 +75,7 @@ impl Product {
     }
 
     /// Test hook: the shape 10 134 of this dist's 12 062 product lines have.
+    #[must_use]
     pub fn unlimited(item_id: i32, price: i64, base_tax: i32) -> Self {
         Self {
             item_id,
@@ -85,6 +88,7 @@ impl Product {
 
     /// Test hook: the other 1928 — `count` in stock, restocking `minutes`
     /// after the first sale.
+    #[must_use]
     pub fn limited(item_id: i32, price: i64, count: i64, minutes: i64) -> Self {
         Self {
             max_count: count,
@@ -104,9 +108,11 @@ pub struct BuyList {
 }
 
 impl BuyList {
+    #[must_use]
     pub fn is_npc_allowed(&self, npc_id: i32) -> bool {
         self.npcs.contains(&npc_id)
     }
+    #[must_use]
     pub fn product(&self, item_id: i32) -> Option<&Product> {
         self.products.iter().find(|p| p.item_id == item_id)
     }
@@ -118,6 +124,7 @@ pub struct BuyListData {
 }
 
 impl BuyListData {
+    #[must_use]
     pub fn load(items: &ItemData) -> Self {
         Self::load_from("", items, true, true)
     }
@@ -142,6 +149,7 @@ impl BuyListData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -156,14 +164,17 @@ impl BuyListData {
         self.by_id.values()
     }
 
+    #[must_use]
     pub fn get(&self, list_id: i32) -> Option<&BuyList> {
         self.by_id.get(&list_id)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_id.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_id.is_empty()
     }
@@ -175,7 +186,7 @@ fn load_dir(
     correct_prices: bool,
     by_id: &mut FxHashMap<i32, BuyList>,
 ) {
-    for path in crate::xml::xml_files_in(dir) {
+    for path in xml::xml_files_in(dir) {
         let Some(list_id) = path
             .file_stem()
             .and_then(|s| s.to_str())

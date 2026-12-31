@@ -102,8 +102,7 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
     let (cur_hp, cur_mp) = world
         .objects
         .get_component::<Vitals>(&pet_oid)
-        .map(|v| (v.cur_hp, v.cur_mp))
-        .unwrap_or((0.0, 0.0));
+        .map_or((0.0, 0.0), |v| (v.cur_hp, v.cur_mp));
     // Java stores `getName()`: NULL until the owner names the pet.
     let name = pet_name(world, owner_oid, pet.collar_object_id);
     let row = data::model::rows::PetRow {
@@ -200,14 +199,12 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     let owner_level = world
         .objects
         .get_component::<data::model::Player>(&owner_oid)
-        .map(|p| p.level)
-        .unwrap_or(1);
+        .map_or(1, |p| p.level);
     let (template_level, display_id) = world
         .data
         .npc_data
         .get(npc_id)
-        .map(|t| (t.level, t.display_id))
-        .unwrap_or((1, npc_id));
+        .map_or((1, npc_id), |t| (t.level, t.display_id));
 
     let level = match &saved {
         Some(row) => row.level,
@@ -264,10 +261,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         &pet_oid,
         PetOf {
             collar_object_id,
-            fed: saved
-                .as_ref()
-                .map(|r| r.fed.min(max_fed))
-                .unwrap_or(max_fed),
+            fed: saved.as_ref().map_or(max_fed, |r| r.fed.min(max_fed)),
             max_fed,
             level,
             // "DS: update experience based by level. Avoiding pet delevels due
@@ -279,9 +273,8 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
             exp: saved
                 .as_ref()
                 .filter(|_| !synced)
-                .map(|r| r.exp.max(exp_floor))
-                .unwrap_or(exp_floor),
-            sp: saved.as_ref().map(|r| r.sp).unwrap_or(0),
+                .map_or(exp_floor, |r| r.exp.max(exp_floor)),
+            sp: saved.as_ref().map_or(0, |r| r.sp),
             exp_before_death: 0,
         },
     );
@@ -294,15 +287,12 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     // A fresh pet spawns full; a restored one keeps the vitals it was stored
     // with (Java `setCurrentHp/Mp` from the row).
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet_oid) {
-        match &saved {
-            Some(row) => {
-                v.cur_hp = row.cur_hp.min(v.max_hp as f64);
-                v.cur_mp = row.cur_mp.min(v.max_mp as f64);
-            }
-            None => {
-                v.cur_hp = v.max_hp as f64;
-                v.cur_mp = v.max_mp as f64;
-            }
+        if let Some(row) = &saved {
+            v.cur_hp = row.cur_hp.min(f64::from(v.max_hp));
+            v.cur_mp = row.cur_mp.min(f64::from(v.max_mp));
+        } else {
+            v.cur_hp = f64::from(v.max_hp);
+            v.cur_mp = f64::from(v.max_mp);
         }
     }
     // Java's restore marks a pet stored with `curHp < 1` as dead
@@ -748,7 +738,7 @@ pub(crate) fn pet_inventory_has_room(world: &World, owner_oid: i32, item_id: i32
         .item_data
         .get(item_id)
         .map_or((false, false), |t| (t.is_stackable, t.ex_immediate_effect));
-    let slots = usize::from(!(stackable && pi.0.count_of(item_id) > 0) && !herb);
+    let slots = usize::from(!(herb || stackable && pi.0.count_of(item_id) > 0));
     pi.0.items().len() + slots <= world.cfg.npc.inventory_maximum_pet
 }
 
@@ -762,13 +752,12 @@ fn unequip_items_this_pet_cannot_wear(world: &mut World, owner_oid: i32, pet_oid
     let worn: Vec<(i32, i32)> = world
         .objects
         .get_component::<data::model::inventory::PetInventory>(&owner_oid)
-        .map(|pi| {
+        .map_or_default(|pi| {
             pi.0.equipped_items()
                 .iter()
                 .map(|i| (i.object_id, i.item_id))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let failing: Vec<i32> = worn
         .into_iter()
         .filter(|&(_, item_id)| {

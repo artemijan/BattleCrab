@@ -18,7 +18,7 @@ const ALLENOS: i32 = 32526;
 const OBELISK: i32 = 18776;
 const TIAT: i32 = 29163;
 const GUARD: i32 = 29162;
-const FORTRESS_DOOR: i32 = 12240030;
+const FORTRESS_DOOR: i32 = 12_240_030;
 const Q777: &str = "Q00777_SlayDarkLordTiat";
 const Q779: &str = "Q00779_UtilizeTheDarknessSeedOfDestruction";
 const CHARM: i32 = 38575;
@@ -72,7 +72,7 @@ fn meet_tiat(world: &mut World) -> i32 {
     let zone = world.data.zone_data.by_id(60010).unwrap().territory.clone();
     let (min_x, max_x, min_y, max_y) = zone.bounds();
     let z = zone.mid_z();
-    let (x, y) = ((min_x + max_x) / 2, (min_y + max_y) / 2);
+    let (x, y) = (i32::midpoint(min_x, max_x), i32::midpoint(min_y, max_y));
     assert!(zone.contains_2d(x, y));
     game_loop::combat::death::teleport_player(world, PLAYER, x, y, z);
     appear(world);
@@ -106,12 +106,12 @@ fn slay_to_the_last(world: &mut World, id: i32, npcs: &[i32], (before, after): (
 fn the_fortress_falls_room_by_room() {
     let (mut world, _rx, id) = inside();
     assert_eq!(status(&world, id), 1);
-    assert!(!door_open(&world, id, 12240001) && living(&world, OBELISK).is_empty());
+    assert!(!door_open(&world, id, 12_240_001) && living(&world, OBELISK).is_empty());
     let garrison = must_kill(&world, id);
     assert!(garrison.len() > 1);
     assert_eq!(garrison.len(), called(&world, 0), "all of them stand");
     slay_to_the_last(&mut world, id, &garrison, (1, 2));
-    assert!(door_open(&world, id, 12240001) && !door_open(&world, id, 12240003));
+    assert!(door_open(&world, id, 12_240_001) && !door_open(&world, id, 12_240_003));
     let square = must_kill(&world, id);
     assert_eq!(square.len(), called(&world, 1));
     slay_all(&mut world, &square);
@@ -122,17 +122,17 @@ fn the_fortress_falls_room_by_room() {
     assert_eq!(status(&world, id), 4);
     slay_all(&mut world, &[obelisk]);
     assert_eq!(status(&world, id), 5);
-    assert!(door_open(&world, id, 12240003) && !door_open(&world, id, 12240027));
+    assert!(door_open(&world, id, 12_240_003) && !door_open(&world, id, 12_240_027));
     let devices = living(&world, 18777);
     assert!(devices.len() > 1);
     assert_eq!(devices.len(), called(&world, 4));
     slay_to_the_last(&mut world, id, &devices, (5, 6));
-    assert!(door_open(&world, id, 12240027) && !door_open(&world, id, 12240031));
+    assert!(door_open(&world, id, 12_240_027) && !door_open(&world, id, 12_240_031));
     let devices = living(&world, 18778);
     assert_eq!(devices.len(), called(&world, 5));
     slay_all(&mut world, &devices);
     assert_eq!(status(&world, id), 7);
-    assert!(door_open(&world, id, 12240031) && living(&world, TIAT).is_empty());
+    assert!(door_open(&world, id, 12_240_031) && living(&world, TIAT).is_empty());
 }
 
 #[test]
@@ -170,7 +170,7 @@ fn tiat_dies_and_the_seed_counts_it() {
         assert_eq!(quest_cond(&world, member, Q777), Some(2), "{member}");
     }
     assert_eq!(global_vars::get_i64(&world, "SoDTiatKilled", 0), 1);
-    assert!(living(&world, GUARD).is_empty());
+    commons::assert_empty!(living(&world, GUARD));
     pass(&mut world, 301);
     assert!(world.instances.get(id).is_none());
 }
@@ -194,10 +194,10 @@ fn the_fortress_door_is_broken_down() {
     let (mut world, _rx, id) = at_the_throne();
     let gate = door(&world, id, FORTRESS_DOOR);
     assert!(game_loop::siege::attackable_door(&world, PLAYER, gate));
-    let closed = door(&world, id, 12240001);
+    let closed = door(&world, id, 12_240_001);
     assert!(!game_loop::siege::attackable_door(&world, PLAYER, closed));
     pass(&mut world, 11);
-    assert!(living(&world, 18696).is_empty());
+    commons::assert_empty!(living(&world, 18696));
     game_loop::siege::damage_door(&mut world, gate, 10);
     pass(&mut world, 11);
     assert_eq!(living(&world, 18696).len(), 2);

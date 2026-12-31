@@ -135,7 +135,7 @@ fn leaving_the_lobby() {
     join(&mut world, P[1]);
     let before = pos(&world, P[0]);
     change_team(&mut world, P[1], -1);
-    assert!(arena(&world).blue.is_empty());
+    commons::assert_empty!(arena(&world).blue);
     assert_eq!(arena(&world).red, vec![P[0]]);
     assert_eq!(pos(&world, P[0]), before);
     assert!(!arena(&world).in_use);
@@ -194,7 +194,7 @@ fn fair_play_moves_half_the_difference() {
 }
 
 /// The start: 16 blocks, eight a side, players in the arena on their side's
-/// mark, frozen, in a PvP zone, with the side's team aura.
+/// mark, frozen, in a `PvP` zone, with the side's team aura.
 #[test]
 fn the_match_starts() {
     let (mut world, _rx) = world();
@@ -287,7 +287,7 @@ fn the_match_ends_and_pays() {
     a.blue_scores.insert(P[1], 10);
     a.blue_scores.insert(P[3], 3);
     let blocks = a.blocks.clone();
-    for r in rx.iter_mut() {
+    for r in &mut rx {
         drain(r);
     }
     advance_ticks(&mut world, 1800);

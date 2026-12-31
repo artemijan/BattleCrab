@@ -19,7 +19,7 @@ pub(crate) fn set_cast_item_potion(world: &mut World, object_id: i32) {
 
 pub(crate) fn set_cast_trigger_item(world: &mut World, object_id: i32, item_object_id: i32) {
     world.comp_edit(object_id, |cast: &mut Casting| {
-        cast.0.trigger_item_object_id = item_object_id
+        cast.0.trigger_item_object_id = item_object_id;
     });
 }
 

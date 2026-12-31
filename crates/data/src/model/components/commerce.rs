@@ -67,7 +67,7 @@ pub struct StoreItem {
 }
 
 /// A player's active private sell store (Java `Player._sellList` + store title).
-/// Present only while the store is open; the store *type* (the CharInfo byte)
+/// Present only while the store is open; the store *type* (the `CharInfo` byte)
 /// lives on [`Player::store_type`](crate::model::Player::store_type).
 #[derive(Component, Debug, Clone, Default)]
 pub struct PrivateStore {
@@ -96,7 +96,7 @@ pub struct WantedItem {
 
 /// A player's active private *buy* store (Java `Player._buyList` + store
 /// title). Present only while the store is open; the store *type* byte
-/// (BUY / BUY_MANAGE) lives on
+/// (BUY / `BUY_MANAGE`) lives on
 /// [`Player::store_type`](crate::model::Player::store_type).
 #[derive(Component, Debug, Clone, Default)]
 pub struct PrivateBuyStore {
@@ -234,6 +234,7 @@ impl RecipeBook {
     }
 
     /// Whether either book holds this recipe-list id (Java `hasRecipeList`).
+    #[must_use]
     pub fn contains(&self, list_id: i32) -> bool {
         self.dwarven.contains(&list_id) || self.common.contains(&list_id)
     }

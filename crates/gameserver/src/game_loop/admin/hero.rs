@@ -13,7 +13,7 @@ use network::server_packets::sm_ids;
 
 /// Target = the current target if it's a player, else the GM (Java falls back to
 /// `activeChar`). `None` only when nothing is targeted at all (Java's
-/// `getTarget() == null` → INVALID_TARGET).
+/// `getTarget() == null` → `INVALID_TARGET`).
 fn hero_target(world: &World, gm_object_id: i32) -> Option<i32> {
     let target = target::current(world, gm_object_id)?;
     Some(if world.objects.has_component::<Player>(&target) {
@@ -92,19 +92,18 @@ fn known_ids(world: &World, target: i32, skills: &[(i32, i32)]) -> Vec<i32> {
     world
         .objects
         .get_component::<SkillBook>(&target)
-        .map(|b| {
+        .map_or_default(|b| {
             skills
                 .iter()
                 .map(|(id, _)| *id)
                 .filter(|id| b.0.contains_key(id))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// Java `Player.setHero`: grant the hero skill tree when turning hero on while
 /// on the base class (removed in every other case), set the flag, refresh the
-/// hero aura, and resend the skill list + UserInfo.
+/// hero aura, and resend the skill list + `UserInfo`.
 pub(crate) fn set_hero(world: &mut World, target: i32, hero: bool) {
     let on_base = world
         .objects
@@ -183,7 +182,7 @@ pub(super) fn admin_setnoble(world: &mut World, client_id: u32, gm_object_id: i3
 
 /// Java `Player.setNobleLevel`: grant the noble tree's `autoGet` rows when
 /// turning nobless on (`getNobleSkillAutoGetTree`), remove the whole tree
-/// otherwise, set the flag, and resend the skill list + UserInfo.
+/// otherwise, set the flag, and resend the skill list + `UserInfo`.
 ///
 /// The tree's other rows are the Exalted skills (`learnedByFS`), which are
 /// learned one by one and never granted here. The data layer keeps the tree

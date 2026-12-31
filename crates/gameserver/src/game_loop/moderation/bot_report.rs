@@ -7,7 +7,7 @@
 //! reporter) pair so the same person cannot report the same target twice. When
 //! a bot's report count crosses a threshold in `BotReportPunishments.xml` it is
 //! cast a punishment skill — chat block, party block, trade block, a speed
-//! debuff, or the PvP flag.
+//! debuff, or the `PvP` flag.
 //!
 //! **The entry point is in the datapack, not `java/`.** `reportBot` has no
 //! caller anywhere under `java/`; the only one is a *player action handler*
@@ -202,7 +202,10 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
         world,
         reporter_oid,
         sm_ids::YOU_HAVE_USED_A_REPORT_POINT_ON_C1_YOU_HAVE_S2_POINTS_REMAINING_ON_THIS_ACCOUNT,
-        &[SmParam::Text(bot_name), SmParam::Int(points_left as i32)],
+        &[
+            SmParam::Text(bot_name),
+            SmParam::Int(i32::from(points_left)),
+        ],
     );
 
     // `if (bot.isPlayer()) handleReport(...)`: a fake player is not punished.
@@ -314,7 +317,7 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
             // the message means the minutes left.
             return Err(Refusal::Cooldown {
                 minutes: ((delay - reuse) / 60_000) as i32,
-                points: rep.points as i32,
+                points: i32::from(rep.points),
             });
         }
     }
@@ -378,8 +381,7 @@ fn handle_report(world: &mut World, bot_oid: i32) {
         .bot_reports
         .reports
         .get(&bot_oid)
-        .map(ReportedCharData::report_count)
-        .unwrap_or(0) as i32;
+        .map_or(0, ReportedCharData::report_count) as i32;
 
     let to_apply: Vec<(i32, i32, i32)> = world
         .cfg
@@ -416,7 +418,7 @@ pub(crate) fn schedule_initial_points_reset(world: &mut World) {
     let now = commons::util::now_millis();
     let (hour, minute) = world.cfg.bot_report.reset_hour;
     let day = 86_400_000i64;
-    let target_of_day = (hour as i64) * 3_600_000 + (minute as i64) * 60_000;
+    let target_of_day = i64::from(hour) * 3_600_000 + i64::from(minute) * 60_000;
     let mut delay_ms = target_of_day - now.rem_euclid(day);
     if delay_ms < 0 {
         delay_ms += day;
@@ -499,6 +501,6 @@ pub(crate) fn last_reset_millis(cfg: &BotReportConfig, now: i64) -> i64 {
     let (hour, minute) = cfg.reset_hour;
     let day = 86_400_000i64;
     let midnight = now - now.rem_euclid(day);
-    let today = midnight + (hour as i64) * 3_600_000 + (minute as i64) * 60_000;
+    let today = midnight + i64::from(hour) * 3_600_000 + i64::from(minute) * 60_000;
     if now < today { today - day } else { today }
 }

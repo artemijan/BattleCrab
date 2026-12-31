@@ -1,6 +1,6 @@
 //! What Matters More Than Ability (10553) — port of
 //! `dist/game/data/scripts/quests/Q10553_WhatMattersMoreThanAbility/`: five
-//! hatchlings and four gem dragons of McCoy's cage, for a Balthus Knight, once
+//! hatchlings and four gem dragons of `McCoy`'s cage, for a Balthus Knight, once
 //! after "Challenge! Balthus Knight". F176 on the start button. The cage is
 //! `HatchlingCage`.
 
@@ -15,8 +15,8 @@ const HATCHLING: i32 = 24089;
 const GEM_DRAGON: i32 = 24097;
 const COUNT_HATCHLING: i32 = 5;
 const COUNT_GEM_DRAGON: i32 = 4;
-const TALK_TO_HATCHLING_MANAGER_MCCOY: i32 = 1803464;
-const TALK_TO_HATCHLING_MANAGER_MCCOY_AGAIN: i32 = 1803440;
+const TALK_TO_HATCHLING_MANAGER_MCCOY: i32 = 1_803_464;
+const TALK_TO_HATCHLING_MANAGER_MCCOY_AGAIN: i32 = 1_803_440;
 
 fn killed(ctx: &QuestCtx, mob: i32) -> i32 {
     ctx.get_int(&format!("killed_{mob}"))
@@ -163,7 +163,7 @@ impl QuestScript for Q10553WhatMattersMoreThanAbility {
                 ctx.show_html_file("mccoy_q10553_03.htm");
             }
             3 if ctx.is_cond(2) || ctx.is_cond(3) => {
-                ctx.forward_script_event("HatchlingCage", "enterInstance")
+                ctx.forward_script_event("HatchlingCage", "enterInstance");
             }
             _ => {}
         }

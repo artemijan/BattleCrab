@@ -355,7 +355,7 @@ fn quest_q00421_little_wings_big_adventure() {
         world.comp::<Quests>(3001).0[q]
             .vars
             .get("fluteObjectId")
-            .map(|s| s.as_str()),
+            .map(std::string::String::as_str),
         Some(FLUTE_OID.to_string().as_str()),
         "rite bound to the flute's object id"
     );

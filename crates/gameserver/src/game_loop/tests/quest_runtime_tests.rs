@@ -4,6 +4,7 @@
 //! `LongTimeEvent`'s lenient dates.
 
 use super::*;
+use std::collections::HashMap;
 
 use crate::game_loop::events::long_time_event as lte;
 use crate::game_loop::quests;
@@ -101,7 +102,9 @@ fn quest_state_changes_send_what_java_sends() {
     // the log list), then the state (QuestList), the accept sound and the log
     // list again, as Java sends them.
     assert_eq!(
-        sent(|ctx| ctx.start_quest()),
+        sent(|ctx| {
+            ctx.start_quest();
+        }),
         [
             "QuestList",
             "Mark",
@@ -193,7 +196,7 @@ fn template(id: i32) -> InstanceTemplate {
                 respawn_secs: 0,
                 respawn_random_secs: 0,
                 in_territory: false,
-                parameters: Default::default(),
+                parameters: HashMap::default(),
                 minions: Vec::new(),
                 spawn_animation: false,
             }],

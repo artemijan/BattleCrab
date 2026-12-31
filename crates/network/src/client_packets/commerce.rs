@@ -7,11 +7,11 @@ use commons::network::PacketReader;
 /// The `count` lines a packet ends with, `line_length` bytes each. `None` is
 /// Java's `_items == null`: a count under 1, lines that do not fill the rest
 /// of the packet, or a line `read_line` refuses.
-fn read_lines<T>(
-    r: &mut PacketReader,
+fn read_lines<'a, T>(
+    r: &mut PacketReader<'a>,
     count: i32,
     line_length: usize,
-    read_line: impl Fn(&mut PacketReader) -> Option<T>,
+    read_line: impl Fn(&mut PacketReader<'a>) -> Option<T>,
 ) -> Option<Vec<T>> {
     if count <= 0 || count as usize * line_length != r.remaining() {
         return None;
@@ -51,7 +51,7 @@ pub struct BuyLine {
 
 /// Port of `clientpackets/RequestBuyItem.readImpl`: list id + item lines;
 /// any non-positive id/count invalidates the whole request (Java nulls
-/// `_items` and the handler answers ActionFailed — here the packet just
+/// `_items` and the handler answers `ActionFailed` — here the packet just
 /// fails to parse, same net effect as the guards re-run in the handler).
 pub struct RequestBuyItem {
     pub list_id: i32,
@@ -62,6 +62,7 @@ pub struct RequestBuyItem {
 }
 
 impl RequestBuyItem {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         const BATCH_LENGTH: usize = 12;
         let mut r = PacketReader::new(body_after_opcode);
@@ -87,6 +88,7 @@ impl WarehouseItemList {
     /// with an object id below 1 or a negative count, leaves `_items` null.
     /// The `MAX_ITEM_IN_PACKET` cap needs the config, and deposit also
     /// refuses a zero count, so the handlers apply those.
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         const BATCH_LENGTH: usize = 12;
         let mut r = PacketReader::new(body_after_opcode);
@@ -107,6 +109,7 @@ pub struct AddTradeItem {
 }
 
 impl AddTradeItem {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         r.read_i32()?; // trade id — unused (one active trade per player)
@@ -182,6 +185,7 @@ impl PrivateStoreItemList {
     /// that do not fill the rest of the packet (20 bytes each), or a bad
     /// line. The `MAX_ITEM_IN_PACKET` cap needs the config; the handler
     /// applies it.
+    #[must_use]
     pub fn read_set_list(body_after_opcode: &[u8]) -> Option<(bool, Option<Vec<(i32, i64, i64)>>)> {
         let mut r = PacketReader::new(body_after_opcode);
         let packaged = r.read_i32()? == 1;
@@ -191,6 +195,7 @@ impl PrivateStoreItemList {
 
     /// `RequestPrivateStoreBuy`: `storePlayerId(int)` then the item lines,
     /// 20 bytes each, which must fill the rest of the packet.
+    #[must_use]
     pub fn read_buy(body_after_opcode: &[u8]) -> Option<StoreBuyRequest> {
         let mut r = PacketReader::new(body_after_opcode);
         let store_player = r.read_i32()?;
@@ -205,6 +210,7 @@ impl PrivateStoreItemList {
     /// owner doesn't own them yet) with the client's enchant/augment/element/
     /// ensoul tail that this port ignores. The two ensoul arrays are p140's:
     /// without them every line after the first is misread.
+    #[must_use]
     pub fn read_set_list_buy(body_after_opcode: &[u8]) -> Option<Vec<WantedLine>> {
         let mut r = PacketReader::new(body_after_opcode);
         let count = r.read_i32()?;
@@ -239,6 +245,7 @@ impl PrivateStoreItemList {
     /// count with the bytes left and only caps it by `MAX_ITEM_IN_PACKET`. Here
     /// a count the bytes left cannot hold is refused before anything is
     /// allocated for it.
+    #[must_use]
     pub fn read_store_sell(body_after_opcode: &[u8]) -> Option<StoreSellRequest> {
         /// A line with both tails empty.
         const MIN_LINE_LENGTH: usize = 42;
@@ -289,6 +296,7 @@ pub struct RequestSellItem {
 }
 
 impl RequestSellItem {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         const BATCH_LENGTH: usize = 16;
         let mut r = PacketReader::new(body_after_opcode);
@@ -311,11 +319,17 @@ pub struct RequestRefundItem {
 }
 
 impl RequestRefundItem {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         const BATCH_LENGTH: usize = 4;
         let mut r = PacketReader::new(body_after_opcode);
         let (list_id, count) = r.read::<(i32, i32)>()?;
-        let indexes = read_lines(&mut r, count, BATCH_LENGTH, |r| r.read_i32());
+        let indexes = read_lines(
+            &mut r,
+            count,
+            BATCH_LENGTH,
+            commons::network::PacketReader::read_i32,
+        );
         Some(Self { list_id, indexes })
     }
 }
@@ -335,6 +349,7 @@ pub struct ManufactureLine {
 /// rather than drops: a count that is not positive or does not match the
 /// bytes left, or any negative cost. The `MAX_ITEM_IN_PACKET` cap needs the
 /// config, so the handler applies it.
+#[must_use]
 pub fn read_recipe_shop_list_set(body: &[u8]) -> Option<Vec<ManufactureLine>> {
     const BATCH_LENGTH: usize = 12;
     let mut r = PacketReader::new(body);
@@ -358,6 +373,7 @@ fn read_offerings(r: &mut PacketReader) -> Option<Vec<(i32, i64)>> {
 }
 
 /// `RequestRecipeItemMakeSelf` (0xB8): `recipeId(int)` and the offerings.
+#[must_use]
 pub fn read_recipe_item_make_self(body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
     let mut r = PacketReader::new(body);
     let id = r.read_i32()?;
@@ -375,6 +391,7 @@ pub struct RecipeShopMakeItem {
     pub offerings: Vec<(i32, i64)>,
 }
 
+#[must_use]
 pub fn read_recipe_shop_make_item(body: &[u8]) -> Option<RecipeShopMakeItem> {
     let mut r = PacketReader::new(body);
     Some(RecipeShopMakeItem {
@@ -386,6 +403,7 @@ pub fn read_recipe_shop_make_item(body: &[u8]) -> Option<RecipeShopMakeItem> {
 }
 
 /// `RequestRecipeShopMakeInfo` (0xBE): `playerObjectId(int)`, `recipeId(int)`.
+#[must_use]
 pub fn read_recipe_shop_make_info(body: &[u8]) -> Option<(i32, i32)> {
     let mut r = PacketReader::new(body);
     Some((r.read_i32()?, r.read_i32()?))
@@ -393,11 +411,13 @@ pub fn read_recipe_shop_make_info(body: &[u8]) -> Option<(i32, i32)> {
 
 /// The single-int recipe packets (`RequestRecipeBookDestroy` 0xB6,
 /// `RequestRecipeItemMakeInfo` 0xB7): one int.
+#[must_use]
 pub fn read_recipe_single_int(body: &[u8]) -> Option<i32> {
     PacketReader::new(body).read_i32()
 }
 
 /// `RequestRecipeShopMessageSet` (0xBA): the store title string.
+#[must_use]
 pub fn read_recipe_shop_message_set(body: &[u8]) -> Option<String> {
     PacketReader::new(body).read_string()
 }

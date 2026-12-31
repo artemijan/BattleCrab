@@ -4,7 +4,9 @@
 use super::*;
 use data::item_data::kinds::{ActionType, ItemHandler, ItemKind};
 use data::item_data::template::{CapsuledItem, ItemTemplate};
+use data::model::attributes::ItemAttributes;
 use data::model::components::skills::ItemReuses;
+use data::model::inventory::ItemAppearance;
 use network::server_packets::opcodes::EX_USE_SHARED_GROUP_ITEM;
 use network::server_packets::sm_ids;
 
@@ -216,8 +218,8 @@ fn stored_stamps_re_arm_on_restore() {
         augment_option2: 0,
         ensoul_options: [0; 2],
         ensoul_special_option: 0,
-        appearance: Default::default(),
-        attributes: Default::default(),
+        appearance: ItemAppearance::default(),
+        attributes: ItemAttributes::default(),
     };
     c.items = vec![
         row(60_001, POTION, "INVENTORY"),

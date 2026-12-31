@@ -27,7 +27,7 @@ const MONSTERS: [i32; 4] = [
 const MIN_LEVEL: i32 = 46;
 const MAX_LEVEL: i32 = 52;
 const ERTHEIA: i32 = 6;
-const ELIMINATE_THE_OEL_MAHUM_MONSTERS: i32 = 539511;
+const ELIMINATE_THE_OEL_MAHUM_MONSTERS: i32 = 539_511;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -48,7 +48,7 @@ const BUTTONS: &[Button] = &[
         "33862-03.html",
         Do(
             2,
-            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 8419210, 907)],
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 8_419_210, 907)],
         ),
     ),
 ];

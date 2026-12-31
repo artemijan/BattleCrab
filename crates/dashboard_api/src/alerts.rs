@@ -294,14 +294,14 @@ mod tests {
         assert_eq!(rules.poll_failed(GAME, 95_000, "refused"), None);
         let up = rules.poll_ok(GAME, 100_000, &[sample(100_000, 1, &[])]);
         assert_eq!(up, ["🟢 game_server is up again"]);
-        assert!(rules.poll_ok(GAME, 105_000, &[]).is_empty());
+        commons::assert_empty!(rules.poll_ok(GAME, 105_000, &[]));
     }
 
     /// The crash systemd repairs before anyone would call it down.
     #[test]
     fn a_new_start_time_is_a_restart() {
         let mut rules = Rules::default();
-        assert!(rules.poll_ok(GAME, 0, &[sample(0, 1, &[])]).is_empty());
+        commons::assert_empty!(rules.poll_ok(GAME, 0, &[sample(0, 1, &[])]));
         rules.poll_failed(GAME, 5000, "refused");
         let out = rules.poll_ok(GAME, 10_000, &[sample(10_000, 9000, &[])]);
         assert_eq!(out.len(), 1);
@@ -312,16 +312,16 @@ mod tests {
     fn counters_add_up_over_a_minute_and_repeat_only_after_a_while() {
         let mut rules = Rules::default();
         let slow = |ts| sample(ts, 1, &[("tick_overruns", 25)]);
-        assert!(rules.poll_ok(GAME, 0, &[slow(0)]).is_empty());
-        assert!(rules.poll_ok(GAME, 5000, &[slow(5000)]).is_empty());
+        commons::assert_empty!(rules.poll_ok(GAME, 0, &[slow(0)]));
+        commons::assert_empty!(rules.poll_ok(GAME, 5000, &[slow(5000)]));
         let out = rules.poll_ok(GAME, 10_000, &[slow(10_000)]);
         assert_eq!(out.len(), 1);
         assert!(out[0].contains("75 game ticks"), "{}", out[0]);
-        assert!(rules.poll_ok(GAME, 15_000, &[slow(15_000)]).is_empty());
+        commons::assert_empty!(rules.poll_ok(GAME, 15_000, &[slow(15_000)]));
 
         // An hour later the old samples no longer count.
         let later = 3_600_000;
-        assert!(rules.poll_ok(GAME, later, &[slow(later)]).is_empty());
+        commons::assert_empty!(rules.poll_ok(GAME, later, &[slow(later)]));
         let panic = sample(later + 5000, 1, &[("panics_contained", 1)]);
         assert_eq!(rules.poll_ok(GAME, later + 5000, &[panic]).len(), 1);
     }

@@ -92,10 +92,10 @@ impl QuestScript for Q10353CertificationOfValue {
             // J, fixed: Java acts on whichever NPC was last talked to; Kyuori's
             // buttons answer at her only.
             "33358-03.html" if ctx.npc_id == KYUORI && ctx.is_started() && ctx.is_cond(1) => {
-                ctx.set_cond(2, true)
+                ctx.set_cond(2, true);
             }
             "33358-06.html" if ctx.npc_id == KYUORI && ctx.is_started() && ctx.is_cond(3) => {
-                ctx.add_exp_and_sp(3000000, 720);
+                ctx.add_exp_and_sp(3_000_000, 720);
                 ctx.give_items(TOKEN_OF_INSOLENCE_TOWER, 1);
                 ctx.exit_quest(false, true);
             }

@@ -2,7 +2,7 @@
 //! per-enchant-level cost/chance table for **skill** enchanting (30 levels on
 //! this dist; +1…+20 routes read levels 1–20, the file carries 30). The route
 //! map half of Java's class lives on `SkillData` (`enchant_routes`), filled
-//! during skill parse. PLAN_G19_SKILL_ENCHANT.md.
+//! during skill parse. `PLAN_G19_SKILL_ENCHANT.md`.
 
 use crate::xml::XmlTable;
 use rustc_hash::FxHashMap;
@@ -100,24 +100,29 @@ impl XmlTable for EnchantSkillGroups {
 }
 
 impl EnchantSkillGroups {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         Self::read(root)
     }
 
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
     /// The cost row for enchanting *to* sub-step `n` of a route (Java indexes
     /// the table by `subLevel % 1000`).
+    #[must_use]
     pub fn cost_for(&self, enchant_level: i32) -> Option<&EnchantSkillCost> {
         self.levels.get(&enchant_level)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.levels.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.levels.is_empty()
     }

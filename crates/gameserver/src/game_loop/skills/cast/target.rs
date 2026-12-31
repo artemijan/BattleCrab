@@ -59,13 +59,15 @@ pub(crate) fn resolve_cast_target(
             // radius` (2D) instead of walking — Java returns null with no
             // message, so the refusal is a bare ActionFailed.
             if shift {
-                let reach = skill.cast_range as f64
+                let reach = f64::from(skill.cast_range)
                     + world
                         .objects
                         .get_component::<Collision>(&caster.object_id)
-                        .map(|c| c.radius)
-                        .unwrap_or(0.0);
-                let (dx, dy) = ((gp.x - caster_pos.x) as f64, (gp.y - caster_pos.y) as f64);
+                        .map_or(0.0, |c| c.radius);
+                let (dx, dy) = (
+                    f64::from(gp.x - caster_pos.x),
+                    f64::from(gp.y - caster_pos.y),
+                );
                 if dx * dx + dy * dy > reach * reach {
                     return Err(SILENT_REFUSAL);
                 }
@@ -584,7 +586,7 @@ pub(crate) fn resolve_handler_target(
 /// compares `calculateDistance2D(target) > skill.getCastRange()` directly).
 fn within_cast_range(world: &World, caster_oid: i32, target_oid: i32, skill: &Skill) -> bool {
     crate::game_loop::space::distance::distance_2d(world, caster_oid, target_oid)
-        .is_some_and(|d| d <= skill.cast_range as f64)
+        .is_some_and(|d| d <= f64::from(skill.cast_range))
 }
 
 /// The closing gates of `Target.java`/`Enemy.java`/`EnemyOnly.java`, shared
@@ -594,7 +596,7 @@ fn within_cast_range(world: &World, caster_oid: i32, target_oid: i32, skill: &Sk
 /// - `Target`/`EnemyNot`'s rush gate — `skill.isFlyType() &&
 ///   !GeoEngine.canMoveToTarget(...)` → SM 2187.
 /// - "Geodata check when character is within range" — `GeoEngine.canSeeTarget`
-///   → CANNOT_SEE_TARGET, short-circuited to pass when the target is a door
+///   → `CANNOT_SEE_TARGET`, short-circuited to pass when the target is a door
 ///   (`target.isDoor() || canSeeTarget(...)`): a closed siege gate occludes
 ///   the ray to its own centre, so without this a gate could never be nuked.
 /// - `Enemy`/`EnemyOnly`'s peace-zone refusal — "cannot be used by playables
@@ -693,26 +695,27 @@ pub(crate) fn in_cast_range(
     let target_radius = world
         .objects
         .get_component::<Collision>(&target_oid)
-        .map(|c| c.radius)
-        .unwrap_or_else(|| {
-            world
-                .objects
-                .get_component::<data::model::door::Door>(&target_oid)
-                .map_or(0.0, |d| {
-                    crate::game_loop::combat::door_collision_radius(world, d.door_id)
-                })
-        });
+        .map_or_else(
+            || {
+                world
+                    .objects
+                    .get_component::<data::model::door::Door>(&target_oid)
+                    .map_or(0.0, |d| {
+                        crate::game_loop::combat::door_collision_radius(world, d.door_id)
+                    })
+            },
+            |c| c.radius,
+        );
     let caster_radius = world
         .objects
         .get_component::<Collision>(&caster_oid)
-        .map(|c| c.radius)
-        .unwrap_or(0.0);
+        .map_or(0.0, |c| c.radius);
     let (dx, dy, dz) = (
-        (tx - caster_pos.x) as f64,
-        (ty - caster_pos.y) as f64,
-        (tz - caster_pos.z) as f64,
+        f64::from(tx - caster_pos.x),
+        f64::from(ty - caster_pos.y),
+        f64::from(tz - caster_pos.z),
     );
     let d2 = dx * dx + dy * dy + if include_z { dz * dz } else { 0.0 };
-    let reach = range as f64 + caster_radius + target_radius;
+    let reach = f64::from(range) + caster_radius + target_radius;
     d2 <= reach * reach
 }

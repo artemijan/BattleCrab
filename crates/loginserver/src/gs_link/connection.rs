@@ -1,6 +1,6 @@
 //! Port of `GameServerThread`: one task per connected game server.
-//! State machine: CONNECTED → (BlowFishKey) → BF_CONNECTED →
-//! (GameServerAuth) → AUTHED.
+//! State machine: CONNECTED → (`BlowFishKey`) → `BF_CONNECTED` →
+//! (`GameServerAuth`) → AUTHED.
 
 use std::sync::Arc;
 
@@ -283,7 +283,7 @@ async fn handle_game_server_auth(
     r: &mut PacketReader<'_>,
     link: mpsc::Sender<GsCommand>,
 ) -> Result<(i32, String), u8> {
-    let desired_id = r.read_u8().ok_or(login_server_fail::NOT_AUTHED)? as i32;
+    let desired_id = i32::from(r.read_u8().ok_or(login_server_fail::NOT_AUTHED)?);
     let accept_alternative = r.read_u8().ok_or(login_server_fail::NOT_AUTHED)? != 0;
     let _host_reserved = r.read_u8().ok_or(login_server_fail::NOT_AUTHED)?;
     let port = r.read_i16().ok_or(login_server_fail::NOT_AUTHED)? as u16;

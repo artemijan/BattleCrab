@@ -7,7 +7,7 @@
 //!
 //! Scope: melee swings only — bows/crossbows, dual-weapon
 //! split hits, polearm sweeps, soulshots, and shield blocks are all deferred
-//! (their formula terms are identity for the actors that exist). PvP
+//! (their formula terms are identity for the actors that exist). `PvP`
 //! auto-attack (force-attacking players) is deferred with the PvP-flag
 //! system.
 //!
@@ -84,6 +84,13 @@ pub(crate) fn is_npc_oid(object_id: i32) -> bool {
 /// `Vitals` of any combat actor (one store since the world merge).
 pub(crate) fn vitals_of(world: &World, object_id: i32) -> Option<&Vitals> {
     world.objects.get_component::<Vitals>(&object_id)
+}
+
+/// The live HP percentage; 100 for an object without `Vitals`.
+pub(crate) fn hp_percent_of(world: &World, object_id: i32) -> i32 {
+    vitals_of(world, object_id).map_or(100, |v| {
+        data::model::max_vitals::hp_percent_of(v.cur_hp, v.max_hp)
+    })
 }
 
 /// Whether an attack target is dead/gone across creatures and doors: a
@@ -215,8 +222,7 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
             .data
             .door_data
             .get(door.door_id)
-            .map(|t| t.p_def as f64)
-            .unwrap_or(0.0);
+            .map_or(0.0, |t| f64::from(t.p_def));
         return Some(Combatant {
             x: pos.x,
             y: pos.y,
@@ -628,8 +634,8 @@ pub(crate) fn shield_stats(world: &World, object_id: i32) -> (f64, f64, f64, boo
         return (0.0, 0.0, con_bonus, false);
     };
     let (def, rate) = (
-        shield.shield_def.unwrap_or(0) as f64,
-        shield.shield_rate.unwrap_or(0) as f64,
+        f64::from(shield.shield_def.unwrap_or(0)),
+        f64::from(shield.shield_rate.unwrap_or(0)),
     );
     // `ShieldDefenceFinalizer`/`ShieldDefenceRateFinalizer`: `Stat.defaultValue`
     // (`base * mul + add`) over `calcWeaponPlusBaseValue` — the shield's own
@@ -694,12 +700,15 @@ pub(crate) fn shots_bonus_of(world: &World, object_id: i32) -> f64 {
     world
         .objects
         .get_component::<CombatStats>(&object_id)
-        .map_or(1.0, |cs| cs.shots_bonus())
+        .map_or(
+            1.0,
+            data::model::components::stats::CombatStats::shots_bonus,
+        )
 }
 
 /// 2D center-to-center distance between two combat actors.
 pub(crate) fn distance_2d(a: &Combatant, b: &Combatant) -> f64 {
-    (((b.x - a.x) as f64).powi(2) + ((b.y - a.y) as f64).powi(2)).sqrt()
+    (f64::from(b.x - a.x).powi(2) + f64::from(b.y - a.y).powi(2)).sqrt()
 }
 
 // ---------------------------------------------------------------------------
@@ -753,7 +762,7 @@ pub(crate) fn refresh_attack_stance(world: &mut World, player_object_id: i32) {
 /// call re-arms the 15 s stance task.
 pub(crate) fn npc_client_start_auto_attack(world: &mut World, npc_oid: i32) {
     let attackable = crate::game_loop::npc::npc_template(world, npc_oid)
-        .is_some_and(|t| t.is_attackable_class());
+        .is_some_and(data::npc_data::NpcTemplate::is_attackable_class);
     if !attackable
         || world
             .objects
@@ -774,7 +783,7 @@ pub(crate) fn npc_client_start_auto_attack(world: &mut World, npc_oid: i32) {
 }
 
 /// `AbstractAI.clientStopAutoAttack` for an NPC, from the IDLE / ACTIVE /
-/// MOVE_TO / FOLLOW intentions: `AutoAttackStop` and the flag down when it
+/// `MOVE_TO` / FOLLOW intentions: `AutoAttackStop` and the flag down when it
 /// was up. The stance task keeps running and sends its own stop at expiry.
 pub(crate) fn npc_client_stop_auto_attack(world: &mut World, npc_oid: i32) {
     let Some(st) = world.objects.get_component_mut::<AttackState>(&npc_oid) else {

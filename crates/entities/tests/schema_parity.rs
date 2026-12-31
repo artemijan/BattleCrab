@@ -8,7 +8,7 @@
 //! What is checked, per table: the column sets match, and a column the entity
 //! calls non-nullable is `NOT NULL` in the database. Primary keys are exempt
 //! from the null check — SQLite lets a non-INTEGER key column be nullable, and
-//! the entities deliberately type those as non-`Option` (SeaORM cannot build a
+//! the entities deliberately type those as non-`Option` (`SeaORM` cannot build a
 //! key out of `Option<_>`).
 
 #[macro_use]

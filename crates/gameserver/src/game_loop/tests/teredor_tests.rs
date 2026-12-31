@@ -25,7 +25,7 @@ const FRAGMENT: i32 = 17735;
 const Q459: &str = "Q00459_TheVillainOfTheUndergroundMineTeredor";
 const Q460: &str = "Q00460_PreciousResearchMaterial";
 
-/// The party of seven in front of Filaur, in through his talk_page.
+/// The party of seven in front of Filaur, in through his `talk_page`.
 pub(super) fn enter(world: &mut World) -> i32 {
     let filaur = npc_here(world, FILAUR);
     event(world, filaur, SCRIPT, "enterInstance");
@@ -87,12 +87,12 @@ fn teredor_and_q459() {
 
     let id = enter(&mut world);
     // Past the last eggs is the real one, and by him another one.
-    assert!(alive(&world, id, TEREDOR).is_empty());
-    walk_in(&mut world, (180490, -185147, -3505));
+    commons::assert_empty!(alive(&world, id, TEREDOR));
+    walk_in(&mut world, (180_490, -185_147, -3505));
     let teredor = alive(&world, id, TEREDOR);
     assert_eq!(teredor.len(), 1);
     let teredor = teredor[0];
-    walk_in(&mut world, (176192, -185232, -3792));
+    walk_in(&mut world, (176_192, -185_232, -3792));
     let fake = alive(&world, id, FAKE_TEREDOR);
     assert_eq!(fake.len(), 1);
     let npc = world.objects.get_component::<model::npc::Npc>(&fake[0]);
@@ -177,8 +177,8 @@ fn the_eggs_of_teredor_and_q460() {
     assert_eq!(item_count(&world, PLAYER, PROOF), 0, "F230");
 
     // Those by the first checker crack, and hatch half a minute later.
-    let nest = (186820, -176700, -3568);
-    let before = eggs_near(&world, id, (187038, -176836, -3568), 700);
+    let nest = (186_820, -176_700, -3568);
+    let before = eggs_near(&world, id, (187_038, -176_836, -3568), 700);
     assert!(before.len() >= 5);
     let beetles = alive(&world, id, BEETLE).len();
     walk_in(&mut world, nest);
@@ -187,7 +187,7 @@ fn the_eggs_of_teredor_and_q460() {
     assert_no_longer_eggs(&world, &before, "hatched");
 
     // A beetle hatches those that have seen somebody.
-    let nest = (185280, -184032, -3312);
+    let nest = (185_280, -184_032, -3312);
     // One that has not incubated yet: a beetle does it once, and those that
     // met the raid at the first nest are spent.
     let beetle = alive(&world, id, BEETLE)
@@ -201,13 +201,13 @@ fn the_eggs_of_teredor_and_q460() {
     walk_in(&mut world, nest);
     set_position(&mut world, beetle, nest);
     let near = eggs_near(&world, id, nest, 350);
-    assert!(!near.is_empty());
+    assert_ne!(near, [] as [i32; 0]);
     handle_creature_see_sweep(&mut world);
     pass(&mut world, 5);
     assert_no_longer_eggs(&world, &near, "hatched");
 
     // One left alone wakes after three to five minutes; a broken one does not.
-    let nest = (186860, -185000, -3254);
+    let nest = (186_860, -185_000, -3254);
     clear(&mut world, id, BEETLE);
     // The eggs lie where the territory's dice put them: three untouched ones
     // are brought here, so that the nest never holds too few.
@@ -229,7 +229,7 @@ fn the_eggs_of_teredor_and_q460() {
     let broken = seen.pop().unwrap();
     let vitals = world.vitals_mut(broken);
     vitals.dead = true;
-    assert!(alive(&world, id, AWAKENED).is_empty());
+    commons::assert_empty!(alive(&world, id, AWAKENED));
     walk_in(&mut world, beside);
     pass(&mut world, 301);
     assert!(alive(&world, id, AWAKENED).len() >= seen.len());

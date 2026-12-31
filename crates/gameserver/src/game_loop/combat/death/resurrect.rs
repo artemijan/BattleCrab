@@ -100,29 +100,28 @@ pub(crate) fn revive_request(
     let wit_bonus = world
         .objects
         .get_component::<BaseStats>(&reviver_oid)
-        .map(|b| {
+        .map_or(1.0, |b| {
             world
                 .data
                 .stat_bonus
                 .bonus(data::model::stats::BaseStat::Wit, b.wit)
-        })
-        .unwrap_or(1.0);
-    let restore_percent =
-        data::model::formulas::land_rate::calc_resurrect_restore_percent(power as f64, wit_bonus);
+        });
+    let restore_percent = data::model::formulas::land_rate::calc_resurrect_restore_percent(
+        f64::from(power),
+        wit_bonus,
+    );
 
     let lost = if is_pet {
         // A pet's restorable exp is the gap the death penalty opened.
         world
             .objects
             .get_component::<data::model::components::summons::PetOf>(&corpse_oid)
-            .map(|p| (p.exp_before_death - p.exp).max(0))
-            .unwrap_or(0)
+            .map_or(0, |p| (p.exp_before_death - p.exp).max(0))
     } else {
         world
             .objects
             .get_component::<Player>(&target_oid)
-            .map(|p| p.lost_exp_on_death)
-            .unwrap_or(0)
+            .map_or(0, |p| p.lost_exp_on_death)
     };
     let restore_exp = ((lost as f64 * restore_percent) / 100.0).round() as i64;
 
@@ -145,7 +144,7 @@ pub(crate) fn revive_request(
         world,
         target_oid,
         server_packets::confirm_dlg_with(
-            sm_ids::C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT as i32,
+            i32::from(sm_ids::C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT),
             &[
                 server_packets::SmParam::PlayerName(reviver_name),
                 server_packets::SmParam::Long(restore_exp),
@@ -236,13 +235,13 @@ fn revive_target(
 /// config restore already gave the others.
 fn restore_pools(vitals: &mut Vitals, pvitals: &mut PlayerVitals, hp: f64, mp: f64, cp: f64) {
     if hp > 0.0 {
-        vitals.cur_hp = (vitals.max_hp as f64 * hp / 100.0).min(vitals.max_hp as f64);
+        vitals.cur_hp = (f64::from(vitals.max_hp) * hp / 100.0).min(f64::from(vitals.max_hp));
     }
     if mp > 0.0 {
-        vitals.cur_mp = (vitals.max_mp as f64 * mp / 100.0).min(vitals.max_mp as f64);
+        vitals.cur_mp = (f64::from(vitals.max_mp) * mp / 100.0).min(f64::from(vitals.max_mp));
     }
     if cp > 0.0 {
-        pvitals.cur_cp = (pvitals.max_cp as f64 * cp / 100.0).min(pvitals.max_cp as f64);
+        pvitals.cur_cp = (f64::from(pvitals.max_cp) * cp / 100.0).min(f64::from(pvitals.max_cp));
     }
 }
 
@@ -268,9 +267,9 @@ pub(crate) fn do_revive_with(
         restore_pools(
             &mut vitals,
             &mut pvitals,
-            hp_percent as f64,
-            mp_percent as f64,
-            cp_percent as f64,
+            f64::from(hp_percent),
+            f64::from(mp_percent),
+            f64::from(cp_percent),
         );
         take_lost_exp(&mut p, restore_percent)
     };
@@ -429,7 +428,7 @@ pub(crate) fn pet_do_revive(
     );
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet_oid) {
         v.dead = false;
-        let (max_hp, max_mp) = (v.max_hp as f64, v.max_mp as f64);
+        let (max_hp, max_mp) = (f64::from(v.max_hp), f64::from(v.max_mp));
         // `Creature.doRevive`: up to the config share, never down.
         if cfg_hp > 0.0 {
             v.cur_hp = v.cur_hp.max(max_hp * cfg_hp / 100.0).min(max_hp);
@@ -439,10 +438,10 @@ pub(crate) fn pet_do_revive(
         }
         // `reviveAnswer`: "Support for specific HP/MP/CP percentage restored."
         if hp_percent > 0 {
-            v.cur_hp = (max_hp * hp_percent as f64 / 100.0).min(max_hp);
+            v.cur_hp = (max_hp * f64::from(hp_percent) / 100.0).min(max_hp);
         }
         if mp_percent > 0 {
-            v.cur_mp = (max_mp * mp_percent as f64 / 100.0).min(max_mp);
+            v.cur_mp = (max_mp * f64::from(mp_percent) / 100.0).min(max_mp);
         }
     }
     // `Creature.doRevive`: `broadcastPacket(new Revive(this))` — without it
@@ -512,7 +511,7 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
 
     // Party members within range of the corpse, else the earner alone. In a
     // command channel the split spans the whole channel (Java line 452).
-    let range = world.cfg.character.alt_party_range as f64;
+    let range = f64::from(world.cfg.character.alt_party_range);
     let earner_party = world
         .objects
         .get_component::<data::model::components::social::PartyRef>(&earner_oid)

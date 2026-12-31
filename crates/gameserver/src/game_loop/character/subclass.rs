@@ -52,8 +52,7 @@ pub(crate) fn add_subclass(
     let used: Vec<i32> = world
         .objects
         .get_component::<Player>(&player_oid)
-        .map(|p| p.subclasses.iter().map(|s| s.class_index).collect())
-        .unwrap_or_default();
+        .map_or_default(|p| p.subclasses.iter().map(|s| s.class_index).collect());
     let Some(index) = (1..=max).find(|i| !used.contains(i)) else {
         return Err(AddError::SlotsFull);
     };
@@ -263,18 +262,18 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     }
 
     // 2. Load the incoming slot.
-    let (new_class, new_level, new_exp, new_sp, new_vitality) = match target {
-        Some(s) => (s.class_id, s.level, s.exp, s.sp, s.vitality_points),
-        None => {
-            // Back to base: its progress is whatever the base row holds, which
-            // is tracked separately from the subclass slots.
-            let base = world
-                .objects
-                .get_component::<Player>(&player_oid)
-                .map(|p| (p.base_level, p.base_exp, p.base_sp, p.base_vitality_points))
-                .unwrap_or((1, 0, 0, 0));
-            (base_class, base.0, base.1, base.2, base.3)
-        }
+    let (new_class, new_level, new_exp, new_sp, new_vitality) = if let Some(s) = target {
+        (s.class_id, s.level, s.exp, s.sp, s.vitality_points)
+    } else {
+        // Back to base: its progress is whatever the base row holds, which
+        // is tracked separately from the subclass slots.
+        let base = world
+            .objects
+            .get_component::<Player>(&player_oid)
+            .map_or((1, 0, 0, 0), |p| {
+                (p.base_level, p.base_exp, p.base_sp, p.base_vitality_points)
+            });
+        (base_class, base.0, base.1, base.2, base.3)
     };
     if cur_index == 0 {
         // Leaving the base class — stash its progress so returning restores it.
@@ -447,8 +446,7 @@ fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_in
     }
     let outgoing_enchants = world
         .comp_opt::<data::model::components::skills::SkillEnchants>(player_oid)
-        .map(|e| e.0.clone())
-        .unwrap_or_default();
+        .map_or_default(|e| e.0.clone());
     let hero_skills: Vec<(i32, i32)> = world.data.skill_trees.hero_skills().to_vec();
     // `getNobleSkillAutoGetTree`: the noble tree less the Exalted skills.
     let noble_auto_get: Vec<(i32, i32)> = world
@@ -462,7 +460,7 @@ fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_in
     let outgoing: Vec<(i32, i32, i32)> = world
         .objects
         .get_component::<SkillBook>(&player_oid)
-        .map(|b| {
+        .map_or_default(|b| {
             b.0.iter()
                 // Certification skills are never banked: they come back from
                 // their lists below (`onSubChange`). Nor are the mentoring
@@ -478,8 +476,7 @@ fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_in
                 .filter(|(id, _)| !noble_auto_get.iter().any(|(n, _)| n == *id))
                 .map(|(id, lvl)| (*id, *lvl, outgoing_enchants.get(id).copied().unwrap_or(0)))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let incoming = {
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
             return false;
@@ -547,18 +544,16 @@ fn swap_hennas_and_shortcuts(
     let outgoing_henna: Vec<(i32, i32)> = world
         .objects
         .get_component::<data::model::components::skills::HennaSlots>(&player_oid)
-        .map(|h| {
+        .map_or_default(|h| {
             h.0.iter()
                 .enumerate()
                 .filter_map(|(i, d)| d.map(|dye| (i as i32 + 1, dye)))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let outgoing_shortcuts: Vec<data::model::shortcut::Shortcut> = world
         .objects
         .get_component::<data::model::components::player::Shortcuts>(&player_oid)
-        .map(|s| s.0.values().cloned().collect())
-        .unwrap_or_default();
+        .map_or_default(|s| s.0.values().copied().collect());
     let (incoming_henna, incoming_shortcuts) = {
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
             return false;
@@ -642,8 +637,7 @@ fn swap_class_bank(
     let outgoing_dwarven = world
         .objects
         .get_component::<RecipeBook>(&player_oid)
-        .map(|b| b.dwarven.clone())
-        .unwrap_or_default();
+        .map_or_default(|b| b.dwarven.clone());
     if !world.objects.has_component::<ClassBank>(&player_oid) {
         world
             .objects
@@ -663,7 +657,13 @@ fn swap_class_bank(
     // dropped, as the login path drops it.
     let mut incoming_dwarven: Vec<i32> = incoming_dwarven
         .into_iter()
-        .filter(|&id| world.data.recipes.get(id).is_some_and(|r| r.is_dwarven()))
+        .filter(|&id| {
+            world
+                .data
+                .recipes
+                .get(id)
+                .is_some_and(data::recipe_data::RecipeHolder::is_dwarven)
+        })
         .collect();
     // The sorted map's order.
     incoming_dwarven.sort_unstable();
@@ -837,12 +837,11 @@ pub(crate) fn modify_subclass(
 
     // The replacement lands in the freed index. Failure reverts to base, per
     // Java.
-    match add_subclass_at(world, player_oid, new_class_id, class_index, dual) {
-        Ok(()) => set_active_class(world, player_oid, class_index),
-        Err(_) => {
-            set_active_class(world, player_oid, 0);
-            false
-        }
+    if let Ok(()) = add_subclass_at(world, player_oid, new_class_id, class_index, dual) {
+        set_active_class(world, player_oid, class_index)
+    } else {
+        set_active_class(world, player_oid, 0);
+        false
     }
 }
 
@@ -1088,14 +1087,13 @@ pub(crate) fn restore_dual_skills(world: &mut World, player_oid: i32) -> bool {
     let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
         return false;
     };
-    if !(p.is_dual_class_active() || !p.is_subclass_active()) {
+    if !p.is_dual_class_active() && p.is_subclass_active() {
         return false;
     }
     let known = world
         .objects
         .get_component::<data::model::components::player::PlayerVariables>(&player_oid)
-        .map(|v| v.get_int_map(KNOWN_DUAL_SKILLS_VAR))
-        .unwrap_or_default();
+        .map_or_default(|v| v.get_int_map(KNOWN_DUAL_SKILLS_VAR));
     let changed = put_in_book(world, player_oid, known);
     if changed {
         crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
@@ -1152,7 +1150,7 @@ pub(crate) fn carry_progress(world: &mut World, player_oid: i32, level: i32, exp
 /// change between sessions.
 pub(crate) fn clamp_restored(world: &World, subclasses: &mut [SubClass]) {
     let cfg = &world.cfg.character;
-    let table_max = world.data.experience.max_level as i32;
+    let table_max = i32::from(world.data.experience.max_level);
     let max_level = if cfg.max_subclass_level < table_max {
         cfg.max_subclass_level
     } else {

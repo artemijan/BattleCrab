@@ -1,10 +1,11 @@
 //! Punishment runtime (G31) — port of Java `PunishmentManager` +
 //! `PunishmentTask` + the punishment handlers. This slice covers the boot load,
 //! the JAIL effect (confine a player to the GM prison and release on
-//! `//unjail`/expiry), and the login re-apply + JailZone keep-in. Ban /
+//! `//unjail`/expiry), and the login re-apply + `JailZone` keep-in. Ban /
 //! chat-ban / party-ban reuse the same model in later slices.
 
 use crate::game_loop::time::TICKS_PER_SECOND;
+use std::fmt::Write as _;
 use tracing::info;
 
 use crate::game_loop::scheduler::ScheduledTask;
@@ -19,9 +20,9 @@ use db::DbCommand;
 use crate::game_loop::helpers::{client_for_player, player, send_etc_status_update};
 
 /// Java `JailZone.JAIL_IN_LOC` — where a jailed player is teleported.
-const JAIL_IN_LOC: (i32, i32, i32) = (-114356, -249645, -2984);
+const JAIL_IN_LOC: (i32, i32, i32) = (-114_356, -249_645, -2984);
 /// Java `JailZone.JAIL_OUT_LOC` — where a released player is teleported.
-const JAIL_OUT_LOC: (i32, i32, i32) = (17836, 170178, -3507);
+const JAIL_OUT_LOC: (i32, i32, i32) = (17836, 170_178, -3507);
 
 /// Boot restore (Java `PunishmentManager.load`), driven by
 /// `DbEvent::PunishmentsLoaded`: seed the id allocator and register every active
@@ -247,8 +248,8 @@ pub(crate) fn lift_punishment(
 }
 
 /// A punishment's onStart effect on every affected online player (Java handler
-/// `onStart`). JAIL confines, BAN disconnects, CHAT_BAN informs + refreshes the
-/// chat-block icon; PARTY_BAN has no immediate effect (it is a join-time gate).
+/// `onStart`). JAIL confines, BAN disconnects, `CHAT_BAN` informs + refreshes the
+/// chat-block icon; `PARTY_BAN` has no immediate effect (it is a join-time gate).
 fn apply_effect(world: &mut World, task: &Punishment) {
     // `BanHandler`'s ACCOUNT arm: `LoginServerThread.getClient(account)` with
     // no player — a session still at character select — is disconnected too.
@@ -282,7 +283,7 @@ fn apply_effect(world: &mut World, task: &Punishment) {
 }
 
 /// A punishment's onEnd effect on every affected online player (Java handler
-/// `onEnd`). JAIL releases, CHAT_BAN lifts the notice; BAN/PARTY_BAN do nothing.
+/// `onEnd`). JAIL releases, `CHAT_BAN` lifts the notice; `BAN/PARTY_BAN` do nothing.
 fn end_effect(world: &mut World, task: &Punishment) {
     for oid in players_matching(world, task) {
         match task.ptype {
@@ -515,14 +516,15 @@ fn apply_chatban_to_player(world: &mut World, player_oid: i32, expiration: i64) 
         let minutes = (delay % 3600) / 60;
         let mut message = "You've been chat banned for ".to_string();
         if hours > 0 {
-            message.push_str(&format!("{hours} hour{}", if hours > 1 { "s" } else { "" }));
+            let _ = write!(message, "{hours} hour{}", if hours > 1 { "s" } else { "" });
             message.push_str(if minutes > 0 { " and " } else { "." });
         }
         if minutes > 0 || hours == 0 {
-            message.push_str(&format!(
+            let _ = write!(
+                message,
                 "{minutes} minute{}.",
                 if minutes > 1 { "s" } else { "" }
-            ));
+            );
         }
         crate::game_loop::helpers::send_sm_bare_to_player(
             world,
@@ -572,13 +574,12 @@ pub(crate) fn stop_character_punishment(
 // ---------------------------------------------------------------------------
 
 /// Java `Player.isChatBanned` — any of the character's affect keys carries an
-/// active CHAT_BAN.
+/// active `CHAT_BAN`.
 pub(crate) fn is_chat_banned(world: &World, object_id: i32) -> bool {
     let account = world
         .objects
         .get_component::<Player>(&object_id)
-        .map(|p| p.account.clone())
-        .unwrap_or_default();
+        .map_or_default(|p| p.account.clone());
     world.punishments.player_has(
         PunishmentType::ChatBan,
         object_id,
@@ -651,13 +652,11 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
     let account = world
         .objects
         .get_component::<Player>(&object_id)
-        .map(|p| p.account.clone())
-        .unwrap_or_default();
+        .map_or_default(|p| p.account.clone());
     let ip = world
         .clients
         .get(&client_id)
-        .map(|cs| cs.addr().ip().to_string())
-        .unwrap_or_default();
+        .map_or_default(|cs| cs.addr().ip().to_string());
     let hwid = player_hwid(world, object_id);
     // Java `Player.isJailed`: any of the player's affect keys carries a JAIL.
     let jailed = world.punishments.player_has(
@@ -747,7 +746,7 @@ pub(crate) fn show_chat_ban_visual(world: &mut World, object_id: i32) {
     }
 }
 
-/// Whether the player is currently standing in a JailZone.
+/// Whether the player is currently standing in a `JailZone`.
 fn in_jail_zone(world: &World, object_id: i32) -> bool {
     world
         .objects
@@ -755,7 +754,7 @@ fn in_jail_zone(world: &World, object_id: i32) -> bool {
         .is_some_and(|pos| world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z))
 }
 
-/// JailZone keep-in (Java `JailZone.onExit`): a jailed player who has just
+/// `JailZone` keep-in (Java `JailZone.onExit`): a jailed player who has just
 /// left the prison (`was_inside` is the zone state before this
 /// revalidation) is told so at once and teleported back 2 s later
 /// (`TeleportTask`, scattered). Java exempts nobody, a GM included. Called
@@ -822,9 +821,7 @@ pub(crate) fn illegal_action(world: &mut World, object_id: i32, message: &str) {
 
 /// A player's character and account names, empty once they have left the world.
 pub(crate) fn name_and_account(world: &World, object_id: i32) -> (String, String) {
-    player(world, object_id)
-        .map(|p| (p.name.clone(), p.account.clone()))
-        .unwrap_or_default()
+    player(world, object_id).map_or_default(|p| (p.name.clone(), p.account.clone()))
 }
 
 /// Java `Util.handleIllegalPlayerAction`: warn the offender at once (and for
@@ -940,7 +937,7 @@ pub(crate) fn on_illegal_action_punish(
         IllegalActionPunishment::None => {}
         IllegalActionPunishment::Broadcast => broadcast_message_to_gms(world, message),
         IllegalActionPunishment::Kick => {
-            crate::game_loop::helpers::disconnect_player(world, object_id)
+            crate::game_loop::helpers::disconnect_player(world, object_id);
         }
         IllegalActionPunishment::KickBan => {
             start_punishment(

@@ -10,10 +10,10 @@
 //! and refused ten seconds later.
 //!
 //! Round 43 adds the combat side: `Monster.isAutoAttackable`'s fake arm, the
-//! PvP flag a fake player raises when it strikes a playable (its script value,
+//! `PvP` flag a fake player raises when it strikes a playable (its script value,
 //! dropped again by `custom/FakePlayers/PvpFlaggingStopTask`) and the one a
 //! player raises striking it, the kill rewards both ways (`Npc.doDie`'s karma
-//! / PvP, `Player.doDie`'s 150 reputation off the fake player), its shots,
+//! / `PvP`, `Player.doDie`'s 150 reputation off the fake player), its shots,
 //! and the aggro picks of `AttackableAI.thinkActive`. Round 44 adds its loot:
 //! `Attackable.doItemDrop`'s fake-killer drops (`FakePlayerCanDropItems`) and
 //! `AttackableAI.thinkActive`'s pickup of them (`FakePlayerCanPickup`).
@@ -121,23 +121,18 @@ pub(crate) fn drop_loot(world: &mut World, victim: i32, fake: i32, drops: Vec<(i
 /// null, h.getSkill(), null, false)` then `broadcastInfo()` — a herb a fake
 /// player takes works on it at once.
 fn cast_item_skills(world: &mut World, fake: i32, item_id: i32) {
-    let skills: Vec<(i32, i32)> = world
-        .data
-        .item_data
-        .get(item_id)
-        .map(|t| {
-            t.item_skills
-                .iter()
-                .copied()
-                .chain(
-                    t.typed_skills
-                        .iter()
-                        .filter(|s| s.kind != data::item_data::template::ItemSkillType::Normal)
-                        .map(|s| (s.skill_id, s.level)),
-                )
-                .collect()
-        })
-        .unwrap_or_default();
+    let skills: Vec<(i32, i32)> = world.data.item_data.get(item_id).map_or_default(|t| {
+        t.item_skills
+            .iter()
+            .copied()
+            .chain(
+                t.typed_skills
+                    .iter()
+                    .filter(|s| s.kind != data::item_data::template::ItemSkillType::Normal)
+                    .map(|s| (s.skill_id, s.level)),
+            )
+            .collect()
+    });
     for (id, level) in skills {
         if let Some(skill) = crate::game_loop::skills::skill_by_id(world, id, level) {
             crate::game_loop::skills::cast::trigger_cast_at_own_target(world, fake, fake, skill);
@@ -221,7 +216,8 @@ pub(crate) fn monster_auto_attackable(world: &World, attacker: i32, target: i32)
     if !super::npc_template(world, target)?.is_monster() {
         return None;
     }
-    let attacker_is_monster = super::npc_template(world, attacker).is_some_and(|t| t.is_monster())
+    let attacker_is_monster = super::npc_template(world, attacker)
+        .is_some_and(data::npc_data::NpcTemplate::is_monster)
         && crate::game_loop::servitor::owner_of(world, attacker).is_none();
     Some(
         world.cfg.custom_misc.fake_player_auto_attackable
@@ -323,8 +319,8 @@ fn notify_flag_check(world: &mut World, npc: i32) {
 /// `Npc.doDie`'s fake-player arm: a playable's kill of an unflagged fake
 /// player with no karma (`isScriptValue(0) && getReputation() >= 0`) costs
 /// the killer's player karma and counts a PK (`FakePlayerUnflaggedKillsKarma`),
-/// with the PK reward item; any other counts a PvP kill
-/// (`FakePlayerKillsRewardPvP`) with the PvP reward item. The announcement
+/// with the PK reward item; any other counts a `PvP` kill
+/// (`FakePlayerKillsRewardPvP`) with the `PvP` reward item. The announcement
 /// lines (`AnnouncePkPvP`, off on this dist) are not ported for any kill.
 pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
     use crate::game_loop::combat::pvp;
@@ -479,7 +475,8 @@ pub(crate) fn pick_target(world: &mut World, npc: i32, aggro_range: i32) {
             (fpc && fake)
                 || (monsters
                     && !fake
-                    && super::npc_template(world, t).is_some_and(|t| t.is_monster()))
+                    && super::npc_template(world, t)
+                        .is_some_and(data::npc_data::NpcTemplate::is_monster))
                 || (players && world.objects.has_component::<data::model::Player>(&t))
         })
         .collect();
@@ -529,20 +526,20 @@ pub(crate) fn notice_fake_players(world: &mut World, npc: i32, range: f64) {
     // leaves alone a fake player standing in a peace zone that is also a
     // `NO_PVP` one.
     let peace_spared = !world.cfg.npc.alt_mob_agro_in_peace_zone
-        && super::npc_template(world, npc).is_some_and(|t| t.is_monster());
+        && super::npc_template(world, npc).is_some_and(data::npc_data::NpcTemplate::is_monster);
     let seen: Vec<i32> = live_creatures_in_range(world, npc, range)
         .into_iter()
         .filter(|&t| {
-            is_fake(world, t)
-                && !(peace_spared
+            !(!is_fake(world, t)
+                || helpers::is_alike_dead(world, t)
+                || crate::game_loop::combat::damage_message::is_invul(world, t)
+                || peace_spared
                     && crate::game_loop::space::zones::in_zone(
                         world,
                         t,
                         data::zone_data::ZoneKind::Peace,
                     )
                     && crate::game_loop::space::zones::in_no_pvp(world, t))
-                && !helpers::is_alike_dead(world, t)
-                && !crate::game_loop::combat::damage_message::is_invul(world, t)
                 && crate::game_loop::combat::target::attackable::is_auto_attackable(world, npc, t)
                 && crate::game_loop::space::position::maybe_position(world, t).is_some_and(|to| {
                     crate::game_loop::space::position::can_see_object(world, npc, &from, t, &to)

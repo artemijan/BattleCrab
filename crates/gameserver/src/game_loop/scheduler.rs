@@ -1,5 +1,5 @@
 //! One-shot timer scheduler — the Rust replacement for the ~300
-//! `ThreadPool.schedule(runnable, delay)` call sites (THREADING_MODEL §2).
+//! `ThreadPool.schedule(runnable, delay)` call sites (`THREADING_MODEL` §2).
 //!
 //! Entries are keyed by the tick they fire on and **capture object IDs, never
 //! references**. When a timer fires and its target is already gone, the task is
@@ -225,7 +225,7 @@ pub enum ScheduledTask {
     BaiumCinematic {
         step: u8,
     },
-    /// Baium's 60 s CHECK_ATTACK beat: 30-min-idle reset (revert to stone +
+    /// Baium's 60 s `CHECK_ATTACK` beat: 30-min-idle reset (revert to stone +
     /// clear the zone) or a `<75%`-HP self-heal after 5 min without a hit.
     /// Carries the live Baium it watches, so an ended fight's beat stops.
     BaiumCheckAttack {
@@ -630,7 +630,7 @@ pub enum ScheduledTask {
         cast_seq: u64,
     },
     /// One `SkillChannelizer.run()` tick of a `CA1` cast (G19,
-    /// PLAN_G19_GROUND_CHANNELING.md): MP upkeep, re-sweep, apply the
+    /// `PLAN_G19_GROUND_CHANNELING.md)`: MP upkeep, re-sweep, apply the
     /// CHANNELING effect scope. Re-schedules itself while the cast (matched
     /// by `cast_seq`, same stale contract as the other cast phases) lives —
     /// `stop_casting` removing the `Casting` component is Java's
@@ -640,7 +640,7 @@ pub enum ScheduledTask {
         cast_seq: u64,
     },
     /// An `EffectPoint` totem's fixed-rate `union_skill` cast (G19,
-    /// PLAN_G19_SYMBOLS.md). Re-schedules itself while the totem lives; a
+    /// `PLAN_G19_SYMBOLS.md`). Re-schedules itself while the totem lives; a
     /// dead/despawned totem ends the series (Java cancels the task in
     /// `deleteMe`).
     EffectPointCast {
@@ -895,7 +895,7 @@ pub enum ScheduledTask {
         clan_id: i32,
     },
     /// A non-mutual clan war's 7-day answer window elapsed (`ClanWar.
-    /// clanWarTimeout`): if still BLOOD_DECLARATION the war becomes TIE and is
+    /// clanWarTimeout`): if still `BLOOD_DECLARATION` the war becomes TIE and is
     /// torn down. Re-armed at boot; a war gone MUTUAL makes this a no-op.
     ClanWarTimeout {
         attacker: i32,
@@ -1089,7 +1089,7 @@ pub enum ScheduledTask {
         door_object_id: i32,
         seq: u64,
     },
-    /// `Door.TimerOpen`: a BY_TIME door's cycle toggle; reschedules itself.
+    /// `Door.TimerOpen`: a `BY_TIME` door's cycle toggle; reschedules itself.
     DoorTimerToggle {
         door_object_id: i32,
     },
@@ -1122,7 +1122,7 @@ pub enum ScheduledTask {
     CommissionExpire {
         commission_id: i64,
     },
-    /// MentorGuide's `REMOVE_BUFFS <mentorId>` quest timer: five minutes
+    /// `MentorGuide`'s `REMOVE_BUFFS <mentorId>` quest timer: five minutes
     /// after a mentor logs out, their online mentees lose Mentor's Guidance.
     /// Stale unless `seq` is still the mentor's in `Mentoring`.
     MentorBuffsRemoval {
@@ -1214,17 +1214,17 @@ pub enum ScheduledTask {
     MailExpire {
         message_id: i32,
     },
-    /// TvT's registration window closed (`startQuestTimer("TeleportToArena",
+    /// `TvT`'s registration window closed (`startQuestTimer("TeleportToArena",
     /// REGISTRATION_TIME)`, G28): prune offline registrants and either stand up
     /// the arena or cancel for too few players. A singleton event, so no key.
     TvtTeleportToArena,
-    /// TvT's warm-up ended (`startQuestTimer("StartFight", WAIT_TIME)`, G28):
+    /// `TvT`'s warm-up ended (`startQuestTimer("StartFight", WAIT_TIME)`, G28):
     /// open the arena doors and start the fight timer.
     TvtStartFight,
-    /// TvT's fight ended (`startQuestTimer("EndFight", FIGHT_TIME)`, G28):
+    /// `TvT`'s fight ended (`startQuestTimer("EndFight", FIGHT_TIME)`, G28):
     /// resolve the winner, reward, and tear the arena down.
     TvtEndFight,
-    /// A killed TvT participant's timed respawn (`startQuestTimer(
+    /// A killed `TvT` participant's timed respawn (`startQuestTimer(
     /// "ResurrectPlayer", 10000, killedPlayer)`, G28): revive at the team spawn
     /// with the Ghost Walking invulnerability. Keyed by the victim's object id;
     /// a stale timer no-ops via the still-dead / still-on-event guard.
@@ -1238,7 +1238,7 @@ pub enum ScheduledTask {
         index: usize,
         pattern: String,
     },
-    /// A TvT participant's inactivity clock (Java's `KickPlayer<oid>` /
+    /// A `TvT` participant's inactivity clock (Java's `KickPlayer<oid>` /
     /// `KickPlayerWarning<oid>` quest timers): half-way through, a screen
     /// warning; at the end, the player is ejected from the arena. Re-armed on
     /// every headquarters entry, cancelled on exit — `seq` is the player's
@@ -1248,7 +1248,7 @@ pub enum ScheduledTask {
         warning: bool,
         seq: u64,
     },
-    /// One tick of TvT's second-by-second countdown (Java's `"10"`…`"1"`
+    /// One tick of `TvT`'s second-by-second countdown (Java's `"10"`…`"1"`
     /// quest timers): show the number on the arena's screen. `seq` is the
     /// chain's generation — a forfeit or early end bumps it and every pending
     /// tick from the old chain is dropped.
@@ -1256,16 +1256,16 @@ pub enum ScheduledTask {
         seconds: i32,
         seq: u64,
     },
-    /// TvT's `"RegistrationWarn:<n>"`: the minutes the registration has
+    /// `TvT`'s `"RegistrationWarn:<n>"`: the minutes the registration has
     /// left, announced. `seq` is the event's countdown generation.
     TvtRegistrationWarn {
         minutes: i32,
         seq: u64,
     },
-    /// TvT's end-of-match scoreboard (`startQuestTimer("ScoreBoard", 3500)`,
+    /// `TvT`'s end-of-match scoreboard (`startQuestTimer("ScoreBoard", 3500)`,
     /// G28): broadcast `ExPVPMatchCCRecord::FINISH`.
     TvtScoreBoard,
-    /// TvT's teleport-out (`startQuestTimer("TeleportOut", 7000)`, G28): unfreeze
+    /// `TvT`'s teleport-out (`startQuestTimer("TeleportOut", 7000)`, G28): unfreeze
     /// participants and tear the arena down.
     TvtTeleportOut,
     /// The Monster Race's 1-second cycle beat (Java `MonsterRace.Announcement`
@@ -1373,6 +1373,7 @@ pub struct Scheduler {
 }
 
 impl Scheduler {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -1390,7 +1391,7 @@ impl Scheduler {
         self.heap.retain(|e| !pred(&e.task));
     }
 
-    /// Pop every task due at or before `now`, in (fire_at, insertion) order.
+    /// Pop every task due at or before `now`, in (`fire_at`, insertion) order.
     /// The caller runs each against `&mut World`.
     pub fn drain_due(&mut self, now: u64) -> Vec<ScheduledTask> {
         let mut due = Vec::new();
@@ -1406,6 +1407,7 @@ impl Scheduler {
     /// Ticks that currently have work queued — a test hook for asserting a
     /// scheduled sequence's *shape* rather than its individual entries.
     #[cfg(test)]
+    #[must_use]
     pub fn pending_ticks_for_test(&self) -> Vec<u64> {
         self.heap.iter().map(|e| e.fire_at).collect()
     }
@@ -1413,6 +1415,7 @@ impl Scheduler {
     /// The task variants currently queued — a test hook for asserting *which*
     /// tasks are pending (not just how many), e.g. counting `SiegeStart`s.
     #[cfg(test)]
+    #[must_use]
     pub fn pending_tasks_for_test(&self) -> Vec<ScheduledTask> {
         self.heap.iter().map(|e| e.task.clone()).collect()
     }
@@ -1420,6 +1423,7 @@ impl Scheduler {
     /// Both together, for a test that needs to find *when* a particular task
     /// is due (e.g. the raid respawn window a config multiplier scaled).
     #[cfg(test)]
+    #[must_use]
     pub fn pending_for_test(&self) -> Vec<(u64, ScheduledTask)> {
         self.heap
             .iter()
@@ -1427,10 +1431,12 @@ impl Scheduler {
             .collect()
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.heap.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.heap.is_empty()
     }
@@ -1447,7 +1453,7 @@ mod tests {
         s.schedule(3, ScheduledTask::Noop { object_id: 1 });
         s.schedule(5, ScheduledTask::Noop { object_id: 3 });
 
-        assert!(s.drain_due(2).is_empty());
+        commons::assert_empty!(s.drain_due(2));
         assert_eq!(s.drain_due(3), vec![ScheduledTask::Noop { object_id: 1 }]);
         assert_eq!(
             s.drain_due(10),

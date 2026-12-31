@@ -41,9 +41,9 @@ pub(crate) fn run_regen_tick(world: &mut World) {
             .zip(world.objects.get_component::<PlayerVitals>(&object_id))
             .is_none_or(|(v, pv)| {
                 v.dead
-                    || (v.cur_hp >= v.max_hp as f64
-                        && v.cur_mp >= v.max_mp as f64
-                        && pv.cur_cp >= pv.max_cp as f64)
+                    || (v.cur_hp >= f64::from(v.max_hp)
+                        && v.cur_mp >= f64::from(v.max_mp)
+                        && pv.cur_cp >= f64::from(pv.max_cp))
             });
         // A duellist knocked out has `stopHpMpRegeneration()` until the duel
         // lets them go.
@@ -317,9 +317,9 @@ static DEFAULT_TEMPLATE: std::sync::LazyLock<data::player_template::PlayerTempla
 /// them. `(0, 0)` everywhere else, and for whom the tree does not affect (the
 /// Elven Village trees list elves only, `affectedRace`).
 pub(crate) fn mother_tree_regen_bonus(world: &World, object_id: i32) -> (f64, f64) {
-    crate::game_loop::space::zones::mother_tree_of(world, object_id)
-        .map(|z| (f64::from(z.hp_regen_bonus), f64::from(z.mp_regen_bonus)))
-        .unwrap_or((0.0, 0.0))
+    crate::game_loop::space::zones::mother_tree_of(world, object_id).map_or((0.0, 0.0), |z| {
+        (f64::from(z.hp_regen_bonus), f64::from(z.mp_regen_bonus))
+    })
 }
 
 /// `HP_REGEN` / `MP_REGEN` function (Java `RegenHPFinalizer`/`RegenMPFinalizer`,
@@ -525,7 +525,7 @@ pub(crate) fn regen_player(
             mother_tree.0,
             cfg_mult.0,
         );
-        vitals.cur_hp = (vitals.cur_hp + regen).min(vitals.max_hp as f64);
+        vitals.cur_hp = (vitals.cur_hp + regen).min(f64::from(vitals.max_hp));
         updates.push((
             server_packets::status_update_type::CUR_HP,
             vitals.cur_hp as i32,
@@ -543,7 +543,7 @@ pub(crate) fn regen_player(
             mother_tree.1,
             cfg_mult.1,
         );
-        vitals.cur_mp = (vitals.cur_mp + regen).min(vitals.max_mp as f64);
+        vitals.cur_mp = (vitals.cur_mp + regen).min(f64::from(vitals.max_mp));
         updates.push((
             server_packets::status_update_type::CUR_MP,
             vitals.cur_mp as i32,
@@ -551,7 +551,7 @@ pub(crate) fn regen_player(
     }
     if pvitals.cur_cp < cp_cap {
         let regen = player_cp_regen(p, base, mods, move_type, data, cfg_mult.2);
-        pvitals.cur_cp = (pvitals.cur_cp + regen).min(pvitals.max_cp as f64);
+        pvitals.cur_cp = (pvitals.cur_cp + regen).min(f64::from(pvitals.max_cp));
         updates.push((
             server_packets::status_update_type::CUR_CP,
             pvitals.cur_cp as i32,
@@ -594,7 +594,8 @@ pub(crate) fn run_npc_regen_tick(world: &mut World) {
     world
         .objects
         .for_each_mut::<(&Npc, &Vitals, Option<&NpcRegenTask>)>(|(npc, v, task)| {
-            let wounded = !v.dead && (v.cur_hp < v.max_hp as f64 || v.cur_mp < v.max_mp as f64);
+            let wounded =
+                !v.dead && (v.cur_hp < f64::from(v.max_hp) || v.cur_mp < f64::from(v.max_mp));
             match (wounded, task) {
                 (true, None) => started.push(npc.object_id),
                 (true, Some(t)) if t.next_tick <= now => due.push((npc.object_id, npc.npc_id)),
@@ -630,7 +631,7 @@ pub(crate) fn regen_all_npcs_now(world: &mut World) {
     use data::model::npc::Npc;
     let mut wounded: Vec<(i32, i32)> = Vec::new();
     world.objects.for_each_mut::<(&Npc, &Vitals)>(|(npc, v)| {
-        if !v.dead && (v.cur_hp < v.max_hp as f64 || v.cur_mp < v.max_mp as f64) {
+        if !v.dead && (v.cur_hp < f64::from(v.max_hp) || v.cur_mp < f64::from(v.max_mp)) {
             wounded.push((npc.object_id, npc.npc_id));
         }
     });
@@ -657,8 +658,8 @@ fn npc_regen_beat(world: &mut World, oid: i32, npc_id: i32) {
         }
         let before_hp = v.cur_hp;
         let before_mp = v.cur_mp as i32;
-        v.cur_hp = (v.cur_hp + hp_regen).min(v.max_hp as f64);
-        v.cur_mp = (v.cur_mp + mp_regen).min(v.max_mp as f64);
+        v.cur_hp = (v.cur_hp + hp_regen).min(f64::from(v.max_hp));
+        v.cur_mp = (v.cur_mp + mp_regen).min(f64::from(v.max_mp));
         // `setCurrentHpMp`: HP compares the doubles, MP the old `(int)`
         // against the new double — either change broadcasts.
         v.cur_hp != before_hp || f64::from(before_mp) != v.cur_mp
@@ -686,8 +687,8 @@ pub(crate) fn broadcast_npc_status(world: &mut World, oid: i32) {
     );
 }
 
-/// `Creature.broadcastStatusUpdate` for a non-player creature: MAX_HP and
-/// CUR_HP always, then the MP pair through `computeStatusUpdate`, each only when
+/// `Creature.broadcastStatusUpdate` for a non-player creature: `MAX_HP` and
+/// `CUR_HP` always, then the MP pair through `computeStatusUpdate`, each only when
 /// it differs from what was last broadcast (`MpStatusSent`, which this
 /// updates). An NPC starts with its spawn values cached (`Npc`'s
 /// `initStatusUpdateCache` and the spawn's `fullRestore`): full MP.

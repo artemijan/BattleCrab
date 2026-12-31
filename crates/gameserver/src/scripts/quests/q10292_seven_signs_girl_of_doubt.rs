@@ -115,8 +115,8 @@ impl QuestScript for Q10292SevenSignsGirlOfDoubt {
                     ctx.unset(FELLED);
                     let world = ctx.npc_instance();
                     for (id, at) in [
-                        (CREATURE_OF_THE_DUSK1, (89440, -238016, -9632, 335)),
-                        (CREATURE_OF_THE_DUSK2, (89524, -238131, -9632, 56)),
+                        (CREATURE_OF_THE_DUSK1, (89440, -238_016, -9632, 335)),
+                        (CREATURE_OF_THE_DUSK2, (89524, -238_131, -9632, 56)),
                     ] {
                         ctx.add_spawn(id, at, false, CREATURE_TIME_MS, world);
                     }

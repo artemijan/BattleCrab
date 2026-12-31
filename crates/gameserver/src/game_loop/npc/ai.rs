@@ -385,7 +385,7 @@ pub(crate) fn on_npc_arrived_revalidate(world: &mut World, npc_oid: i32) {
 ///
 /// - Not while casting: `notifyAction`'s "happens e.g. from stopmove but we
 ///   don't process it if we're casting" skips the whole `onActionArrived`
-///   (the zone revalidate, MOVE_TO → ACTIVE, the event and the think).
+///   (the zone revalidate, `MOVE_TO` → ACTIVE, the event and the think).
 /// - `revalidateZone(true)`: a short walk across a zone border is not left to
 ///   the 100-unit filter.
 /// - `moveToNextRoutePoint`: a move still on a geodata route goes on to its
@@ -395,7 +395,7 @@ pub(crate) fn on_npc_arrived_revalidate(world: &mut World, npc_oid: i32) {
 ///   this finds nothing.
 /// - `clientStoppedMoving`: a `moveToPawn` offset still set (the end of a
 ///   direct chase leg) is zeroed and `StopMove` broadcast.
-/// - MOVE_TO → ACTIVE, then the think, right away instead of at the next 1 s
+/// - `MOVE_TO` → ACTIVE, then the think, right away instead of at the next 1 s
 ///   AI period. This is what makes a mob swing the moment it closes:
 ///   `moveToPawn` shortens the chase destination to `range - 5`, so arrival
 ///   *is* "in attack range". A move issued from inside the NPC's own think
@@ -453,7 +453,7 @@ fn move_to_next_route_point(world: &mut World, npc_oid: i32) -> bool {
     let on_route = world
         .objects
         .get_component::<Movement>(&npc_oid)
-        .map(|Movement(m)| m.geo_path.as_ref().is_some_and(|p| p.has_next()));
+        .map(Movement::has_next_point);
     let Some(on_route) = on_route else {
         return false;
     };

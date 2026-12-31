@@ -25,8 +25,8 @@ const KEGOR: i32 = 32761;
 const SIRRA: i32 = 32762;
 /// Jinia at the castle gate.
 const JINIA2: i32 = 32781;
-const EXIT_LOC: (i32, i32, i32) = (113793, -109342, -845);
-const FREYA_LOC: (i32, i32, i32) = (103045, -124361, -2768);
+const EXIT_LOC: (i32, i32, i32) = (113_793, -109_342, -845);
+const FREYA_LOC: (i32, i32, i32) = (103_045, -124_361, -2768);
 const SIRRA_LOC: (i32, i32, i32, i32) = (-23905, -8790, -5384, 56238);
 const MIN_LEVEL: i32 = 82;
 
@@ -35,7 +35,7 @@ const STEP: &str = "ex";
 /// `STEP` while Sirra waits to be spoken to.
 pub const SIRRA_WAITS: i32 = 3;
 
-const THERE_S_NOTHING_YOU_CAN_T_SAY_I_CAN_T_LISTEN_TO_YOU_ANYMORE: i32 = 528551;
+const THERE_S_NOTHING_YOU_CAN_T_SAY_I_CAN_T_LISTEN_TO_YOU_ANYMORE: i32 = 528_551;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -65,6 +65,7 @@ pub(in crate::scripts) fn rafforty_opens(ctx: &mut QuestCtx, done: &str) -> Opti
 }
 
 /// `STEP`, -1 when the hideout talk is not on.
+#[must_use]
 pub fn hideout_step(ctx: &QuestCtx) -> i32 {
     if ctx.is_started() && ctx.is_memo_state(1) {
         ctx.get_int(STEP)

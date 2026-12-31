@@ -1,4 +1,4 @@
-//! Player persistence: the World → PlayerSaveData serialization, immediate
+//! Player persistence: the World → `PlayerSaveData` serialization, immediate
 //! and shutdown saves, and the store-then-remove leave path.
 
 use crate::game_loop::clans::clan_of_or_zero;
@@ -207,8 +207,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let mut items = world
         .objects
         .get_component::<Inventory>(&object_id)
-        .map(Inventory::to_rows)
-        .unwrap_or_default();
+        .map_or_default(Inventory::to_rows);
     if let Some(wh) = world
         .objects
         .get_component::<data::model::inventory::Warehouse>(&object_id)
@@ -231,8 +230,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     }
     let skill_enchants = world
         .comp_opt::<data::model::components::skills::SkillEnchants>(object_id)
-        .map(|e| e.0.clone())
-        .unwrap_or_default();
+        .map_or_default(|e| e.0.clone());
     let transform_granted = world
         .objects
         .get_component::<data::model::components::skills::TransformGrantedSkills>(&object_id);
@@ -242,7 +240,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let skills = world
         .objects
         .get_component::<SkillBook>(&object_id)
-        .map(|s| {
+        .map_or_default(|s| {
             s.0.iter()
                 // Transform-only skills (Dismount 839, Dissonance 5437, …)
                 // sit in the live book while transformed but are session-only
@@ -289,23 +287,19 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                     Some((id, lvl, skill_enchants.get(&id).copied().unwrap_or(0)))
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let shortcuts = world
         .objects
         .get_component::<Shortcuts>(&object_id)
-        .map(|s| s.0.values().cloned().collect())
-        .unwrap_or_default();
+        .map_or_default(|s| s.0.values().copied().collect());
     let macros = world
         .objects
         .get_component::<Macros>(&object_id)
-        .map(|m| m.entries.clone())
-        .unwrap_or_default();
+        .map_or_default(|m| m.entries.clone());
     let quests = world
         .objects
         .get_component::<Quests>(&object_id)
-        .map(|q| q.0.clone())
-        .unwrap_or_default();
+        .map_or_default(|q| q.0.clone());
 
     let skill_reuses = reuses_to_save(
         world,
@@ -326,38 +320,34 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let hennas = world
         .objects
         .get_component::<data::model::components::skills::HennaSlots>(&object_id)
-        .map(henna_rows)
-        .unwrap_or_default();
+        .map_or_default(henna_rows);
 
     // Registered recipes as (list_id, is_dwarven) — the component already keeps
     // the two books split, so the flag is known without a RecipeData lookup.
     let recipe_book = world
         .objects
         .get_component::<data::model::components::commerce::RecipeBook>(&object_id)
-        .map(|rb| {
+        .map_or_default(|rb| {
             rb.dwarven
                 .iter()
                 .map(|&id| (id, true))
                 .chain(rb.common.iter().map(|&id| (id, false)))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
 
     // A live servitor's row is captured the same way the pet's is: by the
     // caller, before the summon leaves the world.
     let summons = world
         .objects
         .get_component::<data::model::components::summons::PlayerSummons>(&object_id)
-        .map(|s| s.0.clone())
-        .unwrap_or_default();
+        .map_or_default(|s| s.0.clone());
 
     // What the summons were put away with (`Summon.storeEffect`, written at
     // each unsummon — the logout one included — into the component).
     let summon_effects = world
         .objects
         .get_component::<data::model::components::summons::StoredSummonEffects>(&object_id)
-        .map(|e| e.0.clone())
-        .unwrap_or_default();
+        .map_or_default(|e| e.0.clone());
 
     // `PlayerPets` is expected to already carry the live pet's state: callers
     // run `servitor::sync_pet_row` first (it needs `&mut World` for the store
@@ -365,25 +355,23 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     let pets = world
         .objects
         .get_component::<data::model::components::summons::PlayerPets>(&object_id)
-        .map(|p| p.0.values().cloned().collect())
-        .unwrap_or_default();
+        .map_or_default(|p| p.0.values().cloned().collect());
 
     // `PlayerVariables.storeMe` — the whole map, flushed with the character.
     let variables = world
         .objects
         .get_component::<data::model::components::player::PlayerVariables>(&object_id)
-        .map(|v| {
+        .map_or_default(|v| {
             v.0.iter()
                 .map(|(k, val)| (k.clone(), val.clone()))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
 
     let (mut skills_by_index, mut hennas_by_index, mut shortcuts_by_index, class_index, subclasses) =
         world
             .objects
             .get_component::<data::model::Player>(&object_id)
-            .map(|p| {
+            .map_or_default(|p| {
                 (
                     p.skills_by_index.clone(),
                     p.hennas_by_index.clone(),
@@ -391,8 +379,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                     p.class_index,
                     p.live_subclasses(),
                 )
-            })
-            .unwrap_or_default();
+            });
     // Same session-only filter as the active book above, for banked subclass
     // books (rows an older build leaked; a subclass switch is refused while
     // transformed, so no live transform skill is ever banked).

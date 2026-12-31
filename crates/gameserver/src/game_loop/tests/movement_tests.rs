@@ -20,7 +20,7 @@ fn assert_click_saved(world: &World, rx: &mut UnboundedReceiver<bytes::Bytes>, w
     ));
 }
 
-/// A move click during a cast is rejected (ActionFailed, cast keeps going)
+/// A move click during a cast is rejected (`ActionFailed`, cast keeps going)
 /// but saved as the next intention, and the move starts by itself once the
 /// cast stops — Java `PlayerAI.onIntentionMoveTo`'s `saveNextIntention` +
 /// `onEvtFinishCasting`.
@@ -492,7 +492,7 @@ fn validate_position_ignored_while_teleporting() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4001, 1000, 1000, 0);
-    death::teleport_player(&mut world, 4001, 48765, 248461, -6160);
+    death::teleport_player(&mut world, 4001, 48765, 248_461, -6160);
     // The "teleport finished" packet must reach the player, or the client
     // never leaves the loading screen.
     assert!(
@@ -508,7 +508,7 @@ fn validate_position_ignored_while_teleporting() {
     let pos = *world.position(4001);
     assert_eq!(
         (pos.x, pos.y, pos.z),
-        (48765, 248461, -6155),
+        (48765, 248_461, -6155),
         "teleport destination kept (z lifted by 5)"
     );
     assert!(
@@ -522,12 +522,12 @@ fn validate_position_ignored_while_teleporting() {
     handle_validate_position(
         &mut world,
         1,
-        &validate_position_body(48765, 248461, -6160, 0),
+        &validate_position_body(48765, 248_461, -6160, 0),
     );
     let c = world.comp::<ClientPos>(4001);
     assert_eq!(
         (c.x, c.y, c.z),
-        (48765, 248461, -6160),
+        (48765, 248_461, -6160),
         "client pos tracked again"
     );
 }
@@ -547,7 +547,7 @@ fn the_teleport_watchdog_completes_a_teleport_only_when_configured_and_unanswere
     let mut rx = ingame_player(&mut world, 1, 4001, 1000, 1000, 0);
     assert_eq!(world.cfg.character.teleport_watchdog_timeout_ticks, 0);
 
-    death::teleport_player(&mut world, 4001, 48765, 248461, -6160);
+    death::teleport_player(&mut world, 4001, 48765, 248_461, -6160);
     assert!(
         world.teleport_watchdog_due.is_empty(),
         "nothing armed while the feature is disabled"
@@ -575,7 +575,7 @@ fn the_teleport_watchdog_completes_a_teleport_only_when_configured_and_unanswere
 
     // The next teleport, 30 s later, gets its own full window.
     world.tick += 300;
-    death::teleport_player(&mut world, 4001, 48765, 248461, -6160);
+    death::teleport_player(&mut world, 4001, 48765, 248_461, -6160);
     assert_eq!(
         world.teleport_watchdog_due.get(&4001),
         Some(&(world.tick + 600))
@@ -617,7 +617,7 @@ pub(crate) fn walking_to_cast(npc_oid: i32) -> (World, UnboundedReceiver<bytes::
 }
 
 /// A move click while walking to cast abandons the cast intention (Java: the
-/// new MOVE_TO intention replaces CAST) — the player never casts.
+/// new `MOVE_TO` intention replaces CAST) — the player never casts.
 #[test]
 fn move_click_cancels_walk_to_cast() {
     let (mut world, mut a_rx) = walking_to_cast(NPC_OID + 10);
@@ -746,7 +746,7 @@ fn client_stuck(world: &mut World, at: (i32, i32, i32), heading: i32) {
 /// stopped, and tells everyone (including the mover — Java's
 /// `broadcastPacket` on `StopMove` from `clientStopMoving`) to stop the
 /// animation. That is a walk under an attack intention, which survives; a
-/// MOVE_TO or CAST walk goes IDLE first and stops at the server's position
+/// `MOVE_TO` or CAST walk goes IDLE first and stops at the server's position
 /// (`saved_action_tests`).
 ///
 /// From a player standing still it moves nothing: `clientStopMoving` stops only
@@ -1645,7 +1645,7 @@ fn an_attack_click_during_a_cast_is_refused_not_kept() {
 
 /// `PlayableAI.onIntentionAttack`'s cursed-weapon pair: a character at level
 /// 20 or below cannot attack a cursed-weapon wielder (and the other way
-/// round) — INCORRECT_TARGET, no attack.
+/// round) — `INCORRECT_TARGET`, no attack.
 #[test]
 fn a_low_level_player_cannot_attack_a_cursed_weapon_wielder() {
     use data::model::components::combat::Intent;

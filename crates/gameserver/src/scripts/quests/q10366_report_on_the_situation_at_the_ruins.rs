@@ -21,7 +21,7 @@ const MONSTERS: [i32; 4] = [22993, 22994, 22995, 23122];
 const MIN_LEVEL: i32 = 17;
 const MAX_LEVEL: i32 = 25;
 const KILL_COUNT_VAR: &str = "KillCount";
-const DEFEAT_THE_HUSKS: (i32, bool) = (536606, true);
+const DEFEAT_THE_HUSKS: (i32, bool) = (536_606, true);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -37,7 +37,7 @@ const BUTTONS: &[Button] = &[
     ("32978-02.htm", Show),
     ("32978-02a.htm", Show),
     ("32978-03.htm", Accept),
-    ("32978-06.html", ShowAndDo(2, &[ExpSp(114000, 15), Finish])),
+    ("32978-06.html", ShowAndDo(2, &[ExpSp(114_000, 15), Finish])),
 ];
 
 pub struct Q10366ReportOnTheSituationAtTheRuins;

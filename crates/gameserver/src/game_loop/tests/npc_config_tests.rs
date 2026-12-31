@@ -114,7 +114,7 @@ fn the_pet_bag_stops_at_the_configured_slot_count() {
     let _rx = ingame_caster(&mut world, 1, owner, 0, 0);
     world
         .objects
-        .add_components(&owner, (PetInventory(Default::default()),));
+        .add_components(&owner, (PetInventory(Inventory::default()),));
 
     // Three distinct non-stackable items, plus one stackable.
     for (i, id) in [9_101, 9_102, 9_103].into_iter().enumerate() {

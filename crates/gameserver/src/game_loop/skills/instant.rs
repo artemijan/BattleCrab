@@ -145,8 +145,7 @@ pub(super) fn open_chest(world: &mut World, ctx: &CastCtx) {
         let max_hp = world
             .objects
             .get_component::<Vitals>(&target_oid)
-            .map(|v| v.max_hp as f64)
-            .unwrap_or(0.0);
+            .map_or(0.0, |v| f64::from(v.max_hp));
         // `chest.reduceCurrentHp(chest.getMaxHp(), player, skill)`.
         crate::game_loop::combat::apply_physical_damage(
             world,
@@ -181,7 +180,7 @@ pub(super) fn unsummon(world: &mut World, ctx: &CastCtx, skill: &Skill, chance: 
         if skill.magic_level > 0 && (target_level - 9) > skill.magic_level {
             return;
         }
-        let rate = chance as f64
+        let rate = f64::from(chance)
             * effects::attribute_mod(world, caster_oid, target_oid, skill)
             * effects::calc_general_trait_bonus(
                 world,
@@ -190,7 +189,7 @@ pub(super) fn unsummon(world: &mut World, ctx: &CastCtx, skill: &Skill, chance: 
                 skill.trait_type,
                 false,
             );
-        if rate < 100.0 && rate <= world.roll(100) as f64 {
+        if rate < 100.0 && rate <= f64::from(world.roll(100)) {
             return;
         }
     }

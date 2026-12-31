@@ -33,7 +33,7 @@ const TEMPLATE_ID: i32 = 254;
 const ERT_QUEST_A: i32 = 110;
 const ERT_QUEST_B: i32 = 111;
 /// `NpcStringId.TALK_TO_THE_MYSTERIOUS_WIZARD`.
-const TALK_TO_THE_MYSTERIOUS_WIZARD: i32 = 575214;
+const TALK_TO_THE_MYSTERIOUS_WIZARD: i32 = 575_214;
 
 pub struct FortressOfTheDead;
 

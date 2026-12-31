@@ -130,8 +130,7 @@ fn gm_trade_restricted_items_gates_dropping_bound_and_quest_items() {
         let dropped = world
             .objects
             .get_component::<data::model::inventory::Inventory>(&7306)
-            .map(|i| i.by_object_id(bound).is_none())
-            .unwrap_or(false);
+            .is_some_and(|i| i.by_object_id(bound).is_none());
         assert_eq!(
             dropped,
             key,

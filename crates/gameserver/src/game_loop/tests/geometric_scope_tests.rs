@@ -1,5 +1,5 @@
-//! Geometric affect scopes (G19, PLAN_G19_GEOMETRIC_SCOPES.md): FAN's
-//! heading-relative arc, SQUARE's rotated rectangle, RING_RANGE's annulus,
+//! Geometric affect scopes (G19, `PLAN_G19_GEOMETRIC_SCOPES.md)`: FAN's
+//! heading-relative arc, SQUARE's rotated rectangle, `RING_RANGE`'s annulus,
 //! and the Range.java minion-buff fix folded into the same slice.
 
 use super::*;
@@ -11,7 +11,7 @@ use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetT
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
 
-/// A bare offensive AoE reshaped per case; geometry comes from `fan_range`
+/// A bare offensive `AoE` reshaped per case; geometry comes from `fan_range`
 /// exactly as the parser would deliver it (`unk;startDegree;radius;angle`).
 fn geo_skill(scope: AffectScope, fan_range: [i32; 4], affect_range: i32) -> Skill {
     Skill {
@@ -46,7 +46,7 @@ fn swept(heading: i32, skill: &Skill, primary: usize, mobs: &[(i32, i32)]) -> Ve
 
 /// Heading units for a given degree bearing (Java divides by 182.044444444).
 fn heading_units(deg: f64) -> i32 {
-    (deg * 182.044444444).round() as i32
+    (deg * 182.044_444_444).round() as i32
 }
 
 // ---------------------------------------------------------------------------

@@ -83,8 +83,9 @@ fn attr_bool(e: &quick_xml::events::BytesStart, key: &str, default: bool) -> boo
 }
 
 impl DailyMissionData {
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
-        Self::parse(&crate::xml::read_required(
+        Self::parse(&xml::read_required(
             "DailyMissionData",
             file_path,
             DAILY_MISSION_FILE,
@@ -197,6 +198,7 @@ impl DailyMissionData {
     }
 
     /// Java `isAvailable()`.
+    #[must_use]
     pub fn is_available(&self) -> bool {
         !self.missions.is_empty()
     }

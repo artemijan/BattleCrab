@@ -76,7 +76,7 @@ impl QuestScript for Q10559BeforeTheGuide {
         }
         match (ctx.npc_id, reply) {
             (MONK_OF_CHAOS, 1) => ctx.show_html_file("monk_chaos_q10559_03.htm"),
-            (MONK_OF_CHAOS, 2) if ctx.is_started() => ctx.teleport_to(146516, 26833, -2200),
+            (MONK_OF_CHAOS, 2) if ctx.is_started() => ctx.teleport_to(146_516, 26833, -2200),
             (HERPHAH, 10) if ctx.is_started() => {
                 ctx.exit_quest(false, true);
                 ctx.tutorial_show_id(25);

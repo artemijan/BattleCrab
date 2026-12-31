@@ -35,7 +35,7 @@ const MONSTERS: [i32; 9] = [
 
 const MIN_LEVEL: i32 = 30;
 const KILL_COUNT_VAR: &str = "KillCount";
-const KILL_TUREK_ORCS: (i32, bool) = (576111, true);
+const KILL_TUREK_ORCS: (i32, bool) = (576_111, true);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -51,7 +51,7 @@ const BUTTONS: &[Button] = &[
     ("33966-05.htm", Accept),
     (
         "33966-08.html",
-        ShowAndDo(2, &[StoryReward, ExpSp(706841, 85), Finish]),
+        ShowAndDo(2, &[StoryReward, ExpSp(706_841, 85), Finish]),
     ),
 ];
 

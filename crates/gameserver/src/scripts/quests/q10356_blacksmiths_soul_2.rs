@@ -19,8 +19,8 @@ const IMPROVED_SHADOW_INGOT: i32 = 47896;
 const RESEARCH_SHADOW_WEAPON: i32 = 47890;
 const SHADOW_CRYSTAL: i32 = 47899;
 const MAIN_LEVEL: i32 = 99;
-const BRING_SHADOW_WEAPON: i32 = 535605;
-const ENCHANT_THE_RESEARCH_WEAPON: i32 = 535606;
+const BRING_SHADOW_WEAPON: i32 = 535_605;
+const ENCHANT_THE_RESEARCH_WEAPON: i32 = 535_606;
 
 const SHADOW_WEAPONS: [i32; 10] = [
     46317, 46318, 46319, 46320, 46321, 46322, 46323, 46324, 46325, 46326,
@@ -82,7 +82,7 @@ impl QuestScript for Q10356BlacksmithsSoul2 {
                 ctx.accept_quest()?;
             }
             "31126-04.htm" if ctx.is_cond(1) => {
-                if !(ctx.quest_items_count(IMPROVED_SHADOW_INGOT) > 0) {
+                if ctx.quest_items_count(IMPROVED_SHADOW_INGOT) <= 0 {
                     return Some("31126-03r.htm".to_string());
                 }
                 ctx.take_items(IMPROVED_SHADOW_INGOT, 1);
@@ -99,7 +99,7 @@ impl QuestScript for Q10356BlacksmithsSoul2 {
             }
             other if ctx.is_cond(2) => {
                 let weapon = weapon(other)?;
-                if !(ctx.quest_items_count(weapon) > 0) {
+                if ctx.quest_items_count(weapon) <= 0 {
                     return None;
                 }
                 ctx.take_items(weapon, 1);

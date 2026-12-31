@@ -44,7 +44,7 @@ const SPIRITSHOT: i32 = 3949;
 const PAULINA_EQUIPMENT_SET: i32 = 46850;
 
 // Location
-const TELEPORT_LOC: (i32, i32, i32) = (-80565, 251763, -3080);
+const TELEPORT_LOC: (i32, i32, i32) = (-80565, 251_763, -3080);
 
 // Misc
 const MIN_LEVEL: i32 = 38;
@@ -58,17 +58,17 @@ const CLOUD_BREAKER: i32 = 185;
 pub(in crate::scripts) const TOP_CENTER: i32 = 2;
 
 // NpcStringIds
-const TALK_TO_THE_MYSTERIOUS_WIZARD_2: i32 = 1802507;
-const RETURN_TO_RAYMOND_OF_THE_TOWN_OF_GLUDIO: i32 = 1802623;
-const CHECK_ON_TELESHA: i32 = 1802506;
-const KILL_SKELETONS: i32 = 575113;
-const QUEEN_NAVARI_HAS_SENT_A_LETTER: i32 = 575500;
-const YOU_MAY_NOT_TELEPORT_IN_MIDDLE_OF_A_SIEGE: i32 = 1811237;
-const YOU_CANNOT_TELEPORT_IN_PARTY_STATUS: i32 = 1811239;
-const YOU_MAY_NOT_TELEPORT_WHILE_USING_INSTANCE_ZONE: i32 = 1811240;
-const YOU_CANNOT_TELEPORT_IN_COMBAT: i32 = 1811241;
-const YOU_CANNOT_TELEPORT_WHILE_IN_A_TRANSFORMED_STATE: i32 = 1802488;
-const YOU_CANNOT_TELEPORT_WHILE_YOU_ARE_DEAD: i32 = 1811318;
+const TALK_TO_THE_MYSTERIOUS_WIZARD_2: i32 = 1_802_507;
+const RETURN_TO_RAYMOND_OF_THE_TOWN_OF_GLUDIO: i32 = 1_802_623;
+const CHECK_ON_TELESHA: i32 = 1_802_506;
+const KILL_SKELETONS: i32 = 575_113;
+const QUEEN_NAVARI_HAS_SENT_A_LETTER: i32 = 575_500;
+const YOU_MAY_NOT_TELEPORT_IN_MIDDLE_OF_A_SIEGE: i32 = 1_811_237;
+const YOU_CANNOT_TELEPORT_IN_PARTY_STATUS: i32 = 1_811_239;
+const YOU_MAY_NOT_TELEPORT_WHILE_USING_INSTANCE_ZONE: i32 = 1_811_240;
+const YOU_CANNOT_TELEPORT_IN_COMBAT: i32 = 1_811_241;
+const YOU_CANNOT_TELEPORT_WHILE_IN_A_TRANSFORMED_STATE: i32 = 1_802_488;
+const YOU_CANNOT_TELEPORT_WHILE_YOU_ARE_DEAD: i32 = 1_811_318;
 
 /// The `Q1075x_teleport` / `Q1075x_close` popup links the three Winds of
 /// Fate quests share (`onPlayerBypass`): only while the player has no state
@@ -322,12 +322,11 @@ impl QuestScript for Q10751WindsOfFateEncounters {
             }
             "30289-07.html" => {
                 if ctx.is_cond(7) {
-                    if !ctx.is_mage_class() {
-                        ctx.set_cond(8, true);
-                    } else {
+                    if ctx.is_mage_class() {
                         ctx.set_cond(9, true);
                         return Some("30289-08.html".to_string());
                     }
+                    ctx.set_cond(8, true);
                 }
             }
             "33942-11.html" => Self::change_class(ctx, 9, CLOUD_BREAKER),

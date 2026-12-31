@@ -43,11 +43,11 @@ pub const IN_FIGHT: i32 = 2;
 pub const DEAD: i32 = 3;
 
 /// Where an admitted player lands: `(179700+rnd(700), 113800+rnd(2100), -7709)`.
-const ENTRY_POINT: (i32, i32, i32) = (179700, 113800, -7709);
+const ENTRY_POINT: (i32, i32, i32) = (179_700, 113_800, -7709);
 /// `SPAWN_ANTHARAS`: the boss teleports to the fight platform.
-const FIGHT_POINT: (i32, i32, i32, i32) = (181323, 114850, -7623, 32542);
+const FIGHT_POINT: (i32, i32, i32, i32) = (181_323, 114_850, -7623, 32542);
 /// `teleportOut`: `(79800+rnd(600), 151200+rnd(1100), -3534)` — Giran side.
-const EXIT_POINT: (i32, i32, i32) = (79800, 151200, -3534);
+const EXIT_POINT: (i32, i32, i32) = (79800, 151_200, -3534);
 
 /// `startQuestTimer("SPAWN_MINION", 300000, …)` — a wave every five minutes.
 const WAVE_INTERVAL_SECS: u64 = 300;
@@ -532,7 +532,7 @@ const MOUTH_ATTACK: Choice = Choice {
 
 /// `Util.calculateAngleFrom` — the angle from `a` to `b` in degrees, `0..360`.
 fn angle_between(ax: i32, ay: i32, bx: i32, by: i32) -> f64 {
-    let deg = ((by - ay) as f64).atan2((bx - ax) as f64).to_degrees();
+    let deg = f64::from(by - ay).atan2(f64::from(bx - ax)).to_degrees();
     if deg < 0.0 { deg + 360.0 } else { deg }
 }
 
@@ -1253,7 +1253,7 @@ pub(crate) fn teleport_out(world: &mut World, player_oid: i32) {
 const CUBE: i32 = 31859;
 /// `addSpawn(CUBE, 177615, 114941, -7709, 0, …)` — where the exit cube stands
 /// after the kill (distinct from the entry cube location).
-const DEATH_CUBE: (i32, i32, i32) = (177615, 114941, -7709);
+const DEATH_CUBE: (i32, i32, i32) = (177_615, 114_941, -7709);
 /// `startQuestTimer("CLEAR_ZONE", 900000)` — the lair empties 15 minutes after
 /// the kill.
 const CLEAR_ZONE_SECS: u64 = 900;
@@ -1321,8 +1321,8 @@ pub(crate) fn on_behemoth_killed(world: &mut World, killer_oid: i32) {
 }
 
 /// Brought back from the table (`spawn_from_record`): every state but
-/// IN_FIGHT rests at the idle point (`resolve_at_boot` puts him there);
-/// WAITING re-arms the entry clock and IN_FIGHT the fight's beats, as the
+/// `IN_FIGHT` rests at the idle point (`resolve_at_boot` puts him there);
+/// WAITING re-arms the entry clock and `IN_FIGHT` the fight's beats, as the
 /// constructor does. A fresh respawn (`CLEAR_STATUS`) shakes the world.
 pub(crate) fn on_spawned_from_record(
     world: &mut World,

@@ -1,6 +1,6 @@
 //! Loyalty/currency point commands — `AdminPcCafePoints` (`//pccafepoints`,
 //! character-scoped `characters.pccafe_points`) and `AdminPrimePoints`
-//! (`//primepoints`, account-scoped `account_gsdata` "PRIME_POINTS"). Both
+//! (`//primepoints`, account-scoped `account_gsdata` "`PRIME_POINTS`"). Both
 //! operate on the current target player (or the GM when nothing/no player is
 //! targeted) and re-render their HTML menu after every action, exactly like the
 //! Java handlers.
@@ -79,8 +79,8 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                 }
                 // Java's `if (pcCafeCount < 0) pcCafeCount = MAX` also maxes a
                 // negative increase (J, fixed: clamped, floors at 0).
-                let new_count =
-                    (cur as i64 + value as i64).clamp(0, max_points(world) as i64) as i32;
+                let new_count = (i64::from(cur) + i64::from(value))
+                    .clamp(0, i64::from(max_points(world))) as i32;
                 set_points(world, target, new_count);
                 announce(
                     world,
@@ -162,7 +162,8 @@ fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) 
         else {
             continue;
         };
-        let new_count = (cur as i64 + value as i64).clamp(0, max_points(world) as i64) as i32;
+        let new_count =
+            (i64::from(cur) + i64::from(value)).clamp(0, i64::from(max_points(world))) as i32;
         set_points(world, t, new_count);
         send_player_message(
             world,
@@ -176,8 +177,8 @@ fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) 
 }
 
 /// `AdminPrimePoints` — `//primepoints [action] [value] [range]` and the
-/// `primepoints.htm` menu. Prime (NCoin) points are account-scoped: Java stores
-/// them in the `account_gsdata` "PRIME_POINTS" variable via
+/// `primepoints.htm` menu. Prime (`NCoin`) points are account-scoped: Java stores
+/// them in the `account_gsdata` "`PRIME_POINTS`" variable via
 /// `AccountVariables.setPrimePoints`/`storeMe` (always `max(value, 0)`, capped
 /// at `Integer.MAX_VALUE`). This port keeps a per-player mirror
 /// (`Player.prime_points`, loaded at enter-world) and write-throughs each change
@@ -223,7 +224,8 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
                 // Java turns any negative sum into `Integer.MAX_VALUE` — meant
                 // for an overflow, it also maxes a negative increase (J, fixed:
                 // the sum is clamped, so a negative increase floors at 0).
-                let new_count = (cur as i64 + value as i64).clamp(0, i32::MAX as i64) as i32;
+                let new_count =
+                    (i64::from(cur) + i64::from(value)).clamp(0, i64::from(i32::MAX)) as i32;
                 set_prime(world, target, new_count);
                 announce(
                     world,
@@ -296,7 +298,7 @@ fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -
         if cur == i32::MAX {
             continue;
         }
-        let new_count = (cur as i64 + value as i64).clamp(0, i32::MAX as i64) as i32;
+        let new_count = (i64::from(cur) + i64::from(value)).clamp(0, i64::from(i32::MAX)) as i32;
         set_prime(world, t, new_count);
         send_player_message(
             world,
@@ -317,7 +319,7 @@ fn show_points_menu(
     points: fn(&World, i32) -> i32,
 ) {
     let target = target_player(world, object_id);
-    let points = format_amount(points(world, target) as i64);
+    let points = format_amount(i64::from(points(world, target)));
     let name = player_name_or_empty(world, target);
     show_admin_html_replace(
         world,

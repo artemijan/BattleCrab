@@ -1,4 +1,4 @@
-//! AdenReconstructorManager — port of `ai/others/AdenReconstructorManager`.
+//! `AdenReconstructorManager` — port of `ai/others/AdenReconstructorManager`.
 //! Moe and Eeny call for donations every five minutes: three lines, a
 //! second apart.
 
@@ -9,9 +9,9 @@ const NPCS: [i32; 2] = [
     33581, // Eeny
 ];
 
-const THE_LAND_OF_ADEN_IS_IN_NEED_OF_MATERIALS: i32 = 1811313;
-const PLEASE_DONATE_ANY_UNUSED_MATERIALS: i32 = 1811314;
-const YOU_LL_RECEIVE_A_GIFT_FOR_ANY_APPLICABLE_DONATION: i32 = 1811315;
+const THE_LAND_OF_ADEN_IS_IN_NEED_OF_MATERIALS: i32 = 1_811_313;
+const PLEASE_DONATE_ANY_UNUSED_MATERIALS: i32 = 1_811_314;
+const YOU_LL_RECEIVE_A_GIFT_FOR_ANY_APPLICABLE_DONATION: i32 = 1_811_315;
 
 pub struct AdenReconstructorManager;
 

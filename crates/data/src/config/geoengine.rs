@@ -25,10 +25,12 @@ pub struct GeoEngineConfig {
 }
 
 impl GeoEngineConfig {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let p = PropertiesParser::load_rel(root, GEOENGINE_CONFIG_FILE);
         Self {
@@ -44,11 +46,11 @@ impl GeoEngineConfig {
                     "PathFindBuffers",
                     "100x6;128x6;192x6;256x4;320x4;384x4;500x2",
                 )),
-                low_weight: p.get_float("LowWeight", 0.5) as f64,
-                medium_weight: p.get_float("MediumWeight", 2.0) as f64,
-                high_weight: p.get_float("HighWeight", 3.0) as f64,
+                low_weight: f64::from(p.get_float("LowWeight", 0.5)),
+                medium_weight: f64::from(p.get_float("MediumWeight", 2.0)),
+                high_weight: f64::from(p.get_float("HighWeight", 3.0)),
                 advanced_diagonal_strategy: p.get_bool("AdvancedDiagonalStrategy", true),
-                diagonal_weight: p.get_float("DiagonalWeight", 0.707) as f64,
+                diagonal_weight: f64::from(p.get_float("DiagonalWeight", 0.707)),
                 max_postfilter_passes: p.get_int("MaxPostfilterPasses", 3),
             },
         }
@@ -85,7 +87,7 @@ impl Default for PathConfig {
             high_weight: 3.0,
             advanced_diagonal_strategy: true,
             // `GeoEngineConfig` reads the weights as `float`s.
-            diagonal_weight: 0.707f32 as f64,
+            diagonal_weight: f64::from(0.707f32),
             max_postfilter_passes: 3,
         }
     }

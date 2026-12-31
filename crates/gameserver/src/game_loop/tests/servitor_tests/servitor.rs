@@ -30,8 +30,8 @@ fn summoning_spawns_a_servitor_owned_by_the_caster() {
     );
 
     let v = world.vitals(oid);
-    assert_eq!(v.cur_hp, v.max_hp as f64, "full HP");
-    assert_eq!(v.cur_mp, v.max_mp as f64, "full MP");
+    assert_eq!(v.cur_hp, f64::from(v.max_hp), "full HP");
+    assert_eq!(v.cur_mp, f64::from(v.max_mp), "full MP");
 
     assert_eq!(
         first_servitor(&world, OWNER),
@@ -340,7 +340,7 @@ fn summon_info_carries_the_owners_name() {
     // The name is UTF-16LE in the packet body.
     let wide: Vec<u8> = owner_name
         .encode_utf16()
-        .flat_map(|c| c.to_le_bytes())
+        .flat_map(u16::to_le_bytes)
         .collect();
     assert!(
         pkt.windows(wide.len()).any(|w| w == wide),
@@ -1272,7 +1272,7 @@ fn a_shielded_summon_sends_its_share_to_the_owner() {
 }
 
 /// `PetStatus.reduceHp`: the owner hears of each blow on the pet, but not of
-/// a DoT tick.
+/// a `DoT` tick.
 #[test]
 fn the_owner_hears_of_blows_on_the_pet_but_not_of_dot_ticks() {
     let (mut world, _db, _l) = servitor_world();

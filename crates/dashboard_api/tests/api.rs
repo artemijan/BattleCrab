@@ -143,7 +143,7 @@ async fn add_character(
     .unwrap();
 }
 
-/// axum's ConnectInfo extractor needs a peer address; `oneshot` doesn't set one.
+/// axum's `ConnectInfo` extractor needs a peer address; `oneshot` doesn't set one.
 fn with_peer(mut req: Request<Body>) -> Request<Body> {
     req.extensions_mut()
         .insert(axum::extract::ConnectInfo(SocketAddr::from((

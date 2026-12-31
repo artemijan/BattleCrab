@@ -87,7 +87,7 @@ impl QuestScript for Q10826LuckBefittingOfTheStatus {
                     ctx.give_items(LADY_KNIFE, 1);
                 }
             }
-            "31126-08.html" if ctx.is_cond(1) && !(ctx.quest_items_count(LADY_KNIFE) > 0) => {
+            "31126-08.html" if ctx.is_cond(1) && (ctx.quest_items_count(LADY_KNIFE) <= 0) => {
                 ctx.give_items(LADY_KNIFE, 1);
             }
             other

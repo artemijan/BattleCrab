@@ -4,7 +4,7 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ZENYA: i32 = 32140;
-const IMPERIAL_TOMB: (i32, i32, i32) = (183400, -81208, -5323);
+const IMPERIAL_TOMB: (i32, i32, i32) = (183_400, -81208, -5323);
 const MIN_LEVEL: i32 = 80;
 
 pub struct Zenya;

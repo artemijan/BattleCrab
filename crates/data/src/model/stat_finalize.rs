@@ -31,6 +31,7 @@ use super::stats::{Stat, StatModifierType};
 /// (`game_loop::stats::regen`, `game_loop::combat`). A stat that acquires a
 /// `by_move_type` entry **and** comes through here would silently lose it, so
 /// check that before routing a new stat to this function.
+#[must_use]
 pub fn finalize(mods: &StatModifiers, stat: Stat, base: f64) -> f64 {
     if let Some(&fixed) = mods.fixed.get(&stat) {
         return fixed;
@@ -93,6 +94,7 @@ pub(super) fn finalize_speed(mods: &StatModifiers, stat: Stat, base: f64) -> f64
 /// Java sums the set bonus as a double into the finalizer's base value and the
 /// consumer truncates; every `<stat val>` on this dist is a whole number, so
 /// the cast is exact rather than lossy.
+#[must_use]
 pub fn compose_base_stats_from(
     t: &crate::player_template::PlayerTemplate,
     hs: &crate::henna_data::HennaStats,
@@ -161,7 +163,7 @@ pub fn apply_modifier(mods: &mut StatModifiers, effect: &StatModifierEffect) {
         // the `CriticalRate` handler, merges `amount / 100` rather than
         // `amount / 100 + 1`: the percents sum onto the reset 1, so +30 % and
         // +20 % make 1.5, not 1.56.
-        StatModifierType::Per if effect.stat == crate::model::stats::Stat::CriticalRate => {
+        StatModifierType::Per if effect.stat == Stat::CriticalRate => {
             *mods.mul.entry(effect.stat).or_insert(1.0) += effect.amount / 100.0;
         }
         StatModifierType::Per => {
@@ -173,7 +175,7 @@ pub fn apply_modifier(mods: &mut StatModifiers, effect: &StatModifierEffect) {
 
 /// Java `Stat.weaponBaseValue` → `IStatFunction.calcWeaponBaseValue`: for a
 /// player, the **right-hand weapon's** own declaration of a stat *replaces* the
-/// class-template base (a two-handed weapon lives in RHand too). `None`
+/// class-template base (a two-handed weapon lives in `RHand` too). `None`
 /// bare-handed, or when the weapon declares nothing for that stat, which is
 /// the caller's cue to keep the template value.
 ///
@@ -181,6 +183,7 @@ pub fn apply_modifier(mods: &mut StatModifiers, effect: &StatModifierEffect) {
 /// finalizes; this is the same read for callers outside that pass —
 /// `calcAtkSpdMultiplier` needs the attack-speed one to scale a physical
 /// skill's cast time, and used to take the class base instead.
+#[must_use]
 pub fn weapon_base_stat(inventory: &Inventory, data: &GameData, stat: Stat) -> Option<f64> {
     let weapon = inventory.paperdoll_item(crate::model::inventory::PaperdollSlot::RHand)?;
     let stats = data.item_data.item_stats(weapon.item_id)?;

@@ -24,7 +24,7 @@ const SCROLL_GUILLOTINE_FORTRESS: i32 = 35292;
 const HARLANS_ORDERS: i32 = 34972;
 const ENDRIGOS_REPORT: i32 = 34973;
 const MIN_LEVEL: i32 = 95;
-const THANK_YOU_FOR_SENDING_US_S1: i32 = 537755;
+const THANK_YOU_FOR_SENDING_US_S1: i32 = 537_755;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];

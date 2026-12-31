@@ -88,7 +88,7 @@ fn kill_name_with_a_bad_radius_is_refused() {
     assert!(!pvit(&world, PL).dead);
 }
 
-/// `//set_level` needs a player target (THAT_IS_AN_INCORRECT_TARGET) and
+/// `//set_level` needs a player target (`THAT_IS_AN_INCORRECT_TARGET`) and
 /// reports the exp moved.
 #[test]
 fn set_level_needs_a_target_and_reports_exp() {
@@ -155,7 +155,7 @@ fn give_item_to_all_reports_java_lines() {
     let gm_adena = world
         .objects
         .get_component::<Inventory>(&GM)
-        .map_or(0, |i| i.adena());
+        .map_or(0, data::model::inventory::Inventory::adena);
     assert_eq!(gm_adena, 0, "the GM is not rewarded");
 }
 
@@ -183,7 +183,7 @@ fn a_command_without_its_arguments_answers_the_usage() {
 
     // An unknown sky state is silent.
     gm_cmd(&mut world, "atmosphere sky purple 0");
-    assert!(texts(&drain(&mut gm)).is_empty());
+    commons::assert_empty!(texts(&drain(&mut gm)));
 }
 
 /// `//buff` needs a creature target, and its parse failures are Java's
@@ -305,7 +305,7 @@ fn bighead_and_para_need_a_target_and_are_silent() {
     use crate::game_loop::skills::abnormal::visual_effects;
     let (mut world, _db, mut gm, _pl) = gm_and_player();
     gm_cmd(&mut world, "para");
-    assert!(texts(&drain(&mut gm)).is_empty());
+    commons::assert_empty!(texts(&drain(&mut gm)));
     assert!(
         !visual_effects(&world, GM).contains(&11),
         "no self fallback"
@@ -329,7 +329,7 @@ fn ave_abnormal_reports_java_line() {
     );
     // `valueOf` is exact: a lower-case name is silently refused.
     gm_cmd(&mut world, "ave_abnormal big_head");
-    assert!(texts(&drain(&mut gm)).is_empty());
+    commons::assert_empty!(texts(&drain(&mut gm)));
 }
 
 // --- AdminPremium ----------------------------------------------------------------

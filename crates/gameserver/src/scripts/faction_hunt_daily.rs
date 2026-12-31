@@ -24,7 +24,7 @@ pub(super) struct FactionHuntDaily {
     pub start: &'static [StartRule],
     /// The missions, and what they pay.
     pub missions: Missions,
-    /// The NpcString of the kill counter.
+    /// The `NpcString` of the kill counter.
     pub kill_log: i32,
 }
 

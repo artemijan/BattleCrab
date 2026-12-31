@@ -15,7 +15,7 @@ const TOWER_OID: i32 = 5301;
 const PLAYER: i32 = 9801;
 const CID: u32 = 1;
 /// `observe 18` — the first Coliseum row, 80 adena.
-const COLISEUM_A: (i32, i32, i32) = (148416, 46724, -3000);
+const COLISEUM_A: (i32, i32, i32) = (148_416, 46724, -3000);
 const SEAT_COST: i64 = 80;
 
 fn tower_world() -> (World, UnboundedReceiver<bytes::Bytes>) {

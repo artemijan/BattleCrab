@@ -7,8 +7,8 @@ use rustc_hash::FxHashMap;
 /// Java `Npc.setSummoner` + `EffectPoint.getActingPlayer()` — the player who
 /// summoned this NPC (a symbol totem). Distinct from [`ServitorOf`]: a totem
 /// has an owner but none of the servitor bookkeeping (no follow AI, no
-/// PetInfo, no upkeep). `acting_player` hops through it, so the friend/foe
-/// filter and PvP rules treat the seal's pulses as the owner's actions —
+/// `PetInfo`, no upkeep). `acting_player` hops through it, so the friend/foe
+/// filter and `PvP` rules treat the seal's pulses as the owner's actions —
 /// which is why a seal never debuffs its own owner or their party/clan.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct SummonerRef(pub i32);
@@ -278,7 +278,7 @@ pub struct Trap {
     pub triggered: bool,
     /// `_playersWhoDetectedMe`.
     pub detected_by: Vec<i32>,
-    /// `_isInArena`: spawned in a PvP zone that is not a siege zone.
+    /// `_isInArena`: spawned in a `PvP` zone that is not a siege zone.
     pub in_arena: bool,
 }
 

@@ -154,14 +154,14 @@ pub(crate) fn skill_see_react(
             .objects
             .get_component::<data::model::npc::NpcAi>(&witness)
             .is_some_and(|ai| ai.intention == data::model::npc::NpcIntention::Attack)
-            && npc::npc_template(world, witness).is_some_and(|tpl| tpl.is_auto_attackable())
+            && npc::npc_template(world, witness).is_some_and(data::npc_data::NpcTemplate::is_auto_attackable)
             // `npc.isAttackable() && !npc.isFakePlayer()`.
             && !crate::game_loop::npc::fake_player::is_fake(world, witness);
         if skill.effect_point > 0 && fighting {
             let npc_target = world
                 .objects
                 .get_component::<data::model::npc::AggroList>(&witness)
-                .and_then(|a| a.most_hated());
+                .and_then(data::model::npc::AggroList::most_hated);
             let relevant = affected
                 .iter()
                 .any(|&t| Some(t) == npc_target || t == witness);
@@ -308,10 +308,10 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         // ? getStat().getMpConsume(_skill) : 0`), so a skill that costs
         // nothing stays free however the rates move.
         if skill.mp_consume > 0 && scaled_mp_consume > 0 {
-            if vitals.cur_mp < scaled_mp_consume as f64 {
+            if vitals.cur_mp < f64::from(scaled_mp_consume) {
                 refusal = Some(sm_ids::NOT_ENOUGH_MP);
             } else {
-                vitals.cur_mp = (vitals.cur_mp - scaled_mp_consume as f64).max(0.0);
+                vitals.cur_mp = (vitals.cur_mp - f64::from(scaled_mp_consume)).max(0.0);
                 updates.push((
                     server_packets::status_update_type::CUR_MP,
                     vitals.cur_mp as i32,
@@ -319,10 +319,10 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             }
         }
         if refusal.is_none() && skill.hp_consume > 0 {
-            if vitals.cur_hp <= skill.hp_consume as f64 {
+            if vitals.cur_hp <= f64::from(skill.hp_consume) {
                 refusal = Some(sm_ids::NOT_ENOUGH_HP);
             } else {
-                vitals.cur_hp = (vitals.cur_hp - skill.hp_consume as f64).max(0.0);
+                vitals.cur_hp = (vitals.cur_hp - f64::from(skill.hp_consume)).max(0.0);
                 updates.push((
                     server_packets::status_update_type::CUR_HP,
                     vitals.cur_hp as i32,

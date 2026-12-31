@@ -25,11 +25,11 @@ const CAPTIVE_BLACKSMITH_BRUNON: i32 = 34142;
 const CAPTIVE_BLACKSMITH_SUMARI: i32 = 34143;
 const CAPTIVE_BLACKSMITH_TRAINEE_LANSIA: i32 = 34144;
 const MIN_LEVEL: i32 = 101;
-const RESCUING_KARROD: i32 = 584505;
-const RESCUING_AIOS: i32 = 584506;
-const RESCUING_BRUNON: i32 = 584508;
-const RESCUING_SUMARI: i32 = 584509;
-const RESCUING_LANSIA: i32 = 584510;
+const RESCUING_KARROD: i32 = 584_505;
+const RESCUING_AIOS: i32 = 584_506;
+const RESCUING_BRUNON: i32 = 584_508;
+const RESCUING_SUMARI: i32 = 584_509;
+const RESCUING_LANSIA: i32 = 584_510;
 
 /// The captive, who they are once free, and the line of the mission window.
 const CAPTIVES: [(i32, i32, i32); 5] = [

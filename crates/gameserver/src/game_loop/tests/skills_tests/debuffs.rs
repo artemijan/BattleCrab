@@ -93,7 +93,7 @@ fn a_shock_debuff_is_scaled_by_the_targets_shock_defence() {
     );
 }
 
-/// **A resisted DoT does not burst.** Java puts the magic-crit burst in
+/// **A resisted `DoT` does not burst.** Java puts the magic-crit burst in
 /// `DamOverTime.onStart`, which `EffectList.add(info)` only reaches when
 /// `calcEffectSuccess` passed — so a resisted poison deals nothing at all,
 /// crit or no crit. The port used to apply the burst in the *instant* effect
@@ -185,7 +185,7 @@ fn an_attack_trait_buff_installs_and_removes_its_trait() {
 /// short invulnerability shields (Flames of Invincibility, Dance of Medusa,
 /// Sonic/Force Barrier) did nothing on cast. `HP_BLOCK`'s real consumer is
 /// `game_loop::combat::apply_physical_damage`'s new choke-point gate: a huge
-/// non-DoT hit does nothing while the shield is up, but a DoT tick (Java's
+/// non-DoT hit does nothing while the shield is up, but a `DoT` tick (Java's
 /// one exemption besides a skill's own HP cost) still lands.
 #[test]
 fn damage_block_refuses_incoming_hp_damage_except_a_dot() {

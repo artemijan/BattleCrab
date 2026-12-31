@@ -25,7 +25,7 @@ use super::stats::Stat;
 /// always null, so its `<equipment>` right hand is never asked. Armor-conditioned ones stay skipped: an NPC
 /// wears no armor pieces, and Java's `<using kind="Heavy">` evaluates false
 /// there too.
-fn npc_passive_mods(data: &GameData, t: &crate::npc_data::NpcTemplate) -> StatModifiers {
+fn npc_passive_mods(data: &GameData, t: &NpcTemplate) -> StatModifiers {
     use crate::model::skill::effects::SkillEffect;
     use crate::model::skill::target::OperateType;
     let mut mods = StatModifiers::default();
@@ -55,11 +55,8 @@ fn npc_passive_mods(data: &GameData, t: &crate::npc_data::NpcTemplate) -> StatMo
 /// An NPC's whole modifier set: its passive template skills, then every
 /// active buff on top through the same maps — what `CreatureStat` holds after
 /// `recalculateStats` pumps passives and effects.
-pub fn npc_modifiers(
-    data: &GameData,
-    t: &crate::npc_data::NpcTemplate,
-    buffs: &Buffs,
-) -> StatModifiers {
+#[must_use]
+pub fn npc_modifiers(data: &GameData, t: &NpcTemplate, buffs: &Buffs) -> StatModifiers {
     let mut mods = npc_passive_mods(data, t);
     // A buff parked hidden (an herb's, or one behind an irreplaceable buff)
     // adds nothing while it waits.
@@ -144,6 +141,7 @@ impl NpcStatMods {
     /// `setIsRaidMinion(_master.isRaid())`, which sets the very same field, so
     /// a raid boss's escort scales like the boss. Only the spawn site knows
     /// whether it is building a minion.
+    #[must_use]
     pub fn of(cfg: &crate::config::CombatConfig, champion: bool, is_raid: bool) -> Self {
         let mut m = Self::default();
         if cfg.champion.enable && champion {
@@ -167,7 +165,7 @@ impl NpcStatMods {
 /// - `m_atk`: `MAttackFinalizer` — base × (INT bonus × level mod)^2.2072 (a
 ///   power, *not* linear — a mob's m.atk is well above its raw `<attack
 ///   magical>` base).
-/// - `p_def`/`m_def`: `P/MDefenseFinalizer` — base × level mod (m_def also
+/// - `p_def`/`m_def`: `P/MDefenseFinalizer` — base × level mod (`m_def` also
 ///   × MEN bonus).
 /// - `p_atk_spd`/`m_atk_spd`: `P/MAttackSpeedFinalizer` — base × DEX/WIT bonus.
 /// - `crit_hit`: `PCriticalRateFinalizer` — base × DEX bonus × 10;
@@ -177,15 +175,13 @@ impl NpcStatMods {
 ///
 /// The integer fields are Java's `(int) getValue(…)` getters of the unbuffed
 /// value — truncated, never rounded.
-pub fn npc_combat_stats(
-    t: &NpcTemplate,
-    sb: &crate::stat_bonus::StatBonus,
-) -> crate::model::components::stats::CombatStats {
+#[must_use]
+pub fn npc_combat_stats(t: &NpcTemplate, sb: &crate::stat_bonus::StatBonus) -> CombatStats {
     use crate::model::stats::BaseStat;
-    let level_mod = (t.level as f64 + 89.0) / 100.0;
+    let level_mod = (f64::from(t.level) + 89.0) / 100.0;
     // `calcBonus` answers 1 for a stat below 1, which is what Java's
     // `getX() > 0 ? bonus : 1` guards also give.
-    crate::model::components::stats::CombatStats {
+    CombatStats {
         p_atk: t.base_p_atk * sb.bonus(BaseStat::Str, t.base_str) * level_mod,
         // `MAttackFinalizer`: `base × (INT bonus × levelMod)^2.2072` — a power,
         // not the linear `× INT × levelMod` p.atk uses. (This is why a mob's
@@ -194,7 +190,7 @@ pub fn npc_combat_stats(
         p_def: t.base_p_def * level_mod,
         m_def: t.base_m_def * sb.bonus(BaseStat::Men, t.base_men) * level_mod,
         p_atk_spd: (t.base_p_atk_spd * sb.bonus(BaseStat::Dex, t.base_dex)) as i32,
-        m_atk_spd: (t.base_m_atk_spd as f64 * sb.bonus(BaseStat::Wit, t.base_wit)) as i32,
+        m_atk_spd: (f64::from(t.base_m_atk_spd) * sb.bonus(BaseStat::Wit, t.base_wit)) as i32,
         crit_hit: t.base_crit_rate * sb.bonus(BaseStat::Dex, t.base_dex) * 10.0,
         m_crit_hit: npc_base_m_crit_rate(t, sb),
         // `PSkillCritRateFinalizer`: `CreatureTemplate` defaults
@@ -217,14 +213,14 @@ pub fn npc_combat_stats(
 /// high-level ladder (the same for players and NPCs). The NPC XML `accuracy`
 /// attribute is unimplemented in Java too.
 pub(crate) fn npc_base_accuracy(t: &NpcTemplate) -> f64 {
-    let base = (t.base_dex as f64).sqrt() * 5.0 + f64::from(t.level);
+    let base = f64::from(t.base_dex).sqrt() * 5.0 + f64::from(t.level);
     add_high_level_steps(base, t.level)
 }
 
 /// `PEvasionRateFinalizer`'s NPC (`else`) branch: `sqrt(DEX)·5 + level` with a
 /// *single* `>69` tier of `(level-69)+2` — not the accuracy ladder.
 pub(crate) fn npc_base_evasion(t: &NpcTemplate) -> f64 {
-    let mut evasion = (t.base_dex as f64).sqrt() * 5.0 + f64::from(t.level);
+    let mut evasion = f64::from(t.base_dex).sqrt() * 5.0 + f64::from(t.level);
     if t.level > 69 {
         evasion += f64::from(t.level - 69) + 2.0;
     }
@@ -233,7 +229,7 @@ pub(crate) fn npc_base_evasion(t: &NpcTemplate) -> f64 {
 
 /// `MAccuracyFinalizer`: `sqrt(WIT)·3 + level·2`, no level ladder for anyone.
 pub(crate) fn npc_base_magic_accuracy(t: &NpcTemplate) -> f64 {
-    (t.base_wit as f64).sqrt() * 3.0 + f64::from(t.level) * 2.0
+    f64::from(t.base_wit).sqrt() * 3.0 + f64::from(t.level) * 2.0
 }
 
 /// `MEvasionRateFinalizer`'s NPC (`else`) branch: `sqrt(WIT)·3 + level·2`, and
@@ -257,11 +253,12 @@ pub(crate) fn npc_base_m_crit_rate(t: &NpcTemplate, sb: &crate::stat_bonus::Stat
 /// base → passive template skills → active buffs, through the same add/mul maps
 /// and `finalize*` the player uses. Max HP/MP fold in the CON/MEN bonus exactly
 /// like Java's `Max{Hp,Mp}Finalizer` (`base × statBonus`, then the passive/buff
-/// `mul`/`add`) — NPCs are uncapped there (the HP_LIMIT branch is player-only).
+/// `mul`/`add`) — NPCs are uncapped there (the `HP_LIMIT` branch is player-only).
 /// Shared by spawn (`game_loop::npc`'s `build_npc_entity`) and buff recompute.
+#[must_use]
 pub fn npc_finalized_stats(
     data: &GameData,
-    t: &crate::npc_data::NpcTemplate,
+    t: &NpcTemplate,
     buffs: &Buffs,
     mods_in: NpcStatMods,
 ) -> (CombatStats, Speeds, f64, f64) {
@@ -278,7 +275,7 @@ pub fn npc_finalized_stats(
     // A transformed NPC's level mod replaces `(level + 89) / 100` in the
     // P.Atk, P.Def and M.Def products and inside M.Atk's power.
     if let Some(level_mod) = mods_in.level_mod {
-        let ratio = level_mod / ((t.level as f64 + 89.0) / 100.0);
+        let ratio = level_mod / ((f64::from(t.level) + 89.0) / 100.0);
         base.p_atk *= ratio;
         base.p_def *= ratio;
         base.m_def *= ratio;
@@ -290,7 +287,8 @@ pub fn npc_finalized_stats(
     // `base`, whose integer fields are already Java's truncating getter: the
     // finalizer carries the fraction through the modifiers and truncates once.
     let p_atk_spd = t.base_p_atk_spd * sb.bonus(BaseStat::Dex, t.base_dex) * mods_in.spd_atk;
-    let m_atk_spd = t.base_m_atk_spd as f64 * sb.bonus(BaseStat::Wit, t.base_wit) * mods_in.spd_atk;
+    let m_atk_spd =
+        f64::from(t.base_m_atk_spd) * sb.bonus(BaseStat::Wit, t.base_wit) * mods_in.spd_atk;
     // `P|MDefenseFinalizer`'s raid pass. There is no champion equivalent —
     // a champion hits harder but is no tougher.
     base.p_def *= mods_in.raid_p_def;
@@ -431,11 +429,8 @@ pub fn npc_finalized_stats(
 /// passives plus `buffs`. Java's `getMul`/`getAdd` are the raw sums, so there
 /// is no 0.7 floor and no `MaxPAtkSpeed` cap here, unlike the finalized
 /// attack speed; `calcBonus` answers 1 for a DEX below 1.
-pub fn npc_atk_spd_multiplier(
-    data: &GameData,
-    t: &crate::npc_data::NpcTemplate,
-    buffs: &Buffs,
-) -> f64 {
+#[must_use]
+pub fn npc_atk_spd_multiplier(data: &GameData, t: &NpcTemplate, buffs: &Buffs) -> f64 {
     let mods = npc_modifiers(data, t, buffs);
     let dex_bonus = if t.base_dex > 0 {
         data.stat_bonus
@@ -456,7 +451,7 @@ pub fn npc_atk_spd_multiplier(
 /// max increase).
 pub fn recompute_npc_stats_from_buffs(
     data: &GameData,
-    t: &crate::npc_data::NpcTemplate,
+    t: &NpcTemplate,
     buffs: &Buffs,
     mods_in: NpcStatMods,
     combat: &mut CombatStats,

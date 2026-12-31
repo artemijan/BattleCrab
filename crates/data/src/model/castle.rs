@@ -46,6 +46,7 @@ pub enum CastleSide {
 impl CastleSide {
     /// Java `CommonUtil.capitalizeFirst(side.toString().toLowerCase())` — the
     /// `%castleSide%` display value.
+    #[must_use]
     pub fn display(self) -> &'static str {
         match self {
             Self::Neutral => "Neutral",
@@ -108,6 +109,7 @@ pub struct Castle {
 impl Castle {
     /// Java `Castle.getTaxPercent(type)` — the percent for the castle's current
     /// side, off `Feature.ini`.
+    #[must_use]
     pub fn tax_percent(&self, feature: &crate::config::FeatureConfig, tax_type: TaxType) -> i32 {
         match (self.side, tax_type) {
             (CastleSide::Light, TaxType::Buy) => feature.castle_buy_tax_light,

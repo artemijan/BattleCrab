@@ -146,15 +146,14 @@ pub(crate) fn apply_equipped(world: &mut World, player_oid: i32) {
     let worn: Vec<(i32, i32, i32)> = world
         .objects
         .get_component::<Inventory>(&player_oid)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.equipped_object_ids()
                 .into_iter()
                 .filter(|&oid| agathion_slot(inv, oid).is_some())
                 .filter_map(|oid| inv.by_object_id(oid))
                 .map(|it| (it.object_id, it.item_id, it.enchant_level))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     for (item_oid, item_id, enchant) in worn {
         revoke(world, player_oid, item_id, enchant);
         grant(world, player_oid, item_oid);

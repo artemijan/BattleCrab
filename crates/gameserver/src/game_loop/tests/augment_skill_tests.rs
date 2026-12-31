@@ -8,6 +8,7 @@
 
 use super::trigger_skill_tests::{MOB_ID, trigger_world};
 use super::*;
+use data::model::skill::effects::StatModifierEffect;
 
 use crate::game_loop::commerce::multisell;
 use crate::game_loop::skills::abnormal::has_buff;
@@ -39,7 +40,7 @@ fn augment_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
             abnormal_time: 60,
             abnormal_type: format!("AUG{id}"),
             target_type: TargetType::Target,
-            effects: vec![SkillEffect::StatModifier(Default::default())],
+            effects: vec![SkillEffect::StatModifier(StatModifierEffect::default())],
             ..Default::default()
         });
     }

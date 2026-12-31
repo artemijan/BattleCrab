@@ -45,7 +45,7 @@ pub(crate) fn recharge_level_penalty(target_level: i32, skill_magic_level: i32) 
     if diff >= 15 {
         return 0.0;
     }
-    1.0 - ((diff - 5) as f64 / 10.0)
+    1.0 - (f64::from(diff - 5) / 10.0)
 }
 
 /// The tail every MP-restore handler shares: the dead / `isMpBlocked` gate, the
@@ -89,18 +89,18 @@ pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, am
     }
     // Java sends the message even when the amount rounded to nothing.
     if let Some(cid) = helpers::client_for_player(world, target_oid) {
-        let pkt = if caster_oid != target_oid {
+        let pkt = if caster_oid == target_oid {
+            server_packets::system_message_with(
+                sm_ids::S1_MP_HAS_BEEN_RESTORED,
+                &[SmParam::Int(restored as i32)],
+            )
+        } else {
             server_packets::system_message_with(
                 sm_ids::S2_MP_HAS_BEEN_RESTORED_BY_C1,
                 &[
                     SmParam::Text(caster_display_name(world, caster_oid)),
                     SmParam::Int(restored as i32),
                 ],
-            )
-        } else {
-            server_packets::system_message_with(
-                sm_ids::S1_MP_HAS_BEEN_RESTORED,
-                &[SmParam::Int(restored as i32)],
             )
         };
         helpers::send_to_client(world, cid, pkt);
@@ -146,7 +146,12 @@ pub(crate) fn rebalance_party_hp(world: &mut World, caster_oid: i32, skill: &Ski
         if range <= 0 {
             return true;
         }
-        crate::game_loop::space::distance::within_3d_collision(world, caster_oid, oid, range as f64)
+        crate::game_loop::space::distance::within_3d_collision(
+            world,
+            caster_oid,
+            oid,
+            f64::from(range),
+        )
     };
 
     // Every creature the effect touches: each member, then their pet and
@@ -181,7 +186,7 @@ pub(crate) fn rebalance_summon_hp(world: &mut World, caster_oid: i32, skill: &Sk
     {
         return;
     }
-    let range = skill.affect_range as f64;
+    let range = f64::from(skill.affect_range);
     let mut touched: Vec<i32> = crate::game_loop::servitor::servitors_of(world, caster_oid)
         .into_iter()
         .filter(|&oid| {
@@ -202,7 +207,7 @@ fn rebalance_hp(world: &mut World, touched: &[i32]) {
     let (mut full_hp, mut current_hp) = (0.0f64, 0.0f64);
     for &oid in touched {
         if let Some(v) = world.objects.get_component::<Vitals>(&oid) {
-            full_hp += v.max_hp as f64;
+            full_hp += f64::from(v.max_hp);
             current_hp += v.cur_hp;
         }
     }
@@ -215,7 +220,7 @@ fn rebalance_hp(world: &mut World, touched: &[i32]) {
         let Some(v) = world.objects.get_component::<Vitals>(&oid).copied() else {
             continue;
         };
-        let mut new_hp = v.max_hp as f64 * percent;
+        let mut new_hp = f64::from(v.max_hp) * percent;
         if new_hp > v.cur_hp {
             let ceiling = super::max_recoverable_hp(world, oid, v.max_hp);
             if v.cur_hp > ceiling {
@@ -225,7 +230,7 @@ fn rebalance_hp(world: &mut World, touched: &[i32]) {
             }
         }
         if let Some(vit) = world.objects.get_component_mut::<Vitals>(&oid) {
-            vit.cur_hp = new_hp.clamp(0.0, vit.max_hp as f64);
+            vit.cur_hp = new_hp.clamp(0.0, f64::from(vit.max_hp));
         }
         broadcast_vitals(world, oid);
     }
@@ -251,8 +256,7 @@ pub(crate) fn mana_heal(
     let max_mp = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.max_mp as f64)
-        .unwrap_or(0.0);
+        .map_or(0.0, |v| f64::from(v.max_mp));
     let amount = match kind {
         // `ManaHealPercent`: a straight share of the pool. Java special-cases
         // `power == 100` to the full pool, which is the same number the
@@ -347,7 +351,7 @@ pub(crate) fn hp_by_level(world: &mut World, caster_oid: i32, power: f64) {
     // the one heal in this family that ignores the recoverable cap. Ported as
     // written. The pool takes the untruncated `absorb`; only the message's
     // count is an int, and it goes out even when nothing was restored.
-    let absorb = (v.cur_hp + power).min(v.max_hp as f64);
+    let absorb = (v.cur_hp + power).min(f64::from(v.max_hp));
     let restored = (absorb - v.cur_hp) as i32;
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&caster_oid) {
         v.cur_hp = absorb.max(0.0);
@@ -415,7 +419,7 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
         world,
         target_oid,
         data::model::stats::Stat::MaxRecoverableCp,
-        pv.max_cp as f64,
+        f64::from(pv.max_cp),
     );
     let headroom = (ceiling - pv.cur_cp).max(0.0);
     let delta = if basic >= 0.0 {
@@ -428,14 +432,21 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
             .objects
             .get_component_mut::<data::model::components::stats::PlayerVitals>(&target_oid)
         {
-            v.cur_cp = (v.cur_cp + delta).clamp(0.0, v.max_cp as f64);
+            v.cur_cp = (v.cur_cp + delta).clamp(0.0, f64::from(v.max_cp));
         }
         broadcast_vitals(world, target_oid);
     }
     if delta < 0.0 {
         return;
     }
-    if caster_oid != target_oid {
+    if caster_oid == target_oid {
+        helpers::send_sm_to_player(
+            world,
+            target_oid,
+            sm_ids::S1_CP_HAS_BEEN_RESTORED,
+            &[SmParam::Int(delta as i32)],
+        );
+    } else {
         helpers::send_sm_to_player(
             world,
             target_oid,
@@ -444,13 +455,6 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
                 SmParam::Text(caster_display_name(world, caster_oid)),
                 SmParam::Int(delta as i32),
             ],
-        );
-    } else {
-        helpers::send_sm_to_player(
-            world,
-            target_oid,
-            sm_ids::S1_CP_HAS_BEEN_RESTORED,
-            &[SmParam::Int(delta as i32)],
         );
     }
 }

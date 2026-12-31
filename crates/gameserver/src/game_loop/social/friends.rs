@@ -30,8 +30,7 @@ fn entry_of(world: &World, info: &FriendInfo) -> FriendEntry {
     let (level, class_id) = world
         .objects
         .get_component::<Player>(&info.char_id)
-        .map(|p| (p.level, p.class_id))
-        .unwrap_or((info.level, info.class_id));
+        .map_or((info.level, info.class_id), |p| (p.level, p.class_id));
     FriendEntry {
         char_id: info.char_id,
         name: info.name.clone(),

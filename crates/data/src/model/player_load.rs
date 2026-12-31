@@ -4,6 +4,9 @@
 
 use crate::GameData;
 use crate::model::char_data::{CharData, ItemRow};
+use crate::model::components::skills::ItemReuses;
+use crate::model::components::stats::ExpertisePenalty;
+use crate::model::components::stats::WeightPenalty;
 
 use super::components::player::{Macros, Shortcuts};
 use super::components::skills::{Buffs, Reuses, SkillBook};
@@ -51,7 +54,7 @@ pub fn restore_item_ensoul(data: &GameData, row: &mut ItemRow) {
 /// time ends before the player is in the world, so without messages.
 pub fn restore_item_appearance(row: &mut ItemRow, now_ms: i64) {
     if row.appearance.life_time > 0 && row.appearance.life_time - now_ms <= 0 {
-        row.appearance = super::inventory::ItemAppearance::default();
+        row.appearance = inventory::ItemAppearance::default();
     }
 }
 
@@ -144,7 +147,7 @@ impl PlayerData {
     /// here go out at enter-world instead (F135).
     pub fn restore_item_reuses(
         &mut self,
-        data: &crate::GameData,
+        data: &GameData,
         c: &CharData,
         now_tick: u64,
         now_wallclock_ms: i64,
@@ -191,7 +194,7 @@ impl PlayerData {
     /// stored `remaining_time` is relative and its countdown does not advance
     /// while the character is offline, so the value is used verbatim.
     pub fn restore_buffs(&mut self, c: &CharData) {
-        self.pending_buffs = c.skill_buffs.clone();
+        self.pending_buffs.clone_from(&c.skill_buffs);
     }
 }
 
@@ -200,6 +203,7 @@ impl Player {
     /// from a stored character row + its class template.
     /// Max HP/MP/CP are recomputed (not read from the DB) so they display
     /// correctly; current HP/MP/CP come from the row, clamped to the max.
+    #[must_use]
     pub fn from_char(data: &GameData, c: &CharData) -> PlayerData {
         // `setXYZInvisible(x, y, z)` pulls a stored point past a map edge back
         // inside; `setLastServerPosition(x, y, z)` keeps the stored one.
@@ -297,15 +301,15 @@ impl Player {
             cur_cp: c.cur_cp.min(max_cp),
         };
         let mut speeds = Speeds {
-            run_spd: t.base_run_spd as f64,
-            walk_spd: t.base_walk_spd as f64,
-            swim_run_spd: t.base_swim_run_spd as f64,
-            swim_walk_spd: t.base_swim_walk_spd as f64,
+            run_spd: f64::from(t.base_run_spd),
+            walk_spd: f64::from(t.base_walk_spd),
+            swim_run_spd: f64::from(t.base_swim_run_spd),
+            swim_walk_spd: f64::from(t.base_swim_walk_spd),
             move_multiplier: 1.0,
-            base_run_spd: t.base_run_spd as f64,
-            base_walk_spd: t.base_walk_spd as f64,
-            base_swim_run_spd: t.base_swim_run_spd as f64,
-            base_swim_walk_spd: t.base_swim_walk_spd as f64,
+            base_run_spd: f64::from(t.base_run_spd),
+            base_walk_spd: f64::from(t.base_walk_spd),
+            base_swim_run_spd: f64::from(t.base_swim_run_spd),
+            base_swim_walk_spd: f64::from(t.base_swim_walk_spd),
             running: true,
             swimming: false,
             swamp_multiplier: 1.0,
@@ -399,9 +403,9 @@ impl Player {
         vitals.max_hp = calc_max_hp(data, &t, &base_stats, level, Some(&inventory), &mods) as i32;
         vitals.max_mp = calc_max_mp(data, &t, &base_stats, level, Some(&inventory), &mods) as i32;
         player_vitals.max_cp = calc_max_cp(data, &t, &base_stats, level, &mods) as i32;
-        vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
-        vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
-        player_vitals.cur_cp = player_vitals.cur_cp.min(player_vitals.max_cp as f64);
+        vitals.cur_hp = vitals.cur_hp.min(f64::from(vitals.max_hp));
+        vitals.cur_mp = vitals.cur_mp.min(f64::from(vitals.max_mp));
+        player_vitals.cur_cp = player_vitals.cur_cp.min(f64::from(player_vitals.max_cp));
 
         let shortcuts = Self::restored_shortcuts(data, c);
 
@@ -486,14 +490,14 @@ impl Player {
             // Filled by the select path via `restore_reuses` (needs the game
             // tick); empty here keeps the many test callers unchanged.
             reuses: Reuses::default(),
-            item_reuses: Default::default(),
+            item_reuses: ItemReuses::default(),
             // Likewise filled by the select path, via `restore_buffs`.
             pending_buffs: Vec::new(),
             illegal_skills,
             // Set by the load-time penalty refreshes (`apply_at_load`), which
             // need the config.
-            expertise_penalty: Default::default(),
-            weight_penalty: Default::default(),
+            expertise_penalty: ExpertisePenalty::default(),
+            weight_penalty: WeightPenalty::default(),
         }
     }
 
@@ -528,10 +532,10 @@ impl Player {
             title: c.title.clone(),
             access_level,
             name_color,
-            title_color: if c.title_color != APPEARANCE_DEFAULT_TITLE_COLOR {
-                c.title_color
-            } else {
+            title_color: if c.title_color == APPEARANCE_DEFAULT_TITLE_COLOR {
                 title_color
+            } else {
+                c.title_color
             },
             hero_aura,
             is_noble: c.noble,
@@ -782,6 +786,7 @@ impl Player {
     /// The ITEM shortcuts `from_char` will prune (object id no longer in the
     /// inventory) — the character-select handler deletes their DB rows, the
     /// `deleteShortCutFromDb` half of `ShortCuts.restoreMe`'s verification.
+    #[must_use]
     pub fn stale_item_shortcuts(c: &CharData) -> Vec<(i32, i32)> {
         c.shortcuts
             .iter()

@@ -75,7 +75,7 @@ fn give_clan_skills_teaches_and_stores_what_the_clan_qualifies_for() {
 }
 
 /// A clan skill applies to the online members its social class lets in, lands
-/// as a passive buff and shows in the merged SkillList. Dispersing the clan
+/// as a passive buff and shows in the merged `SkillList`. Dispersing the clan
 /// strips it again.
 #[test]
 fn clan_skills_reach_the_members_of_the_social_class_until_the_clan_goes() {
@@ -374,7 +374,7 @@ fn clan_skills_move_max_hp_mp_cp() {
 /// Build Headquarters (247) + Imprint of Light/Darkness (19034/19035) once the
 /// clan reaches level 5, the two Outpost skills (844/845) only with a castle;
 /// regular members get none. Delivered through the transient [`ClanSkills`]
-/// channel so they show in the merged SkillList without persisting.
+/// channel so they show in the merged `SkillList` without persisting.
 #[test]
 fn siege_skills_granted_to_level5_clan_leader_only() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -502,7 +502,7 @@ fn pledge_skill_has_info_but_no_learn() {
     world.objects.remove_component::<LastFolkNpc>(&3001);
     world.objects.remove_component::<LastFolkNpc>(&3002);
     handle_request_acquire_skill_info(&world, 1, 370, 1, PLEDGE);
-    assert!(drain(&mut a_rx).is_empty());
+    commons::assert_empty!(drain(&mut a_rx));
     world.objects.add_components(&3001, LastFolkNpc(NPC_OID));
     world.objects.add_components(&3002, LastFolkNpc(NPC_OID));
     handle_request_acquire_skill_info(&world, 1, 370, 1, PLEDGE);
@@ -512,7 +512,7 @@ fn pledge_skill_has_info_but_no_learn() {
             .any(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_INFO)
     );
     handle_request_acquire_skill_info(&world, 2, 370, 1, PLEDGE);
-    assert!(drain(&mut b_rx).is_empty());
+    commons::assert_empty!(drain(&mut b_rx));
 
     // The learn request does nothing.
     handle_request_acquire_skill(&mut world, 1, &acquire_skill_body(370, 1, PLEDGE));

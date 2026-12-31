@@ -31,7 +31,7 @@ fn q19_go_to_the_pastureland() {
     talk(&mut world, tunatun, Q19);
     event(&mut world, tunatun, Q19, "31537-02.htm");
     assert!(quest_completed(&world, PLAYER, Q19));
-    assert_eq!(item_count(&world, PLAYER, 57), adena + 299928);
+    assert_eq!(item_count(&world, PLAYER, 57), adena + 299_928);
     assert_eq!(item_count(&world, PLAYER, 15532), 0);
 }
 
@@ -278,12 +278,15 @@ fn q454_the_soldier_is_saved() {
 
     drain(&mut rxs[0]);
     seconds(&mut world, 61);
-    assert!(says(&drain(&mut rxs[0]), 1801169), "Is it still long off?");
+    assert!(
+        says(&drain(&mut rxs[0]), 1_801_169),
+        "Is it still long off?"
+    );
     let ermian = beside(&mut world, ERMIAN);
     seconds(&mut world, 3);
     assert_eq!((memo(&world, PLAYER), memo(&world, PLAYER + 1)), (4, 4));
     seconds(&mut world, 5);
-    assert!(says(&drain(&mut rxs[0]), 1801177), "Sob~");
+    assert!(says(&drain(&mut rxs[0]), 1_801_177), "Sob~");
     assert!(npcs_of(&mut world, SOLDIER).is_empty(), "he goes home");
     for player in [PLAYER, PLAYER + 1] {
         press(&mut world, player, ermian, "");
@@ -344,8 +347,12 @@ fn q454_the_soldier_is_lost() {
     drain(&mut rxs[0]);
     seconds(&mut world, 7);
     let out = drain(&mut rxs[0]);
-    assert!([1801174, 1801175, 1801176].iter().all(|l| says(&out, *l)));
-    assert!(npcs_of(&mut world, SOLDIER).is_empty());
+    assert!(
+        [1_801_174, 1_801_175, 1_801_176]
+            .iter()
+            .all(|l| says(&out, *l))
+    );
+    commons::assert_empty!(npcs_of(&mut world, SOLDIER));
     assert_eq!(memo(&world, PLAYER), 3);
     let ermian = beside(&mut world, ERMIAN);
     press(&mut world, PLAYER, ermian, "");
@@ -367,7 +374,7 @@ fn q454_the_soldier_runs_out_of_time() {
     seconds(&mut world, 605);
     assert_eq!(npcs_of(&mut world, SOLDIER).len(), 1);
     seconds(&mut world, 10);
-    assert!(npcs_of(&mut world, SOLDIER).is_empty());
+    commons::assert_empty!(npcs_of(&mut world, SOLDIER));
     assert_eq!((memo(&world, PLAYER), memo(&world, PLAYER + 1)), (3, 3));
 }
 
@@ -386,7 +393,7 @@ fn q454_the_leader_leaves() {
     assert_eq!(memo(&world, PLAYER + 1), 2);
     despawn(&mut world, PLAYER);
     seconds(&mut world, 3);
-    assert!(npcs_of(&mut world, SOLDIER).is_empty());
+    commons::assert_empty!(npcs_of(&mut world, SOLDIER));
     let (x, y, z) = at(&world, PLAYER + 1);
     let ermian = game_loop::npc::spawn::spawn_npc_at(&mut world, ERMIAN, x + 30, y, z, 0).unwrap();
     press(&mut world, PLAYER + 1, ermian, "");

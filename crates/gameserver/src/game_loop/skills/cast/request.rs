@@ -87,7 +87,7 @@ pub(crate) fn op_exist_npc_around(
     let Some(origin) = maybe_position(world, caster_oid) else {
         return false;
     };
-    let range = cond.range as f64;
+    let range = f64::from(cond.range);
     world.npcs_visible_from(region).into_iter().any(|oid| {
         let listed = world
             .objects
@@ -148,8 +148,8 @@ pub(crate) fn handle_request_magic_skill_use_ground(
         .get_component_mut::<components::space::Position>(&object_id)
     {
         pos.heading = data::model::movement::calculate_heading(
-            (pkt.x - pos.x) as f64,
-            (pkt.y - pos.y) as f64,
+            f64::from(pkt.x - pos.x),
+            f64::from(pkt.y - pos.y),
         );
     }
     if let Some(pos) = maybe_position(world, object_id) {
@@ -408,7 +408,7 @@ pub(crate) fn use_magic_on(
             let siblings: Vec<i32> = world
                 .objects
                 .get_component::<data::model::components::skills::Buffs>(&object_id)
-                .map(|b| {
+                .map_or_default(|b| {
                     b.0.iter()
                         .map(|x| x.skill_id)
                         .filter(|&id| {
@@ -419,8 +419,7 @@ pub(crate) fn use_magic_on(
                                 .is_some_and(|s| s.toggle_group_id == skill.toggle_group_id)
                         })
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             for sibling in siblings {
                 crate::game_loop::skills::effects::handle_buff_expire(world, object_id, sibling);
             }
@@ -500,8 +499,8 @@ pub(crate) fn use_magic_on(
         && target_oid != object_id
         && let Some((tx, ty, _, _)) = target_state(world, target_oid)
     {
-        let (dx, dy) = ((tx - caster_pos.x) as f64, (ty - caster_pos.y) as f64);
-        if dx * dx + dy * dy > (skill.cast_range as f64).powi(2) {
+        let (dx, dy) = (f64::from(tx - caster_pos.x), f64::from(ty - caster_pos.y));
+        if dx * dx + dy * dy > f64::from(skill.cast_range).powi(2) {
             helpers::send_sm_and_action_failed(
                 world,
                 client_id,
@@ -885,11 +884,11 @@ fn cast_skill(
     let v = world
         .objects
         .get_component::<components::stats::Vitals>(&object_id)?;
-    if v.cur_mp < (skill.mp_initial_consume + scaled_mp_consume) as f64 {
+    if v.cur_mp < f64::from(skill.mp_initial_consume + scaled_mp_consume) {
         helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_MP, &[]);
         return None;
     }
-    if v.cur_hp <= skill.hp_consume as f64 {
+    if v.cur_hp <= f64::from(skill.hp_consume) {
         helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_HP, &[]);
         return None;
     }
@@ -907,8 +906,9 @@ fn cast_skill(
     let rhand = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&object_id)
-        .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
-        .unwrap_or(0);
+        .map_or(0, |inv| {
+            inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand)
+        });
     if rhand != 0
         && world.data.item_data.uses_weapon_skills_only(rhand)
         && !world
@@ -934,9 +934,8 @@ fn cast_skill(
         let have = world
             .objects
             .get_component::<data::model::inventory::Inventory>(&object_id)
-            .map(|inv| inv.count_of(skill.item_consume_id))
-            .unwrap_or(0);
-        if have < skill.item_consume_count as i64 {
+            .map_or(0, |inv| inv.count_of(skill.item_consume_id));
+        if have < i64::from(skill.item_consume_count) {
             helpers::send_sm_bare_to_client(
                 world,
                 client_id,
@@ -983,7 +982,8 @@ fn cast_skill(
     // — `target.isMonster() && !target.isFakePlayer()`.
     if skill.effect_point > 0
         && !ctrl
-        && crate::game_loop::npc::npc_template(world, target_oid).is_some_and(|t| t.is_monster())
+        && crate::game_loop::npc::npc_template(world, target_oid)
+            .is_some_and(data::npc_data::NpcTemplate::is_monster)
         && !crate::game_loop::npc::fake_player::is_fake(world, target_oid)
     {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
@@ -1079,7 +1079,7 @@ fn refused_blocked_in_olympiad(
     true
 }
 
-/// `SkillCaster.checkUseConditions`: "Check if not in AirShip", which lets
+/// `SkillCaster.checkUseConditions`: "Check if not in `AirShip`", which lets
 /// Refuel Airship through. The message alone; the `ActionFailed` is
 /// `doCast`'s.
 pub(crate) fn refused_on_air_ship(
@@ -1109,7 +1109,7 @@ pub(crate) fn refused_on_air_ship(
 }
 
 /// `checkUseConditions`' closing "Events" leg: a player in an event
-/// (`isOnEvent()` — the TvT and Ceremony of Chaos participants) may not use a
+/// (`isOnEvent()` — the `TvT` and Ceremony of Chaos participants) may not use a
 /// teleport skill, told so in free text; the `ActionFailed` is `doCast`'s.
 /// Java's team check on hostile skills below it is commented out.
 pub(crate) fn refused_on_event(

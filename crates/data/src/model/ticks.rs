@@ -28,14 +28,20 @@ macro_rules! impl_millis {
     (unsigned: $($t:ty),*) => { $(
         impl Millis for $t {
             fn to_millis(self) -> u64 {
-                self as u64
+                u64::from(self)
             }
         }
     )* };
 }
 
 impl_millis!(signed: i32, i64, isize);
-impl_millis!(unsigned: u32, u64, usize);
+impl_millis!(unsigned: u32, u64);
+
+impl Millis for usize {
+    fn to_millis(self) -> u64 {
+        self as u64
+    }
+}
 
 /// Round a millisecond duration up to whole 100 ms ticks.
 ///

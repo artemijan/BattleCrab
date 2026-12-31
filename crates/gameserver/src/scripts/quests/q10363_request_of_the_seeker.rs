@@ -27,7 +27,7 @@ const HUSK_DISTRIBUTION_REPORT: i32 = 47606;
 const MIN_LEVEL: i32 = 11;
 const MAX_LEVEL: i32 = 20;
 const TOP_CENTER: i32 = 2;
-const USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_2: i32 = 536233;
+const USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_2: i32 = 536_233;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

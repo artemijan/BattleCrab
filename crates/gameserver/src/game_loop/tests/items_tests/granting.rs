@@ -270,7 +270,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
 /// values.
 ///
 /// The roulette's `roll_f64` reads a forced value `v` as `v / 1_000_000`, so
-/// 600_000 → 0.6 → `100 * 0.6 = 60`. (No magic-crit roll: only the damage and
+/// `600_000` → 0.6 → `100 * 0.6 = 60`. (No magic-crit roll: only the damage and
 /// heal handlers take one.)
 #[test]
 fn item_skill_give_item_random_grants_one_weighted_group() {

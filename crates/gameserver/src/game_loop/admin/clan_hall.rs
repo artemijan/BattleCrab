@@ -9,6 +9,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use data::model::components::space::Position;
 use network::server_packets::sm_ids;
+use std::fmt::Write as _;
 
 /// `PageBuilder.newBuilder(list, 4, …)`.
 const HALLS_PER_PAGE: usize = 4;
@@ -166,7 +167,8 @@ fn send_list(world: &World, client_id: u32, page: i32) {
         } else {
             "<font color=\"00FF00\">Free</font>"
         };
-        data.push_str(&format!(
+        let _ = write!(
+            data,
             "<table border=0 cellpadding=0 cellspacing=0 bgcolor=\"363636\">\
              <tr><td align=center fixwidth=\"250\"><font color=\"LEVEL\">&%{id}; ({id})</font></td></tr>\
              </table>\
@@ -179,7 +181,7 @@ fn send_list(world: &World, client_id: u32, page: i32) {
              <td align=center fixwidth=\"83\"><button value=\"Show me!\" action=\"bypass -h admin_clanhall id={id}\" \
              width=\"85\" height=\"20\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr>\
              </table><br>"
-        ));
+        );
     }
     let pages_html = if pages > 0 {
         format!("<center><table width=\"100%\" cellspacing=0><tr>{pager}</tr></table></center>")
@@ -213,8 +215,7 @@ fn send_details(world: &World, client_id: u32, hall_id: i32) {
     let mut functions: Vec<(i32, data::model::clan_hall::ActiveFunction)> = world
         .clan_hall_functions
         .get(&hall_id)
-        .map(|f| f.iter().map(|(&id, &func)| (id, func)).collect())
-        .unwrap_or_default();
+        .map_or_default(|f| f.iter().map(|(&id, &func)| (id, func)).collect());
     functions.sort_by_key(|&(id, _)| id);
     let list = if functions.is_empty() {
         "This Clan Hall doesn't have any Function yet.".to_string()
@@ -235,7 +236,8 @@ fn send_details(world: &World, client_id: u32, hall_id: i32) {
             // formatters.
             let (_, month, day, hour, minute, _) =
                 commons::util::civil_from_millis(func.expiration);
-            sb.push_str(&format!(
+            let _ = write!(
+                sb,
                 "<tr><td align=center fixwidth=\"40\">{id}</td>\
                  <td align=center fixwidth=\"200\">{kind}</td>\
                  <td align=center fixwidth=\"40\">{}</td>\
@@ -244,7 +246,7 @@ fn send_details(world: &World, client_id: u32, hall_id: i32) {
                  action=\"bypass -h admin_clanhall id={hall_id} action=cancelFunc actionVal={id}\" \
                  width=50 height=21 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td></tr>",
                 func.level
-            ));
+            );
         }
         sb.push_str("</table>");
         sb

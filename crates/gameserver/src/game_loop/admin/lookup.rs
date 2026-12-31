@@ -8,7 +8,7 @@ use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
 use data::model::Player;
 
-/// EditChar target = the current target if it's a player, else the GM.
+/// `EditChar` target = the current target if it's a player, else the GM.
 pub(in crate::game_loop) fn target_player(world: &World, object_id: i32) -> i32 {
     target::current_player(world, object_id).unwrap_or(object_id)
 }
@@ -127,7 +127,7 @@ pub(in crate::game_loop) fn creatures_in_range(
     let Some(&center) = world.objects.get_component::<Position>(&center_oid) else {
         return Vec::new();
     };
-    let r = radius as f64;
+    let r = f64::from(radius);
     let mut out = Vec::new();
     if include_players {
         for cs in world.clients.values() {

@@ -39,6 +39,7 @@ pub const CREATABLE_CLASSES: &[(i32, Race, bool)] = &[
     (183, Race::Ertheia, true),  // Ertheia Wizard
 ];
 
+#[must_use]
 pub fn creatable_race(class_id: i32) -> Option<Race> {
     CREATABLE_CLASSES
         .iter()
@@ -51,8 +52,9 @@ pub fn creatable_race(class_id: i32) -> Option<Race> {
 ///
 /// F253: Java takes any race with any class, and an Orc archer would find no
 /// way on in the halls of the powers.
+#[must_use]
 pub fn balthus_race(class_id: i32, chosen: i32) -> Option<Race> {
-    use Race::*;
+    use Race::{DarkElf, Dwarf, Elf, Ertheia, Human, Kamael, Orc};
     let races: &[Race] = match class_id {
         139 | 145 | 146 => &[Human, Elf, DarkElf],
         140 => &[Human, Orc, Dwarf, Kamael],
@@ -134,6 +136,7 @@ pub struct PlayerTemplate {
 }
 
 impl PlayerTemplate {
+    #[must_use]
     pub fn race(&self) -> Option<Race> {
         creatable_race(self.class_id)
     }
@@ -145,6 +148,7 @@ impl PlayerTemplate {
     /// Falls back to the male box when a template carries no
     /// `<collisionFemale>`, so a datapack that omits it degrades to the old
     /// behaviour rather than to a zero-size cylinder.
+    #[must_use]
     pub fn collision(&self, is_female: bool) -> (f64, f64) {
         if is_female && self.collision_radius_female > 0.0 {
             (self.collision_radius_female, self.collision_height_female)
@@ -154,35 +158,44 @@ impl PlayerTemplate {
     }
 
     /// Level-1 max HP (used at creation).
+    #[must_use]
     pub fn base_hp(&self) -> f64 {
         self.base_hp_max(1)
     }
+    #[must_use]
     pub fn base_mp(&self) -> f64 {
         self.base_mp_max(1)
     }
 
     /// `getBaseHpMax(level)` — clamps out-of-range levels to the table ends.
+    #[must_use]
     pub fn base_hp_max(&self, level: i32) -> f64 {
         table_get(&self.hp_table, level)
     }
+    #[must_use]
     pub fn base_mp_max(&self, level: i32) -> f64 {
         table_get(&self.mp_table, level)
     }
+    #[must_use]
     pub fn base_cp_max(&self, level: i32) -> f64 {
         table_get(&self.cp_table, level)
     }
+    #[must_use]
     pub fn base_hp_regen(&self, level: i32) -> f64 {
         table_get(&self.hp_regen_table, level)
     }
+    #[must_use]
     pub fn base_mp_regen(&self, level: i32) -> f64 {
         table_get(&self.mp_regen_table, level)
     }
+    #[must_use]
     pub fn base_cp_regen(&self, level: i32) -> f64 {
         table_get(&self.cp_regen_table, level)
     }
 
     /// Java `getBaseDefBySlot(slotId)` — the naked defense of an *empty* slot,
     /// 0 when the slot has no base contribution (`_baseSlotDef`'s `getOrDefault`).
+    #[must_use]
     pub fn base_def_by_slot(&self, slot: usize) -> i32 {
         self.base_def_by_slot.get(&slot).copied().unwrap_or(0)
     }
@@ -226,14 +239,17 @@ pub struct PlayerTemplateData {
 
 impl PlayerTemplateData {
     /// Every loaded class id.
+    #[must_use]
     pub fn class_ids(&self) -> Vec<i32> {
         self.templates.keys().copied().collect()
     }
 
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
     /// The templates under this dist's shipped level cap.
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         Self::load_from_with(
             file_path,
@@ -266,6 +282,7 @@ impl PlayerTemplateData {
         Self { templates }
     }
 
+    #[must_use]
     pub fn get(&self, class_id: i32) -> Option<&PlayerTemplate> {
         self.templates.get(&class_id)
     }
@@ -274,11 +291,13 @@ impl PlayerTemplateData {
     /// to the base class's. A subclass id that never got its own template file
     /// would otherwise recompute a player's stats off `PlayerTemplate::default`
     /// — zeroed base stats and collision box — the moment they switched to it.
+    #[must_use]
     pub fn get_or_base(&self, class_id: i32, base_class_id: i32) -> Option<&PlayerTemplate> {
         self.get(class_id).or_else(|| self.get(base_class_id))
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             templates: FxHashMap::default(),
@@ -286,6 +305,7 @@ impl PlayerTemplateData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn from_vec(templates: Vec<PlayerTemplate>) -> Self {
         Self {
             templates: templates.into_iter().map(|t| (t.class_id, t)).collect(),
@@ -456,7 +476,7 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
                 "creationPoints" => in_creation_points = false,
                 "level" => cur_level = 0,
                 "basePDef" | "baseMDef" | "baseMoveSpd" | "collisionMale" | "collisionFemale" => {
-                    section = None
+                    section = None;
                 }
                 _ => {}
             },
@@ -479,7 +499,7 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
 /// value`), the regen tables as `double[]`; every value read back is the
 /// float's.
 fn as_float(v: f64) -> f64 {
-    v as f32 as f64
+    f64::from(v as f32)
 }
 
 /// Java's "Generate missing stats automatically" loop, run when a template's
@@ -488,7 +508,7 @@ fn generate_missing_levels(t: &mut PlayerTemplate, mut level: usize, max_level: 
     while level >= 2 && level + 1 < max_level {
         level += 1;
         let l = level as f64;
-        let grow = |m1: f64| (((m1 * l) / (l - 1.0)) + ((m1 * (l + 1.0)) / (l - 1.0))) / 2.0;
+        let grow = |m1: f64| f64::midpoint((m1 * l) / (l - 1.0), (m1 * (l + 1.0)) / (l - 1.0));
         t.hp_table[level] = as_float(grow(t.hp_table[level - 1]));
         t.mp_table[level] = as_float(grow(t.mp_table[level - 1]));
         t.cp_table[level] = as_float(grow(t.cp_table[level - 1]));

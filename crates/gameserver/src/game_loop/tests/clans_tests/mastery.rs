@@ -145,7 +145,7 @@ fn mastery_set_refusals() {
         learn_says(&mut world, &mut a, 1, 1),
         ["Your clan development points are not sufficient."]
     );
-    assert!(learn_says(&mut world, &mut a, 1, 99).is_empty());
+    commons::assert_empty!(learn_says(&mut world, &mut a, 1, 99));
     // Node 4 with neither 9 nor 14.
     {
         let c = world.clans.get_mut(&CLAN).unwrap();
@@ -260,7 +260,7 @@ fn mastery_skill_activates_and_expires() {
     let c = &world.clans[&CLAN];
     assert!(!c.skills.contains_key(&19538));
     assert!(c.variables.get(&var).is_none());
-    assert!(c.mastery_skill_tasks.is_empty());
+    commons::assert_empty!(c.mastery_skill_tasks);
 }
 
 /// Switching a running skill off removes it at once, with no refund, even
@@ -286,7 +286,7 @@ fn mastery_skill_switch_off_cancels_the_timer() {
     let c = &world.clans[&CLAN];
     assert!(!c.skills.contains_key(&19538));
     assert_eq!(c.reputation_score, 0);
-    assert!(c.mastery_skill_tasks.is_empty());
+    commons::assert_empty!(c.mastery_skill_tasks);
     assert_eq!(skill_info(&drain(&mut a)), Some((19538, 1, -1, 1)));
 
     world.clans.get_mut(&CLAN).unwrap().reputation_score = 40_000;

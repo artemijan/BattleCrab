@@ -12,7 +12,7 @@ use crate::game_loop::testutils::story::{
 const SCRIPT: &str = "NornilsGarden";
 const Q10387: &str = "Q10387_SoullessOne";
 const ZERO: i32 = 25901;
-const DOORS: [i32; 3] = [16200015, 16200016, 16200201];
+const DOORS: [i32; 3] = [16_200_015, 16_200_016, 16_200_201];
 
 fn living_of(world: &World, ids: std::ops::RangeInclusive<i32>) -> Vec<i32> {
     world
@@ -145,7 +145,7 @@ fn three_halls_and_spicula_zero() {
     game_loop::combat::death::teleport_player(&mut world, MATE, x, y, z);
     npc_do_die(&mut world, zero, PLAYER);
     assert_eq!(quest_cond(&world, MATE, Q10387), Some(3));
-    assert!(living_of(&world, 19305..=19305).is_empty());
+    commons::assert_empty!(living_of(&world, 19305..=19305));
     assert_eq!(clones(&world), 6);
     let now = world.now_millis();
     assert!(world.instances.instance_time(PLAYER, 231, now).0.is_some());

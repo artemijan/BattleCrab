@@ -516,7 +516,7 @@ fn q10363_to_q10366_through_the_ruins() {
 fn ye_sagira_devices_teleport_and_play_the_ruins_movie_once() {
     use crate::scripts::ai::areas::talking_island::ye_segira_teleport_device::on_player_create;
     assert_eq!(on_player_create(1).len(), 1);
-    assert!(on_player_create(6).is_empty());
+    commons::assert_empty!(on_player_create(6));
 
     let (mut world, _rx) = ti_world(10);
     game_loop::helpers::set_player_var(&mut world, PLAYER, "TI_YESEGIRA_MOVIE", "true");
@@ -524,7 +524,7 @@ fn ye_sagira_devices_teleport_and_play_the_ruins_movie_once() {
     event(&mut world, device, "YeSegiraTeleportDevice", "observatory");
     let p = *world.position(PLAYER);
     assert!(
-        (p.x + 114675).abs() <= 50 && (p.y - 230171).abs() <= 50,
+        (p.x + 114_675).abs() <= 50 && (p.y - 230_171).abs() <= 50,
         "{p:?}"
     );
     let movie = world.comp::<InMovie>(PLAYER);

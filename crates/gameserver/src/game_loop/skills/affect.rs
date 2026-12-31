@@ -10,7 +10,7 @@
 //! **Ported scopes** — the four radius/group scopes that cover the dist's
 //! non-single skills: `RANGE` (820 skills), `POINT_BLANK` (785), `PARTY`
 //! (272), `PLEDGE` (44) — and the geometric family
-//! (PLAN_G19_GEOMETRIC_SCOPES.md): `FAN`/`FAN_PB` (163+16, 5 learnable —
+//! (`PLAN_G19_GEOMETRIC_SCOPES.md)`: `FAN`/`FAN_PB` (163+16, 5 learnable —
 //! Sonic Buster, Force Burst, Wild Sweep, Wrath, Frost Wall), `SQUARE`/
 //! `SQUARE_PB` (35+17) and `RING_RANGE` (18), which read the `<fanRange>`
 //! tuple for their arc/rect/annulus geometry.
@@ -59,7 +59,7 @@ use data::model::skill::target::{AffectObject, AffectScope, TargetType};
 /// set can come back without it, or empty:
 ///
 /// - the geometric scopes, whose geometry applies to the primary target too —
-///   a FAN cast at someone behind the caster misses them, and RING_RANGE
+///   a FAN cast at someone behind the caster misses them, and `RING_RANGE`
 ///   *never* hits its epicenter target (the donut hole);
 /// - `PointBlank`, which sweeps the ring around the target and deliberately
 ///   leaves the target itself out of it (see [`Centre`]);
@@ -763,7 +763,7 @@ fn sweep_ground(
 ///
 /// FAN also runs the filter over the caster themselves ("including origin
 /// itself") — self-bearing is `atan2(0,0) = 0°`, so that passes only when
-/// `headingDeg + startDeg` lands inside the half-angle, and NOT_FRIEND drops
+/// `headingDeg + startDeg` lands inside the half-angle, and `NOT_FRIEND` drops
 /// the caster anyway; ported literally rather than special-cased. LOS is
 /// measured from the **caster** (unlike RANGE, which measures from the
 /// target).
@@ -778,9 +778,9 @@ fn sweep_fan(
         return Vec::new();
     };
     let heading_deg = heading_to_degree(origin.heading);
-    let start_deg = skill.fan_range[1] as f64;
+    let start_deg = f64::from(skill.fan_range[1]);
     let radius = skill.fan_range[2];
-    let half_angle = (skill.fan_range[3] / 2) as f64;
+    let half_angle = f64::from(skill.fan_range[3] / 2);
 
     sweep_shape(world, caster_oid, target_oid, skill, limit, radius, |pos| {
         (angle_from(&origin, pos) - (heading_deg + start_deg)).abs() <= half_angle
@@ -812,17 +812,17 @@ fn sweep_square(
     let width = skill.fan_range[3];
     // Java: `(int) Math.sqrt(len² + w²)` — the radius handed to the world
     // sweep, truncated.
-    let radius = (((length * length) + (width * width)) as f64).sqrt() as i32;
+    let radius = f64::from((length * length) + (width * width)).sqrt() as i32;
     let rect_x = origin.x;
     let rect_y = origin.y - (width / 2);
-    let heading = (skill.fan_range[1] as f64 + heading_to_degree(origin.heading)).to_radians();
+    let heading = (f64::from(skill.fan_range[1]) + heading_to_degree(origin.heading)).to_radians();
     let (sin, cos) = (-heading).sin_cos();
 
     sweep_shape(world, caster_oid, target_oid, skill, limit, radius, |pos| {
-        let xp = (pos.x - origin.x) as f64;
-        let yp = (pos.y - origin.y) as f64;
-        let xr = (origin.x as f64 + (xp * cos) - (yp * sin)) as i32;
-        let yr = (origin.y as f64 + (xp * sin) + (yp * cos)) as i32;
+        let xp = f64::from(pos.x - origin.x);
+        let yp = f64::from(pos.y - origin.y);
+        let xr = (f64::from(origin.x) + (xp * cos) - (yp * sin)) as i32;
+        let yr = (f64::from(origin.y) + (xp * sin) + (yp * cos)) as i32;
         xr > rect_x && xr < rect_x + length && yr > rect_y && yr < rect_y + width
     })
 }
@@ -953,13 +953,15 @@ fn taken_in_sight(
 /// Java `Util.convertHeadingToDegree` — client heading units (0..65536, 0 =
 /// east, counter-clockwise) to degrees, with Java's exact divisor.
 pub(crate) fn heading_to_degree(heading: i32) -> f64 {
-    heading as f64 / 182.044444444
+    f64::from(heading) / 182.044_444_444
 }
 
 /// Java `Util.calculateAngleFrom` — the world-plane bearing from `a` to `b`
 /// in degrees, normalized to [0, 360).
 fn angle_from(a: &Position, b: &Position) -> f64 {
-    let mut deg = ((b.y - a.y) as f64).atan2((b.x - a.x) as f64).to_degrees();
+    let mut deg = f64::from(b.y - a.y)
+        .atan2(f64::from(b.x - a.x))
+        .to_degrees();
     if deg < 0.0 {
         deg += 360.0;
     }
@@ -968,8 +970,8 @@ fn angle_from(a: &Position, b: &Position) -> f64 {
 
 /// 2D radius test (Java `isInsideRadius2D`).
 fn within_2d(a: &Position, b: &Position, range: i32) -> bool {
-    let (dx, dy) = ((a.x - b.x) as f64, (a.y - b.y) as f64);
-    dx * dx + dy * dy <= (range as f64) * (range as f64)
+    let (dx, dy) = (f64::from(a.x - b.x), f64::from(a.y - b.y));
+    dx * dx + dy * dy <= f64::from(range) * f64::from(range)
 }
 
 /// Every creature that could be swept up around `centre_oid` — the port's
@@ -1026,7 +1028,7 @@ fn creature_dead(world: &World, oid: i32) -> bool {
 
 /// 3D radius test (Java `isInsideRadius3D`).
 fn within(a: &Position, b: &Position, range: i32) -> bool {
-    crate::game_loop::space::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) <= range as f64
+    crate::game_loop::space::distance::dist3d_xyz(a.x, a.y, a.z, b.x, b.y, b.z) <= f64::from(range)
 }
 
 /// `handlers/targethandlers/affectobject/*` — the friend/foe filter.
@@ -1165,7 +1167,7 @@ fn clan_object(world: &World, caster_oid: i32, candidate: i32) -> bool {
 /// leg, a player is a valid hostile target only if they are *flagged* or a
 /// *PK*. The port answered `!is_friend(...)`, which makes a neutral, unflagged,
 /// non-PK stranger a valid target — so every one of the **69 learnable
-/// `NOT_FRIEND` skills** swept innocent bystanders into an AoE anywhere outside
+/// `NOT_FRIEND` skills** swept innocent bystanders into an `AoE` anywhere outside
 /// a peace zone.
 fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool) -> bool {
     if caster_oid == candidate {
@@ -1268,12 +1270,7 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
     if mutual_clan_war(world, caster, target) {
         return true;
     }
-    let ally_of = |oid: i32| {
-        clans::clan_of(world, oid)
-            .and_then(|cid| world.clans.get(&cid))
-            .map(|c| c.ally_id)
-            .unwrap_or(0)
-    };
+    let ally_of = |oid: i32| clans::ally_of_or_zero(world, oid);
     let (a, b) = (ally_of(caster), ally_of(target));
     if a != 0 && a == b {
         return false;
@@ -1324,7 +1321,7 @@ fn same_command_channel(world: &World, a: i32, b: i32) -> bool {
 }
 
 /// `Clan.isAtWarWith(other) && other.isAtWarWith(clan)` — Java requires the war
-/// to be **mutual**, so a one-sided declaration does not open an AoE.
+/// to be **mutual**, so a one-sided declaration does not open an `AoE`.
 fn mutual_clan_war(world: &World, a: i32, b: i32) -> bool {
     let (Some(x), Some(y)) = (clans::clan_of(world, a), clans::clan_of(world, b)) else {
         return false;
@@ -1352,11 +1349,11 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     }
     let is_player = |oid: i32| world.objects.has_component::<Player>(&oid);
     if !is_player(caster_oid) || !is_player(candidate) {
-        let monster = npc_template(world, candidate).is_some_and(|t| t.is_monster());
-        return !(is_player(caster_oid) && monster)
-            && !crate::game_loop::combat::target::attackable::is_auto_attackable(
-                world, caster_oid, candidate,
-            );
+        let monster =
+            npc_template(world, candidate).is_some_and(data::npc_data::NpcTemplate::is_monster);
+        return !(crate::game_loop::combat::target::attackable::is_auto_attackable(
+            world, caster_oid, candidate,
+        ) || is_player(caster_oid) && monster);
     }
     let (caster, target) = (caster_oid, candidate);
     if world.cfg.character.alt_command_channel_friends
@@ -1388,11 +1385,7 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
             return false;
         }
     }
-    let ally_of = |oid: i32| {
-        clans::clan_of(world, oid)
-            .and_then(|cid| world.clans.get(&cid))
-            .map_or(0, |c| c.ally_id)
-    };
+    let ally_of = |oid: i32| clans::ally_of_or_zero(world, oid);
     let ally = ally_of(caster);
     if ally != 0 && ally == ally_of(target) {
         return true;

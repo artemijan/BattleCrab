@@ -1,7 +1,8 @@
-//! What a summon's actions do to its owner's PvP state: flagging, karma,
+//! What a summon's actions do to its owner's `PvP` state: flagging, karma,
 //! duels, and the clan-war credit a summon kill earns.
 
 use super::*;
+use std::cell::RefCell;
 
 /// Java `Creature.doAttack` flags `getActingPlayer()`, and `Summon`'s is its
 /// **owner**, so setting your pet on another player flags *you*; else a player
@@ -188,7 +189,7 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
     // The snapshot the end-of-duel restore puts back: both at full.
     let snap = |world: &World, oid: i32| {
         let v = world.vitals(oid);
-        (v.max_hp as f64, v.max_mp as f64, 0.0)
+        (f64::from(v.max_hp), f64::from(v.max_mp), 0.0)
     };
     world.duels.insert(
         1,
@@ -208,7 +209,7 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
             defeated: Vec::new(),
             winner_team: 0,
             interrupted: false,
-            panel_sent: Default::default(),
+            panel_sent: RefCell::default(),
             finished: None,
         },
     );

@@ -19,12 +19,14 @@ pub struct ExperienceLossData {
 
 impl ExperienceLossData {
     /// The table under this dist's shipped `MaximumPlayerLevel`.
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         Self::load_from_with(file_path, crate::experience::DIST_PLAYER_MAXIMUM_LEVEL)
     }
 
     /// `player_maximum_level` is Java's `PlayerConfig.PLAYER_MAXIMUM_LEVEL`,
     /// already incremented.
+    #[must_use]
     pub fn load_from_with(root: &str, player_maximum_level: i32) -> Self {
         // With no file every level keeps the default.
         let content = crate::xml::read_or_empty(root, EXPERIENCE_LOSS_FILE);
@@ -39,6 +41,7 @@ impl ExperienceLossData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             percent: LevelTable::empty(),
@@ -46,6 +49,7 @@ impl ExperienceLossData {
     }
 
     /// Java `getPercentLost(level)`: at or above the bound, the last slot.
+    #[must_use]
     pub fn percent_lost(&self, level: i32) -> f64 {
         self.percent.at(level)
     }

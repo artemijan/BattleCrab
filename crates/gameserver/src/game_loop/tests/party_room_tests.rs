@@ -730,7 +730,7 @@ fn inviting_without_a_room_is_dropped() {
     let (mut world, [mut a_rx, mut b_rx]) = room_world();
 
     invite_to_room(&mut world, 1, "P3002");
-    assert!(drain(&mut b_rx).is_empty());
+    commons::assert_empty!(drain(&mut b_rx));
     assert!(requester_of(&world, 3002).is_none());
 
     drain(&mut a_rx);

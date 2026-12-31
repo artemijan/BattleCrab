@@ -32,11 +32,11 @@ use network::server_packets;
 
 /// `DamOverTime.onActionTime` — one poison/bleed tick. Deals
 /// `power * getTicksMultiplier()` from `caster` to `target` for each of the
-/// skill's DoT effects, then reschedules itself. The chain stops (Java's
+/// skill's `DoT` effects, then reschedules itself. The chain stops (Java's
 /// fixed-rate task cancelled by `BuffFinishTask`) when the buff is no longer
 /// present — its `BuffExpire` removes it at `abnormalTime` — or the target is
 /// dead. `can_kill == false` clamps each tick to leave the target at 1 HP
-/// (Java: "Fix for players dying by DOTs"). A non-toggle DoT never
+/// (Java: "Fix for players dying by DOTs"). A non-toggle `DoT` never
 /// self-cancels on the tick's own return value (`BuffInfo.onTick` only cancels
 /// toggles), so the reschedule is unconditional while the buff lives.
 pub(crate) fn handle_dam_over_time_tick(
@@ -432,7 +432,7 @@ fn mana_heal_over_time_tick(
         world,
         target_oid,
         data::model::stats::Stat::MaxRecoverableMp,
-        v.max_mp as f64,
+        f64::from(v.max_mp),
     );
     if power > 0.0 {
         if v.cur_mp >= ceiling {
@@ -544,8 +544,7 @@ fn dot_tick(
     let cur_hp = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.cur_hp)
-        .unwrap_or(0.0);
+        .map_or(0.0, |v| v.cur_hp);
     let mut damage = match kind {
         Tick::Flat => dot_tick_damage(power, ticks, ratio_ms),
         Tick::Percent => dot_tick_damage(cur_hp * power, ticks, ratio_ms),
@@ -600,7 +599,7 @@ fn dot_tick(
 }
 
 /// Arm `GetMomentum`'s own fixed-rate tick (`BuffInfo.scheduleEffects` gives
-/// each ticking effect its own task, so it does not ride the skill's DoT
+/// each ticking effect its own task, so it does not ride the skill's `DoT`
 /// interval). A `ticks` of 0 never ticks.
 pub(crate) fn schedule_get_momentum(world: &mut World, target_oid: i32, skill: &Skill, chain: u64) {
     let Some(ticks) = skill.effects.iter().find_map(|e| match e {
@@ -1104,10 +1103,10 @@ fn handle_buff_expire_inner(
         for effect in &effects {
             match effect {
                 SkillEffect::BlockChat => {
-                    stop_bot_report_punishment(world, player_object_id, PunishmentType::ChatBan)
+                    stop_bot_report_punishment(world, player_object_id, PunishmentType::ChatBan);
                 }
                 SkillEffect::BlockParty => {
-                    stop_bot_report_punishment(world, player_object_id, PunishmentType::PartyBan)
+                    stop_bot_report_punishment(world, player_object_id, PunishmentType::PartyBan);
                 }
                 SkillEffect::BlockAction { blocked_actions } => {
                     if blocked_actions.contains(&bot_report::PARTY_ACTION_BLOCK_ID) {
@@ -1174,10 +1173,10 @@ fn handle_buff_expire_inner(
         for effect in &effects {
             match effect {
                 SkillEffect::DefenceTrait { traits } => {
-                    remove_defence_traits(world, player_object_id, traits)
+                    remove_defence_traits(world, player_object_id, traits);
                 }
                 SkillEffect::AttackTrait { traits } => {
-                    remove_attack_traits(world, player_object_id, traits)
+                    remove_attack_traits(world, player_object_id, traits);
                 }
                 _ => {}
             }
@@ -1383,7 +1382,7 @@ fn expire_on_player(
     // `DisableSkill.onExit` — the locks to lift.
     let reenable: Vec<i32> = skill_level
         .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
-        .map(|s| {
+        .map_or_default(|s| {
             s.effects
                 .iter()
                 .filter_map(|e| match e {
@@ -1392,16 +1391,14 @@ fn expire_on_player(
                 })
                 .flatten()
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     // `ReplaceSkillBySkill.onExit` — the swaps to undo.
     let replacements = skill_level
-        .map(|lvl| crate::game_loop::skills::replace::effects_of(world, skill_id, lvl))
-        .unwrap_or_default();
+        .map_or_default(|lvl| crate::game_loop::skills::replace::effects_of(world, skill_id, lvl));
     // `Disarmor.onExit` — the slots to unblock and re-equip.
     let disarmor_slots: Vec<i64> = skill_level
         .and_then(|lvl| world.data.skill_data.get(skill_id, lvl))
-        .map(|s| {
+        .map_or_default(|s| {
             s.effects
                 .iter()
                 .filter_map(|e| match e {
@@ -1409,8 +1406,7 @@ fn expire_on_player(
                     _ => None,
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let disarms = has_effect(world, skill_id, expiring_level, |e| {
         matches!(e, SkillEffect::Disarm)
     });
@@ -1428,7 +1424,7 @@ fn expire_on_player(
     // `removeActive`: `if (info == _shortBuff) shortBuffStatusUpdate(null)`.
     super::icons::reset_short_buff_on_removal(world, player_object_id, skill_id);
     crate::game_loop::stats::context::with_stat_ctx(world, player_object_id, |ctx| {
-        ctx.remove_of(skill_id, effector)
+        ctx.remove_of(skill_id, effector);
     });
     // Reverting a MaxHp/MaxMp/MaxCp buff shrinks the bar (and clamps current).
     recompute_max_vitals(world, player_object_id);

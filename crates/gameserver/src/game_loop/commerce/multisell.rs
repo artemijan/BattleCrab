@@ -624,7 +624,7 @@ fn validate_products(
             return false;
         }
         let count = mul(product_count(product.count, prod_mult), amount);
-        let Some(count) = count.filter(|&c| (1..=i32::MAX as i64).contains(&c)) else {
+        let Some(count) = count.filter(|&c| (1..=i64::from(i32::MAX)).contains(&c)) else {
             send_sm(
                 world,
                 client_id,
@@ -761,8 +761,7 @@ fn check_ingredients(
                     .data
                     .item_data
                     .get(line.id)
-                    .map(|t| t.name.clone())
-                    .unwrap_or_default();
+                    .map_or_default(|t| t.name.clone());
                 send_sm(
                     world,
                     client_id,
@@ -815,8 +814,7 @@ fn take_ingredients(
     let equipped_before = world
         .objects
         .get_component::<Inventory>(&player)
-        .map(|inv| inv.equipped_object_ids())
-        .unwrap_or_default();
+        .map_or_default(data::model::inventory::Inventory::equipped_object_ids);
 
     let mut changes: Vec<ItemChange> = Vec::new();
     // Java's `itemEnchantment` once the ingredients are taken: the consumed
@@ -880,7 +878,7 @@ fn take_ingredients(
                 .data
                 .item_data
                 .get(src.item_id)
-                .is_some_and(|t| t.is_equipable())
+                .is_some_and(data::item_data::template::ItemTemplate::is_equipable)
         {
             carried = Some(src);
         }
@@ -968,14 +966,13 @@ fn enchanted_instances(
     world
         .objects
         .get_component::<Inventory>(&player)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.items()
                 .iter()
                 .filter(|it| it.item_id == item_id && it.enchant_level == enchant_level)
                 .copied()
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// The copies of `item_id` a plain ingredient may be paid with — the filter
@@ -991,7 +988,7 @@ fn usable_instances(
     world
         .objects
         .get_component::<Inventory>(&player)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.items()
                 .iter()
                 .filter(|it| {
@@ -1002,7 +999,6 @@ fn usable_instances(
                 .copied()
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// Java `getInventoryItemCount(itemId, enchantLevel, false)` over
@@ -1046,8 +1042,7 @@ fn check_special_ingredient(
     let (clan_id, is_leader) = world
         .objects
         .get_component::<data::model::Player>(&player)
-        .map(|p| (p.clan_id, p.clan_id != 0 && p.clan_leader))
-        .unwrap_or((0, false));
+        .map_or((0, false), |p| (p.clan_id, p.clan_id != 0 && p.clan_leader));
     if clan_id == 0 {
         send_sm(
             world,
@@ -1072,7 +1067,7 @@ fn check_special_ingredient(
     if world
         .clans
         .get(&clan_id)
-        .is_none_or(|c| (c.reputation_score as i64) < total)
+        .is_none_or(|c| i64::from(c.reputation_score) < total)
     {
         send_sm(
             world,

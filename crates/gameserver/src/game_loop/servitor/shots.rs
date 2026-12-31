@@ -33,23 +33,23 @@ pub(crate) fn shots_per_hit(world: &World, summon_oid: i32, physical: bool) -> i
         .get_component::<data::model::components::summons::PetOf>(&summon_oid)
         .map(|p| p.level);
     if let Some(level) = pet_level {
-        return crate::game_loop::npc::npc_id_of(world, summon_oid)
-            .and_then(|id| world.data.pet_data.get(id))
-            .and_then(|t| t.levels.get(&level))
-            .map(|l| {
-                if physical {
-                    l.soulshot_count
-                } else {
-                    l.spiritshot_count
-                }
-            })
-            .unwrap_or(1)
-            .max(1) as i64;
+        return i64::from(
+            crate::game_loop::npc::npc_id_of(world, summon_oid)
+                .and_then(|id| world.data.pet_data.get(id))
+                .and_then(|t| t.levels.get(&level))
+                .map_or(1, |l| {
+                    if physical {
+                        l.soulshot_count
+                    } else {
+                        l.spiritshot_count
+                    }
+                })
+                .max(1),
+        );
     }
     let per_hit = crate::game_loop::npc::npc_template(world, summon_oid)
-        .map(|t| if physical { t.soul_shot } else { t.spirit_shot })
-        .unwrap_or(0);
-    if per_hit > 0 { per_hit as i64 } else { 1 }
+        .map_or(0, |t| if physical { t.soul_shot } else { t.spirit_shot });
+    if per_hit > 0 { i64::from(per_hit) } else { 1 }
 }
 
 /// Java `Summon.rechargeShots` — run the `BeastSoulShot`/`BeastSpiritShot`
@@ -113,8 +113,7 @@ fn recharge_summon_shot(world: &mut World, summon_oid: i32, kind: SummonShot) ->
         let have = world
             .objects
             .get_component::<data::model::inventory::Inventory>(&owner)
-            .map(|inv| inv.count_of(item_id))
-            .unwrap_or(0);
+            .map_or(0, |inv| inv.count_of(item_id));
         if have == 0 {
             crate::game_loop::items::disable_auto_shot(world, owner, item_id);
             continue;

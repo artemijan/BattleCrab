@@ -1,4 +1,4 @@
-//! FameManager — port of `ai/others/FameManager`. Rapidus and Scipio take
+//! `FameManager` — port of `ai/others/FameManager`. Rapidus and Scipio take
 //! fame for a PK count or for clan reputation, from a second-class player
 //! of level 40 or more.
 

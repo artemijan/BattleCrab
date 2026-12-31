@@ -9,6 +9,7 @@ use commons::network::{
 };
 
 /// `ExFishingStart` — the bob lands at `bait`. Broadcast so onlookers see it.
+#[must_use]
 pub fn ex_fishing_start(player_object_id: i32, bait: (i32, i32, i32)) -> Vec<u8> {
     opcodes::EX_FISHING_START.packet(&[
         I32(player_object_id),
@@ -22,18 +23,21 @@ pub fn ex_fishing_start(player_object_id: i32, bait: (i32, i32, i32)) -> Vec<u8>
 
 /// `ExFishingEnd` — the line reeled in; `reason` is the `FishingEndReason`
 /// (0 = LOSE, 1 = WIN, 2 = STOP).
+#[must_use]
 pub fn ex_fishing_end(player_object_id: i32, reason: u8) -> Vec<u8> {
     opcodes::EX_FISHING_END.packet(&[I32(player_object_id), U8(reason)])
 }
 
 /// `ExAutoFishAvailable` — toggles the client's auto-fish button: `true` from
 /// the `FishingZone` poll while the player can fish, `false` on leaving.
+#[must_use]
 pub fn ex_auto_fish_available(available: bool) -> Vec<u8> {
-    opcodes::EX_AUTO_FISH_AVAILABLE.packet(&[U8(available as u8)])
+    opcodes::EX_AUTO_FISH_AVAILABLE.packet(&[U8(u8::from(available))])
 }
 
 /// `ExUserInfoFishing` — the self-view fishing flag + bob location (zeroed when
 /// not fishing).
+#[must_use]
 pub fn ex_user_info_fishing(
     player_object_id: i32,
     is_fishing: bool,
@@ -41,7 +45,7 @@ pub fn ex_user_info_fishing(
 ) -> Vec<u8> {
     let mut w = opcodes::EX_USER_INFO_FISHING.writer();
     w.write_i32(player_object_id);
-    w.write_u8(is_fishing as u8);
+    w.write_u8(u8::from(is_fishing));
     let (x, y, z) = if is_fishing { bait } else { (0, 0, 0) };
     w.write_i32(x);
     w.write_i32(y);

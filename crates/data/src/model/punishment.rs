@@ -45,6 +45,7 @@ pub enum IllegalActionPunishment {
 impl IllegalActionPunishment {
     /// Java `IllegalActionPunishmentType.findByName` — case-insensitive, and an
     /// unknown name falls back to `NONE` (not to the config default).
+    #[must_use]
     pub fn find_by_name(name: &str) -> Self {
         name.parse().unwrap_or(Self::None)
     }
@@ -80,6 +81,7 @@ pub struct Punishment {
 
 impl Punishment {
     /// Java `PunishmentTask.isExpired`: a timed punishment past its stamp.
+    #[must_use]
     pub fn is_expired(&self, now: i64) -> bool {
         self.expiration > 0 && now > self.expiration
     }
@@ -125,6 +127,7 @@ impl PunishmentManager {
     }
 
     /// Java `PunishmentManager.hasPunishment`.
+    #[must_use]
     pub fn has_punishment(
         &self,
         key: &str,
@@ -135,6 +138,7 @@ impl PunishmentManager {
     }
 
     /// The matching active punishment, if any.
+    #[must_use]
     pub fn get(
         &self,
         key: &str,
@@ -177,6 +181,7 @@ impl PunishmentManager {
     /// (Java `Player.isJailed` shape). `hwid` is `None` until HWID lands (G31
     /// slice 5) — the HWID branch is then a no-op, matching a client with no
     /// hardware info.
+    #[must_use]
     pub fn player_has(
         &self,
         ptype: PunishmentType,

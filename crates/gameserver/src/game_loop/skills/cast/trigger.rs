@@ -12,6 +12,7 @@ use data::model::components::combat::Casting;
 use data::model::skill::Skill;
 use data::model::skill::target::OperateType;
 use network::server_packets;
+use std::collections::VecDeque;
 
 /// `SkillCaster.triggerCast(creature, target, skill)` — the three-argument
 /// form: no item, and `ignoreTargetType = true`, so `target` is used as given
@@ -49,14 +50,14 @@ fn enqueue(
         queue.push_back((caster_oid, skill, ignore_target_type));
         return;
     }
-    world.trigger_casts.insert(target_oid, Default::default());
+    world.trigger_casts.insert(target_oid, VecDeque::default());
     let mut next = Some((caster_oid, skill, ignore_target_type));
     while let Some((caster_oid, skill, ignore_target_type)) = next {
         run(world, caster_oid, target_oid, &skill, ignore_target_type);
         next = world
             .trigger_casts
             .get_mut(&target_oid)
-            .and_then(|queue| queue.pop_front());
+            .and_then(std::collections::VecDeque::pop_front);
     }
     world.trigger_casts.remove(&target_oid);
 }

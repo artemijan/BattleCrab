@@ -183,7 +183,7 @@ fn relation_reflects_party_and_clan() {
     );
 }
 
-/// The invite → accept happy path: SM 105 + AskJoinParty, then JoinParty(1),
+/// The invite → accept happy path: SM 105 + `AskJoinParty`, then JoinParty(1),
 /// the window packets on both sides, the joined SMs, and a live party with
 /// the leader first.
 #[test]
@@ -693,7 +693,7 @@ fn party_adena_is_split_among_the_members_in_range() {
     assert_eq!(held, [50, 50, 0], "out-of-range member gets nothing");
 }
 
-/// BY_TURN rotates the looter: the cursor starts at 0, so the first item goes
+/// `BY_TURN` rotates the looter: the cursor starts at 0, so the first item goes
 /// to member index 1 (3002), and the next wraps past out-of-range 3003 back to
 /// 3001. The others see the "C1 has obtained" line.
 #[test]
@@ -719,8 +719,8 @@ fn by_turn_looting_rotates_past_the_member_out_of_range() {
     ));
 }
 
-/// Invite → accept: FriendAddRequest popup, both sides' SMs +
-/// FriendAddRequestResult, both lists updated, one DB pair insert; the
+/// Invite → accept: `FriendAddRequest` popup, both sides' SMs +
+/// `FriendAddRequestResult`, both lists updated, one DB pair insert; the
 /// whisper relation mask then carries the friend bit.
 #[test]
 fn friend_invite_accept_and_whisper_mask() {
@@ -868,8 +868,8 @@ fn a_deleted_friend_is_gone_on_both_sides() {
         &drain(&mut b_rx),
         server_packets::opcodes::FRIEND_REMOVE
     ));
-    assert!(world.comp::<Friends>(3001).0.is_empty());
-    assert!(world.comp::<Friends>(3002).0.is_empty());
+    commons::assert_empty!(world.comp::<Friends>(3001).0);
+    commons::assert_empty!(world.comp::<Friends>(3002).0);
     let mut saw_delete = false;
     while let Ok(cmd) = db_rx.try_recv() {
         if let db::DbCommand::DeleteFriendPair { a, b } = cmd {
@@ -992,7 +992,7 @@ fn the_online_command_counts_players() {
     say(&mut world, ".online");
     let out = drain(&mut a_rx);
     assert_eq!(
-        out.iter().filter_map(|p| sysmsg_text(p)).next().as_deref(),
+        out.iter().find_map(|p| sysmsg_text(p)).as_deref(),
         Some("There is 1 player online!"),
         "one player → singular"
     );
@@ -1009,8 +1009,7 @@ fn the_online_command_counts_players() {
     assert_eq!(
         drain(&mut a_rx)
             .iter()
-            .filter_map(|p| sysmsg_text(p))
-            .next()
+            .find_map(|p| sysmsg_text(p))
             .as_deref(),
         Some("There are 2 players online!")
     );
@@ -1045,7 +1044,7 @@ fn a_voiced_command_with_a_bad_item_link_is_dropped() {
     );
 }
 
-/// `Config.L2WALKER_PROTECTION`: a **whisper** opening with an L2Walker verb
+/// `Config.L2WALKER_PROTECTION`: a **whisper** opening with an `L2Walker` verb
 /// gets its sender kicked. Ordinary chat with the same text does not — Java
 /// gates the check on `ChatType.WHISPER`.
 #[test]
@@ -1291,9 +1290,9 @@ fn a_disallowed_race_cannot_be_created() {
     );
 }
 
-/// `Custom/PvpRewardItem.ini` — the killer is paid on a PvP kill (the victim
+/// `Custom/PvpRewardItem.ini` — the killer is paid on a `PvP` kill (the victim
 /// was flagged) and, separately, on a PK. Both rewards share one guard: nothing
-/// is paid inside a PvP zone or an instance.
+/// is paid inside a `PvP` zone or an instance.
 #[test]
 fn a_pvp_kill_pays_the_killer() {
     use data::model::components::combat::PvpState;
@@ -1546,5 +1545,5 @@ fn clan_invite_busy_checks_follow_request_partner() {
         .objects
         .remove_component::<PendingPartnerRequest>(&3002);
     assert!(!crate::game_loop::clans::refuse_if_busy(&world, 3001, 3002));
-    assert!(drain(&mut a_rx).is_empty());
+    commons::assert_empty!(drain(&mut a_rx));
 }

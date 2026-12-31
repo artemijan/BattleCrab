@@ -289,12 +289,11 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
         world
             .objects
             .get_component::<Buffs>(&CASTER)
-            .map(|b| {
+            .map_or(0, |b| {
                 b.0.iter()
                     .filter(|b| b.slot == model::skill::BuffSlot::Buff)
                     .count()
             })
-            .unwrap_or(0)
     };
 
     // Without the boost the cap holds at 2.

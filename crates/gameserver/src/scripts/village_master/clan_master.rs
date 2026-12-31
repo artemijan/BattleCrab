@@ -1,4 +1,4 @@
-//! ClanMaster — port of
+//! `ClanMaster` — port of
 //! `dist/game/data/scripts/village_master/ClanMaster/ClanMaster.java`, the
 //! dialog navigation for every clan-management village master. The htmls
 //! drive everything: navigation buttons are `Quest ClanMaster <page>.htm`

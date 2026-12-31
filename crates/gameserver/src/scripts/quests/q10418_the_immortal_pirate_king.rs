@@ -67,8 +67,8 @@ impl QuestScript for Q10418TheImmortalPirateKing {
                 if !ctx.is_started() || !ctx.is_cond(2) || ctx.npc_id != JERONIN {
                     return None;
                 }
-                ctx.give_adena(359064, true);
-                ctx.add_exp_and_sp(34720560, 41664);
+                ctx.give_adena(359_064, true);
+                ctx.add_exp_and_sp(34_720_560, 41664);
                 ctx.exit_quest(false, true);
             }
             _ => return None,

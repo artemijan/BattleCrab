@@ -37,6 +37,7 @@ pub fn check_bind(host: &str, port: u16) -> Result<(), String> {
 
 /// Loopback, RFC 1918, the RFC 6598 shared range (Tailscale's `100.64/10`),
 /// and IPv6 unique-local `fc00::/7`.
+#[must_use]
 pub fn is_internal(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => is_internal_v4(v4),

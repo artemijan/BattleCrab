@@ -134,8 +134,7 @@ fn char_info_bytes_for(
     let cubics = world
         .objects
         .get_component::<crate::game_loop::skills::cubic::Cubics>(&player_id)
-        .map(|c| c.ids())
-        .unwrap_or_default();
+        .map_or_default(super::super::skills::cubic::Cubics::ids);
     Some(bytes::Bytes::from(server_packets::char_info(
         &v,
         &crate::game_loop::skills::abnormal::visual_effects(world, player_id),
@@ -806,12 +805,11 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     for (other_id, other_client, appeared) in deltas {
         if appeared {
             if let Some(cs) = world.clients.get(&other_client) {
-                let packet = match &mover_info {
-                    Some(p) => Some(p),
-                    None => {
-                        mover_info = char_info_bytes(world, object_id, false);
-                        mover_info.as_ref()
-                    }
+                let packet = if let Some(p) = &mover_info {
+                    Some(p)
+                } else {
+                    mover_info = char_info_bytes(world, object_id, false);
+                    mover_info.as_ref()
                 };
                 if let Some(packet) = packet {
                     send_char_info_with(world, cs, object_id, packet, true);
@@ -1143,7 +1141,7 @@ pub(crate) fn movement_tick(world: &mut World) {
             .is_some_and(|ai| ai.target != 0);
         if has_target
             && crate::game_loop::npc::npc_template(world, id)
-                .is_some_and(|t| t.is_attackable_class())
+                .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
         {
             broadcast_move_to_location(world, id);
             if let Some(Movement(m)) = world.objects.get_component_mut::<Movement>(&id) {
@@ -1246,7 +1244,9 @@ pub(crate) fn broadcast_move_to_location(world: &World, id: i32) {
         |Movement(m)| {
             (
                 (m.dest_x, m.dest_y, m.dest_z),
-                m.geo_path.as_ref().is_some_and(|g| g.has_next()),
+                m.geo_path
+                    .as_ref()
+                    .is_some_and(data::model::movement::GeoPath::has_next),
             )
         },
     );

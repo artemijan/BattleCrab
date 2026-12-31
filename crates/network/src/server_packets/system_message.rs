@@ -579,7 +579,7 @@ pub mod sm_ids {
     pub const THERE_ARE_NO_PRIORITY_RIGHTS_ON_A_SWEEPER: i16 = 683;
     pub const THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED: i16 = 1247;
     /// `checkInventorySlotsAndWeight(…, true, true)`'s skill line after
-    /// YOUR_INVENTORY_IS_FULL — the `OpSweeper` refusal.
+    /// `YOUR_INVENTORY_IS_FULL` — the `OpSweeper` refusal.
     pub const WEIGHT_AND_VOLUME_LIMIT_HAVE_BEEN_EXCEEDED_THAT_SKILL_IS_CURRENTLY_UNAVAILABLE: i16 =
         1123;
     /// `Player.onActionRequest` — the spawn-protection window ending.
@@ -1805,6 +1805,7 @@ pub use commons::system_messages::SmParam;
 ///
 /// The typed constructors return a `commons` `SystemMessage`; this is the only
 /// place that turns one into bytes.
+#[must_use]
 pub fn system_message(sm: &commons::system_messages::SystemMessage) -> Vec<u8> {
     system_message_with(sm.id as i16, &sm.params)
 }
@@ -1813,6 +1814,7 @@ pub fn system_message(sm: &commons::system_messages::SystemMessage) -> Vec<u8> {
 /// count: `YOU_HAVE_OBTAINED_S2_S1` for a stack, `YOU_HAVE_OBTAINED_S1` for a
 /// single item. (Adena and single enchanted items have their own messages —
 /// callers with those cases branch before falling back to this.)
+#[must_use]
 pub fn obtained_item_sm(item_id: i32, count: i64) -> Vec<u8> {
     if count > 1 {
         system_message_with(
@@ -1827,6 +1829,7 @@ pub fn obtained_item_sm(item_id: i32, count: i64) -> Vec<u8> {
 /// Port of `serverpackets/SystemMessage.writeImpl` (localisation branch
 /// skipped — `MULTILANG_ENABLE` is off by default): message id, parameter
 /// count, then each parameter as a type byte + payload.
+#[must_use]
 pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
     let mut w = opcodes::SYSTEM_MESSAGE.writer();
     w.write_i16(message_id);
@@ -1927,6 +1930,7 @@ pub const S1_3_MESSAGE_ID: i32 = 1987;
 /// `ConfirmDlg` with a bare system message and no parameters — the shape the
 /// `.offline` command uses (`new ConfirmDlg(SystemMessageId.…)`). The client
 /// echoes `message_id` back in `DlgAnswer`, which is how the reply is routed.
+#[must_use]
 pub fn confirm_dlg(message_id: i32) -> Vec<u8> {
     // Parameter count, time and requester id: none of them.
     opcodes::CONFIRM_DLG.ints(&[message_id, 0, 0, 0])
@@ -1941,6 +1945,7 @@ pub fn confirm_dlg(message_id: i32) -> Vec<u8> {
 /// here rather than 8-bit — the one place where reusing `SmParam`'s writer
 /// would have produced a subtly wrong packet. The payloads are the ones
 /// `ConfirmDlg.writeImpl` writes per type, which match `system_message_with`.
+#[must_use]
 pub fn confirm_dlg_with(
     message_id: i32,
     params: &[SmParam],
@@ -2047,6 +2052,7 @@ pub fn confirm_dlg_with(
 /// count are 32-bit, each param's type tag is 32-bit (here `TYPE_TEXT` = 0),
 /// and the packet ends with `time` then `requesterId` (both 0 for admin
 /// confirms — no auto-decline timer, no requester object).
+#[must_use]
 pub fn confirm_dlg_text(text: &str) -> Vec<u8> {
     opcodes::CONFIRM_DLG.packet(&[
         I32(S1_3_MESSAGE_ID),

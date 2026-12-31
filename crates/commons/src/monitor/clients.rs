@@ -36,10 +36,12 @@ pub struct ConnectionStats {
 
 impl ConnectionStats {
     /// Stamped with the current time as the connection's start.
+    #[must_use]
     pub fn new() -> Self {
         Self::started_at(epoch_ms())
     }
 
+    #[must_use]
     pub fn started_at(connected_ms: u64) -> Self {
         Self {
             connected_ms,
@@ -162,6 +164,7 @@ pub struct Provider {
 pub struct ProviderSlot(OnceLock<Provider>);
 
 impl ProviderSlot {
+    #[must_use]
     pub const fn new() -> Self {
         Self(OnceLock::new())
     }

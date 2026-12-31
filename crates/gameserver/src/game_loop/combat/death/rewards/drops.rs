@@ -495,19 +495,19 @@ fn drop_ctx(
         }
         None => return None,
     };
-    let level_diff = (t.level - killer_level) as f64;
+    let level_diff = f64::from(t.level - killer_level);
     let r = &world.cfg.rates;
     let adena_gap_chance = formulas::progression::map_range(
         level_diff,
-        -(r.drop_adena_max_level_difference as f64),
-        -(r.drop_adena_min_level_difference as f64),
+        -f64::from(r.drop_adena_max_level_difference),
+        -f64::from(r.drop_adena_min_level_difference),
         r.drop_adena_min_level_gap_chance,
         100.0,
     );
     let item_gap_chance = formulas::progression::map_range(
         level_diff,
-        -(r.drop_item_max_level_difference as f64),
-        -(r.drop_item_min_level_difference as f64),
+        -f64::from(r.drop_item_max_level_difference),
+        -f64::from(r.drop_item_min_level_difference),
         r.drop_item_min_level_gap_chance,
         100.0,
     );
@@ -560,7 +560,7 @@ fn drop_ctx(
 /// a rate small enough to round the count away still drops a single item.
 fn rolled_count(world: &mut World, drop: &DropHolder, rate_amount: f64) -> i64 {
     let base = if drop.max > drop.min {
-        drop.min + world.roll((drop.max - drop.min + 1) as i32) as i64
+        drop.min + i64::from(world.roll((drop.max - drop.min + 1) as i32))
     } else {
         drop.min
     };

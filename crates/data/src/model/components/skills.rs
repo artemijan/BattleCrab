@@ -5,7 +5,7 @@ use crate::model::skill::active_buff::ActiveBuff;
 use bevy_ecs::component::Component;
 use rustc_hash::FxHashMap;
 
-/// Known skills (skill_id → level), loaded from `character_skills` (or the
+/// Known skills (`skill_id` → level), loaded from `character_skills` (or the
 /// class's autoGet initial set at creation). Player-only.
 #[derive(Component, Debug, Clone, Default)]
 pub struct SkillBook(pub FxHashMap<i32, i32>);
@@ -61,6 +61,7 @@ impl TransformGrantedSkills {
 
     /// The level a save writes for a book entry: the pre-transform level of a
     /// granted id (`None`: no row), else `level` itself.
+    #[must_use]
     pub fn stored_level(&self, id: i32, level: i32) -> Option<i32> {
         self.0
             .iter()
@@ -80,6 +81,7 @@ pub struct AdminSessionSkills(pub FxHashMap<i32, (i32, Option<i32>)>);
 
 impl AdminSessionSkills {
     /// The level a save writes for book entry `id` at `level`.
+    #[must_use]
     pub fn saved_level(&self, id: i32, level: i32) -> Option<i32> {
         match self.0.get(&id) {
             Some(&(set, before)) if set == level => before,
@@ -97,7 +99,7 @@ pub struct AbilityLearnRequest;
 /// this on the `Skill` instance itself (`getSubLevel()`); the port's book is
 /// (id → level), so the routes live in a parallel map. Persisted in the same
 /// `character_skills` rows (`skill_sub_level`), banked per class index on a
-/// subclass switch like the book. PLAN_G19_SKILL_ENCHANT.md.
+/// subclass switch like the book. `PLAN_G19_SKILL_ENCHANT.md`.
 #[derive(Component, Debug, Clone, Default)]
 pub struct SkillEnchants(pub FxHashMap<i32, i32>);
 
@@ -110,7 +112,7 @@ pub struct AbsorbDamagePools {
     pub per: f64,
 }
 
-/// Clan skills currently granted to this member (skill_id → level), Java's
+/// Clan skills currently granted to this member (`skill_id` → level), Java's
 /// `Player.addSkill(clanSkill, false)` set. **Transient** — re-derived from the
 /// clan on every login (see `game_loop::clans::apply_clan_skills`) and never
 /// written to `character_skills` (Java passes `store=false`). Kept separate from
@@ -132,6 +134,7 @@ pub struct ReplacedSkills {
 
 impl ReplacedSkills {
     /// The skill `skill_id` stands in for, or itself.
+    #[must_use]
     pub fn original_of(&self, skill_id: i32) -> i32 {
         self.original.get(&skill_id).copied().unwrap_or(skill_id)
     }
@@ -158,7 +161,7 @@ pub struct AddedSkill {
 }
 
 /// Skills granted by currently-equipped items with `addSkill(skill, false)`
-/// (skill_id → level): the active skills of their **augment options**
+/// (`skill_id` → level): the active skills of their **augment options**
 /// (`Options.apply`) and the passives of their **soul crystal options**
 /// (`Item.applySpecialAbilities`, `game_loop::items::ensoul`).
 ///
@@ -171,7 +174,7 @@ pub struct AddedSkill {
 /// makes an augment active actually castable, and into the conditioned passive
 /// pump, which is where an ensoul passive's stats come from. Player-only.
 ///
-/// The second map is the sub-level of a grant that has one (skill_id →
+/// The second map is the sub-level of a grant that has one (`skill_id` →
 /// subLevel; absent = 0): Java's `addSkill` stores the `Skill` instance,
 /// `SkillData.getSkill(id, level, subLevel)`, so a talisman's variant
 /// (skill 21364 at 2001–9004) is what pumps. Only the item listener grants
@@ -192,6 +195,7 @@ impl OptionSkills {
     }
 
     /// The sub-level `skill_id` is held at, 0 when it has none or is not held.
+    #[must_use]
     pub fn sub_level(&self, skill_id: i32) -> i32 {
         if self.0.contains_key(&skill_id) {
             self.1.get(&skill_id).copied().unwrap_or(0)
@@ -241,6 +245,7 @@ pub struct HennaSlots(pub [Option<i32>; 4]);
 impl HennaSlots {
     /// Filled **regular** slots — what `getHennaEmptySlots` subtracts; the
     /// premium slot is not counted.
+    #[must_use]
     pub fn worn(&self) -> usize {
         self.0[..3].iter().filter(|s| s.is_some()).count()
     }
@@ -252,12 +257,14 @@ impl HennaSlots {
     }
 
     /// `getHenna(4)` — the premium slot.
+    #[must_use]
     pub fn premium(&self) -> Option<i32> {
         self.0[3]
     }
 
     /// `HennaDuration<slot>` — the character variable holding a timed dye's
     /// expiry, in epoch ms. Keyed by slot alone, not by class index, as in Java.
+    #[must_use]
     pub fn duration_var(slot: usize) -> String {
         format!("HennaDuration{slot}")
     }
@@ -272,6 +279,7 @@ impl HennaSlots {
     ///   so the row goes at the next save.)
     /// - a dye id `HennaData` does not know is skipped. Java dereferences it and
     ///   the exception ends the restore, losing the rows after it.
+    #[must_use]
     pub fn restore_slots(
         hennas: &crate::henna_data::HennaData,
         rows: &[(i32, i32)],
@@ -358,7 +366,7 @@ pub struct DisabledSkills(pub FxHashMap<i32, u64>);
 /// Active buffs/debuffs (Java `EffectList`). Expiry is driven by the
 /// `Scheduler` (`ScheduledTask::BuffExpire`), not by anything here.
 #[derive(Component, Debug, Clone, Default)]
-pub struct Buffs(pub Vec<crate::model::skill::active_buff::ActiveBuff>);
+pub struct Buffs(pub Vec<ActiveBuff>);
 
 /// A buff a cancel switched off for a while: the `BuffInfo` as it was, and the
 /// tick it may come back. Its own `expires_at_tick` keeps counting meanwhile.
@@ -370,6 +378,7 @@ pub struct SuppressedBuff {
 
 impl SuppressedBuff {
     /// Seconds until it works again, rounded up.
+    #[must_use]
     pub fn secs_left(&self, now_tick: u64) -> i32 {
         self.until_tick.saturating_sub(now_tick).div_ceil(10) as i32
     }
@@ -382,6 +391,7 @@ pub struct SuppressedBuffs(pub Vec<SuppressedBuff>);
 
 impl SuppressedBuffs {
     /// Whether a cancel keeps this skill's buff off.
+    #[must_use]
     pub fn holds(&self, skill_id: i32) -> bool {
         self.0.iter().any(|s| s.buff.skill_id == skill_id)
     }

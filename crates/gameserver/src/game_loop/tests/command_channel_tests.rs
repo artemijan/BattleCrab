@@ -62,7 +62,7 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
         &name_body("P3003"),
     );
     assert!(has_sm(&drain(&mut rxs[0]), sm_ids::COMMAND_CHANNELS_CAN_ONLY_BE_FORMED_BY_A_PARTY_LEADER_WHO_IS_ALSO_THE_LEADER_OF_A_LEVEL_5_CLAN));
-    assert!(drain(&mut rxs[2]).is_empty());
+    commons::assert_empty!(drain(&mut rxs[2]));
 
     // A non-leader inviter: SM 1593.
     send_ex(
@@ -339,12 +339,12 @@ fn opening_the_board_creates_the_channels_room() {
     );
 
     // The CC room is invisible to the party-room browser…
-    assert!(
-        world
-            .matching_rooms
-            .find_rooms(-1, model::matching_room::RoomLevelFilter::All, 1, |_| 0)
-            .is_empty()
-    );
+    commons::assert_empty!(world.matching_rooms.find_rooms(
+        -1,
+        model::matching_room::RoomLevelFilter::All,
+        1,
+        |_| 0
+    ));
 
     // …and shows in the MPCC browser (exact-location match).
     let leader_location = rooms::location_of(&world, 3001);

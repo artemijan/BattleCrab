@@ -20,6 +20,7 @@ use data::item_data::ADENA_ID;
 use data::model::clan::CH_AUCTION;
 use data::model::clan_hall::ClanHallType;
 use network::server_packets::sm_ids;
+use std::fmt::Write as _;
 
 const AUCTIONEER: i32 = 30767;
 const HTML_DIR: &str = "ai/others/ClanHallAuctioneer";
@@ -257,8 +258,8 @@ fn clan_bid(world: &World, hall_id: i32, clan_id: i32) -> i64 {
     world
         .clan_hall_bids
         .get(&hall_id)
-        .and_then(|b| b.get(&clan_id))
-        .map_or(0, |b| b.amount)
+        .and_then(|bids| Some(bids.get(&clan_id)?.amount))
+        .unwrap_or(0)
 }
 
 /// `PageBuilder.build()`'s arithmetic: `(pages, current page, first index)`.
@@ -293,15 +294,16 @@ pub(crate) fn render_hall_list(world: &World, viewer_oid: i32, page: i32) -> Opt
             continue;
         }
         // `&^<id>;` / `&%<id>;` are client-side clan-hall name/desc string refs.
-        rows.push_str(&format!(
+        let _ = write!(
+            rows,
             "<tr><td width=50><font color=\"aaaaff\">&^{id};</font></td>\
              <td width=100><a action=\"bypass -h Script ClanHallAuctioneer auctionList id={id}\">\
              <font color=\"ffffaa\">&%{id};[0]</font></a></td>\
              <td width=50>{end_date}</td>\
              <td width=70 align=right><font color=\"aaffff\">{bid}</font></td></tr>",
             id = h.id,
-            bid = highest_bid(world, h.id),
-        ));
+            bid = highest_bid(world, h.id)
+        );
     }
     let pager = if pages > 1 {
         crate::game_loop::admin::spawn::next_prev_pager(
@@ -360,8 +362,7 @@ pub(crate) fn render_bid_form(
     let adena = world
         .clans
         .get(&clan_id)
-        .map(|c| c.warehouse.0.count_of(ADENA_ID))
-        .unwrap_or(0);
+        .map_or(0, |c| c.warehouse.0.count_of(ADENA_ID));
     Some(
         tpl("ClanHallAuctioneer-bid1.html", world, viewer_oid)
             .replace("%clanAdena%", &adena.to_string())
@@ -388,12 +389,13 @@ pub(crate) fn render_bidder_list(
     let mut rows = String::new();
     for (clan_id, b) in list.into_iter().skip(start).take(BIDDERS_PER_PAGE) {
         let name = clan_name_or_empty(world, clan_id);
-        rows.push_str(&format!(
+        let _ = write!(
+            rows,
             "<tr><td width=100>{name}</td><td width=100>{amount}</td>\
              <td width=70>{time}</td></tr>",
             amount = b.amount,
-            time = fmt_date(b.bid_time),
-        ));
+            time = fmt_date(b.bid_time)
+        );
     }
     // Java hands this pager the hall list's `auctionList` bypass, so its
     // buttons leave the bidder list; they page the bidder list here.

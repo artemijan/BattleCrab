@@ -22,6 +22,7 @@ use crate::game_loop::{helpers, npc};
 use data::model::components::space::Position;
 use data::model::npc::{Npc, RuntimeSpawn};
 use data::npc_data::NpcTemplate;
+use std::fmt::Write as _;
 
 /// `Spawn.setInstanceId(activeChar.getInstanceId())` + `Spawn.init()`: one NPC
 /// at the point, inside the GM's instance when they stand in one, introduced
@@ -494,21 +495,24 @@ fn render_npc_listing(
     let mut html = format!("<html><title>Spawn Monster:</title><body><p> {header}<br>");
     let mut i = from;
     for t in mobs.iter().skip(from).take(LISTING_PAGE_SIZE) {
-        html.push_str(&format!(
+        let _ = write!(
+            html,
             "<a action=\"bypass -h admin_spawn_monster {}\">{}</a><br1>",
             t.id, t.name
-        ));
+        );
         i += 1;
     }
     html.push_str("<br><center>");
     if i < mobs.len() {
-        html.push_str(&format!(
+        let _ = write!(
+            html,
             "<button value=\"Next\" action=\"bypass -h {next_command} {i}\" width=40 height=15 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">"
-        ));
+        );
     }
-    html.push_str(&format!(
+    let _ = write!(
+        html,
         "<button value=\"Back\" action=\"bypass -h {back_command}\" width=40 height=15 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></center></body></html>"
-    ));
+    );
     html
 }
 
@@ -845,7 +849,7 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
         }
         if crate::game_loop::space::distance::dist3d_xyz(
             pos.x, pos.y, pos.z, gm_pos.x, gm_pos.y, gm_pos.z,
-        ) > radius as f64
+        ) > f64::from(radius)
         {
             continue;
         }
@@ -876,12 +880,12 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
     // `createBypassBuilder`: the filter params survive paging and deletes.
     let mut filter_params = String::new();
     if id > 0 {
-        filter_params.push_str(&format!(" id={id}"));
+        let _ = write!(filter_params, " id={id}");
     } else if let Some(n) = &name {
-        filter_params.push_str(&format!(" name={n}"));
+        let _ = write!(filter_params, " name={n}");
     }
     if radius > SCAN_DEFAULT_RADIUS {
-        filter_params.push_str(&format!(" radius={radius}"));
+        let _ = write!(filter_params, " radius={radius}");
     }
 
     // `PageBuilder.build()`: pages = ceil(n / 15); the pager renders only past
@@ -908,7 +912,8 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
         } else {
             &row.name
         };
-        rows.push_str(&format!(
+        let _ = write!(
+            rows,
             "<tr><td width=\"45\">{}</td>\
              <td><a action=\"bypass -h admin_move_to {} {} {}\">{name}</a></td>\
              <td width=\"60\">{}</td>\
@@ -918,8 +923,8 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
             row.y,
             row.z,
             helpers::format_amount(row.dist_2d.round() as i64),
-            row.oid,
-        ));
+            row.oid
+        );
     }
 
     // `getPages() > 1`: a single page has no strip.
@@ -1009,11 +1014,12 @@ pub(crate) fn next_prev_pager(bypass: &str, current: i32, pages: i32, page_prefi
     s.push_str(SEP);
     s.push_str(&button(current - 1, "Prev", current <= 0));
     s.push_str(SEP);
-    s.push_str(&format!(
+    let _ = write!(
+        s,
         "<td align=\"center\">Page: {}/{}</td>",
         current + 1,
         pages.max(1)
-    ));
+    );
     s.push_str(SEP);
     s.push_str(&button(current + 1, "Next", current >= last));
     s.push_str(SEP);
@@ -1258,7 +1264,7 @@ fn despawn_all_npcs(world: &mut World) {
     world
         .objects
         .for_each_mut::<(&Npc, &data::model::components::space::RegionCell)>(|(n, r)| {
-            all.push((n.object_id, r.0))
+            all.push((n.object_id, r.0));
         });
     for (oid, region) in all {
         npc::death::despawn_npc(world, oid, region);
@@ -1385,13 +1391,14 @@ pub(super) fn admin_instance_spawns(world: &mut World, client_id: u32, args: &[&
         let Some(pos) = maybe_position(world, npc_oid) else {
             continue;
         };
-        rows.push_str(&format!(
+        let _ = write!(
+            rows,
             "<tr><td>{}</td><td><a action=\"bypass -h admin_move_to {} {} {}\">Go</a></td></tr>",
             npc::npc_name_or_empty(world, npc_oid),
             pos.x,
             pos.y,
             pos.z
-        ));
+        );
         shown += 1;
     }
     let html = format!(

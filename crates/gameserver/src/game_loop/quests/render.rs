@@ -135,8 +135,7 @@ pub(super) fn player_name_of_client(world: &World, client_id: u32) -> String {
         world
             .objects
             .get_component::<data::model::Player>(&session.player_object_id())
-            .map(|p| p.name.clone())
-            .unwrap_or_default()
+            .map_or_default(|p| p.name.clone())
     } else {
         String::new()
     }

@@ -107,12 +107,7 @@ pub(crate) fn with_stat_ctx<R>(
     object_id: i32,
     f: impl FnOnce(&mut StatCtx<'_>) -> R,
 ) -> Option<R> {
-    let hp_percent = world
-        .objects
-        .get_component::<components::stats::Vitals>(&object_id)
-        .map_or(100, |v| {
-            data::model::max_vitals::hp_percent_of(v.cur_hp, v.max_hp)
-        });
+    let hp_percent = crate::game_loop::combat::hp_percent_of(world, object_id);
     let World { objects, data, .. } = world;
     let (player, mut base, mut mods, inventory, mut buffs, mut speeds, mut combat) = objects
         .get_many_mut::<(

@@ -33,7 +33,7 @@ pub(super) fn handle_skill_fly(
         SkillFly::ToTarget if caster_oid == target_oid => {
             // `course = 180°` on top of the `Math.PI` already in the formula:
             // a full turn, i.e. `castRange` straight ahead.
-            offset(&from, from.heading, PI, skill.cast_range as f64)
+            offset(&from, from.heading, PI, f64::from(skill.cast_range))
         }
         SkillFly::ToTarget => {
             let Some(to) = maybe_position(world, target_oid) else {
@@ -44,7 +44,7 @@ pub(super) fn handle_skill_fly(
         // No course: `Math.PI + heading` is straight back.
         SkillFly::Back => {
             fly_type = data::enums::FlyType::WarpBack;
-            offset(&from, from.heading, 0.0, skill.cast_range as f64)
+            offset(&from, from.heading, 0.0, f64::from(skill.cast_range))
         }
         SkillFly::TargetLeft | SkillFly::TargetRight => {
             let Some(to) = maybe_position(world, target_oid) else {

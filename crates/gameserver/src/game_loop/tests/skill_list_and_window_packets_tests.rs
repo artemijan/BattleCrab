@@ -1,6 +1,7 @@
 //! What the skill, shortcut, clan and race windows are filled from.
 
 use super::*;
+use std::collections::BTreeMap;
 
 use data::model::components::stats::ExpertisePenalty;
 use network::server_packets::opcodes;
@@ -8,7 +9,7 @@ use network::server_packets::opcodes;
 const CASTER: i32 = 3001;
 
 /// `Others` with nothing selected and `Summon` with no servitor return null
-/// with no message in Java: a bare ActionFailed.
+/// with no message in Java: a bare `ActionFailed`.
 #[test]
 fn others_and_summon_targets_refuse_silently() {
     use crate::game_loop::skills::cast::target::SILENT_REFUSAL;
@@ -92,7 +93,7 @@ fn the_clan_rank_is_cached() {
 fn an_updated_skill_shortcut_is_a_player_slot() {
     let (mut world, _db, _l) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
-    let mut shortcuts = Shortcuts(Default::default());
+    let mut shortcuts = Shortcuts(BTreeMap::default());
     shortcuts.put(Shortcut {
         slot: 0,
         page: 0,

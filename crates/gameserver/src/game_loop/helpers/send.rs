@@ -21,7 +21,7 @@ pub(crate) fn send_to_client(world: &World, client_id: u32, packet: Vec<u8>) {
 }
 
 /// [`send_to_client`] for a page Java sends after `disableValidation()`
-/// (the EnterWorld clan notice, the hero diary): its scope is cleared and
+/// (the `EnterWorld` clan notice, the hero diary): its scope is cleared and
 /// none of its actions are recorded.
 pub(crate) fn send_html_unvalidated(world: &World, client_id: u32, packet: Vec<u8>) {
     send_html_checked(world, client_id, packet, false);

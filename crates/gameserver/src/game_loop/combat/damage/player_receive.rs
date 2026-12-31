@@ -246,10 +246,10 @@ pub(crate) fn player_receive_damage(
         attacker_oid,
         damage,
         DamageHit::default(),
-    )
+    );
 }
 
-/// A player's `PlayerStatus.reduceHp`. `hit` carries Java's `isDOT` (a DoT
+/// A player's `PlayerStatus.reduceHp`. `hit` carries Java's `isDOT` (a `DoT`
 /// tick sends no damage line) and `directlyToHp` — `reduceCurrentHp`'s fifth
 /// argument, which `PlayerStatus.reduceHp` reads as "skip the CP pool
 /// entirely". Environmental damage (drowning, falling) and Backstab (through

@@ -30,9 +30,9 @@ const SOPHIA: i32 = 32596;
 const MYSTERIOUS_HAND_WRITTEN_TEXT: i32 = 13829;
 const SCULPTURE_OF_DOUBT: i32 = 14354;
 const MIN_LEVEL: i32 = 79;
-const MONSTER_AT: (i32, i32, i32, i32) = (152520, -57502, -3408, 0);
+const MONSTER_AT: (i32, i32, i32, i32) = (152_520, -57502, -3408, 0);
 const NEXT_TIME_YOU_WILL_NOT_ESCAPE: i32 = 19305;
-const THAT_STRANGER_MUST_BE_DEFEATED: i32 = 1800845;
+const THAT_STRANGER_MUST_BE_DEFEATED: i32 = 1_800_845;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -46,7 +46,7 @@ const START: &[StartRule] = &[
 pub struct Q00197SevenSignsTheSacredBookOfSeal;
 
 const TIMERS: &[TimerAction] = &[("despawn", |ctx| {
-    ctx.npc_leaves_saying(NEXT_TIME_YOU_WILL_NOT_ESCAPE)
+    ctx.npc_leaves_saying(NEXT_TIME_YOU_WILL_NOT_ESCAPE);
 })];
 
 impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {

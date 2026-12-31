@@ -44,16 +44,14 @@ pub(crate) fn split_exp_with_pet(
     let level = world
         .objects
         .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .map(|p| p.level)
-        .unwrap_or(1);
+        .map_or(1, |p| p.level);
     let owner_taken = npc_template_id(world, pet_oid)
         .and_then(|id| world.data.pet_data.get(id))
         .and_then(|t| t.levels.get(&level))
-        .map(|l| l.owner_exp_taken)
-        .unwrap_or(100);
+        .map_or(100, |l| l.owner_exp_taken);
     // "allow possible customizations that would have the pet earning more
     // than 100% of the owner's exp/sp" — but never a negative owner award.
-    let ratio = (owner_taken as f64 / 100.0).min(1.0);
+    let ratio = (f64::from(owner_taken) / 100.0).min(1.0);
     // A dead pet earns nothing (Java `if (!pet.isDead())`), but the owner's
     // award is still reduced — Java adjusts it outside that guard, so the exp
     // is lost rather than returned to the player.

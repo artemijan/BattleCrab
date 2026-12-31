@@ -22,7 +22,7 @@ pub const QUEST_NAME: &str = "Q10797_CrossingFate";
 const EYE_OF_ARGOS: i32 = 31683;
 const DAIMON_THE_WHITE_EYED: i32 = 27499;
 const KILL_COUNT: &str = "KillCount";
-const DEFEAT_THE_BEASTS_OF_THE_VALLEY_4: (i32, bool) = (579711, true);
+const DEFEAT_THE_BEASTS_OF_THE_VALLEY_4: (i32, bool) = (579_711, true);
 /// The valley's beasts and Daimon.
 const KILL_NPCS: [i32; 9] = {
     let mut ids = [DAIMON_THE_WHITE_EYED; 9];
@@ -45,7 +45,7 @@ const BUTTONS: &[Button] = &[
             3,
             &[
                 NeedLevel(MIN_LEVEL),
-                ExpSp(306167814, 653),
+                ExpSp(306_167_814, 653),
                 StoryReward,
                 Finish,
             ],

@@ -111,7 +111,7 @@ fn a_player_without_the_right_gets_nothing() {
         cop::SAY2,
         say2_body(".banchat P3001", 0, None),
     );
-    assert!(texts(&drain(&mut t)).is_empty());
+    commons::assert_empty!(texts(&drain(&mut t)));
     assert!(!punishment::is_chat_banned(&world, MOD));
 }
 
@@ -348,7 +348,7 @@ fn a_switched_off_page_opens_but_does_not_toggle() {
             .expect("an html page")
             .contains("Skill 5001")
     );
-    assert!(use_items::settings(&world, MOD).buffs.is_empty());
+    commons::assert_empty!(use_items::settings(&world, MOD).buffs);
 }
 
 /// Supply items are etc items with a continuous, non-`HP_RECOVER` skill;
@@ -389,7 +389,7 @@ fn the_item_pages_filter_by_skill_kind() {
     }
 
     say(&mut world, ".playitems 1 7002");
-    assert!(use_items::settings(&world, MOD).supply_items.is_empty());
+    commons::assert_empty!(use_items::settings(&world, MOD).supply_items);
     say(&mut world, ".playitems 1 7001");
     assert_eq!(use_items::settings(&world, MOD).supply_items, vec![7001]);
 }

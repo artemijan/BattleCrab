@@ -22,7 +22,7 @@ const MOBS: [i32; 31] = [
 ];
 const SUPERIOR_GIANTS_CODEX: i32 = 46151;
 const MIN_LEVEL: i32 = 100;
-const DEFEAT_EMBRYO_OFFICER: i32 = 542305;
+const DEFEAT_EMBRYO_OFFICER: i32 = 542_305;
 
 const KILLED: &str = "killed_26199";
 

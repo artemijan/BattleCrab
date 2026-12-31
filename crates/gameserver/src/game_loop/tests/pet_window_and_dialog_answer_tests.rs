@@ -4,6 +4,7 @@
 //! exit gate) and `MailType.PRIME_SHOP_GIFT`.
 
 use super::*;
+use network::enter_world::OwnerRows;
 
 use data::model::components::player::ZoneBuilder;
 use data::model::components::stats::Speeds;
@@ -28,7 +29,7 @@ fn a_pets_worn_gear_is_listed_equipped() {
     inv.equip_item(&data.item_data, 701, OpenSlots::BEFORE_ENTER_WORLD);
     inv.take_paperdoll_events();
 
-    let pkt = server_packets::pet_item_list(&inv, data, &Default::default());
+    let pkt = server_packets::pet_item_list(&inv, data, &OwnerRows::default());
     assert_eq!(pkt[0], 0xB3);
     assert_eq!(i16::from_le_bytes([pkt[1], pkt[2]]), 2);
     // Row: mask u8, object id, item id, T1 u8, count i64, type2 u8,
@@ -164,7 +165,7 @@ fn any_dialog_answer_settles_a_pending_mercenary_placement() {
 
     answer(
         &mut world,
-        server_packets::sm_ids::C1_WISHES_TO_SUMMON_YOU_FROM_S2_DO_YOU_ACCEPT as i32,
+        i32::from(server_packets::sm_ids::C1_WISHES_TO_SUMMON_YOU_FROM_S2_DO_YOU_ACCEPT),
         false,
     );
     let p = world.player(OWNER);
@@ -191,7 +192,7 @@ fn a_zone_save_waits_for_its_own_dialog() {
     world.cfg.offline_trade.craft_enable = false;
     answer(
         &mut world,
-        server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32,
+        i32::from(server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME),
         false,
     );
     assert!(
@@ -234,7 +235,7 @@ fn the_offline_exit_is_refused_aboard_a_vehicle_or_with_an_item_window_open() {
     let (mut world, _db, _l) = combat_test_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     enable_offline_with_a_store(&mut world);
-    let exit = server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32;
+    let exit = i32::from(server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME);
     world.objects.add_components(
         &OWNER,
         InVehicle {

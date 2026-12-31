@@ -18,11 +18,11 @@ const AGNES: i32 = 31588;
 const ANDREI: i32 = 31292;
 const MOB_BLOODY_VEIN: i32 = 27481;
 const MIN_LEVEL: i32 = 80;
-const EXP_REWARD: i32 = 121297500;
+const EXP_REWARD: i32 = 121_297_500;
 const SP_REWARD: i32 = 29111;
 const REWARD_MAGIC_RUNE_CLIP: (i32, i64) = (32700, 1);
-const RETURN_LOC: (i32, i32, i32) = (178648, -84903, -7216);
-const WELL_DONE_I_WAS_RIGHT_TO_ENTRUST_THIS_TO_YOU: i32 = 537651;
+const RETURN_LOC: (i32, i32, i32) = (178_648, -84903, -7216);
+const WELL_DONE_I_WAS_RIGHT_TO_ENTRUST_THIS_TO_YOU: i32 = 537_651;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

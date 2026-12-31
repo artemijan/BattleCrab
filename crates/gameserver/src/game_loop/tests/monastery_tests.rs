@@ -57,7 +57,7 @@ fn q10288_and_q270_greymore() {
     // Aquilani's teleport, for whoever has finished.
     event(&mut world, aquilani, Q10288, "teleport");
     let at = world.position(PLAYER);
-    assert_eq!((at.x, at.y), (118833, -80589));
+    assert_eq!((at.x, at.y), (118_833, -80589));
 }
 
 const Q278: &str = "Q00278_HomeSecurity";
@@ -220,5 +220,5 @@ fn q10418_the_immortal_pirate_king() {
         event(&mut world, jeronin, Q10418, "30121-07.html");
     }
     assert!(quest_completed(&world, PLAYER, Q10418));
-    assert_eq!(item_count(&world, PLAYER, ADENA), 359064, "F206: once");
+    assert_eq!(item_count(&world, PLAYER, ADENA), 359_064, "F206: once");
 }

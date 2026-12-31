@@ -33,10 +33,10 @@ const TAUTI_COMMON_AXE: i32 = 29236;
 const TAUTI_EXTREME_AXE: i32 = 29237;
 const KEY_OF_DARKNESS: i32 = 34899;
 
-const LAIR: (i32, i32, i32) = (-148972, 209879, -10199);
-const DOOR_1: i32 = 15240001;
-const DOOR_2: i32 = 15240002;
-const DEVICE_WORKS: i32 = 15235001;
+const LAIR: (i32, i32, i32) = (-148_972, 209_879, -10199);
+const DOOR_1: i32 = 15_240_001;
+const DOOR_2: i32 = 15_240_002;
+const DEVICE_WORKS: i32 = 15_235_001;
 
 const MOVIE_OPENING_B: i32 = 69;
 const MOVIE_OPENING: i32 = 70;

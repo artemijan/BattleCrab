@@ -11,6 +11,7 @@ use crate::game_loop::space::fences::{self, Fence};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use data::fence_data::{FenceState, FenceTemplate};
+use std::fmt::Write as _;
 
 const PER_PAGE: usize = 10;
 
@@ -133,7 +134,7 @@ fn list(world: &World, client_id: u32, page: usize) {
     let page = page.min(pages.saturating_sub(1));
     let mut rows = String::new();
     for &fence in world.fences.iter().skip(page * PER_PAGE).take(PER_PAGE) {
-        rows.push_str(&format!("<tr><td>{}</td>", label(world, fence)));
+        let _ = write!(rows, "<tr><td>{}</td>", label(world, fence));
         for (name, action) in [
             ("Go", format!("admin_gofence {fence}")),
             ("Hide", format!("admin_setfencestate {fence} 0")),
@@ -141,10 +142,11 @@ fn list(world: &World, client_id: u32, page: usize) {
             ("On", format!("admin_setfencestate {fence} 2")),
             ("X", format!("admin_removefence {fence}")),
         ] {
-            rows.push_str(&format!(
+            let _ = write!(
+                rows,
                 "<td><button value=\"{name}\" action=\"bypass -h {action}\" width=30 height=21 \
                  back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td>"
-            ));
+            );
         }
         rows.push_str("</tr>");
     }

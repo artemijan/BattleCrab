@@ -24,6 +24,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use commons::network::PacketWriter;
+use std::fmt::Write as _;
 
 use super::{menu, send_message};
 
@@ -361,7 +362,7 @@ fn show_values_page(world: &mut World, client_id: u32, opcodes: &[String], forma
                         .replace("%format%", &ch.to_string())
                         .replace("%editor_index%", &i.to_string()),
                 );
-                send_bypass.push_str(&format!(" $v{i}"));
+                let _ = write!(send_bypass, " $v{i}");
             }
         }
     }

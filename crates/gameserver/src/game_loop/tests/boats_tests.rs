@@ -223,7 +223,7 @@ fn dock_dwell_announces_each_stage_then_departs() {
     );
 }
 
-/// "Boat Ticket: Talking Island to Gludin" — a real EtcItem used as the fare.
+/// "Boat Ticket: Talking Island to Gludin" — a real `EtcItem` used as the fare.
 const BOAT_TICKET: i32 = 1074;
 
 /// A dock schedule whose harbor charges a boat ticket on departure and puts

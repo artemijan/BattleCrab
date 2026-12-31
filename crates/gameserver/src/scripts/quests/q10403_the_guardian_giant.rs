@@ -32,8 +32,8 @@ const FRAGMENT: i32 = 36713;
 const MIN_LEVEL: i32 = 58;
 const MAX_LEVEL: i32 = 61;
 const ERTHEIA: i32 = 6;
-const CEASE_YOUR_MASQUERADING: i32 = 540352;
-const WHO_IS_IT_THAT_THREATENS_US: i32 = 540351;
+const CEASE_YOUR_MASQUERADING: i32 = 540_352;
+const WHO_IS_IT_THAT_THREATENS_US: i32 = 540_351;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -54,7 +54,7 @@ const BUTTONS: &[Button] = &[
         "33866-07.html",
         Do(
             3,
-            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 9579090, 1578)],
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 9_579_090, 1578)],
         ),
     ),
 ];

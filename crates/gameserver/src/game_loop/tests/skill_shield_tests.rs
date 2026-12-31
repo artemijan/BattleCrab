@@ -66,7 +66,7 @@ fn hit_for(world: &mut World, victim: i32, skill: &Skill, rolls: &[i32]) -> f64 
     // `Npc::for_test` seeds a 1 000 000 pool that the damage path's stat
     // recalculation clamps to the template max; start from that real max so a
     // before/after difference is the hit and nothing else.
-    let full = world.vitals(victim).max_hp as f64;
+    let full = f64::from(world.vitals(victim).max_hp);
     world.vitals_mut(victim).cur_hp = full;
     world.clear_forced_rolls();
     world.force_rolls(rolls.iter().copied());
@@ -164,7 +164,7 @@ fn a_bow_switches_the_skill_to_the_ranged_formula() {
 
 /// The mob helper the ranged test needs — a `combat_test_world` Monster with a
 /// real HP pool. (`shield_world`'s victim must be a player; this one must not
-/// be, because player-on-player skill damage is gated by the PvP rules.)
+/// be, because player-on-player skill damage is gated by the `PvP` rules.)
 fn spawn_mob(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
     // `calcShldUse` rolls only for a target holding a shield (an NPC's is its
     // template's left hand), so the test mob carries one.
@@ -333,7 +333,7 @@ fn assert_skips_the_shield_rolls(world: &mut World, victim: i32, skill: &Skill, 
 }
 
 /// **The damage paths are wired to the switch.** A player-vs-player skill hit
-/// is gated by the PvP rules, and a mob can't hold a shield, so the block's
+/// is gated by the `PvP` rules, and a mob can't hold a shield, so the block's
 /// *effect* isn't observable end to end here — but its **roll consumption** is,
 /// and that is what proves `PhysicalAttack` calls it at all: with
 /// `ignoreShieldDefence` off the cast eats two extra rolls before the crit
@@ -605,7 +605,7 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
     // The formula: `ignoreShieldDefence`, so the shield takes no rolls.
     let skill = physical_skill(&world, 9711, 50.0, true);
     let hit_from = |world: &mut World, attacker: i32| {
-        let max = world.vitals(victim).max_hp as f64;
+        let max = f64::from(world.vitals(victim).max_hp);
         world.vitals_mut(victim).cur_hp = max;
         if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&victim) {
             pv.cur_cp = 0.0;
@@ -665,7 +665,7 @@ fn a_backstab_skips_the_victims_cp() {
         p.heading = 0;
     }
     let lost = |world: &mut World, skill: &Skill| {
-        let max = world.vitals(victim).max_hp as f64;
+        let max = f64::from(world.vitals(victim).max_hp);
         world.vitals_mut(victim).cur_hp = max;
         world.comp_mut::<PlayerVitals>(victim).cur_cp = 50.0;
         // [land, shield rate]: no block, so no perfect roll; no crit roll

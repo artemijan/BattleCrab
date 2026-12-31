@@ -1,4 +1,4 @@
-//! PvP / PK kill consequences (G20): counters, karma, and the zone exemptions.
+//! `PvP` / PK kill consequences (G20): counters, karma, and the zone exemptions.
 
 use super::*;
 
@@ -56,7 +56,7 @@ fn karma_gain_follows_the_pk_count_brackets() {
 }
 
 /// Killing a **flagged** player, a **PK** or a member of a clan whose castle is
-/// on the dark side (`checkIfPvP`'s `target.isOnDarkSide()`) is lawful: a PvP
+/// on the dark side (`checkIfPvP`'s `target.isOnDarkSide()`) is lawful: a `PvP`
 /// kill, no karma. A PK's killer earns `ReputationIncrease` instead.
 #[test]
 fn a_lawful_kill_is_a_pvp_kill_without_karma() {
@@ -173,7 +173,7 @@ fn check_if_pvp_classifies_targets() {
 
 /// Blessing of Protection (`PlayableAI`'s pair): a chaotic character 10+
 /// levels above a blessed newbie can't start an attack on them — refused with
-/// INCORRECT_TARGET, no intent — and the shield is symmetric (the blessed
+/// `INCORRECT_TARGET`, no intent — and the shield is symmetric (the blessed
 /// newbie can't engage the PK either). A clean attacker of the same level gap
 /// engages normally, and a PVP zone suspends the protection.
 #[test]
@@ -294,7 +294,7 @@ fn karma_decay_slows_down_with_level() {
     );
 }
 
-/// The arena exemption: an ordinary player grinding inside a PvP zone works
+/// The arena exemption: an ordinary player grinding inside a `PvP` zone works
 /// nothing off, but Java's `isGM() ||` short-circuits ahead of the zone test,
 /// so a GM does.
 #[test]

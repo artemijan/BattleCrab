@@ -28,7 +28,7 @@ const SHUNAIMANS_CONTRACT: i32 = 13823;
 const MIN_LEVEL: i32 = 79;
 const TRANSFORMATION: (i32, i32) = (6204, 1);
 const DISGUISED: i32 = 113;
-const RITUAL: (i32, i32, i32) = (-78240, 205858, -7856);
+const RITUAL: (i32, i32, i32) = (-78240, 205_858, -7856);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

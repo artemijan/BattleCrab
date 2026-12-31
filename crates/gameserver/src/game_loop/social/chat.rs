@@ -12,7 +12,7 @@
 //! voiced commands landed with G33's `Custom/*.ini` audit, chat bans with G31,
 //! and the jail gate, the olympiad gate and the block-list filter with the
 //! 2026-08-07 sweep. Each handler's own ban and jail tests are
-//! `handler_refuses`. See PLAN_G10_SOCIAL.md §2/§4 for the original scope, and
+//! `handler_refuses`. See `PLAN_G10_SOCIAL.md` §2/§4 for the original scope, and
 //! `game_loop::block_list` for why `isBlocked` must never be read in halves.
 
 use crate::game_loop::character::good_evil;
@@ -272,14 +272,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     match chat_type {
         ChatType::General => chat_general(world, &speaker, chat_type, &pkt.text),
         ChatType::Shout | ChatType::Trade => {
-            chat_shout_trade(world, &speaker, chat_type, &pkt.text)
+            chat_shout_trade(world, &speaker, chat_type, &pkt.text);
         }
         ChatType::Whisper => {
-            chat_whisper(world, &speaker, chat_type, pkt.target.as_deref(), &pkt.text)
+            chat_whisper(world, &speaker, chat_type, pkt.target.as_deref(), &pkt.text);
         }
         ChatType::Party => chat_party(world, &speaker, chat_type, &pkt.text),
         ChatType::PartyroomCommander | ChatType::PartyroomAll => {
-            chat_partyroom(world, &speaker, chat_type, &pkt.text)
+            chat_partyroom(world, &speaker, chat_type, &pkt.text);
         }
         ChatType::PartyMatchRoom => chat_party_match_room(world, &speaker, chat_type, &pkt.text),
         ChatType::Clan => chat_clan(world, &speaker, chat_type, &pkt.text),
@@ -287,7 +287,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         ChatType::World => world_chat(world, client_id, sender_oid, &sender_name, &pkt.text),
         ChatType::HeroVoice => hero_voice(world, client_id, sender_oid, &sender_name, &pkt.text),
         ChatType::PetitionPlayer | ChatType::PetitionGm => {
-            chat_petition(world, &speaker, chat_type, &pkt.text)
+            chat_petition(world, &speaker, chat_type, &pkt.text);
         }
         // Server-sent only (ferry announcements / event announcements); a
         // client never legitimately originates these, so drop them.
@@ -312,7 +312,7 @@ struct Speaker<'a> {
     is_gm: bool,
 }
 
-/// ChatGeneral: the voiced-command lookup first; when it finds
+/// `ChatGeneral`: the voiced-command lookup first; when it finds
 /// nothing, the ban test, then `MinimumChatLevel` (0 on this dist),
 /// then everyone within 1250 units + the speaker, under the name
 /// they show. No jail test on this channel.
@@ -565,7 +565,7 @@ fn chat_shout_trade(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatTyp
     }
 }
 
-/// ChatWhisper: the ban and jail tests, the fake-player branch, then the
+/// `ChatWhisper`: the ban and jail tests, the fake-player branch, then the
 /// receiver lookup and its tests in Java's order; the line goes to the
 /// receiver and the `->name` echo back to the speaker.
 fn chat_whisper(
@@ -725,7 +725,7 @@ fn chat_whisper(
     .mirror(world, sender_oid);
 }
 
-/// ChatParty: not in a party, then the ban and jail tests, then
+/// `ChatParty`: not in a party, then the ban and jail tests, then
 /// `party.broadcastCreatureSay` (speaker included, blockers
 /// skipped).
 fn chat_party(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, text: &str) {
@@ -752,7 +752,7 @@ fn chat_party(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, tex
     super::super::party::party_say(world, sender_oid, &line);
 }
 
-/// ChatPartyRoomCommander / ChatPartyRoomAll: command channel chat.
+/// `ChatPartyRoomCommander` / `ChatPartyRoomAll`: command channel chat.
 /// Commander (15) — only the CC leader may speak; All (16) — any
 /// party leader in the channel. Silently ignored otherwise (Java).
 /// Then the ban and jail tests, and every CC member who has not
@@ -800,7 +800,7 @@ fn chat_partyroom(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType,
     );
 }
 
-/// ChatPartyMatchRoom — `CreatureSay` to every member of the room the
+/// `ChatPartyMatchRoom` — `CreatureSay` to every member of the room the
 /// speaker is in (speaker included), G30. The ban and jail tests
 /// run only for a speaker who is in a room.
 fn chat_party_match_room(
@@ -823,8 +823,7 @@ fn chat_party_match_room(
         let members = world
             .matching_rooms
             .get(room_id)
-            .map(|r| r.all_members())
-            .unwrap_or_default();
+            .map_or_default(data::model::matching_room::MatchingRoom::all_members);
         let line = ChatLine {
             packet: &say,
             chat_type,
@@ -843,7 +842,7 @@ fn chat_party_match_room(
     }
 }
 
-/// ChatClan: no clan, then the ban and jail tests, then
+/// `ChatClan`: no clan, then the ban and jail tests, then
 /// `clan.broadcastCSToOnlineMembers` (speaker included, blockers
 /// skipped).
 fn chat_clan(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, text: &str) {
@@ -876,7 +875,7 @@ fn chat_clan(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, text
     }
 }
 
-/// ChatAlliance: no clan or a clan outside any alliance, then the
+/// `ChatAlliance`: no clan or a clan outside any alliance, then the
 /// ban and jail tests, then `clan.broadcastToOnlineAllyMembers` —
 /// every online member of every clan of the alliance, speaker
 /// included. Unlike clan chat, Java applies no block-list filter
@@ -914,7 +913,7 @@ fn chat_alliance(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, 
     }
 }
 
-/// ChatPetition: the ban and jail tests, then a speaker outside a
+/// `ChatPetition`: the ban and jail tests, then a speaker outside a
 /// consultation is told so; otherwise the line goes to both
 /// participants (`sendActivePetitionMessage`, G31).
 fn chat_petition(world: &mut World, speaker: &Speaker<'_>, chat_type: ChatType, text: &str) {

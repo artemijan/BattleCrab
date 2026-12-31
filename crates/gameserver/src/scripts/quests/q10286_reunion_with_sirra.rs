@@ -26,7 +26,7 @@ const SIRRA: i32 = 32762;
 /// Jinia at the castle gate.
 const JINIA2: i32 = 32781;
 const BLACK_FROZEN_CORE: i32 = 15470;
-const EXIT_LOC: (i32, i32, i32) = (113793, -109342, -845);
+const EXIT_LOC: (i32, i32, i32) = (113_793, -109_342, -845);
 const MIN_LEVEL: i32 = 82;
 
 /// The step of the hideout talk.
@@ -34,7 +34,7 @@ const STEP: &str = "ex";
 /// `STEP` while Sirra waits to be spoken to.
 pub const SIRRA_WAITS: i32 = 1;
 
-const YOU_ADVANCED_BRAVELY_BUT_GOT_SUCH_A_TINY_RESULT_HOHOHO: i32 = 528651;
+const YOU_ADVANCED_BRAVELY_BUT_GOT_SUCH_A_TINY_RESULT_HOHOHO: i32 = 528_651;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

@@ -146,8 +146,7 @@ pub(crate) fn persist_attachments(world: &World, message_id: i32) {
         .mail
         .attachments
         .get(&message_id)
-        .map(|inv| inv.to_rows())
-        .unwrap_or_default();
+        .map_or_default(data::model::inventory::Inventory::to_rows);
     let _ = world.db.send(db::DbCommand::StoreMailItems {
         message_id,
         owner_id,

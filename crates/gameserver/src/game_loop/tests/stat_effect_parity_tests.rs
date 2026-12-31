@@ -1,5 +1,5 @@
 //! Parity round 11: a passive pumps the typed stat effects as a buff does,
-//! checked against L2J_Mobius 368d1d560b0.
+//! checked against `L2J_Mobius` 368d1d560b0.
 
 use super::*;
 use data::model::stats::Stat;

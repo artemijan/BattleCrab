@@ -123,7 +123,7 @@ fn setreputation_clamps_and_reports_old_and_new() {
 fn settitle_keeps_spaces_and_is_silent_without_target() {
     let (mut world, _db, mut gm, mut pl) = gm_and_player();
     gm_cmd(&mut world, "settitle Two Words");
-    assert!(texts(&drain(&mut gm)).is_empty());
+    commons::assert_empty!(texts(&drain(&mut gm)));
 
     aim(&mut world, PL);
     gm_cmd(&mut world, "settitle Two Words");
@@ -212,7 +212,7 @@ fn tradeoff_toggles_bare_and_ignores_other_words() {
     assert!(texts(&drain(&mut gm)).contains(&"Trade refusal enabled.".to_string()));
     gm_cmd(&mut world, "tradeoff maybe");
     assert!(player(&world, GM).trade_refusal);
-    assert!(texts(&drain(&mut gm)).is_empty());
+    commons::assert_empty!(texts(&drain(&mut gm)));
 }
 
 // --- AdminPunishment -----------------------------------------------------------
@@ -454,8 +454,8 @@ fn an_announcement_reaches_the_snooper() {
     assert_eq!(says, 2, "the GM's own line and the mirrored copy");
 }
 
-/// An NPC's `CreatureSay` line (Kratei's Cube, PolymorphingOnAttack, …) is
-/// a `SAY2` with the NPC's name, the NpcString and its parameters, and a
+/// An NPC's `CreatureSay` line (Kratei's Cube, `PolymorphingOnAttack`, …) is
+/// a `SAY2` with the NPC's name, the `NpcString` and its parameters, and a
 /// snooped receiver mirrors it.
 #[test]
 fn an_npc_creature_say_reaches_the_snooper() {

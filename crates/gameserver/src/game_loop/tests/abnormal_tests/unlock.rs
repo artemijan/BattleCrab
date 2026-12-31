@@ -191,8 +191,7 @@ fn a_smashed_chest_and_an_unlocked_one_do_not_share_a_drop_table() {
     let exp_before = world
         .objects
         .get_component::<Player>(&CASTER)
-        .map(|p| p.exp)
-        .unwrap_or(0);
+        .map_or(0, |p| p.exp);
     let chest_level = effects::creature_level_for_test(&world, chest);
     set_level(&mut world, CASTER, chest_level);
     land(&mut world, CASTER, chest, 9405);
@@ -204,8 +203,7 @@ fn a_smashed_chest_and_an_unlocked_one_do_not_share_a_drop_table() {
         world
             .objects
             .get_component::<Player>(&CASTER)
-            .map(|p| p.exp)
-            .unwrap_or(0),
+            .map_or(0, |p| p.exp),
         exp_before,
         "and pays no exp — `setMustRewardExpSp(false)`"
     );

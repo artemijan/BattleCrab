@@ -10,7 +10,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const CASCA: i32 = 32139;
 const TEMPLATE_ID: i32 = 211;
-const GODDARD: (i32, i32, i32) = (147725, -56517, -2780);
+const GODDARD: (i32, i32, i32) = (147_725, -56517, -2780);
 const QUEST: &str = "Q10376_BloodyGoodTime";
 
 pub struct AdventOfDelusion;

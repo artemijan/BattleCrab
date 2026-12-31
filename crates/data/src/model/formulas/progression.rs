@@ -8,6 +8,7 @@
 /// **or** below it (`levelDiff < max && levelDiff > -max`). Inside the window
 /// the reward is full, except for a level 85+ attacker 3 to 10 levels *below*
 /// the mob, who is cut down a ladder from 97 % to 3 %.
+#[must_use]
 pub fn exp_sp_level_gap_multiplier(
     attacker_level: i32,
     npc_level: i32,
@@ -35,6 +36,7 @@ pub fn exp_sp_level_gap_multiplier(
 
 /// `Util.map(value, min, max, targetMin, targetMax)` with the clamping Java's
 /// `constrain` performs first — used by the drop level-gap chances.
+#[must_use]
 pub fn map_range(value: f64, from_min: f64, from_max: f64, to_min: f64, to_max: f64) -> f64 {
     let value = value.clamp(from_min.min(from_max), from_min.max(from_max));
     (value - from_min) * (to_max - to_min) / (from_max - from_min) + to_min
@@ -53,6 +55,7 @@ pub fn map_range(value: f64, from_min: f64, from_max: f64, to_min: f64, to_max: 
 /// the key set to neither, damage interrupts nothing at all. The port used to
 /// hardcode the 15, which meant a cast was always interruptible however the
 /// key was set.
+#[must_use]
 pub fn calc_atk_break(
     dmg: f64,
     men_bonus: f64,
@@ -66,7 +69,7 @@ pub fn calc_atk_break(
     }
     let init = 15.0 + (13.0 * dmg).sqrt() - (men_bonus * 100.0 - 100.0);
     let rate = (init * cancel_mul + cancel_add).clamp(1.0, 99.0);
-    (roll as f64) < rate
+    f64::from(roll) < rate
 }
 
 /// `Formulas.calculatePvpPveBonus` — a multiplier every damage formula ends
@@ -99,9 +102,10 @@ pub fn calc_atk_break(
 ///   so every class multiplier is 1.0 and the slip cannot be observed.
 /// - the raid `*_DEFENCE` terms are read off the **attacker**, not the target.
 ///
-/// The PvP arm's `dragonDefense` factor and both arms' `Math.max(0.05, …)`
+/// The `PvP` arm's `dragonDefense` factor and both arms' `Math.max(0.05, …)`
 /// floor are applied by the caller, `effects::pvp_pve_bonus`.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn calculate_pvp_pve_bonus(
     attack_mul: f64,
     defence_mul: f64,
@@ -112,7 +116,7 @@ pub fn calculate_pvp_pve_bonus(
     (1.0 + ((attack_mul * raid_attack_mul) - (defence_mul * raid_defence_mul))) * pve_penalty
 }
 
-/// The PvE half's level-difference penalty (`Config.NPC_SKILL_DMG_PENALTY`,
+/// The `PvE` half's level-difference penalty (`Config.NPC_SKILL_DMG_PENALTY`,
 /// `0.8, 0.6, 0.5, 0.42, 0.36, 0.32, 0.28, 0.25` on this dist — steeper than
 /// Mobius' four-entry default, and previously unparsed here).
 ///
@@ -122,6 +126,7 @@ pub fn calculate_pvp_pve_bonus(
 /// (a flat ×0.25) applies. Note the two sibling tables, `DmgPenaltyForLvL-`
 /// and `CritDmgPenaltyForLvLDifferences`, are parsed by Java's `Config` and
 /// then read by **nothing** — dead config on both sides.
+#[must_use]
 pub fn npc_level_damage_penalty(
     table: &[f64],
     target_level: i32,

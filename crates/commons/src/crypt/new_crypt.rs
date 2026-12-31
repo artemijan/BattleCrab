@@ -20,11 +20,13 @@ impl NewCrypt {
     /// For the server's own keys; panics on a length Blowfish cannot take. A
     /// key from the other side of a connection goes through
     /// [`try_new`](Self::try_new).
+    #[must_use]
     pub fn new(key: &[u8]) -> Self {
         Self::try_new(key).expect("invalid blowfish key length")
     }
 
     /// `None` for a key outside Blowfish's 4 to 56 bytes.
+    #[must_use]
     pub fn try_new(key: &[u8]) -> Option<Self> {
         let cipher = BlowfishLe::new_from_slice(key).ok()?;
         Some(Self { cipher })
@@ -42,6 +44,7 @@ impl NewCrypt {
 
     /// `NewCrypt.verifyChecksum` — XOR of all LE i32 words except the last,
     /// compared against the last word.
+    #[must_use]
     pub fn verify_checksum(data: &[u8]) -> bool {
         let size = data.len();
         if (size & 3) != 0 || size <= 4 {

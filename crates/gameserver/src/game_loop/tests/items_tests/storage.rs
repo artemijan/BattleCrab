@@ -119,7 +119,7 @@ fn crystallize_item_yields_crystals_when_skilled() {
     assert_eq!(inv.count_of(40), 0, "boots crystallized away");
     assert_eq!(
         inv.count_of(1458),
-        cc as i64,
+        i64::from(cc),
         "got crystal_count Crystal (D-grade)"
     );
 }

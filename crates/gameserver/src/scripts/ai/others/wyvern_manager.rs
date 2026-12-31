@@ -297,17 +297,14 @@ fn player_in_siege(ctx: &QuestCtx) -> bool {
 fn replace_all(ctx: &QuestCtx) -> String {
     let residence = match manager_type(ctx.npc_id) {
         ManagerType::Castle => manager_castle_id(ctx.npc_id)
-            .map(castle_name)
-            .unwrap_or("")
+            .map_or("", castle_name)
             .to_string(),
         ManagerType::ClanHall => hall_id_of_npc(ctx)
             .and_then(|id| ctx.world.clan_halls.get(&id))
-            .map(|h| h.name.clone())
-            .unwrap_or_default(),
+            .map_or_default(|h| h.name.clone()),
         ManagerType::Fort => crate::scripts::ai::others::fortress_services::fort_id(ctx)
             .and_then(|id| ctx.world.forts.get(&id))
-            .map(|f| f.name.clone())
-            .unwrap_or_default(),
+            .map_or_default(|f| f.name.clone()),
     };
     replace_part(ctx, "wyvernmanager-01.html").replace("%residence_name%", &residence)
 }

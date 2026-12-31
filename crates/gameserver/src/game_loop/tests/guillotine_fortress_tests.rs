@@ -209,7 +209,7 @@ fn shields_and_proofs() {
             .iter()
             .filter(|p| {
                 p.windows(4)
-                    .any(|w| w == 1801773i32.to_le_bytes().as_slice())
+                    .any(|w| w == 1_801_773_i32.to_le_bytes().as_slice())
             })
             .count()
     };
@@ -238,7 +238,7 @@ fn the_spirits_lament() {
         drain(rx)
             .iter()
             .filter(|p| {
-                (1801507..1801516i32)
+                (1_801_507..1_801_516_i32)
                     .any(|id| p.windows(4).any(|w| w == id.to_le_bytes().as_slice()))
             })
             .count()

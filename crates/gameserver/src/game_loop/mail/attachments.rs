@@ -113,8 +113,7 @@ fn grant_attachments(world: &mut World, player: i32, message_id: i32) {
         .mail
         .attachments
         .get(&message_id)
-        .map(|inv| inv.items().to_vec())
-        .unwrap_or_default();
+        .map_or_default(|inv| inv.items().to_vec());
     for src in taken {
         let (item_id, count) = (src.item_id, src.count);
         // The item moves whole (Java `transferItem`): what it carries comes
@@ -226,7 +225,7 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
         let has = world
             .objects
             .get_component::<Inventory>(&player)
-            .map_or(0, |inv| inv.adena());
+            .map_or(0, data::model::inventory::Inventory::adena);
         // `player.reduceAdena(FEE, adena, null, true)` speaks for itself
         // both ways: "not enough adena" before the refusal, "S1 adena
         // disappeared" once paid.

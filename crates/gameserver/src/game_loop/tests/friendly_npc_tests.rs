@@ -10,7 +10,7 @@ use data::model::npc::{AggroList, NpcAi, NpcIntention};
 const OFFICER: i32 = 19155;
 const OPERATIVE: i32 = 22998;
 const PLAYER: i32 = 7201;
-const AT: (i32, i32, i32) = (-111782, 231892, -3178);
+const AT: (i32, i32, i32) = (-111_782, 231_892, -3178);
 
 fn belis_npcs_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     dist_player(PLAYER, AT)

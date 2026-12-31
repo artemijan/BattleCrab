@@ -16,13 +16,14 @@ pub struct RequestShortCutReg {
 }
 
 impl RequestShortCutReg {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let kind = data::model::shortcut::ShortcutType::from_ordinal(r.read_i32()?);
         let slot_raw = r.read_i32()?;
         let id = r.read_i32()?;
-        let level = r.read_i16()? as i32;
-        let sub_level = r.read_i16()? as i32;
+        let level = i32::from(r.read_i16()?);
+        let sub_level = i32::from(r.read_i16()?);
         let character_type = r.read_i32()?;
         Some(Self {
             kind,
@@ -43,6 +44,7 @@ pub struct RequestShortCutDel {
 }
 
 impl RequestShortCutDel {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let slot_raw = r.read_i32()?;
@@ -65,6 +67,7 @@ pub struct RequestMakeMacro {
 impl RequestMakeMacro {
     pub const MAX_MACRO_LENGTH: u8 = 12;
 
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         use data::model::shortcut::{Macro, MacroCmd, MacroType};
         let mut r = PacketReader::new(body_after_opcode);
@@ -77,10 +80,10 @@ impl RequestMakeMacro {
         let mut commands = Vec::with_capacity(count as usize);
         let mut commands_length = 0;
         for _ in 0..count {
-            let entry = r.read_u8()? as i32;
-            let kind = MacroType::from_ordinal(r.read_u8()? as i32);
+            let entry = i32::from(r.read_u8()?);
+            let kind = MacroType::from_ordinal(i32::from(r.read_u8()?));
             let d1 = r.read_i32()?;
-            let d2 = r.read_u8()? as i32;
+            let d2 = i32::from(r.read_u8()?);
             let cmd = r.read_string()?;
             commands_length += cmd.encode_utf16().count(); // Java `String.length()`
             commands.push(MacroCmd {
@@ -111,6 +114,7 @@ pub struct RequestDeleteMacro {
 }
 
 impl RequestDeleteMacro {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         Some(Self { id: r.read_i32()? })

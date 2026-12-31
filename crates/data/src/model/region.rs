@@ -24,11 +24,13 @@ pub type RegionKey = (i32, i32, i32);
 /// J, fixed: Java maps exactly `WORLD_Z_MAX` to layer 16, one past its array,
 /// and the `ArrayIndexOutOfBoundsException` disposes of the object as out of
 /// bounds. The port puts z = 16000 in the top layer, as the method means.
+#[must_use]
 pub fn region_z(z: i32) -> i32 {
     ((z.clamp(WORLD_Z_MIN, WORLD_Z_MAX) - WORLD_Z_MIN) / Z_REGION_SIZE).min(REGIONS_Z - 1)
 }
 
 /// The region cell a world position falls in (Java `World.getRegion`).
+#[must_use]
 pub fn region_of(x: i32, y: i32, z: i32) -> RegionKey {
     (x >> REGION_SHIFT, y >> REGION_SHIFT, region_z(z))
 }
@@ -64,6 +66,7 @@ pub const REGIONS_Y: i32 = (WORLD_Y_MAX >> REGION_SHIFT) + REGION_OFFSET_Y;
 /// `disposeOutOfBoundsObject`. The port's region keys are unbounded, so this
 /// is the test that stands in for the exception. The z layer is always in
 /// range (`region_z` clamps).
+#[must_use]
 pub fn on_region_grid(x: i32, y: i32) -> bool {
     (0..=REGIONS_X).contains(&((x >> REGION_SHIFT) + REGION_OFFSET_X))
         && (0..=REGIONS_Y).contains(&((y >> REGION_SHIFT) + REGION_OFFSET_Y))
@@ -71,6 +74,7 @@ pub fn on_region_grid(x: i32, y: i32) -> bool {
 
 /// Java `WorldObject.spawnMe(x, y, z)` / `setXYZInvisible`: a spawn point past
 /// a map edge is pulled 5000 units back inside it, each axis on its own.
+#[must_use]
 pub fn pull_inside_world(x: i32, y: i32) -> (i32, i32) {
     let mut x = x;
     if x > WORLD_X_MAX {
@@ -93,6 +97,7 @@ pub fn pull_inside_world(x: i32, y: i32) -> (i32, i32) {
 /// `WorldRegion.isSurroundingRegion`, built from ±1 on x, y and z) — the
 /// visibility rule every knownlist query and broadcast is scoped by.
 /// Symmetric.
+#[must_use]
 pub fn regions_adjacent(a: RegionKey, b: RegionKey) -> bool {
     (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1 && (a.2 - b.2).abs() <= 1
 }

@@ -116,17 +116,17 @@ pub(crate) async fn send_boot_events(
 
     // `ItemsOnGroundManager` construction, in Java's own order: the
     // clear-on-disabled case first, then the load, then the empty-after-load.
-    if !cfg.save_dropped_item {
-        // "may want to delete all items previously stored to avoid add old
-        // items on reactivate" — only when the operator asked for it.
-        if cfg.clear_dropped_item_table {
-            clear_ground_items(db).await;
-        }
-    } else {
+    if cfg.save_dropped_item {
         let items = load_ground_items(db).await;
         info!("ItemsOnGroundManager: loaded {} items.", items.len());
         let _ = event_tx.send(DbEvent::GroundItemsLoaded { items });
         if cfg.empty_dropped_item_table_after_load {
+            clear_ground_items(db).await;
+        }
+    } else {
+        // "may want to delete all items previously stored to avoid add old
+        // items on reactivate" — only when the operator asked for it.
+        if cfg.clear_dropped_item_table {
             clear_ground_items(db).await;
         }
     }

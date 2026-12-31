@@ -273,6 +273,7 @@ pub struct SchedulingPattern {
 impl SchedulingPattern {
     /// Parse a pattern; `None` when it is malformed (Java throws, which the
     /// loader logs and skips).
+    #[must_use]
     pub fn parse(pattern: &str) -> Option<Self> {
         let expressions = pattern
             .split('|')
@@ -282,6 +283,7 @@ impl SchedulingPattern {
     }
 
     /// Java `match(millis)` — does this minute match any expression?
+    #[must_use]
     pub fn matches(&self, millis: i64) -> bool {
         self.expressions.iter().any(|e| e.matches(millis))
     }
@@ -300,6 +302,7 @@ impl SchedulingPattern {
 
     /// Java `getDelayToNextFromNow()` — milliseconds until the next firing,
     /// random modifiers rolled with Java's `Rnd`.
+    #[must_use]
     pub fn delay_from(&self, now_millis: i64) -> Option<i64> {
         let mut rnd = |n: u32| crate::util::rnd::get(n as i32) as u32;
         self.next_after(now_millis, &mut rnd)
@@ -310,7 +313,7 @@ impl SchedulingPattern {
 /// Day of week in UTC, `0` = Sunday (epoch day 0 was a Thursday).
 fn day_of_week(millis: i64) -> u32 {
     let days = millis.div_euclid(DAY);
-    ((days + 4).rem_euclid(7)) as u32
+    (days + 4).rem_euclid(7) as u32
 }
 
 /// `Calendar.getActualMaximum(DAY_OF_MONTH)`.

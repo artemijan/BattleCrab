@@ -346,7 +346,7 @@ fn refusal_sm(world: &World, target: i32, cond: C) -> Option<Option<i16>> {
     match check_cast(world, CASTER, &skill, target) {
         Ok(()) => None,
         Err(r) => Some(match r.0 {
-            Some(RefusalLine::Sm(id)) | Some(RefusalLine::SmPc(id, _)) => Some(id),
+            Some(RefusalLine::Sm(id) | RefusalLine::SmPc(id, _)) => Some(id),
             _ => None,
         }),
     }

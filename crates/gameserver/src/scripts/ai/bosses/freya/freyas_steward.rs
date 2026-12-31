@@ -5,7 +5,7 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const FREYAS_STEWARD: i32 = 32029;
-const TELEPORT_LOC: (i32, i32, i32) = (103045, -124361, -2768);
+const TELEPORT_LOC: (i32, i32, i32) = (103_045, -124_361, -2768);
 const MIN_LEVEL: i32 = 82;
 
 pub struct FreyasSteward;

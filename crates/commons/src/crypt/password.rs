@@ -74,6 +74,7 @@ fn parse(stored: &str) -> Option<(u32, Vec<u8>, Vec<u8>)> {
 
 /// What to store for `password`. Different at every call: compare with
 /// [`verify_password`], never with `==`.
+#[must_use]
 pub fn hash_password(password: &str) -> String {
     let mut salt = [0u8; SALT_LEN];
     crate::util::rnd::fill_bytes(&mut salt);
@@ -90,29 +91,31 @@ pub fn hash_password(password: &str) -> String {
 ///
 /// Every call costs a full hash, also where the old one or nothing is stored:
 /// a quick answer would tell which accounts exist.
+#[must_use]
 pub fn verify_password(password: &str, stored: &str) -> bool {
-    match parse(stored) {
-        Some((iterations, salt, key)) => pbkdf2(password.as_bytes(), &salt, iterations)
+    if let Some((iterations, salt, key)) = parse(stored) {
+        pbkdf2(password.as_bytes(), &salt, iterations)
             .ct_eq(&key)
-            .into(),
-        None => {
-            std::hint::black_box(pbkdf2(password.as_bytes(), &[0; SALT_LEN], ITERATIONS));
-            sha1_password(password)
-                .as_bytes()
-                .ct_eq(stored.as_bytes())
-                .into()
-        }
+            .into()
+    } else {
+        std::hint::black_box(pbkdf2(password.as_bytes(), &[0; SALT_LEN], ITERATIONS));
+        sha1_password(password)
+            .as_bytes()
+            .ct_eq(stored.as_bytes())
+            .into()
     }
 }
 
 /// Whether a verified password should be stored anew: it is still in the old
 /// format, or costs less than one stored today.
+#[must_use]
 pub fn password_needs_upgrade(stored: &str) -> bool {
     parse(stored).is_none_or(|(iterations, ..)| iterations < ITERATIONS)
 }
 
 /// Java's hash, `Base64(SHA-1(password))`. For rows from before the salted one,
 /// and for the second password's PIN; never for a new account password.
+#[must_use]
 pub fn sha1_password(password: &str) -> String {
     STANDARD.encode(Sha1::digest(password.as_bytes()))
 }
@@ -145,6 +148,7 @@ where
 /// Java's `String.trim()` strips only chars `<= ' '`, so an account typed after
 /// a no-break space (Option+Space on a Mac) was a new account; a deliberate
 /// difference.
+#[must_use]
 pub fn trim_credential(typed: &str) -> &str {
     typed.trim_matches(|c: char| {
         c.is_whitespace() || c.is_control() || matches!(c, '\u{200b}' | '\u{feff}')

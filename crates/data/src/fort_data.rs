@@ -49,6 +49,7 @@ const FORT_NAMES: [&str; 20] = [
 ];
 
 impl FortSiegeData {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         Self::parse(&PropertiesParser::load(format!(
             "{root}{FORT_SIEGE_CONFIG_FILE}"
@@ -91,6 +92,7 @@ impl FortSiegeData {
 
     /// `getCommanderSpawnList`: the commanders with their number (1 archers,
     /// 2 guards, 3 support unit, 4 the general).
+    #[must_use]
     pub fn commanders(&self, fort_name: &str) -> Vec<(SiegeSpawn, i32)> {
         let mut out = Vec::new();
         for n in 1..5 {
@@ -113,6 +115,7 @@ impl FortSiegeData {
     }
 
     /// `getFlagList`: where the combat flags appear.
+    #[must_use]
     pub fn flags(&self, fort_name: &str) -> Vec<(i32, i32, i32)> {
         let mut out = Vec::new();
         for n in 1..4 {
@@ -159,6 +162,6 @@ mod tests {
         );
         assert_eq!(data.flags("Shanty"), [(1, 2, 3)], "a flag needs an item");
         assert_eq!(data.commanders("White Sands")[0].0.npc_id, 600);
-        assert!(data.commanders("Nowhere").is_empty());
+        commons::assert_empty!(data.commanders("Nowhere"));
     }
 }

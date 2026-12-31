@@ -141,8 +141,8 @@ fn both_baylors_come_and_fall() {
             .iter()
             .all(|s| s.0 == seen[11].0 && s.0 != seen[0].0)
     );
-    assert!(alive(&world, id, GUARD).is_empty());
-    assert!(alive(&world, id, 29109).is_empty());
+    commons::assert_empty!(alive(&world, id, GUARD));
+    commons::assert_empty!(alive(&world, id, 29109));
     let baylors = alive(&world, id, BAYLOR);
     assert_eq!(baylors.len(), 2);
     for &baylor in &baylors {
@@ -216,7 +216,7 @@ fn the_guards_salute_without_the_third_eye() {
     game_loop::quests::timers::add(&mut world, SCRIPT, "SPAWN_GUARD_1", 100, eye, 0, false);
     pass(&mut world, 1);
     let guards = alive(&world, id, GUARD);
-    assert!(!guards.is_empty());
+    assert_ne!(guards, [] as [i32; 0]);
     for third in alive(&world, id, 29109) {
         game_loop::npc::death::despawn_npc_by_oid(&mut world, third);
     }

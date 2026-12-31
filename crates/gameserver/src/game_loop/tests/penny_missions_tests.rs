@@ -176,7 +176,7 @@ fn q580_door_and_party() {
 }
 
 /// 562 the long way, with Lapathia's two quests. F212: one scroll however
-/// often her talk_page is opened, using it takes no more than it, and neither
+/// often her `talk_page` is opened, using it takes no more than it, and neither
 /// she nor the teleport device sets the quest back.
 #[test]
 fn q562_altar_of_evil() {
@@ -270,7 +270,7 @@ fn q563_bloody_swampland() {
     assert_eq!(guild_points(&world), 220);
 }
 
-/// 581's window counts trophies and kills, its last talk_page depends on Penny's
+/// 581's window counts trophies and kills, its last `talk_page` depends on Penny's
 /// mission, and its other button answers (F212). A finished mate is passed
 /// over.
 #[test]
@@ -308,7 +308,7 @@ fn q581_window_and_pages() {
 }
 
 /// `Teleporter.getHtmlPath`: while 562 is at one of a gatekeeper's conds
-/// (Elisa 2 and 4, Bella 3, the teleport device 4) her landing talk_page is the
+/// (Elisa 2 and 4, Bella 3, the teleport device 4) her landing `talk_page` is the
 /// mission's, and her own at every other step.
 #[test]
 fn q562_gatekeepers_recommend_the_mission() {

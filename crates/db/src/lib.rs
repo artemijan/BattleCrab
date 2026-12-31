@@ -1,4 +1,4 @@
-//! The DB thread (THREADING_MODEL §1). A dedicated OS thread owns the SQLite
+//! The DB thread (`THREADING_MODEL` §1). A dedicated OS thread owns the SQLite
 //! pool; the game thread never blocks on the database — it sends [`DbCommand`]s
 //! and drains [`DbEvent`]s each tick. Character id allocation lives here too
 //! (a minimal `IdManager`).
@@ -103,6 +103,7 @@ pub struct IdManagerBoot {
 
 impl IdManagerBoot {
     /// The dist range, with or without the clean-up.
+    #[must_use]
     pub fn dist(clean_up: bool) -> Self {
         Self {
             clean_up,
@@ -132,12 +133,13 @@ pub struct EventTx(
 impl EventTx {
     /// An `Err` means the game thread is gone — callers treat it as shutdown.
     pub fn send(&self, event: DbEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
-        (self.0)(event)
+        self.0(event)
     }
 }
 
 /// [`spawn`] on one connection and the defaults: 7 characters an account, and
 /// nothing kept of what lies on the ground. What the tests run on.
+#[must_use]
 pub fn spawn_with_defaults(url: String, event_tx: EventTx) -> (CmdTx, JoinHandle<()>) {
     let (cmd_tx, cmd_rx) = tokio::sync::mpsc::unbounded_channel();
     let ids = IdManagerBoot::dist(false);
@@ -147,6 +149,7 @@ pub fn spawn_with_defaults(url: String, event_tx: EventTx) -> (CmdTx, JoinHandle
 }
 
 /// Spawn the DB thread. It creates and owns the pool on its own runtime.
+#[must_use]
 pub fn spawn(
     url: String,
     max_connections: u32,

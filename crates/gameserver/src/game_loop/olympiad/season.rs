@@ -39,14 +39,18 @@ fn strip_hero_items(world: &mut World, hero: i32) {
     let hero_items: Vec<(i32, i64)> = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&hero)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.items()
                 .iter()
-                .filter(|it| world.item_is(it.item_id, |t| t.is_hero_item()))
+                .filter(|it| {
+                    world.item_is(
+                        it.item_id,
+                        data::item_data::template::ItemTemplate::is_hero_item,
+                    )
+                })
                 .map(|it| (it.object_id, it.count))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     for &(object_id, _) in &hero_items {
         crate::game_loop::items::unequip_if_worn(world, client_id, hero, object_id);
     }
@@ -240,8 +244,7 @@ pub(crate) fn handle_olympiad_end(world: &mut World) {
             .olympiad
             .nobles
             .get(&id)
-            .map(|n| n.name.clone())
-            .unwrap_or_default();
+            .map_or_default(|n| n.name.clone());
         let clan_id = clan_of_or_zero(world, id);
         world.olympiad.hero_info.insert(
             id,
@@ -280,9 +283,9 @@ pub(crate) fn handle_olympiad_end(world: &mut World) {
                 class_id,
                 count,
                 // Not persisted (no columns), but carried for consistency.
-                name: info.map(|i| i.name.clone()).unwrap_or_default(),
-                clan_id: info.map(|i| i.clan_id).unwrap_or(0),
-                message: info.map(|i| i.message.clone()).unwrap_or_default(),
+                name: info.map_or_default(|i| i.name.clone()),
+                clan_id: info.map_or(0, |i| i.clan_id),
+                message: info.map_or_default(|i| i.message.clone()),
                 // Java `computeNewHeroes` writes `claimed = false` for both the
                 // re-crowned and the newly crowned: a fresh cycle must be
                 // collected again at the monument.

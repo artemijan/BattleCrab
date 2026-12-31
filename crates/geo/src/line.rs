@@ -37,9 +37,10 @@ pub struct GridLineIterator2D {
 }
 
 impl GridLineIterator2D {
+    #[must_use]
     pub fn new(src_x: i32, src_y: i32, dst_x: i32, dst_y: i32) -> Self {
-        let dx = (dst_x as i64 - src_x as i64).abs();
-        let dy = (dst_y as i64 - src_y as i64).abs();
+        let dx = (i64::from(dst_x) - i64::from(src_x)).abs();
+        let dy = (i64::from(dst_y) - i64::from(src_y)).abs();
         let steep = dy > dx;
         Self {
             cur_x: src_x,
@@ -85,10 +86,12 @@ impl GridLineIterator2D {
         true
     }
 
+    #[must_use]
     pub fn x(&self) -> i32 {
         self.cur_x
     }
 
+    #[must_use]
     pub fn y(&self) -> i32 {
         self.cur_y
     }
@@ -116,10 +119,11 @@ pub struct GridLineIterator3D {
 }
 
 impl GridLineIterator3D {
+    #[must_use]
     pub fn new(src_x: i32, src_y: i32, src_z: i32, dst_x: i32, dst_y: i32, dst_z: i32) -> Self {
-        let dx = (dst_x as i64 - src_x as i64).abs();
-        let dy = (dst_y as i64 - src_y as i64).abs();
-        let dz = (dst_z as i64 - src_z as i64).abs();
+        let dx = (i64::from(dst_x) - i64::from(src_x)).abs();
+        let dy = (i64::from(dst_y) - i64::from(src_y)).abs();
+        let dz = (i64::from(dst_z) - i64::from(src_z)).abs();
         let error = if dx >= dy && dx >= dz {
             dx / 2
         } else if dy >= dx && dy >= dz {
@@ -201,14 +205,17 @@ impl GridLineIterator3D {
         false
     }
 
+    #[must_use]
     pub fn x(&self) -> i32 {
         self.src_x
     }
 
+    #[must_use]
     pub fn y(&self) -> i32 {
         self.src_y
     }
 
+    #[must_use]
     pub fn z(&self) -> i32 {
         self.src_z
     }

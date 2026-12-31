@@ -59,8 +59,10 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
         // relation-scoped precisely so they cannot do the reverse.
         DbCommand::DeleteFriendPair { a, b } => {
             use character_friends::Column::{CharId, FriendId};
-            let either_way =
-                (CharId.eq(a).and(FriendId.eq(b))).or(CharId.eq(b).and(FriendId.eq(a)));
+            let either_way = CharId
+                .eq(a)
+                .and(FriendId.eq(b))
+                .or(CharId.eq(b).and(FriendId.eq(a)));
             delete::<character_friends::Entity>(db, [either_way]).await
         }
         DbCommand::UpdateFriendMemo {

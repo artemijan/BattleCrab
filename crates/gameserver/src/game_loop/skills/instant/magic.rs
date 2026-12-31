@@ -18,7 +18,7 @@ use network::server_packets::{SmParam, sm_ids};
 ///   (Volcano's FIRE 20 vs the target's fire resistance);
 /// - the trait bonus;
 /// - `damage *= getValue(Stat.MAGICAL_SKILL_POWER, 1)`, which lives *inside*
-///   Java's `calcMagicDam`, so every caller gets it — HpDrain included, even
+///   Java's `calcMagicDam`, so every caller gets it — `HpDrain` included, even
 ///   though its own handler never mentions the stat;
 /// - the PvP/PvE bonus;
 /// - on a crit, `calcCritDamageAdd`'s magic pair, and then the `max(1, …)`
@@ -154,7 +154,7 @@ pub(crate) fn has_debuff(world: &World, oid: i32) -> bool {
                     .data
                     .skill_data
                     .get(e.skill_id, e.skill_level)
-                    .is_some_and(|s| s.is_debuff_type())
+                    .is_some_and(data::model::skill::Skill::is_debuff_type)
         })
     })
 }
@@ -298,7 +298,7 @@ pub(in crate::game_loop::skills) fn magical_soul_attack(
     let Some(souls) = spend_soul_charges(world, ctx.caster_oid, skill) else {
         return;
     };
-    let m_atk = effects::caster_m_atk(world, ctx.caster_oid) * (1.0 + souls as f64 * 0.022);
+    let m_atk = effects::caster_m_atk(world, ctx.caster_oid) * (1.0 + f64::from(souls) * 0.022);
     let m_def = effects::target_m_def(world, ctx.target_oid);
     let mcrit = ctx.roll_mcrit(world, skill);
     let damage = magic_damage_with(world, ctx, skill, m_atk, power, m_def, false, mcrit);
@@ -405,8 +405,7 @@ pub(in crate::game_loop::skills) fn magical_attack_mp(
     let target_max_mp = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.max_mp as f64)
-        .unwrap_or(0.0);
+        .map_or(0.0, |v| f64::from(v.max_mp));
     // `attacker.isPlayer() && getActiveShappireJewel() != null`.
     let sapphire_bonus = crate::game_loop::combat::attack::players_inventory(world, caster_oid)
         .and_then(data::model::brooch_jewel::active_sapphire)
@@ -501,7 +500,7 @@ pub(in crate::game_loop::skills) fn death_link(
     if v.dead {
         return;
     }
-    let scaled = power * (-((v.cur_hp * 2.0) / v.max_hp as f64) + 2.0);
+    let scaled = power * (-((v.cur_hp * 2.0) / f64::from(v.max_hp)) + 2.0);
     let m_def = effects::target_m_def(world, target_oid);
     let mcrit = ctx.roll_mcrit(world, skill);
     let damage = magic_damage(world, ctx, skill, scaled, m_def, false, mcrit);

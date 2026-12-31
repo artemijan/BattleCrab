@@ -1,5 +1,5 @@
 //! Gift For You (10554) — port of
-//! `dist/game/data/scripts/quests/Q10554_GiftForYou/`: McCoy's list of
+//! `dist/game/data/scripts/quests/Q10554_GiftForYou/`: `McCoy`'s list of
 //! supplies taken round the Balthus Knights' camp, for the box of a knight,
 //! once after "What Matters More Than Ability". F176 on the start button.
 //! F237: the camp's buttons worked at any step, and the last one paid.
@@ -21,13 +21,13 @@ const BK_REWARD_FIGHTER: i32 = 48218;
 const BK_REWARD_MYSTIC: i32 = 48219;
 const BK_BOX: i32 = 48220;
 const BK_SUPPLY_ITEM_LIST: i32 = 48221;
-const GO_FIND_AND_TALK_TO_BALTHUS_KNIGHT_CAMCUD: i32 = 1803441;
-const GO_FIND_AND_TALK_TO_BALTHUS_KNIGHT_SIBI: i32 = 1803442;
-const GO_FIND_AND_TALK_TO_TARTI: i32 = 1803443;
-const TALK_TO_BALTHUS_KNIGHT_CAPTAIN_STIG_MACH: i32 = 1803444;
-const OPEN_YOUR_INVENTORY_AND_DOUBLE_CLICK_THE_BALTHUS_KNIGHT_SUPPLY_BOX_NTO_CHECK_THE_BLESSED_SPIRITSHOTS: i32 = 1717900;
+const GO_FIND_AND_TALK_TO_BALTHUS_KNIGHT_CAMCUD: i32 = 1_803_441;
+const GO_FIND_AND_TALK_TO_BALTHUS_KNIGHT_SIBI: i32 = 1_803_442;
+const GO_FIND_AND_TALK_TO_TARTI: i32 = 1_803_443;
+const TALK_TO_BALTHUS_KNIGHT_CAPTAIN_STIG_MACH: i32 = 1_803_444;
+const OPEN_YOUR_INVENTORY_AND_DOUBLE_CLICK_THE_BALTHUS_KNIGHT_SUPPLY_BOX_NTO_CHECK_THE_BLESSED_SPIRITSHOTS: i32 = 1_717_900;
 const OPEN_YOUR_INVENTORY_AND_DOUBLE_CLICK_THE_BALTHUS_KNIGHT_SUPPLY_BOX_NTO_CHECK_THE_SOULSHOTS:
-    i32 = 1717899;
+    i32 = 1_717_899;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[(

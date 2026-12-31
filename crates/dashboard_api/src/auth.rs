@@ -21,6 +21,7 @@ type HmacSha256 = Hmac<Sha256>;
 pub struct SigningKey(Vec<u8>);
 
 impl SigningKey {
+    #[must_use]
     pub fn new(secret: &str) -> Self {
         Self(secret.as_bytes().to_vec())
     }
@@ -35,12 +36,14 @@ impl SigningKey {
         mac.finalize().into_bytes().to_vec()
     }
 
+    #[must_use]
     pub fn sign(&self, parts: &[&[u8]]) -> String {
         URL_SAFE_NO_PAD.encode(self.mac(parts))
     }
 
     /// Constant-time verification — a timing-variable compare here leaks the
     /// signature one byte at a time.
+    #[must_use]
     pub fn verify(&self, parts: &[&[u8]], signature: &str) -> bool {
         let Ok(provided) = URL_SAFE_NO_PAD.decode(signature) else {
             return false;
@@ -75,6 +78,7 @@ pub async fn hash_password(password: &str) -> String {
     commons::crypt::run_password_hashing(move || commons::crypt::hash_password(&password)).await
 }
 
+#[must_use]
 pub fn now_unix() -> i64 {
     commons::util::now_millis() / 1000
 }

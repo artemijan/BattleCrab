@@ -8,7 +8,7 @@ use crate::game_loop::skills::acquire;
 use data::skill_tree::AcquireSkillType;
 
 const AVANT_GARDE: i32 = 32323;
-const TRANSFORMATION_ITEMS: i32 = 32323001;
+const TRANSFORMATION_ITEMS: i32 = 32_323_001;
 
 pub struct AvantGarde;
 

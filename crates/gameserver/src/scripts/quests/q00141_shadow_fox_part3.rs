@@ -87,7 +87,7 @@ impl QuestScript for Q00141ShadowFoxPart3 {
             "30894-21.html" if ctx.is_cond(4) => {
                 ctx.give_adena(88888, true);
                 if ctx.player_level() <= MAX_REWARD_LEVEL {
-                    ctx.add_exp_and_sp(278005, 17058);
+                    ctx.add_exp_and_sp(278_005, 17058);
                 }
                 ctx.exit_quest(false, true);
             }

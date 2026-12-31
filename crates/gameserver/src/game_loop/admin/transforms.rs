@@ -2,7 +2,7 @@
 //! `AdminRide` rides (`//ride_horse` = transform 106, `//ride_bike` = 20001).
 //!
 //! A transform is durable state on the `Player` (`transform_id` +
-//! `transform_display_id`) that swaps the model (CharInfo display id + the
+//! `transform_display_id`) that swaps the model (`CharInfo` display id + the
 //! self-view abnormal-visual packet), overrides run/walk speed and collision
 //! from the [`Transform`](data::transform_data::Transform) template,
 //! grants the template's transform skills, swaps the client's action bar for
@@ -111,10 +111,10 @@ pub(super) fn admin_transform(world: &mut World, client_id: u32, object_id: i32,
 /// when an NPC is targeted). `stopTransformation(true)`.
 pub(super) fn admin_untransform(world: &mut World, client_id: u32, object_id: i32) {
     let target = crate::game_loop::combat::target::current(world, object_id).unwrap_or(object_id);
-    if !world
+    if world
         .objects
         .get_component::<Player>(&target)
-        .is_some_and(|p| p.transform_id != 0)
+        .is_none_or(|p| p.transform_id == 0)
     {
         send_sm_bare_to_client(
             world,
@@ -281,12 +281,12 @@ pub(crate) fn apply_transform_state(
             .objects
             .add_components(&target, Collision { radius, height });
     }
-    if !add_skills {
+    if add_skills {
+        grant_transform_skills(world, target, &skills);
+    } else {
         world
             .objects
             .add_components(&target, TransformSkillsWithheld);
-    } else {
-        grant_transform_skills(world, target, &skills);
     }
     // `Set inventory blocks if needed`: the allowed ids as a whitelist, then
     // the others as a blacklist, which replaces it when both are present.
@@ -483,7 +483,7 @@ pub(crate) fn npc_transformed_template(
         }
         if let Some(v) = &b.attack_type {
             // `Transform.getBaseAttackType`, `getAttackType`'s fallback.
-            out.base_attack_type = v.clone();
+            out.base_attack_type.clone_from(v);
         }
     }
     if !tf.kind.is_stance() {
@@ -566,8 +566,7 @@ pub(crate) fn transform_skill_ids(world: &World, object_id: i32) -> Option<Vec<i
     let mut ids: Vec<i32> = world
         .objects
         .get_component::<TransformGrantedSkills>(&object_id)
-        .map(|g| g.0.iter().map(|&(id, _)| id).collect())
-        .unwrap_or_default();
+        .map_or_default(|g| g.0.iter().map(|&(id, _)| id).collect());
     if let Some(book) = world.objects.get_component::<SkillBook>(&object_id) {
         ids.extend(
             world
@@ -647,8 +646,7 @@ pub(super) fn restore_class_collision(world: &mut World, target: i32) {
     let (class_id, base_class_id) = world
         .objects
         .get_component::<Player>(&target)
-        .map(|p| (p.class_id, p.base_class_id))
-        .unwrap_or((0, 0));
+        .map_or((0, 0), |p| (p.class_id, p.base_class_id));
     if let Some(t) = world
         .data
         .player_templates
@@ -749,7 +747,7 @@ pub(crate) fn remove_transform_state(world: &mut World, target: i32) -> bool {
     true
 }
 
-/// Broadcast the transform change: UserInfo to self + CharInfo to nearby (via
+/// Broadcast the transform change: `UserInfo` to self + `CharInfo` to nearby (via
 /// `broadcast_user_info`), then [`refresh_transform_visuals`].
 fn broadcast_transform(world: &mut World, target: i32) {
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
@@ -757,7 +755,7 @@ fn broadcast_transform(world: &mut World, target: i32) {
 }
 
 /// The self-view abnormal-visual packet carrying the transform model, and a
-/// refreshed SkillList (the transform's granted skills need to show up in the
+/// refreshed `SkillList` (the transform's granted skills need to show up in the
 /// client's skill window immediately). Split out from [`broadcast_transform`]
 /// so the `Transformation` skill effect can send these on top of the
 /// `UserInfo`/`CharInfo` its buff-landing path already broadcasts, without a

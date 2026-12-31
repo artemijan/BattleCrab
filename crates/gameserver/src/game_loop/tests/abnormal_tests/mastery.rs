@@ -24,7 +24,7 @@ fn skill_mastery_rolls_a_continuous_chance_off_the_stat_it_names() {
     // `calcSkillMastery` draws `roll_f64() * 100`, and `roll_f64` quantizes a
     // forced value by 1e-6: a percentage is forced as itself × 10,000.
     let fires = |world: &mut World, stat: BaseStat, rate: f64, percent: f64| {
-        set_add_modifier(world, CASTER, Stat::SkillMastery, stat as i32 as f64);
+        set_add_modifier(world, CASTER, Stat::SkillMastery, f64::from(stat as i32));
         set_mul_modifier(world, CASTER, Stat::SkillMasteryRate, rate);
         world.clear_forced_rolls();
         world.force_roll((percent * 10_000.0) as i32);
@@ -52,7 +52,7 @@ fn skill_mastery_rolls_a_continuous_chance_off_the_stat_it_names() {
         int_chance > dex_chance + 2.0,
         "the fixture has to separate the two stats: INT {int_chance}, DEX {dex_chance}"
     );
-    let between = (int_chance + dex_chance) / 2.0;
+    let between = f64::midpoint(int_chance, dex_chance);
     assert!(fires(&mut world, BaseStat::Int, RATE, between), "INT 99");
     assert!(
         !fires(&mut world, BaseStat::Dex, RATE, between),
@@ -185,7 +185,7 @@ fn only_a_mage_class_gets_the_spiritshot_heal_bonus() {
     // `2 · shotsBonus` with an unenchanted weapon), so the sqrt terms cancel and
     // the whole difference is the static bonus.
     assert!(
-        (mage - fighter - MP_CONSUME as f64).abs() < 1e-6,
+        (mage - fighter - f64::from(MP_CONSUME)).abs() < 1e-6,
         "the mage's spiritshot is worth exactly the skill's mpConsume more \
          ({mage} vs {fighter})"
     );
@@ -260,7 +260,7 @@ fn skill_mastery_doubles_a_buffs_duration() {
         &mut world,
         CASTER,
         Stat::SkillMastery,
-        BaseStat::Int as i32 as f64,
+        f64::from(BaseStat::Int as i32),
     );
     set_mul_modifier(&mut world, CASTER, Stat::SkillMasteryRate, 50.0);
 
@@ -316,7 +316,7 @@ fn an_item_consuming_skill_is_mastered_too() {
         &mut world,
         CASTER,
         Stat::SkillMastery,
-        BaseStat::Int as i32 as f64,
+        f64::from(BaseStat::Int as i32),
     );
     set_mul_modifier(&mut world, CASTER, Stat::SkillMasteryRate, 1000.0);
 

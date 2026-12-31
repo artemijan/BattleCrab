@@ -752,7 +752,7 @@ fn trex_berserk_locks_the_ladder() {
     let _rx = ingame_player(&mut world, 1, 5001, 200, 0, 0);
     {
         let v = world.vitals_mut(NPC_OID + 700);
-        v.cur_hp = v.max_hp as f64 * 0.4;
+        v.cur_hp = f64::from(v.max_hp) * 0.4;
     }
     add_hate(&mut world, NPC_OID + 700, 5001, 100.0, 0.0);
 
@@ -829,21 +829,21 @@ fn sprigant_casts_its_trap() {
 // ---------------------------------------------------------------------------
 
 /// The hall coordinates the test zone must cover (sepulcher 1).
-pub(super) const FS_HALL: (i32, i32) = (182000, -85500);
+pub(super) const FS_HALL: (i32, i32) = (182_000, -85500);
 
 pub(super) fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     // Sepulcher 1's script zone, generously covering the whole hall strip.
     world.data.zone_data.insert(data::zone_data::Zone {
-        id: 200221,
+        id: 200_221,
         name: "royal_rush_script_1".into(),
         sayune_map_id: -1,
         ..test_zone(
             data::zone_data::ZoneKind::Script,
             Territory {
                 form: data::spawn_data::ZoneForm::Cuboid {
-                    x1: 179000,
-                    x2: 192000,
+                    x1: 179_000,
+                    x2: 192_000,
                     y1: -87000,
                     y2: -84000,
                 },
@@ -932,7 +932,7 @@ fn four_sepulchers_admission_and_first_wave() {
     }
     for oid in [5001, 5002, 5003, 5004] {
         let pos = world.position(oid);
-        assert!(pos.x > 179000, "teleported into the hall");
+        assert!(pos.x > 179_000, "teleported into the hall");
         assert_eq!(
             item_count(&world, oid, fs::ENTRANCE_PASS),
             0,

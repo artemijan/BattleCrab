@@ -68,7 +68,7 @@ fn con_of(world: &World, oid: i32) -> i32 {
 }
 
 /// Drawing a dye folds its stat bonus into the base stats, consumes the dyes +
-/// fee, fills a slot, and pushes UserInfo + HennaInfo. Removing it reverts the
+/// fee, fills a slot, and pushes `UserInfo` + `HennaInfo`. Removing it reverts the
 /// stats, charges the cancel fee, and refunds the cancel count of dyes.
 #[test]
 fn a_drawn_dye_changes_the_stats_until_it_is_removed() {
@@ -157,10 +157,10 @@ fn an_unknown_dye_fails_the_info_requests() {
     henna::handle_item_remove_info(&mut world, 1, 999);
     assert_eq!(drain(&mut rx), vec![failed]);
     henna::handle_item_remove_info(&mut world, 1, 0);
-    assert!(drain(&mut rx).is_empty());
+    commons::assert_empty!(drain(&mut rx));
 }
 
-/// A base-class character (no henna slots) is refused with NO_SLOT.
+/// A base-class character (no henna slots) is refused with `NO_SLOT`.
 #[test]
 fn base_class_has_no_henna_slots() {
     let (mut world, ..) = cast_test_world();

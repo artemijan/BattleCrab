@@ -240,8 +240,7 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
     let current = world
         .objects
         .get_component::<super::combat::BossCombat>(&valakas_oid)
-        .map(|c| c.actual_victim)
-        .unwrap_or(0);
+        .map_or(0, |c| c.actual_victim);
     let keep = current != 0
         && !helpers::is_dead(world, current)
         && in_surrounding_region(world, valakas_oid, current)
@@ -276,8 +275,7 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
         .data
         .skill_data
         .get(skill_id, 1)
-        .map(|s| s.cast_range)
-        .unwrap_or(0)
+        .map_or(0, |s| s.cast_range)
         .max(MIN_CAST_RANGE);
 
     // `checkIfInRange(range, npc, target, true)`: 3D, collision radii added.
@@ -285,7 +283,7 @@ fn call_skill_ai(world: &mut World, valakas_oid: i32) {
         world,
         valakas_oid,
         victim,
-        cast_range as f64,
+        f64::from(cast_range),
     ) {
         super::boss_threat::cast_boss_skill(world, valakas_oid, victim, skill_id, false);
     } else {
@@ -477,7 +475,7 @@ pub(crate) fn begin_cinematic(world: &mut World, valakas_oid: i32) {
 /// Broadcast one cinematic camera keyframe to the lair.
 ///
 /// The eleven `SpecialCamera` parameters live as an array in the CINEMATIC and
-/// DEATH_CINEMATIC tables, so both step handlers just spread one row.
+/// `DEATH_CINEMATIC` tables, so both step handlers just spread one row.
 fn broadcast_camera(world: &mut World, valakas_oid: i32, a: [i32; 11]) {
     let pkt = network::server_packets::special_camera(
         valakas_oid,
@@ -501,26 +499,23 @@ pub(crate) fn handle_cinematic_step(world: &mut World, valakas_oid: i32, step: u
     let Some((_, camera)) = CINEMATIC.get(step as usize).copied() else {
         return;
     };
-    match camera {
-        Some(a) => {
-            broadcast_camera(world, valakas_oid, a);
-        }
-        None => {
-            // The last beat: the fight is on, and entry locks behind it. Arm
-            // the regen/inactivity task (Java `spawn_10` → `regen_task`).
-            // Through set_status so the lock survives a restart (raw field
-            // writes here used to skip the persist).
-            crate::game_loop::npc::bosses::grand_boss::set_status(world, VALAKAS, FIGHTING);
-            crate::game_loop::npc::set_invul(world, valakas_oid, false);
-            // `ValakasRecognizeHero`: the first hero in the lair is named.
-            if world.cfg.grand_boss.valakas_recognize_hero {
-                let inside = super::common::players_in_lair_oids(world, BOSS_ZONE_ID);
-                if let Some(pkt) = super::common::hero_greeting(world, &inside) {
-                    broadcast_to_lair(world, &pkt);
-                }
+    if let Some(a) = camera {
+        broadcast_camera(world, valakas_oid, a);
+    } else {
+        // The last beat: the fight is on, and entry locks behind it. Arm
+        // the regen/inactivity task (Java `spawn_10` → `regen_task`).
+        // Through set_status so the lock survives a restart (raw field
+        // writes here used to skip the persist).
+        crate::game_loop::npc::bosses::grand_boss::set_status(world, VALAKAS, FIGHTING);
+        crate::game_loop::npc::set_invul(world, valakas_oid, false);
+        // `ValakasRecognizeHero`: the first hero in the lair is named.
+        if world.cfg.grand_boss.valakas_recognize_hero {
+            let inside = super::common::players_in_lair_oids(world, BOSS_ZONE_ID);
+            if let Some(pkt) = super::common::hero_greeting(world, &inside) {
+                broadcast_to_lair(world, &pkt);
             }
-            begin_fight_tasks(world, valakas_oid);
         }
+        begin_fight_tasks(world, valakas_oid);
     }
 }
 
@@ -745,7 +740,7 @@ pub(crate) fn enter_hall_of_flames(world: &mut World, player_oid: i32) -> Option
 pub(crate) fn heart_enter(world: &mut World, player_oid: i32) -> Option<&'static str> {
     match crate::game_loop::npc::bosses::grand_boss::status(world, VALAKAS) {
         // DORMANT / WAITING — entry open.
-        Some(DORMANT) | Some(WAITING) => {}
+        Some(DORMANT | WAITING) => {}
         Some(FIGHTING) => return Some("31385-02.htm"),
         // DEAD (or no record) — the regen/dead window.
         _ => return Some("31385-01.htm"),

@@ -46,6 +46,7 @@ pub struct ChatFilterConfig {
 }
 
 impl ChatFilterConfig {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let words = crate::xml::read_or_warn("ChatFilter", root, CHAT_FILTER_FILE);
         Self::from_parts(&general_ini(root), &words)
@@ -67,6 +68,7 @@ impl ChatFilterConfig {
     /// Java `Say2.checkText`: replace every match of every pattern, in file
     /// order, case-insensitively. Returns `None` when nothing changed, so the
     /// common case allocates nothing.
+    #[must_use]
     pub fn filter(&self, text: &str) -> Option<String> {
         if !self.use_say_filter || self.patterns.is_empty() {
             return None;
@@ -111,9 +113,10 @@ fn parse_ban_channels(raw: &str) -> FxHashSet<ChatType> {
     raw.split(';')
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .filter_map(|name| match name.parse().ok() {
-            Some(t) => Some(t),
-            None => {
+        .filter_map(|name| {
+            if let Ok(t) = name.parse() {
+                Some(t)
+            } else {
                 tracing::warn!("BanChatChannels: no such chat channel '{name}' — ignored.");
                 None
             }

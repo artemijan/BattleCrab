@@ -134,7 +134,7 @@ fn quest_q00688_defeat_the_elrokian_raiders() {
     event(&mut world, NPC_OID, q, "donation");
     assert_eq!(
         item_count(&world, 3001, 57),
-        b + 450000,
+        b + 450_000,
         "donation jackpot → 450000 adena"
     );
     assert_eq!(item_count(&world, 3001, 8785), 0, "100 necklaces consumed");
@@ -588,7 +588,7 @@ fn quest_q00662_a_game_of_cards() {
     assert_eq!(item_count(&world, 3001, RED_GEM), 0, "50 chips staked");
     assert_eq!(
         get_var(&world, "v1"),
-        3020101,
+        3_020_101,
         "hidden cards packed (i4i3i2i1)"
     );
     assert_eq!(get_var(&world, "ExMemoState"), 4, "the fifth card is 4");

@@ -172,6 +172,13 @@ impl QuestScript for PetTicketQuest {
                     Some(self.giver_page("06a.html"))
                 }
             }
+            (Some("09.html"), _) => {
+                if ctx.is_cond(5) {
+                    ctx.give_items(self.pet_ticket, 1);
+                    ctx.exit_quest(false, true);
+                }
+                Some(event.to_string())
+            }
             (_, Some("02.html")) => {
                 if has(ctx, self.whole()) {
                     ctx.take_items(self.whole(), -1);
@@ -180,13 +187,6 @@ impl QuestScript for PetTicketQuest {
                 } else {
                     Some(self.helper_page("02a.html"))
                 }
-            }
-            (Some("09.html"), _) => {
-                if ctx.is_cond(5) {
-                    ctx.give_items(self.pet_ticket, 1);
-                    ctx.exit_quest(false, true);
-                }
-                Some(event.to_string())
             }
             _ => Some(event.to_string()),
         }

@@ -10,6 +10,7 @@ use crate::game_loop::world::World;
 use data::model::inventory::{Inventory, PaperdollSlot};
 use data::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
 use network::server_packets::sm_ids;
+use std::fmt::Write as _;
 
 /// `AdminExpSp`'s `//add_exp_sp <exp> <sp>` — grant exp+sp to the **targeted
 /// player**, driving the level-up path. Faithful to Java `AdminExpSp`: a
@@ -103,7 +104,7 @@ pub(super) fn admin_remove_exp_sp(
 ///
 /// Java's `startsWith("admin_add_exp_sp")` also catches
 /// `admin_add_exp_sp_to_character`, so opening the menu first prints "Usage:
-/// //add_exp_sp exp sp" (and a missing target three lines: `INVALID_TARGET`,
+/// //`add_exp_sp` exp sp" (and a missing target three lines: `INVALID_TARGET`,
 /// the usage, `INVALID_TARGET`). J, fixed: the menu opens without the usage
 /// line, and every refusal here is a single `INVALID_TARGET`.
 pub(super) fn admin_add_exp_sp_menu(world: &mut World, client_id: u32, object_id: i32) {
@@ -211,7 +212,7 @@ pub(super) fn admin_change_level(
     // It is the accept *range*, not the cap — a value inside it is still put
     // through `setLevel`, which clamps at `MAX_LEVEL - 1`, so typing the top
     // of the range lands one below it.
-    let max_level = world.data.experience.max_level as i32;
+    let max_level = i32::from(world.data.experience.max_level);
     let max_level = if world
         .objects
         .get_component::<Player>(&target)
@@ -252,7 +253,7 @@ pub(super) fn admin_change_level(
 /// Move a player from `current` to `new_level` (clamped to the reachable
 /// range) with the exp set to that level's threshold.
 fn change_level(world: &mut World, target: i32, current: i32, new_level: i32) {
-    let max_level = world.data.experience.max_level as i32;
+    let max_level = i32::from(world.data.experience.max_level);
     let new_level = new_level.clamp(1, max_level);
     // Set exp to the level's threshold so the exp bar and future exp math stay
     // consistent (Java `PlayerStat.setLevel` → `setExp(getExpForLevel(level))`).
@@ -338,7 +339,7 @@ pub(super) fn admin_nokarma(world: &mut World, client_id: u32, object_id: i32) {
     }
 }
 
-/// The PK / PvP / Fame counters `//setpk`, `//setpvp` and `//setfame` write.
+/// The PK / `PvP` / Fame counters `//setpk`, `//setpvp` and `//setfame` write.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Counter {
     Pk,
@@ -423,7 +424,7 @@ pub(super) fn admin_set_counter(
 /// `AdminVitality`'s `//set_vitality <n>` / `//full_vitality` / `//empty_vitality`
 /// / `//get_vitality` — read or set the *targeted player's* vitality points
 /// (Java requires a player target). Java passes `quiet = true` to
-/// `setVitalityPoints`, so the player gets the gauge update and the UserInfo
+/// `setVitalityPoints`, so the player gets the gauge update and the `UserInfo`
 /// broadcast but none of the "your vitality has increased/decreased" lines.
 ///
 /// **Deliberate deviation, at operator request (GitHub #8):** Java's
@@ -800,14 +801,15 @@ pub(super) fn admin_setsubclass(world: &mut World, client_id: u32, object_id: i3
         let listing = world
             .objects
             .get_component::<Player>(&target)
-            .map(|p| {
+            .map_or_default(|p| {
                 let mut s = format!(
                     "Base class {} (index 0){}",
                     p.base_class_id,
                     if p.class_index == 0 { " [active]" } else { "" }
                 );
                 for sub in &p.subclasses {
-                    s.push_str(&format!(
+                    let _ = write!(
+                        s,
                         "\nSubclass {} (index {}, level {}){}",
                         sub.class_id,
                         sub.class_index,
@@ -817,11 +819,10 @@ pub(super) fn admin_setsubclass(world: &mut World, client_id: u32, object_id: i3
                         } else {
                             ""
                         }
-                    ));
+                    );
                 }
                 s
-            })
-            .unwrap_or_default();
+            });
         helpers::send_message(world, client_id, &listing);
         return;
     };
@@ -833,10 +834,10 @@ pub(super) fn admin_setsubclass(world: &mut World, client_id: u32, object_id: i3
             &format!("Added subclass {class_id} in slot {index}."),
         ),
         Err(AddError::SlotsFull) => {
-            helpers::send_message(world, client_id, "No free subclass slots.")
+            helpers::send_message(world, client_id, "No free subclass slots.");
         }
         Err(AddError::AlreadyHave) => {
-            helpers::send_message(world, client_id, "That class is already held.")
+            helpers::send_message(world, client_id, "That class is already held.");
         }
         Err(AddError::UnknownClass) => helpers::send_message(
             world,
@@ -956,8 +957,7 @@ pub(super) fn admin_set_element(
         .objects
         .get_component::<Inventory>(&target)
         .and_then(|inv| inv.by_object_id(item.object_id))
-        .map(|it| show(element, &it.attributes))
-        .unwrap_or_else(|| "None".to_string());
+        .map_or_else(|| "None".to_string(), |it| show(element, &it.attributes));
     crate::game_loop::items::attributes::refresh_gear_elements(world, target);
     let changes =
         crate::game_loop::character::inventory::modified_changes(world, target, &[item.object_id]);
@@ -966,8 +966,7 @@ pub(super) fn admin_set_element(
         .data
         .item_data
         .get(item.item_id)
-        .map(|t| t.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|t| t.name.clone());
     let target_name = helpers::player_name_or_empty(world, target);
     helpers::send_message(
         world,

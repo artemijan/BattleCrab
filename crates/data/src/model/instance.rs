@@ -184,6 +184,7 @@ impl InstanceManager {
         self.live.remove(&id);
     }
 
+    #[must_use]
     pub fn get(&self, id: i32) -> Option<&Instance> {
         self.live.get(&id)
     }
@@ -238,6 +239,7 @@ impl InstanceManager {
 
     /// `InstanceManager.getPlayerInstance(player, false)`: the instance that
     /// lets `player` in.
+    #[must_use]
     pub fn allowed_instance_of(&self, player: i32) -> Option<i32> {
         self.live
             .iter()
@@ -245,11 +247,13 @@ impl InstanceManager {
             .map(|(&id, _)| id)
     }
 
+    #[must_use]
     pub fn member_count(&self, id: i32) -> usize {
         self.live.get(&id).map_or(0, |i| i.members.len())
     }
 
     /// Script progress marker (Java `Instance.getStatus`).
+    #[must_use]
     pub fn status(&self, id: i32) -> i32 {
         self.live.get(&id).map_or(0, |i| i.status)
     }
@@ -260,6 +264,7 @@ impl InstanceManager {
     }
 
     /// A scratch integer parameter, 0 when unset (Java `getInt`).
+    #[must_use]
     pub fn get_var(&self, id: i32, key: &str) -> i64 {
         self.live
             .get(&id)
@@ -286,18 +291,22 @@ impl InstanceManager {
 
     /// How many live instances were created from `template_id` (Java
     /// `InstanceTemplate.getWorldCount`).
+    #[must_use]
     pub fn world_count(&self, template_id: i32) -> usize {
         self.of_template(template_id).count()
     }
 
+    #[must_use]
     pub fn contains(&self, id: i32) -> bool {
         self.live.contains_key(&id)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.live.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.live.is_empty()
     }

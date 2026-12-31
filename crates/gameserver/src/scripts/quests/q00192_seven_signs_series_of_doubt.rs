@@ -122,14 +122,7 @@ impl QuestScript for Q00192SevenSignsSeriesOfDoubt {
         ctx.ensure_qs();
         let npc = ctx.npc_id;
         let has = |ctx: &QuestCtx, item| ctx.quest_items_count(item) > 0;
-        let page = if !ctx.is_started() {
-            match npc {
-                CROOP if ctx.is_completed() => Some("30676-05.html"),
-                CROOP => Some("30676-01.htm"),
-                UNIDENTIFIED_BODY => Some("32568-04.html"),
-                _ => None,
-            }
-        } else {
+        let page = if ctx.is_started() {
             let cond = ctx.cond();
             match npc {
                 CROOP => match cond {
@@ -150,6 +143,13 @@ impl QuestScript for Q00192SevenSignsSeriesOfDoubt {
                 UNIDENTIFIED_BODY if cond == 5 => Some("32568-01.html"),
                 UNIDENTIFIED_BODY if cond < 5 => Some("32568-03.html"),
                 HOLLINT if cond == 7 && has(ctx, CROOPS_LETTER) => Some("30191-01.html"),
+                _ => None,
+            }
+        } else {
+            match npc {
+                CROOP if ctx.is_completed() => Some("30676-05.html"),
+                CROOP => Some("30676-01.htm"),
+                UNIDENTIFIED_BODY => Some("32568-04.html"),
                 _ => None,
             }
         };

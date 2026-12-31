@@ -175,11 +175,11 @@ impl QuestScript for Q00129PailakaDevilsLegacy {
             return;
         }
         match ctx.npc_id {
-            KAMS if (ctx.quest_items_count(SWORD) > 0) => {
+            KAMS if ctx.quest_items_count(SWORD) > 0 => {
                 ctx.give_items(SCROLL_1, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);
             }
-            ALKASO if (ctx.quest_items_count(ENH_SWORD1) > 0) => {
+            ALKASO if ctx.quest_items_count(ENH_SWORD1) > 0 => {
                 ctx.give_items(SCROLL_2, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);
             }

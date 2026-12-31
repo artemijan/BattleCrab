@@ -173,7 +173,7 @@ fn a_row_for_an_unknown_item_is_discarded() {
         equipable: false,
     };
     assert_eq!(ground_items::restore_from_db(&mut world, &[row]), 0);
-    assert!(ground_ids(&mut world).is_empty());
+    commons::assert_empty!(ground_ids(&mut world));
 }
 
 /// `SaveDroppedItem = False` (the dist) — the gather is a no-op, so no command

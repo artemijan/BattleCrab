@@ -1,4 +1,4 @@
-//! The unified service→game channel (THREADING_MODEL §1–2).
+//! The unified service→game channel (`THREADING_MODEL` §1–2).
 //!
 //! Every service that reports to the game thread — the connection tasks, the
 //! login-link task, the DB thread, the path worker — sends one [`GameEvent`]

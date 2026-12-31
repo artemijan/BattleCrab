@@ -151,58 +151,58 @@ impl AirShip {
 pub(crate) const CONTROLLERS: [i32; 2] = [32607, 32609];
 const GLUDIO_DOCK_ID: i32 = 10;
 const GRACIA_DOCK_ID: i32 = 11;
-const OUST_GLUDIO: (i32, i32, i32) = (-149379, 255246, -80);
-const OUST_GRACIA: (i32, i32, i32) = (-186563, 243590, 2608);
+const OUST_GLUDIO: (i32, i32, i32) = (-149_379, 255_246, -80);
+const OUST_GRACIA: (i32, i32, i32) = (-186_563, 243_590, 2608);
 const GLUDIO_TO_WARPGATE: &[PathPoint] = &[
-    p(-151202, 252556, 231),
-    p(-160403, 256144, 222),
-    jump(-167874, 256731, -509, 41035),
+    p(-151_202, 252_556, 231),
+    p(-160_403, 256_144, 222),
+    jump(-167_874, 256_731, -509, 41035),
 ];
 const WARPGATE_TO_GRACIA: &[PathPoint] = &[
-    p(-169763, 254815, 282),
-    p(-171822, 250061, 425),
-    p(-172595, 247737, 398),
-    p(-174538, 246185, 39),
-    p(-179440, 243651, 1337),
-    p(-182365, 245266, 2739),
-    p(-185128, 245268, 2694),
-    p(-186914, 244746, 2694),
+    p(-169_763, 254_815, 282),
+    p(-171_822, 250_061, 425),
+    p(-172_595, 247_737, 398),
+    p(-174_538, 246_185, 39),
+    p(-179_440, 243_651, 1337),
+    p(-182_365, 245_266, 2739),
+    p(-185_128, 245_268, 2694),
+    p(-186_914, 244_746, 2694),
 ];
 const GRACIA_TO_WARPGATE: &[PathPoint] = &[
-    p(-187801, 244997, 2672),
-    p(-188520, 245932, 2465),
-    p(-189932, 245243, 1682),
-    p(-191192, 242969, 1523),
-    p(-190408, 239088, 1706),
-    p(-187475, 237113, 2768),
-    p(-184673, 238433, 2802),
-    p(-184524, 241119, 2816),
-    p(-182129, 243385, 2733),
-    p(-179440, 243651, 1337),
-    p(-174538, 246185, 39),
-    p(-172595, 247737, 398),
-    p(-171822, 250061, 425),
-    p(-169763, 254815, 282),
-    p(-168067, 256626, 343),
-    jump(-157261, 255664, 221, 64781),
+    p(-187_801, 244_997, 2672),
+    p(-188_520, 245_932, 2465),
+    p(-189_932, 245_243, 1682),
+    p(-191_192, 242_969, 1523),
+    p(-190_408, 239_088, 1706),
+    p(-187_475, 237_113, 2768),
+    p(-184_673, 238_433, 2802),
+    p(-184_524, 241_119, 2816),
+    p(-182_129, 243_385, 2733),
+    p(-179_440, 243_651, 1337),
+    p(-174_538, 246_185, 39),
+    p(-172_595, 247_737, 398),
+    p(-171_822, 250_061, 425),
+    p(-169_763, 254_815, 282),
+    p(-168_067, 256_626, 343),
+    jump(-157_261, 255_664, 221, 64781),
 ];
 const WARPGATE_TO_GLUDIO: &[PathPoint] = &[
-    p(-153414, 255385, 221),
-    p(-149548, 258172, 221),
-    p(-146884, 257097, 221),
-    p(-146672, 254239, 221),
-    p(-147855, 252712, 206),
-    p(-149378, 252552, 198),
+    p(-153_414, 255_385, 221),
+    p(-149_548, 258_172, 221),
+    p(-146_884, 257_097, 221),
+    p(-146_672, 254_239, 221),
+    p(-147_855, 252_712, 206),
+    p(-149_378, 252_552, 198),
 ];
-const ARRIVED_FOR_ADEN: i32 = 1800220;
-const DEPARTED_FOR_ADEN: i32 = 1800221;
-const ARRIVED_FOR_GRACIA: i32 = 1800222;
-const DEPARTED_FOR_GRACIA: i32 = 1800223;
+const ARRIVED_FOR_ADEN: i32 = 1_800_220;
+const DEPARTED_FOR_ADEN: i32 = 1_800_221;
+const ARRIVED_FOR_GRACIA: i32 = 1_800_222;
+const DEPARTED_FOR_GRACIA: i32 = 1_800_223;
 
 /// `new AirShipGludioGracia()`: the ship at the Gludio dock, leaving in a
 /// minute. Returns its object id.
 pub(crate) fn spawn_gludio_gracia(world: &mut World) -> i32 {
-    let ship = new_ship(world, (-149378, 252552, 198), 33837);
+    let ship = new_ship(world, (-149_378, 252_552, 198), 33837);
     if let Some(a) = world.objects.get_component_mut::<AirShip>(&ship) {
         a.oust = OUST_GLUDIO;
         a.dock_id = GLUDIO_DOCK_ID;
@@ -826,7 +826,8 @@ pub(crate) fn oust_player(world: &mut World, ship: i32, rider: i32) {
 
 /// `Vehicle.oustPlayers`: everyone aboard is set down at the oust point.
 fn oust_players(world: &mut World, ship: i32) {
-    for rider in riders(world, ship) {
+    let aboard = riders(world, ship);
+    for rider in aboard {
         oust_player(world, ship, rider);
     }
 }

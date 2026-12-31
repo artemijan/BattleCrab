@@ -8,10 +8,12 @@ pub struct PacketReader<'a> {
 }
 
 impl<'a> PacketReader<'a> {
+    #[must_use]
     pub fn new(data: &'a [u8]) -> Self {
         Self { data, pos: 0 }
     }
 
+    #[must_use]
     pub fn remaining(&self) -> usize {
         self.data.len() - self.pos
     }
@@ -159,6 +161,7 @@ impl Default for PacketWriter {
 }
 
 impl PacketWriter {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             data: Vec::with_capacity(DEFAULT_PACKET_CAPACITY),
@@ -167,6 +170,7 @@ impl PacketWriter {
 
     /// A writer sized for a packet known to be large (`CharInfo`, `NpcInfo`,
     /// `UserInfo`), so it never grows mid-build.
+    #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             data: Vec::with_capacity(capacity),
@@ -250,6 +254,7 @@ impl PacketWriter {
         }
     }
 
+    #[must_use]
     pub fn into_bytes(self) -> Vec<u8> {
         self.data
     }

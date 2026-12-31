@@ -29,7 +29,7 @@ const ALL: [i32; 6] = [18678, 18679, 18680, 18681, 18682, 18683];
 const STONES: [i32; 6] = [14016, 14015, 14017, 14018, 14020, 14019];
 const COLLECT: i32 = 5780;
 
-const SOD_DOORS: std::ops::RangeInclusive<i32> = 12240003..=12240031;
+const SOD_DOORS: std::ops::RangeInclusive<i32> = 12_240_003..=12_240_031;
 const SOD_ZONE: i32 = 60009;
 const SOD_EXIT: (i32, i32, i32) = (-248_717, 250_260, 4337);
 

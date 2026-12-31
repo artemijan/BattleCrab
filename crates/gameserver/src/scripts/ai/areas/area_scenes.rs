@@ -196,7 +196,8 @@ impl QuestScript for ZealotOfShilen {
         let mut nearest: Option<(f64, i32)> = None;
         for other in ctx.visible_npcs(npc, None) {
             if ctx.is_oid_dead(other)
-                || !npc_template(ctx.world, other).is_some_and(|t| t.is_monster())
+                || !npc_template(ctx.world, other)
+                    .is_some_and(data::npc_data::NpcTemplate::is_monster)
             {
                 continue;
             }
@@ -310,7 +311,7 @@ const PORTALS: [(i32, i32, i32); 8] = [
     (-39_725, 80_900, -3931),
 ];
 const PORTAL_ZONES: [i32; 8] = [
-    200213, 200214, 200215, 200216, 200217, 200218, 200219, 200220,
+    200_213, 200_214, 200_215, 200_216, 200_217, 200_218, 200_219, 200_220,
 ];
 
 pub struct GardenOfSpirits;

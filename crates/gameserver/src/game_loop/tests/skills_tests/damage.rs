@@ -50,7 +50,7 @@ fn cast_nuke_damages_siege_door() {
     world.sieges.insert(3, siege);
     let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(24190001, DoorOpenMethod::None),
+        test_door(24_190_001, DoorOpenMethod::None),
     );
     world.comp_mut::<Door>(door).current_hp = 100_000;
     let mut rx = ingame_caster(&mut world, 1, 3001, 150, 0); // within Wind Strike's 600 cast range
@@ -247,7 +247,7 @@ fn blow_damage(world: &mut World, npc_oid: i32, blow: &Skill) -> f64 {
     before - after
 }
 
-/// Dagger blows deal damage (Mortal Blow, a FatalBlow), and Backstab only
+/// Dagger blows deal damage (Mortal Blow, a `FatalBlow`), and Backstab only
 /// lands from a flank: behind the mob it hits, from the front it silently fails.
 #[test]
 fn dagger_blows_deal_damage_and_backstab_requires_flank() {
@@ -298,7 +298,7 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     );
 }
 
-/// Vampiric Touch (1147, HpDrain) deals magic damage to the mob and heals the
+/// Vampiric Touch (1147, `HpDrain`) deals magic damage to the mob and heals the
 /// caster by 40% of the HP drained — the regression guard for the whole
 /// `HpDrain` family, which used to cast but deal (and drain) nothing.
 #[test]
@@ -383,7 +383,7 @@ fn lethal_striker_and_victim(
 fn heal_percent_restores_a_share_of_max_hp() {
     let (mut world, mut rx) = player_knowing(5301, 181);
 
-    let max_hp = pvit(&world, 5301).max_hp as f64;
+    let max_hp = f64::from(pvit(&world, 5301).max_hp);
     // Revival's own `<condition name="RemainHpPer">` is `LESS 10` on the
     // caster — it is the emergency self-heal, and Java refuses it above 10 %.
     // The fixture used to sit at 20 % and cast anyway, because no condition
@@ -412,7 +412,7 @@ fn heal_percent_restores_a_share_of_max_hp() {
 /// landed half-kill — previously dropped, so Backstab/Lethal Blow/Deadly
 /// Blow/Critical Blow/Lethal Shot dealt their (already-ported) damage but
 /// never rolled the bonus kill chance. Force-targets a second player (`ctrl`)
-/// so the assertion (CP → 1) is decoupled from FatalBlow's own HP damage,
+/// so the assertion (CP → 1) is decoupled from `FatalBlow`'s own HP damage,
 /// which lands first in the same effect list. Every `world.roll` is flooded
 /// with `0` — not just the half-kill roll, since `FatalBlow`'s own land/crit
 /// rolls (and the spawned NPC's periodic AI think tick, present in other
@@ -543,7 +543,7 @@ fn lethal_spares_a_raid_boss() {
 ///
 /// Java applies the physical stat from each `PhysicalAttack`-family *effect
 /// handler* but the magical one from **inside `calcMagicDam`**, so every
-/// caller of that function gets it, HpDrain included, even though HpDrain's own
+/// caller of that function gets it, `HpDrain` included, even though `HpDrain`'s own
 /// handler never mentions the stat. Both damage paths are asserted for that
 /// reason.
 ///

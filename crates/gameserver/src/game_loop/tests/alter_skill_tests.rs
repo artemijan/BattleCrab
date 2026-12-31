@@ -11,6 +11,7 @@ use crate::game_loop::skills::effects::handle_buff_expire;
 use data::enums::FlyType;
 use data::model::components::combat::{AirBound, TargetRef};
 use data::model::skill::Skill;
+use data::model::skill::effects::FlyTiming;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::TargetType;
 
@@ -30,7 +31,7 @@ fn shove() -> Skill {
         effect_point: -100,
         target_type: TargetType::EnemyOnly,
         effects: vec![SkillEffect::KnockBack {
-            timing: Default::default(),
+            timing: FlyTiming::default(),
             distance: 50,
             knock_down: false,
             fly_type: FlyType::PushHorizontal,

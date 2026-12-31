@@ -70,8 +70,8 @@ impl FakePlayerInfo {
             hair: int("hair", 1),
             hair_color: int("hairColor", 1),
             face: int("face", 1),
-            name_color: int("nameColor", 0xFFFFFF),
-            title_color: int("titleColor", 0xECF9A2),
+            name_color: int("nameColor", 0x00FF_FFFF),
+            title_color: int("titleColor", 0x00EC_F9A2),
             equip_head: int("equipHead", 0),
             equip_rhand: int("equipRHand", 0),
             equip_lhand: int("equipLHand", 0),
@@ -173,25 +173,30 @@ impl FakePlayerData {
     }
 
     /// `getNpcIdByName(name)`, by the name as written.
+    #[must_use]
     pub fn npc_id_by_name(&self, name: &str) -> Option<i32> {
         self.ids.get(name).copied()
     }
 
     /// `isTalkable(name)`, any case.
+    #[must_use]
     pub fn is_talkable(&self, name: &str) -> bool {
         self.talkable.contains(&name.to_lowercase())
     }
 
     /// How many templates registered (`report()`'s count).
+    #[must_use]
     pub fn len(&self) -> usize {
         self.ids.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.ids.is_empty()
     }
 
     /// `FakePlayerChatManager.MESSAGES`.
+    #[must_use]
     pub fn chat(&self) -> &[FakePlayerChat] {
         &self.chat
     }

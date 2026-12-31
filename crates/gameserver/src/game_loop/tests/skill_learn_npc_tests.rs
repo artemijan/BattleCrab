@@ -121,9 +121,13 @@ fn trandon_certifies_and_the_certification_skill_follows_the_list() {
     give_item(&mut world, PLAYER, 990_020, ADENA, 10_000_000);
     event(&mut world, trandon, "Trandon", "deleteSubSkill");
     assert_eq!(book_level(&world, SUB_PATK), None);
-    assert!(player_shortcuts(&world, PLAYER).is_empty());
+    commons::assert_empty!(player_shortcuts(&world, PLAYER));
     assert_eq!(item_count(&world, PLAYER, ADENA), 0);
-    assert!(certification::skill_list(&world, PLAYER, certification::SUB_SKILL_LIST).is_empty());
+    commons::assert_empty!(certification::skill_list(
+        &world,
+        PLAYER,
+        certification::SUB_SKILL_LIST
+    ));
     assert_eq!(
         game_loop::helpers::player_var(&world, PLAYER, "SubSkill-1-65"),
         None
@@ -162,7 +166,7 @@ fn revelations_learn_two_and_cancel_for_the_fee() {
     event(&mut world, monk, "MonkOfChaos", "CancelRevelationSkills");
     assert_eq!(book_level(&world, UNBIND), None);
     assert_eq!(book_level(&world, PREVISION), None);
-    assert!(player_shortcuts(&world, PLAYER).is_empty());
+    commons::assert_empty!(player_shortcuts(&world, PLAYER));
     assert_eq!(
         item_count(&world, PLAYER, CHAOS_POMANDER),
         3,
@@ -242,7 +246,7 @@ fn acquire_skill_info_answers_per_type() {
     // Away from any trainer, only CLASS answers.
     world.objects.remove_component::<LastFolkNpc>(&PLAYER);
     handle_request_acquire_skill_info(&world, 1, SUB_PATK, 1, 6);
-    assert!(drain(&mut rx).is_empty());
+    commons::assert_empty!(drain(&mut rx));
     handle_request_acquire_skill_info(&world, 1, class_skill, class_level, 0);
     let out = drain(&mut rx);
     assert_eq!(out.len(), 1);
@@ -307,7 +311,7 @@ fn healer_cleanse_removes_the_transfer_skill_and_its_shortcut() {
     event(&mut world, trainer, "HealerTrainer", "SkillTransferCleanse");
 
     assert_eq!(book_level(&world, BLESSED_BLOOD), None);
-    assert!(player_shortcuts(&world, PLAYER).is_empty());
+    commons::assert_empty!(player_shortcuts(&world, PLAYER));
     assert_eq!(item_count(&world, PLAYER, CARDINAL_BOOK), 1, "refunded");
     assert_eq!(item_count(&world, PLAYER, ADENA), 0, "the fee");
 }
@@ -387,7 +391,7 @@ fn the_trainer_list_skips_a_replaced_skill() {
     replaced.replaced.insert(SUPERIOR_AGGRESSION_AURA, 1);
     world.objects.add_components(&PLAYER, replaced);
     let ids = offered(&world, &mut rx);
-    assert!(!ids.is_empty());
+    assert_ne!(ids, [] as [i32; 0]);
     assert!(!ids.contains(&SUPERIOR_AGGRESSION_AURA));
 }
 

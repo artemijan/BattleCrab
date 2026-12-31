@@ -68,49 +68,49 @@ const FREYA_ANGER: i32 = 6285;
 const FREYA_BUFF: i32 = 6284;
 
 type Loc = (i32, i32, i32, i32);
-const FREYA_SPAWN: Loc = (114720, -117085, -11088, 15956);
-const FREYA_SPELLING_SPAWN: Loc = (114723, -117502, -10672, 15956);
-const FREYA_CORPSE: (i32, i32, i32) = (114767, -114795, -11200);
-const MIDDLE_POINT: (i32, i32, i32) = (114730, -114805, -11200);
-const KEGOR_FINISH: (i32, i32, i32) = (114659, -114796, -11205);
-const GLAKIAS_SPAWN: Loc = (114707, -114799, -11199, 15956);
-const SUPP_JINIA_SPAWN: Loc = (114751, -114781, -11205, 0);
-const SUPP_KEGOR_SPAWN: Loc = (114659, -114796, -11205, 0);
-const BATTLE_PORT: (i32, i32, i32) = (114694, -113700, -11200);
-const CONTROLLER_LOC: Loc = (114394, -112383, -11200, 0);
+const FREYA_SPAWN: Loc = (114_720, -117_085, -11088, 15956);
+const FREYA_SPELLING_SPAWN: Loc = (114_723, -117_502, -10672, 15956);
+const FREYA_CORPSE: (i32, i32, i32) = (114_767, -114_795, -11200);
+const MIDDLE_POINT: (i32, i32, i32) = (114_730, -114_805, -11200);
+const KEGOR_FINISH: (i32, i32, i32) = (114_659, -114_796, -11205);
+const GLAKIAS_SPAWN: Loc = (114_707, -114_799, -11199, 15956);
+const SUPP_JINIA_SPAWN: Loc = (114_751, -114_781, -11205, 0);
+const SUPP_KEGOR_SPAWN: Loc = (114_659, -114_796, -11205, 0);
+const BATTLE_PORT: (i32, i32, i32) = (114_694, -113_700, -11200);
+const CONTROLLER_LOC: Loc = (114_394, -112_383, -11200, 0);
 /// The statues round the floor: they let knights out from stage 1.
 const LOWER_STATUES: [Loc; 8] = [
-    (113845, -116091, -11168, 8264),
-    (113381, -115622, -11168, 8264),
-    (113380, -113978, -11168, -8224),
-    (113845, -113518, -11168, -8224),
-    (115591, -113516, -11168, -24504),
-    (116053, -113981, -11168, -24504),
-    (116061, -115611, -11168, 24804),
-    (115597, -116080, -11168, 24804),
+    (113_845, -116_091, -11168, 8264),
+    (113_381, -115_622, -11168, 8264),
+    (113_380, -113_978, -11168, -8224),
+    (113_845, -113_518, -11168, -8224),
+    (115_591, -113_516, -11168, -24504),
+    (116_053, -113_981, -11168, -24504),
+    (116_061, -115_611, -11168, 24804),
+    (115_597, -116_080, -11168, 24804),
 ];
 /// Those on the gallery, which join in with Glakias.
 const UPPER_STATUES: [Loc; 8] = [
-    (112942, -115480, -10960, 52),
-    (112940, -115146, -10960, 52),
-    (112945, -114453, -10960, 52),
-    (112945, -114123, -10960, 52),
-    (116497, -114117, -10960, 32724),
-    (116499, -114454, -10960, 32724),
-    (116501, -115145, -10960, 32724),
-    (116502, -115473, -10960, 32724),
+    (112_942, -115_480, -10960, 52),
+    (112_940, -115_146, -10960, 52),
+    (112_945, -114_453, -10960, 52),
+    (112_945, -114_123, -10960, 52),
+    (116_497, -114_117, -10960, 32724),
+    (116_499, -114_454, -10960, 32724),
+    (116_501, -115_145, -10960, 32724),
+    (116_502, -115_473, -10960, 32724),
 ];
 const KNIGHTS_LOC: [Loc; 3] = [
-    (114502, -115315, -11205, 15451),
-    (114937, -115323, -11205, 18106),
-    (114722, -115185, -11205, 16437),
+    (114_502, -115_315, -11205, 15451),
+    (114_937, -115_323, -11205, 18106),
+    (114_722, -115_185, -11205, 16437),
 ];
 
 pub const TEMPLATE_EASY: i32 = 139;
 pub const TEMPLATE_HARD: i32 = 144;
-const DOOR_ID: i32 = 23140101;
+const DOOR_ID: i32 = 23_140_101;
 const EMITTERS: [i32; 7] = [
-    23140202, 23140204, 23140206, 23140208, 23140212, 23140214, 23140216,
+    23_140_202, 23_140_204, 23_140_206, 23_140_208, 23_140_212, 23_140_214, 23_140_216,
 ];
 /// `ExChangeClientEffectInfo.STATIC_FREYA_DEFAULT` and `…_DESTROYED`.
 const HALL_WHOLE: i32 = 1;
@@ -126,21 +126,21 @@ const SC_BOSS_FREYA_ENDING_B: i32 = 20;
 const SC_BOSS_FREYA_DEFEAT: i32 = 22;
 const SC_ICE_HEAVYKNIGHT_SPAWN: i32 = 23;
 
-const BEGIN_STAGE_1: i32 = 1300150;
-const BEGIN_STAGE_2: i32 = 1300151;
-const BEGIN_STAGE_3: i32 = 1300152;
-const BEGIN_STAGE_4: i32 = 1801089;
-const TIME_REMAINING_UNTIL_NEXT_BATTLE: i32 = 1801090;
-const FREYA_HAS_STARTED_TO_MOVE: i32 = 1801097;
-const BATTLE_END_LIMIT_TIME: i32 = 1801110;
-const STRONG_MAGIC_POWER_CAN_BE_FELT_FROM_SOMEWHERE: i32 = 1801111;
-const ARCHER_GIVE_YOUR_BREATH_FOR_THE_INTRUDER: i32 = 1801120;
-const MY_KNIGHTS_SHOW_YOUR_LOYALTY: i32 = 1801121;
-const I_CAN_TAKE_IT_NO_LONGER: i32 = 1801122;
-const ARCHER_HEED_MY_CALL: i32 = 1801123;
-const THE_SPACE_FEELS_LIKE_ITS_GRADUALLY_STARTING_TO_SHAKE: i32 = 1801124;
+const BEGIN_STAGE_1: i32 = 1_300_150;
+const BEGIN_STAGE_2: i32 = 1_300_151;
+const BEGIN_STAGE_3: i32 = 1_300_152;
+const BEGIN_STAGE_4: i32 = 1_801_089;
+const TIME_REMAINING_UNTIL_NEXT_BATTLE: i32 = 1_801_090;
+const FREYA_HAS_STARTED_TO_MOVE: i32 = 1_801_097;
+const BATTLE_END_LIMIT_TIME: i32 = 1_801_110;
+const STRONG_MAGIC_POWER_CAN_BE_FELT_FROM_SOMEWHERE: i32 = 1_801_111;
+const ARCHER_GIVE_YOUR_BREATH_FOR_THE_INTRUDER: i32 = 1_801_120;
+const MY_KNIGHTS_SHOW_YOUR_LOYALTY: i32 = 1_801_121;
+const I_CAN_TAKE_IT_NO_LONGER: i32 = 1_801_122;
+const ARCHER_HEED_MY_CALL: i32 = 1_801_123;
+const THE_SPACE_FEELS_LIKE_ITS_GRADUALLY_STARTING_TO_SHAKE: i32 = 1_801_124;
 const MAGIC_POWER_SO_STRONG_THAT_IT_COULD_MAKE_YOU_LOSE_YOUR_MIND_CAN_BE_FELT_FROM_SOMEWHERE: i32 =
-    1801189;
+    1_801_189;
 
 /// `ChatType.SHOUT`.
 const SHOUT: i32 = 1;
@@ -531,12 +531,11 @@ fn freya_falls(ctx: &mut QuestCtx, world: i32) {
     if let Some(jinia) = ctx.instance_npc(world, SUPP_JINIA) {
         ctx.delete_npc_of(jinia);
     }
-    match ctx.instance_npc(world, SUPP_KEGOR) {
-        Some(kegor) => ctx.npc_teleport(kegor, KEGOR_FINISH),
-        None => {
-            let (x, y, z) = KEGOR_FINISH;
-            ctx.spawn_in_instance(world, SUPP_KEGOR, (x, y, z, 0));
-        }
+    if let Some(kegor) = ctx.instance_npc(world, SUPP_KEGOR) {
+        ctx.npc_teleport(kegor, KEGOR_FINISH);
+    } else {
+        let (x, y, z) = KEGOR_FINISH;
+        ctx.spawn_in_instance(world, SUPP_KEGOR, (x, y, z, 0));
     }
     manage_movie(ctx, world, SC_BOSS_FREYA_ENDING_A);
     ctx.add_timer("FINISH_WORLD", 300_000, control, 0);

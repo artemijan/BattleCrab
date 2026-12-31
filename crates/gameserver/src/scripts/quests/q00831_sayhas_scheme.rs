@@ -36,7 +36,7 @@ const BUTTONS: &[Button] = &[
             2,
             &[
                 GiveRated(GLUDIN_HERO_REWARD, 1),
-                ExpSp(2422697985, 5814450),
+                ExpSp(2_422_697_985, 5_814_450),
                 FinishDaily,
             ],
         ),

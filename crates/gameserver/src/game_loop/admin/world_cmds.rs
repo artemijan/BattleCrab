@@ -14,6 +14,7 @@ use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::npc::doors;
 use crate::game_loop::space::position::maybe_position;
 use data::zone_data::ZoneKind;
+use std::fmt::Write as _;
 
 use crate::game_loop::world::World;
 use data::model::door::Door;
@@ -98,7 +99,7 @@ fn show_zone_html(world: &World, client_id: u32, object_id: i32) {
         } else {
             zlist.push_str(&zone.name);
             if zone.id < 300_000 {
-                zlist.push_str(&format!(" ({})", zone.id));
+                let _ = write!(zlist, " ({})", zone.id);
             }
             zlist.push_str("<br1>");
         }
@@ -308,7 +309,7 @@ fn border_points(form: &data::spawn_data::ZoneForm, out: &mut Vec<(i32, i32)>) {
             for i in 0..xs.len() {
                 let next = (i + 1) % xs.len();
                 let (vx, vy) = (xs[next] - xs[i], ys[next] - ys[i]);
-                let length = ((vx * vx + vy * vy) as f64).sqrt() / f64::from(STEP);
+                let length = f64::from(vx * vx + vy * vy).sqrt() / f64::from(STEP);
                 if length <= 0.0 {
                     continue;
                 }
@@ -454,7 +455,7 @@ pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i3
         (true, false) => send_message(world, client_id, "Can not move beeline!"),
         (false, true) => send_message(world, client_id, "Can see target."),
         (false, false) => {
-            send_sm_bare_to_client(world, client_id, server_packets::sm_ids::CANNOT_SEE_TARGET)
+            send_sm_bare_to_client(world, client_id, server_packets::sm_ids::CANNOT_SEE_TARGET);
         }
     }
 }
@@ -863,7 +864,13 @@ pub(super) fn admin_server_list_type(world: &mut World, client_id: u32, args: &[
     let new_type = args[0]
         .parse::<i32>()
         .unwrap_or_else(|_| data::config::server::parse_server_type(&args.join(",")));
-    if world.cfg.server.server_list_type != new_type {
+    if world.cfg.server.server_list_type == new_type {
+        send_message(
+            world,
+            client_id,
+            &format!("Server Type is already {}", server_type_name(new_type)),
+        );
+    } else {
         world.cfg.server.server_list_type = new_type;
         push_server_status(
             world,
@@ -873,12 +880,6 @@ pub(super) fn admin_server_list_type(world: &mut World, client_id: u32, args: &[
             world,
             client_id,
             &format!("Server Type changed to {}", server_type_name(new_type)),
-        );
-    } else {
-        send_message(
-            world,
-            client_id,
-            &format!("Server Type is already {}", server_type_name(new_type)),
         );
     }
     admin_server_login(world, client_id);
@@ -894,12 +895,12 @@ pub(super) fn admin_server_list_age(world: &mut World, client_id: u32, args: &[&
     let Some(age) = number_arg(world, client_id, args, usage, "Age must be a number") else {
         return;
     };
-    if world.cfg.server.server_list_age != age {
+    if world.cfg.server.server_list_age == age {
+        send_message(world, client_id, &format!("Server Age is already {age}"));
+    } else {
         world.cfg.server.server_list_age = age;
         push_server_status(world, vec![(network::loginlink::status::SERVER_AGE, age)]);
         send_message(world, client_id, &format!("Server Age changed to {age}"));
-    } else {
-        send_message(world, client_id, &format!("Server Age is already {age}"));
     }
     admin_server_login(world, client_id);
 }

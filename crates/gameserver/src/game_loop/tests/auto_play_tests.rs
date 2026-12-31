@@ -393,7 +393,7 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
         vec![BUFF_SKILL],
         "no negative effect → buff"
     );
-    assert!(auto_use(&world).skills.is_empty());
+    commons::assert_empty!(auto_use(&world).skills);
 
     say(&mut world, &format!(".playskills 1 {ATTACK_SKILL}"));
     assert_eq!(

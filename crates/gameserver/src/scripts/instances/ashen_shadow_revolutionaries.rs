@@ -45,11 +45,11 @@ const MAGIC_SQUARE: i16 = 24;
 
 const TOP_CENTER: i32 = 2;
 const THERE_S_NO_ONE_RIGHT: i32 = 83113;
-const OPEN_THIS_BOX: i32 = 1802975;
+const OPEN_THIS_BOX: i32 = 1_802_975;
 /// How did you know I was here? … I only helped for a little!
-const SPY_DWARF_FIRST_LINE: i32 = 1802982;
+const SPY_DWARF_FIRST_LINE: i32 = 1_802_982;
 const SPY_DWARF_LINES: i32 = 6;
-const KEEP_THE_FORMATION: i32 = 1802988;
+const KEEP_THE_FORMATION: i32 = 1_802_988;
 
 const FIRST_TALK_NPCS: &[i32] = &[
     TREASURE_CHEST,

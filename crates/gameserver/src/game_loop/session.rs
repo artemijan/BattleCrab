@@ -9,6 +9,7 @@
 //! G2 introduces `Connecting` and `Authenticated`; `InLobby`/`Entering`/`InGame`
 //! arrive in G3/G4.
 
+use std::cell::RefCell;
 use std::net::SocketAddr;
 
 use crate::game_loop::client::flood::FloodProtectors;
@@ -122,6 +123,7 @@ impl Session<Connecting> {
     }
 
     /// `PlayerAuthResponse` authed → move to the character-selection lifecycle.
+    #[must_use]
     pub fn into_authenticated(
         self,
         account: String,
@@ -138,11 +140,13 @@ impl Session<Connecting> {
 }
 
 impl Session<Authenticated> {
+    #[must_use]
     pub fn account(&self) -> &str {
         &self.state.account
     }
 
     /// Character list loaded → move to the selection screen.
+    #[must_use]
     pub fn into_lobby(self, chars: Vec<CharData>) -> Session<InLobby> {
         Session {
             conn: self.conn,
@@ -159,16 +163,19 @@ impl Session<Authenticated> {
 }
 
 impl Session<InLobby> {
+    #[must_use]
     pub fn account(&self) -> &str {
         &self.state.account
     }
 
     /// `getSessionId().playOkID1` — the session id sent in `CharSelectionInfo`.
+    #[must_use]
     pub fn play_ok1(&self) -> i32 {
         self.state.session_key.play_ok1
     }
 
     /// The character at a client-supplied slot (list index).
+    #[must_use]
     pub fn char_at(&self, slot: i32) -> Option<&CharData> {
         usize::try_from(slot)
             .ok()
@@ -182,6 +189,7 @@ impl Session<InLobby> {
 
     /// `CharacterSelect`: a character is chosen and its `Player` built; move to
     /// the loading screen (Java `ConnectionState.ENTERING`).
+    #[must_use]
     pub fn into_entering(self, player: data::model::PlayerData) -> Session<Entering> {
         // Java `Player.restore` reads the account's *other* characters into
         // `_chars` — the freight's "send to" list. The lobby already holds them.
@@ -238,17 +246,21 @@ pub struct InGame {
 }
 
 impl Session<Entering> {
+    #[must_use]
     pub fn account(&self) -> &str {
         &self.state.account
     }
+    #[must_use]
     pub fn play_ok1(&self) -> i32 {
         self.state.session_key.play_ok1
     }
+    #[must_use]
     pub fn player(&self) -> &data::model::PlayerData {
         &self.state.player
     }
 
     /// `EnterWorld`: hand the `Player` to the world and move to `InGame`.
+    #[must_use]
     pub fn into_ingame(self) -> (Session<InGame>, data::model::PlayerData) {
         let object_id = self.state.player.player.object_id;
         let session = Session {
@@ -259,7 +271,7 @@ impl Session<Entering> {
                 player_object_id: object_id,
                 account_chars: self.state.account_chars,
                 pending_admin_confirm: None,
-                html_actions: Default::default(),
+                html_actions: RefCell::default(),
             },
         };
         (session, self.state.player)
@@ -396,7 +408,7 @@ impl ClientSession {
     /// Queue a packet regardless of state.
     pub fn send(&self, body: impl Into<bytes::Bytes>) {
         let body = body.into();
-        in_any_state!(self, s => s.send(body))
+        in_any_state!(self, s => s.send(body));
     }
 
     /// A clone of this client's outbound queue, for the rare job that has to
@@ -433,6 +445,7 @@ pub struct ClientTable {
 }
 
 impl ClientTable {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -448,6 +461,7 @@ impl ClientTable {
 
     /// The client id driving `player_object_id` in O(1) — Java
     /// `Player.getClient()`. `None` once that player has disconnected.
+    #[must_use]
     pub fn client_of_player(&self, player_object_id: i32) -> Option<u32> {
         self.by_player.get(&player_object_id).copied()
     }
@@ -457,6 +471,7 @@ impl ClientTable {
     ///
     /// [`client_of_player`]: Self::client_of_player
     /// [`get`]: Self::get
+    #[must_use]
     pub fn session_of_player(&self, player_object_id: i32) -> Option<&ClientSession> {
         self.client_of_player(player_object_id)
             .and_then(|cid| self.get(&cid))
@@ -497,6 +512,7 @@ impl ClientTable {
         }
     }
 
+    #[must_use]
     pub fn get(&self, client_id: &u32) -> Option<&ClientSession> {
         self.by_client.get(client_id)
     }
@@ -508,10 +524,12 @@ impl ClientTable {
         self.by_client.get_mut(client_id)
     }
 
+    #[must_use]
     pub fn contains_key(&self, client_id: &u32) -> bool {
         self.by_client.contains_key(client_id)
     }
 
+    #[must_use]
     pub fn values(&self) -> std::collections::hash_map::Values<'_, u32, ClientSession> {
         self.by_client.values()
     }
@@ -521,14 +539,17 @@ impl ClientTable {
         self.by_client.values_mut()
     }
 
+    #[must_use]
     pub fn iter(&self) -> std::collections::hash_map::Iter<'_, u32, ClientSession> {
         self.by_client.iter()
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_client.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_client.is_empty()
     }
@@ -551,6 +572,7 @@ impl<'a> IntoIterator for &'a ClientTable {
 #[cfg(test)]
 mod client_table_tests {
     use super::*;
+    use std::cell::RefCell;
 
     fn in_game(client_id: u32, player_object_id: i32) -> ClientSession {
         let (out, _rx) = tokio::sync::mpsc::unbounded_channel();
@@ -568,7 +590,7 @@ mod client_table_tests {
                 player_object_id,
                 account_chars: Vec::new(),
                 pending_admin_confirm: None,
-                html_actions: Default::default(),
+                html_actions: RefCell::default(),
             },
         })
     }

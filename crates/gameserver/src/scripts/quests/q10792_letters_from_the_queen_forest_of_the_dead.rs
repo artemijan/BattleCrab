@@ -17,7 +17,7 @@ const HATUBA: i32 = 33849;
 const SOE_RUNE: i32 = 39582;
 const SOE_FOREST_OF_DEAD: i32 = 39583;
 
-const GROW_STRONGER_UNTIL_NAVARI_AT_LV_70: i32 = 1802676;
+const GROW_STRONGER_UNTIL_NAVARI_AT_LV_70: i32 = 1_802_676;
 
 pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     name: QUEST_NAME,
@@ -35,7 +35,7 @@ pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     npcs: [INNOCENTIN, HATUBA],
     scrolls: [SOE_RUNE, SOE_FOREST_OF_DEAD],
     scroll_hint: None,
-    reward_exp: 942690,
+    reward_exp: 942_690,
     reward_sp: 226,
     farewell: GROW_STRONGER_UNTIL_NAVARI_AT_LV_70,
     answers: Answers::PagesOnly,

@@ -67,7 +67,7 @@ fn roar(world: &World, boss_oid: i32, sound: &str) {
 
 /// The stored "dead" status differs by boss family: the simple bosses use the
 /// two-state 0/1 pair, but the four-state bosses (Antharas, Valakas —
-/// DORMANT 0, WAITING 1, IN_FIGHT 2, DEAD 3) read **1 as WAITING**, so
+/// DORMANT 0, WAITING 1, `IN_FIGHT` 2, DEAD 3) read **1 as WAITING**, so
 /// writing the generic `DEAD` there would let `try_enter` admit raids into a
 /// dead boss's lair. Latent until the entry flows landed, because nothing
 /// ever set WAITING before.
@@ -292,8 +292,7 @@ pub(crate) fn resolve_at_boot(world: &mut World) {
                 let remaining = world
                     .grand_bosses
                     .get(&boss_id)
-                    .map(|b| b.respawn_time - now_millis())
-                    .unwrap_or(0);
+                    .map_or(0, |b| b.respawn_time - now_millis());
                 if remaining > 0 {
                     // `//respawnall` runs this again: one timer, not two.
                     cancel_respawn_timer(world, boss_id);
@@ -519,8 +518,8 @@ pub(super) fn restore_wounds(
     use data::model::components::stats::Vitals;
     if boss.current_hp > 0.0 {
         world.comp_edit::<Vitals>(oid, |v| {
-            v.cur_hp = boss.current_hp.min(v.max_hp as f64);
-            v.cur_mp = boss.current_mp.min(v.max_mp as f64);
+            v.cur_hp = boss.current_hp.min(f64::from(v.max_hp));
+            v.cur_mp = boss.current_mp.min(f64::from(v.max_mp));
         });
     }
 }

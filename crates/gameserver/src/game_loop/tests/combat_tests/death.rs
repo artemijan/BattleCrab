@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// A swing: AttackRequest → Attack packet and combat stance, and the hit
+/// A swing: `AttackRequest` → Attack packet and combat stance, and the hit
 /// lands 11 ticks later (timeToHit = 1666 × 0.644 ≈ 1073 ms) with `Formulas`
 /// damage.
 #[test]
@@ -79,8 +79,8 @@ fn kill_in_one_swing(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>
     npc_oid
 }
 
-/// The killer of a monster gets XP/SP (level-up: SocialAction 2122 + SM 96)
-/// and auto-loots its adena (SM 28 + InventoryUpdate; memory-first — the loot
+/// The killer of a monster gets XP/SP (level-up: `SocialAction` 2122 + SM 96)
+/// and auto-loots its adena (SM 28 + `InventoryUpdate`; memory-first — the loot
 /// persists on the next flush, not on pickup).
 #[test]
 fn a_kill_pays_xp_sp_a_level_and_the_loot() {
@@ -101,7 +101,7 @@ fn a_kill_pays_xp_sp_a_level_and_the_loot() {
     let p = world.player(3001);
     assert_eq!((p.exp, p.level, p.sp), (6500, 6, 100));
     let cp = pcp(&world, 3001);
-    assert_eq!(cp.cur_cp, cp.max_cp as f64, "level-up refills CP");
+    assert_eq!(cp.cur_cp, f64::from(cp.max_cp), "level-up refills CP");
     use server_packets::sm_ids;
     for (what, id) in [
         (
@@ -138,7 +138,7 @@ fn a_kill_pays_xp_sp_a_level_and_the_loot() {
 }
 
 /// After the kill the attack intent drops on the next combat tick (dead
-/// target), and the corpse decays after its 2 s (DeleteObject) with no
+/// target), and the corpse decays after its 2 s (`DeleteObject`) with no
 /// respawn for a respawn-less spawn line.
 #[test]
 fn a_killed_monster_decays_for_good_without_a_respawn_time() {
@@ -285,7 +285,7 @@ fn player_death_penalty_and_revive_to_village() {
     // before the teleport.
     assert!(p.teleporting && !p.pending_revive && !pvit(&world, 3001).dead);
     let v = pvit(&world, 3001);
-    assert_eq!(v.cur_hp, v.max_hp as f64 * 0.65);
+    assert_eq!(v.cur_hp, f64::from(v.max_hp) * 0.65);
     let packets = drain(&mut a_rx);
     let revive = packets
         .iter()
@@ -615,9 +615,12 @@ fn level_up_refills_hp_mp_and_cp() {
     let level = world.player(3001).level;
     crate::game_loop::combat::death::add_level(&mut world, 3001, level, level + 1);
     let v = pvit(&world, 3001);
-    assert_eq!((v.cur_hp, v.cur_mp), (v.max_hp as f64, v.max_mp as f64));
+    assert_eq!(
+        (v.cur_hp, v.cur_mp),
+        (f64::from(v.max_hp), f64::from(v.max_mp))
+    );
     let cp = pcp(&world, 3001);
-    assert_eq!(cp.cur_cp, cp.max_cp as f64);
+    assert_eq!(cp.cur_cp, f64::from(cp.max_cp));
 }
 
 /// `Creature.doDie` for an `Attackable`: `stopAllEffects()` — a mob killed

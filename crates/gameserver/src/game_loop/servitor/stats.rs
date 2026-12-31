@@ -101,7 +101,7 @@ pub(crate) fn ability_change_pump(
         .filter(|b| b.abnormal_type == "ABILITY_CHANGE")
     {
         first.get_or_insert((buff.skill_id, buff.skill_level));
-        effects.extend(buff.effects.iter().cloned());
+        effects.extend(buff.effects.iter().copied());
         let Some(skill) = world.data.skill_data.get(buff.skill_id, buff.skill_level) else {
             continue;
         };
@@ -228,19 +228,19 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet_oid) {
         // Keep the bar where it was proportionally.
         let hp_frac = if v.max_hp > 0 {
-            v.cur_hp / v.max_hp as f64
+            v.cur_hp / f64::from(v.max_hp)
         } else {
             1.0
         };
         let mp_frac = if v.max_mp > 0 {
-            v.cur_mp / v.max_mp as f64
+            v.cur_mp / f64::from(v.max_mp)
         } else {
             1.0
         };
         v.max_hp = max_hp.round() as i32;
         v.max_mp = max_mp.round() as i32;
-        v.cur_hp = (v.max_hp as f64 * hp_frac).min(v.max_hp as f64);
-        v.cur_mp = (v.max_mp as f64 * mp_frac).min(v.max_mp as f64);
+        v.cur_hp = (f64::from(v.max_hp) * hp_frac).min(f64::from(v.max_hp));
+        v.cur_mp = (f64::from(v.max_mp) * mp_frac).min(f64::from(v.max_mp));
     }
     world.objects.add_components(&pet_oid, combat);
     // The `MaxRunSpeedSummon` cap is the shared NPC finalizer's, for every

@@ -128,7 +128,7 @@ fn item_type(world: &World, t: &ItemTemplate) -> ItemType {
     match t.kind {
         ItemKind::Weapon => ItemType::Weapon(world.data.item_data.weapon_type(t.item_id)),
         ItemKind::Armor => ItemType::Armor(world.data.item_data.armor_type(t.item_id)),
-        _ => ItemType::Etc(t.etc_item_type),
+        ItemKind::Etc => ItemType::Etc(t.etc_item_type),
     }
 }
 
@@ -274,7 +274,7 @@ pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) 
             world,
             client_id,
             sp::ex_put_shape_shifting_target_item_result(sp::SHAPE_SHIFTING_FAILED, 0),
-        )
+        );
     };
     if busy(world, player) {
         failed(world);
@@ -331,7 +331,7 @@ pub(crate) fn handle_put_extract(world: &mut World, client_id: u32, body: &[u8])
             world,
             client_id,
             sp::ex_put_shape_shifting_extraction_item_result(sp::SHAPE_SHIFTING_FAILED),
-        )
+        );
     };
     let refuse = |world: &World, sm: i16| {
         send_sm_bare_to_client(world, client_id, sm);
@@ -433,15 +433,9 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, target_oid)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
-    let close = |world: &World| {
-        send_to_client(
-            world,
-            client_id,
-            sp::ex_shape_shifting_result(sp::SHAPE_SHIFTING_CLOSE, 0, 0),
-        )
-    };
+    let closed = sp::ex_shape_shifting_result(sp::SHAPE_SHIFTING_CLOSE, 0, 0);
     if busy(world, player) {
-        close(world);
+        send_to_client(world, client_id, closed);
         return send_sm_bare_to_client(
             world,
             client_id,
@@ -449,7 +443,7 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
         );
     }
     let abort = |world: &mut World| {
-        close(world);
+        send_to_client(world, client_id, closed);
         remove_request(world, player);
     };
     let Some(target) = crate::game_loop::character::inventory::item_copy(world, player, target_oid)
@@ -507,16 +501,15 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
 
     let mut changes = Vec::new();
     if stone.kind == AppearanceType::Normal {
-        match items::destroy_item_by_object_id(world, player, extract_oid, 1) {
-            Some(change) => changes.push(change),
-            None => {
-                send_to_client(
-                    world,
-                    client_id,
-                    sp::ex_shape_shifting_result(sp::SHAPE_SHIFTING_FAILED, 0, 0),
-                );
-                return remove_request(world, player);
-            }
+        if let Some(change) = items::destroy_item_by_object_id(world, player, extract_oid, 1) {
+            changes.push(change);
+        } else {
+            send_to_client(
+                world,
+                client_id,
+                sp::ex_shape_shifting_result(sp::SHAPE_SHIFTING_FAILED, 0, 0),
+            );
+            return remove_request(world, player);
         }
     } else if let Some(extract) = extract {
         changes.push(ItemChange::Modified(extract));

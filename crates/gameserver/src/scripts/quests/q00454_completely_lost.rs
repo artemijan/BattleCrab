@@ -33,7 +33,7 @@ pub const QUEST_NAME: &str = "Q00454_CompletelyLost";
 const INJURED_SOLDIER: i32 = 32738;
 const ERMIAN: i32 = 32736;
 const MIN_LEVEL: i32 = 84;
-const BY_ERMIAN: (i32, i32, i32) = (-180219, 186341, -10600);
+const BY_ERMIAN: (i32, i32, i32) = (-180_219, 186_341, -10600);
 
 /// On the soldier: who leads him, how often he has been left behind, and
 /// 1 while he is on his way.
@@ -51,12 +51,12 @@ const SAVED: i32 = 4;
 
 /// `ChatType.NPC_GENERAL`.
 const NPC_GENERAL: i32 = 22;
-const SOB_TO_SEE_ERMIAN_AGAIN: i32 = 1801177;
-const GASP: i32 = 1620046;
+const SOB_TO_SEE_ERMIAN_AGAIN: i32 = 1_801_177;
+const GASP: i32 = 1_620_046;
 /// What he whispers each time he is left behind, the last time for good.
-const LEFT_BEHIND_LINES: [i32; 3] = [1801174, 1801175, 1801176];
+const LEFT_BEHIND_LINES: [i32; 3] = [1_801_174, 1_801_175, 1_801_176];
 /// What he whispers as time runs out: a minute in, then every 150 seconds.
-const TIME_LINES: [i32; 5] = [1801169, 1801170, 1801171, 1801172, 1801173];
+const TIME_LINES: [i32; 5] = [1_801_169, 1_801_170, 1_801_171, 1_801_172, 1_801_173];
 const TIMERS: [&str; 6] = [
     "CHECK_TIMER",
     "TIME_LIMIT1",
@@ -157,7 +157,7 @@ fn depart(ctx: &mut QuestCtx, leader: i32) {
 /// following.
 fn finish(ctx: &mut QuestCtx, memo: i32) {
     let soldier = ctx.npc;
-    for member in leader(ctx).map(|l| group_of(ctx, l)).unwrap_or_default() {
+    for member in leader(ctx).map_or_default(|l| group_of(ctx, l)) {
         ctx.with_player_quest(member, QUEST_NAME, |q| {
             if helps(q, soldier) && q.is_memo_state(ESCORTING) {
                 q.set_memo_state(memo);
@@ -318,7 +318,7 @@ impl QuestScript for Q00454CompletelyLost {
         }
         let (soldier, player) = (ctx.npc, ctx.player);
         let leader = leader(ctx);
-        let group = leader.map(|l| group_of(ctx, l)).unwrap_or_default();
+        let group = leader.map_or_default(|l| group_of(ctx, l));
         match event {
             "32738-04.htm" => {
                 if !ctx.is_created()

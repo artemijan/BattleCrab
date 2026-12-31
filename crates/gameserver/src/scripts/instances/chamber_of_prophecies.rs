@@ -33,27 +33,27 @@ const HELPER_VAN_HALTER: i32 = 33999;
 const HELPER_FERIN: i32 = 34001;
 
 // Misc
-const DOOR_2: i32 = 17230102;
-const DOOR_3: i32 = 17230103;
-const DOOR_4: i32 = 17230104;
+const DOOR_2: i32 = 17_230_102;
+const DOOR_3: i32 = 17_230_103;
+const DOOR_4: i32 = 17_230_104;
 const TEMPLATE_ID: i32 = 255;
-const FIRST_ROOM_LOC: (i32, i32, i32, i32) = (-88503, 184754, -10440, 48891);
-const THIRD_ROOM_LOC: (i32, i32, i32, i32) = (-88506, 177151, -10445, 48891);
+const FIRST_ROOM_LOC: (i32, i32, i32, i32) = (-88503, 184_754, -10440, 48891);
+const THIRD_ROOM_LOC: (i32, i32, i32, i32) = (-88506, 177_151, -10445, 48891);
 /// `ExShowUsm.USM_Q015_E`.
 const USM_Q015_E: i32 = 15;
 
 // NpcStringIds
-const TALK_TO_THE_MYSTERIOUS_WIZARD: i32 = 575214;
-const THIS_CHOICE_CANNOT_BE_REVERSED: i32 = 1802668;
-const THAT_GUY_KAIN_HAS_A_SMARMY_FACE: i32 = 1802636;
-const YOU_CAN_T_DIE_HERE_I_DIDN_T_LEARN_RESURRECT_YET: i32 = 1802634;
-const GISELLE_WAS_SUCH_A_SWEET_CHILD: i32 = 1802637;
-const DO_YOU_THINK_I_LL_GROW_TALLER_IF_I_EAT_LOTS_AND_LOTS: i32 = 1802635;
-const SUCH_MONSTERS_IN_A_PLACE_LIKE_THIS_UNBELIEVABLE: i32 = 1802612;
-const THAT_S_THE_MONSTER_THAT_ATTACKED_FAERON: i32 = 1802642;
-const GO_NOW_KAIN_CAN_HANDLE_THIS: i32 = 1802647;
-const LEAVE_THIS_TO_ME_GO: i32 = 1802646;
-const LEAVE_THIS_PLACE_TO_KAIN_NGO_TO_THE_NEXT_ROOM: i32 = 1802614;
+const TALK_TO_THE_MYSTERIOUS_WIZARD: i32 = 575_214;
+const THIS_CHOICE_CANNOT_BE_REVERSED: i32 = 1_802_668;
+const THAT_GUY_KAIN_HAS_A_SMARMY_FACE: i32 = 1_802_636;
+const YOU_CAN_T_DIE_HERE_I_DIDN_T_LEARN_RESURRECT_YET: i32 = 1_802_634;
+const GISELLE_WAS_SUCH_A_SWEET_CHILD: i32 = 1_802_637;
+const DO_YOU_THINK_I_LL_GROW_TALLER_IF_I_EAT_LOTS_AND_LOTS: i32 = 1_802_635;
+const SUCH_MONSTERS_IN_A_PLACE_LIKE_THIS_UNBELIEVABLE: i32 = 1_802_612;
+const THAT_S_THE_MONSTER_THAT_ATTACKED_FAERON: i32 = 1_802_642;
+const GO_NOW_KAIN_CAN_HANDLE_THIS: i32 = 1_802_647;
+const LEAVE_THIS_TO_ME_GO: i32 = 1_802_646;
+const LEAVE_THIS_PLACE_TO_KAIN_NGO_TO_THE_NEXT_ROOM: i32 = 1_802_614;
 
 /// The status the Mysterious Wizard's last page sets: the Atelia is the
 /// player's and the chamber is done.
@@ -168,14 +168,7 @@ impl ChamberOfProphecies {
         if ctx.npc_script_value() == 0 && ctx.instance_alive_monsters(world).is_empty() {
             ctx.npc_follow_intention(npc, player);
         } else if !ctx.npc_is_attacking(npc) {
-            let monsters: Vec<i32> = ctx
-                .visible_npcs(npc, Some(3000))
-                .into_iter()
-                .filter(|&m| {
-                    crate::game_loop::npc::npc_template(ctx.world, m)
-                        .is_some_and(|t| t.is_monster())
-                })
-                .collect();
+            let monsters = ctx.visible_monsters(npc, 3000);
             for monster in monsters {
                 ctx.npc_attack_desire(npc, monster);
             }

@@ -13,6 +13,7 @@ use data::model::Player;
 use data::model::petition::{PetitionState, PetitionType};
 use db::DbCommand;
 use network::server_packets::{self as sp, SmParam, sm_ids};
+use std::fmt::Write as _;
 
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::{client_for_player, send_sm_to_player as send_sm};
@@ -380,20 +381,20 @@ pub(crate) fn reject_petition(world: &mut World, gm: i32, id: i32) {
         .pending
         .get(&id)
         .is_some_and(|p| p.responder.is_none());
-    if !ok {
-        send_sm(
-            world,
-            gm,
-            sm_ids::FAILED_TO_CANCEL_PETITION_PLEASE_TRY_AGAIN_LATER,
-            &[],
-        );
-    } else {
+    if ok {
         let gm_name = player_name_or_empty(world, gm);
         if let Some(p) = world.petitions.pending.get_mut(&id) {
             p.responder = Some(gm);
             p.responder_name = Some(gm_name);
         }
         end_consultation(world, id, PetitionState::ResponderReject);
+    } else {
+        send_sm(
+            world,
+            gm,
+            sm_ids::FAILED_TO_CANCEL_PETITION_PLEASE_TRY_AGAIN_LATER,
+            &[],
+        );
     }
     send_pending_list(world, gm);
 }
@@ -476,29 +477,33 @@ pub(crate) fn send_pending_list(world: &World, gm: i32) {
     let mut color = true;
     for (count, id) in ids.into_iter().enumerate() {
         let p = &world.petitions.pending[&id];
-        body.push_str(&format!(
+        let _ = write!(
+            body,
             "<tr><td width=\"270\"><table width=\"270\" cellpadding=\"2\" bgcolor={}><tr><td width=\"130\">{}</td><td width=\"140\" align=right><font color=\"{}\">{}</font></td></tr><tr><td width=\"130\">",
             if color { "131210" } else { "444444" },
             format_submit_time(p.submit_time),
             online_color(world, p.petitioner),
-            p.petitioner_name,
-        ));
-        if p.state != PetitionState::InProcess {
-            body.push_str(&format!(
-                "<table width=\"130\" cellpadding=\"2\"><tr><td><button value=\"View\" action=\"bypass -h admin_view_petition {id}\" width=\"50\" height=\"21\" {BUTTON}></td><td><button value=\"Reject\" action=\"bypass -h admin_reject_petition {id}\" width=\"50\" height=\"21\" {BUTTON}></td></tr></table>"
-            ));
-        } else {
+            p.petitioner_name
+        );
+        if p.state == PetitionState::InProcess {
             let responder = p.responder.unwrap_or(0);
-            body.push_str(&format!(
+            let _ = write!(
+                body,
                 "<font color=\"{}\">{}</font>",
                 online_color(world, responder),
-                p.responder_name.as_deref().unwrap_or(""),
-            ));
+                p.responder_name.as_deref().unwrap_or("")
+            );
+        } else {
+            let _ = write!(
+                body,
+                "<table width=\"130\" cellpadding=\"2\"><tr><td><button value=\"View\" action=\"bypass -h admin_view_petition {id}\" width=\"50\" height=\"21\" {BUTTON}></td><td><button value=\"Reject\" action=\"bypass -h admin_reject_petition {id}\" width=\"50\" height=\"21\" {BUTTON}></td></tr></table>"
+            );
         }
-        body.push_str(&format!(
+        let _ = write!(
+            body,
             "</td><td width=\"140\" align=right>{}</td></tr></table></td></tr>",
             p.ptype.as_label()
-        ));
+        );
         color = !color;
         if count + 1 > 10 {
             body.push_str(

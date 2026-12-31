@@ -1,14 +1,29 @@
 //! `org.l2jmobius.gameserver.model.World` — the single owner of all mutable
 //! game state. Exactly one thread (the game thread) ever touches it, so it holds
-//! no locks (THREADING_MODEL §1).
+//! no locks (`THREADING_MODEL` §1).
 //!
 //! Through G2 it carries the tick counter, the scheduler, the connected-client
 //! sessions, and the login-link bookkeeping. Object registries, the region grid,
 //! and managers land in the world/enter-world milestones (G3–G5).
 
+use crate::game_loop::activities::four_sepulchers::FsState;
+use crate::game_loop::events::long_time_event::LongTimeEvents;
+use crate::game_loop::events::saving_santa::SavingSantaState;
+use crate::game_loop::moderation::captcha::CaptchaState;
+use crate::game_loop::net::unsaved_moves::UnsavedMoves;
+use crate::game_loop::npc::bosses::fight_state::BelethChamber;
+use crate::game_loop::npc::bosses::sailren::SailrenFight;
+use crate::game_loop::npc::harnak_rooms::Rooms;
+use crate::game_loop::panic_guard::PanicLog;
+use crate::game_loop::quests::timers::QuestTimers;
+use crate::game_loop::quests::timers::ScriptTimers;
+use crate::game_loop::upkeep::announcements::Announcements;
 use bevy_ecs::component::{Component, Mutable};
 use data::item_data::template::ItemTemplate;
+use data::model::boat::BoatRoutes;
+use data::model::commission::Commission;
 use data::model::components::player::AdminFlags;
+use data::model::mentoring::Mentoring;
 use rustc_hash::FxHashMap;
 
 use crate::game_loop::scheduler::{ScheduledTask, Scheduler};
@@ -46,6 +61,7 @@ pub struct RegionIndex {
 
 impl RegionIndex {
     /// The ids in exactly this cell.
+    #[must_use]
     pub fn get(&self, region: &RegionKey) -> Option<&Vec<i32>> {
         self.columns
             .get(&(region.0, region.1))?
@@ -87,6 +103,7 @@ impl RegionIndex {
     }
 
     /// Whether no cell holds an id.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.columns.is_empty()
     }
@@ -232,7 +249,7 @@ pub struct RegionActivation {
 
 pub struct World {
     /// Monotonic tick counter (10 ticks/s). This *is* `GameTimeTaskManager` —
-    /// no dedicated game-time thread (THREADING_MODEL §1).
+    /// no dedicated game-time thread (`THREADING_MODEL` §1).
     pub tick: u64,
     pub scheduler: Scheduler,
     /// Connected clients keyed by network id, as type-state sessions (§3.1).
@@ -667,7 +684,7 @@ pub struct World {
     /// Instance allocator + live-instance registry (G27, Java `InstanceManager`).
     pub instances: data::model::instance::InstanceManager,
 
-    /// The event engine's runtime (TvT and future events — G28).
+    /// The event engine's runtime (`TvT` and future events — G28).
     pub events: data::model::event::EventManager,
 
     /// The item-auction house runtime (G30.5).
@@ -907,6 +924,7 @@ impl World {
     /// hook does nothing, until `scripts::install` puts the real ones in. The
     /// boot (`game_loop::spawn`, through `GameThreadChannels::install_scripts`)
     /// and the test fixtures call it right after this.
+    #[must_use]
     pub fn new(
         link: CommandTx,
         max_characters_per_account: i32,
@@ -930,7 +948,7 @@ impl World {
             objects: EntityStore::new(),
             npc_regions: RegionIndex::default(),
             summon_regions: RegionIndex::default(),
-            panics: Default::default(),
+            panics: PanicLog::default(),
             npcs_by_id: rustc_hash::FxHashMap::default(),
             player_regions: RegionIndex::default(),
             effect_zone_next_tick: FxHashMap::default(),
@@ -947,15 +965,15 @@ impl World {
             helios: None,
             ramona: None,
             kelbim: None,
-            energy_seeds: Default::default(),
+            energy_seeds: FxHashMap::default(),
             necropolis: Default::default(),
-            beleth: Default::default(),
-            harnak_rooms: Default::default(),
+            beleth: BelethChamber::default(),
+            harnak_rooms: Rooms::default(),
             arcan_ceremony: false,
             gainak_at_war: false,
             megalith_kills: 0,
             atelia_captains_killed: 0,
-            four_sepulchers: Default::default(),
+            four_sepulchers: FsState::default(),
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: FxHashMap::default(),
             door_regions: RegionIndex::default(),
@@ -969,12 +987,12 @@ impl World {
             delete_days,
             starting_adena,
             data,
-            boat_routes: Default::default(),
+            boat_routes: BoatRoutes::default(),
             boats: Vec::new(),
             air_ships: Vec::new(),
             shuttles: Vec::new(),
             fences: Vec::new(),
-            air_ship_licenses: Default::default(),
+            air_ship_licenses: FxHashMap::default(),
             air_ship_docks: Default::default(),
             geo: std::sync::Arc::new(GeoEngine::empty()),
             path_finding: 2,
@@ -989,10 +1007,10 @@ impl World {
             cfg: data::config::CombatConfig::default(),
             quests: std::sync::Arc::new(crate::game_loop::quests::QuestRegistry::new(Vec::new())),
             script_hooks: &crate::game_loop::script_hooks::ScriptHooks::NONE,
-            script_timers: Default::default(),
-            quest_timers: Default::default(),
-            long_time_events: Default::default(),
-            saving_santa: Default::default(),
+            script_timers: ScriptTimers::default(),
+            quest_timers: QuestTimers::default(),
+            long_time_events: LongTimeEvents::default(),
+            saving_santa: SavingSantaState::default(),
             region_activation: rustc_hash::FxHashMap::default(),
             clans: FxHashMap::default(),
             clan_wars: Vec::new(),
@@ -1006,7 +1024,7 @@ impl World {
             recruit_clan_lock: FxHashMap::default(),
             grand_bosses: FxHashMap::default(),
             valakas_entry_count: 0,
-            sailren: Default::default(),
+            sailren: SailrenFight::default(),
             cursed_weapons: Vec::new(),
             castles: Vec::new(),
             castle_side_npcs: FxHashMap::default(),
@@ -1026,14 +1044,14 @@ impl World {
             zone_debug_items: Vec::new(),
             olympiad: data::model::olympiad::OlympiadState::default(),
             bot_reports: crate::game_loop::moderation::bot_report::BotReportTable::default(),
-            captcha: Default::default(),
+            captcha: CaptchaState::default(),
             instances: data::model::instance::InstanceManager::default(),
             events: data::model::event::EventManager::default(),
             item_auctions: data::model::item_auction::ItemAuctionManager::default(),
             matching_rooms: data::model::matching_room::MatchingRoomManager::default(),
             mail: data::model::mail::MailManager::default(),
-            mentoring: Default::default(),
-            commission: Default::default(),
+            mentoring: Mentoring::default(),
+            commission: Commission::default(),
             char_ids_by_name: FxHashMap::default(),
             char_names_by_id: FxHashMap::default(),
             char_access_levels: FxHashMap::default(),
@@ -1052,7 +1070,7 @@ impl World {
             next_command_channel_id: 1,
             channelized: FxHashMap::default(),
             global_vars: FxHashMap::default(),
-            announcements: Default::default(),
+            announcements: Announcements::default(),
             duels: FxHashMap::default(),
             next_duel_id: 1,
             ground_item_regions: RegionIndex::default(),
@@ -1062,7 +1080,7 @@ impl World {
             pc_cafe_seq: 0,
             db,
             player_autosave_due: FxHashMap::default(),
-            unsaved_moves: Default::default(),
+            unsaved_moves: UnsavedMoves::default(),
             boot_deliveries: Vec::new(),
             stored_ground_items: FxHashMap::default(),
             teleport_watchdog_due: FxHashMap::default(),
@@ -1432,7 +1450,7 @@ impl World {
     /// one of these — which matches Java, where a detached client is not an
     /// online player.
     ///
-    /// This is the server-wide announcement channel: sieges, cursed weapons, TvT, GM `//announce`, raid-boss spawns. Anything a player could
+    /// This is the server-wide announcement channel: sieges, cursed weapons, `TvT`, GM `//announce`, raid-boss spawns. Anything a player could
     /// plausibly *see* belongs on a region broadcast instead.
     pub fn broadcast_to_all_online(&self, packet: &[u8]) {
         // One refcounted buffer rather than a `to_vec()` per recipient — this
@@ -1634,7 +1652,7 @@ impl World {
     /// tests can force it with the same `forced_rolls` queue (a forced value
     /// `v` reads as `v / 1_000_000`).
     pub fn roll_f64(&self) -> f64 {
-        self.roll(1_000_000) as f64 / 1_000_000.0
+        f64::from(self.roll(1_000_000)) / 1_000_000.0
     }
 
     /// Java `Rnd.nextGaussian()` — a standard normal draw (mean 0, sd 1),

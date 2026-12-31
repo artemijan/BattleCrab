@@ -63,7 +63,7 @@ const FERINS_CURE: i32 = 16399;
 
 const MIN_LEVEL: i32 = 85;
 const ERTHEIA: i32 = 6;
-const QUEEN_NAVARI_HAS_SENT_A_LETTER: i32 = 575500;
+const QUEEN_NAVARI_HAS_SENT_A_LETTER: i32 = 575_500;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

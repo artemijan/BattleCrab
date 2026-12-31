@@ -7,13 +7,13 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const PANTHEON: i32 = 32972;
-const MUSEUM: (i32, i32, i32) = (-114711, 243911, -7968);
+const MUSEUM: (i32, i32, i32) = (-114_711, 243_911, -7968);
 const MIN_LEVEL: i32 = 20;
 const TOP_CENTER: i32 = 2;
 
 // NpcStringIds
-const IS_IT_BETTER_TO_END_DESTINY_OR_START_DESTINY: i32 = 1811291;
-const BEGIN_TUTORIAL_QUESTS: i32 = 1600026;
+const IS_IT_BETTER_TO_END_DESTINY_OR_START_DESTINY: i32 = 1_811_291;
+const BEGIN_TUTORIAL_QUESTS: i32 = 1_600_026;
 
 pub struct Pantheon;
 

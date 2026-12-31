@@ -110,7 +110,7 @@ impl QuestScript for Q10813ForGlory {
     /// the loser, as the listener means (none for a tie, whose null winner
     /// the listener would trip over first).
     fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: Option<bool>) {
-        exalted::olympiad_proof(ctx, won, NEEDED)
+        exalted::olympiad_proof(ctx, won, NEEDED);
     }
 
     fn handles_ceremony_results(&self) -> bool {

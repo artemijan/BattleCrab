@@ -120,14 +120,15 @@ impl EquippedBonuses {
         // `transform.getBaseDefBySlot(player, slot)` while transformed: the
         // form's `<defense>`/`<magicDefense>` value, else the class's.
         let slot_def = |slot: PaperdollSlot| {
-            tf.and_then(|tt| tt.base_def_by_slot.get(&(slot as usize)).copied())
-                .unwrap_or_else(|| t.base_def_by_slot(slot as usize)) as f64
+            f64::from(
+                tf.and_then(|tt| tt.base_def_by_slot.get(&(slot as usize)).copied())
+                    .unwrap_or_else(|| t.base_def_by_slot(slot as usize)),
+            )
         };
         let chest_is_full_armor = inventory
             .paperdoll_item(PaperdollSlot::Chest)
             .and_then(|it| data.item_data.get(it.item_id))
-            .map(|tpl| tpl.body_part == crate::item_data::SLOT_FULL_ARMOR)
-            .unwrap_or(false);
+            .is_some_and(|tpl| tpl.body_part == crate::item_data::SLOT_FULL_ARMOR);
         for slot in [
             PaperdollSlot::Chest,
             PaperdollSlot::Head,
@@ -378,12 +379,12 @@ impl Player {
         let p_atk_base = tf_or(
             tf_base.and_then(|b| b.p_atk),
             eq.weapon_p_atk,
-            t.base_p_atk as f64,
+            f64::from(t.base_p_atk),
         );
         let m_atk_base = tf_or(
             tf_base.and_then(|b| b.m_atk),
             eq.weapon_m_atk,
-            t.base_m_atk as f64,
+            f64::from(t.base_m_atk),
         );
         let caps = &data.combat_caps;
         // Every max cap below goes through Java's `validateValue`, which holds
@@ -421,21 +422,21 @@ impl Player {
         // of every occupied slot) × CHA bonus × levelMod (mDef also × MEN
         // bonus), then the `defaultValue` mul(≥0.5)/add and the `base × 0.2`
         // floor.
-        let p_def_pre = (t.base_p_def as f64 + eq.enchant_p_def + eq.p_def - eq.p_def_slot_sub)
+        let p_def_pre = (f64::from(t.base_p_def) + eq.enchant_p_def + eq.p_def - eq.p_def_slot_sub)
             * cha_bonus
             * level_mod;
         combat.p_def = finalize_def(
             mods,
             Stat::PhysicalDefence,
             p_def_pre,
-            t.base_p_def as f64 * 0.2,
+            f64::from(t.base_p_def) * 0.2,
         );
         let men_bonus = if base.men > 0 {
             sb.bonus(BaseStat::Men, base.men)
         } else {
             1.0
         };
-        let m_def_pre = (t.base_m_def as f64 + eq.enchant_m_def + eq.m_def - eq.m_def_slot_sub)
+        let m_def_pre = (f64::from(t.base_m_def) + eq.enchant_m_def + eq.m_def - eq.m_def_slot_sub)
             * cha_bonus
             * men_bonus
             * level_mod;
@@ -443,7 +444,7 @@ impl Player {
             mods,
             Stat::MagicalDefence,
             m_def_pre,
-            t.base_m_def as f64 * 0.2,
+            f64::from(t.base_m_def) * 0.2,
         );
 
         // P/MAttackSpeedFinalizer: weapon replaces base; `mul` floors at 0.7.
@@ -453,7 +454,7 @@ impl Player {
         let p_atk_spd_base = tf_or(
             tf_base.and_then(|b| b.attack_speed),
             eq.weapon_p_atk_spd,
-            t.base_p_atk_spd as f64,
+            f64::from(t.base_p_atk_spd),
         );
         combat.p_atk_spd = validate(
             mods,
@@ -472,7 +473,7 @@ impl Player {
             finalize_speed(
                 mods,
                 Stat::MagicAttackSpeed,
-                t.base_m_atk_spd as f64 * wit_bonus * cha_bonus,
+                f64::from(t.base_m_atk_spd) * wit_bonus * cha_bonus,
             ),
             1.0,
             cap(caps.max_m_atk_speed),
@@ -487,9 +488,9 @@ impl Player {
         let crit_base = tf_or(
             tf_base.and_then(|b| b.crit_rate),
             eq.weapon_crit,
-            t.base_crit_rate as f64,
+            f64::from(t.base_crit_rate),
         ) + eq.body_crit;
-        let m_crit_base = t.base_m_crit_rate as f64 + eq.m_crit + eq.body_crit;
+        let m_crit_base = f64::from(t.base_m_crit_rate) + eq.m_crit + eq.body_crit;
         combat.crit_hit = validate(
             mods,
             Stat::CriticalRate,
@@ -531,17 +532,17 @@ impl Player {
         // zero, matching Java's `(int)` display getter. The high-level +N steps
         // above level 69 apply only to the *physical* P{Accuracy,EvasionRate}
         // finalizers for players (the M-variants for players have no steps).
-        let level = self.level as f64;
+        let level = f64::from(self.level);
         let acc_ev_step = add_high_level_steps(0.0, self.level);
         combat.accuracy = finalize(
             mods,
             Stat::AccuracyCombat,
-            (base.dex as f64).sqrt() * 5.0 + level + acc_ev_step + eq.accuracy + eq.body_accuracy,
+            f64::from(base.dex).sqrt() * 5.0 + level + acc_ev_step + eq.accuracy + eq.body_accuracy,
         ) as i32;
         combat.magic_accuracy = finalize(
             mods,
             Stat::AccuracyMagic,
-            (base.wit as f64).sqrt() * 3.0 + level * 2.0 + eq.magic_accuracy + eq.body_accuracy,
+            f64::from(base.wit).sqrt() * 3.0 + level * 2.0 + eq.magic_accuracy + eq.body_accuracy,
         ) as i32;
         // `PEvasionRateFinalizer` ends on `validateValue(…, Double.NEGATIVE_INFINITY,
         // MAX_EVASION)` — a **ceiling only**. Evasion is allowed to go negative,
@@ -554,7 +555,11 @@ impl Player {
             finalize(
                 mods,
                 Stat::EvasionRate,
-                (base.dex as f64).sqrt() * 5.0 + level + acc_ev_step + eq.evasion + eq.body_evasion,
+                f64::from(base.dex).sqrt() * 5.0
+                    + level
+                    + acc_ev_step
+                    + eq.evasion
+                    + eq.body_evasion,
             ),
             f64::NEG_INFINITY,
             cap(caps.max_evasion),
@@ -568,7 +573,7 @@ impl Player {
             finalize(
                 mods,
                 Stat::MagicEvasionRate,
-                (base.wit as f64).sqrt() * 3.0 + level * 2.0 + eq.magic_evasion + eq.body_evasion,
+                f64::from(base.wit).sqrt() * 3.0 + level * 2.0 + eq.magic_evasion + eq.body_evasion,
             ),
             f64::NEG_INFINITY,
             cap(caps.max_evasion),
@@ -585,8 +590,8 @@ impl Player {
             Stat::PhysicalAttackRange,
             tf_or(
                 tf_base.and_then(|b| b.attack_range),
-                eq.weapon_atk_range.map(|r| r as f64),
-                t.base_atk_range as f64,
+                eq.weapon_atk_range.map(f64::from),
+                f64::from(t.base_atk_range),
             ),
         ) as i32;
         // `RandomDamageFinalizer` is `calcWeaponBaseValue` too, so a
@@ -595,7 +600,7 @@ impl Player {
         // player template's own RANDOM_DAMAGE default.
         combat.random_dmg = tf_or(
             tf_base.and_then(|b| b.random_damage),
-            eq.weapon_random_dmg.map(|d| d as f64),
+            eq.weapon_random_dmg.map(f64::from),
             10.0,
         ) as i32;
         // `ShotsBonusFinalizer`. Nothing on this dist declares a `shotBonus`
@@ -608,7 +613,7 @@ impl Player {
 
     /// The speed half of [`Self::recalculate_stats`].
     ///
-    /// SpeedFinalizer: every player speed stat gets `Config.RUN_SPD_BOOST`
+    /// `SpeedFinalizer`: every player speed stat gets `Config.RUN_SPD_BOOST`
     /// added in `getBaseSpeed` (35 on this dist — see `CombatCaps`).
     /// Buffs (Speed effect) apply through the add/mul maps like the combat
     /// stats above; stored as f64 (Speeds is shared with NPCs, whose
@@ -671,9 +676,7 @@ impl Player {
         let stat_bonus_speed = mods
             .add
             .get(&Stat::StatBonusSpeed)
-            .and_then(|&ordinal| {
-                crate::model::stats::BaseStat::from_java_ordinal(ordinal as i8 as i32)
-            })
+            .and_then(|&ordinal| BaseStat::from_java_ordinal(i32::from(ordinal as i8)))
             .map_or(0.0, |stat| f64::from((base.get(stat) - 55).max(0)));
         let base_speed = |ride_spd: Option<f64>, class_base: f64| {
             (ride_spd.map_or(class_base, |s| s * level_gap_penalty) + caps.run_spd_boost) * swamp
@@ -687,7 +690,7 @@ impl Player {
                 ride.map(|r| r.ride_run_spd),
                 moving
                     .and_then(|m| m.run_spd)
-                    .unwrap_or(t.base_run_spd as f64),
+                    .unwrap_or(f64::from(t.base_run_spd)),
             ),
         );
         speeds.walk_spd = finalize(
@@ -697,7 +700,7 @@ impl Player {
                 ride.map(|r| r.ride_walk_spd),
                 moving
                     .and_then(|m| m.walk_spd)
-                    .unwrap_or(t.base_walk_spd as f64),
+                    .unwrap_or(f64::from(t.base_walk_spd)),
             ),
         );
         speeds.swim_run_spd = finalize(
@@ -707,7 +710,7 @@ impl Player {
                 ride.map(|r| r.ride_fast_swim_spd),
                 moving
                     .and_then(|m| m.swim_run_spd)
-                    .unwrap_or(t.base_swim_run_spd as f64),
+                    .unwrap_or(f64::from(t.base_swim_run_spd)),
             ),
         );
         speeds.swim_walk_spd = finalize(
@@ -717,7 +720,7 @@ impl Player {
                 ride.map(|r| r.ride_slow_swim_spd),
                 moving
                     .and_then(|m| m.swim_walk_spd)
-                    .unwrap_or(t.base_swim_walk_spd as f64),
+                    .unwrap_or(f64::from(t.base_swim_walk_spd)),
             ),
         );
 

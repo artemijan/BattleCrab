@@ -12,6 +12,7 @@ where
 }
 
 /// `a,b;a,b;…` with any separator inside the pair; malformed pairs are skipped.
+#[must_use]
 pub fn parse_pairs<C, A, B>(raw: &str, separator: char) -> C
 where
     C: FromIterator<(A, B)>,

@@ -42,7 +42,7 @@ const BUTTONS: &[Button] = &[
         "33508-03.html",
         AcceptWith(&[SetCondQuietly(2), SetCondQuietly(1)]),
     ),
-    ("30332-03.html", Do(1, &[ExpSp(200000, 48), Finish])),
+    ("30332-03.html", Do(1, &[ExpSp(200_000, 48), Finish])),
 ];
 
 /// What its NPCs say.

@@ -1,5 +1,5 @@
 //! What an abnormal does to HP, MP and CP: the regeneration and restore
-//! ceilings, LimitHp, the heal pools, death link, balance life, elixirs and
+//! ceilings, `LimitHp`, the heal pools, death link, balance life, elixirs and
 //! MP vampiric.
 
 use super::*;

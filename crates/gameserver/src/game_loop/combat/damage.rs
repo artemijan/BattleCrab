@@ -100,9 +100,11 @@ pub(crate) fn damage_taken(
         taken(Stat::PveDamageTaken)
     };
     let attacker_npc = npc::npc_template(world, attacker);
-    if attacker_npc.is_some_and(|t| t.is_raid()) || npc::minions::is_raid_minion(world, attacker) {
+    if attacker_npc.is_some_and(data::npc_data::NpcTemplate::is_raid)
+        || npc::minions::is_raid_minion(world, attacker)
+    {
         amount *= taken(Stat::PveDamageTakenRaid);
-    } else if attacker_npc.is_some_and(|t| t.is_monster()) {
+    } else if attacker_npc.is_some_and(data::npc_data::NpcTemplate::is_monster) {
         amount *= taken(Stat::PveDamageTakenMonster);
     }
     if !is_npc_oid(target)
@@ -169,7 +171,7 @@ pub(crate) fn fire_damage_events(
 }
 
 /// `Creature.doAttack`'s opening multiplier, ahead of the counter, the magic
-/// reflect and the absorbs: on a hit that is neither a DoT nor a reflect, the
+/// reflect and the absorbs: on a hit that is neither a `DoT` nor a reflect, the
 /// attacker's `REAR_DAMAGE_RATE` when it stands behind the target
 /// (`isBehind`). Java's `IMMOBILE_DAMAGE_*` pair, which sits just above it,
 /// has no carrier on this dist and no stat here.
@@ -278,7 +280,7 @@ pub(crate) fn apply_attack_hit(
 
 /// `Creature.doAttack`'s "Absorb HP from the damage inflicted" block.
 ///
-/// Java's gates, in order: not in PvP unless `VampiricAttackAffectsPvP`, and
+/// Java's gates, in order: not in `PvP` unless `VampiricAttackAffectsPvP`, and
 /// not on a skill unless `VampiricAttackWorkWithSkills` — **False** on this
 /// dist, so Vampiric Rage feeds off auto-attacks only. A bow drains like any
 /// other weapon: the "Do not absorb if weapon is ranged" guard of older Java
@@ -339,8 +341,7 @@ fn absorb_damage_to_hp(
     let victim_hp = world
         .objects
         .get_component::<Vitals>(&target)
-        .map(|v| v.cur_hp)
-        .unwrap_or(0.0);
+        .map_or(0.0, |v| v.cur_hp);
     // Java truncates to `int` at each step, so the two `min`s are integer ones.
     let mut absorbed = (absorb_percent * damage).min(missing).trunc();
     absorbed = absorbed.min(victim_hp.trunc());
@@ -425,15 +426,14 @@ fn absorb_damage_to_mp(
     let victim_mp = world
         .objects
         .get_component::<Vitals>(&target)
-        .map(|v| v.cur_mp)
-        .unwrap_or(0.0);
+        .map_or(0.0, |v| v.cur_mp);
     let mut absorbed = (absorb_percent * damage).min(missing).trunc();
     absorbed = absorbed.min(victim_mp.trunc());
     if absorbed <= 0.0 {
         return;
     }
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&attacker) {
-        v.cur_mp = (v.cur_mp + absorbed).min(v.max_mp as f64);
+        v.cur_mp = (v.cur_mp + absorbed).min(f64::from(v.max_mp));
     }
     crate::game_loop::skills::effects::broadcast_vitals(world, attacker);
 }
@@ -443,7 +443,7 @@ fn absorb_damage_to_mp(
 ///
 /// **"When killing blow is made, the target doesn't reflect"** — Java skips the
 /// whole block when the target died or is HP-blocked (a Celestial Shield
-/// bearer bounces nothing), and skips DoT ticks and reflected damage itself
+/// bearer bounces nothing), and skips `DoT` ticks and reflected damage itself
 /// (no infinite ping-pong). The bounced amount is capped by the target's
 /// max HP and then by its own defence: `mDef · 1.5` for a magic skill, `pDef`
 /// otherwise.
@@ -486,9 +486,9 @@ fn reflect_damage(
         let v = world.objects.get_component::<Vitals>(&target);
         let cs = world.objects.get_component::<CombatStats>(&target);
         (
-            v.map(|v| v.max_hp as f64).unwrap_or(0.0),
-            cs.map(|c| c.p_def).unwrap_or(0.0),
-            cs.map(|c| c.m_def).unwrap_or(0.0),
+            v.map_or(0.0, |v| f64::from(v.max_hp)),
+            cs.map_or(0.0, |c| c.p_def),
+            cs.map_or(0.0, |c| c.m_def),
         )
     };
     reflected = reflected.min(max_hp);
@@ -588,7 +588,7 @@ pub(crate) fn apply_physical_damage(
 /// Formulas.calcAtkBreak(target, damage)) { breakAttack(); breakCast(); }`.
 /// Round 23: it sat in the player's `reduceHp`, so falling and drowning could
 /// break a cast and a casting NPC was never broken by damage; now every
-/// `doAttack` (swing, skill hit, DoT tick, reflected damage) ends here and
+/// `doAttack` (swing, skill hit, `DoT` tick, reflected damage) ends here and
 /// nothing else does.
 ///
 /// `calcAtkBreak`'s early outs: a channeler, a caster under Mana Burst's
@@ -597,9 +597,10 @@ pub(crate) fn apply_physical_damage(
 /// `init` is 15 while casting abortably with `ALT_GAME_CANCEL_CAST`, or while
 /// a bow swing is in flight with `ALT_GAME_CANCEL_BOW` (`bow`/`all`; off on
 /// dist); otherwise nothing is rolled. A break runs `breakAttack` (a swing in
-/// flight is aborted, a player told YOUR_ATTACK_HAS_FAILED) and `breakCast`.
+/// flight is aborted, a player told `YOUR_ATTACK_HAS_FAILED`) and `breakCast`.
 fn attack_break(world: &mut World, target: i32, damage: f64) {
-    let is_raid = crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_raid())
+    let is_raid = crate::game_loop::npc::npc_template(world, target)
+        .is_some_and(data::npc_data::NpcTemplate::is_raid)
         || crate::game_loop::npc::minions::is_raid_minion(world, target);
     let attacking_now = world
         .objects
@@ -638,14 +639,13 @@ fn attack_break(world: &mut World, target: i32, damage: f64) {
     let (cancel_add, cancel_mul) = world
         .objects
         .get_component::<data::model::components::stats::StatModifiers>(&target)
-        .map(|m| {
+        .map_or((0.0, 1.0), |m| {
             use data::model::stats::Stat::AttackCancel;
             (
                 m.add.get(&AttackCancel).copied().unwrap_or(0.0),
                 m.mul.get(&AttackCancel).copied().unwrap_or(1.0),
             )
-        })
-        .unwrap_or((0.0, 1.0));
+        });
     let break_roll = world.roll(100);
     if formulas::progression::calc_atk_break(
         damage, men_bonus, break_roll, cancel_add, cancel_mul, true,

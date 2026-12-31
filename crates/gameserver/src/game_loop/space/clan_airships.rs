@@ -49,12 +49,12 @@ const DEPART_INTERVAL_MS: u64 = 300_000;
 /// `ClanAccess.ACCESS_AIRSHIP` (ordinal 10).
 pub(crate) const ACCESS_AIRSHIP: i32 = 1 << 10;
 /// `NpcStringId.THE_AIRSHIP_HAS_BEEN_SUMMONED_IT_WILL_AUTOMATICALLY_DEPART_IN_5_MINUTES`.
-const SUMMONED: i32 = 1800219;
+const SUMMONED: i32 = 1_800_219;
 /// `ChatType.NPC_SHOUT`.
 const NPC_SHOUT: i32 = 23;
 /// `MoveToLocationAirShip`: `STEP`, and `World.GRACIA_MAX_X/MAX_Z/MIN_Z`.
 const STEP: i32 = 300;
-pub(crate) const GRACIA_MAX_X: i32 = -166168;
+pub(crate) const GRACIA_MAX_X: i32 = -166_168;
 const GRACIA_MAX_Z: i32 = 6105;
 const GRACIA_MIN_Z: i32 = -895;
 /// The helm's seat on deck, and how close (squared) the steerer must stand.
@@ -96,22 +96,22 @@ pub(crate) struct DockDef {
 }
 
 const KEUCEREUS_N_OUT: [PathPoint; 2] = [
-    pp(-183218, 239494, 1700, 280, 2000),
-    pp(-181974, 235358, 1700, 280, 2000),
+    pp(-183_218, 239_494, 1700, 280, 2000),
+    pp(-181_974, 235_358, 1700, 280, 2000),
 ];
 const KEUCEREUS_S_OUT: [PathPoint; 2] = [
-    pp(-185312, 246544, 1700, 280, 2000),
-    pp(-186900, 251699, 1700, 280, 2000),
+    pp(-185_312, 246_544, 1700, 280, 2000),
+    pp(-186_900, 251_699, 1700, 280, 2000),
 ];
-const SOD_OUT: PathPoint = pp(-245245, 251040, 4359, 280, 2000);
+const SOD_OUT: PathPoint = pp(-245_245, 251_040, 4359, 280, 2000);
 const SOI_OUT: [PathPoint; 2] = [
-    pp(-214422, 211396, 5000, 280, 2000),
-    pp(-215877, 209709, 5000, 280, 2000),
+    pp(-214_422, 211_396, 5000, 280, 2000),
+    pp(-215_877, 209_709, 5000, 280, 2000),
 ];
-const TO_KEUCEREUS: PathPoint = pp(-186373, 234000, 2500, 0, 0);
-const TO_SOI: PathPoint = pp(-206692, 220997, 3000, 0, 0);
-const TO_SOD: PathPoint = pp(-235693, 248843, 5100, 0, 0);
-const TO_KEUCEREUS_FROM_SEEDS: PathPoint = pp(-195357, 233430, 2500, 0, 0);
+const TO_KEUCEREUS: PathPoint = pp(-186_373, 234_000, 2500, 0, 0);
+const TO_SOI: PathPoint = pp(-206_692, 220_997, 3000, 0, 0);
+const TO_SOD: PathPoint = pp(-235_693, 248_843, 5100, 0, 0);
+const TO_KEUCEREUS_FROM_SEEDS: PathPoint = pp(-195_357, 233_430, 2500, 0, 0);
 
 /// `SoIController`, `SoDController`, `KeucereusNorthController`,
 /// `KeucereusSouthController`.
@@ -121,11 +121,11 @@ pub(crate) static DOCKS: [DockDef; 4] = [
         npc_id: 32604,
         zone_id: 50600,
         location_id: 101,
-        spawn: (-212719, 213348, 5000),
-        oust: (-213401, 210401, 4408),
+        spawn: (-212_719, 213_348, 5000),
+        oust: (-213_401, 210_401, 4408),
         arrival: &[
-            pp(-214422, 211396, 5000, 280, 2000),
-            pp(-214422, 211396, 4422, 280, 2000),
+            pp(-214_422, 211_396, 5000, 280, 2000),
+            pp(-214_422, 211_396, 4422, 280, 2000),
         ],
         depart: &SOI_OUT,
         teleports: &[
@@ -140,9 +140,9 @@ pub(crate) static DOCKS: [DockDef; 4] = [
         npc_id: 32605,
         zone_id: 50601,
         location_id: 102,
-        spawn: (-247702, 253631, 4359),
-        oust: (-247746, 251079, 4328),
-        arrival: &[pp(-246445, 252331, 4359, 280, 2000)],
+        spawn: (-247_702, 253_631, 4359),
+        oust: (-247_746, 251_079, 4328),
+        arrival: &[pp(-246_445, 252_331, 4359, 280, 2000)],
         depart: &[SOD_OUT],
         teleports: &[&[SOD_OUT, TO_SOD], &[SOD_OUT, TO_KEUCEREUS_FROM_SEEDS]],
         fuel: &[0, 100],
@@ -153,11 +153,11 @@ pub(crate) static DOCKS: [DockDef; 4] = [
         npc_id: 32606,
         zone_id: 50602,
         location_id: 100,
-        spawn: (-184145, 242373, 3000),
-        oust: (-183900, 239384, 1320),
+        spawn: (-184_145, 242_373, 3000),
+        oust: (-183_900, 239_384, 1320),
         arrival: &[
-            pp(-183218, 239494, 2500, 280, 2000),
-            pp(-183218, 239494, 1336, 280, 2000),
+            pp(-183_218, 239_494, 2500, 280, 2000),
+            pp(-183_218, 239_494, 1336, 280, 2000),
         ],
         depart: &KEUCEREUS_N_OUT,
         teleports: &[
@@ -173,9 +173,9 @@ pub(crate) static DOCKS: [DockDef; 4] = [
         npc_id: 32517,
         zone_id: 50603,
         location_id: 100,
-        spawn: (-184527, 243611, 3000),
-        oust: (-186148, 246296, 1360),
-        arrival: &[pp3(-185312, 246544, 2500), pp3(-185312, 246544, 1336)],
+        spawn: (-184_527, 243_611, 3000),
+        oust: (-186_148, 246_296, 1360),
+        arrival: &[pp3(-185_312, 246_544, 2500), pp3(-185_312, 246_544, 1336)],
         depart: &KEUCEREUS_S_OUT,
         teleports: &[
             &[KEUCEREUS_S_OUT[0], KEUCEREUS_S_OUT[1], TO_KEUCEREUS],

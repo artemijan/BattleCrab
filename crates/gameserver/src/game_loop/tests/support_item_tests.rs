@@ -181,7 +181,7 @@ fn harvester_needs_a_dead_monster() {
 const CARDINAL: i32 = 97;
 const CARDINAL_POMANDER: i32 = 15307;
 
-/// SkillTransfer: becoming a Cardinal gives the seven pomanders once.
+/// `SkillTransfer`: becoming a Cardinal gives the seven pomanders once.
 #[test]
 fn a_new_cardinal_gets_seven_pomanders_once() {
     let (mut world, _rx) = item_world();

@@ -167,7 +167,7 @@ fn an_excluded_from_check_skill_is_kept_though_no_tree_grants_it() {
     let chr = char_with_skills(4106, &[(ILLEGAL_SKILL, 1, 0)]);
     let bundle = data::model::Player::from_char(&world.data, &chr);
     assert_eq!(book_of(&bundle), vec![(ILLEGAL_SKILL, 1)]);
-    assert!(bundle.illegal_skills.is_empty());
+    commons::assert_empty!(bundle.illegal_skills);
 }
 
 /// **Noble skills are re-derived from the `nobless` column at load and are not

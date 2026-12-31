@@ -39,7 +39,7 @@ pub(crate) fn hp_pair(world: &World, object_id: i32) -> Option<(f64, f64)> {
     world
         .objects
         .get_component::<Vitals>(&object_id)
-        .map(|v| (v.cur_hp, v.max_hp as f64))
+        .map(|v| (v.cur_hp, f64::from(v.max_hp)))
 }
 
 /// A creature's HP as a fraction of its maximum, `0.0..=1.0` — Java's
@@ -61,7 +61,7 @@ pub(crate) fn hp_fraction(world: &World, object_id: i32) -> Option<f64> {
         .objects
         .get_component::<Vitals>(&object_id)
         .filter(|v| v.max_hp > 0)
-        .map(|v| v.cur_hp / v.max_hp as f64)
+        .map(|v| v.cur_hp / f64::from(v.max_hp))
 }
 
 /// Java `getCurrentHpPercent()` over a creature or a door, which keeps its HP
@@ -159,8 +159,8 @@ pub(crate) fn spend_mp(world: &mut World, object_id: i32, amount: f64) {
 
 pub(crate) fn restore_hp_mp(world: &mut World, object_id: i32) {
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&object_id) {
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
+        v.cur_hp = f64::from(v.max_hp);
+        v.cur_mp = f64::from(v.max_mp);
     }
 }
 
@@ -226,7 +226,7 @@ pub(crate) fn vitals_pair(
 
 pub(crate) fn absorb_into_hp(world: &mut World, attacker: i32, absorbed: f64) {
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&attacker) {
-        v.cur_hp = (v.cur_hp + absorbed).min(v.max_hp as f64);
+        v.cur_hp = (v.cur_hp + absorbed).min(f64::from(v.max_hp));
     }
 }
 /// The additive modifier standing on `stat`, defaulting to the additive
@@ -253,22 +253,22 @@ pub(crate) fn get_value(world: &World, object_id: i32, stat: Stat) -> Option<f64
     let combat = || world.objects.get_component::<CombatStats>(&object_id);
     let vitals = || world.objects.get_component::<Vitals>(&object_id);
     Some(match stat {
-        Stat::StatStr => base()?.str_ as f64,
-        Stat::StatDex => base()?.dex as f64,
-        Stat::StatCon => base()?.con as f64,
-        Stat::StatInt => base()?.int_ as f64,
-        Stat::StatWit => base()?.wit as f64,
-        Stat::StatMen => base()?.men as f64,
-        Stat::MaxHp => vitals()?.max_hp as f64,
-        Stat::MaxMp => vitals()?.max_mp as f64,
+        Stat::StatStr => f64::from(base()?.str_),
+        Stat::StatDex => f64::from(base()?.dex),
+        Stat::StatCon => f64::from(base()?.con),
+        Stat::StatInt => f64::from(base()?.int_),
+        Stat::StatWit => f64::from(base()?.wit),
+        Stat::StatMen => f64::from(base()?.men),
+        Stat::MaxHp => f64::from(vitals()?.max_hp),
+        Stat::MaxMp => f64::from(vitals()?.max_mp),
         Stat::PhysicalAttack => combat()?.p_atk,
         Stat::MagicalAttack => combat()?.m_atk,
         Stat::PhysicalDefence => combat()?.p_def,
         Stat::MagicalDefence => combat()?.m_def,
-        Stat::PhysicalAttackSpeed => combat()?.p_atk_spd as f64,
-        Stat::MagicAttackSpeed => combat()?.m_atk_spd as f64,
-        Stat::AccuracyCombat => combat()?.accuracy as f64,
-        Stat::AccuracyMagic => combat()?.magic_accuracy as f64,
+        Stat::PhysicalAttackSpeed => f64::from(combat()?.p_atk_spd),
+        Stat::MagicAttackSpeed => f64::from(combat()?.m_atk_spd),
+        Stat::AccuracyCombat => f64::from(combat()?.accuracy),
+        Stat::AccuracyMagic => f64::from(combat()?.magic_accuracy),
         Stat::CriticalRate => combat()?.crit_hit,
         Stat::CriticalRateSkill => combat()?.p_skill_crit_rate,
         Stat::MagicCriticalRate => combat()?.m_crit_hit,

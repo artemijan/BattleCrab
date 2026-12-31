@@ -1,8 +1,9 @@
-//! Elemental attributes (G19, PLAN_G19_ATTRIBUTES.md): `calcAttributeBonus`'s
+//! Elemental attributes (G19, `PLAN_G19_ATTRIBUTES.md)`: `calcAttributeBonus`'s
 //! arithmetic and the damage behavior —
 //! resistance reduces, Surrender-style debuffs restore, Holy Weapon elects.
 
 use super::*;
+use data::model::formulas::land_rate::LandRateBounds;
 
 use data::model::components::skills::Buffs;
 use data::model::formulas::land_rate::calc_attribute_bonus;
@@ -71,8 +72,8 @@ fn cast_damage(world: &mut World, caster: i32, target: i32, skill: &Skill) -> f6
 fn attribute_bonus_curve_and_caps() {
     assert_eq!(calc_attribute_bonus(0.0, 0.0), 1.0);
     assert_eq!(calc_attribute_bonus(50.0, 50.0), 1.0);
-    assert!((calc_attribute_bonus(20.0, 0.0) - 1.031324).abs() < 1e-4);
-    assert!((calc_attribute_bonus(0.0, 20.0) - 0.968675).abs() < 1e-4);
+    assert!((calc_attribute_bonus(20.0, 0.0) - 1.031_324).abs() < 1e-4);
+    assert!((calc_attribute_bonus(0.0, 20.0) - 0.968_675).abs() < 1e-4);
     assert_eq!(calc_attribute_bonus(300.0, 0.0), 1.25, "capped above");
     assert_eq!(calc_attribute_bonus(0.0, 300.0), 0.75, "capped below");
 
@@ -88,7 +89,7 @@ fn attribute_bonus_curve_and_caps() {
         1.0,
         0.0,
         1.0,
-        Default::default(),
+        LandRateBounds::default(),
     );
     let strong = formulas::land_rate::calc_effect_land_rate(
         40,
@@ -100,7 +101,7 @@ fn attribute_bonus_curve_and_caps() {
         1.0,
         0.0,
         1.0,
-        Default::default(),
+        LandRateBounds::default(),
     );
     assert!(weak > strong);
 }
@@ -141,7 +142,7 @@ fn fire_resistance_reduces_and_surrender_restores() {
     // folded on read (NPCs keep no StatModifiers), so damage climbs past the
     // neutral case (net res −20 vs the skill's attack 20).
     if let Some(b) = world.objects.get_component_mut::<Buffs>(&resistant) {
-        b.0.clear()
+        b.0.clear();
     }
     world.objects.add_components(
         &resistant,

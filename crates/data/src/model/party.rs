@@ -1,6 +1,6 @@
 //! Port of `model/Party` (the state; the packet flows live in
 //! `game_loop/party.rs`) and the pure party XP-split math from
-//! `Party.distributeXpAndSp`. Duels are out of scope — see PLAN_G10_SOCIAL.md.
+//! `Party.distributeXpAndSp`. Duels are out of scope — see `PLAN_G10_SOCIAL.md`.
 
 use rustc_hash::FxHashSet;
 use std::collections::BTreeMap;
@@ -26,6 +26,7 @@ pub enum LootRule {
 
 impl LootRule {
     /// `getSysStringId` — for `REQUESTING_APPROVAL…`/`PARTY_LOOT_WAS_CHANGED…`.
+    #[must_use]
     pub fn sys_string_id(self) -> i32 {
         match self {
             Self::FindersKeepers => 487,
@@ -39,9 +40,11 @@ impl LootRule {
     /// Random/by-turn looter selection; the `*_INCLUDING_SPOIL` variants share
     /// the same selection for normal drops and additionally spread spoil loot
     /// (see `includes_spoil`).
+    #[must_use]
     pub fn is_random(self) -> bool {
         matches!(self, Self::Random | Self::RandomIncludingSpoil)
     }
+    #[must_use]
     pub fn is_by_turn(self) -> bool {
         matches!(self, Self::ByTurn | Self::ByTurnIncludingSpoil)
     }
@@ -50,6 +53,7 @@ impl LootRule {
     /// kept by the sweeper. Java `getActualLooter(spoil=true)` only assigns a
     /// party looter for the `*_INCLUDING_SPOIL` types; every other rule leaves
     /// spoil loot with the caster.
+    #[must_use]
     pub fn includes_spoil(self) -> bool {
         matches!(
             self,
@@ -93,6 +97,7 @@ pub struct Party {
 }
 
 impl Party {
+    #[must_use]
     pub fn new(leader: i32, distribution: LootRule, seq: u64) -> Self {
         Self {
             members: vec![leader],
@@ -106,14 +111,17 @@ impl Party {
         }
     }
 
+    #[must_use]
     pub fn leader(&self) -> i32 {
         self.members[0]
     }
 
+    #[must_use]
     pub fn is_leader(&self, object_id: i32) -> bool {
         self.leader() == object_id
     }
 
+    #[must_use]
     pub fn contains(&self, object_id: i32) -> bool {
         self.members.contains(&object_id)
     }
@@ -124,6 +132,7 @@ impl Party {
 pub const BONUS_EXP_SP: [f64; 9] = [1.0, 1.3, 1.35, 1.4, 1.55, 1.6, 1.7, 1.8, 2.0];
 
 /// `getBaseExpSpBonus(membersCount)`.
+#[must_use]
 pub fn base_exp_sp_bonus(members_count: usize) -> f64 {
     if members_count < 2 {
         return 1.0;
@@ -133,6 +142,7 @@ pub fn base_exp_sp_bonus(members_count: usize) -> f64 {
 
 /// `getExpBonus`/`getSpBonus` (no instances): base bonus × the party rate for
 /// parties of 2+, plain base bonus solo.
+#[must_use]
 pub fn exp_sp_bonus(members_count: usize, party_rate: f64) -> f64 {
     if members_count < 2 {
         base_exp_sp_bonus(members_count)
@@ -145,6 +155,7 @@ pub fn exp_sp_bonus(members_count: usize, party_rate: f64) -> f64 {
 /// reward a member keeps, by their level gap to the top rewarded level.
 /// `gaps` are inclusive `(from, to)` ranges paired with `percents`; a gap
 /// outside every range keeps **nothing** (Java only rewards inside a range).
+#[must_use]
 pub fn highfive_cutoff_percent(
     level_diff: i32,
     gaps: &[(i32, i32)],
@@ -159,6 +170,7 @@ pub fn highfive_cutoff_percent(
 /// `getValidMembers` — which rewarded members share the split, per
 /// `PartyXpCutoffMethod`. Takes `(object_id, level)` pairs; returns the
 /// valid subset's object ids.
+#[must_use]
 pub fn valid_members(
     members: &[(i32, i32)],
     top_level: i32,
@@ -173,10 +185,15 @@ pub fn valid_members(
             .map(|&(id, _)| id)
             .collect(),
         "percentage" => {
-            let sq_sum: i64 = members.iter().map(|&(_, l)| (l as i64) * (l as i64)).sum();
+            let sq_sum: i64 = members
+                .iter()
+                .map(|&(_, l)| i64::from(l) * i64::from(l))
+                .sum();
             members
                 .iter()
-                .filter(|&&(_, l)| (l as i64) * (l as i64) * 100 >= sq_sum * cutoff_percent as i64)
+                .filter(|&&(_, l)| {
+                    i64::from(l) * i64::from(l) * 100 >= sq_sum * cutoff_percent as i64
+                })
                 .map(|&(id, _)| id)
                 .collect()
         }
@@ -185,10 +202,13 @@ pub fn valid_members(
             if n < 2 {
                 return members.iter().map(|&(id, _)| id).collect();
             }
-            let sq_sum: i64 = members.iter().map(|&(_, l)| (l as i64) * (l as i64)).sum();
+            let sq_sum: i64 = members
+                .iter()
+                .map(|&(_, l)| i64::from(l) * i64::from(l))
+                .sum();
             members
                 .iter()
-                .filter(|&&(_, l)| (l as i64) * (l as i64) >= sq_sum / (n * n))
+                .filter(|&&(_, l)| i64::from(l) * i64::from(l) >= sq_sum / (n * n))
                 .map(|&(id, _)| id)
                 .collect()
         }

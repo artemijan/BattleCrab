@@ -52,13 +52,13 @@ pub const SLOT_FEET: i64 = 0x1000;
 pub const SLOT_BACK: i64 = 0x2000;
 pub const SLOT_LR_HAND: i64 = 0x4000;
 pub const SLOT_FULL_ARMOR: i64 = 0x8000;
-pub const SLOT_HAIR: i64 = 0x010000;
-pub const SLOT_ALLDRESS: i64 = 0x020000;
-pub const SLOT_HAIR2: i64 = 0x040000;
-pub const SLOT_HAIRALL: i64 = 0x080000;
-pub const SLOT_R_BRACELET: i64 = 0x100000;
-pub const SLOT_L_BRACELET: i64 = 0x200000;
-pub const SLOT_DECO: i64 = 0x400000;
+pub const SLOT_HAIR: i64 = 0x0001_0000;
+pub const SLOT_ALLDRESS: i64 = 0x0002_0000;
+pub const SLOT_HAIR2: i64 = 0x0004_0000;
+pub const SLOT_HAIRALL: i64 = 0x0008_0000;
+pub const SLOT_R_BRACELET: i64 = 0x0010_0000;
+pub const SLOT_L_BRACELET: i64 = 0x0020_0000;
+pub const SLOT_DECO: i64 = 0x0040_0000;
 pub const SLOT_BELT: i64 = 0x1000_0000;
 pub const SLOT_BROOCH: i64 = 0x2000_0000;
 pub const SLOT_BROOCH_JEWEL: i64 = 0x4000_0000;
@@ -84,6 +84,7 @@ pub const TYPE2_OTHER: i32 = 5;
 /// Also serves callers outside this module (the enchant loader resolves
 /// `<item slot=…>` strings the same way). An unknown name is Java's `null`
 /// body part, which nothing can equip: `SLOT_NONE` here.
+#[must_use]
 pub fn slot_mask(name: &str) -> i64 {
     match name {
         "shirt" | "underwear" => SLOT_UNDERWEAR,
@@ -168,10 +169,12 @@ pub struct ItemData {
 }
 
 impl ItemData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         Self::load_from_with(file_path, true)
     }
@@ -209,11 +212,13 @@ impl ItemData {
         self.by_id.values()
     }
 
+    #[must_use]
     pub fn get(&self, item_id: i32) -> Option<&ItemTemplate> {
         self.by_id.get(&item_id)
     }
 
     /// The `<stats>` combat bonuses of an equipable item, if it declared any.
+    #[must_use]
     pub fn item_stats(&self, item_id: i32) -> Option<&ItemStats> {
         self.stat_bonuses.get(&item_id)
     }
@@ -221,6 +226,7 @@ impl ItemData {
     /// The item's `<set name="armor_type"/>`, or `ArmorType::None` when
     /// undeclared/unknown (Java's `ArmorType.NONE` default). Weapons/etc items
     /// report `None` — the armor condition only inspects chest/legs armor.
+    #[must_use]
     pub fn armor_type(&self, item_id: i32) -> ArmorType {
         self.armor_types.get(&item_id).copied().unwrap_or_default()
     }
@@ -228,6 +234,7 @@ impl ItemData {
     /// The item's `<set name="weapon_type"/>`, or `WeaponType::None` when
     /// undeclared/unknown (non-weapons report `None`). Read for the equipped
     /// weapon by the weapon-conditioned passive check.
+    #[must_use]
     pub fn weapon_type(&self, item_id: i32) -> WeaponType {
         self.weapon_types.get(&item_id).copied().unwrap_or_default()
     }
@@ -239,34 +246,40 @@ impl ItemData {
 
     /// `Weapon.getSoulShotCount()` — shots consumed per soulshot charge; 0 when
     /// the weapon can't take soulshots (Java's default `_soulShotCount = 0`).
+    #[must_use]
     pub fn soulshot_count(&self, weapon_item_id: i32) -> i32 {
         self.shot_counts(weapon_item_id).0
     }
 
     /// `Weapon.getSpiritShotCount()` — shots consumed per spiritshot charge.
+    #[must_use]
     pub fn spiritshot_count(&self, weapon_item_id: i32) -> i32 {
         self.shot_counts(weapon_item_id).1
     }
 
     /// `Weapon.isAttackWeapon()`: false for the fishing rods and the flags,
     /// which cannot attack. True for every other item id.
+    #[must_use]
     pub fn is_attack_weapon(&self, weapon_item_id: i32) -> bool {
         !self.non_attack_weapons.contains(&weapon_item_id)
     }
 
     /// `Weapon.useWeaponSkillsOnly()`: the holder may cast only the weapon's
     /// own skills.
+    #[must_use]
     pub fn uses_weapon_skills_only(&self, weapon_item_id: i32) -> bool {
         self.weapon_skills_only.contains(&weapon_item_id)
     }
 
     /// `ItemTemplate.getAutoDestroyTime()` when positive: the item's own
     /// ground lifetime in ms, before the config delays.
+    #[must_use]
     pub fn auto_destroy_ms(&self, item_id: i32) -> Option<i32> {
         self.auto_destroy_ms.get(&item_id).copied()
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             by_id: FxHashMap::default(),
@@ -318,6 +331,7 @@ impl ItemData {
     /// Synthetic catalog for unit tests that need specific templates without
     /// reading `dist/game` XML.
     #[doc(hidden)]
+    #[must_use]
     pub fn from_templates(templates: Vec<ItemTemplate>) -> Self {
         Self {
             by_id: templates.into_iter().map(|t| (t.item_id, t)).collect(),
@@ -395,7 +409,7 @@ impl ItemData {
                 ItemHandler::None => t.item_skills.iter().all(|&(id, level)| {
                     skills
                         .get(id, level)
-                        .is_some_and(|s| s.has_teleport_effect())
+                        .is_some_and(super::model::skill::Skill::has_teleport_effect)
                 }),
                 ItemHandler::ItemSkills => t.item_skills.iter().any(|&(id, level)| {
                     skills
@@ -413,6 +427,7 @@ impl ItemData {
 
     /// `Player.findFistsWeaponItem(classId)`: the race/archetype fist template
     /// a bare-handed player's `getActiveWeaponItem()` returns.
+    #[must_use]
     pub fn fists_item_id(class_id: i32) -> i32 {
         match class_id {
             0x00..=0x09 => 246, // Human Fighter Fist

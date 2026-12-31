@@ -3,7 +3,7 @@
 use super::*;
 
 /// `//teleport x y z` moves the GM to those coordinates and broadcasts a
-/// TeleportToLocation.
+/// `TeleportToLocation`.
 #[test]
 fn admin_teleport_moves_gm_to_coords() {
     let (mut world, ..) = admin_world();

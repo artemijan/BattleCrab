@@ -23,7 +23,7 @@ const MONSTERS: [i32; 8] = [
 const MIN_LEVEL: i32 = 76;
 const MAX_LEVEL: i32 = 85;
 const COUNT: &str = "KillCounts";
-const SUBJUGATION: i32 = 580011;
+const SUBJUGATION: i32 = 580_011;
 
 pub(in crate::scripts) const QUEST: ErtheiaDragonValleyHunt = ErtheiaDragonValleyHunt {
     id: 10800,

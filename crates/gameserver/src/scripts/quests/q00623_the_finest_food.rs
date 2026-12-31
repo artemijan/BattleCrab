@@ -122,7 +122,7 @@ impl QuestScript for Q00623TheFinestFood {
                         // nothing. The three item bands keep their odds; the
                         // last band, the plain adena + XP prize, takes the rest.
                         ctx.give_adena(73000, true);
-                        ctx.add_exp_and_sp(230000, 18200);
+                        ctx.add_exp_and_sp(230_000, 18200);
                     }
                     ctx.exit_quest(true, true);
                     Some(event.to_string())

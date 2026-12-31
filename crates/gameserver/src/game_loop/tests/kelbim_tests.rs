@@ -45,7 +45,7 @@ fn to_kelbim(world: &mut World, device: i32) -> i32 {
     assert_eq!((within(world), kelbim_status(world)), (RAID.len(), 1));
     pass(world, 301);
     assert_eq!(kelbim_status(world), 2);
-    assert!(living(world, KELBIM).is_empty());
+    commons::assert_empty!(living(world, KELBIM));
     pass(world, 25);
     living(world, KELBIM)[0]
 }
@@ -98,7 +98,7 @@ fn kelbim_calls_his_guards_and_falls() {
     give_quest(&mut world, PLAYER, Q10841, "1");
     let kelbim = to_kelbim(&mut world, device);
     strike(&mut world, kelbim, 0.85);
-    assert!(living(&world, GUARD).is_empty());
+    commons::assert_empty!(living(&world, GUARD));
     let mut guards = 0;
     for (stage, health) in [(2, 0.79), (3, 0.59), (4, 0.39), (5, 0.19), (6, 0.04)] {
         for npc in [GUARD, GUARDIANS[0], GUARDIANS[1]] {
@@ -134,7 +134,7 @@ fn kelbim_calls_his_guards_and_falls() {
     pass(&mut world, 1801);
     appear(&mut world);
     assert_eq!((within(&world), living(&world, GUARD).len()), (0, 0));
-    assert!(living(&world, EXIT).is_empty());
+    commons::assert_empty!(living(&world, EXIT));
     assert_eq!(kelbim_status(&world), 3);
 
     drain(&mut rx);
@@ -165,7 +165,7 @@ fn he_shakes_the_place() {
         .map(|c| c.0.skill_id);
     let spells = [23693, 23694, 23695, 23700];
     assert!(cast.is_some_and(|s| spells.contains(&s)), "F242: {cast:?}");
-    assert!(casts(&mut world, shouts[0], None, 5).is_empty());
+    commons::assert_empty!(casts(&mut world, shouts[0], None, 5));
     pass(&mut world, 56);
     assert!(!living(&world, SHOUT).contains(&shouts[0]));
 }

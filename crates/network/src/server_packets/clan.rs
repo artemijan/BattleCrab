@@ -25,6 +25,7 @@ pub struct PledgeStanding {
 /// zero, and a state byte. The state is 2 when learned, 1 when learnable
 /// (the clan level is met and the previous node, or either alternative, is
 /// known), else 0.
+#[must_use]
 pub fn ex_pledge_mastery_info(
     clan: &data::model::clan::Clan,
     masteries: &data::clan_mastery_data::ClanMasteryData,
@@ -47,16 +48,15 @@ pub fn ex_pledge_mastery_info(
         };
         w.write_u8(if clan.has_mastery(m.id) {
             2
-        } else if available {
-            1
         } else {
-            0
+            u8::from(available)
         });
     }
     w.into_bytes()
 }
 
 /// Port of `pledgeV2/ExPledgeSkillInfo`.
+#[must_use]
 pub fn ex_pledge_skill_info(id: i32, level: i32, time_left: i32, availability: u8) -> Vec<u8> {
     opcodes::EX_PLEDGE_SKILL_INFO.packet(&[I32(id), I32(level), I32(time_left), U8(availability)])
 }
@@ -66,6 +66,7 @@ pub fn ex_pledge_skill_info(id: i32, level: i32, time_left: i32, availability: u
 /// then its state (0 locked below the product's clan level, 2 available),
 /// the adena and fame prices, the level, and the activation and stock fields
 /// Java leaves at zero.
+#[must_use]
 pub fn ex_pledge_item_list(
     clan_level: i32,
     shop: &data::clan_shop_data::ClanShopData,
@@ -97,6 +98,7 @@ pub fn ex_pledge_item_list(
 
 /// Port of `pledgeV2/ExPledgeItemBuy`: 0 success, 1 invalid, 2 locked,
 /// 3 requirements not met.
+#[must_use]
 pub fn ex_pledge_item_buy(result: i32) -> Vec<u8> {
     opcodes::EX_PLEDGE_ITEM_BUY.ints(&[result])
 }
@@ -110,6 +112,7 @@ const CONTRIBUTION_FAME_TIERS: [i32; 5] = [1300, 3300, 5400, 10300, 10600];
 /// then the next tier as reputation, -1, 0 and fame. With four or more claims
 /// the tier is computed: `15000 × claims` and `10600 + (claims − 4) × 200`.
 /// These display figures are not what the reward pays.
+#[must_use]
 pub fn ex_pledge_contribution_info(score: i32, total: i32, claims: i32) -> Vec<u8> {
     let mut w = opcodes::EX_PLEDGE_CONTRIBUTION_INFO.writer();
     w.write_i32(score);
@@ -132,6 +135,7 @@ pub fn ex_pledge_contribution_info(score: i32, total: i32, claims: i32) -> Vec<u
 /// (`%-24s`), the pledge type, and the cycle's two scores: current and total
 /// for cycle 1, previous and previous total for any other. Java wrote no
 /// scores for a cycle other than 0 or 1, which broke the rows (plan F11).
+#[must_use]
 pub fn ex_pledge_contribution_rank(
     cycle: u8,
     rows: &[(String, i32, data::model::clan::MemberContribution)],
@@ -143,15 +147,12 @@ pub fn ex_pledge_contribution_rank(
         w.write_i32(order as i32 + 1);
         w.write_string(&format!("{name:<24}"));
         w.write_i32(*pledge_type);
-        match cycle {
-            1 => {
-                w.write_i32(c.current);
-                w.write_i32(c.total);
-            }
-            _ => {
-                w.write_i32(c.previous);
-                w.write_i32(c.total_previous);
-            }
+        if cycle == 1 {
+            w.write_i32(c.current);
+            w.write_i32(c.total);
+        } else {
+            w.write_i32(c.previous);
+            w.write_i32(c.total_previous);
         }
     }
     w.into_bytes()
@@ -160,6 +161,7 @@ pub fn ex_pledge_contribution_rank(
 /// Port of `pledgeV2/ExPledgeMissionInfo`: the row count, then per mission
 /// its id, progress and client status byte (0 hidden, 1 locked, 2 available,
 /// 3 completed).
+#[must_use]
 pub fn ex_pledge_mission_info(rows: &[(i32, i32, u8)]) -> Vec<u8> {
     opcodes::EX_PLEDGE_MISSION_INFO.rows(rows, |&(id, progress, status)| {
         [I32(id), I32(progress), U8(status)]
@@ -168,11 +170,13 @@ pub fn ex_pledge_mission_info(rows: &[(i32, i32, u8)]) -> Vec<u8> {
 
 /// Port of `pledgeV2/ExPledgeMissionRewardCount`: claims made, claims
 /// available.
+#[must_use]
 pub fn ex_pledge_mission_reward_count(done: i32, available: i32) -> Vec<u8> {
     opcodes::EX_PLEDGE_MISSION_REWARD_COUNT.ints(&[done, available])
 }
 
 /// Port of `pledgeV2/ExPledgeAnnounce`: the clan notice and its on/off flag.
+#[must_use]
 pub fn ex_pledge_announce(notice: &str, enabled: bool) -> Vec<u8> {
     let mut w = opcodes::EX_PLEDGE_ANNOUNCE.writer();
     w.write_sized_string(notice);
@@ -183,6 +187,7 @@ pub fn ex_pledge_announce(notice: &str, enabled: bool) -> Vec<u8> {
 /// Port of `pledgeV2/ExPledgeShowInfoUpdate` — the clan window's level
 /// panel: the clan id, then `ClanLevelData`'s next-level cost and the common
 /// and elite caps at the clan's level.
+#[must_use]
 pub fn ex_pledge_show_info_update(
     clan: &data::model::clan::Clan,
     levels: &data::clan_level_data::ClanLevelData,
@@ -237,6 +242,7 @@ pub fn write_pledge_state(
 }
 
 /// Port of `serverpackets/PledgeShowInfoUpdate` — the clan-info refresh.
+#[must_use]
 pub fn pledge_show_info_update(
     server_id: i32,
     clan: &data::model::clan::Clan,
@@ -254,6 +260,7 @@ pub fn pledge_show_info_update(
 /// Port of `serverpackets/PledgeInfo` — the compact clan name/ally answer
 /// to `RequestPledgeInfo`, sent when the client needs a clan's display names
 /// (e.g. rendering another player's pledge).
+#[must_use]
 pub fn pledge_info(server_id: i32, clan: &data::model::clan::Clan) -> Vec<u8> {
     opcodes::PLEDGE_INFO.packet(&[
         I32(server_id), // Config.SERVER_ID
@@ -265,6 +272,7 @@ pub fn pledge_info(server_id: i32, clan: &data::model::clan::Clan) -> Vec<u8> {
 
 /// Port of `serverpackets/PledgeShowMemberListUpdate` — one member's
 /// online-status/level/unit refresh, pushed to the rest of the clan.
+#[must_use]
 pub fn pledge_show_member_list_update(m: &data::model::clan::ClanMember, online: bool) -> Vec<u8> {
     opcodes::PLEDGE_SHOW_MEMBER_LIST_UPDATE.packet(&[
         Str(&m.name),
@@ -282,6 +290,7 @@ pub fn pledge_show_member_list_update(m: &data::model::clan::ClanMember, online:
 /// Port of `serverpackets/AskJoinPledge` — the clan-invite confirm dialog on
 /// the invited player's screen. Java appends the pledge-type int only when
 /// non-zero (the academy/sub-unit variant of the dialog).
+#[must_use]
 pub fn ask_join_pledge(
     requestor_oid: i32,
     requestor_name: &str,
@@ -300,6 +309,7 @@ pub fn ask_join_pledge(
 
 /// Port of `serverpackets/JoinPledge` — tells the accepting client which clan
 /// it just entered (sent before the roster/info burst).
+#[must_use]
 pub fn join_pledge(clan_id: i32) -> Vec<u8> {
     opcodes::JOIN_PLEDGE.ints(&[clan_id])
 }
@@ -307,6 +317,7 @@ pub fn join_pledge(clan_id: i32) -> Vec<u8> {
 /// Port of `serverpackets/PledgeShowMemberListAdd` — one new member appended
 /// to the other members' open clan windows. Only sent for a member who just
 /// accepted, so the online field is always their object id.
+#[must_use]
 pub fn pledge_show_member_list_add(m: &data::model::clan::ClanMember) -> Vec<u8> {
     opcodes::PLEDGE_SHOW_MEMBER_LIST_ADD.packet(&[
         Str(&m.name),
@@ -321,12 +332,14 @@ pub fn pledge_show_member_list_add(m: &data::model::clan::ClanMember) -> Vec<u8>
 
 /// Port of `serverpackets/PledgeShowMemberListDelete` — one member removed
 /// from the online members' clan windows (leave/oust).
+#[must_use]
 pub fn pledge_show_member_list_delete(name: &str) -> Vec<u8> {
     opcodes::PLEDGE_SHOW_MEMBER_LIST_DELETE.packet(&[Str(name)])
 }
 
 /// Port of `serverpackets/ExPledgeCount` — the member-count refresh the
 /// Classic client shows in the clan window header.
+#[must_use]
 pub fn ex_pledge_count(count: i32) -> Vec<u8> {
     opcodes::EX_PLEDGE_COUNT.ints(&[count])
 }
@@ -334,12 +347,14 @@ pub fn ex_pledge_count(count: i32) -> Vec<u8> {
 /// Port of `serverpackets/PledgeShowMemberListDeleteAll` — the opcode-only
 /// packet that tells the client to close/clear its clan window. Sent to each
 /// member when their clan is dissolved (`//pledge dismiss`).
+#[must_use]
 pub fn pledge_show_member_list_delete_all() -> Vec<u8> {
     opcodes::PLEDGE_SHOW_MEMBER_LIST_DELETE_ALL.packet(&[])
 }
 
 /// Port of `serverpackets/PledgeSkillList` — the clan window's skill tab:
 /// the main set, then the squad skills as `(sub type, skill id, level)`.
+#[must_use]
 pub fn pledge_skill_list(skills: &[(i32, i32)], sub_skills: &[(i32, i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_PLEDGE_SKILL_LIST.writer();
     w.write_i32(skills.len() as i32);
@@ -359,6 +374,7 @@ pub fn pledge_skill_list(skills: &[(i32, i32)], sub_skills: &[(i32, i32, i32)]) 
 }
 
 /// Port of `serverpackets/PledgeSkillListAdd` — one clan skill just learned.
+#[must_use]
 pub fn pledge_skill_list_add(skill_id: i32, level: i32) -> Vec<u8> {
     opcodes::EX_PLEDGE_SKILL_LIST_ADD.ints(&[skill_id, level])
 }
@@ -415,6 +431,7 @@ pub fn gm_view_pledge_info(
 /// window shows. The int is Java's `ClanEntryStatus` ordinal: 0 DEFAULT,
 /// 1 WAITING (clanless, application pending), 2 ORDERED (leader of a
 /// recruiting clan).
+#[must_use]
 pub fn ex_pledge_recruit_apply_info(status: i32) -> Vec<u8> {
     0x140_i16.ints(&[status])
 }
@@ -424,6 +441,7 @@ pub fn ex_pledge_recruit_apply_info(status: i32) -> Vec<u8> {
 /// `(clan_id, ally_id, crest_id, ally_crest_id, name, leader_name, level,
 /// member_count, karma, information, application_type, recruit_type)` —
 /// already the caller's sorted/filtered/paginated slice.
+#[must_use]
 pub fn ex_pledge_recruit_board_search(
     current_page: i32,
     total_matching: usize,
@@ -468,6 +486,7 @@ pub fn ex_pledge_recruit_board_search(
 
 /// Port of `serverpackets/ExPledgeRecruitInfo` (0xFE:0x13F) — a clan's
 /// summary for the recruitment UI, with its founded sub-units.
+#[must_use]
 pub fn ex_pledge_recruit_info(clan: &data::model::clan::Clan) -> Vec<u8> {
     let mut w = 0x13F_i16.writer();
     w.write_string(&clan.name);
@@ -484,18 +503,21 @@ pub fn ex_pledge_recruit_info(clan: &data::model::clan::Clan) -> Vec<u8> {
 
 /// Port of `serverpackets/ManagePledgePower` — the rank-privilege editor's
 /// answer: the (possibly just-updated) privilege mask of one rank.
+#[must_use]
 pub fn manage_pledge_power(rank: i32, action: i32, privs: i32) -> Vec<u8> {
     opcodes::MANAGE_PLEDGE_POWER.ints(&[rank, action, privs])
 }
 
 /// Port of `serverpackets/PledgePowerGradeList` — the rank list (rank id +
 /// `party`, the latter always 0 as in Java's `RankPrivs`).
+#[must_use]
 pub fn pledge_power_grade_list(ranks: &[i32]) -> Vec<u8> {
     opcodes::EX_PLEDGE_POWER_GRADE_LIST.rows(ranks, |&rank| [I32(rank), I32(0)])
 }
 
 /// Port of `serverpackets/PledgeReceivePowerInfo` — one member's rank + the
 /// privilege mask that rank currently holds.
+#[must_use]
 pub fn pledge_receive_power_info(power_grade: i32, name: &str, privs: i32) -> Vec<u8> {
     opcodes::EX_PLEDGE_RECEIVE_POWER_INFO.packet(&[I32(power_grade), Str(name), I32(privs)])
 }
@@ -506,6 +528,7 @@ pub fn pledge_receive_power_info(power_grade: i32, name: &str, privs: i32) -> Ve
 /// `clan_name` is always the clan's own name; Salvation no longer names the
 /// sub-unit. `partner_name` is Java's `getApprenticeOrSponsorName()`: this
 /// member's apprentice if they sponsor one, else their sponsor, else empty.
+#[must_use]
 pub fn pledge_receive_member_info(
     m: &data::model::clan::ClanMember,
     clan_name: &str,
@@ -525,6 +548,7 @@ pub fn pledge_receive_member_info(
 /// Entries: `(clan_name, state_ordinal, remaining_time, score, progress,
 /// kill_to_start)`; `progress` is `ClanWar.calculateWarProgress` as an
 /// ordinal.
+#[must_use]
 pub fn pledge_receive_war_list(tab: i32, wars: &[(String, i32, i32, i32, i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_PLEDGE_RECEIVE_WAR_LIST.writer();
     w.write_i32(tab);
@@ -542,6 +566,7 @@ pub fn pledge_receive_war_list(tab: i32, wars: &[(String, i32, i32, i32, i32, i3
 
 /// Port of `serverpackets/SurrenderPledgeWar` — the ack sent to the player who
 /// declared defeat.
+#[must_use]
 pub fn surrender_pledge_war(pledge_name: &str, player_name: &str) -> Vec<u8> {
     opcodes::SURRENDER_PLEDGE_WAR.packet(&[Str(pledge_name), Str(player_name)])
 }
@@ -549,6 +574,7 @@ pub fn surrender_pledge_war(pledge_name: &str, player_name: &str) -> Vec<u8> {
 /// Port of `serverpackets/AskJoinAlly` — the alliance-invite dialog on the
 /// target clan leader's screen: the inviter's object id, their alliance's
 /// name, a string the client reads and drops, and the inviter's name.
+#[must_use]
 pub fn ask_join_ally(requestor_oid: i32, requestor_name: &str, ally_name: &str) -> Vec<u8> {
     opcodes::ASK_JOIN_ALLIANCE.packet(&[
         I32(requestor_oid),
@@ -561,6 +587,7 @@ pub fn ask_join_ally(requestor_oid: i32, requestor_name: &str, ally_name: &str) 
 /// Port of `serverpackets/AllianceInfo` — the ally window: header (name,
 /// totals, leader clan + player) and one row per member clan
 /// `(name, level, leader_name, total, online)`.
+#[must_use]
 pub fn alliance_info(
     ally_name: &str,
     total: i32,
@@ -591,6 +618,7 @@ pub fn alliance_info(
 /// founded sub-unit to the clan window. Salvation never sends it
 /// (`Clan.createSubPledge` has the broadcast commented out), and neither does
 /// the port.
+#[must_use]
 pub fn pledge_receive_sub_pledge_created(pledge_id: i32, name: &str, leader_name: &str) -> Vec<u8> {
     opcodes::EX_PLEDGE_RECEIVE_SUB_PLEDGE_CREATED.packet(&[
         I32(1),
@@ -602,12 +630,14 @@ pub fn pledge_receive_sub_pledge_created(pledge_id: i32, name: &str, leader_name
 
 /// Port of `serverpackets/PledgeCrest` — the small clan-crest bitmap answer
 /// to `RequestPledgeCrest`. `data` is `None` for a missing/unset crest.
+#[must_use]
 pub fn pledge_crest(server_id: i32, crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
     crest_bitmap(opcodes::PLEDGE_CREST, server_id, crest_id, data)
 }
 
 /// Port of `serverpackets/AllyCrest` — the ally-crest bitmap answer to
 /// `RequestAllyCrest`.
+#[must_use]
 pub fn ally_crest(server_id: i32, crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
     crest_bitmap(opcodes::ALLIANCE_CREST, server_id, crest_id, data)
 }
@@ -625,6 +655,7 @@ fn crest_bitmap(opcode: u8, server_id: i32, crest_id: i32, data: Option<&[u8]>) 
 /// Port of `serverpackets/ExPledgeEmblem` — one 14336-byte chunk of the large
 /// clan-crest bitmap (Java sends up to 5 chunks; on this dist's 2176-byte cap
 /// a large crest always fits in a single chunk, but the loop is kept general).
+#[must_use]
 pub fn ex_pledge_emblem(
     server_id: i32,
     clan_id: i32,
@@ -647,6 +678,7 @@ pub fn ex_pledge_emblem(
 /// Port of `serverpackets/ExPledgeRecruitBoardDetail` (0xFE:0x142) — the
 /// full detail pane for one recruiting clan (the board search only carries
 /// the short `information` blurb).
+#[must_use]
 pub fn ex_pledge_recruit_board_detail(recruit: &PledgeRecruitInfo) -> Vec<u8> {
     opcodes::EX_PLEDGE_RECRUIT_BOARD_DETAIL.packet(&[
         I32(recruit.clan_id),
@@ -661,6 +693,7 @@ pub fn ex_pledge_recruit_board_detail(recruit: &PledgeRecruitInfo) -> Vec<u8> {
 /// Port of `serverpackets/ExPledgeWaitingListApplied` (0xFE:0x143) — the
 /// clan + application detail shown to a clanless player checking their own
 /// pending application.
+#[must_use]
 pub fn ex_pledge_waiting_list_applied(
     clan: &data::model::clan::Clan,
     recruit: Option<&PledgeRecruitInfo>,
@@ -680,12 +713,14 @@ pub fn ex_pledge_waiting_list_applied(
 
 /// Port of `serverpackets/ExPledgeWaitingList` (0xFE:0x144) — a clan
 /// leader's applicant queue, `(player_id, name, class_id, level)` rows.
+#[must_use]
 pub fn ex_pledge_waiting_list(applicants: &[(i32, String, i32, i32)]) -> Vec<u8> {
     opcodes::EX_PLEDGE_WAITING_LIST.rows(applicants, |a| [I32(a.0), Str(&a.1), I32(a.2), I32(a.3)])
 }
 
 /// Port of `serverpackets/ExPledgeWaitingUser` (0xFE:0x145) — one
 /// applicant's detail (their message to the clan).
+#[must_use]
 pub fn ex_pledge_waiting_user(player_id: i32, message: &str) -> Vec<u8> {
     opcodes::EX_PLEDGE_WAITING_USER.packet(&[I32(player_id), Str(message)])
 }
@@ -693,6 +728,7 @@ pub fn ex_pledge_waiting_user(player_id: i32, message: &str) -> Vec<u8> {
 /// Port of `serverpackets/ExPledgeDraftListSearch` (0xFE:0x146) — the
 /// leader's search of clanless players, `(player_id, name, karma, class_id,
 /// level)` rows.
+#[must_use]
 pub fn ex_pledge_draft_list_search(rows: &[(i32, String, i32, i32, i32)]) -> Vec<u8> {
     opcodes::EX_PLEDGE_DRAFT_LIST_SEARCH.rows(rows, |r| {
         [I32(r.0), Str(&r.1), I32(r.2), I32(r.3), I32(r.4)]
@@ -701,6 +737,7 @@ pub fn ex_pledge_draft_list_search(rows: &[(i32, String, i32, i32, i32)]) -> Vec
 
 /// Port of `serverpackets/ExPledgeWaitingListAlarm` (0xFE:0x147) — the
 /// opcode-only ping that tells a clan leader a new application arrived.
+#[must_use]
 pub fn ex_pledge_waiting_list_alarm() -> Vec<u8> {
     opcodes::EX_PLEDGE_WAITING_LIST_ALARM.packet(&[])
 }

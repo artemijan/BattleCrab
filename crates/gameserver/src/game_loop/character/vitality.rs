@@ -45,11 +45,10 @@ pub(crate) fn vitality_points(world: &World, object_id: i32) -> i32 {
     world
         .objects
         .get_component::<Player>(&object_id)
-        .map(|p| {
+        .map_or(0, |p| {
             p.vitality_points
                 .clamp(MIN_VITALITY_POINTS, MAX_VITALITY_POINTS)
         })
-        .unwrap_or(0)
 }
 
 /// `PlayerStat.getVitalityExpBonus` — the exp/sp multiplier vitality itself
@@ -109,7 +108,7 @@ fn bonus_multiplier(world: &World, object_id: i32, stat: Stat, max: f64) -> f64 
 /// line first, then the at-maximum / fully-exhausted edge line, then
 /// `ExVitalityPointInfo`, the `broadcastUserInfo` pair (Java scopes it to the
 /// `VITA_FAME` component; this port resends the whole packet — the same
-/// approach the rest of the port takes to component-scoped UserInfo updates),
+/// approach the rest of the port takes to component-scoped `UserInfo` updates),
 /// and finally the party window's vitality field.
 ///
 /// **Deliberate deviation, at operator request:** the `YOUR_VITALITY_HAS_DECREASED`
@@ -183,7 +182,7 @@ pub(crate) fn update_vitality_points(
         return false;
     }
 
-    let mut points = value as f64;
+    let mut points = f64::from(value);
     if use_rates {
         if is_lucky(world, object_id) {
             return false;
@@ -218,11 +217,11 @@ pub(crate) fn update_vitality_points(
 
     let current = vitality_points(world, object_id);
     let target = if points > 0.0 {
-        (current as f64 + points).min(MAX_VITALITY_POINTS as f64)
+        (f64::from(current) + points).min(f64::from(MAX_VITALITY_POINTS))
     } else {
-        (current as f64 + points).max(MIN_VITALITY_POINTS as f64)
+        (f64::from(current) + points).max(f64::from(MIN_VITALITY_POINTS))
     };
-    if (target - current as f64).abs() <= 1e-6 {
+    if (target - f64::from(current)).abs() <= 1e-6 {
         return false;
     }
     set_vitality_points(world, object_id, target as i32, quiet)
@@ -246,13 +245,13 @@ pub(crate) fn kill_vitality_delta(
     if npc_level <= 0 || npc_exp_reward <= 0.0 || (is_boss && consume_by_boss == 0) {
         return 0;
     }
-    let level_gap = (player_level - npc_level).max(1) as f64;
+    let level_gap = f64::from((player_level - npc_level).max(1));
     let divisor = if player_level < 85 {
         1000.0
     } else if is_boss {
-        consume_by_boss as f64
+        f64::from(consume_by_boss)
     } else {
-        world.cfg.npc.vitality_consume_by_mob as f64
+        f64::from(world.cfg.npc.vitality_consume_by_mob)
     };
     // Java: `Math.max((int) ((exp / divisor) * levelGap), 1)` — the int cast
     // truncates before the max, so any sub-1 result still costs 1 point.

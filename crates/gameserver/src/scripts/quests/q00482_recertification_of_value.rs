@@ -37,7 +37,7 @@ const SUMMON_BUFFS: [i32; 10] = [4322, 4323, 5637, 4324, 4325, 4326, 4328, 4329,
 const HASTE: i32 = 4327;
 const HASTE2: i32 = 5632;
 const CUBIC: i32 = 4338;
-const TOWER_OF_INSOLENCE: (i32, i32, i32) = (114312, 13413, -5096);
+const TOWER_OF_INSOLENCE: (i32, i32, i32) = (114_312, 13413, -5096);
 
 const MIN_LEVEL: i32 = 48;
 const KILL_COUNT_VAR: &str = "KillCount";

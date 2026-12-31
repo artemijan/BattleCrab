@@ -69,6 +69,7 @@ pub enum ElementalItemType {
 
 impl ElementalItemType {
     /// `getMaxLevel`.
+    #[must_use]
     pub fn max_level(self) -> i32 {
         match self {
             Self::Stone | Self::StoneSuper => 3,
@@ -109,6 +110,7 @@ pub struct ElementalAttributeData {
 
 impl ElementalAttributeData {
     /// Java skips an id with no item template.
+    #[must_use]
     pub fn load_from(root: &str, item_data: &ItemData) -> Self {
         let path = format!("{root}{ELEMENTAL_ATTRIBUTE_DATA_FILE}");
         let Ok(content) = std::fs::read_to_string(&path) else {
@@ -149,22 +151,26 @@ impl ElementalAttributeData {
     }
 
     /// `getItemElemental`.
+    #[must_use]
     pub fn get(&self, item_id: i32) -> Option<&ElementalItem> {
         self.items.get(&item_id)
     }
 
     /// `getItemElement`; `None` for Java's `NONE`.
+    #[must_use]
     pub fn item_element(&self, item_id: i32) -> Option<Element> {
         self.get(item_id).map(|i| i.element)
     }
 
     /// `getMaxElementLevel`, -1 for an item that is not a stone.
+    #[must_use]
     pub fn max_element_level(&self, item_id: i32) -> i32 {
         self.get(item_id).map_or(-1, |i| i.kind.max_level())
     }
 
     /// `isSuccess`'s chance in percent, `None` when it always takes (a grade
     /// below S, or an energy).
+    #[must_use]
     pub fn chance(
         &self,
         chances: &crate::config::AttributeSystemConfig,
@@ -185,10 +191,12 @@ impl ElementalAttributeData {
         Some(chances.chance[row][column])
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.items.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }

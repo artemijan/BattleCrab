@@ -46,7 +46,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `pump`: `mergeAdd` onto the element stat the effected is strongest
         // in — one qualified contribution per element, of which the fold
         // keeps exactly one (see `StatQualifier::StrongestAttackAttribute`).
-        "AttackAttributeAdd" => crate::model::stats::Element::ALL
+        "AttackAttributeAdd" => Element::ALL
             .into_iter()
             .map(|el| {
                 cx.fixed_stat_mod(
@@ -234,7 +234,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             } else {
                 Stat::BonusSp
             },
-            crate::model::stats::StatModifierType::Diff,
+            StatModifierType::Diff,
             param("amount").unwrap_or(0.0),
             None,
         )],
@@ -331,20 +331,20 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `AbstractStatAddEffect`s.
         "SummonPoints" => vec![cx.fixed_stat_mod(
             Stat::MaxSummonPoints,
-            crate::model::stats::StatModifierType::Diff,
+            StatModifierType::Diff,
             param("amount").unwrap_or(0.0),
             None,
         )],
         "MpShield" => vec![cx.fixed_stat_mod(
             Stat::ManaShieldPercent,
-            crate::model::stats::StatModifierType::Diff,
+            StatModifierType::Diff,
             param("amount").unwrap_or(0.0),
             None,
         )],
         "TransferDamageToPlayer" => vec![
             cx.fixed_stat_mod(
                 Stat::TransferDamageToPlayer,
-                crate::model::stats::StatModifierType::Diff,
+                StatModifierType::Diff,
                 param("amount").unwrap_or(0.0),
                 None,
             ),
@@ -429,7 +429,7 @@ fn resist_abnormal_by_category(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> 
 fn enlarge_abnormal_slot(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     value_at(cx.params, "slots", cx.level)
         .and_then(|v| v.parse::<f64>().ok())
-        .map(|slots| {
+        .map_or_default(|slots| {
             vec![skill::effects::SkillEffect::StatModifier(
                 skill::effects::StatModifierEffect {
                     stat: Stat::MaxBuffSlots,
@@ -443,7 +443,6 @@ fn enlarge_abnormal_slot(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
                 },
             )]
         })
-        .unwrap_or_default()
 }
 
 /// `EnlargeSlot` — Expand Inventory/Warehouse/Trade/Common Craft/Dwarven
@@ -451,8 +450,8 @@ fn enlarge_abnormal_slot(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
 /// Java `EnlargeSlot extends AbstractStatEffect` reads
 /// `amount` + a `type` string picking one of 6 `Stat`s; an
 /// absent `type` (Expand Inventory) defaults to
-/// INVENTORY_NORMAL. Expand Trade carries two effect blocks
-/// per level, one TRADE_BUY one TRADE_SELL. The 1-name-1-stat
+/// `INVENTORY_NORMAL`. Expand Trade carries two effect blocks
+/// per level, one `TRADE_BUY` one `TRADE_SELL`. The 1-name-1-stat
 /// `EFFECT_REGISTRY` can't express the type-selected stat, so
 /// without this arm the effect fell through and these
 /// passives did nothing.
@@ -493,7 +492,7 @@ fn stat_bonus_ordinal(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     vec![cx.fixed_stat_mod(stat, StatModifierType::Diff, ordinal as f64, None)]
 }
 
-/// `SkillMastery` stores the **BaseStat ordinal**, not a
+/// `SkillMastery` stores the **`BaseStat` ordinal**, not a
 /// magnitude — `calcSkillMastery` reads it back through
 /// `BaseStat.values()[val]` to pick which stat's bonus
 /// drives the proc chance.
@@ -504,7 +503,7 @@ fn skill_mastery(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
             mode: StatModifierType::Diff,
             // The **Rust** discriminant, parsed by name — see
             // `BaseStat` for why the Java ordinal must not be copied across.
-            amount: cx.parsed("stat").unwrap_or(BaseStat::Str).ordinal() as f64,
+            amount: f64::from(cx.parsed("stat").unwrap_or(BaseStat::Str).ordinal()),
             armor_condition: 0,
             weapon_condition: 0,
             qualifier: None,
@@ -523,30 +522,28 @@ fn skill_mastery(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
 /// one carrier, declares no `chance`, so it drains on every
 /// qualifying hit.
 fn mp_vampiric_attack(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
-    cx.param("amount")
-        .map(|amount| {
-            let chance = cx.param("chance").unwrap_or(100.0);
-            vec![
-                cx.fixed_stat_mod(
-                    Stat::AbsorbManaDamagePercent,
-                    StatModifierType::Diff,
-                    amount / 100.0,
-                    None,
-                ),
-                cx.fixed_stat_mod(
-                    Stat::MpVampiricSum,
-                    StatModifierType::Diff,
-                    amount * chance,
-                    None,
-                ),
-            ]
-        })
-        .unwrap_or_default()
+    cx.param("amount").map_or_default(|amount| {
+        let chance = cx.param("chance").unwrap_or(100.0);
+        vec![
+            cx.fixed_stat_mod(
+                Stat::AbsorbManaDamagePercent,
+                StatModifierType::Diff,
+                amount / 100.0,
+                None,
+            ),
+            cx.fixed_stat_mod(
+                Stat::MpVampiricSum,
+                StatModifierType::Diff,
+                amount * chance,
+                None,
+            ),
+        ]
+    })
 }
 
 /// `AttackAttribute` / `DefenceAttribute` — the elemental attribute pair
-/// (PLAN_G19_ATTRIBUTES.md):
-/// one flat StatModifier per element named in the
+/// (`PLAN_G19_ATTRIBUTES.md)`:
+/// one flat `StatModifier` per element named in the
 /// (comma-separable) `attribute` param, default FIRE —
 /// Java's `Stat.valueOf(attribute + "_POWER"/"_RES")`.
 fn attack_defence_attribute(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
@@ -588,8 +585,8 @@ fn damage_by_attack(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
 /// buffs (Wind Walk, Agility) loaded with an empty effect
 /// list and did nothing — server or client.
 /// `Speed.pump` merges the amount onto **six** speed
-/// stats: RUN/WALK, SWIM_RUN/SWIM_WALK and
-/// FLY_RUN/FLY_WALK. The two fly stats are dropped here
+/// stats: RUN/WALK, `SWIM_RUN/SWIM_WALK` and
+/// `FLY_RUN/FLY_WALK`. The two fly stats are dropped here
 /// and the drop is inert: nothing on this port reads
 /// `FLY_RUN_SPEED`, because `UserInfo` derives a rider's
 /// flight speed from the *run* speed
@@ -820,14 +817,7 @@ fn stat_up(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     stats
         .unwrap_or_default()
         .into_iter()
-        .map(|stat| {
-            cx.fixed_stat_mod(
-                stat,
-                crate::model::stats::StatModifierType::Diff,
-                amount,
-                None,
-            )
-        })
+        .map(|stat| cx.fixed_stat_mod(stat, StatModifierType::Diff, amount, None))
         .collect()
 }
 

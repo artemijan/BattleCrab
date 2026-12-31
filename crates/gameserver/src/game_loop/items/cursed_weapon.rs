@@ -1,4 +1,4 @@
-//! Cursed weapons — the autonomous gameplay loop (G28, PLAN_G28_CURSED_WEAPONS.md).
+//! Cursed weapons — the autonomous gameplay loop (G28, `PLAN_G28_CURSED_WEAPONS.md`).
 //!
 //! The activation engine (`activate` / `end_of_life`) lives in
 //! [`crate::game_loop::admin::cursed_weapons`], where the `//cw_*` GM commands drove it
@@ -129,7 +129,7 @@ fn drop_weapon(world: &mut World, idx: usize, monster_oid: i32, looter: i32) {
 
     // Java's `checkDrop` arms the life task for the FULL duration (not
     // durationLost) — the ground weapon lives just as long as a wielded one.
-    let deadline = now_millis() + (duration as i64) * MILLIS_PER_MINUTE;
+    let deadline = now_millis() + i64::from(duration) * MILLIS_PER_MINUTE;
     {
         let cw = &mut world.cursed_weapons[idx];
         cw.is_activated = false;
@@ -368,7 +368,7 @@ pub(crate) fn increase_kills(world: &mut World, idx: usize) {
         }
     }
 
-    world.cursed_weapons[idx].end_time -= (duration_lost as i64) * MILLIS_PER_MINUTE;
+    world.cursed_weapons[idx].end_time -= i64::from(duration_lost) * MILLIS_PER_MINUTE;
     crate::game_loop::admin::cursed_weapons::save_data(world, idx);
     // `end_time` moved earlier — re-arm so the shortened life is real.
     arm_expiry(world, idx);

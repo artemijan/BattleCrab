@@ -154,7 +154,7 @@ fn q10284_acquisition_of_divine_sword() {
     assert_eq!(killed, 5);
     assert_eq!(quest_cond(&world, PLAYER, Q10284), Some(6), "F207");
     seconds(&mut world, 4);
-    assert!(says(&drain(&mut rx), 1801099), "Kegor's thanks");
+    assert!(says(&drain(&mut rx), 1_801_099), "Kegor's thanks");
     warp_to_npc(&mut world, kegor);
     first_talk(&mut world, PLAYER, kegor);
     assert!(quest_completed(&world, PLAYER, Q10284));
@@ -175,8 +175,8 @@ fn the_mithril_mine_closes_when_kegor_falls() {
     drain(&mut rx);
     let mob = inner(&world, 22766)[0];
     game_loop::npc::death::npc_do_die(&mut world, kegor, mob);
-    assert!(says(&drain(&mut rx), 1801098), "his last line");
-    assert!(!says(&drain(&mut outsider), 1801098), "kept inside");
+    assert!(says(&drain(&mut rx), 1_801_098), "his last line");
+    assert!(!says(&drain(&mut outsider), 1_801_098), "kept inside");
     seconds(&mut world, 62);
     assert_eq!(inside(&world), 0, "closed after a minute");
     feed_kegor(&mut world);
@@ -218,7 +218,7 @@ fn q10285_meeting_sirra() {
     assert_eq!(inner(&world, 32762).len(), 1, "F207: Sirra is back");
     let sirra = inner_talk(&mut world, 32762, Q10285);
     event(&mut world, sirra, Q10285, "32762-08.html");
-    assert!(inner(&world, 32762).is_empty());
+    commons::assert_empty!(inner(&world, 32762));
     let jinia = inner_talk(&mut world, JINIA, Q10285);
     event(&mut world, jinia, Q10285, "32760-12.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10285), Some(7));
@@ -227,14 +227,14 @@ fn q10285_meeting_sirra() {
     event(&mut world, jinia, Q10285, "32760-14.html");
     assert_eq!(inside(&world), 0);
     let (x, y, _) = at(&world, PLAYER);
-    assert_eq!((x, y), (113793, -109342), "outside the castle");
+    assert_eq!((x, y), (113_793, -109_342), "outside the castle");
 
     let steward = beside(&mut world, 32029);
     talk(&mut world, steward, Q10285);
     assert_eq!(quest_cond(&world, PLAYER, Q10285), Some(8));
     event(&mut world, steward, Q10285, "TELEPORT");
     let (x, y, _) = at(&world, PLAYER);
-    assert_eq!((x, y), (103045, -124361));
+    assert_eq!((x, y), (103_045, -124_361));
 
     let gate = beside(&mut world, 32781);
     talk(&mut world, gate, "IceQueensCastle");
@@ -244,7 +244,7 @@ fn q10285_meeting_sirra() {
     drain(&mut rx);
     warp_to_npc(&mut world, soldier);
     game_loop::quests::dispatch::handle_creature_see_sweep(&mut world);
-    assert!(says(&drain(&mut rx), 1801096), "the soldier's blessing");
+    assert!(says(&drain(&mut rx), 1_801_096), "the soldier's blessing");
     let aggro = world.comp::<model::npc::AggroList>(soldier);
     assert!(!aggro.0.is_empty(), "he turns on the knights");
 
@@ -262,7 +262,7 @@ fn q10285_meeting_sirra() {
     let mut movie = false;
     for _ in 0..230 {
         advance_world(&mut world, data::model::ticks::ms_to_ticks(1000));
-        heard |= says(&drain(&mut rx), 1801125);
+        heard |= says(&drain(&mut rx), 1_801_125);
         movie |= world.objects.has_component::<InMovie>(&PLAYER);
         assert!(inside(&world) != 0 || movie, "still in the castle");
     }
@@ -287,7 +287,7 @@ fn the_steward_and_jinia_at_the_gate() {
     set_level(&mut world, PLAYER, 82);
     talk(&mut world, steward, "FreyasSteward");
     let (x, y, _) = at(&world, PLAYER);
-    assert_eq!((x, y), (103045, -124361));
+    assert_eq!((x, y), (103_045, -124_361));
     let jinia = beside(&mut world, 32781);
     event(&mut world, jinia, "Jinia", "check");
     event(&mut world, jinia, "Jinia", "check");
@@ -332,7 +332,7 @@ fn q10289_gives_the_recipe_named() {
 fn q10289_darkness_then_splendor() {
     let (mut world, _rx) = ti_world(82);
     let mate = PLAYER + 1;
-    let _mate_rx = ingame_player(&mut world, 2, mate, -114500, 255000, -1440);
+    let _mate_rx = ingame_player(&mut world, 2, mate, -114_500, 255_000, -1440);
     make_party(&mut world, &[PLAYER, mate], LootRule::FindersKeepers);
     created(&mut world, Q10289);
     let greymore = beside(&mut world, 32757);
@@ -378,7 +378,7 @@ fn q10286_the_hideout() {
     event(&mut world, jinia, Q10286, "32760-08.html");
     assert_eq!(inside(&world), 0);
     let (x, y, _) = at(&world, PLAYER);
-    assert_eq!((x, y), (113793, -109342), "outside the castle");
+    assert_eq!((x, y), (113_793, -109_342), "outside the castle");
 }
 
 /// Jinia, Kegor, Jinia, and one scroll. F176, F208.
@@ -489,7 +489,7 @@ fn to_stage_3(world: &mut World, knight: i32, glakias: i32, last: i32) {
     slay(world, PLAYER, felled);
     fight_on(world, 30);
     let (_, y, _) = at(world, throne);
-    assert!(y > -115500, "a knight's fall brings her down, {y}");
+    assert!(y > -115_500, "a knight's fall brings her down, {y}");
     strike(world, throne, 0.5);
     strike(world, throne, 0.01);
     assert!(inner(world, 29177).is_empty(), "she withdraws");
@@ -507,7 +507,7 @@ fn to_stage_3(world: &mut World, knight: i32, glakias: i32, last: i32) {
     slay(world, PLAYER, captain);
     fight_on(world, 83);
     assert_eq!(world.instances.status(inside(world)), 4);
-    assert!(inner(world, 29178).is_empty());
+    commons::assert_empty!(inner(world, 29178));
     assert_eq!(inner(world, last).len(), 1, "the last Freya");
 }
 
@@ -596,7 +596,10 @@ fn the_fight_with_freya() {
         "Kegor is after her"
     );
     warp_to_npc(&mut world, kegor);
-    assert!(page_after(&mut world, &mut rx, |w| first_talk(w, PLAYER, kegor)).is_empty());
+    assert_eq!(
+        page_after(&mut world, &mut rx, |w| first_talk(w, PLAYER, kegor)),
+        ""
+    );
     event(&mut world, kegor, BATTLE, "killFreya");
     assert_eq!(quest_cond(&world, PLAYER, Q10286), Some(6), "F208: alive");
 

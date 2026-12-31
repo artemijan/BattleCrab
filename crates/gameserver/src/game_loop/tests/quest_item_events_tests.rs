@@ -72,7 +72,7 @@ fn a_traded_stack_is_a_new_instance_unless_it_merges() {
     let _partner_rx = ingame_player(&mut world, 2, MATE, SPOT.0, SPOT.1, SPOT.2);
     inventory::add_inventory_item(&mut world, MATE, AIR_STONE, 5);
     world.pending_item_events.clear();
-    let src = inv_item(&world, MATE, AIR_STONE).cloned().unwrap();
+    let src = inv_item(&world, MATE, AIR_STONE).copied().unwrap();
     inventory::give_transferred_item(&mut world, PLAYER, &src, 1);
     assert_eq!(world.pending_item_events, vec![(PLAYER, AIR_STONE, true)]);
     world.pending_item_events.clear();

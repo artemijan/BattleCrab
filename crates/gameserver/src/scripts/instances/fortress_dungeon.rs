@@ -28,7 +28,7 @@ const DUNGEON: ResidenceDungeon = ResidenceDungeon {
         &[25579, 25582, 25585, 25588],
         &[25589, 25592, 25593],
     ],
-    gang_at: (53319, 245814, -6576, 0),
+    gang_at: (53319, 245_814, -6576, 0),
     refused,
     quest: "Q00511_AwlUnderFoot",
     mark: 9797,
@@ -84,10 +84,10 @@ impl QuestScript for FortressDungeon {
 
     /// `spawnTask`, named by its instance, whose status is the gangs beaten.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        DUNGEON.on_timer_event(ctx, event)
+        DUNGEON.on_timer_event(ctx, event);
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        DUNGEON.on_kill(ctx)
+        DUNGEON.on_kill(ctx);
     }
 }

@@ -7,7 +7,7 @@ use data::model::components::player::LastFolkNpc;
 use data::model::components::skills::SkillBook;
 
 const PLAYER: i32 = 7511;
-const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
+const SPOT: (i32, i32, i32) = (-114_500, 255_000, -1440);
 const HARDIN: i32 = 33870;
 
 const HUMAN: i32 = 0;
@@ -112,7 +112,7 @@ fn hardin_reawakens_and_records_the_original_class() {
     assert_eq!(item_count(&world, PLAYER, CHAOS_POMANDER), 2);
     let book = &world.comp::<SkillBook>(PLAYER).0;
     assert!(!book.contains_key(&10105), "removed for the new class");
-    assert!(!drain(&mut rx).is_empty());
+    assert_ne!(drain(&mut rx), [] as [std::vec::Vec<u8>; 0]);
 
     // A second re-awakening keeps the first original class.
     give_item(&mut world, PLAYER, 990_103, CHAOS_ESSENCE, 1);

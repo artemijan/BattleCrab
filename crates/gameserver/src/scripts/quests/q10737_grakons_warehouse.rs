@@ -25,7 +25,7 @@ const MAX_LEVEL: i32 = 20;
 /// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
-const WEAPONS_HAVE_BEEN_ADDED_TO_YOUR_INVENTORY: i32 = 1032201;
+const WEAPONS_HAVE_BEEN_ADDED_TO_YOUR_INVENTORY: i32 = 1_032_201;
 
 pub struct Q10737GrakonsWarehouse;
 

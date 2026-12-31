@@ -214,7 +214,7 @@ fn a_sale_is_refunded_for_the_same_price() {
     assert_eq!(sword.object_id, sword_oid);
     assert_eq!(sword.enchant_level, 5);
     let (_, refund) = parse_sell_window(&sell_window_of(&drain(&mut rx)));
-    assert!(refund.is_empty());
+    commons::assert_empty!(refund);
 }
 
 /// `RequestRefundItem` refuses a slot that is not there, and a buyer with no

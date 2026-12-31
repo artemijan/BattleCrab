@@ -42,7 +42,7 @@ fn onhit_world() -> (World, i32) {
     drain(&mut a_rx);
     // `Npc::for_test`'s 1 000 000 pool is clamped by the damage path's recalc;
     // start from the template's real max.
-    let max = world.vitals(npc_oid).max_hp as f64;
+    let max = f64::from(world.vitals(npc_oid).max_hp);
     set_hp(&mut world, npc_oid, max);
     (world, npc_oid)
 }
@@ -97,7 +97,7 @@ fn the_vampiric_cap_is_recoverable_hp_and_the_victim_scales_it() {
     let max_hp = world
         .objects
         .get_component::<data::model::components::stats::Vitals>(&ATTACKER)
-        .map(|v| v.max_hp as f64)
+        .map(|v| f64::from(v.max_hp))
         .expect("attacker");
     let ceiling = (max_hp * 0.7).floor();
     assert_eq!(
@@ -196,7 +196,7 @@ fn the_absorb_never_overheals_and_is_capped_by_the_victim() {
     set_add_modifier(&mut world, ATTACKER, Stat::VampiricSum, 10_000.0);
 
     // Nearly full: only 3 HP missing, so only 3 come back from a 100 drain.
-    let max = world.vitals(ATTACKER).max_hp as f64;
+    let max = f64::from(world.vitals(ATTACKER).max_hp);
     set_hp(&mut world, ATTACKER, max - 3.0);
     world.force_rolls([0]);
     combat::apply_attack_damage(&mut world, ATTACKER, mob, 100.0, false, false, None, 0);
@@ -340,7 +340,7 @@ fn a_reflected_hit_does_not_bounce_back() {
 }
 
 /// **A killing blow is not reflected** ("when killing blow is made, the target
-/// doesn't reflect"), and neither is a DoT tick.
+/// doesn't reflect"), and neither is a `DoT` tick.
 #[test]
 fn a_dead_target_and_a_dot_reflect_nothing() {
     let (mut world, mob) = onhit_world();
@@ -427,7 +427,7 @@ fn the_reflect_percentage_is_clamped_by_its_config_limit() {
     );
 }
 
-/// Java reads the PvP switches of the two absorbs from `PVP.ini` and the rest
+/// Java reads the `PvP` switches of the two absorbs from `PVP.ini` and the rest
 /// from `Player.ini`. Each file here also names the other's keys, with the
 /// value that must not be read.
 #[test]

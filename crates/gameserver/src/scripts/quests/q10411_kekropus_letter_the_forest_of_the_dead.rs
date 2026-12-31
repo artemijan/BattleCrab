@@ -17,8 +17,8 @@ const SOE_TOWN_OF_RUNE: i32 = 37118;
 const SOE_FOREST_OF_THE_DEAD: i32 = 37031;
 
 const MIN_LEVEL: i32 = 65;
-const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_70: i32 = 1802571;
-const FOREST_OF_THE_DEAD_IS_A_GOOD_HUNTING_ZONE: i32 = 1802558;
+const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_70: i32 = 1_802_571;
+const FOREST_OF_THE_DEAD_IS_A_GOOD_HUNTING_ZONE: i32 = 1_802_558;
 
 pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     name: QUEST_NAME,
@@ -37,7 +37,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     ext: ["html", "html"],
     reward_page: "02",
     scrolls: [SOE_TOWN_OF_RUNE, SOE_FOREST_OF_THE_DEAD],
-    reward: (942690, 226),
+    reward: (942_690, 226),
     reward_level: MIN_LEVEL,
     farewell: GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_70,
     good_hunting_zone: FOREST_OF_THE_DEAD_IS_A_GOOD_HUNTING_ZONE,

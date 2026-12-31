@@ -60,19 +60,23 @@ impl XmlTable for StaticObjectData {
 }
 
 impl StaticObjectData {
+    #[must_use]
     pub fn get(&self, id: i32) -> Option<&StaticObjectTemplate> {
         self.objects.iter().find(|o| o.id == id)
     }
 
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         Self::read(root)
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }

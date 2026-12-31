@@ -46,7 +46,7 @@ fn time_change(slots: &[&str], time: i32, debuff: bool) -> Skill {
         id: 9730,
         level: 1,
         effects: vec![SkillEffect::AbnormalTimeChange {
-            slots: slots.iter().map(|s| s.to_string()).collect(),
+            slots: slots.iter().map(std::string::ToString::to_string).collect(),
             time,
             debuff,
         }],

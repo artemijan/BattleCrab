@@ -70,14 +70,13 @@ pub(crate) fn apply_equipped_item_options(world: &mut World, player_oid: i32) {
     let equipped: Vec<i32> = world
         .objects
         .get_component::<Inventory>(&player_oid)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.items()
                 .iter()
                 .filter(|it| it.is_augmented() && inv.paperdoll_slot_of(it.object_id).is_some())
                 .map(|it| it.object_id)
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     for item_oid in equipped {
         apply_item_options(world, player_oid, item_oid);
     }
@@ -134,8 +133,7 @@ fn option_ids_of(world: &World, player_oid: i32, item_object_id: i32) -> Vec<i32
             inv.by_object_id(item_object_id)
                 .map(|it| (it.augment_option1, it.augment_option2))
         })
-        .map(|(a, b)| [a, b].into_iter().filter(|&id| id != 0).collect())
-        .unwrap_or_default()
+        .map_or_default(|(a, b)| [a, b].into_iter().filter(|&id| id != 0).collect())
 }
 
 /// `Options.apply(player)`: the skill halves, then the option's own effects —

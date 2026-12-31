@@ -15,7 +15,7 @@ pub struct PetSkillData {
 }
 
 impl PetSkillData {
-    /// A row whose skill SkillData does not have (at its level, level 1 for
+    /// A row whose skill `SkillData` does not have (at its level, level 1 for
     /// a growing row) is skipped with Java's log line.
     pub fn load_from(root: &str, skill_data: &crate::SkillData) -> Self {
         let mut skills: FxHashMap<i32, Vec<(i32, i32)>> = FxHashMap::default();
@@ -47,6 +47,7 @@ impl PetSkillData {
 
     /// `getAvailableLevel`: the highest level listed, or for a row of level 0
     /// the one that goes with the servitor's own. 0: not one of its skills.
+    #[must_use]
     pub fn available_level(
         &self,
         npc_id: i32,
@@ -84,6 +85,7 @@ impl PetSkillData {
 
     /// `getKnownSkill(pet, skillId)`: the row's level (a growing row at 1),
     /// `None` when the NPC has no row for the skill.
+    #[must_use]
     pub fn known_level(&self, npc_id: i32, skill_id: i32) -> Option<i32> {
         self.known_skills(npc_id)
             .find(|&(id, _)| id == skill_id)

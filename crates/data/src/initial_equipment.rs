@@ -26,6 +26,7 @@ pub struct InitialEquipmentData {
 }
 
 impl InitialEquipmentData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -48,7 +49,7 @@ impl InitialEquipmentData {
                         let Some(item_id) = attr_i32(&e, "id") else {
                             continue;
                         };
-                        let count = attr_i32(&e, "count").unwrap_or(1) as i64;
+                        let count = i64::from(attr_i32(&e, "count").unwrap_or(1));
                         let equipped = attr_str(&e, "equipped").as_deref() == Some("true");
                         by_class
                             .entry(class_id)
@@ -63,7 +64,7 @@ impl InitialEquipmentData {
                 }
             }
         }
-        let total: usize = by_class.values().map(|v| v.len()).sum();
+        let total: usize = by_class.values().map(std::vec::Vec::len).sum();
         info!(
             "InitialEquipmentData: Loaded gear for {} classes ({total} item entries).",
             by_class.len()
@@ -76,6 +77,7 @@ impl InitialEquipmentData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             by_class: FxHashMap::default(),

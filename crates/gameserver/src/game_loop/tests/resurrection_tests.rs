@@ -22,7 +22,7 @@ fn kill(world: &mut World, oid: i32, lost_exp: i64) {
     world.vitals_mut(oid).dead = true;
     // Deep inside level 40, so a restore does not relevel them.
     let exp = world.data.experience.exp_for_level(KILL_LEVEL) + BASE_EXP;
-    let p = &mut world.player_mut(oid);
+    let p = &mut *world.player_mut(oid);
     p.level = KILL_LEVEL;
     p.lost_exp_on_death = lost_exp;
     p.exp = exp;
@@ -163,7 +163,7 @@ fn restored_exp_relevels_and_works_off_karma() {
     let lvl40 = world.data.experience.exp_for_level(40);
     let lost = world.data.experience.exp_for_level(41) - lvl40;
     {
-        let p = &mut world.player_mut(CORPSE);
+        let p = &mut *world.player_mut(CORPSE);
         p.level = 39;
         p.exp = lvl40 - 1;
         p.lost_exp_on_death = lost;
@@ -243,7 +243,7 @@ fn accepting_after_already_respawning_does_nothing() {
 // ---------------------------------------------------------------------------
 
 /// A point inside castle 1's `SiegeZone`, and the castle it belongs to.
-const SIEGE_POS: (i32, i32, i32) = (-17964, 110730, -1000);
+const SIEGE_POS: (i32, i32, i32) = (-17964, 110_730, -1000);
 const SIEGE_CASTLE: i32 = 1;
 
 /// A world with a siege in progress over castle 1 and both actors standing in

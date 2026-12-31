@@ -43,10 +43,10 @@ pub async fn serve_spa(uri: Uri) -> Response {
 
 /// The headers the website's build asks for on every page. Empty for a website
 /// that is not built.
+#[must_use]
 pub fn site_headers() -> Vec<(HeaderName, HeaderValue)> {
     Assets::get(HEADERS_FILE)
-        .map(|file| headers_for_all_paths(&String::from_utf8_lossy(&file.data)))
-        .unwrap_or_default()
+        .map_or_default(|file| headers_for_all_paths(&String::from_utf8_lossy(&file.data)))
 }
 
 /// The `/*` rule of a Cloudflare `_headers` file. The other rules set how long

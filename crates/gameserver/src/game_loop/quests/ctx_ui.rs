@@ -7,7 +7,7 @@ use crate::game_loop::combat::target;
 use data::model::components::social::Quests;
 use data::model::quest;
 use network::server_packets;
-impl<'w> QuestCtx<'w> {
+impl QuestCtx<'_> {
     // --- Tutorial window / global-event helpers ----------------------------
 
     /// `QuestState.isMemoState`: the variable itself, with no STARTED gate.
@@ -20,14 +20,13 @@ impl<'w> QuestCtx<'w> {
         self.world
             .comp_opt::<Quests>(self.player)
             .and_then(|q| q.0.get(quest_name))
-            .map(|qs| {
+            .map_or(0, |qs| {
                 if qs.is_started() {
                     qs.get_int(quest::MEMO_VAR)
                 } else {
                     0
                 }
             })
-            .unwrap_or(0)
     }
 
     /// `player.getQuestState(name)` of another script, worked through: `f`
@@ -208,7 +207,7 @@ impl<'w> QuestCtx<'w> {
                 Some(ctx.npc),
                 list_id,
                 false,
-            )
+            );
         });
     }
 
@@ -289,7 +288,7 @@ impl<'w> QuestCtx<'w> {
         ));
     }
 
-    /// `ExShowScreenMessage` (the tutorial uses TOP_CENTER = 2).
+    /// `ExShowScreenMessage` (the tutorial uses `TOP_CENTER` = 2).
     pub fn show_screen_message(&mut self, text: &str, position: i32, time_ms: i32) {
         self.send(server_packets::ex_show_screen_message(
             text, position, time_ms,
@@ -311,8 +310,7 @@ impl<'w> QuestCtx<'w> {
     pub fn player_target_npc_id(&self) -> i32 {
         crate::game_loop::combat::target::current(self.world, self.player)
             .and_then(|oid| self.world.comp_opt::<data::model::npc::Npc>(oid))
-            .map(|n| n.npc_id)
-            .unwrap_or(0)
+            .map_or(0, |n| n.npc_id)
     }
 
     /// `Npc.dropItem(player, itemId, count)`: the item on the ground beside

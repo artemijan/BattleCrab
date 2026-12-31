@@ -21,7 +21,7 @@ use network::server_packets::ex_show_screen_message_npc_string_effect;
 const APHERUS: i32 = 25775;
 const SUBORDINATE: i32 = 25865;
 const GATES: [i32; 4] = [33133, 33134, 33135, 33136];
-const DOORS: [i32; 4] = [26210041, 26210042, 26210043, 26210044];
+const DOORS: [i32; 4] = [26_210_041, 26_210_042, 26_210_043, 26_210_044];
 const GUARDS: [i32; 3] = [25776, 25777, 25778];
 const KEY: i32 = 17373;
 const PRISON_ZONE: i32 = 60060;
@@ -40,9 +40,9 @@ const PRISON_Z: i32 = -867;
 
 const TOP_CENTER: i32 = 2;
 // NpcStringIds
-const GARDEN_DOOR_WAS_OPENED: i32 = 1811740;
-const S1_THE_KEY_DOES_NOT_MATCH: i32 = 1811202;
-const MOVED_TO_APHERUS_DIMENSION: i32 = 1811790;
+const GARDEN_DOOR_WAS_OPENED: i32 = 1_811_740;
+const S1_THE_KEY_DOES_NOT_MATCH: i32 = 1_811_202;
+const MOVED_TO_APHERUS_DIMENSION: i32 = 1_811_790;
 
 pub struct Apherus;
 

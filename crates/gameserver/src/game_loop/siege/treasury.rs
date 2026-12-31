@@ -245,8 +245,7 @@ pub(crate) fn remove_circlets_from_clan(world: &mut World, clan_id: i32, castle_
     let members: Vec<i32> = world
         .clans
         .get(&clan_id)
-        .map(|c| c.members.iter().map(|m| m.char_id).collect())
-        .unwrap_or_default();
+        .map_or_default(|c| c.members.iter().map(|m| m.char_id).collect());
     for oid in members {
         remove_circlet(world, oid, castle_id);
     }
@@ -482,12 +481,7 @@ pub(crate) fn set_door_upgrade(world: &mut World, door_id: i32, ratio: i32) {
 /// A ratio below 1 would *shrink* the door, so it clamps — Java's upgrade path
 /// can only ever raise it.
 fn apply_door_upgrade(world: &mut World, door_id: i32, ratio: i32) {
-    let base = world
-        .data
-        .door_data
-        .get(door_id)
-        .map(|t| t.hp_max)
-        .unwrap_or(0);
+    let base = world.data.door_data.get(door_id).map_or(0, |t| t.hp_max);
     let oid = find_upgradable_door(world, door_id);
     if let Some(oid) = oid
         && let Some(d) = world
@@ -549,12 +543,7 @@ pub(crate) fn remove_upgrade(world: &mut World, castle_id: i32) {
             continue;
         };
         crate::game_loop::upkeep::global_vars::remove(world, &door_upgrade_key(door_id));
-        let base = world
-            .data
-            .door_data
-            .get(door_id)
-            .map(|t| t.hp_max)
-            .unwrap_or(0);
+        let base = world.data.door_data.get(door_id).map_or(0, |t| t.hp_max);
         if let Some(d) = world
             .objects
             .get_component_mut::<data::model::door::Door>(&oid)

@@ -69,7 +69,7 @@ pub(crate) fn faction_call_on_attacked(
     for other in faction_recruits(
         world,
         npc_oid,
-        help_range as f64 + collision,
+        f64::from(help_range) + collision,
         target_pos.z,
         true,
     ) {
@@ -147,7 +147,7 @@ pub(crate) fn faction_call_on_kill(world: &mut World, npc_oid: i32, killer_oid: 
 
     // Java: `notifyEvent(EVT_AGGRESSION, killer, 1)` — hate on the *killer*
     // object (a summon aggroes the pack on itself, exactly as in Java).
-    for other in faction_recruits(world, npc_oid, help_range as f64, killer_pos.z, false) {
+    for other in faction_recruits(world, npc_oid, f64::from(help_range), killer_pos.z, false) {
         recruit_to_attack(world, other, killer_oid, 1.0);
         let attacker = pvp::acting_player(world, killer_oid);
         on_faction_call_script(world, other, npc_oid, attacker);
@@ -197,9 +197,9 @@ fn faction_recruits(
         // Java's explicit ±600 z band against the *target* — a helper on
         // another tower level never answers a call about a target it could
         // only reach by crossing floors.
-        let dist_sq = ((opos.x - pos.x) as f64).powi(2)
-            + ((opos.y - pos.y) as f64).powi(2)
-            + ((opos.z - pos.z) as f64).powi(2);
+        let dist_sq = f64::from(opos.x - pos.x).powi(2)
+            + f64::from(opos.y - pos.y).powi(2)
+            + f64::from(opos.z - pos.z).powi(2);
         if dist_sq > range * range || (opos.z - target_z).abs() > 600 {
             continue;
         }
@@ -319,7 +319,9 @@ fn recruit_to_attack(world: &mut World, recruit_oid: i32, target_oid: i32, hate:
             ai.attack_timeout_tick = world.tick + ATTACK_TIMEOUT_TICKS;
         }
     }
-    if crate::game_loop::npc::npc_template(world, recruit_oid).is_some_and(|t| t.is_monster()) {
+    if crate::game_loop::npc::npc_template(world, recruit_oid)
+        .is_some_and(data::npc_data::NpcTemplate::is_monster)
+    {
         crate::game_loop::npc::minions::on_assist(world, recruit_oid, target_oid);
     }
 }

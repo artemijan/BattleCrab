@@ -180,7 +180,8 @@ fn auto_destroy_delay(world: &World, item_id: i32, source: DropSource) -> Option
             }
         }
         DropSource::Player => {
-            let equipable = template.is_some_and(|t| t.is_equipable());
+            let equipable =
+                template.is_some_and(data::item_data::template::ItemTemplate::is_equipable);
             g.autodestroy_item_after > 0
                 && g.destroy_dropped_player_item
                 && (!equipable || g.destroy_equipable_player_item)
@@ -218,7 +219,7 @@ fn is_protected_drop(world: &World, item_id: i32, source: DropSource) -> bool {
                     .data
                     .item_data
                     .get(item_id)
-                    .is_some_and(|t| t.is_equipable())
+                    .is_some_and(data::item_data::template::ItemTemplate::is_equipable)
                     && !g.destroy_equipable_player_item
             } else {
                 true
@@ -236,8 +237,7 @@ pub(crate) fn ground_item_view(world: &World, oid: i32) -> Option<GroundItemView
         .data
         .item_data
         .get(g.item_id)
-        .map(|t| t.is_stackable)
-        .unwrap_or(false);
+        .is_some_and(|t| t.is_stackable);
     Some(GroundItemView {
         object_id: g.object_id,
         display_id: g.item_id,
@@ -529,8 +529,7 @@ pub(crate) fn link_pickup(world: &mut World, ground_oid: i32, looter: i32) {
         .objects
         .get_component::<data::model::components::social::PartyRef>(&looter)
         .and_then(|party| world.parties.get(&party.0))
-        .map(|party| party.members.clone())
-        .unwrap_or_default();
+        .map_or_default(|party| party.members.clone());
     world.unsaved_moves.link(ground_oid, looter);
     for member in party {
         world.unsaved_moves.link(ground_oid, member);
@@ -1145,7 +1144,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     if world
         .objects
         .get_component::<data::model::Player>(&player_oid)
-        .is_some_and(|p| p.is_flying())
+        .is_some_and(data::model::Player::is_flying)
     {
         return;
     }
@@ -1201,8 +1200,8 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     // `!player.isInsideRadius2D(_x, _y, 0, 150) || (Math.abs(_z - player.getZ()) > 50)`.
     // Note Java's radius test is 2D and *inclusive* (`distance <= radius`),
     // while the z test is a strict `>`.
-    let dx = (pkt.x - ppos.x) as i64;
-    let dy = (pkt.y - ppos.y) as i64;
+    let dx = i64::from(pkt.x - ppos.x);
+    let dy = i64::from(pkt.y - ppos.y);
     if ((dx * dx) + (dy * dy)) > (DROP_RADIUS * DROP_RADIUS)
         || (pkt.z - ppos.z).abs() > DROP_MAX_Z_DIFF
     {
@@ -1440,7 +1439,7 @@ pub(crate) fn store_all(world: &mut World) {
             .data
             .item_data
             .get(row.item_id)
-            .is_some_and(|t| t.is_equipable());
+            .is_some_and(data::item_data::template::ItemTemplate::is_equipable);
     }
     // An item whose dropper is still unsaved would be stored here and in their
     // rows: save them first.

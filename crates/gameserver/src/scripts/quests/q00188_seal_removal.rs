@@ -86,7 +86,7 @@ impl QuestScript for Q00188SealRemoval {
             "30970-03.html" if memo == 2 => {
                 ctx.give_adena(98583, true);
                 if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                    ctx.add_exp_and_sp(285935, 18711);
+                    ctx.add_exp_and_sp(285_935, 18711);
                 }
                 ctx.exit_quest(false, true);
             }

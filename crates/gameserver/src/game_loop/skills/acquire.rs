@@ -2,7 +2,7 @@
 //! every `AcquireSkillType` (the clan's PLEDGE info lives with the clan
 //! handlers), and the learnable-skill windows the trainers open.
 //!
-//! F93: Java's REVELATION_DUALCLASS learn refuses only a subclass that is not
+//! F93: Java's `REVELATION_DUALCLASS` learn refuses only a subclass that is not
 //! the dual class, so a player on the base class can learn the dual class's
 //! revelation skills (into the base class's book and the dual-class
 //! variables); the info request and the Monk of Chaos both require the dual
@@ -37,7 +37,7 @@ const ERTHEIA: i32 = 6;
 const REVELATION_MIN_LEVEL: i32 = 85;
 
 pub(super) fn known(world: &World, oid: i32) -> FxHashMap<i32, i32> {
-    world.comp_or(oid, Default::default(), |b: &SkillBook| b.0.clone())
+    world.comp_or(oid, FxHashMap::default(), |b: &SkillBook| b.0.clone())
 }
 
 fn player(world: &World, oid: i32) -> Option<&data::model::Player> {
@@ -234,10 +234,10 @@ impl Learn {
     fn show_skill_list(&self, world: &World) {
         match self.kind {
             AcquireSkillType::Subclass | AcquireSkillType::Dualclass => {
-                show_list_of(world, self.oid, self.kind)
+                show_list_of(world, self.oid, self.kind);
             }
             _ if is_fisherman(world, self.trainer) => {
-                show_list_of(world, self.oid, AcquireSkillType::Fishing)
+                show_list_of(world, self.oid, AcquireSkillType::Fishing);
             }
             _ => {}
         }
@@ -418,7 +418,7 @@ impl Learn {
         }
     }
 
-    /// The REVELATION / REVELATION_DUALCLASS learn after its class gate.
+    /// The REVELATION / `REVELATION_DUALCLASS` learn after its class gate.
     fn revelation(&self, world: &mut World, s: &SkillLearn, dual: bool) {
         let oid = self.oid;
         let awakened = player(world, oid).is_some_and(|p| p.level >= REVELATION_MIN_LEVEL)

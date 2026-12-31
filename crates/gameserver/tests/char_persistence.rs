@@ -4,6 +4,7 @@
 //! the stock `characters` schema. This is the heart of the G3 gate
 //! ("create a character, it persists, delete works").
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use data::model::char_data::{CharData, ItemRow};
@@ -21,7 +22,7 @@ fn new_char(name: &str) -> NewCharacter {
         hair_style: 2,
         hair_color: 3,
         x: -71338,
-        y: 258271,
+        y: 258_271,
         z: -3104,
         level: 1,
         exp: 0,
@@ -89,9 +90,9 @@ fn save_from(c: &CharData) -> db::PlayerSaveData {
         },
         items: c.items.clone(),
         skills: c.skills.clone(),
-        skills_by_index: Default::default(),
-        hennas_by_index: Default::default(),
-        shortcuts_by_index: Default::default(),
+        skills_by_index: HashMap::default(),
+        hennas_by_index: HashMap::default(),
+        shortcuts_by_index: HashMap::default(),
         class_index: 0,
         subclasses: c.subclasses.clone(),
         hennas: c.hennas.clone(),
@@ -334,7 +335,7 @@ async fn create_persist_delete_restore() {
     // Create a character: the only one of its account.
     let hero = test_db.create(new_char("Hero"));
     assert_eq!((hero.x, hero.max_hp), (-71338, 80));
-    assert!(hero.object_id >= 0x10000000);
+    assert!(hero.object_id >= 0x1000_0000);
     let char_id = hero.object_id;
 
     // Duplicate name is rejected.
@@ -382,7 +383,7 @@ async fn create_persist_delete_restore() {
             count, del_times, ..
         } => {
             assert_eq!(count, 1);
-            assert!(del_times.is_empty());
+            assert_eq!(del_times, [] as [i64; 0]);
         }
         _ => panic!("expected CharCount"),
     }
@@ -846,7 +847,10 @@ async fn friendships_persist() {
     // Unfriend removes both rows.
     test_db.send(DbCommand::DeleteFriendPair { a: boro, b: aria });
     let chars = test_db.reload();
-    assert!(chars[0].friends.is_empty());
+    assert_eq!(
+        chars[0].friends,
+        [] as [data::model::char_data::FriendInfo; 0]
+    );
 
     test_db.shutdown().await;
 }
@@ -1029,7 +1033,10 @@ async fn item_reuse_stamps_persist() {
     );
 
     let chars = test_db.store(save_from(&loaded));
-    assert!(chars[0].item_reuses.is_empty());
+    assert_eq!(
+        chars[0].item_reuses,
+        [] as [data::model::rows::ItemReuseRow; 0]
+    );
 
     test_db.shutdown().await;
 }

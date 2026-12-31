@@ -104,8 +104,7 @@ fn sailren_enters_invulnerable_then_the_fight_begins() {
         !world
             .objects
             .get_component::<AdminFlags>(&sailren)
-            .map(|f| f.invul)
-            .unwrap_or(true),
+            .is_none_or(|f| f.invul),
         "vulnerable once the fight begins"
     );
     assert!(
@@ -159,7 +158,7 @@ fn admitting_a_party_teleports_members_and_arms_the_wave() {
 }
 
 /// While a party is inside, a second one is told the fight is on, even
-/// before the first wave (Java's IN_FIGHT is set at the entry).
+/// before the first wave (Java's `IN_FIGHT` is set at the entry).
 #[test]
 fn a_second_party_is_refused_before_the_first_wave() {
     let (mut world, _db, _l) = sailren_world();
@@ -211,7 +210,7 @@ fn sailren_dead_locks_the_statue_and_the_cube_is_gone_in_five_minutes() {
     assert_eq!(sailren::entry_refusal(&mut world, 100), None);
 }
 
-/// Ten minutes without a blow end the fight: IN_FIGHT is dropped.
+/// Ten minutes without a blow end the fight: `IN_FIGHT` is dropped.
 #[test]
 fn an_idle_fight_times_out() {
     let (mut world, _db, _l) = sailren_world();

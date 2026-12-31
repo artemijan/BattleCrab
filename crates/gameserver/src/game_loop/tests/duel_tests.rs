@@ -29,8 +29,8 @@ fn duelists(
     let b = ingame_caster(world, B_CID, B, 100, 0);
     for oid in [A, B] {
         let v = world.vitals_mut(oid);
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
+        v.cur_hp = f64::from(v.max_hp);
+        v.cur_mp = f64::from(v.max_mp);
     }
     (a, b)
 }
@@ -82,8 +82,8 @@ fn two_parties(world: &mut World) -> [UnboundedReceiver<bytes::Bytes>; 4] {
         let oid = 2000 + n as i32;
         let rx = ingame_caster(world, n, oid, (n as i32 - 1) * 50, 0);
         let v = world.vitals_mut(oid);
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
+        v.cur_hp = f64::from(v.max_hp);
+        v.cur_mp = f64::from(v.max_mp);
         rx
     });
     make_party(world, &[2001, 2002], LootRule::FindersKeepers);
@@ -176,7 +176,7 @@ fn a_refused_challenge_names_the_reason() {
             "the target is below half HP",
             |world| {
                 let v = world.vitals_mut(B);
-                v.cur_hp = v.max_hp as f64 * 0.4;
+                v.cur_hp = f64::from(v.max_hp) * 0.4;
             },
             sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_S_HP_OR_MP_IS_BELOW_50,
         ),
@@ -294,7 +294,7 @@ fn a_lethal_blow_is_a_defeat_not_a_death() {
         add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 150, 0, 0);
 
         // A blow far exceeding B's remaining CP and HP.
-        let huge = world.vitals(B).max_hp as f64 * 100.0;
+        let huge = f64::from(world.vitals(B).max_hp) * 100.0;
         if attacker == A {
             combat::apply_physical_damage(&mut world, A, B, huge, combat::DamageHit::default());
         } else {
@@ -312,7 +312,11 @@ fn a_lethal_blow_is_a_defeat_not_a_death() {
         assert!(world.duels.is_empty(), "{who}: the duel ended");
         // Restored on the way out.
         let v = world.vitals(B);
-        assert_eq!(v.cur_hp, v.max_hp as f64, "{who}: the loser is restored");
+        assert_eq!(
+            v.cur_hp,
+            f64::from(v.max_hp),
+            "{who}: the loser is restored"
+        );
     }
 }
 
@@ -333,7 +337,7 @@ fn a_blow_cp_soaks_is_no_defeat() {
     assert_eq!(world.vitals(B).cur_hp, 10.0);
     let d = world.duels.values().next().expect("the duel goes on");
     assert_eq!(d.winner_team, 0);
-    assert!(d.defeated.is_empty());
+    commons::assert_empty!(d.defeated);
 }
 
 /// `DUELSTATE_DEAD`: once knocked out, a duellist takes no more damage from
@@ -342,7 +346,7 @@ fn a_blow_cp_soaks_is_no_defeat() {
 fn a_defeated_duellist_takes_no_more_player_damage() {
     let (mut world, _db, _l) = cast_test_world();
     let (_oa, _ob) = fighting(&mut world);
-    let huge = world.vitals(B).max_hp as f64 * 100.0;
+    let huge = f64::from(world.vitals(B).max_hp) * 100.0;
     combat::player_receive_damage(&mut world, B, A, huge);
     assert_eq!(world.vitals(B).cur_hp, 1.0);
 
@@ -424,8 +428,8 @@ fn duel_end_restores_the_preduel_snapshot() {
     // A stands at 60 % HP / 40 % MP before accepting.
     let (hp60, mp40) = {
         let v = world.vitals_mut(A);
-        v.cur_hp = v.max_hp as f64 * 0.6;
-        v.cur_mp = v.max_mp as f64 * 0.4;
+        v.cur_hp = f64::from(v.max_hp) * 0.6;
+        v.cur_mp = f64::from(v.max_mp) * 0.4;
         (v.cur_hp, v.cur_mp)
     };
     challenge(&mut world, A_CID, B, false);
@@ -446,7 +450,8 @@ fn duel_end_restores_the_preduel_snapshot() {
     assert_eq!(v.cur_mp, mp40, "…and the 40 % MP");
     let vb = world.vitals(B);
     assert_eq!(
-        vb.cur_hp, vb.max_hp as f64,
+        vb.cur_hp,
+        f64::from(vb.max_hp),
         "B accepted at full and comes back full"
     );
 }
@@ -531,7 +536,7 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
             "{oid} teleported back where they stood"
         );
         let v = world.vitals(oid);
-        assert_eq!(v.cur_hp, v.max_hp as f64, "{oid} vitals restored");
+        assert_eq!(v.cur_hp, f64::from(v.max_hp), "{oid} vitals restored");
     }
 }
 

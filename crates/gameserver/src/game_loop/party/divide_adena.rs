@@ -67,8 +67,7 @@ fn split_of(world: &World, player: i32) -> Option<Split> {
         None => world
             .parties
             .get(&party)
-            .map(|p| p.members.clone())
-            .unwrap_or_default(),
+            .map_or_default(|p| p.members.clone()),
     };
     Some(Split { party, cc, targets })
 }
@@ -199,9 +198,11 @@ pub(crate) fn handle_request_divide_adena(world: &mut World, client_id: u32, bod
     let name = world
         .objects
         .get_component::<Player>(&player)
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
-    let party_leader = world.parties.get(&split.party).map(|p| p.leader());
+        .map_or_default(|p| p.name.clone());
+    let party_leader = world
+        .parties
+        .get(&split.party)
+        .map(data::model::party::Party::leader);
     let cc_leader = split
         .cc
         .and_then(|cc| world.command_channels.get(&cc))

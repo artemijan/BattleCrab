@@ -130,7 +130,7 @@ fn read_crest_data(r: &mut PacketReader, length: i32) -> Option<Vec<u8>> {
     match length {
         ..0 => None,
         0 => Some(Vec::new()),
-        _ => r.read_bytes(length as usize).map(|d| d.to_vec()),
+        _ => r.read_bytes(length as usize).map(<[u8]>::to_vec),
     }
 }
 
@@ -418,22 +418,14 @@ pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, b
         return;
     }
     if data.is_empty() {
-        let old = world
-            .clans
-            .get(&clan_id)
-            .map(|c| c.ally_crest_id)
-            .unwrap_or(0);
+        let old = world.clans.get(&clan_id).map_or(0, |c| c.ally_crest_id);
         if old != 0 {
             remove_crest(world, old);
             set_alliance_crest(world, ally_id, 0);
         }
         return;
     }
-    let old = world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.ally_crest_id)
-        .unwrap_or(0);
+    let old = world.clans.get(&clan_id).map_or(0, |c| c.ally_crest_id);
     let crest_id = create_crest(world, &data, clan::CREST_TYPE_ALLY);
     // `changeAllyCrest(id, false)` drops the crest it replaces.
     if old != 0 {

@@ -32,6 +32,7 @@ pub struct CombinationItemsData {
 }
 
 impl CombinationItemsData {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let content = std::fs::read_to_string(format!("{root}{COMBINATION_ITEMS_FILE}"));
         Self::parse_str(&content.unwrap_or_default())
@@ -74,11 +75,13 @@ impl CombinationItemsData {
     }
 
     /// `getItemsBySlots`.
+    #[must_use]
     pub fn by_slots(&self, one: i32, two: i32) -> Option<&CombinationItem> {
         self.items.iter().find(|c| c.one == one && c.two == two)
     }
 
     /// `!getItemsByFirstSlot(id).isEmpty()`.
+    #[must_use]
     pub fn has_first_slot(&self, one: i32) -> bool {
         self.items.iter().any(|c| c.one == one)
     }

@@ -10,6 +10,7 @@ use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::skills::Buffs;
 use network::server_packets::sm_ids;
+use std::fmt::Write as _;
 
 use super::{first_bad, java_parse_error};
 use crate::game_loop::admin::send_message;
@@ -124,9 +125,10 @@ pub(in crate::game_loop::admin) fn show_buffs(
     // `//getbuffs <playername> [page]` wins over the target; otherwise any
     // Creature target (the shift-click NPC window's `Buffs` button).
     let target = match args.first() {
-        Some(name) => match crate::game_loop::admin::lookup::find_online_player(world, name) {
-            Some(oid) => oid,
-            None => {
+        Some(name) => {
+            if let Some(oid) = crate::game_loop::admin::lookup::find_online_player(world, name) {
+                oid
+            } else {
                 send_message(
                     world,
                     client_id,
@@ -134,13 +136,14 @@ pub(in crate::game_loop::admin) fn show_buffs(
                 );
                 return;
             }
-        },
-        None => match target::current(world, object_id).filter(|oid| {
-            world.objects.has_component::<Player>(oid)
-                || world.objects.has_component::<data::model::npc::Npc>(oid)
-        }) {
-            Some(oid) => oid,
-            None => {
+        }
+        None => {
+            if let Some(oid) = target::current(world, object_id).filter(|oid| {
+                world.objects.has_component::<Player>(oid)
+                    || world.objects.has_component::<data::model::npc::Npc>(oid)
+            }) {
+                oid
+            } else {
                 crate::game_loop::helpers::send_sm_bare_to_client(
                     world,
                     client_id,
@@ -148,7 +151,7 @@ pub(in crate::game_loop::admin) fn show_buffs(
                 );
                 return;
             }
-        },
+        }
     };
     let page: i32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
     show_buffs_of(world, client_id, target, page, passive);
@@ -178,8 +181,8 @@ fn show_buffs_of(world: &mut World, client_id: u32, target: i32, page: i32, pass
     let mut rows = String::new();
     for (row, (id, level, secs)) in skills.iter().skip(start).take(BUFF_PAGE_SIZE).enumerate() {
         let skill = world.data.skill_data.get(*id, *level);
-        let sname = skill.map(|s| s.name.clone()).unwrap_or_default();
-        let icon = skill.map(|s| s.icon.clone()).unwrap_or_default();
+        let sname = skill.map_or_default(|s| s.name.clone());
+        let icon = skill.map_or_default(|s| s.icon.clone());
         let op = skill.map(|s| s.operate_type);
         let is_passive = op == Some(data::model::skill::target::OperateType::Passive);
         let is_toggle = op == Some(data::model::skill::target::OperateType::Toggle);
@@ -188,13 +191,14 @@ fn show_buffs_of(world: &mut World, client_id: u32, target: i32, page: i32, pass
         } else {
             "<table width=\"295\">"
         });
-        rows.push_str(&format!(
+        let _ = write!(
+            rows,
             "<tr><td height=40 width=40><img src=\"{icon}\" width=32 height=32></td><td width={}><font color=\"B09878\"><a action=\"bypass admin_viewskilleffects{} {target} {id} {level}\">{sname}",
             if is_passive { "850" } else { "650" },
-            if passive { "_ps" } else { "" },
-        ));
+            if passive { "_ps" } else { "" }
+        );
         if !sname.contains("Lv") && !sname.contains("Level") {
-            rows.push_str(&format!(" Lv. {level}"));
+            let _ = write!(rows, " Lv. {level}");
         }
         let time = if is_passive {
             String::new()
@@ -203,10 +207,11 @@ fn show_buffs_of(world: &mut World, client_id: u32, target: i32, page: i32, pass
         } else {
             format!("{secs}s")
         };
-        rows.push_str(&format!(
+        let _ = write!(
+            rows,
             " ({id})</a></font></td><td fixwidth={} height=32 valign=\"center\" align=\"center\">{time}</td><td><table><tr><td height=5></td></tr><tr><td fixwidth=360><button value=\"X\" action=\"bypass admin_stopbuff {target} {id}\" width=30 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr></table></td></tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>",
-            if is_passive { "1" } else { "200" },
-        ));
+            if is_passive { "1" } else { "200" }
+        );
     }
     let r: Vec<(&str, String)> = vec![
         (
@@ -289,22 +294,21 @@ pub(in crate::game_loop::admin) fn admin_viewskilleffects(
     };
     let now = world.tick;
     let skill = world.data.skill_data.get(skill_id, skill_level);
-    let sname = skill.map(|s| s.name.clone()).unwrap_or_default();
-    let effect_names: Vec<String> = skill.map(|s| s.effect_names.clone()).unwrap_or_default();
+    let sname = skill.map_or_default(|s| s.name.clone());
+    let effect_names: Vec<String> = skill.map_or_default(|s| s.effect_names.clone());
     let op = skill.map(|s| s.operate_type);
     // The matching entries (Java `BuffInfo`s); each lists every effect.
     let entries: Vec<u64> = world
         .objects
         .get_component::<Buffs>(&target)
-        .map(|b| {
+        .map_or_default(|b| {
             b.0.iter()
                 .filter(|x| {
                     x.passive == passive && x.skill_id == skill_id && x.skill_level == skill_level
                 })
                 .map(|x| x.expires_at_tick.saturating_sub(now) / 10)
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let count = entries.len() * effect_names.len();
     let (current, pages, start) = buff_page(page, entries.len());
     let time_of = |secs: u64| match op {
@@ -320,10 +324,11 @@ pub(in crate::game_loop::admin) fn admin_viewskilleffects(
             } else {
                 "<table width=\"295\">"
             });
-            rows.push_str(&format!(
+            let _ = write!(
+                rows,
                 "<tr><td width=750>{sname} Lv. {skill_level} ({effect})</td><td width=180><center>{}</center></td><td width=200><button value=\"X\" action=\"bypass admin_stopbuff {target} {skill_id}\" width=30 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>",
-                time_of(*secs),
-            ));
+                time_of(*secs)
+            );
         }
     }
     let r: Vec<(&str, String)> = vec![
@@ -542,12 +547,11 @@ pub(in crate::game_loop::admin) fn admin_viewblockedeffects(
     let mut blocked: Vec<String> = world
         .objects
         .get_component::<Buffs>(&target)
-        .map(|b| {
+        .map_or_default(|b| {
             b.0.iter()
                 .flat_map(|x| x.blocked_abnormals.iter().cloned())
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     blocked.sort();
     blocked.dedup();
     let back = if world.objects.has_component::<Player>(&target) {

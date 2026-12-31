@@ -49,7 +49,7 @@ const BLESSED_SCROLL_OF_RESURRECTION: i32 = 33518;
 const PAULINAS_EQUIPMENT_SET: i32 = 46852;
 
 // Locations
-const TELEPORT_LOC: (i32, i32, i32) = (-81948, 249635, -3371);
+const TELEPORT_LOC: (i32, i32, i32) = (-81948, 249_635, -3371);
 const GHOST_SPAWN_LOC: (i32, i32, i32, i32) = (51483, -54407, -3160, 0);
 
 // Misc
@@ -63,10 +63,10 @@ const RIPPER: i32 = 186;
 const STRATOMANCER: i32 = 187;
 
 // NpcStringIds
-const TALK_TO_THE_GHOST_OF_VON_HELLMANN: i32 = 1802589;
-const TIME_TO_MOVE_ONTO_THE_NEXT_PLACE: i32 = 1802509;
-pub(in crate::scripts) const MAGISTER_AYANTHE_HAS_SENT_A_LETTER: i32 = 1802611;
-pub(in crate::scripts) const MASTER_KATALIN_HAS_SENT_A_LETTER: i32 = 1802610;
+const TALK_TO_THE_GHOST_OF_VON_HELLMANN: i32 = 1_802_589;
+const TIME_TO_MOVE_ONTO_THE_NEXT_PLACE: i32 = 1_802_509;
+pub(in crate::scripts) const MAGISTER_AYANTHE_HAS_SENT_A_LETTER: i32 = 1_802_611;
+pub(in crate::scripts) const MASTER_KATALIN_HAS_SENT_A_LETTER: i32 = 1_802_610;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

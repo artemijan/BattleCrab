@@ -1,5 +1,5 @@
 //! Door state changes — the port of `Door.openMe`/`closeMe`/
-//! `broadcastStatusUpdate` plus the BY_TIME cycle (`startTimerOpen` /
+//! `broadcastStatusUpdate` plus the `BY_TIME` cycle (`startTimerOpen` /
 //! `TimerOpen`) and the auto-close task. Open state lives in
 //! `world.geo.doors` (the collision grid the geo queries — and the path
 //! worker — read); this module flips it and broadcasts the client packets.
@@ -96,8 +96,7 @@ pub(crate) fn door_open_state(world: &World, door_oid: i32, door_id: i32) -> boo
     world
         .objects
         .get_component::<data::model::components::space::InstanceDoorOpen>(&door_oid)
-        .map(|s| s.0)
-        .unwrap_or_else(|| world.geo.doors.is_open(door_id))
+        .map_or_else(|| world.geo.doors.is_open(door_id), |s| s.0)
 }
 
 /// `Door.broadcastStatusUpdate()`: push the new state to everyone whose
@@ -150,7 +149,7 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
 
 /// `Door.openMe()`: no-op when already open; otherwise flip, broadcast, and
 /// arm the auto-close (script-triggered doors with a `closeTime` shut
-/// themselves — BY_TIME doors are driven by their cycle task instead).
+/// themselves — `BY_TIME` doors are driven by their cycle task instead).
 /// The object id of the **shared-grid** door carrying `door_id`.
 ///
 /// Door object ids are allocated dynamically, so this scans the door regions.
@@ -281,7 +280,7 @@ pub(crate) fn handle_door_auto_close(world: &mut World, door_oid: i32, seq: u64)
     close_door(world, door_oid);
 }
 
-/// `Door()` constructor → `startTimerOpen()` for every BY_TIME door: arm the
+/// `Door()` constructor → `startTimerOpen()` for every `BY_TIME` door: arm the
 /// first toggle. Initial delay is `openTime` while open / `closeTime` while
 /// closed (+ a 0..randomTime spread), exactly Java's (asymmetric vs the
 /// running cycle) choice.

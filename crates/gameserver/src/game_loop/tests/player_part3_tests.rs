@@ -152,7 +152,7 @@ fn assert_refused_without_a_line(
     skill_id: i32,
 ) {
     let out = seen_after(world, rx, |world| {
-        handle_request_magic_skill_use(world, 1, &magic_skill_use_body(skill_id, false))
+        handle_request_magic_skill_use(world, 1, &magic_skill_use_body(skill_id, false));
     });
     assert_eq!(out.len(), 1);
     assert_eq!(out[0][0], server_packets::opcodes::ACTION_FAIL);
@@ -206,8 +206,8 @@ fn can_duel_refuses_jail_cursed_weapons_and_mounts() {
     let (mut world, _rx) = two_players();
     let full = |world: &mut World| {
         let v = world.vitals_mut(A);
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
+        v.cur_hp = f64::from(v.max_hp);
+        v.cur_mp = f64::from(v.max_mp);
     };
     full(&mut world);
     assert_eq!(can_duel(&world, A), Ok(()));

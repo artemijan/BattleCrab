@@ -220,22 +220,18 @@ impl QuestCtx<'_> {
 
     /// `Instance.getAliveNpcs()`: every living NPC of the world.
     pub fn instance_all_alive_npcs(&self, instance_id: i32) -> Vec<i32> {
-        self.world
-            .instances
-            .get(instance_id)
-            .map(|i| {
-                i.npcs
-                    .iter()
-                    .copied()
-                    .filter(|oid| {
-                        self.world
-                            .objects
-                            .has_component::<data::model::npc::Npc>(oid)
-                            && !is_dead(self.world, *oid)
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.world.instances.get(instance_id).map_or_default(|i| {
+            i.npcs
+                .iter()
+                .copied()
+                .filter(|oid| {
+                    self.world
+                        .objects
+                        .has_component::<data::model::npc::Npc>(oid)
+                        && !is_dead(self.world, *oid)
+                })
+                .collect()
+        })
     }
 
     /// `Instance.getAliveNpcs(Monster.class)`: the world's living monsters.
@@ -243,7 +239,8 @@ impl QuestCtx<'_> {
         self.instance_all_alive_npcs(instance_id)
             .into_iter()
             .filter(|&oid| {
-                crate::game_loop::npc::npc_template(self.world, oid).is_some_and(|t| t.is_monster())
+                crate::game_loop::npc::npc_template(self.world, oid)
+                    .is_some_and(data::npc_data::NpcTemplate::is_monster)
             })
             .collect()
     }
@@ -303,17 +300,13 @@ impl QuestCtx<'_> {
 
     /// The world's NPCs with `npc_id` that still exist, in spawn order.
     fn instance_npcs(&self, instance_id: i32, npc_id: i32) -> Vec<i32> {
-        self.world
-            .instances
-            .get(instance_id)
-            .map(|i| {
-                i.npcs
-                    .iter()
-                    .copied()
-                    .filter(|&oid| npc_id_of(self.world, oid) == Some(npc_id))
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.world.instances.get(instance_id).map_or_default(|i| {
+            i.npcs
+                .iter()
+                .copied()
+                .filter(|&oid| npc_id_of(self.world, oid) == Some(npc_id))
+                .collect()
+        })
     }
 
     /// A movie for everybody in `instance_id`.
@@ -329,8 +322,7 @@ impl QuestCtx<'_> {
             .world
             .instances
             .get(instance_id)
-            .map(|i| i.members.keys().copied().collect())
-            .unwrap_or_default();
+            .map_or_default(|i| i.members.keys().copied().collect());
         players.sort_unstable();
         players
     }
@@ -467,6 +459,16 @@ impl QuestCtx<'_> {
             .collect()
     }
 
+    /// [`Self::visible_npcs`] within `range` that are `Monster`s.
+    pub fn visible_monsters(&self, oid: i32, range: i32) -> Vec<i32> {
+        let mut found = self.visible_npcs(oid, Some(range));
+        found.retain(|&npc| {
+            crate::game_loop::npc::npc_template(self.world, npc)
+                .is_some_and(data::npc_data::NpcTemplate::is_monster)
+        });
+        found
+    }
+
     /// `World.forEachVisibleObjectInRange(oid, Player.class, range)`: the
     /// players around `oid` within `range` (3D), in its instance.
     pub fn visible_players(&self, oid: i32, range: i32) -> Vec<i32> {
@@ -488,6 +490,6 @@ impl QuestCtx<'_> {
     /// `npc instanceof Attackable`.
     pub fn npc_is_attackable_class(&self, npc: i32) -> bool {
         crate::game_loop::npc::npc_template(self.world, npc)
-            .is_some_and(|t| t.is_attackable_class())
+            .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
     }
 }

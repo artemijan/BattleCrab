@@ -39,7 +39,7 @@ use network::server_packets;
 use crate::game_loop::skills::cast::set_skill_reuse;
 use crate::game_loop::space::position;
 
-/// Java's literal cut between the SHORT_RANGE and LONG_RANGE buckets.
+/// Java's literal cut between the `SHORT_RANGE` and `LONG_RANGE` buckets.
 const SHORT_RANGE: f64 = 150.0;
 
 /// The cast block of `thinkAttack`. Returns `true` if a cast started, in which
@@ -230,7 +230,7 @@ pub(crate) fn monster_buff_on_player(
     target_oid: i32,
     skill: &Skill,
 ) -> bool {
-    npc::npc_template(world, npc_oid).is_some_and(|t| t.is_monster())
+    npc::npc_template(world, npc_oid).is_some_and(data::npc_data::NpcTemplate::is_monster)
         && !(skill.is_bad() || skill.is_debuff)
         && world
             .objects
@@ -408,7 +408,7 @@ pub(crate) fn cast_ordered_by_owner(
 /// `Npc.hasSkillChance()` — `Rnd.get(100) < Rnd.get(min, max)`.
 fn has_skill_chance(world: &World, min: i32, max: i32) -> bool {
     let ceiling = world.draw_range(min, max);
-    world.draw_chance(ceiling as f64)
+    world.draw_chance(f64::from(ceiling))
 }
 
 /// Pick a random skill from a bucket (Java `Rnd.get(list.size())`) and resolve
@@ -490,7 +490,7 @@ pub(crate) fn check_use_conditions(world: &World, npc_oid: i32, skill: &Skill) -
     let Some(vitals) = world.objects.get_component::<Vitals>(&npc_oid) else {
         return false;
     };
-    if vitals.dead || vitals.cur_mp < skill.mp_consume as f64 {
+    if vitals.dead || vitals.cur_mp < f64::from(skill.mp_consume) {
         return false;
     }
     // `caster.isCastingNow(castingType)`: one cast at a time.
@@ -546,7 +546,7 @@ fn check_skill_target(world: &World, npc_oid: i32, target_oid: i32, skill: &Skil
     // `SkillCaster.castSkill` gate (2D), a mob measures in **3D**, so it won't
     // start a spell at something far above or below it on a cliff or a tower.
     if skill.cast_range > 0 {
-        let reach = skill.cast_range as f64
+        let reach = f64::from(skill.cast_range)
             + collision_radius(world, npc_oid)
             + collision_radius(world, target_oid);
         if distance_3d(world, npc_oid, target_oid).is_none_or(|d| d > reach) {
@@ -580,7 +580,7 @@ fn check_skill_target(world: &World, npc_oid: i32, target_oid: i32, skill: &Skil
         .effects
         .iter()
         .any(|e| matches!(e, data::model::skill::effects::SkillEffect::Heal { .. }));
-    !(heals && vitals.cur_hp >= vitals.max_hp as f64)
+    !(heals && vitals.cur_hp >= f64::from(vitals.max_hp))
 }
 
 /// `Skill.getTarget(npc, selected, false, npc.isMovementDisabled(), false)`.
@@ -628,7 +628,8 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
     if world
         .objects
         .has_component::<data::model::components::space::Movement>(&npc_oid)
-        && npc::npc_template(world, npc_oid).is_some_and(|t| t.is_attackable_class())
+        && npc::npc_template(world, npc_oid)
+            .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
     {
         return;
     }
@@ -673,20 +674,20 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
         return;
     };
     let factor = if skill.magic_type == 1 {
-        (combat.m_atk_spd.max(1) as f64 / 333.0).max(0.01)
+        (f64::from(combat.m_atk_spd.max(1)) / 333.0).max(0.01)
     } else {
-        (combat.p_atk_spd.max(1) as f64 / 300.0).max(0.01)
+        (f64::from(combat.p_atk_spd.max(1)) / 300.0).max(0.01)
     };
     let hit_ms = if skill.magic_type == 2 || skill.magic_type == 4 || skill.magic_type == 21 {
         skill.hit_time
     } else {
-        (skill.hit_time as f64 / factor) as i32
+        (f64::from(skill.hit_time) / factor) as i32
     };
     let cool_ms =
-        data::model::formulas::timing::calc_atk_spd(combat, skill, skill.cool_time as f64);
+        data::model::formulas::timing::calc_atk_spd(combat, skill, f64::from(skill.cool_time));
 
     // Face the target.
-    let heading = data::model::movement::calculate_heading((tx - cx) as f64, (ty - cy) as f64);
+    let heading = data::model::movement::calculate_heading(f64::from(tx - cx), f64::from(ty - cy));
     if let Some(pos) = world.objects.get_component_mut::<Position>(&npc_oid) {
         pos.heading = heading;
     }
@@ -702,7 +703,7 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
     // `mp_consume` at landing exactly as it does for a player — charging it
     // here too would bill the NPC twice for one spell.
     if skill.mp_initial_consume > 0 {
-        crate::game_loop::helpers::spend_mp(world, npc_oid, skill.mp_initial_consume as f64);
+        crate::game_loop::helpers::spend_mp(world, npc_oid, f64::from(skill.mp_initial_consume));
     }
 
     // `startCasting`'s `reuseDelay` (after Skill Mastery) also rides the
@@ -759,9 +760,7 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
 }
 
 fn collision_radius(world: &World, oid: i32) -> f64 {
-    combat::combatant(world, oid)
-        .map(|c| c.collision_radius)
-        .unwrap_or(0.0)
+    combat::combatant(world, oid).map_or(0.0, |c| c.collision_radius)
 }
 
 /// `100.0` when the answer is unavailable — a departed target or one whose
@@ -818,8 +817,7 @@ fn skill_target_reconsider(
         let candidates: Vec<i32> = world
             .objects
             .get_component::<AggroList>(&npc_oid)
-            .map(|a| a.0.keys().copied().collect())
-            .unwrap_or_default();
+            .map_or_default(|a| a.0.keys().copied().collect());
         let valid: Vec<i32> = candidates
             .into_iter()
             .filter(|&oid| check_skill_target(world, npc_oid, oid, skill))
@@ -830,7 +828,7 @@ fn skill_target_reconsider(
     // `insideCastRange ? castRange + collisionRadius : 2000` (Java's own
     // constant, which Java's own comment flags as needing a real forget range).
     let range = if inside_cast_range {
-        skill.cast_range as f64 + collision_radius(world, npc_oid)
+        f64::from(skill.cast_range) + collision_radius(world, npc_oid)
     } else {
         2000.0
     };
@@ -918,7 +916,7 @@ fn is_auto_attackable_by_npc(world: &World, target_oid: i32) -> bool {
 
 /// Java `SkillCaster.triggerCast(npc, target, skill)` — an NPC's instant,
 /// cost-free cast on a player (the chamberlain's, the fortress console's and
-/// the TvT manager's buffs).
+/// the `TvT` manager's buffs).
 pub(crate) fn cast_from_npc(
     world: &mut World,
     npc_object_id: i32,

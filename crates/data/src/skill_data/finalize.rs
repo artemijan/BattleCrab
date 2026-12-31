@@ -129,9 +129,9 @@ fn resolve_row(
     }
     let vars = crate::skill_expr::ExprVars {
         base: value_at(current, field, level).and_then(|v| v.parse().ok()),
-        index: (level - r.from_level + 1) as f64,
+        index: f64::from(level - r.from_level + 1),
         sub_index: if r.from_sub > 0 {
-            (sub - r.from_sub + 1) as f64
+            f64::from(sub - r.from_sub + 1)
         } else {
             0.0
         },

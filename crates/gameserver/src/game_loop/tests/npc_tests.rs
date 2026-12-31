@@ -120,7 +120,7 @@ fn queued_action_slot_is_last_click_wins() {
     handle_move_to_location(&mut world, 1, &move_body((600, 0, 0), (0, 0, 0), 1));
     match world.objects.get_component::<QueuedAction>(&3001) {
         Some(&QueuedAction::Move { x, .. }) => {
-            assert_eq!(x, 600, "move click wipes the queued skill")
+            assert_eq!(x, 600, "move click wipes the queued skill");
         }
         other => panic!("expected the last move click in the slot: {other:?}"),
     }
@@ -346,7 +346,7 @@ fn shift_click_a_monster(world: &mut World, access: i32, case: &str) -> Vec<Vec<
     drain(&mut rx)
 }
 
-/// A player's shift-click (`Action`, action_id 1) on an NPC selects it and
+/// A player's shift-click (`Action`, `action_id` 1) on an NPC selects it and
 /// never starts an attack or a talk. With `AltGameViewNpc` it also opens the
 /// `NpcViewMod` info window (Java `Action` case 1 → `Npc.onActionShift` →
 /// `NpcActionShift`'s `ALT_GAME_VIEWNPC` branch), and never the admin one,

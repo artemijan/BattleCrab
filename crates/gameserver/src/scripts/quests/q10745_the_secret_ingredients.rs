@@ -35,8 +35,8 @@ const MAX_LEVEL: i32 = 25;
 /// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
-const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1802620;
-const TALK_TO_DOLKIN_AND_LEAVE_THE_KARAPHON_HABITAT: i32 = 1802645;
+const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1_802_620;
+const TALK_TO_DOLKIN_AND_LEAVE_THE_KARAPHON_HABITAT: i32 = 1_802_645;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -91,7 +91,7 @@ impl QuestScript for Q10745TheSecretIngredients {
             }
             "33933-02.html" => {
                 if ctx.is_cond(3) {
-                    ctx.add_exp_and_sp(241076, 5);
+                    ctx.add_exp_and_sp(241_076, 5);
                     let box_id = if ctx.is_mage_class() {
                         FAERON_SUPPORT_BOX_MAGE
                     } else {

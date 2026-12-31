@@ -25,6 +25,7 @@ impl RawRsaKeyPair {
         }
     }
 
+    #[must_use]
     pub fn from_parts(n: BigUint, d: BigUint, bits: usize) -> Self {
         Self {
             n,
@@ -33,11 +34,13 @@ impl RawRsaKeyPair {
         }
     }
 
+    #[must_use]
     pub fn modulus(&self) -> &BigUint {
         &self.n
     }
 
     /// `BigInteger.toByteArray()` of the modulus.
+    #[must_use]
     pub fn modulus_java_bytes(&self) -> Vec<u8> {
         let mut bytes = self.n.to_bytes_be();
         if bytes[0] & 0x80 != 0 {
@@ -47,6 +50,7 @@ impl RawRsaKeyPair {
     }
 
     /// Raw block decrypt: `block^d mod n`, output zero-padded to block size.
+    #[must_use]
     pub fn decrypt_raw(&self, block: &[u8]) -> Vec<u8> {
         modpow_padded(block, &self.d, &self.n, self.block_size)
     }

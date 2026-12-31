@@ -47,14 +47,14 @@ fn charm_skill(npc_id: i32) -> Option<i32> {
 /// flags the fourth with a TODO; ported as shipped).
 fn charm_msg(npc_id: i32) -> i32 {
     match npc_id {
-        18196 => 1010480, // P. Atk reduction device destroyed
-        18197 => 1010481, // defence reduction device destroyed
-        _ => 1010479,     // poison device destroyed
+        18196 => 1_010_480, // P. Atk reduction device destroyed
+        18197 => 1_010_481, // defence reduction device destroyed
+        _ => 1_010_479,     // poison device destroyed
     }
 }
 
 const VICTIM_MSG: [i32; 3] = [8058, 8059, 8060]; // Help me! / Don't miss! / Keep pushing!
-const MONSTERS_HAVE_SPAWNED: i32 = 1000502;
+const MONSTERS_HAVE_SPAWNED: i32 = 1_000_502;
 
 const ALL_TALK: [i32; 31] = [
     fs::CONQUEROR_MANAGER,
@@ -386,7 +386,7 @@ fn drop_adena_reward(ctx: &mut QuestCtx) {
     else {
         return;
     };
-    let count = 300 + ctx.roll(1001) as i64;
+    let count = 300 + i64::from(ctx.roll(1001));
     let (npc, player) = (ctx.npc, ctx.player);
     let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
         ctx.world,

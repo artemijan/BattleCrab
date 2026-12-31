@@ -80,6 +80,7 @@ pub const COLUMNS: &[Column] = &[
     col("db_queue_depth", Agg::Max, true),
 ];
 
+#[must_use]
 pub fn column(name: &str) -> Option<&'static Column> {
     COLUMNS.iter().find(|c| c.name == name)
 }

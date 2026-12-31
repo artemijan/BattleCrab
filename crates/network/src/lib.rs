@@ -4,7 +4,7 @@
 //! `commons::network`, inside `commons::tls`); the packet set is game-specific.
 //! The connection task owns the TLS stream and the transport handshake
 //! (`ProtocolVersion` → `KeyPacket`); gameplay packets are forwarded
-//! to the game thread as [`NetEvent::Received`] (THREADING_MODEL §1).
+//! to the game thread as [`NetEvent::Received`] (`THREADING_MODEL` §1).
 //! The game server's link to the login server lives here too, in
 //! [`loginlink`].
 //!
@@ -155,6 +155,7 @@ pub fn register_metrics() {
 }
 
 impl OutboundTx {
+    #[must_use]
     pub fn new(
         tx: tokio::sync::mpsc::UnboundedSender<bytes::Bytes>,
         drop_packets: bool,
@@ -172,6 +173,7 @@ impl OutboundTx {
 
     /// Another limit than [`MAX_QUEUED_BYTES`]: `usize::MAX` for a bench or a
     /// test that reads the channel itself and reports nothing dequeued.
+    #[must_use]
     pub fn with_queue_limit(mut self, max_queued_bytes: usize) -> Self {
         self.max_queued_bytes = max_queued_bytes;
         self
@@ -183,10 +185,12 @@ impl OutboundTx {
     }
 
     /// The connection's traffic counters, which the connection task bumps.
+    #[must_use]
     pub fn stats_handle(&self) -> std::sync::Arc<commons::monitor::clients::ConnectionStats> {
         self.stats.clone()
     }
 
+    #[must_use]
     pub fn stats(&self) -> &commons::monitor::clients::ConnectionStats {
         &self.stats
     }
@@ -245,6 +249,7 @@ impl From<tokio::sync::mpsc::UnboundedSender<bytes::Bytes>> for OutboundTx {
 /// the state. Keyed by opcode because the game thread queues serialized
 /// bodies; like `flood.rs`, a missing entry here is a missing table row, not a
 /// silently unguarded call site.
+#[must_use]
 pub fn can_be_dropped(opcode: u8) -> bool {
     use server_packets::opcodes as op;
     matches!(
@@ -274,7 +279,7 @@ pub struct NetEventTx(
 impl NetEventTx {
     /// An `Err` means the game thread is gone — callers treat it as shutdown.
     pub fn send(&self, event: NetEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
-        (self.0)(event)
+        self.0(event)
     }
 }
 

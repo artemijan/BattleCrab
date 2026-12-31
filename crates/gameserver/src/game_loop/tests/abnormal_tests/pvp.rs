@@ -1,4 +1,4 @@
-//! The PvP bonus and PvE penalty stat pairs, and where each is read.
+//! The `PvP` bonus and `PvE` penalty stat pairs, and where each is read.
 
 use super::*;
 
@@ -61,7 +61,7 @@ fn the_pvp_bonus_is_a_difference_of_the_deliverys_own_stat_pair() {
     }
 }
 
-/// Salvation's PvP arm multiplies the whole bonus by the target's
+/// Salvation's `PvP` arm multiplies the whole bonus by the target's
 /// `DRAGON_WEAPON_DEFENCE` when the attacker's weapon `isDragonWeapon()` — and
 /// only then.
 #[test]
@@ -106,7 +106,7 @@ fn a_dragon_weapon_reads_the_targets_dragon_defence() {
     );
 }
 
-/// The **PvE** branch carries a level-difference penalty the port never had:
+/// The **`PvE`** branch carries a level-difference penalty the port never had:
 /// `SkillDmgPenaltyForLvLDifferences`. It only bites on a non-raid NPC at or
 /// above `MinNPCLevelForDmgPenalty` that is 2+ levels above the attacker, is
 /// read at `levelDiff - 1` and stays at the last entry past the table's end;

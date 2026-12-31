@@ -48,6 +48,7 @@ pub struct MonitorConfig {
 impl MonitorConfig {
     /// Reads `{root}config/Monitor.ini`. `default_port` differs per server
     /// (both may run on one host), so the caller supplies it.
+    #[must_use]
     pub fn load(root: &str, default_port: u16) -> Self {
         Self::from_parser(
             &PropertiesParser::load_rel(root, MONITOR_CONFIG_FILE),
@@ -56,6 +57,7 @@ impl MonitorConfig {
     }
 
     /// Parses an in-memory ini body — for tests.
+    #[must_use]
     pub fn from_content(content: &str, default_port: u16) -> Self {
         Self::from_parser(
             &PropertiesParser::from_content(MONITOR_CONFIG_FILE, content),
@@ -67,7 +69,7 @@ impl MonitorConfig {
         Self {
             bind_address: p.get_string("InternalMonitorBindAddress", "127.0.0.1"),
             port: p
-                .get_int("InternalMonitorPort", default_port as i32)
+                .get_int("InternalMonitorPort", i32::from(default_port))
                 .clamp(0, 65535) as u16,
             sample_seconds: p.get_int("SampleSeconds", 5).max(1) as u64,
             // 720 × 5 s = one hour: enough to cover a dashboard deploy.
@@ -107,6 +109,7 @@ impl Sample {
     /// One NDJSON line, newline-terminated. Registry series sit under
     /// `metrics` rather than at the top level, so a counter can never collide
     /// with a fixed field's name.
+    #[must_use]
     pub fn to_json_line(&self, service: &str) -> String {
         let body = serde_json::json!({
             "service": service,
@@ -129,6 +132,7 @@ pub struct Ring {
 }
 
 impl Ring {
+    #[must_use]
     pub fn new(capacity: usize) -> Self {
         let capacity = capacity.max(1);
         Self {
@@ -400,7 +404,7 @@ mod tests {
         );
         let newer: Vec<u64> = ring.since(15).iter().map(|s| s.ts_ms).collect();
         assert_eq!(newer, vec![20], "the sample *at* since is not repeated");
-        assert!(ring.since(20).is_empty());
+        crate::assert_empty!(ring.since(20));
     }
 
     #[test]

@@ -184,7 +184,7 @@ fn q10756_to_q10758_windy_hill() {
     let pio = beside(&mut world, PIO);
     drain(&mut rx);
     talk(&mut world, pio, Q10756);
-    assert!(!any_html(&mut rx).is_empty());
+    assert_ne!(any_html(&mut rx), "");
     event(&mut world, pio, Q10756, "33963-05.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q10756), Some(1));
     give_item(&mut world, PLAYER, 990_201, 39493, 29);
@@ -460,7 +460,7 @@ fn q10774_to_q10777_the_giants() {
     );
     let master = live(&world, 27534);
     assert_eq!(master.len(), 1, "the enraged Narsides");
-    assert!(live(&world, 33992).is_empty());
+    commons::assert_empty!(live(&world, 33992));
     game_loop::npc::death::npc_do_die(&mut world, master[0], PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q10776), Some(4));
     assert_eq!(

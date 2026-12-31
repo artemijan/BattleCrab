@@ -33,7 +33,7 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
     let Some(region) = position::region_cell_of(world, servitor_oid) else {
         return;
     };
-    let value = if summoned { 0 } else { 1 };
+    let value = u8::from(!summoned);
     for cs in world.clients.values() {
         let crate::game_loop::session::ClientSession::InGame(session) = cs else {
             continue;
@@ -119,7 +119,7 @@ pub(crate) fn summon_info_packet(
             p.visible_ally_crest_id(),
         ]
     });
-    let owner_name = owner.map(|p| p.name.clone()).unwrap_or_default();
+    let owner_name = owner.map_or_default(|p| p.name.clone());
     let name = crate::game_loop::servitor::pet::summon_display_name(world, servitor_oid, &t.name);
     let visuals = crate::game_loop::skills::abnormal::visual_effects(world, servitor_oid);
     Some(server_packets::summon_info(
@@ -195,15 +195,15 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
         let have = world
             .objects
             .get_component::<Inventory>(&owner)
-            .map(|inv| inv.count_of(link.consume_item_id))
-            .unwrap_or(0);
+            .map_or(0, |inv| inv.count_of(link.consume_item_id));
         let taken = have >= link.consume_item_count;
         if taken {
             let changes = world
                 .objects
                 .get_component_mut::<Inventory>(&owner)
-                .map(|inv| inv.remove_item(link.consume_item_id, link.consume_item_count))
-                .unwrap_or_default();
+                .map_or_default(|inv| {
+                    inv.remove_item(link.consume_item_id, link.consume_item_count)
+                });
             inventory::send_inventory_update(world, owner, changes);
             notify_owner(
                 world,

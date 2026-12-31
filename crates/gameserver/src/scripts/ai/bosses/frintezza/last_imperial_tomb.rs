@@ -12,7 +12,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 const DEWDROP_ITEM: i32 = 8556;
 /// `ENTER_TELEPORT_FRINTEZZA_ROOM`: where someone coming back after the halls
 /// are cleared (status above 3) is put.
-const FRINTEZZA_ROOM: (i32, i32, i32) = (-87773, -151624, -9168);
+const FRINTEZZA_ROOM: (i32, i32, i32) = (-87773, -151_624, -9168);
 /// `DEWDROP_OF_DESTRUCTION_SKILL_ID`: a portrait that sees it cast dies.
 const DEWDROP_SKILL: i32 = 2276;
 

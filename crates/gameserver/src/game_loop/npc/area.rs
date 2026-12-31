@@ -70,24 +70,24 @@ const MAMMONS: [(i32, [(i32, i32, i32, i32); 3]); 3] = [
     (
         BLACKSMITH_OF_MAMMON,
         [
-            (146873, 29448, -2264, 0),
-            (81266, 150091, -3528, 891),
+            (146_873, 29448, -2264, 0),
+            (81266, 150_091, -3528, 891),
             (42825, -41337, -2184, 0),
         ],
     ),
     (
         MERCHANT_OF_MAMMON,
         [
-            (146872, 29569, -2264, 0),
-            (81272, 150041, -3528, 891),
+            (146_872, 29569, -2264, 0),
+            (81272, 150_041, -3528, 891),
             (42803, -41283, -2184, 37972),
         ],
     ),
     (
         PRIEST_OF_MAMMON,
         [
-            (146882, 29665, -2264, 0),
-            (81284, 150155, -3528, 891),
+            (146_882, 29665, -2264, 0),
+            (81284, 150_155, -3528, 891),
             (42784, -41236, -2192, 37972),
         ],
     ),
@@ -149,8 +149,7 @@ fn nearest_castle_name(world: &World, x: i32, y: i32, z: i32) -> String {
         .zone_data
         .nearest_castle_at(x, y, z)
         .and_then(|id| world.castle(id))
-        .map(|c| c.name.clone())
-        .unwrap_or_default()
+        .map_or_default(|c| c.name.clone())
 }
 
 // ---------------------------------------------------------------------------
@@ -358,9 +357,9 @@ pub(crate) fn handle_guard_random_walk(world: &mut World, npc_oid: i32) {
         // independent offset per axis, rotated by a random angle.
         let drift = world.cfg.npc.max_drift_range;
         let (rx, ry) = (world.roll(drift + 1), world.roll(drift + 1));
-        let angle = (world.roll(360) as f64).to_radians();
-        let dest_x = spawn.0 + (rx as f64 * angle.cos()) as i32;
-        let dest_y = spawn.1 + (ry as f64 * angle.sin()) as i32;
+        let angle = f64::from(world.roll(360)).to_radians();
+        let dest_x = spawn.0 + (f64::from(rx) * angle.cos()) as i32;
+        let dest_y = spawn.1 + (f64::from(ry) * angle.sin()) as i32;
         let (vx, vy, vz) = world
             .geo_of(npc_oid)
             .get_valid_location(spawn.0, spawn.1, spawn.2, dest_x, dest_y, spawn.2);

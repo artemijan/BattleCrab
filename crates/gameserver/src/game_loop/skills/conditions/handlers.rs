@@ -21,7 +21,7 @@ use network::server_packets::sm_ids;
 /// non-monster target leaves the answer false with no line of its own. On a
 /// spoiled corpse every check sends its own line as it fails — no priority
 /// rights, too old (`isOldCorpse` against
-/// `CorpseConsumeSkillAllowedTimeBeforeDecay`), then YOUR_INVENTORY_IS_FULL
+/// `CorpseConsumeSkillAllowedTimeBeforeDecay`), then `YOUR_INVENTORY_IS_FULL`
 /// and the skill's weight line; an unspoiled corpse sends "the target is not
 /// spoiled".
 pub(super) fn op_sweeper(world: &World, caster: i32, target: i32) -> Result<(), Refusal> {
@@ -33,8 +33,8 @@ pub(super) fn op_sweeper(world: &World, caster: i32, target: i32) -> Result<(), 
     let Some(npc) = world.objects.get_component::<Npc>(&target) else {
         return Err(Refusal(None));
     };
-    let attackable =
-        crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_attackable_class());
+    let attackable = crate::game_loop::npc::npc_template(world, target)
+        .is_some_and(data::npc_data::NpcTemplate::is_attackable_class);
     if !attackable || !helpers::is_dead(world, target) {
         return Err(Refusal(None));
     }
@@ -328,7 +328,7 @@ pub(super) fn far_enough_and_visible(
         return false;
     };
     crate::game_loop::space::distance::dist3d_xyz(from.x, from.y, from.z, to.x, to.y, to.z)
-        >= distance as f64
+        >= f64::from(distance)
         && crate::game_loop::space::position::can_see_object(world, caster, &from, target, &to)
 }
 
@@ -339,9 +339,9 @@ pub(super) fn can_blink(world: &World, caster: i32, angle: i32, range: i32) -> b
         return false;
     };
     let heading = crate::game_loop::skills::affect::heading_to_degree(pos.heading).to_radians();
-    let turn = std::f64::consts::PI + heading + (angle as f64).to_radians();
-    let x = pos.x + (turn.cos() * range as f64) as i32;
-    let y = pos.y + (turn.sin() * range as f64) as i32;
+    let turn = std::f64::consts::PI + heading + f64::from(angle).to_radians();
+    let x = pos.x + (turn.cos() * f64::from(range)) as i32;
+    let y = pos.y + (turn.sin() * f64::from(range)) as i32;
     world
         .geo_of(caster)
         .can_move_to_target(pos.x, pos.y, pos.z, x, y, pos.z)

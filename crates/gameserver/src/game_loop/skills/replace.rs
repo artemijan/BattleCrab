@@ -178,12 +178,11 @@ pub(crate) fn effects_of(world: &World, skill_id: i32, level: i32) -> Vec<SkillE
         .data
         .skill_data
         .get(skill_id, level)
-        .map(|s| {
+        .map_or_default(|s| {
             s.effects
                 .iter()
                 .filter(|e| matches!(e, SkillEffect::ReplaceSkillBySkill { .. }))
                 .cloned()
                 .collect()
         })
-        .unwrap_or_default()
 }

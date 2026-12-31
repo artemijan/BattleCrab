@@ -1,4 +1,4 @@
-//! The ex_show_* packet entry builders for seeds and crops.
+//! The `ex_show`_* packet entry builders for seeds and crops.
 
 use crate::game_loop::world::World;
 use data::manor_data::Seed;
@@ -58,7 +58,7 @@ pub(super) fn setting_entries<T: Setup>(
                 reward2_item_id: seed.reward2,
                 limit: limit * rate,
                 reference_price: price,
-                min_price: (price as f64 * 0.6) as i32,
+                min_price: (f64::from(price) * 0.6) as i32,
                 max_price: price * 10,
                 current: T::set_by_owner(world, castle_id, item_id, false),
                 next: T::set_by_owner(world, castle_id, item_id, true),

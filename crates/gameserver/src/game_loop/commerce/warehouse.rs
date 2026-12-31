@@ -57,8 +57,7 @@ fn target(world: &World, player_oid: i32) -> WhTarget {
             .get_component::<Player>(&player_oid)
             .map(|p| p.clan_id)
             .filter(|&c| c != 0 && world.clans.contains_key(&c))
-            .map(WhTarget::Clan)
-            .unwrap_or(WhTarget::Private),
+            .map_or(WhTarget::Private, WhTarget::Clan),
     }
 }
 
@@ -207,8 +206,7 @@ pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
     let inv_size = world
         .objects
         .get_component::<Inventory>(&player_oid)
-        .map(|i| i.items().len())
-        .unwrap_or(0) as i32;
+        .map_or(0, |i| i.items().len()) as i32;
     let Some(container) = container_ref(world, player_oid, tgt) else {
         return;
     };
@@ -969,7 +967,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     let adena_after_send: i64 = world
         .objects
         .get_component::<Inventory>(&player_oid)
-        .map_or(0, |inv| inv.adena())
+        .map_or(0, data::model::inventory::Inventory::adena)
         - moving
             .iter()
             .filter(|(_, item_id, _, _)| *item_id == ADENA_ID)

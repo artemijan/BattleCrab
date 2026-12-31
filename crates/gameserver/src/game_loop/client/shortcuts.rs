@@ -261,8 +261,7 @@ pub(crate) fn handle_request_delete_macro(world: &mut World, client_id: u32, bod
     let slots = world
         .objects
         .get_component::<Shortcuts>(&object_id)
-        .map(|s| s.slots_of_macro(pkt.id))
-        .unwrap_or_default();
+        .map_or_default(|s| s.slots_of_macro(pkt.id));
     for (slot, page) in slots {
         delete_shortcut(world, client_id, object_id, slot, page, None);
     }

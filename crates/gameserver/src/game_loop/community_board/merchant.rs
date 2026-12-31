@@ -39,7 +39,7 @@ pub(super) fn do_multisell(
     );
 }
 
-/// `HomeBoard`'s `_bbssell;<page>` branch: open the sell window (BuyList 423 +
+/// `HomeBoard`'s `_bbssell;<page>` branch: open the sell window (`BuyList` 423 +
 /// the sell tab), then re-render the named page. Buylist 423 is absent on this
 /// dist (as it is in the Java datapack — the command is unreachable from the
 /// shipped htmls), so the window is skipped with a warn rather than NPE'ing.

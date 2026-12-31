@@ -13,6 +13,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::space::position::maybe_position;
 use data::model::components;
+use std::fmt::Write as _;
 
 use data::model::Player;
 
@@ -133,14 +134,11 @@ pub(super) fn admin_character_info(
                 None => return,
             },
         }
+    } else if let Some(t) = target::current_player(world, object_id) {
+        (t, false)
     } else {
-        match target::current_player(world, object_id) {
-            Some(t) => (t, false),
-            None => {
-                send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-                return;
-            }
-        }
+        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
     };
     if retarget {
         crate::game_loop::combat::target::set_target(world, client_id, object_id, Some(target));
@@ -158,38 +156,35 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
     // there is none, and the GM is told which case it was. An offline trader
     // is the port's detached client — its session is gone but the `Player`
     // stays.
-    let (ip, hwid, protocol) = match helpers::client_for_player(world, target) {
-        Some(cid) => (
+    let (ip, hwid, protocol) = if let Some(cid) = helpers::client_for_player(world, target) {
+        (
             world
                 .clients
                 .get(&cid)
-                .map(|cs| cs.addr().ip().to_string())
-                .unwrap_or_else(|| "N/A".into()),
+                .map_or_else(|| "N/A".into(), |cs| cs.addr().ip().to_string()),
             world
                 .hwids
                 .get(&cid)
-                .map(|h| h.mac_address.clone())
-                .unwrap_or_else(|| "Unknown".into()),
+                .map_or_else(|| "Unknown".into(), |h| h.mac_address.clone()),
             world
                 .protocol_versions
                 .get(&cid)
                 .copied()
                 .unwrap_or(0)
                 .to_string(),
-        ),
-        None => {
-            let detached = super::super::commerce::offline_trade::is_offline_trader(world, target);
-            send_message(
-                world,
-                client_id,
-                if detached {
-                    "Client is detached."
-                } else {
-                    "Client is null."
-                },
-            );
-            ("N/A".to_string(), "Unknown".to_string(), "NULL".to_string())
-        }
+        )
+    } else {
+        let detached = super::super::commerce::offline_trade::is_offline_trader(world, target);
+        send_message(
+            world,
+            client_id,
+            if detached {
+                "Client is detached."
+            } else {
+                "Client is null."
+            },
+        );
+        ("N/A".to_string(), "Unknown".to_string(), "NULL".to_string())
     };
     let pos = maybe_position(world, target).unwrap_or(components::space::Position {
         x: 0,
@@ -207,13 +202,11 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
     let spd = world
         .objects
         .get_component::<components::stats::Speeds>(&target)
-        .map(|s| s.run_spd)
-        .unwrap_or(0.0);
+        .map_or(0.0, |s| s.run_spd);
     let pvp_flag = world
         .objects
         .get_component::<components::combat::PvpState>(&target)
-        .map(|s| s.flag)
-        .unwrap_or(0);
+        .map_or(0, |s| s.flag);
     // `"<a action=\"bypass -h admin_clan_info " + objectId + "\">" + name +
     // "</a>"`, or Java's `String.valueOf(null)`.
     let clan = world
@@ -341,13 +334,14 @@ pub(super) fn admin_edit_character(
 ) {
     let target = match args.first() {
         Some(name) => find_online_player(world, name),
-        None => match target::current_player(world, object_id) {
-            Some(t) => Some(t),
-            None => {
+        None => {
+            if let Some(t) = target::current_player(world, object_id) {
+                Some(t)
+            } else {
                 send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
                 return;
             }
-        },
+        }
     };
     if let Some(target) = target {
         gather_character_info(world, client_id, target, "charedit.htm");
@@ -382,7 +376,7 @@ pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32
     super::visibility::update_region(world, target);
 }
 
-/// `//set_pvp_flag` — toggle the target **playable**'s PvP flag (Java
+/// `//set_pvp_flag` — toggle the target **playable**'s `PvP` flag (Java
 /// `updatePvPFlag(abs(flag - 1))`; a summon flags its owner).
 pub(super) fn admin_set_pvp_flag(world: &mut World, client_id: u32, object_id: i32) {
     let Some(target) =
@@ -397,7 +391,7 @@ pub(super) fn admin_set_pvp_flag(world: &mut World, client_id: u32, object_id: i
         .objects
         .get_component::<components::combat::PvpState>(&flagged)
         .map_or(0, |s| s.flag);
-    let next = (cur as i32 - 1).unsigned_abs() as u8;
+    let next = (i32::from(cur) - 1).unsigned_abs() as u8;
     crate::game_loop::combat::pvp::update_pvp_flag(world, flagged, next);
 }
 
@@ -453,21 +447,23 @@ pub(super) fn admin_partyinfo(world: &mut World, client_id: u32, object_id: i32,
         let Some(p) = world.objects.get_component::<Player>(&oid) else {
             continue;
         };
-        text.push_str(&format!(
+        let _ = write!(
+            text,
             "<tr><td><table width=290 border=0 {}cellpadding=2><tr><td width=30 align=center>{}</td>",
             if color { "bgcolor=000000 " } else { "" },
             p.level
-        ));
+        );
         if Some(oid) == leader {
             text.push_str("<td width=20 align=center><img src=\"L2UI_CH3.party_leadericon\" width=12 height=12></td>");
         } else {
             text.push_str("<td width=20></td>");
         }
-        text.push_str(&format!(
+        let _ = write!(
+            text,
             "<td width=110><a action=\"bypass -h admin_character_info {0}\">{0}</a></td><td width=110 align=center>{1}</td></tr></table></td></tr>",
             p.name,
             class_name(world, p.class_id)
-        ));
+        );
         color = !color;
     }
     let loot_info = format!(
@@ -765,11 +761,10 @@ pub(super) fn admin_rec(world: &mut World, client_id: u32, object_id: i32, args:
     let name = world
         .objects
         .get_component_mut::<Player>(&target)
-        .map(|p| {
+        .map_or_default(|p| {
             p.rec_have = val;
             p.name.clone()
-        })
-        .unwrap_or_default();
+        });
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     if let Some(cid) = helpers::client_for_player(world, target) {
         send_message(

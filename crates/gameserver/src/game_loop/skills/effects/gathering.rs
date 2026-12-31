@@ -27,12 +27,12 @@ pub(crate) fn apply_spoil(world: &mut World, caster_oid: i32, target_oid: i32, s
     }
     // `!effected.isMonster() || effected.isDead()` → INVALID_TARGET.
     let is_monster = crate::game_loop::combat::is_npc_oid(target_oid)
-        && npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable());
+        && npc_template(world, target_oid)
+            .is_some_and(data::npc_data::NpcTemplate::is_auto_attackable);
     let dead = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.dead)
-        .unwrap_or(true);
+        .is_none_or(|v| v.dead);
     if !is_monster || dead {
         send_sm(world, caster_oid, sm_ids::INVALID_TARGET);
         return;
@@ -41,8 +41,7 @@ pub(crate) fn apply_spoil(world: &mut World, caster_oid: i32, target_oid: i32, s
     if world
         .objects
         .get_component::<Npc>(&target_oid)
-        .map(|n| n.spoiler_object_id != 0)
-        .unwrap_or(false)
+        .is_some_and(|n| n.spoiler_object_id != 0)
     {
         send_sm(world, caster_oid, sm_ids::IT_HAS_ALREADY_BEEN_SPOILED);
         return;
@@ -197,8 +196,7 @@ fn hand_out_sweep(
     let corpse = world
         .objects
         .get_component::<Position>(&target_oid)
-        .map(|p| (p.x, p.y))
-        .unwrap_or((0, 0));
+        .map_or((0, 0), |p| (p.x, p.y));
     let party_id = world
         .objects
         .get_component::<data::model::components::social::PartyRef>(&caster_oid)
@@ -271,7 +269,8 @@ pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32)
     if !world
         .objects
         .has_component::<data::model::Player>(&caster_oid)
-        || !npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class())
+        || !npc_template(world, target_oid)
+            .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
     {
         return;
     }
@@ -279,8 +278,7 @@ pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32)
     let spoiler = world
         .objects
         .get_component::<Npc>(&target_oid)
-        .map(|n| n.spoiler_object_id)
-        .unwrap_or(0);
+        .map_or(0, |n| n.spoiler_object_id);
     if !is_spoil_owner(world, caster_oid, spoiler) {
         return;
     }
@@ -349,8 +347,7 @@ pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
     let dead = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.dead)
-        .unwrap_or(true);
+        .is_none_or(|v| v.dead);
     // Java: dead / !canBeSown / already seeded / not this player's seed → bail.
     if dead || !can_be_sown || seeded || seed_id == 0 || seeder != caster_oid {
         return;
@@ -394,14 +391,14 @@ pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
         let mut count: i64 = 1;
         for id in &skill_ids {
             if (4303..=4310).contains(id) {
-                count *= (*id - 4301) as i64; // 4303→×2 … 4310→×9
+                count *= i64::from(*id - 4301); // 4303→×2 … 4310→×9
             }
         }
         let diff = target_level - seed_level - 5;
         if diff > 0 {
-            count += diff as i64;
+            count += i64::from(diff);
         }
-        let harvest_count = count * world.cfg.rates.rate_drop_manor as i64;
+        let harvest_count = count * i64::from(world.cfg.rates.rate_drop_manor);
         if let Some(npc) = world.objects.get_component_mut::<Npc>(&target_oid) {
             npc.seeded = true;
             npc.harvest_item = Some((crop_id, harvest_count));
@@ -478,8 +475,7 @@ pub(crate) fn apply_harvesting(world: &mut World, caster_oid: i32, target_oid: i
     let dead = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.dead)
-        .unwrap_or(false);
+        .is_some_and(|v| v.dead);
     if !dead {
         return;
     }
@@ -590,8 +586,7 @@ pub(crate) fn apply_consume_body(world: &mut World, caster_oid: i32, target_oid:
     if world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| !v.dead)
-        .unwrap_or(true)
+        .is_none_or(|v| !v.dead)
     {
         return;
     }

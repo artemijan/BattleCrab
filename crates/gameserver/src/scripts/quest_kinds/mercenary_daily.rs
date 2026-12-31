@@ -26,7 +26,7 @@ const REWARD: [(i64, i64, i64, i64); 10] = [
 ];
 
 const TOP_CENTER: i32 = 2;
-const YOU_CAN_GATHER_MORE: i32 = 1802544;
+const YOU_CAN_GATHER_MORE: i32 = 1_802_544;
 
 /// `onKill`: one of the `first` until there are fifty, then of the `second`.
 pub(in crate::scripts) fn gather(ctx: &mut QuestCtx, first: i32, second: i32) {

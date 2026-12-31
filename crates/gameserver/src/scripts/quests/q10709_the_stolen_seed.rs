@@ -37,11 +37,11 @@ const MIN_LEVEL: i32 = 56;
 const MAX_LEVEL: i32 = 61;
 /// The embryo's NPC variable naming the Akum it fights (Java: its target).
 const AKUM_VAR: &str = "AKUM";
-const ARGH_WHO_IS_HIDING_THERE: i32 = 1802497;
-const THE_KARTIA_S_SEED_IS_OURS: i32 = 1802498;
-const KARTIA_S_SEED_GOT_IT: i32 = 1802499;
-const ARGHH: i32 = 1802504;
-const CURSE_YOU_FOR_ETERNITY: i32 = 1802500;
+const ARGH_WHO_IS_HIDING_THERE: i32 = 1_802_497;
+const THE_KARTIA_S_SEED_IS_OURS: i32 = 1_802_498;
+const KARTIA_S_SEED_GOT_IT: i32 = 1_802_499;
+const ARGHH: i32 = 1_802_504;
+const CURSE_YOU_FOR_ETERNITY: i32 = 1_802_500;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -131,9 +131,9 @@ impl QuestScript for Q10709TheStolenSeed {
                 ctx.give_items(BLESSED_SCROLL_OF_ESCAPE, 3);
                 ctx.give_items(PAULINA_EQUIPMENT_SET, 1);
                 ctx.give_story_quest_reward();
-                ctx.give_adena(990000, true);
+                ctx.give_adena(990_000, true);
                 if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(5598386, 175);
+                    ctx.add_exp_and_sp(5_598_386, 175);
                 }
             }
             _ => return None,

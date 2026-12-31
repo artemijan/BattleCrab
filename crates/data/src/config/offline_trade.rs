@@ -86,6 +86,7 @@ impl Default for OfflineTradeConfig {
 
 impl OfflineTradeConfig {
     /// Java's shared gate: every offline-shop entry point is `(trade || craft)`.
+    #[must_use]
     pub fn any_enabled(&self) -> bool {
         self.trade_enable || self.craft_enable
     }

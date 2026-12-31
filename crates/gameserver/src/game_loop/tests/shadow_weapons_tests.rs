@@ -109,7 +109,7 @@ fn a_coupon_buys_a_shadow_weapon_charged_with_its_duration() {
     crate::game_loop::commerce::multisell::handle_multi_sell_choose(
         &mut world,
         1,
-        &multisell_choose_body(306893001, 1, 1),
+        &multisell_choose_body(306_893_001, 1, 1),
     );
     drain(&mut rx);
 

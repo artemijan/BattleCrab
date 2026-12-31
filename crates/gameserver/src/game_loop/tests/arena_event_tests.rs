@@ -124,7 +124,7 @@ fn the_cube_takes_its_own_levels_and_lets_go_of_who_cancels() {
     press(&mut world, 1, me, manager, "Cancel");
     assert!(!flags(&world, me).0);
     press(&mut world, 1, me, manager, "Register 2");
-    assert!(world.events.krateis.arenas[1].queue.is_empty());
+    commons::assert_empty!(world.events.krateis.arenas[1].queue);
 
     // Nobody registers once it is closed.
     clock(&mut world, KrateisClock::Close);
@@ -158,7 +158,7 @@ fn a_cube_match_from_the_manager_and_back() {
     advance_ticks(&mut world, 111);
     assert!(world.events.krateis.arenas[0].active);
     let watchers = world.events.krateis.arenas[0].watchers.clone();
-    assert!(!watchers.is_empty());
+    assert_ne!(watchers, [] as [i32; 0]);
     let out = drain(&mut rx[0]);
     assert!(has_sm(&out, sm_ids::THE_MATCH_WILL_START_IN_S1_SEC));
     assert!(out.iter().any(|p| is_ex(p, opcodes::EX_PVP_MATCH_CCRECORD)));
@@ -223,7 +223,7 @@ fn an_escape_leaves_the_cube_and_registering_again_is_free() {
         "the end of a match leaves the list of the next alone"
     );
     krateis_cube::on_logout(&mut world, who[0]);
-    assert!(world.events.krateis.arenas[0].queue.is_empty());
+    commons::assert_empty!(world.events.krateis.arenas[0].queue);
 }
 
 // --- the Underground Coliseum ------------------------------------------------
@@ -380,11 +380,7 @@ fn the_winner_stays_and_its_second_win_is_the_best_team() {
     // Nobody killed: the first registered wins when the time is up. The loser
     // is back in line before that? Not while it fights.
     press(&mut world, 3, who[2], curator, "register 1");
-    assert!(
-        world.events.underground_coliseum.arenas[0]
-            .waiting
-            .is_empty()
-    );
+    commons::assert_empty!(world.events.underground_coliseum.arenas[0].waiting);
     let party = |world: &World, who: i32| world.comp::<model::components::social::PartyRef>(who).0;
     let red = party(&world, who[2]);
     world.events.underground_coliseum.arenas[0]
@@ -580,7 +576,7 @@ fn the_ceremony_names_its_conditions() {
     assert!(!flags(&world, who[0]).0);
     assert!(!world.events.ceremony.registering);
     ceremony_of_chaos::handle_join(&mut world, 1);
-    assert!(world.events.ceremony.registered.is_empty());
+    commons::assert_empty!(world.events.ceremony.registered);
 }
 
 #[test]

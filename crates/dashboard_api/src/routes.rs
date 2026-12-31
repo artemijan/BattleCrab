@@ -134,6 +134,7 @@ pub fn log_safe(text: &str) -> String {
 /// makes it safe: on the tunnel deployment nothing but `cloudflared` can reach
 /// the socket, while a directly exposed instance keeps using the TCP peer and
 /// ignores whatever headers a client invents.
+#[must_use]
 pub fn client_ip(headers: &HeaderMap, peer: &std::net::SocketAddr) -> String {
     if peer.ip().is_loopback()
         && let Some(forwarded) = headers

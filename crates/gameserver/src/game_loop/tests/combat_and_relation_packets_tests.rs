@@ -1,4 +1,4 @@
-//! Attack stances, PvP relations, HP bars and other packets sent around a
+//! Attack stances, `PvP` relations, HP bars and other packets sent around a
 //! fight. Deterministic: no roll, no wall clock.
 
 use super::*;

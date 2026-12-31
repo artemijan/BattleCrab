@@ -15,7 +15,7 @@ pub const QUEST_NAME: &str = "Q10427_AssassinationOfTheKetraOrcChief";
 
 const LUGONNES: i32 = 33852;
 const CHIEF_BRAKKI: i32 = 27501;
-const KAMPF_AT: (i32, i32, i32, i32) = (142130, -82520, -6487, 0);
+const KAMPF_AT: (i32, i32, i32, i32) = (142_130, -82520, -6487, 0);
 
 pub(in crate::scripts) const QUEST: CampAssassination = CampAssassination {
     id: 10427,
@@ -30,5 +30,5 @@ pub(in crate::scripts) const QUEST: CampAssassination = CampAssassination {
     class_group: "WIZARD_GROUP",
     max_level: Some(80),
     previous: crate::scripts::quests::q10426_assassination_of_the_ketra_orc_commander::QUEST_NAME,
-    reward_exp: 327446943,
+    reward_exp: 327_446_943,
 };

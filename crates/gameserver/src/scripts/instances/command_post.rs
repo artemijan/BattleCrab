@@ -55,9 +55,9 @@ const VANGUARD: [(i32, &str, Spot); 5] = [
 ];
 
 const TOP_CENTER: i32 = 2;
-const GATE_TO_THE_2ND_FLOOR: i32 = 1803018;
-const GATE_TO_THE_3RD_FLOOR: i32 = 1803020;
-const BURNSTEIN_DEFEATED: i32 = 1803021;
+const GATE_TO_THE_2ND_FLOOR: i32 = 1_803_018;
+const GATE_TO_THE_3RD_FLOOR: i32 = 1_803_020;
+const BURNSTEIN_DEFEATED: i32 = 1_803_021;
 
 const CHECK: &str = "check_status";
 

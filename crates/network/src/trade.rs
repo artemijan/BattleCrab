@@ -79,6 +79,7 @@ pub fn buy_list(
 /// equipable products whose grade is not above `expertise_level`
 /// (`CrystalType.isGreater`), each priced at `WearPrice`. Quest/adena-type
 /// items (`type1` 4) write a 0 body part.
+#[must_use]
 pub fn shop_preview_list(
     list: &BuyList,
     data: &GameData,
@@ -131,6 +132,7 @@ pub fn shop_preview_list(
 ///
 /// `refund` is the buy-back tab: the player's `Refund` container, addressed
 /// by list position in `RequestRefundItem`.
+#[must_use]
 pub fn ex_buy_sell_list_sell(
     inventory: &Inventory,
     refund: &[ItemInstance],
@@ -171,6 +173,6 @@ pub fn ex_buy_sell_list_sell(
         w.write_i32(idx as i32);
         w.write_i64(t.sell_price() * item.count);
     }
-    w.write_u8(done as u8);
+    w.write_u8(u8::from(done));
     w.into_bytes()
 }

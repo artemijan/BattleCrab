@@ -23,6 +23,7 @@ pub struct FourSepulchersData {
 }
 
 impl FourSepulchersData {
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }

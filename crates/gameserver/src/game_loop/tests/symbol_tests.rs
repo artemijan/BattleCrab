@@ -1,4 +1,4 @@
-//! SummonNpc symbols (G19, PLAN_G19_SYMBOLS.md): the `EffectPoint` totem a
+//! `SummonNpc` symbols (G19, `PLAN_G19_SYMBOLS.md)`: the `EffectPoint` totem a
 //! ground cast drops, its fixed-rate `union_skill` pulses, the owner
 //! exemption through `SummonerRef`, the 15 s lifetime, and the `OpExistNpc`
 //! re-cast gate.
@@ -39,7 +39,7 @@ fn register_totem_template(world: &mut World) {
     world.data.npc_data.insert_for_test(t);
 }
 
-/// The aura the totem pulses: a SELF + POINT_BLANK + NOT_FRIEND speed debuff,
+/// The aura the totem pulses: a SELF + `POINT_BLANK` + `NOT_FRIEND` speed debuff,
 /// the shape of Day of Doom 5145.
 fn aura_skill() -> Skill {
     Skill {
@@ -98,7 +98,7 @@ fn ground_body(x: i32, y: i32, z: i32, skill_id: i32) -> Vec<u8> {
 // ---------------------------------------------------------------------------
 
 /// `NotFriend.checkAffectedObject`'s **last line**, which decides every
-/// bystander a hostile AoE could otherwise sweep up:
+/// bystander a hostile `AoE` could otherwise sweep up:
 ///
 /// ```java
 /// return (targetPlayer.getPvpFlag() > 0) || (targetPlayer.getReputation() < 0);

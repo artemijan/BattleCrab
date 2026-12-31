@@ -22,13 +22,13 @@ const NPC_SHOUT: i32 = 23;
 const COMMANDER_PAUSE_TICKS: u64 = 100;
 
 mod npc_strings {
-    pub const YOU_MAY_HAVE_BROKEN_OUR_ARROWS: i32 = 1300004;
-    pub const AT_LAST_THE_MAGIC_CIRCLE_HAS_WEAKENED: i32 = 1300005;
-    pub const AIIEEEE_COMMAND_CENTER: i32 = 1300006;
-    pub const EVERYONE_CONCENTRATE_YOUR_ATTACKS_ON_S1: i32 = 1300012;
-    pub const ATTACKING_THE_ENEMY_S_REINFORCEMENTS_IS_NECESSARY: i32 = 1300013;
-    pub const FIRE_SPIRIT_UNLEASH_YOUR_POWER: i32 = 1300014;
-    pub const I_FEEL_SO_MUCH_GRIEF: i32 = 1300020;
+    pub const YOU_MAY_HAVE_BROKEN_OUR_ARROWS: i32 = 1_300_004;
+    pub const AT_LAST_THE_MAGIC_CIRCLE_HAS_WEAKENED: i32 = 1_300_005;
+    pub const AIIEEEE_COMMAND_CENTER: i32 = 1_300_006;
+    pub const EVERYONE_CONCENTRATE_YOUR_ATTACKS_ON_S1: i32 = 1_300_012;
+    pub const ATTACKING_THE_ENEMY_S_REINFORCEMENTS_IS_NECESSARY: i32 = 1_300_013;
+    pub const FIRE_SPIRIT_UNLEASH_YOUR_POWER: i32 = 1_300_014;
+    pub const I_FEEL_SO_MUCH_GRIEF: i32 = 1_300_020;
 }
 
 /// `Spawn.doSpawn`, or with `reuse` `Spawn.respawnNpc(oldNpc)`: the decayed
@@ -44,8 +44,7 @@ fn spawn(
     let there = world
         .forts
         .get(&fort_id)
-        .map(|f| f.standing(|r| r == role))
-        .unwrap_or_default();
+        .map_or_default(|f| f.standing(|r| r == role));
     let taken = there.into_iter().any(|oid| {
         world
             .objects
@@ -91,8 +90,7 @@ fn spawn_all(
     let spawns = world
         .forts
         .get(&fort_id)
-        .map(|f| spawns(&f.spawns).clone())
-        .unwrap_or_default();
+        .map_or_default(|f| spawns(&f.spawns).clone());
     for s in spawns {
         spawn(world, fort_id, role, s, RESPAWN_SECS, None);
     }
@@ -198,8 +196,7 @@ pub(super) fn kill_guards(world: &mut World, fort_id: i32) {
     let guards = world
         .forts
         .get(&fort_id)
-        .map(|f| f.standing(|r| r == FortRole::Guard))
-        .unwrap_or_default();
+        .map_or_default(|f| f.standing(|r| r == FortRole::Guard));
     for guard in guards {
         crate::game_loop::npc::death::npc_do_die(world, guard, guard);
     }

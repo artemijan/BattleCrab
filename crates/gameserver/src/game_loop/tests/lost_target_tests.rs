@@ -121,7 +121,7 @@ fn a_despawned_attack_target_is_forgotten() {
     assert!(!world.objects.has_component::<PathWait>(&ME));
 }
 
-/// `onActionForgetObject` when the AI target leaves the world keeps a MOVE_TO
+/// `onActionForgetObject` when the AI target leaves the world keeps a `MOVE_TO`
 /// intention, so the ordered walk goes on; a move no intention ordered (here a
 /// bare `moveToLocation`) runs under IDLE, and `setIntention(ACTIVE)` stops it.
 #[test]
@@ -331,7 +331,7 @@ fn an_out_of_view_follower_walks_on_to_the_last_spot() {
     assert!(position::is_moving(&world, ME));
 }
 
-/// A PICK_UP out of view of the item that decays walks on to its spot, and
+/// A `PICK_UP` out of view of the item that decays walks on to its spot, and
 /// `doPickupItem` refuses it there: `ActionFailed`, `StopMove`,
 /// `ActionFailed`.
 #[test]

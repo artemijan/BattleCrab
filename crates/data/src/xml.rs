@@ -169,6 +169,7 @@ pub(crate) fn xml_files_under(dir: impl AsRef<Path>) -> Vec<PathBuf> {
 /// it.
 ///
 /// Entity references are **not** expanded — see the module note.
+#[must_use]
 pub fn attr_str(e: &BytesStart, key: &str) -> Option<String> {
     e.attributes()
         .flatten()
@@ -192,6 +193,7 @@ pub(crate) fn attr_parse<T: FromStr>(e: &BytesStart, key: &str) -> Option<T> {
 }
 
 /// [`attr_parse`] for the type most attributes have.
+#[must_use]
 pub fn attr_i32(e: &BytesStart, key: &str) -> Option<i32> {
     attr_parse(e, key)
 }

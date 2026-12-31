@@ -168,8 +168,7 @@ pub(super) fn charge_item(
     let have = world
         .objects
         .get_component::<Inventory>(&object_id)
-        .map(|inv| inv.count_of(item_id))
-        .unwrap_or(0);
+        .map_or(0, |inv| inv.count_of(item_id));
     if have < price || !inventory::take_items(world, client_id, object_id, item_id, price) {
         send_message(world, client_id, "Not enough currency!");
         return false;

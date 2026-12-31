@@ -1,4 +1,4 @@
-//! AllianceMaster — port of
+//! `AllianceMaster` — port of
 //! `dist/game/data/scripts/village_master/AllianceMaster/AllianceMaster.java`,
 //! the alliance dialog on every village master. 67 Java lines, the smallest
 //! script in the group and the last one left.
@@ -11,7 +11,7 @@
 //! they can't use them after clicking. That's Java's behaviour, kept.
 //!
 //! Like `ClanMaster`, the pages are numbered against a **virtual NPC id**
-//! (`9001-NN.htm`; ClanMaster uses `9000`) which is not any of the 60 real
+//! (`9001-NN.htm`; `ClanMaster` uses `9000`) which is not any of the 60 real
 //! masters in the list — one page set serves all of them. The same 60 NPCs as
 //! `ClanMaster`, deliberately: both scripts attach to every village master.
 //!

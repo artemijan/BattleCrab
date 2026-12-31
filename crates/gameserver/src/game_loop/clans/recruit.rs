@@ -248,7 +248,7 @@ pub(crate) fn load_recruit_clans(world: &mut World, rows: Vec<PledgeRecruitInfo>
 }
 
 /// `RequestPledgeRecruitBoardAccess` (ex 0xD5): the leader (or a
-/// CL_MANAGE_RANKS holder) registers/updates/removes the clan's recruiting
+/// `CL_MANAGE_RANKS` holder) registers/updates/removes the clan's recruiting
 /// listing. `apply_type`: 0 remove, 1 add, 2 update.
 pub(crate) fn handle_request_pledge_recruit_board_access(
     world: &mut World,
@@ -364,7 +364,7 @@ pub(crate) fn handle_request_pledge_recruit_board_search(
                 .recruit_clans
                 .values()
                 .filter(|info| {
-                    let level = world.clans.get(&info.clan_id).map(|c| c.level).unwrap_or(0);
+                    let level = world.clans.get(&info.clan_id).map_or(0, |c| c.level);
                     let level_ok = clan_level < 0 || clan_level == level;
                     let karma_ok = karma < 0 || karma == info.karma;
                     level_ok && karma_ok
@@ -483,7 +483,7 @@ pub(crate) fn handle_request_pledge_waiting_apply(
             client_id,
             server_packets::ex_pledge_recruit_apply_info(4),
         ); // ClanEntryStatus::WAITING
-        let leader_id = world.clans.get(&clan_id).map(|c| c.leader_id).unwrap_or(0);
+        let leader_id = world.clans.get(&clan_id).map_or(0, |c| c.leader_id);
         send_to_member(
             world,
             leader_id,
@@ -537,19 +537,15 @@ pub(crate) fn handle_request_pledge_waiting_list(world: &World, client_id: u32, 
 }
 
 fn send_waiting_list(world: &World, client_id: u32, clan_id: i32) {
-    let rows: Vec<_> = world
-        .recruit_applicants
-        .get(&clan_id)
-        .map(|m| {
-            m.values()
-                .map(|a| {
-                    let (name, level, class_id) =
-                        live_identity(world, a.player_id, &a.name, a.level, a.class_id);
-                    (a.player_id, name, class_id, level)
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let rows: Vec<_> = world.recruit_applicants.get(&clan_id).map_or_default(|m| {
+        m.values()
+            .map(|a| {
+                let (name, level, class_id) =
+                    live_identity(world, a.player_id, &a.name, a.level, a.class_id);
+                (a.player_id, name, class_id, level)
+            })
+            .collect()
+    });
     send_to_client(
         world,
         client_id,
@@ -628,8 +624,7 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
         let expiry = world
             .objects
             .get_component::<Player>(&player_id)
-            .map(|t| t.clan_join_expiry_time)
-            .unwrap_or(0);
+            .map_or(0, |t| t.clan_join_expiry_time);
         if expiry > now_millis() {
             send_sm_with(
                 world,

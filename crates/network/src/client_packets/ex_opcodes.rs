@@ -39,7 +39,7 @@ pub const REQUEST_FLY_MOVE_START: u16 = 0xAD;
 /// null factory). 0 info, 1 save, 2 modify, 3 delete, 4 teleport, 5 change.
 pub const EX_BOOKMARK_PACKET: u16 = 0x4E;
 /// `RequestExMagicSkillUseGround` — a GROUND-target cast aimed at a world
-/// position (G19, PLAN_G19_GROUND_CHANNELING.md).
+/// position (G19, `PLAN_G19_GROUND_CHANNELING.md`).
 pub const REQUEST_EX_MAGIC_SKILL_USE_GROUND: u16 = 0x41;
 /// `EndScenePlayer` — the client's notice that a cinematic finished; the
 /// body echoes the movie's client id.
@@ -75,7 +75,7 @@ pub const REQUEST_CURSED_WEAPON_LIST: u16 = 0x2A;
 pub const REQUEST_CURSED_WEAPON_LOCATION: u16 = 0x2B;
 /// `SetPrivateStoreWholeMsg` — the package-sell store's title.
 pub const SET_PRIVATE_STORE_WHOLE_MSG: u16 = 0x47;
-/// Skill enchanting (G19, PLAN_G19_SKILL_ENCHANT.md).
+/// Skill enchanting (G19, `PLAN_G19_SKILL_ENCHANT.md`).
 pub const REQUEST_EX_ENCHANT_SKILL_INFO: u16 = 0x0E;
 pub const REQUEST_EX_ENCHANT_SKILL: u16 = 0x0F;
 pub const REQUEST_EX_ENCHANT_SKILL_INFO_DETAIL: u16 = 0x43;

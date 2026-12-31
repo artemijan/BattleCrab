@@ -18,8 +18,8 @@ const SOE_TOWN_OF_GIRAN: i32 = 46733;
 const SOE_DRAGON_VALLEY: i32 = 46734;
 
 const MIN_LEVEL: i32 = 81;
-const YOU_HAVE_COMPLETED_ALL_OF_KEKROPUS_LETTER: i32 = 1802574;
-const DEN_OF_EVIL_IS_A_GOOD_HUNTING_ZONE: i32 = 1802562;
+const YOU_HAVE_COMPLETED_ALL_OF_KEKROPUS_LETTER: i32 = 1_802_574;
+const DEN_OF_EVIL_IS_A_GOOD_HUNTING_ZONE: i32 = 1_802_562;
 
 pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     name: QUEST_NAME,
@@ -27,7 +27,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     letter: Letter {
         quest_id: 10530,
         start_soe: SOE_TOWN_OF_GIRAN,
-        teleport: (84015, 147219, -3395),
+        teleport: (84015, 147_219, -3395),
         ertheia: false,
         start_sound: "Npcdialog1.kekrops_quest_15",
         min_level: MIN_LEVEL,
@@ -38,7 +38,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     ext: ["htm", "html"],
     reward_page: "03",
     scrolls: [SOE_TOWN_OF_GIRAN, SOE_DRAGON_VALLEY],
-    reward: (1533168, 306),
+    reward: (1_533_168, 306),
     reward_level: MIN_LEVEL,
     farewell: YOU_HAVE_COMPLETED_ALL_OF_KEKROPUS_LETTER,
     good_hunting_zone: DEN_OF_EVIL_IS_A_GOOD_HUNTING_ZONE,

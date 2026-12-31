@@ -1,4 +1,4 @@
-//! ManorManager — port of `ai/others/ManorManager`. The castles' Manor
+//! `ManorManager` — port of `ai/others/ManorManager`. The castles' Manor
 //! Managers: their greeting and help pages. The manor menu itself (seed shop,
 //! crop sale, harvester shop) is the `manor_menu_select` bypass in
 //! [`crate::game_loop::manor`].

@@ -20,5 +20,5 @@ pub(in crate::scripts) const QUEST: ChainKeyQuest = ChainKeyQuest {
     magic_chain_key: MAGIC_CHAIN_KEY,
     drop_rate: None,
     previous_quest: crate::scripts::quests::q10762_marionette_spirit::QUEST_NAME,
-    exp: 1529848,
+    exp: 1_529_848,
 };

@@ -50,6 +50,7 @@ pub struct CursedWeapon {
 
 impl CursedWeapon {
     /// Java `isActive()` — activated (held) or dropped (on the ground).
+    #[must_use]
     pub fn is_active(&self) -> bool {
         self.is_activated || self.is_dropped
     }
@@ -59,6 +60,7 @@ impl CursedWeapon {
     /// stageKills` — no `1 +` (that is the skill level, `give_skill`'s), so
     /// a fresh weapon shows 0. Round 13: the port added 1. Only read for a
     /// wielder, so the activated test is kept for the unwielded case.
+    #[must_use]
     pub fn level(&self) -> i32 {
         if !self.is_activated {
             return 0;
@@ -72,6 +74,7 @@ impl CursedWeapon {
     }
 
     /// Java `getTimeLeft()` = `endTime - now` (never negative).
+    #[must_use]
     pub fn time_left(&self, now_ms: i64) -> i64 {
         (self.end_time - now_ms).max(0)
     }

@@ -3,7 +3,9 @@
 //! creates a character — exactly the path the GUI client takes. This reproduces
 //! and regression-tests the G3 character-creation flow across both servers.
 
+use data::config::geoengine::PathConfig;
 use entities::sea_orm;
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -40,7 +42,7 @@ fn login_config() -> loginserver::config::LoginConfig {
         internal_status_port: 0,
         login_bind_address: "127.0.0.1".into(),
         port_login: 0,
-        tls_key_file: Default::default(),
+        tls_key_file: PathBuf::default(),
         game_server_login_host: "127.0.0.1".into(),
         game_server_login_port: 0,
         database_url: String::new(),
@@ -66,7 +68,7 @@ fn login_config() -> loginserver::config::LoginConfig {
     }
 }
 
-/// Start the login server; returns (client_addr, gs_addr).
+/// Start the login server; returns (`client_addr`, `gs_addr`).
 async fn start_login() -> (std::net::SocketAddr, std::net::SocketAddr) {
     use loginserver::controller::{ControllerSettings, spawn};
     let db = migration::testing::migrated_in_memory().await;
@@ -139,7 +141,7 @@ impl LoginClient {
 ///
 /// `PlayFail` (`is_login_possible` false) means the game server has not yet
 /// registered and reported itself up — on a loaded CI runner that can take
-/// longer than the fixed wait after `start_game` (seen as "PlayOk: 6 != 7").
+/// longer than the fixed wait after `start_game` (seen as "`PlayOk`: 6 != 7").
 /// The flow is retried until it is, for up to 10 s. This is also the wait for
 /// the game server's boot: the tests log in as soon as both servers listen.
 ///
@@ -240,7 +242,12 @@ async fn start_game(
 
     let geo = Arc::new(geo::GeoEngine::empty());
     let (path_tx, path_req_rx) = std::sync::mpsc::channel();
-    geo::worker::spawn(geo.clone(), Default::default(), path_req_rx, path_event_tx);
+    geo::worker::spawn(
+        geo.clone(),
+        PathConfig::default(),
+        path_req_rx,
+        path_event_tx,
+    );
 
     let (login_ready_tx, login_ready_rx) = tokio::sync::oneshot::channel::<()>();
     let _game = game_loop::spawn(
@@ -254,7 +261,7 @@ async fn start_game(
             geo,
             path_tx,
             path_finding: 2,
-            path_cfg: Default::default(),
+            path_cfg: PathConfig::default(),
             geoedit_path: "saves/".to_string(),
             max_characters_per_account: 7,
             delete_days: 3,
@@ -262,7 +269,7 @@ async fn start_game(
             cfg,
             security: security.clone(),
             install_scripts: gameserver::scripts::install,
-            heartbeat: Default::default(),
+            heartbeat: gameserver::game_loop::watchdog::Heartbeat::default(),
         },
     );
 
@@ -382,7 +389,7 @@ impl GameClient {
     }
 }
 
-/// Walk the UserInfo mask blocks to MAX_HPCPMP and return (maxHp, maxMp).
+/// Walk the `UserInfo` mask blocks to `MAX_HPCPMP` and return (maxHp, maxMp).
 fn parse_userinfo_hpmp(ui: &[u8]) -> (i32, i32) {
     // opcode(1) + objectId(4) + initSize(4) + maskCount(2) + mask(3) = 14.
     let mut pos = 14;
@@ -396,9 +403,9 @@ fn parse_userinfo_hpmp(ui: &[u8]) -> (i32, i32) {
     (hp, mp)
 }
 
-/// Walk the UserInfo mask blocks to the STATS block and return
+/// Walk the `UserInfo` mask blocks to the STATS block and return
 /// `(p_atk, p_def, m_atk_spd)`. STATS layout: len(2) + i16(20 no-weapon) + 13
-/// i32s (p_atk[0], p_atk_spd[1], p_def[2], …, m_atk_spd[7], …).
+/// i32s (`p_atk`[0], `p_atk_spd`[1], `p_def`[2], …, `m_atk_spd`[7], …).
 fn parse_userinfo_stats(ui: &[u8]) -> (i32, i32, i32) {
     let block_len = |b: &[u8], p: usize| u16::from_le_bytes([b[p], b[p + 1]]) as usize;
     let mut pos = 14;
@@ -427,7 +434,7 @@ fn ex_opcode(pkt: &[u8]) -> i16 {
 }
 
 fn u16str(s: &str) -> Vec<u8> {
-    let mut v: Vec<u8> = s.encode_utf16().flat_map(|c| c.to_le_bytes()).collect();
+    let mut v: Vec<u8> = s.encode_utf16().flat_map(u16::to_le_bytes).collect();
     v.extend_from_slice(&[0, 0]);
     v
 }
@@ -455,7 +462,7 @@ async fn enter_lobby(
 
 /// The S5 gate: a level-1 character of every starting class (`FIRST_CLASS_GROUP`,
 /// all seven races) is created, persists, and enters the world, and its
-/// UserInfo carries the race, class and the template's LUC/CHA.
+/// `UserInfo` carries the race, class and the template's LUC/CHA.
 ///
 /// The classes go through at once, each on its own account. Done one after
 /// another they spent 600 ms each waiting out the listener's connection
@@ -621,7 +628,7 @@ async fn full_login_to_character_create() {
     )
     .await;
 
-    let account = format!("e2e{}", std::process::id() % 100000);
+    let account = format!("e2e{}", std::process::id() % 100_000);
     let mut g = enter_lobby(login_addr, game_addr, &account).await;
     let connected_at = tokio::time::Instant::now();
     let sel = g.recv().await;

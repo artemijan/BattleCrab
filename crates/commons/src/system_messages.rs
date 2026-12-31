@@ -100,6 +100,7 @@ pub enum Subject {
 }
 
 impl Subject {
+    #[must_use]
     pub fn into_param(self) -> SmParam {
         match self {
             Subject::Name(name) => SmParam::Text(name),
@@ -136,6 +137,7 @@ pub enum SmValue {
 }
 
 impl SmValue {
+    #[must_use]
     pub fn into_param(self) -> SmParam {
         match self {
             SmValue::Text(s) => SmParam::Text(s),
@@ -186,6 +188,7 @@ pub struct SystemMessage {
 }
 
 impl SystemMessage {
+    #[must_use]
     pub fn new(id: i32, params: Vec<SmParam>) -> Self {
         SystemMessage { id, params }
     }
@@ -196,6 +199,7 @@ impl SystemMessage {
 pub struct SystemMessageId(pub i32);
 
 impl SystemMessageId {
+    #[must_use]
     pub const fn new(id: i32) -> Self {
         SystemMessageId(id)
     }
@@ -250,16 +254,19 @@ pub fn param_tokens(name: &str) -> impl Iterator<Item = (u8, usize)> {
 }
 
 /// How many parameters a name implies — its highest `C<n>`/`S<n>`.
+#[must_use]
 pub fn arity(name: &str) -> usize {
     param_tokens(name).map(|(_, pos)| pos).max().unwrap_or(0)
 }
 
 /// Look a message up by id — for tooling and diagnostics, not the send path.
+#[must_use]
 pub fn by_id(id: i32) -> Option<&'static MessageInfo> {
     generated::ALL.iter().find(|m| m.id == id)
 }
 
 /// Look a message up by its generated name.
+#[must_use]
 pub fn by_name(name: &str) -> Option<&'static MessageInfo> {
     generated::ALL.iter().find(|m| m.name == name)
 }
@@ -318,7 +325,7 @@ mod tests {
     #[test]
     fn a_zero_param_constant_becomes_a_sendable_message() {
         let sm: SystemMessage = generated::YOU_CANNOT_MOVE_WHILE_CASTING.into();
-        assert!(sm.params.is_empty());
+        crate::assert_empty!(sm.params);
         assert_eq!(sm.id, generated::YOU_CANNOT_MOVE_WHILE_CASTING.0);
     }
 

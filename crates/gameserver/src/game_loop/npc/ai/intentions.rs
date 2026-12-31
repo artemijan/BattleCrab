@@ -11,8 +11,9 @@ pub(crate) fn max_hate(world: &World, victim_oid: i32) -> f64 {
     world
         .objects
         .get_component::<AggroList>(&victim_oid)
-        .map(|a| a.0.values().map(|i| i.hate).fold(0.0_f64, f64::max))
-        .unwrap_or(0.0)
+        .map_or(0.0, |a| {
+            a.0.values().map(|i| i.hate).fold(0.0_f64, f64::max)
+        })
 }
 /// Java `setIntention(AI_INTENTION_ATTACK, target)` reduced to what this port
 /// keeps on `NpcAi`: the intention flip plus a fresh attack-timeout stamp. No

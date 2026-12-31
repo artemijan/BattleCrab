@@ -12,7 +12,7 @@ fn caster_and_monster() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
 }
 
 /// Cure Poison (1012) cleanses a POISON debuff via `DispelBySlot`: it removes a
-/// landed Poison (129) DoT whose `abnormalLevel` is at or below the cure's
+/// landed Poison (129) `DoT` whose `abnormalLevel` is at or below the cure's
 /// dispel level, and leaves a higher-level poison alone. Before the fix
 /// `DispelBySlot` fell through the effect registry and the cure was a silent
 /// no-op (the poison kept ticking).
@@ -226,9 +226,9 @@ mod dispel_by_category {
         advance_ticks(&mut world, 100);
 
         effects::apply_skill_effects(&mut world, 3001, 3002, &steal);
-        assert!(live_buffs(&world, 3002).is_empty());
+        commons::assert_empty!(live_buffs(&world, 3002));
         let mut stolen = live_buffs(&world, 3001);
-        stolen.sort();
+        stolen.sort_unstable();
         assert_eq!(stolen, vec![9001, 9002]);
         let expires = world
             .comp::<Buffs>(3001)

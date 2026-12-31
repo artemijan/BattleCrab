@@ -128,13 +128,13 @@ fn edit_template(world: &mut World, edit: impl FnOnce(&mut data::npc_data::NpcTe
 /// Make `Npc.hasSkillChance` certain.
 fn certain_skill_chance(world: &mut World) {
     edit_template(world, |t| {
-        (t.min_skill_chance, t.max_skill_chance) = (100, 100)
+        (t.min_skill_chance, t.max_skill_chance) = (100, 100);
     });
 }
 
 fn set_hp_share(world: &mut World, oid: i32, share: f64) {
     let v = world.vitals_mut(oid);
-    v.cur_hp = v.max_hp as f64 * share;
+    v.cur_hp = f64::from(v.max_hp) * share;
 }
 
 // ---------------------------------------------------------------------------
@@ -597,7 +597,7 @@ fn a_monsters_call_pc_drags_the_player_onto_it() {
 /// only the swing-end think ever reached the cast ladder — one
 /// `hasSkillChance()` roll per swing instead of one per second. At Porta's 253
 /// atk. spd. that is half the rolls, and since its Stun (4073) cools down in
-/// 6 s while rolls came ~18 s apart, the SHORT_RANGE rung always had Stun ready
+/// 6 s while rolls came ~18 s apart, the `SHORT_RANGE` rung always had Stun ready
 /// and the GENERAL rung holding Summon (4161) was never reached: 300 s of
 /// melee produced 11 stuns and 0 summons.
 #[test]
@@ -802,7 +802,7 @@ fn a_slotted_skill_without_a_probability_is_never_cast() {
 }
 
 /// `Skill01_Probablity` is out of 10000: `Rnd.get(10000) < probability`.
-/// The nuke sits in both LONG_RANGE and GENERAL, so a refusal rolls twice.
+/// The nuke sits in both `LONG_RANGE` and GENERAL, so a refusal rolls twice.
 #[test]
 fn a_slot_probability_gates_the_cast() {
     let (mut world, _db, _l) = mob_world(&[nuke()]);
@@ -901,7 +901,7 @@ fn the_random_walk_roll_casts_a_buff_first() {
     );
 }
 
-/// `NpcData.parse`: a `<skillList>` row whose skill SkillData lacks is skipped
+/// `NpcData.parse`: a `<skillList>` row whose skill `SkillData` lacks is skipped
 /// (`skill not found`), so a repeated id keeps the level that exists. Without
 /// the skills to check against, the last row wins and the unknown one stays.
 #[test]

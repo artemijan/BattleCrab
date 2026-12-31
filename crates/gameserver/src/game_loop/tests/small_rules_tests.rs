@@ -18,7 +18,9 @@ fn path_buffers_keep_file_order_and_a_bad_entry_drops_them_all() {
         data::config::geoengine::parse_buffer_sizes("256x4;100x6;128x6;"),
         vec![256, 100, 128]
     );
-    assert!(data::config::geoengine::parse_buffer_sizes("100x6;oops;128x6").is_empty());
+    commons::assert_empty!(data::config::geoengine::parse_buffer_sizes(
+        "100x6;oops;128x6"
+    ));
 }
 
 /// The drop search prints amounts as Java's `Double.toString`.
@@ -178,7 +180,7 @@ fn strict_dualbox_splits_by_route_trace() {
     world.client_tracerts.insert(1, [[1, 2, 3, 4]; 5]);
     world.client_tracerts.insert(2, [[5, 6, 7, 8]; 5]);
     assert_eq!(dualbox_ips(&world, 2, false).len(), 1);
-    assert!(dualbox_ips(&world, 2, true).is_empty());
+    commons::assert_empty!(dualbox_ips(&world, 2, true));
     world.client_tracerts.insert(2, [[1, 2, 3, 4]; 5]);
     assert_eq!(
         dualbox_ips(&world, 2, true),

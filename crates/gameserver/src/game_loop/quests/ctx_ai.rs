@@ -61,7 +61,7 @@ impl QuestCtx<'_> {
         ai::set_move_to_intention(self.world, npc, x, y, z);
     }
 
-    /// `Attackable.returnHome()`: the aggro list cleared, then MOVE_TO the
+    /// `Attackable.returnHome()`: the aggro list cleared, then `MOVE_TO` the
     /// spawn point (the gait is left as it is).
     pub fn npc_return_home(&mut self, npc: i32) {
         self.act(|ctx| {
@@ -134,8 +134,7 @@ impl QuestCtx<'_> {
     /// `npc.setHeading(heading)` — server side only; `broadcastInfo` shows it.
     pub fn npc_set_heading(&mut self, npc: i32, heading: i32) {
         self.act(|ctx| {
-            ctx.world
-                .comp_edit(npc, |p: &mut Position| p.heading = heading)
+            crate::game_loop::space::position::set_heading(ctx.world, npc, heading);
         });
     }
 
@@ -379,7 +378,7 @@ impl QuestCtx<'_> {
     pub fn npc_cancel_decay(&mut self, npc: i32) {
         self.act(|ctx| {
             ctx.world.comp_edit(npc, |n: &mut Npc| {
-                n.decay_at_tick = crate::game_loop::npc::death::NO_DECAY
+                n.decay_at_tick = crate::game_loop::npc::death::NO_DECAY;
             });
         });
     }
@@ -746,7 +745,7 @@ impl QuestCtx<'_> {
     /// an Esc vote of half of them ends it for all.
     pub fn play_movie_group(&mut self, players: &[i32], movie_id: i32) {
         self.act(|ctx| {
-            crate::game_loop::admin::effects::play_movie_group(ctx.world, players, movie_id)
+            crate::game_loop::admin::effects::play_movie_group(ctx.world, players, movie_id);
         });
     }
 }

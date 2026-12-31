@@ -30,6 +30,7 @@ fn date(b: &[u8]) -> Option<i64> {
 }
 
 /// `2026-08-14T00:18:26.402259Z` (or with a `±HH:MM` offset) → epoch ms.
+#[must_use]
 pub fn parse_rfc3339(s: &[u8]) -> Option<i64> {
     if s.len() < 20 || s[10] != b'T' || s[13] != b':' || s[16] != b':' {
         return None;
@@ -47,7 +48,7 @@ pub fn parse_rfc3339(s: &[u8]) -> Option<i64> {
             return None;
         }
         // Milliseconds: the first three digits, right-padded with zeros.
-        let mut digits_ms = frac[..digits.min(3)].iter().map(|c| (c - b'0') as i64);
+        let mut digits_ms = frac[..digits.min(3)].iter().map(|c| i64::from(c - b'0'));
         for _ in 0..3 {
             ms = ms * 10 + digits_ms.next().unwrap_or(0);
         }
@@ -68,6 +69,7 @@ pub fn parse_rfc3339(s: &[u8]) -> Option<i64> {
 
 /// The span a rotated filename's date covers: `2026-08-14` is that UTC day,
 /// `2026-08-14-07` that UTC hour. `[start, end)` in epoch ms.
+#[must_use]
 pub fn file_date_span(key: &str) -> Option<(i64, i64)> {
     let b = key.as_bytes();
     match b.len() {

@@ -119,6 +119,7 @@ pub enum MasterSort {
 }
 
 impl MasterSort {
+    #[must_use]
     pub fn parse(raw: &str) -> Option<Self> {
         Some(match raw {
             "" | "created" => Self::Created,
@@ -153,6 +154,7 @@ pub enum SortDir {
 }
 
 impl SortDir {
+    #[must_use]
     pub fn parse(raw: &str) -> Option<Self> {
         Some(match raw {
             "asc" => Self::Asc,

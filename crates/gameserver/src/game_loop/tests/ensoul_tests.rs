@@ -389,7 +389,7 @@ fn extraction_does_nothing_without_a_removal_fee() {
     ensoul::handle_request_try_ensoul_extraction(&mut world, CID, &extraction_body(MACE_OID, 1, 1));
     assert_eq!(slots(&world, MACE_OID).0, [MIGHT, 0]);
     assert_eq!(count_of_item(&world, PLAYER, 57), 100, "nothing is paid");
-    assert!(drain(&mut rx).is_empty());
+    commons::assert_empty!(drain(&mut rx));
 }
 
 /// With a fee supplied: extracting regular slot 0 takes the fee, returns the

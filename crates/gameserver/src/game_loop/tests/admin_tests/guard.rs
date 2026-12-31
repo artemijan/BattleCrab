@@ -98,7 +98,7 @@ fn access_level_colors_applied() {
     assert_eq!(user.player.title_color, model::DEFAULT_TITLE_COLOR);
 }
 
-/// A `confirmDlg` command (`//givehero`) asks with a ConfirmDlg and does not
+/// A `confirmDlg` command (`//givehero`) asks with a `ConfirmDlg` and does not
 /// run; "yes" runs it once, "no" drops it silently.
 #[test]
 fn a_confirm_dialog_command_runs_once_on_yes_and_never_on_no() {
@@ -156,10 +156,10 @@ fn admin_menu_serves_main_page() {
     );
 }
 
-/// UserInfo's BASIC_INFO `isGM` byte is `player.isGM()` (Java `UserInfo` L147).
+/// `UserInfo`'s `BASIC_INFO` `isGM` byte is `player.isGM()` (Java `UserInfo` L147).
 /// This is what tells the client to enable the `//command` bar — with a
 /// hardcoded 0 the client never sends `SendBypassBuildCmd`, so no `//` command
-/// ever reaches the server. A GM's UserInfo must carry `isGM=1`.
+/// ever reaches the server. A GM's `UserInfo` must carry `isGM=1`.
 #[test]
 fn user_info_isgm_byte_reflects_access_level() {
     let (mut world, ..) = admin_world();
@@ -309,7 +309,7 @@ fn admin_kill_without_target_warns() {
 fn admin_add_exp_sp_to_character_opens_menu() {
     let (mut world, mut gm_rx) = gm_with_pages(7301);
     world.objects.add_components(&7301, TargetRef(Some(7301)));
-    set_progress(&mut world, 7301, 20, 123456, 789);
+    set_progress(&mut world, 7301, 20, 123_456, 789);
 
     let html = window_of(&mut world, &mut gm_rx, "add_exp_sp_to_character");
     assert!(
@@ -324,7 +324,7 @@ fn admin_add_exp_sp_to_character_opens_menu() {
     );
 }
 
-/// `//changelvl <name> <level>` promotes a player, updates colors/is_gm, and
+/// `//changelvl <name> <level>` promotes a player, updates `colors/is_gm`, and
 /// queues the persisting DB update.
 #[test]
 fn admin_changelvl_sets_access_and_persists() {
@@ -365,7 +365,7 @@ fn admin_gm_deactivates_own_access() {
     assert!(!p.is_gm(&world.data), "no longer GM");
 }
 
-/// **The AdminPunishment console round-trips.** `//punishment` renders with
+/// **The `AdminPunishment` console round-trips.** `//punishment` renders with
 /// the type/affect combos filled; `//punishment_add` starts a real punishment
 /// through the generic engine (a jail actually confines); `//punishment info`
 /// lists it; `//punishment_remove` lifts it.

@@ -313,7 +313,7 @@ fn a_dock_destination_costs_fuel_and_jumps() {
         ship_state(w, ship).path.is_none() && !airships::is_moving(w, ship)
     });
     let at = maybe_position(&f.world, ship).unwrap();
-    assert_eq!((at.x, at.y, at.z), (-235693, 248843, 5100));
+    assert_eq!((at.x, at.y, at.z), (-235_693, 248_843, 5100));
     assert!(
         f.world.air_ship_docks[NORTH].docked.is_none(),
         "it left its dock"
@@ -369,7 +369,7 @@ fn steering_turning_and_stopping_mid_flight() {
     run_until(&mut f, |w| !airships::is_moving(w, ship));
     assert_eq!(maybe_position(&f.world, ship).unwrap().z, start.z + 300);
     // A point east of Gracia's edge is ignored.
-    steer(&mut f, 0, -166000, start.y);
+    steer(&mut f, 0, -166_000, start.y);
     assert!(!airships::is_moving(&f.world, ship));
 }
 

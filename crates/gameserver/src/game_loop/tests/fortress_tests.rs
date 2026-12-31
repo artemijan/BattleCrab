@@ -20,7 +20,7 @@ const OWNER: i32 = 7402;
 const ATTACKERS: i32 = 500;
 const OWNERS: i32 = 501;
 /// Shanty's flagpole.
-const POLE: (i32, i32, i32) = (-52761, 156493, -1071);
+const POLE: (i32, i32, i32) = (-52761, 156_493, -1071);
 const FAR_AWAY: (i32, i32, i32) = (83_400, 148_000, -3_400);
 
 /// The `fort_spawnlist` and `fort_siege_guards` rows the migration seeds.
@@ -294,7 +294,7 @@ fn an_hour_after_the_first_registration_the_battle_begins() {
     advance_ticks(&mut s.world, 49 * 600);
     assert_eq!(standing(&s.world, FortRole::Merchant).len(), 1);
     advance_ticks(&mut s.world, 2 * 600);
-    assert!(standing(&s.world, FortRole::Merchant).is_empty());
+    commons::assert_empty!(standing(&s.world, FortRole::Merchant));
     assert!(!crate::game_loop::fort::is_under_siege(&s.world, SHANTY));
     advance_ticks(&mut s.world, 10 * 600);
     assert!(crate::game_loop::fort::is_under_siege(&s.world, SHANTY));
@@ -303,7 +303,7 @@ fn an_hour_after_the_first_registration_the_battle_begins() {
         standing(&s.world, FortRole::Guard).len(),
         s.world.forts[&SHANTY].spawns.guards.len()
     );
-    assert!(standing(&s.world, FortRole::NpcCommander).is_empty());
+    commons::assert_empty!(standing(&s.world, FortRole::NpcCommander));
     let out = drain(&mut s.leader);
     assert!(has_sm(&out, sm_ids::THE_FORTRESS_BATTLE_S1_HAS_BEGUN));
 }
@@ -315,7 +315,7 @@ fn a_battle_called_off_brings_the_merchant_back() {
     fee(&mut s.world, 300_000);
     fort::register(&mut s.world, LEADER, SHANTY, true);
     advance_ticks(&mut s.world, 55 * 600);
-    assert!(standing(&s.world, FortRole::Merchant).is_empty());
+    commons::assert_empty!(standing(&s.world, FortRole::Merchant));
     fort::remove_attacker(&mut s.world, SHANTY, ATTACKERS);
     assert_eq!(standing(&s.world, FortRole::Merchant).len(), 1);
     assert_eq!(s.world.forts[&SHANTY].siege_date, 0);
@@ -470,8 +470,8 @@ fn after_an_hour_the_battle_is_over() {
     advance_ticks(&mut s.world, 60 * 600 + 5);
     assert!(!crate::game_loop::fort::is_under_siege(&s.world, SHANTY));
     assert_eq!(s.world.forts[&SHANTY].owner_id, OWNERS);
-    assert!(commanders(&s.world).is_empty());
-    assert!(!standing(&s.world, FortRole::NpcCommander).is_empty());
+    commons::assert_empty!(commanders(&s.world));
+    assert_ne!(standing(&s.world, FortRole::NpcCommander), [] as [i32; 0]);
     let side = s.world.player(LEADER);
     assert_eq!(side.siege_state, 0);
 }
@@ -494,7 +494,7 @@ fn a_contract_pays_the_castle_and_fills_the_supplies() {
     assert_eq!(standing(&s.world, FortRole::Envoy).len(), 1);
     fort::decide_contract(&mut s.world, SHANTY, 2, 1);
     advance_ticks(&mut s.world, 35);
-    assert!(standing(&s.world, FortRole::Envoy).is_empty());
+    commons::assert_empty!(standing(&s.world, FortRole::Envoy));
 
     let fee = s.world.cfg.feature.fortress_fee_for_castle;
     s.world

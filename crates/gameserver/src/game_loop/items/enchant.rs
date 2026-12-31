@@ -66,7 +66,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
     if world
         .objects
         .get_component::<data::model::Player>(&player)
-        .is_some_and(|p| p.is_mounted())
+        .is_some_and(data::model::Player::is_mounted)
     {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
@@ -395,8 +395,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     let (scroll_oid, support_oid) = world
         .objects
         .get_component::<EnchantRequest>(&player)
-        .map(|q| (q.scroll_oid, q.support_oid))
-        .unwrap_or((0, 0));
+        .map_or((0, 0), |q| (q.scroll_oid, q.support_oid));
     if let Some(q) = world.objects.get_component_mut::<EnchantRequest>(&player) {
         q.item_oid = item_oid;
         q.processing = true;
@@ -488,8 +487,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
                 .data
                 .item_data
                 .get(sid)
-                .map(|t| t.etc_item_type)
-                .unwrap_or_default();
+                .map_or_default(|t| t.etc_item_type);
             if !world.data.enchant.is_support_valid(
                 etc,
                 &sup,
@@ -577,7 +575,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         inappropriate(world);
         return;
     }
-    let support_bonus = support.map(|s| s.bonus_rate).unwrap_or(0.0);
+    let support_bonus = support.map_or(0.0, |s| s.bonus_rate);
     // `ENCHANT_RATE` counts for a graded item only (above NONE, below EVENT).
     let crystal_level = target_tpl.crystal_type.level();
     let enchant_rate_stat = if crystal_level > data::item_data::kinds::CrystalType::None.level()
@@ -740,7 +738,7 @@ fn apply_success(
 
 /// `RequestEnchantItem`'s "Announce the success": an armor reaching +6, or a
 /// weapon reaching +7 or +15, plays `CommonSkill.FIREWORK` on the enchanter
-/// for everyone around, after the C1_HAS_SUCCESSFULLY_ENCHANTED_A_S2_S3 line
+/// for everyone around, after the `C1_HAS_SUCCESSFULLY_ENCHANTED_A_S2_S3` line
 /// (`player.broadcastPacket(sm)`: the enchanter and everyone who sees them).
 ///
 /// Java writes the armor's second level as 0, which fires the flourish for a

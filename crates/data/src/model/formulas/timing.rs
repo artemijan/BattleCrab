@@ -11,6 +11,7 @@ const SKILL_LAUNCH_TIME_MS: f64 = 500.0;
 
 /// `Formulas.calcAtkSpdMultiplier` (armorBonus = 1). The "weapon base" attack
 /// speed for an unarmed player is the class template's `basePAtkSpd`.
+#[must_use]
 pub fn calc_atk_spd_multiplier(
     p: &Player,
     base: &crate::model::components::stats::BaseStats,
@@ -42,13 +43,14 @@ pub fn calc_atk_spd_multiplier(
     let weapon_attack_speed = match tf_base {
         Some(b) => b
             .and_then(|b| b.attack_speed)
-            .unwrap_or(t.base_p_atk_spd as f64),
-        None => weapon_p_atk_spd.unwrap_or(t.base_p_atk_spd as f64),
+            .unwrap_or(f64::from(t.base_p_atk_spd)),
+        None => weapon_p_atk_spd.unwrap_or(f64::from(t.base_p_atk_spd)),
     };
     dex_bonus * (weapon_attack_speed / 333.0) * mul + add / 333.0
 }
 
 /// `Formulas.calcMAtkSpdMultiplier` (armorBonus = 1).
+#[must_use]
 pub fn calc_m_atk_spd_multiplier(
     base: &crate::model::components::stats::BaseStats,
     mods: &crate::model::components::stats::StatModifiers,
@@ -63,6 +65,7 @@ pub fn calc_m_atk_spd_multiplier(
 /// `Formulas.calcSkillTimeFactor` — the divisor for hit/cancel time (the
 /// channeling branch in `calc_cast_times` bypasses it for the hit phase);
 /// the spiritshot hit-time term is 0.
+#[must_use]
 pub fn calc_skill_time_factor(
     p: &Player,
     base: &crate::model::components::stats::BaseStats,
@@ -98,6 +101,7 @@ pub fn calc_skill_time_factor(
 }
 
 /// `Formulas.calcSkillCancelTime` — the launch→finish phase length in ms.
+#[must_use]
 pub fn calc_skill_cancel_time(
     p: &Player,
     base: &crate::model::components::stats::BaseStats,
@@ -122,15 +126,16 @@ pub fn calc_skill_cancel_time(
 
 /// `Formulas.calcAtkSpd` — the post-finish cool phase in ms (magic scales by
 /// casting speed against the 333 base, physical by attack speed against 300).
+#[must_use]
 pub fn calc_atk_spd(
     combat: &crate::model::components::stats::CombatStats,
     skill: &Skill,
     skill_time: f64,
 ) -> i32 {
     if skill.magic_type == 1 {
-        (skill_time / combat.m_atk_spd.max(1) as f64 * 333.0) as i32
+        (skill_time / f64::from(combat.m_atk_spd.max(1)) * 333.0) as i32
     } else {
-        (skill_time / combat.p_atk_spd.max(1) as f64 * 300.0) as i32
+        (skill_time / f64::from(combat.p_atk_spd.max(1)) * 300.0) as i32
     }
 }
 
@@ -140,6 +145,7 @@ pub fn calc_atk_spd(
 /// `Formulas.calcAtkSpd(caster, skill, coolTime)` before it's ever used, so
 /// only the override is ported. Client-displayed cast time (`MagicSkillUse` /
 /// `SetupGauge`) is `hit + cancel`.
+#[must_use]
 pub fn calc_cast_times(
     p: &Player,
     base: &crate::model::components::stats::BaseStats,
@@ -174,16 +180,17 @@ pub fn calc_cast_times(
     // cancel term does not scale either: `calcSkillTimeFactor` returns 1 for a
     // channeling skill, which this comment used to claim the opposite of.
     if skill.operate_type == crate::model::skill::target::OperateType::Channeling {
-        let hit = (skill.hit_time as f64 - cancel).max(0.0) as i32;
-        let cool = calc_atk_spd(combat, skill, skill.cool_time as f64);
+        let hit = (f64::from(skill.hit_time) - cancel).max(0.0) as i32;
+        let cool = calc_atk_spd(combat, skill, f64::from(skill.cool_time));
         return (hit, 2866, cool);
     }
-    let hit = (skill.hit_time as f64 / factor - cancel).max(0.0) as i32;
-    let cool = calc_atk_spd(combat, skill, skill.cool_time as f64);
+    let hit = (f64::from(skill.hit_time) / factor - cancel).max(0.0) as i32;
+    let cool = calc_atk_spd(combat, skill, f64::from(skill.cool_time));
     (hit, cancel as i32, cool)
 }
 
 /// `Formulas.calculateTimeBetweenAttacks`: full swing period in ms.
+#[must_use]
 pub fn calculate_time_between_attacks(p_atk_spd: i32) -> i32 {
     (500_000 / p_atk_spd.max(1)).max(50)
 }
@@ -192,6 +199,7 @@ pub fn calculate_time_between_attacks(p_atk_spd: i32) -> i32 {
 /// the attacker's `getAttackType()` — a bow or crossbow at 0.95 of the swing,
 /// a dual weapon's two hits at 0.2726 and (`second_hit`) 0.6, anything else at
 /// 0.735 two-handed and 0.644 one-handed.
+#[must_use]
 pub fn calculate_time_to_hit(
     total_attack_time: i32,
     attack_type: crate::item_data::kinds::WeaponType,
@@ -211,7 +219,7 @@ pub fn calculate_time_to_hit(
         _ if two_handed => 0.735,
         _ => 0.644,
     };
-    (total_attack_time as f64 * fraction) as i32
+    (f64::from(total_attack_time) * fraction) as i32
 }
 
 #[cfg(test)]

@@ -25,9 +25,9 @@ const JONAHS_HATS: [i32; 4] = [13505, 16108, 16102, 16105];
 /// Brown, green, orange and black skeleton circlets.
 const PRIESTS_CIRCLETS: [i32; 4] = [16101, 16100, 16099, 16098];
 const BOTTOM_RIGHT: i32 = 8;
-const YOU_WILL_REGRET: i32 = 10303002;
-const YOU_FOOL_YOU_WILL_REGRET: i32 = 10303004;
-const CANNOT_GIVE_THEM_DECAYING_DARKNESS: i32 = 8888121;
+const YOU_WILL_REGRET: i32 = 10_303_002;
+const YOU_FOOL_YOU_WILL_REGRET: i32 = 10_303_004;
+const CANNOT_GIVE_THEM_DECAYING_DARKNESS: i32 = 8_888_121;
 const FORGIVE: &str = "FORGIVE";
 
 pub struct Q10303CrossroadsBetweenLightAndDarkness;

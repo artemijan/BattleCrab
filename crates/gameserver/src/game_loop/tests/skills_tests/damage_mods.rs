@@ -58,7 +58,10 @@ fn physical(
         p_def_mod: 1.0,
         critical_chance: 0.0,
         ignore_shield_defence: true,
-        abnormals: abnormals.iter().map(|a| a.to_string()).collect(),
+        abnormals: abnormals
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect(),
         abnormal_damage_mod: damage_mod,
         abnormal_power_mod: power_mod,
         races,
@@ -226,7 +229,7 @@ fn only_the_soul_handler_multiplies_a_raw_general_trait() {
     world.objects.add_components(&npc_oid(), traits);
     let mut shock = |effect| {
         damage_of(&mut world, POWER_STRIKE, effect, |s| {
-            s.trait_type = TraitType::Shock
+            s.trait_type = TraitType::Shock;
         })
     };
 

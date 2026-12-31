@@ -277,7 +277,7 @@ fn recasting_blessed_body_does_not_lift_the_cancel() {
         advance_ticks(&mut world, 10);
         cast(&mut world);
         assert_eq!(max_hp(&world), bare, "cast again after {second} s");
-        assert!(live_buffs(&world, VICTIM).is_empty());
+        commons::assert_empty!(live_buffs(&world, VICTIM));
     }
     advance_ticks(&mut world, 10);
     assert_eq!(max_hp(&world), blessed, "works again after 30 s");

@@ -405,8 +405,7 @@ fn open_arena(world: &mut World, players: Vec<i32>) {
         .data
         .instance_templates
         .get(template)
-        .map(|t| t.enter_locations.clone())
-        .unwrap_or_default();
+        .map_or_default(|t| t.enter_locations.clone());
     let instance = if places.is_empty() {
         None
     } else {

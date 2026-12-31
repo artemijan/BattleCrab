@@ -112,7 +112,7 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
         return;
     };
 
-    dispatch(world, client_id, object_id, &row, &pkt);
+    dispatch(world, client_id, object_id, &row, pkt);
 }
 
 /// Handler name → behaviour. Java's `PlayerActionHandler.getHandler(name)`.
@@ -121,7 +121,7 @@ fn dispatch(
     client_id: u32,
     object_id: i32,
     row: &data::action_data::ActionRow,
-    pkt: &RequestActionUse,
+    pkt: RequestActionUse,
 ) {
     match row.handler.as_str() {
         // `None` is a real handler name in the file — 23 rows carry it, for
@@ -146,7 +146,7 @@ fn dispatch(
         ),
         // `handlers/actions/user/InstanceZoneInfo`: the `/instancezone` window.
         "InstanceZoneInfo" => {
-            super::user_commands::send_inzone_waiting(world, client_id, object_id, false)
+            super::user_commands::send_inzone_waiting(world, client_id, object_id, false);
         }
         // `handlers/actions/user/TeleportBookmark`: Java's body is empty — the
         // client opens My Teleports itself and drives it with the bookmark
@@ -164,7 +164,7 @@ fn dispatch(
                 row.option,
                 pkt.ctrl_pressed,
                 pkt.shift_pressed,
-            )
+            );
         }
         "PetHold" | "PetAttack" | "PetStop" | "PetMove" | "UnsummonPet" | "PetSkillUse" => {
             crate::game_loop::servitor::handle_pet_action(
@@ -175,7 +175,7 @@ fn dispatch(
                 row.option,
                 pkt.ctrl_pressed,
                 pkt.shift_pressed,
-            )
+            );
         }
         other => {
             // The point of the table: an unported handler names itself once

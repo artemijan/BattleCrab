@@ -22,7 +22,7 @@ const MONSTERS: [i32; 6] = [23512, 23509, 23507, 23508, 23510, 23511];
 const BLACKBIRD_REPORT_SHERRY: i32 = 46137;
 const BLACKBIRD_SEAL: i32 = 46132;
 const MIN_LEVEL: i32 = 101;
-const DEFEAT_THE_EMBRYO_3: (i32, bool) = (584011, true);
+const DEFEAT_THE_EMBRYO_3: (i32, bool) = (584_011, true);
 
 const NEEDED: i32 = 250;
 
@@ -43,7 +43,7 @@ const BUTTONS: &[Button] = &[
             2,
             &[
                 Give(BLACKBIRD_REPORT_SHERRY, 1),
-                ExpSp(14524603380, 34858800),
+                ExpSp(14_524_603_380, 34_858_800),
                 Finish,
                 Tell("Q10836_DisappearedClanMember", "REPORT"),
             ],

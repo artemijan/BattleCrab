@@ -11,6 +11,7 @@ use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
 
 /// `SendTradeRequest` (0x70): a trade ask shown to the target, naming the sender.
+#[must_use]
 pub fn send_trade_request(sender_object_id: i32) -> Vec<u8> {
     opcodes::SEND_TRADE_REQUEST.ints(&[sender_object_id])
 }
@@ -22,6 +23,7 @@ pub const TRADE_MASK_GM: u8 = 0x10;
 /// player's tradeable items. Sent as `send_type` 1 (the partner, the relation
 /// `mask` and, unless they are a GM, their level) and then 2 (the items, with
 /// `owner` answering each row's available byte).
+#[must_use]
 pub fn trade_start(
     send_type: u8,
     partner_object_id: i32,
@@ -46,6 +48,7 @@ pub fn trade_start(
 
 /// `TradeOwnAdd` (0x1A) / `TradeOtherAdd` (0x1B): one item added to the trade,
 /// echoed to the adder (`own`) or the partner, as `send_type` 1 and then 2.
+#[must_use]
 pub fn trade_add(
     send_type: u8,
     own: bool,
@@ -89,6 +92,7 @@ pub(crate) fn as_trade_item(item: &ItemInstance) -> ItemInstance {
 /// `remaining` is the inventory count less the offered count; the change type
 /// is 3 (modified) while a stackable has some left, otherwise 2 (removed).
 /// Java's count overload of `writeItem` writes 1 for `customType2`.
+#[must_use]
 pub fn trade_update(
     send_type: u8,
     item: &ItemInstance,
@@ -116,11 +120,13 @@ pub fn trade_update(
 }
 
 /// `TradeOtherDone` (0x82, `TRADE_PRESS_OTHER_OK`): the partner confirmed.
+#[must_use]
 pub fn trade_other_done() -> Vec<u8> {
     opcodes::TRADE_PRESS_OTHER_OK.packet(&[])
 }
 
 /// `TradeDone` (0x1C): `1` = the trade completed, `0` = it was cancelled.
+#[must_use]
 pub fn trade_done(success: bool) -> Vec<u8> {
-    opcodes::TRADE_DONE.ints(&[success as i32])
+    opcodes::TRADE_DONE.ints(&[i32::from(success)])
 }

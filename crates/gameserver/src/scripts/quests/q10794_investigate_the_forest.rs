@@ -54,7 +54,7 @@ const MONSTERS: [i32; 28] = [
 // Items
 const OLD_JEWELRY_BOX: i32 = 39725;
 const KILL_COUNT: &str = "KillCount";
-const KILL_THE_UNDEAD_NEAR_THE_CURSED_VILLAGE: (i32, bool) = (579411, true);
+const KILL_THE_UNDEAD_NEAR_THE_CURSED_VILLAGE: (i32, bool) = (579_411, true);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -126,7 +126,7 @@ impl QuestScript for Q10794InvestigateTheForest {
                 ctx.take_items(OLD_JEWELRY_BOX, -1);
                 ctx.give_story_quest_reward();
                 if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(93856309, 4072);
+                    ctx.add_exp_and_sp(93_856_309, 4072);
                 }
                 ctx.exit_quest(false, true);
             }

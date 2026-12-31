@@ -31,6 +31,7 @@ impl FenceState {
     pub const ALL: [Self; 4] = [Self::Hidden, Self::Opened, Self::Closed, Self::ClosedHidden];
 
     /// `getClientId`: nothing, the posts, or the whole fence.
+    #[must_use]
     pub fn client_id(self) -> i32 {
         match self {
             Self::Hidden | Self::ClosedHidden => 0,
@@ -40,6 +41,7 @@ impl FenceState {
     }
 
     /// `isGeodataEnabled`: does it bar the way?
+    #[must_use]
     pub fn blocks(self) -> bool {
         matches!(self, Self::Closed | Self::ClosedHidden)
     }
@@ -100,6 +102,7 @@ impl XmlTable for FenceData {
 }
 
 impl FenceData {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         Self::read(root)
     }

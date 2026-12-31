@@ -248,14 +248,14 @@ fn worn_gear_moves_the_stats_it_adds_to() {
     let v = world.vitals_mut(PLAYER);
     assert_eq!(v.max_mp, max_mp + 100, "Max MP by exactly the flat bonus");
     assert_eq!(v.max_hp, max_hp + 70, "and Max HP");
-    v.cur_mp = v.max_mp as f64;
-    v.cur_hp = v.max_hp as f64;
+    v.cur_mp = f64::from(v.max_mp);
+    v.cur_hp = f64::from(v.max_hp);
 
     use_item(&mut world, NECKLACE);
     let v = world.vitals(PLAYER);
     assert_eq!((v.max_hp, v.max_mp), (max_hp, max_mp), "taken off");
     assert!(
-        v.cur_mp <= v.max_mp as f64 && v.cur_hp <= v.max_hp as f64,
+        v.cur_mp <= f64::from(v.max_mp) && v.cur_hp <= f64::from(v.max_hp),
         "the current ones are held to the lowered maxima"
     );
 }
@@ -293,7 +293,7 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
     // The exact landing point is ±1 because the *stored* base is truncated
     // toward zero (`as i32`) while the finalizer works in f64, so this asserts
     // the band rather than a single number — the point is the sign.
-    set_mods(&mut world, -(base_evasion as f64) - 40.0, 0.0);
+    set_mods(&mut world, -f64::from(base_evasion) - 40.0, 0.0);
     let sunk = pcs(&world, PLAYER).evasion;
     assert!(
         (-41..=-39).contains(&sunk),

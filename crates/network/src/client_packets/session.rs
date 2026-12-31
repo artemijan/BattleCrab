@@ -30,6 +30,7 @@ impl HardwareInfo {
     /// core count as a byte followed by an unknown int, the unknown byte
     /// before the video memory and the int after it, and the VGA version as a
     /// short.
+    #[must_use]
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
         // The key of HWID punishments, and a word of the GM's punishment
@@ -85,6 +86,7 @@ impl HardwareInfo {
 
 /// Split an extended-packet body (after the `0xD0` opcode) into its 2-byte LE
 /// sub-opcode and the remaining payload.
+#[must_use]
 pub fn read_ex_opcode(body_after_opcode: &[u8]) -> Option<(u16, &[u8])> {
     if body_after_opcode.len() < 2 {
         return None;
@@ -94,11 +96,13 @@ pub fn read_ex_opcode(body_after_opcode: &[u8]) -> Option<(u16, &[u8])> {
 }
 
 /// The name field of `RequestCharacterNameCreatable` (after the sub-opcode).
+#[must_use]
 pub fn read_name_creatable(ex_body: &[u8]) -> Option<String> {
     PacketReader::new(ex_body).read_string()
 }
 
 /// `RequestEx2ndPasswordVerify`: the PIN.
+#[must_use]
 pub fn read_2nd_password_verify(ex_body: &[u8]) -> Option<String> {
     PacketReader::new(ex_body).read_string()
 }
@@ -106,6 +110,7 @@ pub fn read_2nd_password_verify(ex_body: &[u8]) -> Option<String> {
 /// `RequestEx2ndPasswordReq`: `_changePass` (0 sets a PIN, 2 changes it), the
 /// PIN, and for a change the new one (`None` otherwise, as Java leaves
 /// `_newPassword` null).
+#[must_use]
 pub fn read_2nd_password_req(ex_body: &[u8]) -> Option<(u8, String, Option<String>)> {
     let mut r = PacketReader::new(ex_body);
     let change = r.read_u8()?;
@@ -120,6 +125,7 @@ pub fn read_2nd_password_req(ex_body: &[u8]) -> Option<(u8, String, Option<Strin
 
 /// The quest-zone id of `ExSendSelectedQuestZoneID` (`readInt`, after the
 /// sub-opcode).
+#[must_use]
 pub fn read_selected_quest_zone_id(ex_body: &[u8]) -> Option<i32> {
     PacketReader::new(ex_body).read_i32()
 }
@@ -132,6 +138,7 @@ pub struct ProtocolVersion {
 
 impl ProtocolVersion {
     /// `readImpl`: the opcode byte has already been consumed by the dispatcher.
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Self {
         let mut r = PacketReader::new(body_after_opcode);
         Self {
@@ -156,6 +163,7 @@ pub struct AuthLogin {
 }
 
 impl AuthLogin {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         // Trimmed as the login server does, or its session key is not found.
@@ -191,6 +199,7 @@ pub struct CharacterCreate {
 }
 
 impl CharacterCreate {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let name = r.read_string()?;
@@ -218,6 +227,7 @@ impl CharacterCreate {
 /// `clientpackets/CharacterDelete` / `CharacterRestore` — both carry a char
 /// slot. `RequestUnEquipItem`'s single `int` field (a paperdoll index in
 /// protocol 140) has the same shape, so it reuses this reader too.
+#[must_use]
 pub fn read_char_slot(body_after_opcode: &[u8]) -> Option<i32> {
     PacketReader::new(body_after_opcode).read_i32()
 }

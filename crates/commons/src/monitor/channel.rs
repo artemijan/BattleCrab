@@ -13,9 +13,9 @@
 //! (§10). `kick <id> <connected_ms>` closes that connection and answers one
 //! `{"kicked":true|false}` line — `false` when no such connection is open.
 //! `logs streams` lists this server's log streams, one
-//! [`StreamInfo`](crate::logsearch::StreamInfo) line each, and
+//! [`StreamInfo`](logsearch::StreamInfo) line each, and
 //! `logs search <json>` runs one [`SearchRequest`] over this server's own files
-//! and answers with one [`Outcome`](crate::logsearch::Outcome) line (§6).
+//! and answers with one [`Outcome`](logsearch::Outcome) line (§6).
 //! Anything else gets one `{"error":…}` line and a close.
 //!
 //! Same security model as the login server's status channel: it binds to

@@ -310,7 +310,7 @@ impl QuestScript for Q00194SevenSignsMammonsContract {
                         7 => ("32571-14.html", "32571-16.html"),
                         _ => ("32571-22.html", "32571-24.html"),
                     };
-                    (!has(ctx, d.item)).then_some(if form != d.form { out } else { in_ })
+                    (!has(ctx, d.item)).then_some(if form == d.form { in_ } else { out })
                 }),
                 5 => has(ctx, 13820).then_some("32571-10.html"),
                 6 => Some("32571-12.html"),

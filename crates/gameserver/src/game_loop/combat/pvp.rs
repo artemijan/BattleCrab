@@ -1,4 +1,4 @@
-//! PvP flagging — the ported subset of `Player.updatePvPStatus` /
+//! `PvP` flagging — the ported subset of `Player.updatePvPStatus` /
 //! `updatePvPFlag` / `isAutoAttackable` plus the `PvpFlagTaskManager` sweep.
 //!
 //! Systems that don't exist yet (clans, parties, duels, olympiad, sieges,
@@ -75,7 +75,7 @@ pub(crate) fn inside_pvp_zone(world: &World, oid: i32) -> bool {
 }
 
 /// The castle id of the active siege zone the creature stands in, if any. A
-/// `SiegeZone` is only "active" (PvP) while its castle's siege runs, so — unlike
+/// `SiegeZone` is only "active" (`PvP`) while its castle's siege runs, so — unlike
 /// the static arena flag — this is a position + siege-state lookup.
 pub(crate) fn active_siege_residence(world: &World, oid: i32) -> Option<i32> {
     let pos = world
@@ -84,7 +84,7 @@ pub(crate) fn active_siege_residence(world: &World, oid: i32) -> Option<i32> {
     siege::active_siege_residence_at(world, pos.x, pos.y, pos.z)
 }
 
-/// Java `Player.isInSiege()` as the UserInfo relation reads it: the player is a
+/// Java `Player.isInSiege()` as the `UserInfo` relation reads it: the player is a
 /// registered participant of an active siege *and* stands in that castle's siege
 /// zone. This sets the in-siege bit (0x80) that puts the siege crown on their
 /// character — Java `Siege.updatePlayerSiegeStateFlags` does `setInSiege(true)`
@@ -123,7 +123,7 @@ pub(crate) fn is_in_siege(world: &World, oid: i32) -> bool {
 }
 
 /// Both creatures stand in the *same* castle's active siege zone (Java
-/// `SiegeZone` active → siege PvP).
+/// `SiegeZone` active → siege `PvP`).
 fn in_active_siege_together(world: &World, a_oid: i32, b_oid: i32) -> bool {
     matches!(
         (active_siege_residence(world, a_oid), active_siege_residence(world, b_oid)),
@@ -143,7 +143,7 @@ pub(crate) fn is_on_dark_side(world: &World, object_id: i32) -> bool {
         .is_some_and(|c| c.side == data::model::castle::CastleSide::Dark)
 }
 
-/// Java `Playable.checkIfPvP(target)`: is this a *legitimate* PvP engagement —
+/// Java `Playable.checkIfPvP(target)`: is this a *legitimate* `PvP` engagement —
 /// one that shortens the attacker's flag to `PVP_PVP_TIME`, and (on a kill)
 /// costs them no karma?
 ///
@@ -175,8 +175,7 @@ pub(crate) fn check_if_pvp(world: &World, self_oid: i32, target_oid: i32) -> boo
             .objects
             .get_component::<Player>(&oid)
             .filter(|p| p.pledge_type != -1)
-            .map(|p| p.clan_id)
-            .unwrap_or(0)
+            .map_or(0, |p| p.clan_id)
     };
     clans::mutual_war_between(world, clan_of(self_oid), clan_of(target_oid))
 }
@@ -215,7 +214,7 @@ fn same_command_channel(world: &World, a_oid: i32, b_oid: i32) -> bool {
 ///    clans no, two attacker clans only after the first mid victory); the
 ///    clan war (MUTUAL, or a declaration whose declaring clan is this
 ///    player's — the declared-on side may strike back); an arena (both in a
-///    PvP zone and not both in a siege zone); no for a clan mate or an
+///    `PvP` zone and not both in a siege zone); no for a clan mate or an
 ///    alliance mate; yes inside a running siege zone; yes for a player of
 ///    the other side of the Good-vs-Evil custom (`EnableFactionSystem`, off
 ///    on the dist).
@@ -246,7 +245,10 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     }
     let playable = crate::game_loop::helpers::is_playable(world, attacker_oid);
     // An NPC without a template answers as a monster, as before.
-    if !playable && combat::is_npc_oid(attacker_oid) && template.is_none_or(|t| t.is_monster()) {
+    if !playable
+        && combat::is_npc_oid(attacker_oid)
+        && template.is_none_or(data::npc_data::NpcTemplate::is_monster)
+    {
         return true;
     }
     // `attacker.asPlayer()`: the player, or a summon's owner.
@@ -392,7 +394,7 @@ pub(crate) fn faction_guard_hostile(world: &World, player_oid: i32, guard_oid: i
 /// is returned unchanged so caller guards still reject it.
 ///
 /// The port had no equivalent, so every rule expressed in Java as "do X to
-/// `getActingPlayer()`" silently skipped summons. PvP flagging was the case
+/// `getActingPlayer()`" silently skipped summons. `PvP` flagging was the case
 /// with teeth: a player could attack through their pet and never go purple,
 /// leaving the victim unable to retaliate without taking the karma.
 /// Java `PlayableAI`'s Blessing of Protection pair, shared by the attack and
@@ -417,7 +419,7 @@ pub(crate) fn protection_blessing_blocks(world: &World, actor: i32, target: i32)
 }
 
 /// Java `PlayableAI`'s cursed-weapon refusals, run after the blessing pair
-/// with the same INCORRECT_TARGET answer. Both ends resolve through
+/// with the same `INCORRECT_TARGET` answer. Both ends resolve through
 /// [`acting_player`]. The attack intention refuses a wielder's target at
 /// level 20 or below and a level-20-or-below attacker of a wielder; the
 /// bad-cast intention (`cast`) only knows the second case, but refuses it when
@@ -471,7 +473,7 @@ pub(crate) fn update_pvp_status(world: &mut World, object_id: i32) {
 
 /// Java `Player.updatePvPStatus(Creature target)`: flag the actor for a hostile
 /// action toward a player `target`. Duration is `PVP_PVP_TIME` when the target
-/// is already in PvP (`checkIfPvP`), else `PVP_NORMAL_TIME`.
+/// is already in `PvP` (`checkIfPvP`), else `PVP_NORMAL_TIME`.
 pub(crate) fn update_pvp_status_target(world: &mut World, object_id: i32, target_oid: i32) {
     // Java flags `getActingPlayer()`, and a `Summon`'s is its **owner** — so
     // setting your pet or servitor on another player flags *you*. Resolving
@@ -767,7 +769,10 @@ pub(crate) fn update_pvp_flag(world: &mut World, object_id: i32, value: u8) {
             object_id,
             true,
             0,
-            &[(server_packets::status_update_type::PVP_FLAG, value as i32)],
+            &[(
+                server_packets::status_update_type::PVP_FLAG,
+                i32::from(value),
+            )],
         ),
     );
     // `if (hasSummon())`: the owner's own client hears its summons' new flag
@@ -844,9 +849,9 @@ pub(crate) fn pvp_flag_tick(world: &mut World) {
 /// so the caller *subtracts* this.)
 pub(crate) fn calculate_karma_gain(pk_count: i32) -> i32 {
     if pk_count < 99 {
-        (((pk_count as f64 * 0.5) + 1.0) * 60.0 * 12.0) as i32
+        (((f64::from(pk_count) * 0.5) + 1.0) * 60.0 * 12.0) as i32
     } else if pk_count < 180 {
-        (((pk_count as f64 * 0.125) + 37.75) * 60.0 * 12.0) as i32
+        (((f64::from(pk_count) * 0.125) + 37.75) * 60.0 * 12.0) as i32
     } else {
         43_200
     }
@@ -861,7 +866,7 @@ pub(crate) fn calculate_karma_gain(pk_count: i32) -> i32 {
 /// early), so a slain summon cost as much as a slain player. The port keeps
 /// the summon value.
 pub(crate) fn calculate_summon_karma_gain(pk_count: i32) -> i32 {
-    ((((pk_count as f64 * 0.375) + 1.0) * 60.0 * 4.0) as i32 - 150).min(10_800)
+    ((((f64::from(pk_count) * 0.375) + 1.0) * 60.0 * 4.0) as i32 - 150).min(10_800)
 }
 
 pub(crate) fn get_killer_rep_and_pk(world: &mut World, killer_oid: i32) -> Option<(i32, i32)> {
@@ -873,7 +878,7 @@ pub(crate) fn get_killer_rep_and_pk(world: &mut World, killer_oid: i32) -> Optio
 /// a player or another player's servitor or pet (`Playable.doDie`).
 ///
 /// Three outcomes, in Java's order:
-/// 1. a **legitimate PvP** kill (the victim's player was flagged or a PK) →
+/// 1. a **legitimate `PvP`** kill (the victim's player was flagged or a PK) →
 ///    reputation back for killing a PK within ±10 levels, and `pvp_kills++`;
 /// 2. otherwise, a killer with **positive reputation and no prior PKs** has it
 ///    reset to 0 — the "first offence" grace;
@@ -1080,12 +1085,12 @@ pub(crate) fn update_pvp_title_and_color(world: &mut World, player_oid: i32, bro
     }
 }
 
-/// Java `Player.doDie`'s reward block: on a PvP or PK kill the killer is paid a
+/// Java `Player.doDie`'s reward block: on a `PvP` or PK kill the killer is paid a
 /// configured item. **A sibling of the reputation update, not part of it** —
-/// `on_kill_update_pvp_reputation` returns early inside a PvP zone, so hanging
+/// `on_kill_update_pvp_reputation` returns early inside a `PvP` zone, so hanging
 /// the reward off it would make `DisableRewardsInPvpZones` unreachable and the
 /// config key meaningless (which is exactly what a sabotage run caught). The victim's **flag** picks the arm — a flagged victim is a
-/// PvP kill, an unflagged one makes the killer a PK — and one shared guard
+/// `PvP` kill, an unflagged one makes the killer a PK — and one shared guard
 /// covers both (`DisableRewardsInInstances` / `DisableRewardsInPvpZones`, both
 /// on here, tested against the **victim**).
 pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i32) {
@@ -1096,7 +1101,7 @@ pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i3
     pay_kill_reward_item(world, killer_oid, victim_oid, victim_flagged);
 }
 
-/// The reward item of one arm — PvP (`pvp`) or PK — paid to `killer_oid` for
+/// The reward item of one arm — `PvP` (`pvp`) or PK — paid to `killer_oid` for
 /// `victim_oid`, under the shared instance / PvP-zone guards tested against
 /// the victim. Also `Npc.doDie`'s fake-player kill, whose arm is the fake
 /// player's flag and reputation rather than a `PvpState`.
@@ -1150,7 +1155,7 @@ pub(crate) fn pay_kill_reward_item(world: &mut World, killer_oid: i32, victim_oi
 }
 
 /// `Custom/PvpAnnounce.ini` (`AnnouncePkPvP`, off on this dist): a PK
-/// (`pk`) or PvP kill told to every player online — `Player.doDie` for a
+/// (`pk`) or `PvP` kill told to every player online — `Player.doDie` for a
 /// player victim, `Npc.doDie` for a fake player — as the `$s1` system message,
 /// or as an announcement line without `AnnouncePkPvPNormalMessage`. The
 /// callers own Java's gates (the killer no GM).

@@ -88,7 +88,7 @@ pub(crate) fn calc_fall_dam(world: &World, object_id: i32, fall_height: i32) -> 
     else {
         return 0.0;
     };
-    let base = (fall_height as f64 * max_hp as f64) / 1000.0;
+    let base = (f64::from(fall_height) * f64::from(max_hp)) / 1000.0;
     match world
         .objects
         .get_component::<data::model::components::stats::StatModifiers>(&object_id)
@@ -159,8 +159,7 @@ pub(crate) fn is_falling(world: &mut World, object_id: i32, client_z: i32) -> bo
     let existing = world
         .objects
         .get_component::<components::space::FallingDamage>(&object_id)
-        .map(|f| f.damage)
-        .unwrap_or(0);
+        .map_or(0, |f| f.damage);
     let damage = if existing == 0 {
         calc_fall_dam(world, object_id, delta_z) as i32
     } else {
@@ -246,7 +245,7 @@ pub(crate) fn falling_damage_tick(world: &mut World) {
         };
         // `reduceCurrentHp(Math.min(_fallingDamage, getCurrentHp() - 1), this,
         // null, false, true, false, false)`.
-        damage_self(world, oid, (damage as f64).min(cur_hp - 1.0));
+        damage_self(world, oid, f64::from(damage).min(cur_hp - 1.0));
         send_sm_to_player(
             world,
             oid,

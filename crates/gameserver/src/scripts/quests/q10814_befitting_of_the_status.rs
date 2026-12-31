@@ -107,7 +107,7 @@ impl QuestScript for Q10814BefittingOfTheStatus {
                 if !HATS.contains(&item) || given.contains(&item) {
                     return None;
                 }
-                if !(ctx.quest_items_count(item) > 0) {
+                if ctx.quest_items_count(item) <= 0 {
                     return Some("no-item.html".to_string());
                 }
                 ctx.take_items(item, 1);

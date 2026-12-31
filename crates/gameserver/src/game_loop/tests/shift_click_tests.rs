@@ -32,7 +32,7 @@ pub(crate) fn target_of(world: &World, oid: i32) -> Option<i32> {
 pub(crate) fn place_static_object(world: &mut World, object_id: i32, mesh: i32) {
     let object = data::model::static_object::StaticObj {
         object_id,
-        static_id: 24220001,
+        static_id: 24_220_001,
         mesh,
     };
     let position = Position {

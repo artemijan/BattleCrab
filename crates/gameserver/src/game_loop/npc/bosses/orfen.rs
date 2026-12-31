@@ -168,7 +168,7 @@ pub(crate) fn handle_check(world: &mut World, orfen_oid: i32) {
     let healed = world
         .objects
         .get_component::<Vitals>(&orfen_oid)
-        .is_some_and(|v| v.cur_hp > v.max_hp as f64 * RETURN_HP_FRACTION);
+        .is_some_and(|v| v.cur_hp > f64::from(v.max_hp) * RETURN_HP_FRACTION);
     let in_zone = super::common::in_boss_zone(world, ZONE, orfen_oid);
     if (teleported && healed) || (!in_zone && !teleported) {
         let index = world.roll(3) as usize + 1;
@@ -307,8 +307,7 @@ pub(crate) fn handle_distance_check(world: &mut World, orfen_oid: i32) {
     let home = world
         .objects
         .get_component::<OrfenState>(&orfen_oid)
-        .map(|s| s.home)
-        .unwrap_or(HOME);
+        .map_or(HOME, |s| s.home);
     if !crate::game_loop::npc::bosses::grand_boss::leash_to_home(
         world,
         orfen_oid,
@@ -346,7 +345,7 @@ fn try_half_hp_relocation(world: &mut World, orfen_oid: i32) -> bool {
     let below_half = world
         .objects
         .get_component::<Vitals>(&orfen_oid)
-        .is_some_and(|v| v.cur_hp < v.max_hp as f64 / 2.0);
+        .is_some_and(|v| v.cur_hp < f64::from(v.max_hp) / 2.0);
     if !below_half {
         return false;
     }
@@ -410,7 +409,7 @@ pub(crate) fn on_riba_iren_attacked(world: &mut World, minion_oid: i32) {
     let below_half = world
         .objects
         .get_component::<Vitals>(&minion_oid)
-        .is_some_and(|v| v.cur_hp < v.max_hp as f64 / 2.0);
+        .is_some_and(|v| v.cur_hp < f64::from(v.max_hp) / 2.0);
     if !below_half {
         return;
     }
@@ -424,6 +423,6 @@ pub(crate) fn on_riba_iren_attacked(world: &mut World, minion_oid: i32) {
 fn distance_2d(world: &World, a: i32, b: i32) -> Option<f64> {
     let pa = world.objects.get_component::<Position>(&a)?;
     let pb = world.objects.get_component::<Position>(&b)?;
-    let (dx, dy) = ((pa.x - pb.x) as f64, (pa.y - pb.y) as f64);
+    let (dx, dy) = (f64::from(pa.x - pb.x), f64::from(pa.y - pb.y));
     Some((dx * dx + dy * dy).sqrt())
 }

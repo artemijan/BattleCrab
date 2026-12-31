@@ -52,6 +52,7 @@ pub enum ArmorType {
 impl ArmorType {
     /// The single-type mask bit (Java `ArmorType.mask()`, reduced to a `u8`
     /// since only these six kinds are ever masked here).
+    #[must_use]
     pub const fn mask_bit(self) -> u8 {
         1 << self as u8
     }
@@ -101,6 +102,7 @@ pub enum WeaponType {
 impl WeaponType {
     /// The single-type mask bit; `None` is 0 so it never intersects any
     /// `<weaponType>` condition mask (a bare hand can't satisfy "BOW or POLE").
+    #[must_use]
     pub const fn mask_bit(self) -> u32 {
         (1 << self as u32) >> 1
     }
@@ -144,6 +146,7 @@ impl CrystalType {
     /// `ItemTemplate.getCrystalTypePlus`: collapses the split top grades
     /// (S80/S84→S, R95/R99→R) so a shot matches any weapon of the same base
     /// grade. Identity for every other grade.
+    #[must_use]
     pub fn plus(self) -> CrystalType {
         match self {
             CrystalType::S80 | CrystalType::S84 => CrystalType::S,
@@ -153,6 +156,7 @@ impl CrystalType {
     }
 
     /// Java `CrystalType.getLevel()` (the first enum-constructor arg).
+    #[must_use]
     pub fn level(self) -> i32 {
         self as i32
     }
@@ -160,6 +164,7 @@ impl CrystalType {
     /// `CrystalType.getCrystalItemId()` — the crystal item the grade yields on
     /// crystallization (`Crystal (D-grade)` 1458 … `S-grade` 1462). `None` for
     /// un-crystallizable grades (NONE and R+, which the ported set doesn't use).
+    #[must_use]
     pub fn crystal_item_id(self) -> Option<i32> {
         Some(match self {
             CrystalType::D => 1458,
@@ -175,6 +180,7 @@ impl CrystalType {
     /// The minimum `CRYSTALLIZE` (skill 248) level needed to crystallize this
     /// grade (Java's `RequestCrystallizeItem` per-grade gate): D→1 … S→5,
     /// R→6; any other grade has no gate.
+    #[must_use]
     pub fn required_crystallize_level(self) -> i32 {
         match self.plus() {
             CrystalType::D => 1,
@@ -189,6 +195,7 @@ impl CrystalType {
 
     /// Java `CrystalType.getCrystalEnchantBonusArmor/Weapon`: crystals each
     /// enchant past +3 adds.
+    #[must_use]
     pub fn crystal_enchant_bonus(self, weapon: bool) -> i32 {
         let (armor, weapon_bonus) = match self {
             CrystalType::D => (11, 90),
@@ -315,12 +322,14 @@ pub enum ItemHandler {
 impl ItemHandler {
     /// Whether this handler charges a physical (soulshot) shot — the
     /// `rechargeShots(physical=…)` category (Java `ActionType.SOULSHOT`).
+    #[must_use]
     pub fn is_soulshot(self) -> bool {
         matches!(self, ItemHandler::SoulShots | ItemHandler::BeastSoulShot)
     }
 
     /// Whether this handler charges a magic (spirit/blessed) shot — the
     /// `rechargeShots(magic=…)` category (Java `ActionType.SPIRITSHOT`).
+    #[must_use]
     pub fn is_spiritshot(self) -> bool {
         matches!(
             self,
@@ -330,6 +339,7 @@ impl ItemHandler {
 
     /// Whether this handler charges a fishing shot — the
     /// `rechargeShots(fish=…)` category (Java `ActionType.FISHINGSHOT`).
+    #[must_use]
     pub fn is_fishshot(self) -> bool {
         matches!(self, ItemHandler::FishShots)
     }
@@ -466,6 +476,7 @@ pub struct EnchantTraits {
 impl EtcItemType {
     /// See [`EnchantTraits`]; all false for a type that is neither an enchant
     /// scroll nor a support item.
+    #[must_use]
     pub fn enchant_traits(self) -> EnchantTraits {
         EnchantTraits {
             weapon: matches!(

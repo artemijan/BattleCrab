@@ -112,6 +112,7 @@ pub struct ArmorSetData {
 }
 
 impl ArmorSetData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -153,15 +154,18 @@ impl ArmorSetData {
         }
     }
 
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
+    #[must_use]
     pub fn get(&self, set_id: i32) -> Option<&ArmorSet> {
         self.by_id.get(&set_id)
     }
 
     /// Java `getSets(itemId)` — every set the item takes part in.
+    #[must_use]
     pub fn sets_for_item(&self, item_id: i32) -> &[i32] {
         self.by_item.get(&item_id).map_or(&[], |v| v.as_slice())
     }
@@ -170,14 +174,17 @@ impl ArmorSetData {
     /// `SkillBook` only while the set is worn and must never reach
     /// `character_skills` — see the module header for why the test is
     /// unambiguous.
+    #[must_use]
     pub fn is_armor_set_skill(&self, id: i32) -> bool {
         self.skill_ids.contains(&id)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_id.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_id.is_empty()
     }
@@ -201,7 +208,7 @@ fn parse(content: &str) -> Vec<ArmorSet> {
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => match e.name().as_ref() {
+            Ok(Event::Start(e) | Event::Empty(e)) => match e.name().as_ref() {
                 "set" => {
                     let id = attr_i32(&e, "id").unwrap_or(-1);
                     cur = Some(ArmorSet {
@@ -339,7 +346,7 @@ mod tests {
         let sets = parse(xml);
         assert_eq!(sets.len(), 2);
         assert_eq!(sets[0].required_items, vec![10, 11]);
-        assert!(sets[0].optional_items.is_empty());
+        commons::assert_empty!(sets[0].optional_items);
         assert_eq!(sets[1].required_items, vec![20], "set 2 keeps only its own");
         assert!(sets[1].visual);
         assert_eq!(sets[1].skills[0].minimum_pieces, 3);

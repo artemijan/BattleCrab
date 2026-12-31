@@ -44,7 +44,7 @@ const EVENT_MS: u64 = 50 * 60_000;
 const GATEKEEPERS: std::ops::RangeInclusive<i32> = 31925..=31944;
 
 /// The four halls' script zones (`royal_rush_script_*`).
-const ZONES: [i32; 4] = [200221, 200222, 200224, 200223]; // conqueror, emperor, sages, judge
+const ZONES: [i32; 4] = [200_221, 200_222, 200_224, 200_223]; // conqueror, emperor, sages, judge
 
 pub(crate) fn manager_zone(manager_id: i32) -> Option<i32> {
     Some(match manager_id {
@@ -58,59 +58,59 @@ pub(crate) fn manager_zone(manager_id: i32) -> Option<i32> {
 
 fn start_hall(manager_id: i32) -> (i32, i32, i32) {
     match manager_id {
-        CONQUEROR_MANAGER => (181632, -85587, -7218),
-        EMPEROR_MANAGER => (179963, -88978, -7218),
-        GREAT_SAGES_MANAGER => (173217, -86132, -7218),
-        _ => (175608, -82296, -7218),
+        CONQUEROR_MANAGER => (181_632, -85587, -7218),
+        EMPEROR_MANAGER => (179_963, -88978, -7218),
+        GREAT_SAGES_MANAGER => (173_217, -86132, -7218),
+        _ => (175_608, -82296, -7218),
     }
 }
 
 /// `DOORS` — (sepulcher, wave, doorId). Wave 7 is the boss hall gate.
 const DOORS: [(i32, i32, i32); 20] = [
-    (1, 2, 25150012),
-    (1, 3, 25150013),
-    (1, 4, 25150014),
-    (1, 5, 25150015),
-    (1, 7, 25150016),
-    (2, 2, 25150002),
-    (2, 3, 25150003),
-    (2, 4, 25150004),
-    (2, 5, 25150005),
-    (2, 7, 25150006),
-    (3, 2, 25150032),
-    (3, 3, 25150033),
-    (3, 4, 25150034),
-    (3, 5, 25150035),
-    (3, 7, 25150036),
-    (4, 2, 25150022),
-    (4, 3, 25150023),
-    (4, 4, 25150024),
-    (4, 5, 25150025),
-    (4, 7, 25150026),
+    (1, 2, 25_150_012),
+    (1, 3, 25_150_013),
+    (1, 4, 25_150_014),
+    (1, 5, 25_150_015),
+    (1, 7, 25_150_016),
+    (2, 2, 25_150_002),
+    (2, 3, 25_150_003),
+    (2, 4, 25_150_004),
+    (2, 5, 25_150_005),
+    (2, 7, 25_150_006),
+    (3, 2, 25_150_032),
+    (3, 3, 25_150_033),
+    (3, 4, 25_150_034),
+    (3, 5, 25_150_035),
+    (3, 7, 25_150_036),
+    (4, 2, 25_150_022),
+    (4, 3, 25_150_023),
+    (4, 4, 25_150_024),
+    (4, 5, 25_150_025),
+    (4, 7, 25_150_026),
 ];
 
 /// `CHEST_SPAWN_LOCATIONS` — (sepulcher, room, x, y, z, heading).
 const CHEST_SPAWNS: [(i32, i32, i32, i32, i32, i32); 20] = [
-    (1, 1, 182074, -85579, -7216, 32768),
-    (1, 2, 183868, -85577, -7216, 32768),
-    (1, 3, 185681, -85573, -7216, 32768),
-    (1, 4, 187498, -85566, -7216, 32768),
-    (1, 5, 189306, -85571, -7216, 32768),
-    (2, 1, 180375, -88968, -7216, 32768),
-    (2, 2, 182151, -88962, -7216, 32768),
-    (2, 3, 183960, -88964, -7216, 32768),
-    (2, 4, 185792, -88966, -7216, 32768),
-    (2, 5, 187625, -88953, -7216, 32768),
-    (3, 1, 173218, -85703, -7216, 49152),
-    (3, 2, 173206, -83929, -7216, 49152),
-    (3, 3, 173208, -82085, -7216, 49152),
-    (3, 4, 173191, -80290, -7216, 49152),
-    (3, 5, 173198, -78465, -7216, 49152),
-    (4, 1, 175601, -81905, -7216, 49152),
-    (4, 2, 175619, -80094, -7216, 49152),
-    (4, 3, 175608, -78268, -7216, 49152),
-    (4, 4, 175588, -76472, -7216, 49152),
-    (4, 5, 175594, -74655, -7216, 49152),
+    (1, 1, 182_074, -85579, -7216, 32768),
+    (1, 2, 183_868, -85577, -7216, 32768),
+    (1, 3, 185_681, -85573, -7216, 32768),
+    (1, 4, 187_498, -85566, -7216, 32768),
+    (1, 5, 189_306, -85571, -7216, 32768),
+    (2, 1, 180_375, -88968, -7216, 32768),
+    (2, 2, 182_151, -88962, -7216, 32768),
+    (2, 3, 183_960, -88964, -7216, 32768),
+    (2, 4, 185_792, -88966, -7216, 32768),
+    (2, 5, 187_625, -88953, -7216, 32768),
+    (3, 1, 173_218, -85703, -7216, 49152),
+    (3, 2, 173_206, -83929, -7216, 49152),
+    (3, 3, 173_208, -82085, -7216, 49152),
+    (3, 4, 173_191, -80290, -7216, 49152),
+    (3, 5, 173_198, -78465, -7216, 49152),
+    (4, 1, 175_601, -81905, -7216, 49152),
+    (4, 2, 175_619, -80094, -7216, 49152),
+    (4, 3, 175_608, -78268, -7216, 49152),
+    (4, 4, 175_588, -76472, -7216, 49152),
+    (4, 5, 175_594, -74655, -7216, 49152),
 ];
 
 /// Per-run state for the four halls (index = sepulcher - 1).
@@ -228,7 +228,7 @@ pub(crate) fn try_enter(
         if !quest_started_or_completed(world, mem, "Q00620_FourGoblets") {
             return EnterOutcome::NoQuest(player_name_or_empty(world, mem));
         }
-        if crate::game_loop::character::inventory::count_of(world, mem, ENTRANCE_PASS) < 1 {
+        if inventory::count_of(world, mem, ENTRANCE_PASS) < 1 {
             return EnterOutcome::NoPass(player_name_or_empty(world, mem));
         }
         // J, fixed: Java weighs the leader once for every member.
@@ -277,7 +277,7 @@ pub(crate) fn try_enter(
         crate::game_loop::death::teleport_player(world, mem, x, y, hz);
         take_item(world, mem, ENTRANCE_PASS, 1);
         take_item(world, mem, CHAPEL_KEY, -1);
-        if crate::game_loop::character::inventory::count_of(world, mem, ANTIQUE_BROOCH) < 1 {
+        if inventory::count_of(world, mem, ANTIQUE_BROOCH) < 1 {
             give_item(world, mem, USED_PASS, 1);
         }
     }
@@ -477,7 +477,7 @@ pub(crate) fn on_boss_killed(world: &mut World, boss_oid: i32, killer: i32) {
             .get_component::<data::model::components::social::Quests>(&mem)
             .and_then(|q| q.0.get("Q00620_FourGoblets"))
             .is_some_and(|qs| qs.state == data::model::quest::state::STARTED);
-        let count = |id| crate::game_loop::character::inventory::count_of(world, mem, id);
+        let count = |id| inventory::count_of(world, mem, id);
         if near && started && count(ANTIQUE_BROOCH) < 1 && count(goblet) < 1 {
             give_item(world, mem, goblet, 1);
             crate::game_loop::helpers::send_to_player(
@@ -557,7 +557,7 @@ fn set_room4_effect_zones(world: &mut World, sepulcher: i32, enabled: bool) {
     else {
         return;
     };
-    for zone in world.data.zone_data.zones.iter_mut() {
+    for zone in &mut world.data.zone_data.zones {
         if zone.effect.is_some()
             && zone.contains(x, y, z)
             && let Some(e) = zone.effect.as_mut()
@@ -573,7 +573,7 @@ pub(crate) fn disable_charm_zone(world: &mut World, killer: i32, charm_skill: i3
     let Some(pos) = maybe_position(world, killer) else {
         return;
     };
-    for zone in world.data.zone_data.zones.iter_mut() {
+    for zone in &mut world.data.zone_data.zones {
         if !zone.contains(pos.x, pos.y, pos.z) {
             continue;
         }
@@ -588,7 +588,7 @@ pub(crate) fn disable_charm_zone(world: &mut World, killer: i32, charm_skill: i3
 
 fn take_item(world: &mut World, player: i32, item_id: i32, count: i64) {
     let count = if count < 0 {
-        crate::game_loop::character::inventory::count_of(world, player, item_id)
+        inventory::count_of(world, player, item_id)
     } else {
         count
     };

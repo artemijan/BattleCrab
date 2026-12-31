@@ -62,8 +62,7 @@ pub(crate) fn target_p_def(world: &World, target_oid: i32) -> f64 {
         .objects
         .get_component::<data::model::door::Door>(&target_oid)
         .and_then(|d| world.data.door_data.get(d.door_id))
-        .map(|t| (t.p_def as f64).max(1.0))
-        .unwrap_or(1.0)
+        .map_or(1.0, |t| f64::from(t.p_def).max(1.0))
 }
 
 /// The trait term every damage formula multiplies in, as one call.
@@ -108,7 +107,7 @@ pub(crate) fn skill_trait_mod_raw(
 }
 
 /// `Formulas.calcAttributeBonus(attacker, target, skill)` — the elemental
-/// damage/land-rate multiplier (PLAN_G19_ATTRIBUTES.md). With a skill element
+/// damage/land-rate multiplier (`PLAN_G19_ATTRIBUTES.md`). With a skill element
 /// (Volcano FIRE 20): attacker's matching POWER stat + the skill's value vs
 /// the target's matching RES. Without one, the attacker's **strongest POWER
 /// stat elects the element** (Java `CreatureStat.getAttackElement`'s "temp
@@ -121,7 +120,7 @@ pub(crate) fn attribute_mod(world: &World, caster_oid: i32, target_oid: i32, ski
         target_oid,
         skill
             .attribute_type
-            .map(|el| (el, skill.attribute_value as f64)),
+            .map(|el| (el, f64::from(skill.attribute_value))),
     )
 }
 
@@ -196,18 +195,16 @@ fn element_stat(
 ) -> f64 {
     let oid = element_holder(world, oid);
     let stat = element.attribute_stat(defence);
-    let base = npc::npc_template(world, oid)
-        .map(|t| {
-            if defence {
-                t.base_element_res[element.index()] as f64
-            } else {
-                match t.base_attack_element {
-                    Some((el, v)) if el == element => v as f64,
-                    _ => 0.0,
-                }
+    let base = npc::npc_template(world, oid).map_or(0.0, |t| {
+        if defence {
+            f64::from(t.base_element_res[element.index()])
+        } else {
+            match t.base_attack_element {
+                Some((el, v)) if el == element => f64::from(v),
+                _ => 0.0,
             }
-        })
-        .unwrap_or(0.0);
+        }
+    });
     if let Some(mods) = world
         .objects
         .get_component::<components::stats::StatModifiers>(&oid)
@@ -265,7 +262,7 @@ pub(crate) fn target_m_def(world: &World, target_oid: i32) -> f64 {
         .objects
         .get_component::<data::model::door::Door>(&target_oid)
         .and_then(|d| world.data.door_data.get(d.door_id))
-        .map(|t| (t.m_def as f64).max(1.0))
+        .map(|t| f64::from(t.m_def).max(1.0))
     {
         return m_def;
     }
@@ -279,7 +276,7 @@ pub(crate) fn target_m_def(world: &World, target_oid: i32) -> f64 {
 /// Two guards decide whether it can fire at all, and both are easy to drop:
 /// **only melee skills are counterable** (`skill.isMagic() ||
 /// skill.getCastRange() > 40` bails), and the counter is skipped for a dead
-/// target and for DoT ticks. The counter damage itself is
+/// target and for `DoT` ticks. The counter damage itself is
 /// `target.pAtk * 873 / attacker.pDef`, scaled by the weapon/general trait and
 /// attribute bonuses.
 ///
@@ -320,20 +317,18 @@ pub(crate) fn calc_counter_attack(
         data::model::stats::Stat::VengeanceSkillPhysicalDamage,
     );
     // Java rolls even when the chance is 0 (round 23: RNG shape).
-    if (world.roll(100) as f64) >= chance {
+    if f64::from(world.roll(100)) >= chance {
         return;
     }
     let (target_p_atk, attacker_p_def) = (
         world
             .objects
             .get_component::<components::stats::CombatStats>(&target_oid)
-            .map(|c| c.p_atk)
-            .unwrap_or(0.0),
+            .map_or(0.0, |c| c.p_atk),
         world
             .objects
             .get_component::<components::stats::CombatStats>(&attacker_oid)
-            .map(|c| c.p_def)
-            .unwrap_or(0.0)
+            .map_or(0.0, |c| c.p_def)
             .max(1.0),
     );
     let counter = (target_p_atk * 873.0 / attacker_p_def)
@@ -391,7 +386,7 @@ pub(crate) struct SkillHit {
     /// Passed explicitly rather than re-read, because the damage value this
     /// needs only exists at the call site.
     pub over_hit: bool,
-    /// `CreatureStatus.reduceHp`'s `isDOT` — a DoT tick (and only a DoT tick)
+    /// `CreatureStatus.reduceHp`'s `isDOT` — a `DoT` tick (and only a `DoT` tick)
     /// still applies through `HP_BLOCK` (`isHpBlocked() && !(isDOT || …)`).
     /// Every instant-effect call site leaves this `false`; only
     /// `handle_dam_over_time_tick` sets it.
@@ -725,7 +720,7 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) -> 
 /// combat/speed stats, so this must be called alongside any buff apply/remove
 /// (clan skills, Clan Advent, GM buffs, …) or the HP/MP/CP stat modifiers those
 /// carry never move the bar. Current values are only clamped *down* (Java
-/// doesn't heal on a max increase). Callers already broadcast UserInfo.
+/// doesn't heal on a max increase). Callers already broadcast `UserInfo`.
 pub(crate) fn recompute_max_vitals(world: &mut World, oid: i32) {
     use data::model::components::stats::{PlayerVitals, StatModifiers, Vitals};
     use data::model::inventory::Inventory;
@@ -775,7 +770,7 @@ pub(crate) fn recompute_max_vitals(world: &mut World, oid: i32) {
 }
 
 /// `effect.getTicks() * EFFECT_TICK_RATIO` expressed in whole game ticks
-/// (`game_loop::TICK` = 100 ms): both the delay to the first DoT tick and the
+/// (`game_loop::TICK` = 100 ms): both the delay to the first `DoT` tick and the
 /// interval between ticks (Java `scheduleAtFixedRate(task, period, period)`).
 /// `0` when `ticks <= 0`, which suppresses scheduling.
 pub(crate) fn dot_interval_ticks(ticks: i32, ratio_ms: i64) -> u64 {
@@ -785,18 +780,18 @@ pub(crate) fn dot_interval_ticks(ticks: i32, ratio_ms: i64) -> u64 {
     (ticks as u64 * ratio_ms as u64) / crate::game_loop::TICK.as_millis() as u64
 }
 
-/// Damage per DoT tick: `power * getTicksMultiplier()`, where
+/// Damage per `DoT` tick: `power * getTicksMultiplier()`, where
 /// `getTicksMultiplier() = ticks * EFFECT_TICK_RATIO / 1000`
 /// (`AbstractEffect`). Curse Poison lvl 1 (power 11, ticks 5) → `11 * 5 * 666 /
 /// 1000 ≈ 36.6` every `5 * 666 = 3330 ms`.
 pub(crate) fn dot_tick_damage(power: f64, ticks: i32, ratio_ms: i64) -> f64 {
-    power * (ticks as f64 * ratio_ms as f64) / 1000.0
+    power * (f64::from(ticks) * ratio_ms as f64) / 1000.0
 }
 
 /// Arm the first `DamOverTimeTick` for a skill carrying a `DamOverTime` effect
 /// (Java `BuffInfo.scheduleEffects`). One recurring task per skill drives all
-/// its DoT effects; the cadence comes from the first such effect (the one skill
-/// with two, 1244 Freezing Flame, gives both the same ticks). A no-op for skills without a DoT.
+/// its `DoT` effects; the cadence comes from the first such effect (the one skill
+/// with two, 1244 Freezing Flame, gives both the same ticks). A no-op for skills without a `DoT`.
 pub(crate) fn schedule_dam_over_time(
     world: &mut World,
     caster_oid: i32,
@@ -1034,8 +1029,8 @@ pub(crate) fn physical_attack(
         let cs = world
             .objects
             .get_component::<components::stats::CombatStats>(&caster_oid);
-        let p_atk = cs.map(|c| c.p_atk).unwrap_or(0.0);
-        let random_dmg = cs.map(|c| c.random_dmg).unwrap_or(0);
+        let p_atk = cs.map_or(0.0, |c| c.p_atk);
+        let random_dmg = cs.map_or(0, |c| c.random_dmg);
         (p_atk, level_mod_of(world, caster_oid), random_dmg)
     };
     // Java folds `pDefMod` in *before* the shield add, so the shield's own
@@ -1140,12 +1135,12 @@ pub(crate) fn physical_attack(
                         .copied();
                     match v {
                         Some(v) if v.max_hp > 0 => {
-                            damage * (-((v.cur_hp * 2.0) / v.max_hp as f64) + 2.0)
+                            damage * (-((v.cur_hp * 2.0) / f64::from(v.max_hp)) + 2.0)
                         }
                         _ => damage,
                     }
                 }
-                PhysicalSkill::Soul { souls } => damage * (1.0 + souls as f64 * 0.048),
+                PhysicalSkill::Soul { souls } => damage * (1.0 + f64::from(souls) * 0.048),
                 PhysicalSkill::WeaponBonus { bonus } => damage * bonus,
                 PhysicalSkill::SaveHp { .. } => damage,
             }
@@ -1212,7 +1207,7 @@ pub(crate) fn record_overhit(world: &mut World, caster_oid: i32, target_oid: i32
     use data::model::components::combat::Overhit;
     if !over_hit
         || !crate::game_loop::npc::npc_template(world, target_oid)
-            .is_some_and(|t| t.is_attackable_class())
+            .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
     {
         return;
     }
@@ -1258,7 +1253,8 @@ pub(crate) fn real_damage(
     // Folk is not an `Attackable`.
     if is_npc_oid(target_oid)
         && crate::game_loop::servitor::owner_of(world, target_oid).is_none()
-        && !npc::npc_template(world, target_oid).is_some_and(|t| t.is_attackable_class())
+        && !npc::npc_template(world, target_oid)
+            .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
     {
         return;
     }

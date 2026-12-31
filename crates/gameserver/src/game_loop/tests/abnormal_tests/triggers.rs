@@ -295,7 +295,7 @@ fn fatal_counter_scales_with_the_archers_missing_hp() {
 /// monster hitting you never sets it off) and the requirement that the carrier
 /// actually be *up* — Mirage is a timed buff. `ENEMY` also wants the attacker
 /// auto-attackable from the bearer's side, which a player who just hit you is
-/// (their PvP flag).
+/// (their `PvP` flag).
 #[test]
 fn mirage_fires_back_at_a_player_attacker_but_not_a_monster() {
     let (mut world, _db, _l) = cc2_world();

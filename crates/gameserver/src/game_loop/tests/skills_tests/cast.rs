@@ -207,7 +207,7 @@ fn assert_the_cast_dropped_the_move(world: &World, why: &str) {
 }
 
 /// Casting any skill while running stops the move for good — Java's
-/// `PlayerAI.changeIntention` saves the MOVE_TO as `_nextIntention` for a
+/// `PlayerAI.changeIntention` saves the `MOVE_TO` as `_nextIntention` for a
 /// good-skill cast, but `SkillCaster.startCasting` immediately replaces the
 /// intention with IDLE, wiping the saved move; a bad skill clears it in
 /// `changeIntention` itself. Either way the player stands where the cast
@@ -442,7 +442,7 @@ fn an_unknown_ground_skill_stores_no_point() {
 
 /// **A non-combat form casts only its own skills.** `RequestMagicSkillUse`:
 /// "Do not cast non transform skills when transformed" — a transform that
-/// cannot use weapon stats (here NON_COMBAT) refuses a class skill with an
+/// cannot use weapon stats (here `NON_COMBAT`) refuses a class skill with an
 /// `ActionFailed`, and nothing starts.
 #[test]
 fn a_non_combat_transform_refuses_class_skills() {

@@ -140,7 +140,7 @@ pub(crate) fn call_skill_on_action_time(
     if trigger.synergy {
         apply_skill_effects(world, effector_oid, effector_oid, &trigger);
     }
-    let range = trigger.affect_range as f64;
+    let range = f64::from(trigger.affect_range);
     let nearby: Vec<i32> =
         crate::game_loop::space::visibility::visible_creatures(world, effector_oid)
             .into_iter()

@@ -32,7 +32,7 @@ const COURT_MAGICIANS_MAGIC_STAFF: i32 = 13809;
 const SEAL_OF_BINDING: i32 = 13846;
 const SACRED_SWORD_OF_EINHASAD: i32 = 15310;
 const MIN_LEVEL: i32 = 79;
-const MERCHANT_AT: (i32, i32, i32, i32) = (109743, 219975, -3512, 0);
+const MERCHANT_AT: (i32, i32, i32, i32) = (109_743, 219_975, -3512, 0);
 const THE_ANCIENT_PROMISE_HAS_BEEN_FULFILLED: i32 = 19605;
 const WHO_DARES_SUMMON_THE_MERCHANT: i32 = 19624;
 /// Iason's var: the merchant he summoned.
@@ -63,7 +63,7 @@ const START: &[StartRule] = &[
 pub struct Q00196SevenSignsSealOfTheEmperor;
 
 const TIMERS: &[TimerAction] = &[("DESPAWN", |ctx| {
-    ctx.npc_leaves_saying(THE_ANCIENT_PROMISE_HAS_BEEN_FULFILLED)
+    ctx.npc_leaves_saying(THE_ANCIENT_PROMISE_HAS_BEEN_FULFILLED);
 })];
 
 impl QuestScript for Q00196SevenSignsSealOfTheEmperor {

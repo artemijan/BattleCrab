@@ -83,10 +83,7 @@ fn cors_layer(state: &AppState) -> CorsLayer {
     // it is the only place the matching rules live, and it is tested against
     // lookalike domains.
     let allow_origin = AllowOrigin::predicate(move |origin: &HeaderValue, _parts: &Parts| {
-        origin
-            .to_str()
-            .map(|origin| policy.allows(origin))
-            .unwrap_or(false)
+        origin.to_str().is_ok_and(|origin| policy.allows(origin))
     });
 
     CorsLayer::new()

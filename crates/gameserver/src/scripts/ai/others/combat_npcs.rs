@@ -38,7 +38,7 @@ fn teleport_to_npc(ctx: &mut QuestCtx, npc: i32) {
 
 const DIMENSIONAL_RIFTER: i32 = 23179;
 const RIFTER_SUMMON: (i32, i32) = (14643, 1);
-const DIMENSIONAL_RIFTER_SUMMONED_YOU: i32 = 1811218;
+const DIMENSIONAL_RIFTER_SUMMONED_YOU: i32 = 1_811_218;
 
 pub struct AltarOfEvil;
 
@@ -187,7 +187,7 @@ impl QuestScript for SummonPc {
 const CRIMSON_HATU_OTIS: i32 = 18558;
 const BOSS_SPINNING_SLASH: (i32, i32) = (4737, 1);
 const BOSS_HASTE: (i32, i32) = (4175, 1);
-const I_VE_HAD_IT_UP_TO_HERE_WITH_YOU: i32 = 1800178;
+const I_VE_HAD_IT_UP_TO_HERE_WITH_YOU: i32 = 1_800_178;
 
 pub struct CrimsonHatuOtis;
 
@@ -274,8 +274,8 @@ const RACE_STAMP: i32 = 10013;
 const EVENT_TIMER: i32 = 5239;
 const PETRIFICATION: (i32, i32) = (4578, 1);
 const SILENCE: (i32, i32) = (4098, 9);
-const IT_S_NOT_EASY_TO_OBTAIN: i32 = 1800107;
-const YOU_RE_OUT_OF_YOUR_MIND_COMING_HERE: i32 = 1800108;
+const IT_S_NOT_EASY_TO_OBTAIN: i32 = 1_800_107;
+const YOU_RE_OUT_OF_YOUR_MIND_COMING_HERE: i32 = 1_800_108;
 
 fn racing(ctx: &QuestCtx, player: i32) -> bool {
     crate::game_loop::skills::abnormal::has_buff(ctx.world, player, EVENT_TIMER)
@@ -295,7 +295,7 @@ fn from_spawn_2d(ctx: &QuestCtx, npc: i32) -> f64 {
     ) else {
         return 0.0;
     };
-    (f64::from(home.0 - at.0)).hypot(f64::from(home.1 - at.1))
+    f64::from(home.0 - at.0).hypot(f64::from(home.1 - at.1))
 }
 
 pub struct PrisonGuards;

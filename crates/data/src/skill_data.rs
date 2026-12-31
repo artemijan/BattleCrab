@@ -66,6 +66,7 @@ pub(crate) const FEAR_TICKS: i32 = 5;
 /// `AttackTrait`/`DefenceTrait` build trait effects; every other built kind is
 /// a stat modifier. The loader keeps both (round 17: the trait options used to
 /// be dropped here).
+#[must_use]
 pub fn option_effects(
     name: &str,
     params: &FxHashMap<String, String>,
@@ -97,7 +98,7 @@ pub fn option_effects(
 /// as `xml name → the skill ids that declared it`.
 pub type GapMap = BTreeMap<String, BTreeSet<i32>>;
 
-/// **The G34 coverage harness** (PLAN_G34_SKILL_PARITY.md §S0).
+/// **The G34 coverage harness** (`PLAN_G34_SKILL_PARITY.md` §S0).
 ///
 /// The skill parser is *fail-open* by design: an `<effect name>` it doesn't
 /// recognise yields no [`SkillEffect`](crate::model::skill::effects::SkillEffect), an effect list that ends up empty is
@@ -175,6 +176,7 @@ pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[];
 /// The recorded reason skill `id` is out of scope, if it is on
 /// [`RECORDED_OUT_OF_SCOPE`]. A linear scan over ten entries, called once per
 /// learnable carrier of a reachable gap at boot.
+#[must_use]
 pub fn recorded_reason(id: i32) -> Option<&'static str> {
     lookup(RECORDED_OUT_OF_SCOPE, id)
 }
@@ -190,6 +192,7 @@ pub fn recorded_reason(id: i32) -> Option<&'static str> {
 /// Both readers of the list go through this: `parse::log_gaps` to pick the
 /// log level, and the coverage census to assert that a clean gate means a quiet
 /// boot.
+#[must_use]
 pub fn is_recorded_decision(ids: &BTreeSet<i32>, learnable: &BTreeSet<i32>) -> bool {
     ids.iter()
         .filter(|id| learnable.contains(id))
@@ -209,6 +212,7 @@ impl SkillGaps {
     }
 
     /// The seven categories as `(label, map)`, in report order.
+    #[must_use]
     pub fn categories(&self) -> [(&'static str, &GapMap); 7] {
         [
             ("effect", &self.effects),
@@ -227,7 +231,7 @@ pub struct SkillData {
     skills: FxHashMap<(i32, i32), Skill>,
     /// The enchanted variants, keyed `(id, level, subLevel)` — Java pre-builds
     /// one `Skill` per declared sub-level (routes 1001–1020 / 2001–2020 /
-    /// 3001–3020) exactly like this (PLAN_G19_SKILL_ENCHANT.md).
+    /// 3001–3020) exactly like this (`PLAN_G19_SKILL_ENCHANT.md`).
     enchanted: FxHashMap<(i32, i32, i32), Skill>,
     /// `EnchantSkillGroupsData`'s route map: which sub-level ranges each
     /// `(id, level)` can enchant into. Non-empty = `Skill.isEnchantable()`.
@@ -262,17 +266,19 @@ pub(crate) struct ParsedSkills {
 }
 
 impl SkillData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         Self::load_from_with(file_path, true)
     }
 
     /// `SkillData.load()` with `Config.CUSTOM_SKILLS_LOAD`. This dist's
     /// `stats/skills/custom/` holds one file — `tvt_event.xml`, whose Ghost
-    /// Walking (100000) is the TvT spawn-protection buff, so it belongs with
+    /// Walking (100000) is the `TvT` spawn-protection buff, so it belongs with
     /// the custom NPC templates the same event needs.
     pub fn load_from_with(file_path: &str, custom: bool) -> Self {
         let mut out = ParsedSkills::default();
@@ -321,6 +327,7 @@ impl SkillData {
     }
 
     /// What the parse dropped — see [`SkillGaps`].
+    #[must_use]
     pub fn gaps(&self) -> &SkillGaps {
         &self.gaps
     }
@@ -329,6 +336,7 @@ impl SkillData {
     /// built answers with the plain skill at that highest level (Java's "fix
     /// for transformation scripts"; the datapack's item and NPC templates
     /// name 13 such levels, e.g. item skill 35107 at 6–10 of 5).
+    #[must_use]
     pub fn get(&self, id: i32, level: i32) -> Option<&Skill> {
         self.skills
             .get(&(id, level))
@@ -337,6 +345,7 @@ impl SkillData {
 
     /// The skill at an enchant sub-level (`sub <= 0` = the plain skill), with
     /// [`Self::get`]'s fallback for a level above the highest.
+    #[must_use]
     pub fn get_enchanted(&self, id: i32, level: i32, sub: i32) -> Option<&Skill> {
         if sub <= 0 {
             self.get(id, level)
@@ -367,6 +376,7 @@ impl SkillData {
 
     /// Java `SkillData.getMaxLevel(id)` — the highest loaded level for a skill
     /// id (0 if the id is unknown). Used by `//cast` when no level is given.
+    #[must_use]
     pub fn max_level(&self, id: i32) -> i32 {
         self.max_levels.get(&id).copied().unwrap_or(0)
     }
@@ -377,7 +387,7 @@ impl SkillData {
     /// time; for enchanted levels (`100..140`) it is *added* to the base. Only
     /// `operateType=T` is exempt — Java compares `_operateType !=
     /// SkillOperateType.T`, so the `TG`/`AU` toggles do take the list. Applied
-    /// once at boot (`main.rs`) so every downstream reader of `abnormal_time` (buff expiry, DoT ticks) sees it.
+    /// once at boot (`main.rs`) so every downstream reader of `abnormal_time` (buff expiry, `DoT` ticks) sees it.
     pub fn apply_skill_duration_list(&mut self, list: &FxHashMap<i32, i32>) {
         if list.is_empty() {
             return;
@@ -399,6 +409,7 @@ impl SkillData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             skills: FxHashMap::default(),
@@ -520,7 +531,7 @@ pub(crate) fn ranged_bounds(e: &quick_xml::events::BytesStart) -> Option<RangedR
     })
 }
 
-/// Coverage record for one `<condition name>` (PLAN_G34 §S0), keyed
+/// Coverage record for one `<condition name>` (`PLAN_G34` §S0), keyed
 /// `"<block>/<name>"`.
 ///
 /// Called **only when [`conditions::build_condition`] returned `None`** — i.e.
@@ -566,7 +577,7 @@ pub(crate) fn record_dropped_scope(
 /// `START` feeds `Skill.start_effects`, applied when a cast begins
 /// (`SkillCaster.startCasting`): the Imprint skills' siege announcement.
 /// `CHANNELING` feeds `Skill.channeling_effects`,
-/// applied per `ChannelingTick` (PLAN_G19_GROUND_CHANNELING.md).
+/// applied per `ChannelingTick` (`PLAN_G19_GROUND_CHANNELING.md`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumString)]
 pub(crate) enum EffectScope {
     #[strum(serialize = "effects")]

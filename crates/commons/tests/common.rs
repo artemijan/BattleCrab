@@ -16,6 +16,7 @@ pub struct ScratchCwd {
 }
 
 impl ScratchCwd {
+    #[must_use]
     pub fn enter(name: &str) -> Self {
         let dir = std::env::temp_dir().join(format!("l2r-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -37,6 +38,7 @@ impl ScratchCwd {
 /// A sink's guard joins the writer thread when it drops, so the content is
 /// normally there immediately; the retry only keeps the test off a knife edge
 /// if the flush and the filesystem disagree about timing.
+#[must_use]
 pub fn wait_for_contents(path: &Path, needle: &str) -> String {
     let deadline = Instant::now() + Duration::from_secs(5);
     let mut last = String::new();
@@ -53,12 +55,12 @@ pub fn wait_for_contents(path: &Path, needle: &str) -> String {
 /// The one file of `dir` named `<stem>.….<extension>`.
 ///
 /// Symlinks are skipped so the "latest" link cannot stand in for the real
-/// file: [`read_latest`] checks it separately, and picking it up by read_dir
+/// file: [`read_latest`] checks it separately, and picking it up by `read_dir`
 /// order would make a test pass with a dangling link.
 pub fn find_file(dir: &Path, stem: &str, extension: &str) -> PathBuf {
     let listing: Vec<String> = std::fs::read_dir(dir)
         .unwrap_or_else(|e| panic!("log dir {} unreadable: {e}", dir.display()))
-        .filter_map(|e| e.ok())
+        .filter_map(std::result::Result::ok)
         .filter(|e| !e.path().is_symlink())
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
@@ -82,6 +84,7 @@ pub fn find_file(dir: &Path, stem: &str, extension: &str) -> PathBuf {
 /// handed to the appender is absolute. Hand it a relative one and every link
 /// dangles, which is exactly what this fails on.
 #[cfg(unix)]
+#[must_use]
 pub fn read_latest(link: &Path) -> String {
     assert!(link.is_symlink(), "no latest-symlink at {}", link.display());
     std::fs::read_to_string(link).unwrap_or_else(|e| {

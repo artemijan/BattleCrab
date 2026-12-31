@@ -80,8 +80,7 @@ impl QuestScript for ForgeOfTheGods {
             .world
             .objects
             .get_component::<data::model::components::space::Position>(&ctx.npc)
-            .map(|p| p.z)
-            .unwrap_or(0);
+            .map_or(0, |p| p.z);
 
         let tiered = |low: i32, high: i32| -> Option<i32> {
             if rand <= FORGE_BONUS_1 {
@@ -152,55 +151,55 @@ const TELEPORT: &str = "TELEPORT";
 const TELEPORT_MS: u64 = 60_000;
 /// Where he may stand.
 const ROONEY_LOCATIONS: [(i32, i32, i32); 39] = [
-    (175937, -112167, -5550),
-    (178896, -112425, -5860),
-    (180628, -115992, -6135),
-    (183010, -114753, -6135),
-    (184496, -116773, -6135),
-    (181857, -109491, -5865),
-    (178917, -107633, -5853),
-    (178804, -110080, -5853),
-    (182221, -106806, -6025),
-    (186488, -109715, -5915),
-    (183847, -119231, -3113),
-    (185193, -120342, -3113),
-    (188047, -120867, -3113),
-    (189734, -120471, -3113),
-    (188754, -118940, -3313),
-    (190022, -116803, -3313),
-    (188443, -115814, -3313),
-    (186421, -114614, -3313),
-    (185188, -113307, -3313),
-    (187378, -112946, -3313),
-    (189815, -113425, -3313),
-    (189301, -111327, -3313),
-    (190289, -109176, -3313),
-    (187783, -110478, -3313),
-    (185889, -109990, -3313),
-    (181881, -109060, -3695),
-    (183570, -111344, -3675),
-    (182077, -112567, -3695),
-    (180127, -112776, -3698),
-    (179155, -108629, -3695),
-    (176282, -109510, -3698),
-    (176071, -113163, -3515),
-    (179376, -117056, -3640),
-    (179760, -115385, -3640),
-    (177950, -119691, -4140),
-    (177037, -120820, -4340),
-    (181125, -120148, -3702),
-    (182212, -117969, -3352),
-    (186074, -118154, -3312),
+    (175_937, -112_167, -5550),
+    (178_896, -112_425, -5860),
+    (180_628, -115_992, -6135),
+    (183_010, -114_753, -6135),
+    (184_496, -116_773, -6135),
+    (181_857, -109_491, -5865),
+    (178_917, -107_633, -5853),
+    (178_804, -110_080, -5853),
+    (182_221, -106_806, -6025),
+    (186_488, -109_715, -5915),
+    (183_847, -119_231, -3113),
+    (185_193, -120_342, -3113),
+    (188_047, -120_867, -3113),
+    (189_734, -120_471, -3113),
+    (188_754, -118_940, -3313),
+    (190_022, -116_803, -3313),
+    (188_443, -115_814, -3313),
+    (186_421, -114_614, -3313),
+    (185_188, -113_307, -3313),
+    (187_378, -112_946, -3313),
+    (189_815, -113_425, -3313),
+    (189_301, -111_327, -3313),
+    (190_289, -109_176, -3313),
+    (187_783, -110_478, -3313),
+    (185_889, -109_990, -3313),
+    (181_881, -109_060, -3695),
+    (183_570, -111_344, -3675),
+    (182_077, -112_567, -3695),
+    (180_127, -112_776, -3698),
+    (179_155, -108_629, -3695),
+    (176_282, -109_510, -3698),
+    (176_071, -113_163, -3515),
+    (179_376, -117_056, -3640),
+    (179_760, -115_385, -3640),
+    (177_950, -119_691, -4140),
+    (177_037, -120_820, -4340),
+    (181_125, -120_148, -3702),
+    (182_212, -117_969, -3352),
+    (186_074, -118_154, -3312),
 ];
 /// What he says on each minute's beat after the welcome, before he goes.
 const ROONEY_LINES: [i32; 4] = [
-    1800882, // Hurry hurry
-    1800883, // I am not that type of person who stays in one place for a long time
-    1800884, // It's hard for me to keep standing like this
-    1800885, // Why don't I go that way this time
+    1_800_882, // Hurry hurry
+    1_800_883, // I am not that type of person who stays in one place for a long time
+    1_800_884, // It's hard for me to keep standing like this
+    1_800_885, // Why don't I go that way this time
 ];
 /// "Welcome!"
-const ROONEY_WELCOME: i32 = 1800886;
+const ROONEY_WELCOME: i32 = 1_800_886;
 
 /// The script's constructor: `addSpawn(ROONEY, getRandomEntry(LOCATIONS),
 /// false, 0)` once at boot.
@@ -257,29 +256,26 @@ impl QuestScript for Rooney {
             return;
         }
         let value = ctx.npc_script_value();
-        match usize::try_from(value - 1)
+        if let Some(&line) = usize::try_from(value - 1)
             .ok()
             .and_then(|i| ROONEY_LINES.get(i))
         {
-            Some(&line) => {
-                ctx.npc_say(line);
-                ctx.set_npc_script_value(value + 1);
-                ctx.add_timer(TELEPORT, TELEPORT_MS, npc, 0);
+            ctx.npc_say(line);
+            ctx.set_npc_script_value(value + 1);
+            ctx.add_timer(TELEPORT, TELEPORT_MS, npc, 0);
+        } else {
+            let to = ROONEY_LOCATIONS[ctx.roll(ROONEY_LOCATIONS.len() as i32) as usize];
+            ctx.npc_teleport(npc, to);
+            // The teleport's `decayMe`/`spawnMe` forgets everyone he had
+            // seen, near the new spot or not.
+            if let Some(seen) = ctx
+                .world
+                .objects
+                .get_component_mut::<data::model::components::space::SeenCreatures>(&npc)
+            {
+                seen.0.clear();
             }
-            None => {
-                let to = ROONEY_LOCATIONS[ctx.roll(ROONEY_LOCATIONS.len() as i32) as usize];
-                ctx.npc_teleport(npc, to);
-                // The teleport's `decayMe`/`spawnMe` forgets everyone he had
-                // seen, near the new spot or not.
-                if let Some(seen) = ctx
-                    .world
-                    .objects
-                    .get_component_mut::<data::model::components::space::SeenCreatures>(&npc)
-                {
-                    seen.0.clear();
-                }
-                ctx.set_npc_script_value(0);
-            }
+            ctx.set_npc_script_value(0);
         }
     }
 }

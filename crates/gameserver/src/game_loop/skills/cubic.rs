@@ -136,8 +136,7 @@ pub(crate) fn summon_cubic(
         let count = world
             .objects
             .get_component::<Cubics>(&owner_oid)
-            .map(|c| c.0.len())
-            .unwrap_or(0);
+            .map_or(0, |c| c.0.len());
         if count > 0 && count >= max_cubics(world, owner_oid) {
             let pick = world.roll(count as i32) as usize;
             let victim = world
@@ -248,8 +247,7 @@ fn stop_cubics_where(world: &mut World, owner_oid: i32, stops: impl Fn(&ActiveCu
     let ids: Vec<i32> = world
         .objects
         .get_component::<Cubics>(&owner_oid)
-        .map(|c| c.0.iter().filter(|c| stops(c)).map(|c| c.id).collect())
-        .unwrap_or_default();
+        .map_or_default(|c| c.0.iter().filter(|c| stops(c)).map(|c| c.id).collect());
     for id in ids {
         remove_cubic(world, owner_oid, id);
     }
@@ -261,8 +259,7 @@ pub(crate) fn on_owner_leave_world(world: &mut World, owner_oid: i32) {
     let casters: Vec<i32> = world
         .objects
         .get_component_mut::<Cubics>(&owner_oid)
-        .map(|c| c.0.drain(..).map(|c| c.caster_oid).collect())
-        .unwrap_or_default();
+        .map_or_default(|c| c.0.drain(..).map(|c| c.caster_oid).collect());
     for caster in casters {
         world.objects.despawn(&caster);
     }
@@ -294,10 +291,10 @@ pub(crate) fn handle_cubic_action(world: &mut World, owner_oid: i32, cubic_id: i
 
     match template.target_type {
         CubicTargetType::Target => {
-            action_to_current_target(world, owner_oid, active.caster_oid, &template)
+            action_to_current_target(world, owner_oid, active.caster_oid, &template);
         }
         CubicTargetType::BySkill => {
-            action_to_target_by_skill(world, owner_oid, active.caster_oid, &template)
+            action_to_target_by_skill(world, owner_oid, active.caster_oid, &template);
         }
         CubicTargetType::Heal => action_heal(world, owner_oid, active.caster_oid, &template),
         CubicTargetType::Master => {
@@ -453,7 +450,7 @@ fn template_conditions_ok(
 /// `CubicSkill.validateConditions`: `targetDebuff` wants a debuffed target,
 /// then the skill's own conditions, read as the template's are.
 fn skill_conditions_ok(world: &World, owner_oid: i32, target: i32, skill: &CubicSkill) -> bool {
-    !(skill.target_debuff && !crate::game_loop::skills::instant::magic::has_debuff(world, target))
+    (crate::game_loop::skills::instant::magic::has_debuff(world, target) || !skill.target_debuff)
         && conditions_ok(
             world,
             owner_oid,
@@ -482,7 +479,7 @@ fn conditions_ok(
         } else {
             pct < c.percent
         }
-    }) && range.is_none_or(|range| within_2d(world, owner_oid, target, range as f64))
+    }) && range.is_none_or(|range| within_2d(world, owner_oid, target, f64::from(range)))
         && health.is_none_or(|(min, max)| pct > min && pct < max)
 }
 
@@ -613,8 +610,7 @@ pub(crate) fn send_user_info_cubic(world: &World, owner_oid: i32) {
     let cubic_ids = world
         .objects
         .get_component::<Cubics>(&owner_oid)
-        .map(Cubics::ids)
-        .unwrap_or_default();
+        .map_or_default(Cubics::ids);
     let agathion_id = world
         .objects
         .get_component::<data::model::Player>(&owner_oid)

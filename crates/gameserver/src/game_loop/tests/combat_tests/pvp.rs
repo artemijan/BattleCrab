@@ -1,9 +1,9 @@
-//! The PvP flag — when it starts, blinks and expires — and who is
+//! The `PvP` flag — when it starts, blinks and expires — and who is
 //! auto-attackable.
 
 use super::*;
 
-/// PvP flag lifecycle (`Player.updatePvPStatus` + `PvpFlagTaskManager`): a
+/// `PvP` flag lifecycle (`Player.updatePvPStatus` + `PvpFlagTaskManager`): a
 /// hostile action flags the player solid (1), the 1 s sweep blinks it (2) in
 /// the final 20 s, then clears it (0) past expiry.
 #[test]

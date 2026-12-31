@@ -93,10 +93,10 @@ impl QuestScript for Q00688DefeatTheElrokianRaiders {
                     Some("32105-07.html".to_string())
                 } else {
                     let html = if ctx.roll(1000) < 500 {
-                        ctx.give_adena(450000, true);
+                        ctx.give_adena(450_000, true);
                         "32105-08.html"
                     } else {
-                        ctx.give_adena(150000, true);
+                        ctx.give_adena(150_000, true);
                         "32105-09.html"
                     };
                     ctx.take_items(DINOSAUR_FANG_NECKLACE, 100);

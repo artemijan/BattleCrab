@@ -146,7 +146,7 @@ fn trigger_skill_by_hp_percent_follows_the_band() {
     assert!(!has(&world));
 }
 
-/// One tick chain per buff: landing the same DoT again inside one period
+/// One tick chain per buff: landing the same `DoT` again inside one period
 /// replaces the chain (Java's new `BuffInfo` schedules its own task and the
 /// old one is cancelled with the old info), so a period takes one tick, as
 /// after a single landing, not two.

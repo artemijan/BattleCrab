@@ -24,7 +24,7 @@ pub(in crate::scripts) const MIN_LEVEL: i32 = 70;
 pub(in crate::scripts) const MAX_LEVEL: i32 = 75;
 pub(in crate::scripts) const ERTHEIA: i32 = 6;
 const KILL_COUNT: &str = "KillCount";
-const DEFEAT_THE_BEASTS_OF_THE_VALLEY_3: (i32, bool) = (579611, true);
+const DEFEAT_THE_BEASTS_OF_THE_VALLEY_3: (i32, bool) = (579_611, true);
 
 /// What its NPCs say.
 const TALK: &[TalkPage] = &[
@@ -82,7 +82,7 @@ impl QuestScript for Q10796TheEyeThatDefiedTheGods {
                 if ctx.player_level() < MIN_LEVEL {
                     return Some(ctx.no_quest_level_reward_html());
                 }
-                ctx.add_exp_and_sp(178732196, 261);
+                ctx.add_exp_and_sp(178_732_196, 261);
                 ctx.give_story_quest_reward();
                 ctx.exit_quest(false, true);
             }

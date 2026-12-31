@@ -18,6 +18,7 @@
 use super::*;
 use crate::game_loop::npc::ai::refresh_active_regions;
 use data::model::region::region_of;
+use std::collections::HashMap;
 
 /// Player 100 in a world whose neighbour regions wake after `turn_on_secs` and
 /// sleep after 90, and the region they stand in.
@@ -128,7 +129,7 @@ fn no_spawns_places_nothing() {
                 file: "test/dev.xml".to_string(),
                 name: None,
                 ai: None,
-                parameters: Default::default(),
+                parameters: HashMap::default(),
                 territories: vec![],
                 banned_territories: Vec::new(),
                 groups: vec![data::spawn_data::SpawnGroup {
@@ -151,7 +152,7 @@ fn no_spawns_places_nothing() {
                         db_save: false,
                         locations: Vec::new(),
                         minions: Vec::new(),
-                        parameters: Default::default(),
+                        parameters: HashMap::default(),
                     }],
                 }],
             });

@@ -206,6 +206,7 @@ impl GrandBossConfig {
     /// template but has no boss row, so keying off it meant Antharas's respawn
     /// window never resolved at all. Verified against both
     /// `Antharas.java`'s `ANTHARAS = 29068` and the `grandboss_data` rows.
+    #[must_use]
     pub fn window_for(&self, boss_npc_id: i32) -> Option<RespawnWindow> {
         Some(match boss_npc_id {
             29068 => self.antharas,

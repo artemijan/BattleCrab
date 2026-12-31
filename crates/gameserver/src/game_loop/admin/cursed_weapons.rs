@@ -22,6 +22,7 @@ use data::model::Player;
 use data::model::components::space::Position;
 use db::DbCommand;
 use network::server_packets::{self, SmParam, sm_ids};
+use std::fmt::Write as _;
 
 use crate::game_loop::combat::pvp::get_killer_rep_and_pk;
 use crate::game_loop::combat::target;
@@ -157,45 +158,53 @@ pub(super) fn admin_cw_info_menu(world: &mut World, client_id: u32) {
     let now = now_millis();
     let mut body = String::new();
     for cw in &world.cursed_weapons {
-        body.push_str(&format!(
+        let _ = write!(
+            body,
             "<table width=270><tr><td>Name:</td><td>{}</td></tr>",
             cw.name
-        ));
+        );
         if cw.is_activated {
             let holder = holder_name(world, cw.player_id);
-            body.push_str(&format!("<tr><td>Weilder:</td><td>{holder}</td></tr>"));
-            body.push_str(&format!(
+            let _ = write!(body, "<tr><td>Weilder:</td><td>{holder}</td></tr>");
+            let _ = write!(
+                body,
                 "<tr><td>Karma:</td><td>{}</td></tr>",
                 cw.player_reputation
-            ));
-            body.push_str(&format!(
+            );
+            let _ = write!(
+                body,
                 "<tr><td>Kills:</td><td>{}/{}</td></tr>",
                 cw.player_pk_kills, cw.nb_kills
-            ));
-            body.push_str(&format!(
+            );
+            let _ = write!(
+                body,
                 "<tr><td>Time remaining:</td><td>{} min.</td></tr>",
                 cw.time_left(now) / 60000
-            ));
-            body.push_str(&format!(
+            );
+            let _ = write!(
+                body,
                 "<tr><td><button value=\"Remove\" action=\"bypass -h admin_cw_remove {0}\" width=73 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td><td><button value=\"Go\" action=\"bypass -h admin_cw_goto {0}\" width=73 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr>",
                 cw.item_id
-            ));
+            );
         } else if cw.is_dropped {
             body.push_str("<tr><td>Position:</td><td>Lying on the ground</td></tr>");
-            body.push_str(&format!(
+            let _ = write!(
+                body,
                 "<tr><td>Time remaining:</td><td>{} min.</td></tr>",
                 cw.time_left(now) / 60000
-            ));
-            body.push_str(&format!("<tr><td>Kills:</td><td>{}</td></tr>", cw.nb_kills));
-            body.push_str(&format!(
+            );
+            let _ = write!(body, "<tr><td>Kills:</td><td>{}</td></tr>", cw.nb_kills);
+            let _ = write!(
+                body,
                 "<tr><td><button value=\"Remove\" action=\"bypass -h admin_cw_remove {0}\" width=73 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td><td><button value=\"Go\" action=\"bypass -h admin_cw_goto {0}\" width=73 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr>",
                 cw.item_id
-            ));
+            );
         } else {
-            body.push_str(&format!(
+            let _ = write!(
+                body,
                 "<tr><td>Position:</td><td>Doesn't exist.</td></tr><tr><td><button value=\"Give to Target\" action=\"bypass -h admin_cw_add {}\" width=130 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td><td></td></tr>",
                 cw.item_id
-            ));
+            );
         }
         body.push_str("</table><br>");
     }
@@ -330,7 +339,7 @@ pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32,
         // nobody holding it, so its end of life takes the "removed offline"
         // branch and leaves the item on the ground for good; it is a dropped
         // weapon here, whose life task clears the ground item.
-        let duration = world.cursed_weapons[idx].duration as i64;
+        let duration = i64::from(world.cursed_weapons[idx].duration);
         world.cursed_weapons[idx].end_time = now_millis() + duration * 60_000;
         super::super::items::cursed_weapon::arm_expiry(world, idx);
         redraw_panel(world, client_id);
@@ -339,7 +348,7 @@ pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32,
     activate(world, idx, target);
     // Java `//cw_add`: `cw.setEndTime(now + duration*60000); cw.reActivate();`
     // — a GM-granted weapon starts a full-length life of its own.
-    let duration = world.cursed_weapons[idx].duration as i64;
+    let duration = i64::from(world.cursed_weapons[idx].duration);
     world.cursed_weapons[idx].end_time = now_millis() + duration * 60_000;
     save_data(world, idx);
     super::super::items::cursed_weapon::arm_expiry(world, idx);

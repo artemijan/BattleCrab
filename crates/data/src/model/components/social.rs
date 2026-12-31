@@ -92,10 +92,11 @@ pub struct Whisperers(pub rustc_hash::FxHashSet<i32>);
 /// The memos this player wrote on friends and blocked characters, keyed by
 /// the other character's id (Java `CharInfoTable._memos`, this player's row).
 #[derive(Component, Debug, Clone, Default)]
-pub struct FriendMemos(pub rustc_hash::FxHashMap<i32, String>);
+pub struct FriendMemos(pub FxHashMap<i32, String>);
 
 impl FriendMemos {
     /// The memo on `other`, empty for none.
+    #[must_use]
     pub fn of(&self, other: i32) -> String {
         self.0.get(&other).cloned().unwrap_or_default()
     }
@@ -103,6 +104,7 @@ impl FriendMemos {
     /// Java `CharInfoTable.setFriendMemo`'s filter: a memo naming both
     /// "action" and "bypass" is dropped, and every `<...>` tag is cut out
     /// (`replaceAll("<.*?>", "")`; `.` stops at a line break).
+    #[must_use]
     pub fn filter(memo: &str) -> String {
         let lower = memo.to_lowercase();
         if lower.contains("action") && lower.contains("bypass") {

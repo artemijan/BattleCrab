@@ -17,17 +17,15 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `DispelBySlotMyself` — `<dispel>` is a `;`-separated
         // list of abnormal *types* with no levels, unlike
         // `DispelBySlot`'s `TYPE=level` pairs.
-        "DispelBySlotMyself" => value_at(params, "dispel", level)
-            .map(|d| {
-                vec![skill::effects::SkillEffect::DispelBySlotMyself {
-                    dispel: d
-                        .split(';')
-                        .map(|t| t.trim().to_string())
-                        .filter(|t| !t.is_empty())
-                        .collect(),
-                }]
-            })
-            .unwrap_or_default(),
+        "DispelBySlotMyself" => value_at(params, "dispel", level).map_or_default(|d| {
+            vec![skill::effects::SkillEffect::DispelBySlotMyself {
+                dispel: d
+                    .split(';')
+                    .map(|t| t.trim().to_string())
+                    .filter(|t| !t.is_empty())
+                    .collect(),
+            }]
+        }),
         // Cure Poison/Bleeding etc.: the `<dispel>` string is a
         // per-level `"TYPE,level"` list (Java splits on ';' then ',').
         // Falls through to an empty effect (silent no-op, like other
@@ -85,13 +83,13 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // Any `mode` but `DIFF`/`DEBUFF` throws in the constructor, which
         // drops the effect (Rainbow Dispersion's and Dreams Come True's `PER`).
         "AbnormalTimeChange" => {
-            let debuff = match super::super::value_at(params, "mode", level).unwrap_or("DEBUFF") {
+            let debuff = match value_at(params, "mode", level).unwrap_or("DEBUFF") {
                 "DIFF" => false,
                 "DEBUFF" => true,
                 _ => return Some(Vec::new()),
             };
             vec![skill::effects::SkillEffect::AbnormalTimeChange {
-                slots: super::super::value_at(params, "slot", level)
+                slots: value_at(params, "slot", level)
                     .unwrap_or("")
                     .split(';')
                     .filter(|s| !s.is_empty())

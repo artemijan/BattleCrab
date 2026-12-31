@@ -5,6 +5,7 @@ use crate::game_loop::helpers::{is_dead, update_admin_flags};
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{ANAKIM, LILITH};
 use crate::game_loop::npc::death::npc_do_die;
+use crate::game_loop::scheduler::Scheduler;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
     PLAYER, RAID, SPOT, appear, give_quest, npc_here, raid, strike,
@@ -94,7 +95,7 @@ pub(super) fn to_the_boss(world: &mut World, case: &Case, gate: i32) -> i32 {
     let remnants = living(world, REMNANT);
     assert_eq!(remnants.len(), 2);
     npc_do_die(world, remnants[0], PLAYER);
-    assert!(living(world, case.cubics[2]).is_empty());
+    commons::assert_empty!(living(world, case.cubics[2]));
     npc_do_die(world, remnants[1], PLAYER);
     let way_on = living(world, case.cubics[2])[0];
     let at = pos_of(world, way_on).unwrap();
@@ -190,7 +191,7 @@ fn a_boss_killed_ends_the_raid_until_his_day() {
         );
         // His day may be minutes away by the wall clock; it comes below.
         let pending = world.scheduler.pending_for_test();
-        world.scheduler = Default::default();
+        world.scheduler = Scheduler::default();
         for (tick, task) in pending {
             if !matches!(
                 task,
@@ -234,8 +235,8 @@ fn a_raid_called_off_leaves_nothing() {
     gather(&mut world, SPOT);
     pass(&mut world, 920);
     assert_eq!(raid_status(&world, case), 0);
-    assert!(living(&world, case.boss).is_empty());
-    assert!(living(&world, case.escort[0].0).is_empty());
+    commons::assert_empty!(living(&world, case.boss));
+    commons::assert_empty!(living(&world, case.escort[0].0));
     assert!(living(&world, case.cubics[2]).is_empty(), "F233");
     // Both raids at once, and a boss back on his day while they are in.
     to_the_boss(&mut world, case, gate);

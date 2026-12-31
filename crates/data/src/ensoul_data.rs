@@ -72,6 +72,7 @@ impl EnsoulData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -195,6 +196,7 @@ impl EnsoulData {
     /// Java indexes a three-slot array, so any index past 2 throws. Callers
     /// that can reach one have to decide what that exception means at their
     /// site; here it is just `None`.
+    #[must_use]
     pub fn ensoul_fee(&self, grade: CrystalType, index: usize) -> Option<(i32, i64)> {
         self.fees.get(&grade)?.ensoul.get(index).copied().flatten()
     }
@@ -202,26 +204,31 @@ impl EnsoulData {
     /// Whether the grade has a fee block at all — the case where Java's
     /// `getEnsoulFee` indexes the array (and so can throw) rather than
     /// returning `null`.
+    #[must_use]
     pub fn has_fee_block(&self, grade: CrystalType) -> bool {
         self.fees.contains_key(&grade)
     }
 
     /// Java `getResoulFee(type, index)` — the cost of replacing a filled slot.
+    #[must_use]
     pub fn resoul_fee(&self, grade: CrystalType, index: usize) -> Option<(i32, i64)> {
         self.fees.get(&grade)?.resoul.get(index).copied().flatten()
     }
 
     /// Java `getRemovalFee(type)`.
+    #[must_use]
     pub fn removal_fee(&self, grade: CrystalType) -> &[(i32, i64)] {
         self.fees.get(&grade).map_or(&[], |f| f.removal.as_slice())
     }
 
     /// Java `getOption(id)`.
+    #[must_use]
     pub fn option(&self, id: i32) -> Option<&EnsoulOption> {
         self.options.get(&id)
     }
 
     /// Java `getStone(id)`.
+    #[must_use]
     pub fn stone(&self, id: i32) -> Option<&EnsoulStone> {
         self.stones.get(&id)
     }
@@ -232,6 +239,7 @@ impl EnsoulData {
     /// Java walks a `FxHashMap`, so when several stones list the same option the
     /// one returned is whichever the hash order meets first. The port takes the
     /// lowest stone id, which is at least the same answer on every run.
+    #[must_use]
     pub fn stone_for_option(&self, slot_type: i32, option_id: i32) -> i32 {
         self.stones
             .values()
@@ -247,7 +255,7 @@ mod tests {
     use super::*;
 
     fn parse(content: &str) -> EnsoulData {
-        crate::xml::parsed(EnsoulData::parse, content)
+        xml::parsed(EnsoulData::parse, content)
     }
 
     /// Java files a fee on its `first`/`secondary`/`third` child, replacing

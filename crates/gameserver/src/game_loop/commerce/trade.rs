@@ -299,8 +299,7 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
     let level = world
         .objects
         .get_component::<data::model::Player>(&partner)
-        .map(|p| p.level as u8)
-        .unwrap_or(1);
+        .map_or(1, |p| p.level as u8);
     let mask = trade_mask(world, viewer, partner);
     // `TradeStart` reads `getAvailableItems(true, isGM() &&
     // GM_TRADE_RESTRICTED_ITEMS, false)`. Named for what it decides,
@@ -613,16 +612,15 @@ fn items_slots(world: &World, lines: &[StoreItem], receiver: i32) -> i64 {
         .iter()
         .filter_map(|l| world.data.item_data.get(l.item_id).map(|t| (l, t)))
         .map(|(l, t)| {
-            if !t.is_stackable {
-                l.count
-            } else if world
-                .objects
-                .get_component::<Inventory>(&receiver)
-                .is_none_or(|inv| inv.count_of(l.item_id) == 0)
-            {
-                1
+            if t.is_stackable {
+                i64::from(
+                    world
+                        .objects
+                        .get_component::<Inventory>(&receiver)
+                        .is_none_or(|inv| inv.count_of(l.item_id) == 0),
+                )
             } else {
-                0
+                l.count
             }
         })
         .sum()

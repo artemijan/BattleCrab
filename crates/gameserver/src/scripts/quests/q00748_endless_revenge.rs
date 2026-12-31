@@ -87,7 +87,7 @@ impl QuestScript for Q00748EndlessRevenge {
                     return Some(ctx.no_quest_level_reward_html());
                 }
                 ctx.exit_quest_type(QuestType::Repeatable, true);
-                ctx.add_exp_and_sp(49177227, 3193);
+                ctx.add_exp_and_sp(49_177_227, 3193);
             }
             _ => return None,
         }

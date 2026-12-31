@@ -6,8 +6,8 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 const RUINE: i32 = 34229;
 const MIN_LEVEL_CRACK: i32 = 95;
 const MIN_LEVEL_RIFT: i32 = 100;
-const DIMENSIONAL_CRACK: (i32, i32, i32) = (-119304, -182456, -6752);
-const DIMENSIONAL_RIFT: (i32, i32, i32) = (140629, 79672, -5424);
+const DIMENSIONAL_CRACK: (i32, i32, i32) = (-119_304, -182_456, -6752);
+const DIMENSIONAL_RIFT: (i32, i32, i32) = (140_629, 79672, -5424);
 
 pub struct Ruine;
 

@@ -12,7 +12,7 @@ const MOUNT_STRIDER: u8 = 1;
 
 /// Java's static `_lastAttack`/`_timeTracker` (plus Valakas' `_actualVictim`):
 /// the last tick a valid attacker struck the boss, kept on the boss so the
-/// CHECK_ATTACK/regen beats can measure inactivity, and the skill AI's sticky
+/// `CHECK_ATTACK/regen` beats can measure inactivity, and the skill AI's sticky
 /// victim (`0` = none; only Valakas reads it).
 #[derive(bevy_ecs::component::Component, Debug, Clone, Copy, Default)]
 pub struct BossCombat {
@@ -32,8 +32,7 @@ pub(crate) fn idle_ticks(world: &World, boss_oid: i32) -> u64 {
     world
         .objects
         .get_component::<BossCombat>(&boss_oid)
-        .map(|c| world.tick.saturating_sub(c.last_attack_tick))
-        .unwrap_or(0)
+        .map_or(0, |c| world.tick.saturating_sub(c.last_attack_tick))
 }
 
 /// Which quarter of its health the boss is in — 0 (≥ 75 %) … 3 (< 25 %), the
@@ -43,10 +42,8 @@ pub(crate) fn hp_quarter(cur: f64, max: f64) -> usize {
         3
     } else if cur < max * 0.5 {
         2
-    } else if cur < max * 0.75 {
-        1
     } else {
-        0
+        usize::from(cur < max * 0.75)
     }
 }
 

@@ -81,8 +81,8 @@ impl QuestScript for Q10371GraspThyPower {
                 ctx.start_quest();
             }
             "33648-08.html" if ctx.is_started() && ctx.is_cond(2) => {
-                ctx.add_exp_and_sp(22641900, 5434);
-                ctx.give_items(57, 484990);
+                ctx.add_exp_and_sp(22_641_900, 5434);
+                ctx.give_items(57, 484_990);
                 ctx.exit_quest(false, true);
             }
             _ => return None,

@@ -14,11 +14,12 @@ use super::stats::{BaseStat, Stat};
 /// so a `<hpPercent>30</hpPercent>` effect is already up. A max of 0 answers 0
 /// rather than dividing by zero, which keeps a not-yet-initialised creature on
 /// the "hurt" side — the same side Java's `0/0 = NaN` comparison would fail to.
+#[must_use]
 pub fn hp_percent_of(cur_hp: f64, max_hp: i32) -> i32 {
     if max_hp <= 0 {
         return 0;
     }
-    ((cur_hp * 100.0) / max_hp as f64) as i32
+    ((cur_hp * 100.0) / f64::from(max_hp)) as i32
 }
 
 /// Sum of one `<stat>` across every equipped piece — the flat additive item
@@ -52,6 +53,7 @@ fn vital_bonus(data: &GameData, base: &BaseStats, stat: BaseStat) -> f64 {
 /// items aren't scaled by the buff). `inventory = None` for the pre-equip
 /// char-creation preview. The `mul`/`add` come from the buff modifier maps —
 /// HP-boosting clan skills / buffs move the stat through here.
+#[must_use]
 pub fn calc_max_hp(
     data: &GameData,
     t: &PlayerTemplate,
@@ -63,12 +65,8 @@ pub fn calc_max_hp(
     let base = t.base_hp_max(level) * vital_bonus(data, stats, BaseStat::Con);
     let mul = mods.mul.get(&Stat::MaxHp).copied().unwrap_or(1.0);
     let add = mods.add.get(&Stat::MaxHp).copied().unwrap_or(0.0);
-    let item = inventory
-        .map(|inv| equipped_stat_sum(inv, data, Stat::MaxHp))
-        .unwrap_or(0.0);
-    let enchant = inventory
-        .map(|inv| enchanted_armour_hp(inv, data))
-        .unwrap_or(0.0);
+    let item = inventory.map_or(0.0, |inv| equipped_stat_sum(inv, data, Stat::MaxHp));
+    let enchant = inventory.map_or(0.0, |inv| enchanted_armour_hp(inv, data));
     let total = mul * base + add + item + enchant;
     // `MaxHpFinalizer`'s HP_LIMIT arm: `min(maxHp, MAX_HP * mul + add)`. No
     // skill on this dist grants `hpLimit`, so the mul/add stay at 1/0 and the
@@ -122,6 +120,7 @@ fn enchanted_armour_hp(inventory: &Inventory, data: &GameData) -> f64 {
 }
 
 /// `MaxMpFinalizer`: `mul·(baseMpMax(level)·MEN·CHA bonus) + add` + equipped `maxMp`.
+#[must_use]
 pub fn calc_max_mp(
     data: &GameData,
     t: &PlayerTemplate,
@@ -133,14 +132,13 @@ pub fn calc_max_mp(
     let base = t.base_mp_max(level) * vital_bonus(data, stats, BaseStat::Men);
     let mul = mods.mul.get(&Stat::MaxMp).copied().unwrap_or(1.0);
     let add = mods.add.get(&Stat::MaxMp).copied().unwrap_or(0.0);
-    let item = inventory
-        .map(|inv| equipped_stat_sum(inv, data, Stat::MaxMp))
-        .unwrap_or(0.0);
+    let item = inventory.map_or(0.0, |inv| equipped_stat_sum(inv, data, Stat::MaxMp));
     mul * base + add + item
 }
 
 /// `MaxCpFinalizer`: `mul·(baseCpMax(level)·CON·CHA bonus) + add`. No item
 /// bonus — Java's `MaxCpFinalizer` has no paperdoll loop.
+#[must_use]
 pub fn calc_max_cp(
     data: &GameData,
     t: &PlayerTemplate,

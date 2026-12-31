@@ -99,7 +99,7 @@ impl QuestScript for Q10372PurgatoryVolvere {
                 if !ctx.is_started() || !ctx.is_cond(3) {
                     return None;
                 }
-                ctx.add_exp_and_sp(23009000, 5522);
+                ctx.add_exp_and_sp(23_009_000, 5522);
                 ctx.take_items(GERKENSHTEINS_REPORT, -1);
                 ctx.give_items(stone, 15);
                 ctx.exit_quest(false, true);

@@ -64,10 +64,10 @@ impl QuestScript for CastleDungeon {
 
     /// `spawnTask`, named by its instance, whose status is the gangs beaten.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        DUNGEON.on_timer_event(ctx, event)
+        DUNGEON.on_timer_event(ctx, event);
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        DUNGEON.on_kill(ctx)
+        DUNGEON.on_kill(ctx);
     }
 }

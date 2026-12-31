@@ -35,7 +35,7 @@ fn exp(world: &World) -> i64 {
 
 /// 10386: one Vaccine Box however often the button is pressed, and each step
 /// in its turn. 10387 wants it done, the party kills Spicula Zero, and the
-/// third reward is the talk_page's four pouches (F215).
+/// third reward is the `talk_page`'s four pouches (F215).
 #[test]
 fn q10386_and_q10387() {
     let (mut world, mut rx) = ti_world(92);
@@ -226,7 +226,7 @@ fn q753_reacting_to_a_crisis() {
             .get_component::<Vitals>(&generator)
             .is_none_or(|v| v.dead)
     );
-    assert_eq!(quest_log(&mut world, PLAYER, Q753), [(539354, true, 1)]);
+    assert_eq!(quest_log(&mut world, PLAYER, Q753), [(539_354, true, 1)]);
     let golems = npcs_of(&mut world, 23269);
     assert_eq!(golems.len(), 4);
     let hate = world
@@ -323,9 +323,9 @@ fn q567_basic_mission_isle_of_souls() {
     event(&mut world, hesed, Q567, "usescroll");
     assert_eq!(item_count(&world, PLAYER, ADEN_SCROLL), 2);
     let at = world.position(PLAYER);
-    assert_eq!((at.x, at.y), (146632, 26760));
+    assert_eq!((at.x, at.y), (146_632, 26760));
     let penny =
-        game_loop::npc::spawn::spawn_npc_at(&mut world, PENNY, 146632, 26760, -2213, 0).unwrap();
+        game_loop::npc::spawn::spawn_npc_at(&mut world, PENNY, 146_632, 26760, -2213, 0).unwrap();
     assert!(talk_page(&mut world, &mut rx, penny, Q567).contains("34413-10.html"));
     event(&mut world, penny, Q567, "34413-10.html");
     assert!(quest_completed(&world, PLAYER, Q567));

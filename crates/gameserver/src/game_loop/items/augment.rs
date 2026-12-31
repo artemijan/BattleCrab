@@ -404,7 +404,7 @@ pub(crate) fn handle_confirm_cancel_item(world: &mut World, client_id: u32, body
             .data
             .item_data
             .get(target.item_id)
-            .is_some_and(|t| t.is_pvp_item());
+            .is_some_and(data::item_data::template::ItemTemplate::is_pvp_item);
     let price = world
         .data
         .variations

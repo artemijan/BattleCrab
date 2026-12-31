@@ -17,17 +17,15 @@ pub(crate) fn creature_level(world: &World, oid: i32) -> i32 {
         return world
             .objects
             .get_component::<data::model::Player>(&c.owner_object_id)
-            .map(|p| p.level)
-            .unwrap_or(1);
+            .map_or(1, |p| p.level);
     }
     if crate::game_loop::combat::is_npc_oid(oid) {
-        npc::npc_template(world, oid).map(|t| t.level).unwrap_or(1)
+        npc::npc_template(world, oid).map_or(1, |t| t.level)
     } else {
         world
             .objects
             .get_component::<data::model::Player>(&oid)
-            .map(|p| p.level)
-            .unwrap_or(1)
+            .map_or(1, |p| p.level)
     }
 }
 

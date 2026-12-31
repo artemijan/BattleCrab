@@ -145,7 +145,7 @@ pub(crate) fn handle_request_pledge_skill_info(
             learn.skill_id,
             learn.skill_level,
             learn.level_up_sp,
-            ACQUIRE_TYPE_PLEDGE as i32,
+            i32::from(ACQUIRE_TYPE_PLEDGE),
             &[],
         ),
     );
@@ -156,7 +156,7 @@ pub(crate) fn handle_request_pledge_skill_info(
 use data::model::clan::{CL_MANAGE_RANKS, RANK9_PRIVS_MASK};
 
 /// Java `Clan.broadcastClanStatus` — reset every online member's clan window
-/// (DeleteAll + a fresh MemberListAll).
+/// (`DeleteAll` + a fresh `MemberListAll`).
 pub(crate) fn broadcast_clan_status(world: &World, clan_id: i32) {
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
@@ -210,8 +210,7 @@ pub(crate) fn handle_request_pledge_power(world: &mut World, client_id: u32, bod
     let current = world
         .clans
         .get(&clan_id)
-        .map(|c| c.rank_privs_of(rank))
-        .unwrap_or(0);
+        .map_or(0, |c| c.rank_privs_of(rank));
     send_to_client(
         world,
         client_id,
@@ -220,7 +219,7 @@ pub(crate) fn handle_request_pledge_power(world: &mut World, client_id: u32, bod
 }
 
 /// Java `Clan.setRankPrivs`: store + persist the rank's mask, push it onto
-/// every online member holding that grade (bitmask + UserInfo), then reset the
+/// every online member holding that grade (bitmask + `UserInfo`), then reset the
 /// clan windows.
 fn set_rank_privs(world: &mut World, clan_id: i32, rank: i32, privs: i32) {
     let Some(clan) = world.clans.get_mut(&clan_id) else {
@@ -296,13 +295,11 @@ pub(crate) fn handle_request_pledge_member_power_info(
     let grade = world
         .objects
         .get_component::<Player>(&member.char_id)
-        .map(|p| p.power_grade)
-        .unwrap_or(member.power_grade);
+        .map_or(member.power_grade, |p| p.power_grade);
     let privs = world
         .clans
         .get(&clan_id)
-        .map(|c| c.rank_privs_of(grade))
-        .unwrap_or(0);
+        .map_or(0, |c| c.rank_privs_of(grade));
     send_to_client(
         world,
         client_id,
@@ -349,11 +346,7 @@ pub(crate) fn handle_request_pledge_member_info(world: &World, client_id: u32, e
         member.title = p.title.clone();
         member.power_grade = p.power_grade;
     }
-    let clan_name = world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.name.clone())
-        .unwrap_or_default();
+    let clan_name = world.clans.get(&clan_id).map_or_default(|c| c.name.clone());
     let partner_name = academy::partner_name(world, clan_id, member.char_id);
     send_to_client(
         world,
@@ -379,13 +372,13 @@ fn may_set_rank(clan: &Clan, player: i32, privs: i32, member: &ClanMember, grade
     member.char_id != player && within_own(member.power_grade) && within_own(grade)
 }
 
-/// `RequestPledgeSetMemberPowerGrade` (ex 0x15): a CL_MANAGE_RANKS holder
+/// `RequestPledgeSetMemberPowerGrade` (ex 0x15): a `CL_MANAGE_RANKS` holder
 /// re-ranks a member (never the leader).
 ///
 /// Java's `Player.setPowerGrade` changes only the number: an online member
 /// keeps the old rank's privileges until they relog (login reads
 /// `getRankPrivs(powerGrade)`). The port gives them the new rank's mask now,
-/// with a UserInfo, as `Clan.setRankPrivs` does for a rank edit (J, fixed).
+/// with a `UserInfo`, as `Clan.setRankPrivs` does for a rank edit (J, fixed).
 ///
 /// Java also lets the privilege's holder give any rank to anyone, themselves
 /// included, and stores any number as a rank. Here [`may_set_rank`] and
@@ -414,7 +407,7 @@ pub(crate) fn handle_request_pledge_set_member_power_grade(
     let Some((_, member)) = clan_member_by_name(world, player, &name) else {
         return;
     };
-    let leader_id = world.clans.get(&clan_id).map(|c| c.leader_id).unwrap_or(0);
+    let leader_id = world.clans.get(&clan_id).map_or(0, |c| c.leader_id);
     if member.char_id == leader_id {
         return;
     }
@@ -508,7 +501,7 @@ pub(crate) fn found_sub_pledge(world: &mut World, clan_id: i32, pledge_type: i32
     });
 }
 
-/// Salvation `RequestPledgeReorganizeMember` (ex 0x2C): a MODIFY_RANKS holder
+/// Salvation `RequestPledgeReorganizeMember` (ex 0x2C): a `MODIFY_RANKS` holder
 /// moves **one** member (`member_name`) into `new_pledge_type`. The packet's
 /// selected flag and second name are read and ignored (Interlude swapped the
 /// two members). The target type's `ClanLevelData` cap gates the move. No
@@ -516,7 +509,7 @@ pub(crate) fn found_sub_pledge(world: &mut World, clan_id: i32, pledge_type: i32
 /// `Player.setPledgeType`, whose `Clan.createSubPledge` founds an "ELITE" unit
 /// (led by the clan leader) for any non-main type the clan lacks. An offline
 /// member's type goes straight to the DB. Ends with `broadcastClanStatus`; Java
-/// sends no UserInfo.
+/// sends no `UserInfo`.
 pub(crate) fn handle_request_pledge_reorganize_member(
     world: &mut World,
     client_id: u32,
@@ -812,7 +805,7 @@ fn set_title_and_broadcast(world: &mut World, oid: i32, title: String) {
     // `setTitle`: over 21 characters keeps the first 20.
     let title = data::model::player_title(&title);
     if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-        p.title = title.clone();
+        p.title.clone_from(&title);
     }
     helpers::send_sm_bare_to_player(world, oid, sm_ids::YOUR_TITLE_HAS_BEEN_CHANGED);
     crate::game_loop::character::player_info::broadcast_user_info_of(

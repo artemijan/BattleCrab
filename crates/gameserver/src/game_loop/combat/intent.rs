@@ -109,10 +109,10 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
     // A ground item the player holds through `ItemTargetRef` counts as its
     // target too.
     if target::current(world, object_id) != Some(pkt.object_id)
-        && !world
+        && world
             .objects
             .get_component::<data::model::components::combat::ItemTargetRef>(&object_id)
-            .is_some_and(|t| t.0 == pkt.object_id)
+            .is_none_or(|t| t.0 != pkt.object_id)
     {
         target::on_action(world, client_id, object_id, pkt.object_id, false);
         return;
@@ -348,7 +348,7 @@ pub(crate) fn player_combat_tick(world: &mut World) {
     world
         .objects
         .for_each_mut::<(&data::model::Player, &components::space::Following)>(|(p, _)| {
-            orphaned.push(p.object_id)
+            orphaned.push(p.object_id);
         });
     for object_id in orphaned {
         if !world
@@ -363,7 +363,7 @@ pub(crate) fn player_combat_tick(world: &mut World) {
     world
         .objects
         .for_each_mut::<(&data::model::Player, &components::combat::Intent)>(|(p, _)| {
-            ids.push(p.object_id)
+            ids.push(p.object_id);
         });
     for object_id in ids {
         // A move clicked mid-swing (`saveNextIntention(MOVE_TO)`) left the
@@ -417,19 +417,19 @@ pub(crate) fn player_combat_tick(world: &mut World) {
             .copied()
         {
             Some(components::combat::Intent(PlayerIntent::Attack { .. })) => {
-                player_attack_think(world, object_id)
+                player_attack_think(world, object_id);
             }
             Some(components::combat::Intent(PlayerIntent::Cast { .. })) => {
-                player_cast_think(world, object_id)
+                player_cast_think(world, object_id);
             }
             Some(components::combat::Intent(PlayerIntent::Interact { .. })) => {
-                player_interact_think(world, object_id)
+                player_interact_think(world, object_id);
             }
             Some(components::combat::Intent(PlayerIntent::PickUp { .. })) => {
-                player_pickup_think(world, object_id)
+                player_pickup_think(world, object_id);
             }
             Some(components::combat::Intent(PlayerIntent::Follow { .. })) => {
-                player_follow_think(world, object_id)
+                player_follow_think(world, object_id);
             }
             None => {}
         }
@@ -687,7 +687,7 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
 
 // Moved from helpers: the post-cast queued-action replay.
 /// Fire the held-back action — the tail of Java `SkillCaster.stopCasting`
-/// (queued skill → `useMagic`, else `EVT_FINISH_CASTING` → the saved MOVE_TO)
+/// (queued skill → `useMagic`, else `EVT_FINISH_CASTING` → the saved `MOVE_TO`)
 /// and of `EVT_READY_TO_ACT` at swing end. Each replay re-enters the normal
 /// handler pipeline, so it re-validates everything exactly like a fresh
 /// click. No-op while still busy (casting or mid-swing) or dead — the slot

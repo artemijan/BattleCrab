@@ -453,12 +453,11 @@ pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: 
     if refuse_if_busy(world, player, target_oid) {
         return;
     }
-    let ally_id = world.clans.get(&clan_id).map(|c| c.ally_id).unwrap_or(0);
+    let ally_id = world.clans.get(&clan_id).map_or(0, |c| c.ally_id);
     let ally_name = world
         .clans
         .get(&clan_id)
-        .map(|c| c.ally_name.clone())
-        .unwrap_or_default();
+        .map_or_default(|c| c.ally_name.clone());
     crate::game_loop::party::install_request(
         world,
         player,
@@ -478,8 +477,7 @@ pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: 
     let ally_name = world
         .clans
         .get(&clan_id)
-        .map(|c| c.ally_name.clone())
-        .unwrap_or_default();
+        .map_or_default(|c| c.ally_name.clone());
     helpers::send_to_player(
         world,
         target_oid,
@@ -532,14 +530,9 @@ pub(crate) fn handle_request_answer_join_ally(world: &mut World, client_id: u32,
     let ally_name = world
         .clans
         .get(&ally_id)
-        .map(|c| c.ally_name.clone())
-        .unwrap_or_default();
+        .map_or_default(|c| c.ally_name.clone());
     let target_clan_id = clan_of_or_zero(world, player);
-    let leader_crest = world
-        .clans
-        .get(&ally_id)
-        .map(|c| c.ally_crest_id)
-        .unwrap_or(0);
+    let leader_crest = world.clans.get(&ally_id).map_or(0, |c| c.ally_crest_id);
     if let Some(c) = world.clans.get_mut(&target_clan_id) {
         c.ally_id = ally_id;
         c.ally_name = ally_name;
@@ -699,7 +692,7 @@ pub(crate) fn handle_request_ally_info(world: &World, client_id: u32) {
     let Some(p) = world.objects.get_component::<Player>(&player) else {
         return;
     };
-    let ally_id = world.clans.get(&p.clan_id).map(|c| c.ally_id).unwrap_or(0);
+    let ally_id = world.clans.get(&p.clan_id).map_or(0, |c| c.ally_id);
     if ally_id == 0 {
         send_sm_with(
             world,
@@ -726,17 +719,14 @@ pub(crate) fn handle_request_ally_info(world: &World, client_id: u32) {
         .collect();
     let total: i32 = rows.iter().map(|r| r.3).sum();
     let online: i32 = rows.iter().map(|r| r.4).sum();
-    let (ally_name, leader_clan_name, leader_player_name) = world
-        .clans
-        .get(&ally_id)
-        .map(|c| {
+    let (ally_name, leader_clan_name, leader_player_name) =
+        world.clans.get(&ally_id).map_or_default(|c| {
             (
                 c.ally_name.clone(),
                 c.name.clone(),
                 c.leader_name().to_string(),
             )
-        })
-        .unwrap_or_default();
+        });
     helpers::send_to_client(
         world,
         client_id,

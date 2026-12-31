@@ -870,7 +870,7 @@ impl QuestScript for AntharasNest {
                 send_gem_dragon(ctx, world);
             }
             "startAntharasProgress" if inside && ctx.instance_status(world) == 1 => {
-                start_antharas(ctx, world)
+                start_antharas(ctx, world);
             }
             _ => {}
         }

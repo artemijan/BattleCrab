@@ -168,7 +168,7 @@ fn room_one_clears_when_every_operative_falls() {
     let at = *world.position(officer);
     assert_eq!(
         (at.x, at.y),
-        (-117040, 212502),
+        (-117_040, 212_502),
         "INFILTRATION_OFFICER_ROOM_2"
     );
     assert_eq!(script_value(&world, officer), 0, "ready to talk again");
@@ -237,7 +237,7 @@ fn room_three_ends_after_six_waves() {
     game_loop::npc::death::npc_do_die(&mut world, attackers[0], PLAYER);
     advance_ticks(&mut world, 20);
     assert_eq!(status(&world, id), 7);
-    assert!(in_world(&world, id, GENERATOR).is_empty());
+    commons::assert_empty!(in_world(&world, id, GENERATOR));
 }
 
 /// Room 4: the opening movie, Nemertess 50 s later, her death moves Q10331
@@ -257,7 +257,7 @@ fn nemertess_falls_and_the_quest_moves_on() {
     );
     world.objects.remove_component::<InMovie>(&PLAYER);
     advance_ticks(&mut world, 499);
-    assert!(in_world(&world, id, NEMERTESS).is_empty());
+    commons::assert_empty!(in_world(&world, id, NEMERTESS));
     advance_ticks(&mut world, 1);
     let nemertess = in_world(&world, id, NEMERTESS)[0];
 

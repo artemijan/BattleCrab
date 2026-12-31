@@ -354,7 +354,7 @@ pub struct GameData {
     pub class_list: Catalogue<class_list_data::ClassListData>,
     pub cursed_weapons: Catalogue<CursedWeaponData>,
     /// Control/flame tower spawns per castle, from `Siege.ini`.
-    pub siege_towers: Catalogue<rustc_hash::FxHashMap<i32, Vec<crate::model::siege::SiegeSpawn>>>,
+    pub siege_towers: Catalogue<rustc_hash::FxHashMap<i32, Vec<model::siege::SiegeSpawn>>>,
     /// Per castle, each flame tower's trap zone ids (`Siege.ini`), by tower index.
     pub flame_tower_zones: Catalogue<rustc_hash::FxHashMap<i32, Vec<Vec<i32>>>>,
     /// `Siege.ini`'s scalar settings: the caps, the clan level, the length.
@@ -370,7 +370,7 @@ pub struct GameData {
     pub fort_siege: Catalogue<fort_data::FortSiegeData>,
     /// The 48 clan-hall definitions (`data/residences/clanHalls/**`), keyed by id.
     /// Static defs only; ownership is overlaid onto `World::clan_halls` at boot.
-    pub clan_halls: Catalogue<rustc_hash::FxHashMap<i32, crate::model::clan_hall::ClanHall>>,
+    pub clan_halls: Catalogue<rustc_hash::FxHashMap<i32, model::clan_hall::ClanHall>>,
     /// Mercenary posting tickets per castle (`data/residences/castles/*.xml`
     /// `<siegeGuards>`) — read by `ItemAction`'s pickup refusal.
     pub castle_siege_guards: Catalogue<castle_siege_guards::CastleSiegeGuards>,
@@ -457,10 +457,12 @@ impl GameData {
     /// The datapack with the default [`DataOptions`]. The test fixtures go
     /// through here (`data::dist`'s snapshot macro needs a one-argument
     /// `load_from`); the server calls [`Self::load_from_with`] with the config.
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         Self::load_from_with(file_path, DataOptions::default())
     }
 
+    #[must_use]
     pub fn load_from_with(file_path: &str, opts: DataOptions) -> Self {
         let DataOptions {
             maximum_player_level,
@@ -622,6 +624,7 @@ impl GameData {
         }
         data
     }
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -629,6 +632,7 @@ impl GameData {
     /// Empty data bundle for tests that don't exercise the loaders.
     #[doc(hidden)]
     #[cfg(any(test, feature = "test-support"))]
+    #[must_use]
     pub fn for_test() -> Self {
         Self {
             root: String::new(),
@@ -637,7 +641,7 @@ impl GameData {
             skill_trees: SkillTreeData::empty().into(),
             sell_buff_data: sell_buff_data::SellBuffData::default().into(),
             beauty_shop: beauty_shop::BeautyShopData::default().into(),
-            seed_of_destruction: Default::default(),
+            seed_of_destruction: Catalogue::default(),
             pledge_skill_trees: PledgeSkillTreeData::empty().into(),
             stat_bonus: StatBonus::empty().into(),
             action_data: ActionData::empty().into(),
@@ -648,37 +652,37 @@ impl GameData {
             npc_data: NpcData::empty().into(),
             cubic_data: CubicData::empty().into(),
             fishing_data: FishingData::empty().into(),
-            arena_events: Default::default(),
+            arena_events: Catalogue::default(),
             four_sepulchers: FourSepulchersData::empty().into(),
-            pet_data: Default::default(),
+            pet_data: Catalogue::default(),
             npc_ai_skills: NpcAiSkillIndex::default().into(),
             spawn_data: SpawnData::empty().into(),
             hit_condition_bonus: HitConditionBonusData::default().into(),
             karma: KarmaLossData::empty().into(),
             enchant_hp_bonus: EnchantHpBonusData::empty().into(),
             ensoul: EnsoulData::empty().into(),
-            elemental_items: Default::default(),
-            mentor_coins: Default::default(),
-            combination_items: Default::default(),
-            alchemy: Default::default(),
-            monster_book: Default::default(),
-            appearance: Default::default(),
-            item_crystallization: Default::default(),
+            elemental_items: Catalogue::default(),
+            mentor_coins: Catalogue::default(),
+            combination_items: Catalogue::default(),
+            alchemy: Catalogue::default(),
+            monster_book: Catalogue::default(),
+            appearance: Catalogue::default(),
+            item_crystallization: Catalogue::default(),
             // Loaded, not empty: every clan-join path reads the member caps,
             // and a zero cap would refuse every invite (the file is 16 rows).
             clan_levels: clan_level_data::ClanLevelData::load_from(DIST_GAME).into(),
-            clan_masteries: Default::default(),
-            clan_shop: Default::default(),
-            daily_missions: Default::default(),
+            clan_masteries: Catalogue::default(),
+            clan_shop: Catalogue::default(),
+            daily_missions: Catalogue::default(),
             agathions: AgathionData::empty().into(),
             experience_loss: ExperienceLossData::empty().into(),
             map_region: MapRegionData::empty().into(),
             zone_data: ZoneData::empty().into(),
             door_data: DoorData::empty().into(),
             static_object_data: StaticObjectData::empty().into(),
-            shuttles: Default::default(),
-            fences: Default::default(),
-            pet_skills: Default::default(),
+            shuttles: Catalogue::default(),
+            fences: Catalogue::default(),
+            pet_skills: Catalogue::default(),
             buy_lists: BuyListData::empty().into(),
             multisells: MultisellData::empty().into(),
             instance_templates: instance_data::InstanceData::empty().into(),
@@ -690,7 +694,7 @@ impl GameData {
             routes: RouteData::default().into(),
             sayune: sayune_data::SayuneData::default().into(),
             categories: CategoryData::empty().into(),
-            class_list: Default::default(),
+            class_list: Catalogue::default(),
             cursed_weapons: CursedWeaponData::empty().into(),
             siege_towers: rustc_hash::FxHashMap::default().into(),
             flame_tower_zones: rustc_hash::FxHashMap::default().into(),

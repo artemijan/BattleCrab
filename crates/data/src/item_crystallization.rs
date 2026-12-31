@@ -28,6 +28,7 @@ pub struct ItemCrystallizationData {
 }
 
 impl ItemCrystallizationData {
+    #[must_use]
     pub fn load_from(file_path: &str, item_data: &ItemData) -> Self {
         let full_path = format!("{file_path}{FILE}");
         let content = std::fs::read_to_string(&full_path)
@@ -123,6 +124,7 @@ impl ItemCrystallizationData {
     /// Java `getCrystallizationRewards(item)`: the grade's crystals at 100 %
     /// (`crystal_count` already counts the enchant bonus), unless the item's
     /// own list names them, then that list.
+    #[must_use]
     pub fn rewards(&self, item_id: i32, crystal_item: i32, crystal_count: i64) -> Vec<ChanceItem> {
         let base = ChanceItem {
             id: crystal_item,

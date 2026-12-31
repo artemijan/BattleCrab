@@ -8,6 +8,9 @@
 
 use super::*;
 use crate::game_loop::quests::QuestCtx;
+use crate::game_loop::watchdog::Heartbeat;
+use data::config::geoengine::PathConfig;
+use data::config::security::SecurityConfig;
 
 /// `OrderQuestListByQuestId` (**True** here) sorts the NPC's quest-choice
 /// window by id — and Java's `TreeMap` also **de-duplicates**, which a plain
@@ -258,15 +261,15 @@ fn spawns_heard_at_boot(no_quests: bool) -> i32 {
             geo: Arc::new(geo::GeoEngine::empty()),
             path_tx,
             path_finding: 0,
-            path_cfg: Default::default(),
+            path_cfg: PathConfig::default(),
             geoedit_path: String::new(),
             max_characters_per_account: 7,
             delete_days: 3,
             starting_adena: 0,
             cfg,
-            security: Default::default(),
+            security: SecurityConfig::default(),
             install_scripts: install_spawn_counter,
-            heartbeat: Default::default(),
+            heartbeat: Heartbeat::default(),
         },
     );
     SPAWNS_HEARD.with(std::cell::Cell::get)

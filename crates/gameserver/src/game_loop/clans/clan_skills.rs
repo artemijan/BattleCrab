@@ -58,7 +58,7 @@ pub(crate) fn apply_clan_advent(world: &mut World, object_id: i32) {
 /// Java `getEffectList().stopSkillEffects(REMOVED, CommonSkill.CLAN_ADVENT)`:
 /// strip Clan Advent from one player (no-op if absent). Reuses the buff-expiry
 /// path, which drops the buff, reverts its stat contribution, and rebroadcasts
-/// UserInfo + the abnormal-status row.
+/// `UserInfo` + the abnormal-status row.
 pub(crate) fn remove_clan_advent(world: &mut World, object_id: i32) {
     crate::game_loop::skills::effects::handle_buff_expire(world, object_id, CLAN_ADVENT_SKILL_ID);
 }
@@ -130,7 +130,7 @@ fn member_qualifies_for_clan_skill(
         return true;
     };
     let pledge_class = super::pledge_class_in(world, clan_id, member_oid);
-    pledge_class as i32 + 1 >= req as i32
+    i32::from(pledge_class) + 1 >= i32::from(req)
 }
 
 /// Java `Player.addSkill(skill, false)` for a clan, residence or siege skill:
@@ -178,8 +178,7 @@ pub(crate) fn clan_skill_pairs(world: &World, clan_id: i32) -> Vec<(i32, i32)> {
     world
         .clans
         .get(&clan_id)
-        .map(|c| c.skills.iter().map(|(&k, &v)| (k, v)).collect())
-        .unwrap_or_default()
+        .map_or_default(|c| c.skills.iter().map(|(&k, &v)| (k, v)).collect())
 }
 
 /// Java `Clan.addSkillEffects(player)`: (re-)apply every qualifying clan skill to
@@ -211,7 +210,7 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
     }
     // Java `Player.enterWorld`: a member of a castle-owning clan gets that
     // castle's residential skills on login.
-    let castle_id = world.clans.get(&clan_id).map(|c| c.castle_id).unwrap_or(0);
+    let castle_id = world.clans.get(&clan_id).map_or(0, |c| c.castle_id);
     if castle_id > 0 {
         let (any, moved) = record_residential_skills(world, member_oid, castle_id, clan_id);
         applied |= any;
@@ -253,24 +252,19 @@ fn member_sub_pledge_skills(world: &World, clan_id: i32, member_oid: i32) -> Vec
     }
     clan.sub_pledge_skills
         .get(&pledge_type)
-        .map(|skills| skills.iter().map(|(&id, &lvl)| (id, lvl)).collect())
-        .unwrap_or_default()
+        .map_or_default(|skills| skills.iter().map(|(&id, &lvl)| (id, lvl)).collect())
 }
 
 /// `new PledgeSkillList(clan)`: the main set, then `getAllSubSkills()` —
 /// `_subPledgeSkills` as sub type 0, then each sub-unit's skills under its
 /// id.
 pub(crate) fn pledge_skill_list_of(world: &World, clan_id: i32) -> Vec<u8> {
-    let sub_skills: Vec<(i32, i32, i32)> = world
-        .clans
-        .get(&clan_id)
-        .map(|c| {
-            c.sub_pledge_skills
-                .iter()
-                .flat_map(|(&sub, skills)| skills.iter().map(move |(&id, &lvl)| (sub, id, lvl)))
-                .collect()
-        })
-        .unwrap_or_default();
+    let sub_skills: Vec<(i32, i32, i32)> = world.clans.get(&clan_id).map_or_default(|c| {
+        c.sub_pledge_skills
+            .iter()
+            .flat_map(|(&sub, skills)| skills.iter().map(move |(&id, &lvl)| (sub, id, lvl)))
+            .collect()
+    });
     server_packets::pledge_skill_list(&clan_skill_pairs(world, clan_id), &sub_skills)
 }
 
@@ -327,8 +321,7 @@ pub(crate) fn remove_clan_skills_from_member(world: &mut World, member_oid: i32)
     let ids: Vec<i32> = world
         .objects
         .get_component::<ClanSkills>(&member_oid)
-        .map(|c| c.0.keys().copied().collect())
-        .unwrap_or_default();
+        .map_or_default(|c| c.0.keys().copied().collect());
     if ids.is_empty() {
         return;
     }
@@ -481,7 +474,7 @@ pub(crate) fn set_residential_skills_of_clan(
 }
 
 /// Java `Clan.setNewLeader`: swap the leader id, move the full-privilege
-/// mask, refresh both players' flags and UserInfo, reset the clan window, tell
+/// mask, refresh both players' flags and `UserInfo`, reset the clan window, tell
 /// the clan, and persist. Run by `//clan_changeleader`, the weekly delivery of
 /// a nominated successor, and the village master when
 /// `AltClanLeaderInstantActivation` is on.
@@ -541,8 +534,10 @@ pub(crate) fn force_new_leader(world: &mut World, clan_id: i32, new_leader: i32)
         .clans
         .get(&clan_id)
         .and_then(|c| c.member(new_leader))
-        .map(|m| m.name.clone())
-        .unwrap_or_else(|| helpers::player_name_or_empty(world, new_leader));
+        .map_or_else(
+            || helpers::player_name_or_empty(world, new_leader),
+            |m| m.name.clone(),
+        );
     for oid in online_members(world, clan_id) {
         helpers::send_sm_to_player(
             world,
@@ -565,8 +560,7 @@ pub(crate) fn add_clan_skill(world: &mut World, clan_id: i32, skill_id: i32, lev
         .data
         .skill_data
         .get(skill_id, level)
-        .map(|s| s.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|s| s.name.clone());
     let _ = world.db.send(DbCommand::SaveClanSkill {
         clan_id,
         skill_id,
@@ -633,7 +627,7 @@ pub(crate) fn remove_clan_skill(world: &mut World, clan_id: i32, skill_id: i32) 
 /// each to online members. Returns how many skills were granted; the caller does
 /// the target/clan/leader checks and the summary messages.
 pub(crate) fn give_clan_skills(world: &mut World, clan_id: i32, include_squad: bool) -> usize {
-    let clan_level = world.clans.get(&clan_id).map(|c| c.level).unwrap_or(0);
+    let clan_level = world.clans.get(&clan_id).map_or(0, |c| c.level);
 
     // Self-heal: a pre-fix `//give_clan_skills` (which read the wrong
     // `residenceSkill` attribute) may have stored residence skills on the clan.
@@ -641,17 +635,13 @@ pub(crate) fn give_clan_skills(world: &mut World, clan_id: i32, include_squad: b
     // from the clan, revert them on online members, and delete the DB rows so a
     // relog doesn't re-apply them. Residence ownership grants these through its
     // own channel (`give_residential_skills`), never the pledge tree.
-    let residence: Vec<i32> = world
-        .clans
-        .get(&clan_id)
-        .map(|c| {
-            c.skills
-                .keys()
-                .copied()
-                .filter(|&id| world.data.pledge_skill_trees.is_residence_skill(id))
-                .collect()
-        })
-        .unwrap_or_default();
+    let residence: Vec<i32> = world.clans.get(&clan_id).map_or_default(|c| {
+        c.skills
+            .keys()
+            .copied()
+            .filter(|&id| world.data.pledge_skill_trees.is_residence_skill(id))
+            .collect()
+    });
     for id in residence {
         if let Some(c) = world.clans.get_mut(&clan_id) {
             c.skills.remove(&id);
@@ -677,8 +667,7 @@ pub(crate) fn give_clan_skills(world: &mut World, clan_id: i32, include_squad: b
     let current: rustc_hash::FxHashMap<i32, i32> = world
         .clans
         .get(&clan_id)
-        .map(|c| c.skills.clone())
-        .unwrap_or_default();
+        .map_or_default(|c| c.skills.clone());
     let to_add =
         world
             .data
@@ -703,9 +692,5 @@ pub(crate) fn give_clan_skills(world: &mut World, clan_id: i32, include_squad: b
     // Report the clan's total (non-residence) skill count now in force, not just
     // the newly-added ones — a re-run on an already-stocked clan then reports the
     // real number it re-applied instead of a confusing "0 skills".
-    world
-        .clans
-        .get(&clan_id)
-        .map(|c| c.skills.len())
-        .unwrap_or(0)
+    world.clans.get(&clan_id).map_or(0, |c| c.skills.len())
 }

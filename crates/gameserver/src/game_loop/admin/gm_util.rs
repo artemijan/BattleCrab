@@ -15,6 +15,7 @@ use data::model::Player;
 use data::model::components::player::AdminFlags;
 use data::model::npc::Npc;
 use network::server_packets::{self, sm_ids};
+use std::fmt::Write as _;
 
 /// `AdminAdmin`'s `//gmliston` / `//gmlistoff` — register/unregister from the
 /// GM list. Both are **message-only in Java too**: neither calls `showGm` or
@@ -36,7 +37,7 @@ pub(super) fn admin_gmlist(world: &mut World, client_id: u32, on: bool) {
 
 /// `AdminFakePlayers`' `//fakechat <player> <fpc> <message>`: the fake
 /// player whispers the message to `player` (`FakePlayerChatManager.
-/// sendChat`). MasterHandler registers the command whatever
+/// sendChat`). `MasterHandler` registers the command whatever
 /// `EnableFakePlayers` says; with the system off (this dist) `FakePlayerData`
 /// holds no names, so every well-formed line ends at "Fake player not found."
 pub(super) fn admin_fakechat(world: &mut World, client_id: u32, full: &str) {
@@ -141,8 +142,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
             let (name, level) = world
                 .objects
                 .get_component::<Player>(&target)
-                .map(|p| (p.name.clone(), p.level))
-                .unwrap_or_default();
+                .map_or_default(|p| (p.name.clone(), p.level));
             if level < min {
                 send_message(
                     world,
@@ -633,10 +633,11 @@ pub(super) fn admin_show_quests(world: &mut World, client_id: u32, object_id: i3
     let mut rows = String::new();
     if let Some(npc_id) = npc_id {
         for name in world.quests.clone().scripts_for_npc(npc_id) {
-            rows.push_str(&format!(
+            let _ = write!(
+                rows,
                 "<tr><td colspan=\"4\"><font color=\"LEVEL\">\
                  <a action=\"bypass -h admin_quest_info {name}\">{name}</a></font></td></tr>"
-            ));
+            );
         }
     }
     super::menu::show_admin_html_replace(
@@ -1115,8 +1116,7 @@ fn admin_reload_html(
                 &format!(
                     "{name}: Reloaded Htm File:{}.",
                     file.file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default()
+                        .map_or_default(|n| n.to_string_lossy().into_owned())
                 ),
             );
         }

@@ -86,6 +86,7 @@ fn decode(
 
 /// Reset link. `current_password_hash` is what makes it single-use. Only the
 /// signature depends on it; the link does not carry it.
+#[must_use]
 pub fn issue_reset(key: &SigningKey, login: &str, current_password_hash: &str) -> String {
     encode(
         key,
@@ -100,6 +101,7 @@ pub fn issue_reset(key: &SigningKey, login: &str, current_password_hash: &str) -
 /// Returns the login iff the token is valid *and* the account's password has
 /// not changed since it was issued. A link of the older form, which carried the
 /// hash as its payload, is refused.
+#[must_use]
 pub fn verify_reset(key: &SigningKey, raw: &str, current_password_hash: &str) -> Option<String> {
     let (login, payload) = decode(key, PURPOSE_RESET, raw, Some(current_password_hash))?;
     payload.is_empty().then_some(login)
@@ -111,6 +113,7 @@ pub fn verify_reset(key: &SigningKey, raw: &str, current_password_hash: &str) ->
 /// flow: an account's address is its identity and cannot be changed from the
 /// dashboard, so a token naming two addresses is not something this system
 /// issues.
+#[must_use]
 pub fn issue_verify_email(key: &SigningKey, email: &str) -> String {
     encode(
         key,
@@ -129,6 +132,7 @@ pub fn issue_verify_email(key: &SigningKey, email: &str) -> String {
 /// change-email flow issued `(old, new)` tokens, and any of those still sitting
 /// in an inbox would otherwise keep working and move an account after the
 /// feature was withdrawn.
+#[must_use]
 pub fn verify_email(key: &SigningKey, raw: &str) -> Option<String> {
     let (subject, payload) = decode(key, PURPOSE_VERIFY, raw, None)?;
     (payload == subject).then_some(subject)

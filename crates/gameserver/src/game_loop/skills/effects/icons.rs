@@ -137,7 +137,7 @@ fn send_party_spelled(world: &World, object_id: i32, buffs: &Buffs, now: u64) {
     let packet = server_packets::party_spelled(kind, object_id, &rows, now);
     match party {
         Some(party_id) => {
-            crate::game_loop::party::broadcast_to_party(world, party_id, &packet, None)
+            crate::game_loop::party::broadcast_to_party(world, party_id, &packet, None);
         }
         None => helpers::send_to_player(world, player, packet),
     }

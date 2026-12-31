@@ -1,6 +1,12 @@
 //! Clans, castles and halls.
 
 use super::*;
+use data::model::clan::ClanVariables;
+use data::model::clan::MemberContribution;
+use data::model::inventory::Warehouse;
+use data::model::skill::NextAction;
+use std::collections::BTreeMap;
+use std::collections::HashMap;
 
 /// A hall owned by `owner_id`, restarting at `owner_restart`.
 pub(crate) fn hall(
@@ -36,14 +42,14 @@ pub(crate) fn test_clan(id: i32, leader_id: i32) -> Clan {
         reputation_score: 0,
         castle_id: 0,
         members: Vec::new(),
-        skills: Default::default(),
-        sub_pledge_skills: Default::default(),
-        warehouse: Default::default(),
+        skills: HashMap::default(),
+        sub_pledge_skills: BTreeMap::default(),
+        warehouse: Warehouse::default(),
         char_penalty_expiry_time: 0,
         dissolving_expiry_time: 0,
-        rank_privs: Default::default(),
+        rank_privs: HashMap::default(),
         new_leader_id: 0,
-        sub_pledges: Default::default(),
+        sub_pledges: HashMap::default(),
         ally_id: 0,
         ally_name: String::new(),
         ally_penalty_expiry_time: 0,
@@ -52,7 +58,7 @@ pub(crate) fn test_clan(id: i32, leader_id: i32) -> Clan {
         crest_id: 0,
         crest_large_id: 0,
         ally_crest_id: 0,
-        variables: Default::default(),
+        variables: ClanVariables::default(),
         mastery_skill_tasks: Vec::new(),
         blood_alliance_count: 0,
     }
@@ -87,14 +93,14 @@ pub(crate) fn own_castle(world: &mut World, castle_id: i32) {
             reputation_score: 0,
             castle_id,
             members: Vec::new(),
-            skills: Default::default(),
-            sub_pledge_skills: Default::default(),
-            warehouse: Default::default(),
+            skills: HashMap::default(),
+            sub_pledge_skills: BTreeMap::default(),
+            warehouse: Warehouse::default(),
             char_penalty_expiry_time: 0,
             dissolving_expiry_time: 0,
-            rank_privs: Default::default(),
+            rank_privs: HashMap::default(),
             new_leader_id: 0,
-            sub_pledges: Default::default(),
+            sub_pledges: HashMap::default(),
             ally_id: 0,
             ally_name: String::new(),
             ally_penalty_expiry_time: 0,
@@ -103,7 +109,7 @@ pub(crate) fn own_castle(world: &mut World, castle_id: i32) {
             crest_id: 0,
             crest_large_id: 0,
             ally_crest_id: 0,
-            variables: Default::default(),
+            variables: ClanVariables::default(),
             mastery_skill_tasks: Vec::new(),
             blood_alliance_count: 0,
         },
@@ -114,7 +120,7 @@ pub(crate) fn own_castle(world: &mut World, castle_id: i32) {
 }
 
 /// A stand-in passive clan skill (e.g. Clan Body 370) for the clan-skill tests:
-/// a passive with one flat +PAtk stat effect, so applying it both lands a
+/// a passive with one flat +`PAtk` stat effect, so applying it both lands a
 /// passive buff and (via the shared pipeline) moves a supported stat.
 pub(crate) fn passive_clan_test_skill(id: i32) -> Skill {
     use data::model::skill::effects::SkillEffect;
@@ -155,7 +161,7 @@ pub(crate) fn passive_clan_test_skill(id: i32) -> Skill {
         cast_range: 0,
         effect_range: 0,
         hit_time: 0,
-        next_action: Default::default(),
+        next_action: NextAction::default(),
         abnormal_resists: Vec::new(),
         hit_cancel_time: 0.0,
         cool_time: 0,
@@ -223,7 +229,7 @@ pub(crate) fn passive_clan_test_skill(id: i32) -> Skill {
 /// A stand-in for `CommonSkill.CLAN_ADVENT` (skill 19009 lv.1). The real skill
 /// lives in the dist `stats/skills` set, which the synthetic test `SkillData`
 /// doesn't load — register this so the clan login/logout path has something to
-/// apply. Permanent (`abnormal_time = -1`), one +5% PAtk stat modifier standing
+/// apply. Permanent (`abnormal_time = -1`), one +5% `PAtk` stat modifier standing
 /// in for the full six-effect aura.
 pub(crate) fn clan_advent_test_skill() -> Skill {
     use data::model::skill::effects::SkillEffect;
@@ -264,7 +270,7 @@ pub(crate) fn clan_advent_test_skill() -> Skill {
         cast_range: 0,
         effect_range: 0,
         hit_time: 0,
-        next_action: Default::default(),
+        next_action: NextAction::default(),
         abnormal_resists: Vec::new(),
         hit_cancel_time: 0.0,
         cool_time: 0,
@@ -345,7 +351,7 @@ pub(crate) fn clan_member(char_id: i32, name: &str) -> model::clan::ClanMember {
         pledge_type: 0,
         apprentice: 0,
         sponsor: 0,
-        contribution: Default::default(),
+        contribution: MemberContribution::default(),
     }
 }
 

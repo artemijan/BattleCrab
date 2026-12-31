@@ -12,8 +12,8 @@ const SCRIPT: &str = "PrisonOfDarkness";
 const FRAGMENT: i32 = 17612;
 const CANNONBALL: i32 = 17611;
 const PARTY: [i32; 7] = [PLAYER, 7_801, 7_802, 7_803, 7_804, 7_805, 7_806];
-const ORBIS: (i32, i32, i32) = (213242, 53235, -8213);
-const LAIR: (i32, i32, i32) = (184972, 144176, -11755);
+const ORBIS: (i32, i32, i32) = (213_242, 53235, -8213);
+const LAIR: (i32, i32, i32) = (184_972, 144_176, -11755);
 
 /// Whoever a teleport left waiting appears each second, and the NPCs look round.
 fn pass_for_the_party(world: &mut World, seconds: u64) {
@@ -138,7 +138,7 @@ fn bombs_pawn_and_spezion() {
     let (mut world, mut rx) = party_inside();
     let id = instance_of(&world, PLAYER);
     let doors = |world: &World| {
-        [26190001, 26190006, 26190005, 26190004].map(|door| door_open(world, id, door))
+        [26_190_001, 26_190_006, 26_190_005, 26_190_004].map(|door| door_open(world, id, door))
     };
     assert_eq!(doors(&world), [false; 4]);
     for (bomb, guards, open) in [
@@ -173,7 +173,7 @@ fn bombs_pawn_and_spezion() {
         event(&mut world, josephina, SCRIPT, "spawnSpezion");
         advance_world(&mut world, 10);
     }
-    assert!(here(&world, 25779).is_empty());
+    commons::assert_empty!(here(&world, 25779));
     advance_world(&mut world, 360);
     let spezion = here(&world, 25779);
     assert_eq!(spezion.len(), 1);

@@ -159,7 +159,7 @@ fn delete_from_db(world: &World, listing: &CommissionItem) {
 fn new_letter(world: &mut World, listing: &CommissionItem, mail_type: MailType) -> Option<i32> {
     let message_id = world.alloc_object_id()?;
     let template = world.data.item_data.get(listing.item.item_id);
-    let name = template.map(|t| t.name.clone()).unwrap_or_default();
+    let name = template.map_or_default(|t| t.name.clone());
     let mut message = Message::new_system_mail(
         message_id,
         listing.owner_id,
@@ -197,7 +197,7 @@ fn sale_elementals(item: &ItemInstance, template: &ItemTemplate) -> [i32; 6] {
                 out[el.index()] = power;
             }
         }
-        _ => {}
+        ItemKind::Etc => {}
     }
     out
 }
@@ -219,12 +219,11 @@ pub(crate) fn handle_registrable_item_list(world: &mut World, client_id: u32, _b
     let items: Vec<(&ItemInstance, &ItemTemplate)> = world
         .objects
         .get_component::<Inventory>(&player)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.unequipped_with_templates(&world.data.item_data)
                 .filter(|(it, t)| item_lock::in_available_items(world, player, it, t, false, false))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     let rows = crate::game_loop::items::conditions::owner_rows(
         world,
         player,
@@ -385,16 +384,15 @@ pub(crate) fn handle_buy_info(world: &mut World, client_id: u32, body: &[u8]) {
         .get(commission_id)
         .and_then(|c| line(world, c))
         .map(|l| sp::ex_response_commission_buy_info(Some(&l)));
-    match pkt {
-        Some(pkt) => send(world, client_id, pkt),
-        None => {
-            send_sm(
-                world,
-                client_id,
-                sm_ids::ITEM_PURCHASE_IS_NOT_AVAILABLE_BECAUSE_THE_CORRESPONDING_ITEM_DOES_NOT_EXIST,
-            );
-            send(world, client_id, sp::ex_response_commission_buy_info(None));
-        }
+    if let Some(pkt) = pkt {
+        send(world, client_id, pkt);
+    } else {
+        send_sm(
+            world,
+            client_id,
+            sm_ids::ITEM_PURCHASE_IS_NOT_AVAILABLE_BECAUSE_THE_CORRESPONDING_ITEM_DOES_NOT_EXIST,
+        );
+        send(world, client_id, sp::ex_response_commission_buy_info(None));
     }
 }
 
@@ -538,16 +536,15 @@ fn register_item(
     // `detachItem(…, COMMISSION, …)`: a part of a stack leaves under a new
     // object id, a whole one under its own.
     let listed_oid = if count < item.count {
-        match world.alloc_object_id() {
-            Some(id) => id,
-            None => {
-                register_failed(
-                    world,
-                    client_id,
-                    sm_ids::THE_ITEM_HAS_FAILED_TO_BE_REGISTERED,
-                );
-                return;
-            }
+        if let Some(id) = world.alloc_object_id() {
+            id
+        } else {
+            register_failed(
+                world,
+                client_id,
+                sm_ids::THE_ITEM_HAS_FAILED_TO_BE_REGISTERED,
+            );
+            return;
         }
     } else {
         object_id

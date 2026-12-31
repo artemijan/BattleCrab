@@ -144,7 +144,7 @@ fn a_high_level_target_is_recharged_less() {
 fn restore_never_overheals() {
     let (mut world, _db, _l) = cast_test_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let max_mp = world.vitals(CASTER).max_mp as f64;
+    let max_mp = f64::from(world.vitals(CASTER).max_mp);
 
     // Leave 5 MP of headroom, then try to restore 10_000.
     world
@@ -273,7 +273,7 @@ fn mana_charge_adds_to_the_recharged_amount() {
 fn percent_restores_scale_off_max_mp() {
     let (mut world, _db, _l) = cast_test_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let max_mp = world.vitals(CASTER).max_mp as f64;
+    let max_mp = f64::from(world.vitals(CASTER).max_mp);
 
     empty_mp(&mut world, CASTER);
     land_effects(

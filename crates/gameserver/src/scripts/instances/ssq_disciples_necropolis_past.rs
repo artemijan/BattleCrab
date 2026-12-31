@@ -58,13 +58,13 @@ const SEAL_ISOLATION: (i32, i32) = (5980, 3);
 const ENTER: (i32, i32, i32) = (-89554, 216_078, -7488);
 /// How many have to fall for each room's door.
 const DOORS: [(i64, i32); 5] = [
-    (4, 17240102),
-    (10, 17240104),
-    (18, 17240106),
-    (28, 17240108),
-    (40, 17240110),
+    (4, 17_240_102),
+    (10, 17_240_104),
+    (18, 17_240_106),
+    (28, 17_240_108),
+    (40, 17_240_110),
 ];
-const DISCIPLES_NECROPOLIS_DOOR: i32 = 17240111;
+const DISCIPLES_NECROPOLIS_DOOR: i32 = 17_240_111;
 
 /// `Movie.SSQ_SEALING_EMPEROR_1ST` and `_2ND`.
 const SEALING_EMPEROR_1ST: i32 = 12;
@@ -95,12 +95,12 @@ const ANAKIM_SHOUT: [(i32, i32); 3] = [
 ];
 const DEAR_S1_GIVE_ME_MORE_STRENGTH: i32 = 19614;
 
-const THIS_PLACE_ONCE_BELONGED_TO_LORD_SHILEN: i32 = 1000268;
-const WHO_DARES_ENTER_THIS_PLACE: i32 = 1000208;
-const THOSE_WHO_ARE_AFRAID_SHOULD_GET_AWAY: i32 = 1000108;
-const LEAVE_NOW: i32 = 1000222;
-const SOME_DAY_YOU_WILL_ACCOMPLISH_THIS_MISSION: i32 = 1000247;
-const WHY_ARE_YOU_GETTING_IN_OUR_WAY: i32 = 1000270;
+const THIS_PLACE_ONCE_BELONGED_TO_LORD_SHILEN: i32 = 1_000_268;
+const WHO_DARES_ENTER_THIS_PLACE: i32 = 1_000_208;
+const THOSE_WHO_ARE_AFRAID_SHOULD_GET_AWAY: i32 = 1_000_108;
+const LEAVE_NOW: i32 = 1_000_222;
+const SOME_DAY_YOU_WILL_ACCOMPLISH_THIS_MISSION: i32 = 1_000_247;
+const WHY_ARE_YOU_GETTING_IN_OUR_WAY: i32 = 1_000_270;
 const FOR_SHILEN: i32 = 8564;
 
 pub struct SsqDisciplesNecropolisPast;
@@ -137,8 +137,7 @@ fn whisper(ctx: &mut QuestCtx, anakim: i32, line: i32) {
                 .world
                 .objects
                 .get_component::<data::model::Player>(&player)
-                .map(|p| p.name.clone())
-                .unwrap_or_default();
+                .map_or_default(|p| p.name.clone());
             npc_say_param_typed(anakim, ANAKIM, NPC_WHISPER, line, &name)
         } else {
             npc_say_typed(anakim, ANAKIM, NPC_WHISPER, line)
@@ -166,10 +165,10 @@ fn fight(ctx: &mut QuestCtx, world: i32) {
         }
     }
     if let Some(anakim) = ctx.instance_npc(world, ANAKIM) {
-        let lines = if !begun {
-            Some((FOR_THE_ETERNITY_OF_EINHASAD, MY_POWERS_WEAKENING))
-        } else {
+        let lines = if begun {
             (ctx.roll(100) < 10).then(|| ANAKIM_SHOUT[ctx.roll(3) as usize])
+        } else {
+            Some((FOR_THE_ETERNITY_OF_EINHASAD, MY_POWERS_WEAKENING))
         };
         if let Some((shout, whispered)) = lines {
             ctx.npc_say_typed(anakim, NPC_SHOUT, shout);

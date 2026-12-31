@@ -50,7 +50,7 @@ const ONE_TICK: u64 = 40;
 // HealOverTime
 // ---------------------------------------------------------------------------
 
-/// A positive-power HoT restores HP over time and stops at full.
+/// A positive-power `HoT` restores HP over time and stops at full.
 #[test]
 fn heal_over_time_restores_hp_and_caps_at_full() {
     let (mut world, _db, _l) = cast_test_world();
@@ -65,7 +65,7 @@ fn heal_over_time_restores_hp_and_caps_at_full() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
     // Wound the caster so there is headroom to heal into.
-    let max_hp = world.vitals(CASTER).max_hp as f64;
+    let max_hp = f64::from(world.vitals(CASTER).max_hp);
     world.vitals_mut(CASTER).cur_hp = 10.0;
 
     land_skill_on_target(&mut world, 9500, CASTER);
@@ -270,7 +270,7 @@ fn cp_effect_restores_and_drains() {
     ));
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    let max_cp = world.comp::<PlayerVitals>(CASTER).max_cp as f64;
+    let max_cp = f64::from(world.comp::<PlayerVitals>(CASTER).max_cp);
     world.comp_mut::<PlayerVitals>(CASTER).cur_cp = 0.0;
 
     land_skill_on_target(&mut world, 9530, CASTER);
@@ -375,7 +375,7 @@ fn relax_switches_off_at_full_hp_with_its_own_message() {
     wound(&mut world, CASTER);
     land_skill_on_target(&mut world, RELAX, CASTER);
     // Heal to full *after* it started, so `onStart` still ran normally.
-    let max_hp = world.vitals(CASTER).max_hp as f64;
+    let max_hp = f64::from(world.vitals(CASTER).max_hp);
     world.vitals_mut(CASTER).cur_hp = max_hp;
     drain(&mut out);
 
@@ -416,7 +416,7 @@ fn chameleon_rest_keeps_running_at_full_hp_where_relax_would_stop() {
         world
             .objects
             .get_component::<Vitals>(&CASTER)
-            .map(|v| v.max_hp as f64)
+            .map(|v| f64::from(v.max_hp))
             .unwrap(),
         "the caster starts at full HP"
     );
@@ -480,7 +480,7 @@ fn mana_heal_over_time_restores_mp_and_stops_at_full() {
     let max_mp = world
         .objects
         .get_component::<Vitals>(&CASTER)
-        .map(|v| v.max_mp as f64)
+        .map(|v| f64::from(v.max_mp))
         .unwrap();
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&CASTER) {
         v.cur_mp = 1.0;

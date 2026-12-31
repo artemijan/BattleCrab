@@ -10,6 +10,7 @@ use super::sync_pet_row;
 use crate::game_loop::character::inventory;
 use crate::game_loop::world::World;
 use data::model;
+use data::model::inventory::Inventory;
 /// Java `Pet.doDie` — the pet-specific half, called from the NPC death path
 /// once a dying NPC turns out to be a pet.
 ///
@@ -68,7 +69,7 @@ fn pet_death_penalty(world: &mut World, owner: i32, pet_oid: i32) {
         (t.exp_for_level(pet.level), t.exp_for_level(pet.level + 1))
     };
     let band = (next_level - this_level).max(0) as f64;
-    let percent_lost = (-0.07 * pet.level as f64) + 6.5;
+    let percent_lost = (-0.07 * f64::from(pet.level)) + 6.5;
     let lost = ((band * percent_lost) / 100.0).round() as i64;
 
     if let Some(p) = world
@@ -149,13 +150,12 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     let carried: Vec<model::inventory::ItemInstance> = world
         .objects
         .get_component::<data::model::inventory::PetInventory>(&owner)
-        .map(|pi| pi.0.items().to_vec())
-        .unwrap_or_default();
+        .map_or_default(|pi| pi.0.items().to_vec());
     if let Some(pi) = world
         .objects
         .get_component_mut::<data::model::inventory::PetInventory>(&owner)
     {
-        pi.0 = Default::default();
+        pi.0 = Inventory::default();
     }
     let mut changes = Vec::new();
     for item in carried {

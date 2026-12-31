@@ -21,6 +21,7 @@ pub mod status_update_type {
 
 /// `ExRegenMax(time, tickInterval, amountPerTick)` — the HP-recover potion
 /// bar that `HealOverTime.onStart` shows its drinker.
+#[must_use]
 pub fn ex_regen_max(time: i32, tick_interval: i32, amount_per_tick: f64) -> Vec<u8> {
     opcodes::EX_REGEN_MAX.packet(&[I32(1), I32(time), I32(tick_interval), F64(amount_per_tick)])
 }
@@ -34,6 +35,7 @@ pub fn ex_regen_max(time: i32, tick_interval: i32, amount_per_tick: f64) -> Vec<
 /// and only a visible update carries the caster id (`addCaster`, which the
 /// heal effects pass as `broadcastStatusUpdate(effector)`) — that pair is what
 /// draws the floating "+HP" over a healed target. `caster` is 0 for none.
+#[must_use]
 pub fn status_update(
     object_id: i32,
     playable: bool,
@@ -70,7 +72,7 @@ pub struct Relation {
 fn write_relation(w: &mut PacketWriter, r: &Relation) {
     w.write_i32(r.object_id);
     w.write_i32(r.relation);
-    w.write_u8(r.auto_attackable as u8);
+    w.write_u8(u8::from(r.auto_attackable));
     w.write_i32(r.reputation);
     w.write_u8(r.pvp_flag);
 }
@@ -79,6 +81,7 @@ fn write_relation(w: &mut PacketWriter, r: &Relation) {
 /// form `Player.sendInfo`, `broadcastRelationChanged` and `updatePvPFlag` use
 /// for a player and its summons in one packet. The caller leaves out an
 /// invisible playable (`addRelation`'s `isInvisible()` skip).
+#[must_use]
 pub fn relation_changed_multi(relations: &[Relation]) -> Vec<u8> {
     let mut w = opcodes::RELATION_CHANGED.writer();
     w.write_u8(0x04); // SEND_MULTI
@@ -95,6 +98,7 @@ pub fn relation_changed_multi(relations: &[Relation]) -> Vec<u8> {
 /// under the target's name. `relation` is the party/clan/war bitmask (0 in a
 /// world with no clans/parties yet); `reputation` is the karma value and
 /// `pvp_flag` the 0/1/2 flag byte.
+#[must_use]
 pub fn relation_changed(
     object_id: i32,
     relation: i32,
@@ -118,6 +122,7 @@ pub fn relation_changed(
 }
 
 /// Port of `serverpackets/ExBrPremiumState` — a player's premium flag.
+#[must_use]
 pub fn ex_br_premium_state(object_id: i32, premium: bool) -> Vec<u8> {
     opcodes::EX_BR_PREMIUM_STATE.packet(&[I32(object_id), U8(u8::from(premium))])
 }

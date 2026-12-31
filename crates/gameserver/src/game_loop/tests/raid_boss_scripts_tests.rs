@@ -44,9 +44,9 @@ fn raid_before_teredor() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     use super::teredor_tests::{clear, enter, walk_in};
     let (mut world, rx, _) = raid();
     let id = enter(&mut world);
-    walk_in(&mut world, (180490, -185147, -3505));
+    walk_in(&mut world, (180_490, -185_147, -3505));
     let teredor = alive(&world, id, 25785)[0];
-    walk_in(&mut world, (176192, -185232, -3792));
+    walk_in(&mut world, (176_192, -185_232, -3792));
     clear(&mut world, id, 25801);
     (world, rx, id, teredor)
 }
@@ -144,7 +144,7 @@ fn energy_seeds_an_expired_open_seed_starts_closed() {
     global_vars::set(&mut world, energy_seeds::TIAT_KILLS_VAR, 10);
     energy_seeds::start(&mut world);
     assert_eq!(energy_seeds::sod_state(&world), 1);
-    assert!(world.npcs_with_id(32602).is_empty());
+    commons::assert_empty!(world.npcs_with_id(32602));
     assert!(world.npcs_with_id(18683).iter().all(|&o| {
         crate::game_loop::space::position::pos_of(&world, o).is_some_and(|(x, ..)| x > -230_000)
     }));
@@ -309,7 +309,7 @@ fn a_bomber_dies_by_its_own_blast() {
     let npc = nc::engage(&mut world);
     {
         let v = world.vitals_mut(npc);
-        v.cur_hp = v.max_hp as f64 * 0.2;
+        v.cur_hp = f64::from(v.max_hp) * 0.2;
     }
     assert!(crate::game_loop::npc::cast::try_suicide(
         &mut world,
@@ -354,7 +354,7 @@ fn a_suicidal_soldier_that_blows_up_counts_in_the_crawl() {
     // The room's one guard plus the soldier: two to fell.
     world.instances.set_var(iid, "monstersCount", 1);
     let soldier = crate::game_loop::space::instances::spawn_npc(
-        &mut world, iid, SOLDIER, -87000, -141000, -9168, 0,
+        &mut world, iid, SOLDIER, -87000, -141_000, -9168, 0,
     )
     .unwrap();
 

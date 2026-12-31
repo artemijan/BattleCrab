@@ -14,7 +14,7 @@ const ORC_GATEKEEPER_CHARM: i32 = 1658;
 const DWARF_GATEKEEPER_TOKEN: i32 = 1659;
 /// Both charms teleport to Gludin (the Java script declares identical
 /// locations for the two).
-const TELEPORT: (i32, i32, i32) = (-80826, 149775, -3043);
+const TELEPORT: (i32, i32, i32) = (-80826, 149_775, -3043);
 
 pub struct TeleportWithCharm;
 

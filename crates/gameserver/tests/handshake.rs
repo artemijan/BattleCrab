@@ -101,7 +101,7 @@ async fn accepts_protocol_and_sends_keypacket() {
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     match ev {
         GameEvent::Net(NetEvent::Received { data, .. }) => {
-            assert_eq!(data, plain)
+            assert_eq!(data, plain);
         }
         _ => panic!("expected Received"),
     }

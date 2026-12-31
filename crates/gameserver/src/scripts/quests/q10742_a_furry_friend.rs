@@ -24,7 +24,7 @@ const LEIRA: i32 = 33952;
 const RICKY: i32 = 19552;
 const KIKU_S_CAVE: i32 = 33995;
 const KIKU: i32 = 23453;
-const RICKY_SPAWN: (i32, i32, i32, i32) = (-78119, 237377, -3536, 0);
+const RICKY_SPAWN: (i32, i32, i32, i32) = (-78119, 237_377, -3536, 0);
 
 const MIN_LEVEL: i32 = 11;
 const MAX_LEVEL: i32 = 20;
@@ -32,12 +32,12 @@ const MAX_LEVEL: i32 = 20;
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const MIDDLE_CENTER: i32 = 5;
-const FOLLOW_RICKY: i32 = 1802643;
-const RICKY_IS_NOT_HERE: i32 = 1802617;
-const TAKE_RICKY_TO_LEIRA_IN_UNDER_2_MINUTES: i32 = 574207;
-const REMAINING_TIME: i32 = 1811302;
-const YOU_ARE_FAR_FROM_RICKY: i32 = 574205;
-const RICKY_HAS_FOUND_LEIRA: i32 = 1802644;
+const FOLLOW_RICKY: i32 = 1_802_643;
+const RICKY_IS_NOT_HERE: i32 = 1_802_617;
+const TAKE_RICKY_TO_LEIRA_IN_UNDER_2_MINUTES: i32 = 574_207;
+const REMAINING_TIME: i32 = 1_811_302;
+const YOU_ARE_FAR_FROM_RICKY: i32 = 574_205;
+const RICKY_HAS_FOUND_LEIRA: i32 = 1_802_644;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -66,7 +66,7 @@ impl Q10742AFurryFriend {
     fn distance_2d(ctx: &QuestCtx, a: i32, b: i32) -> Option<f64> {
         let (ax, ay, ..) = ctx.npc_location(a)?;
         let (bx, by, ..) = ctx.npc_location(b)?;
-        Some((((ax - bx) as f64).powi(2) + ((ay - by) as f64).powi(2)).sqrt())
+        Some((f64::from(ax - bx).powi(2) + f64::from(ay - by).powi(2)).sqrt())
     }
 }
 

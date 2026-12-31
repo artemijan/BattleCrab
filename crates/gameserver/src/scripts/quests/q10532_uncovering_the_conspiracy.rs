@@ -19,7 +19,7 @@ const MONSTERS: [i32; 8] = [
     23443, // Dark Grave Wizard
     23444, // Dark Grave Knight
 ];
-const SUBJUGATION: i32 = 553211;
+const SUBJUGATION: i32 = 553_211;
 
 pub(in crate::scripts) const QUEST: DragonValleyHunt = DragonValleyHunt {
     id: 10532,

@@ -249,17 +249,17 @@ impl QuestScript for CastleWarehouse {
                 "warehouse-no.html".to_string()
             }),
             // Claim the Blood Alliances the clan earned defending its castle.
-            "Receive" => Some(if !my_lord {
-                "warehouse-no.html".to_string()
-            } else {
+            "Receive" => Some(if my_lord {
                 let count = blood_alliance_count(ctx);
                 if count == 0 {
                     "warehouse-05.html".to_string()
                 } else {
-                    ctx.give_items(BLOOD_ALLIANCE, count as i64);
+                    ctx.give_items(BLOOD_ALLIANCE, i64::from(count));
                     set_blood_alliance_count(ctx, 0);
                     "warehouse-06.html".to_string()
                 }
+            } else {
+                "warehouse-no.html".to_string()
             }),
             // One Blood Alliance → 30 Blood Oaths.
             "Exchange" => Some(if !my_lord {

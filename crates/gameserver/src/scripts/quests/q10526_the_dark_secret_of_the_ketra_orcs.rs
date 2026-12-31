@@ -86,7 +86,7 @@ const BUTTONS: &[Button] = &[
     ("33852-04.htm", Accept),
     (
         "33852-07.html",
-        Do(2, &[NeedLevel(MIN_LEVEL), ExpSp(492760460, 5519), Finish]),
+        Do(2, &[NeedLevel(MIN_LEVEL), ExpSp(492_760_460, 5519), Finish]),
     ),
 ];
 
@@ -133,7 +133,7 @@ impl QuestScript for Q10526TheDarkSecretOfTheKetraOrcs {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        SECRET.on_kill(ctx)
+        SECRET.on_kill(ctx);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

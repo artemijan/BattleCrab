@@ -49,7 +49,7 @@ impl QuestScript for Q00015SweetWhispers {
             }
             "31518-01.html" if ctx.is_started() && ctx.is_cond(1) => ctx.set_cond(2, false),
             "31517-01.html" if ctx.is_started() && ctx.is_cond(2) => {
-                ctx.add_exp_and_sp(714215, 171);
+                ctx.add_exp_and_sp(714_215, 171);
                 ctx.exit_quest(false, true);
             }
             _ => {}

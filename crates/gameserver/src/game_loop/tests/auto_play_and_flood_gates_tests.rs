@@ -106,7 +106,7 @@ fn a_flooded_freight_send_is_worded() {
     ));
 }
 
-/// `RequestTargetActionMenu` answers a refusal with ActionFailed.
+/// `RequestTargetActionMenu` answers a refusal with `ActionFailed`.
 #[test]
 fn a_flooded_target_action_menu_is_released() {
     let (mut world, ..) = test_world();

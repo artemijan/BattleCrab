@@ -32,7 +32,7 @@ pub(crate) fn player_or_npc_level(world: &World, oid: i32) -> i32 {
     if let Some(p) = world.objects.get_component::<data::model::Player>(&oid) {
         return p.level;
     }
-    npc_template(world, oid).map(|t| t.level).unwrap_or(1)
+    npc_template(world, oid).map_or(1, |t| t.level)
 }
 
 /// Java `Creature.getLevelMod()`: `(level + 89) / 100`, or for a
@@ -56,12 +56,12 @@ pub(crate) fn level_mod_of(world: &World, oid: i32) -> f64 {
 /// `getSTR()` & co. return for one (an NPC has no CHA or LUC, so 0).
 pub(crate) fn skill_crit_stat_bonus(world: &World, oid: i32) -> f64 {
     use data::model::stats::BaseStat;
-    let stat = BaseStat::from_java_ordinal(crate::game_loop::helpers::stat_value(
+    let stat = BaseStat::from_java_ordinal(i32::from(crate::game_loop::helpers::stat_value(
         world,
         oid,
         data::model::stats::Stat::StatBonusSkillCritical,
         0.0,
-    ) as i8 as i32)
+    ) as i8))
     .unwrap_or(BaseStat::Str);
     let value = match world.objects.get_component::<BaseStats>(&oid) {
         Some(b) => Some(b.get(stat)),
@@ -276,7 +276,8 @@ pub(crate) fn pvp_pve_bonus(
             .get_component::<data::model::npc::Npc>(&oid)
             .and_then(|n| world.data.npc_data.get(n.npc_id))
     };
-    let is_attackable = |oid: i32| template(oid).is_some_and(|t| t.is_attackable_class());
+    let is_attackable =
+        |oid: i32| template(oid).is_some_and(data::npc_data::NpcTemplate::is_attackable_class);
 
     // PvP: both sides playable.
     if is_playable(attacker_oid) && is_playable(target_oid) {
@@ -341,7 +342,8 @@ pub(crate) fn pvp_pve_bonus(
         // Java reads the raid pair off the **attacker** for both halves; there
         // is no `PVE_RAID_*_DAMAGE` source on this dist, so only the defence
         // half can ever move, and only while the attacker is a raid.
-        let attacker_is_raid = template(attacker_oid).is_some_and(|t| t.is_raid());
+        let attacker_is_raid =
+            template(attacker_oid).is_some_and(data::npc_data::NpcTemplate::is_raid);
         let raid_defence = if attacker_is_raid {
             mul(attacker_oid, raid_def_stat)
         } else {
@@ -351,7 +353,7 @@ pub(crate) fn pvp_pve_bonus(
             &world.cfg.npc.skill_dmg_penalty_for_lvl_differences,
             creature_level(world, target_oid),
             creature_level(world, attacker_oid),
-            template(target_oid).is_some_and(|t| t.is_raid()),
+            template(target_oid).is_some_and(data::npc_data::NpcTemplate::is_raid),
             world.cfg.npc.min_npc_level_for_dmg_penalty,
         );
         return formulas::progression::calculate_pvp_pve_bonus(
@@ -688,15 +690,16 @@ fn skill_rate_factors(skill: &Skill) -> Vec<(RateKind, i32, f64)> {
 /// `DanceConsumeAdditionalMP`, which this dist sets to **False**, so it stays
 /// off here — but it is wired to the config rather than assumed away.
 pub(crate) fn mp_consume_for(world: &World, caster_oid: i32, skill: &Skill) -> i32 {
-    let mut mp_consume = skill.mp_consume as f64;
+    let mut mp_consume = f64::from(skill.mp_consume);
     if skill.is_dance() && world.cfg.character.dance_consume_additional_mp {
         let dances = world
             .objects
             .get_component::<Buffs>(&caster_oid)
-            .map(|b| b.0.iter().filter(|x| x.slot == BuffSlot::Dance).count())
-            .unwrap_or(0);
+            .map_or(0, |b| {
+                b.0.iter().filter(|x| x.slot == BuffSlot::Dance).count()
+            });
         if dances > 0 {
-            mp_consume += dances as f64 * (skill.mp_consume as f64 / 2.0).ceil();
+            mp_consume += dances as f64 * (f64::from(skill.mp_consume) / 2.0).ceil();
         }
     }
     (mp_consume * skill_rate(world, caster_oid, skill, RateKind::MpConsume)) as i32
@@ -710,7 +713,7 @@ pub(crate) fn reuse_time_for(world: &World, caster_oid: i32, skill: &Skill) -> i
     if skill.static_reuse || skill.is_static() {
         return skill.reuse_delay;
     }
-    (skill.reuse_delay as f64 * skill_rate(world, caster_oid, skill, RateKind::Reuse)) as i32
+    (f64::from(skill.reuse_delay) * skill_rate(world, caster_oid, skill, RateKind::Reuse)) as i32
 }
 
 /// `getMpConsumeTypeValue` / `getReuseTypeValue`: the bearer's factor for the
@@ -719,7 +722,7 @@ fn skill_rate(world: &World, caster_oid: i32, skill: &Skill, kind: RateKind) -> 
     world
         .objects
         .get_component::<data::model::components::stats::SkillRateStats>(&caster_oid)
-        .map(|rs| {
+        .map_or(1.0, |rs| {
             let (buffs, passives) = match kind {
                 RateKind::MpConsume => (&rs.mp_consume, &rs.passive_mp_consume),
                 RateKind::Reuse => (&rs.reuse, &rs.passive_reuse),
@@ -729,7 +732,6 @@ fn skill_rate(world: &World, caster_oid: i32, skill: &Skill, kind: RateKind) -> 
             buffs.get(&skill.magic_type).copied().unwrap_or(1.0)
                 * passives.get(&skill.magic_type).copied().unwrap_or(1.0)
         })
-        .unwrap_or(1.0)
 }
 
 /// The level a live buff was cast at (its first `BuffInfo`'s).

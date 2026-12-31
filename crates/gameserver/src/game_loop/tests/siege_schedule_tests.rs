@@ -34,7 +34,11 @@ fn next_siege_is_the_next_matching_weekday_and_hour() {
                 let at = next_siege_millis(now, weekday, hour);
                 assert!(at > now, "strictly future: now={now} -> {at}");
                 assert_eq!(weekday_of(at), weekday, "on the target weekday");
-                assert_eq!(at.rem_euclid(DAY_MS), hour as i64 * HOUR_MS, "at hour:00");
+                assert_eq!(
+                    at.rem_euclid(DAY_MS),
+                    i64::from(hour) * HOUR_MS,
+                    "at hour:00"
+                );
                 assert!(at - now <= 7 * DAY_MS, "within a week");
             }
         }
@@ -155,7 +159,7 @@ fn the_auto_task_ladder_starts_only_once_the_date_passes() {
 /// armed is honored, because every hop re-reads the date.
 ///
 /// Under the old one-shot timer the task was pinned to the `SiegeSchedule.xml`
-/// hour at arming time, so a later choice changed the SiegeInfo window and the
+/// hour at arming time, so a later choice changed the `SiegeInfo` window and the
 /// registration cut-off but never the moment the siege actually began.
 #[test]
 fn an_hour_chosen_after_arming_is_honoured() {
@@ -278,7 +282,7 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     use network::server_packets::sm_ids;
 
     const DIST: &str = data::DIST_GAME;
-    const POS: (i32, i32, i32) = (-17964, 110730, -1000);
+    const POS: (i32, i32, i32) = (-17964, 110_730, -1000);
     const PLAYER: i32 = 6101;
     const CASTLE: i32 = 1;
     const CID: u32 = 1;

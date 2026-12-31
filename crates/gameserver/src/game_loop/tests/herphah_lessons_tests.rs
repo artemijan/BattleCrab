@@ -17,7 +17,7 @@ fn set_guild_points(world: &mut World, points: i32) {
     game_loop::helpers::set_player_var_int(world, PLAYER, "ADVENTURE_GUILD", points);
 }
 
-/// Each button at its step, each step with a talk_page, and the guide's buffs.
+/// Each button at its step, each step with a `talk_page`, and the guide's buffs.
 #[test]
 fn q10560_way_of_the_wandering_knight() {
     let (mut world, mut rx) = ti_world(98);

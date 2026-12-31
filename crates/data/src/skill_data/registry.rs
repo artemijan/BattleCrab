@@ -238,7 +238,7 @@ pub(crate) const PERCENT_EFFECTS: &[&str] = &[
 /// `StatUp`'s `<stat>`: one name or a `,` list, each Java's
 /// `Stat.valueOf("STAT_" + name)`. `None` for a name that would throw, which
 /// fails the effect.
-pub(crate) fn stat_up_stats(names: &str) -> Option<Vec<crate::model::stats::Stat>> {
+pub(crate) fn stat_up_stats(names: &str) -> Option<Vec<Stat>> {
     use crate::model::stats::Stat;
     names
         .split(',')

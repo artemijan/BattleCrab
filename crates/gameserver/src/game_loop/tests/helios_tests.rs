@@ -56,7 +56,7 @@ pub(super) fn begin(world: &mut World, kekropus: i32) -> i32 {
         assert!(off < 300.0, "{off}");
     }
     pass(world, 590);
-    assert!(living(world, FIRST).is_empty());
+    commons::assert_empty!(living(world, FIRST));
     to_throne(world);
     pass(world, 12);
     assert_eq!(helios_status(world), 2);
@@ -168,15 +168,15 @@ fn helios_falls_in_three_forms() {
     let (blue, red) = (living(&world, BLUE)[0], living(&world, RED)[0]);
     let invul = |oid: i32| world.comp::<AdminFlags>(oid).invul;
     assert!(invul(blue) && invul(red));
-    assert!(living(&world, MIMILLUS).is_empty());
+    commons::assert_empty!(living(&world, MIMILLUS));
     pass(&mut world, 10);
     hold_court(&mut world);
     let (mimillion, mimillus) = (living(&world, MIMILLION)[0], living(&world, MIMILLUS)[0]);
-    assert!(living(&world, LEOPOLD).is_empty());
+    commons::assert_empty!(living(&world, LEOPOLD));
     assert!(casts(&mut world, red, None, 15).contains(&16617));
     let leopold = living(&world, LEOPOLD)[0];
     let at = pos_of(&world, leopold);
-    assert!(!casts(&mut world, leopold, None, 60).is_empty());
+    assert_ne!(casts(&mut world, leopold, None, 60), [] as [i32; 0]);
     assert_eq!(pos_of(&world, leopold), at, "F240: it does not wander");
     // His watchman's death takes a spear away, and nobody speaks of it again.
     drain(&mut rx);
@@ -190,9 +190,9 @@ fn helios_falls_in_three_forms() {
     let third = next_form(&mut world, second, HELIOS);
     assert!(living(&world, LEOPOLD).is_empty(), "a cannon to each form");
     npc_do_die(&mut world, mimillion, 0);
-    assert!(living(&world, RED).is_empty());
+    commons::assert_empty!(living(&world, RED));
     strike(&mut world, third, 0.9);
-    assert!(living(&world, ORIGINS[0]).is_empty());
+    commons::assert_empty!(living(&world, ORIGINS[0]));
     strike(&mut world, third, 0.79);
     for origin in ORIGINS {
         assert_eq!(living(&world, origin).len(), 1);

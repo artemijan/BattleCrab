@@ -118,7 +118,7 @@ fn castle_siege_roster_actions() {
         sm_texts(&drain(&mut pl)),
         vec!["You cannot register as a defender because Giran is owned by NPC."]
     );
-    assert!(sm_texts(&drain(&mut gm_rx)).is_empty());
+    commons::assert_empty!(sm_texts(&drain(&mut gm_rx)));
 
     world
         .sieges

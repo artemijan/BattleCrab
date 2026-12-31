@@ -74,8 +74,8 @@ pub(crate) fn intention_move_to(
     // The 9900-unit click limit is `MoveToLocation`'s, checked in the packet
     // handler: a queued move, a GM `//move_to` and an effect-driven walk go
     // through `setIntention(MOVE_TO)` without it.
-    let mut dx = (target_x - cur.x) as f64;
-    let mut dy = (target_y - cur.y) as f64;
+    let mut dx = f64::from(target_x - cur.x);
+    let mut dy = f64::from(target_y - cur.y);
     let mut distance = (dx * dx + dy * dy).sqrt();
 
     // Java `Creature.moveToLocation` gates the whole geodata section on
@@ -103,12 +103,12 @@ pub(crate) fn intention_move_to(
     // instead of one unverified 3000-unit glide.
     if in_water && distance > 700.0 {
         let divider = 700.0 / distance;
-        let dz = (target_z - cur.z) as f64;
+        let dz = f64::from(target_z - cur.z);
         target_x = cur.x + (divider * dx) as i32;
         target_y = cur.y + (divider * dy) as i32;
         target_z = cur.z + (divider * dz) as i32;
-        dx = (target_x - cur.x) as f64;
-        dy = (target_y - cur.y) as f64;
+        dx = f64::from(target_x - cur.x);
+        dy = f64::from(target_y - cur.y);
         distance = (dx * dx + dy * dy).sqrt();
     }
 
@@ -159,8 +159,8 @@ pub(crate) fn intention_move_to(
         // one below takes the geodata's z.
         target_x = vx;
         target_y = vy;
-        dx = (target_x - cur.x) as f64;
-        dy = (target_y - cur.y) as f64;
+        dx = f64::from(target_x - cur.x);
+        dy = f64::from(target_y - cur.y);
         distance = (dx * dx + dy * dy).sqrt();
     }
 
@@ -193,11 +193,11 @@ pub(crate) fn intention_move_to(
     let in_vehicle = world
         .objects
         .has_component::<data::model::boat::InVehicle>(&object_id);
-    if !floating
-        && !cursor_key
-        && !in_vehicle
-        && distance < 3000.0
-        && !(cur.z - target_z > 300 && distance < 300.0)
+    if !(floating
+        || cursor_key
+        || in_vehicle
+        || distance >= 3000.0
+        || cur.z - target_z > 300 && distance < 300.0)
     {
         let (vx, vy, vz) = world
             .geo_of(object_id)
@@ -205,8 +205,8 @@ pub(crate) fn intention_move_to(
         target_x = vx;
         target_y = vy;
         target_z = vz;
-        dx = (target_x - cur.x) as f64;
-        dy = (target_y - cur.y) as f64;
+        dx = f64::from(target_x - cur.x);
+        dy = f64::from(target_y - cur.y);
         distance = (dx * dx + dy * dy).sqrt();
     }
 
@@ -232,7 +232,7 @@ pub(crate) fn intention_move_to(
 /// The path worker's reply (`geo::worker::PathEvent`): start the route move,
 /// or tell the player the click leads nowhere. Java reaches the same two
 /// outcomes inline in `Creature.moveToLocation` ("if found" / "No path
-/// found" + ActionFailed); the extra liveness re-checks cover state changes
+/// found" + `ActionFailed`); the extra liveness re-checks cover state changes
 /// during the round-trip, which the synchronous Java flow can't see.
 pub(crate) fn handle_path_result(world: &mut World, ev: PathEvent) {
     let PathEvent {
@@ -296,7 +296,7 @@ pub(crate) fn handle_path_result(world: &mut World, ev: PathEvent) {
             if crate::game_loop::combat::take_chase_path_reply(world, object_id, to, false) {
                 return;
             }
-            let (dx, dy) = ((to.0 - cur.x) as f64, (to.1 - cur.y) as f64);
+            let (dx, dy) = (f64::from(to.0 - cur.x), f64::from(to.1 - cur.y));
             let distance = (dx * dx + dy * dy).sqrt();
             if distance >= 3000.0 || (cur.z - to.2 > 300 && distance < 300.0) {
                 helpers::send_action_failed(world, client_id);
@@ -305,7 +305,7 @@ pub(crate) fn handle_path_result(world: &mut World, ev: PathEvent) {
             let (vx, vy, vz) = world
                 .geo_of(object_id)
                 .get_valid_location(cur.x, cur.y, cur.z, to.0, to.1, to.2);
-            let (wx, wy) = ((vx - cur.x) as f64, (vy - cur.y) as f64);
+            let (wx, wy) = (f64::from(vx - cur.x), f64::from(vy - cur.y));
             if (wx * wx + wy * wy).sqrt() < 1.0 {
                 helpers::send_action_failed(world, client_id);
                 return;
@@ -352,8 +352,8 @@ pub(crate) fn start_move(
     geo_path: Option<GeoPath>,
 ) {
     let (target_x, target_y, target_z) = dest;
-    let dx = (target_x - cur.x) as f64;
-    let dy = (target_y - cur.y) as f64;
+    let dx = f64::from(target_x - cur.x);
+    let dy = f64::from(target_y - cur.y);
     let mut distance = (dx * dx + dy * dy).sqrt();
     // Java: when floating (flying / swimming) the Z leg is real travel, so it
     // counts toward the move duration (`distance = Math.hypot(distance, dz)`).
@@ -365,7 +365,7 @@ pub(crate) fn start_move(
         .is_some_and(Player::is_flying)
         || is_in_water(world, object_id);
     if floating {
-        let dz = (target_z - cur.z) as f64;
+        let dz = f64::from(target_z - cur.z);
         distance = (distance * distance + dz * dz).sqrt();
     }
     let (start_x, start_y, start_z) = (cur.x, cur.y, cur.z);

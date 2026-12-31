@@ -22,12 +22,13 @@ pub struct Vitals {
 }
 
 impl Vitals {
+    #[must_use]
     pub fn hp_full(max_hp: i32, max_mp: i32) -> Self {
         Self {
             max_hp,
-            cur_hp: max_hp as f64,
+            cur_hp: f64::from(max_hp),
             max_mp,
-            cur_mp: max_mp as f64,
+            cur_mp: f64::from(max_mp),
             dead: false,
         }
     }
@@ -65,6 +66,7 @@ pub struct BarCheck {
 
 impl BarCheck {
     /// `init*StatusUpdateValues`: one pixel of a 352-pixel bar at `max`.
+    #[must_use]
     pub fn new(max: f64) -> Self {
         let interval = max / BAR_PX;
         Self {
@@ -168,6 +170,7 @@ pub struct Speeds {
 impl Speeds {
     /// The ground speed movement math uses (`Creature.getMoveSpeed`, incl.
     /// its "in water → swim speeds" branch).
+    #[must_use]
     pub fn move_speed(&self) -> f64 {
         let (run, walk) = if self.swimming {
             (self.swim_run_spd, self.swim_walk_spd)
@@ -187,6 +190,7 @@ impl Speeds {
     /// character glide at the buffed speed while its legs animated at the base
     /// cadence. Falls back to `1.0` if the base is unknown (0), so a
     /// zero-template object (every NPC, whose swim bases are 0) is unchanged.
+    #[must_use]
     pub fn client_move_multiplier(&self) -> f64 {
         let base = match (self.swimming, self.running) {
             (true, true) => self.base_swim_run_spd,
@@ -215,6 +219,7 @@ impl Speeds {
     /// swam at 50 while the client kept running at 120. Slots 3/4 stay the raw
     /// `getSwimRunSpeed()`/`getSwimWalkSpeed()`, which is why they duplicate
     /// slots 1/2 while submerged (Java does exactly this).
+    #[must_use]
     pub fn client_speed_fields(&self) -> [i16; 4] {
         let mult = self.client_move_multiplier();
         let div = |v: f64| {
@@ -240,6 +245,7 @@ impl Speeds {
     /// `_flyRunSpd`/`_flyWalkSpd = isFlying() ? run/walk : 0`, the run and
     /// walk of [`Self::client_speed_fields`]. The client animates a wyvern
     /// rider's flight with them.
+    #[must_use]
     pub fn client_fly_speeds(&self, flying: bool) -> [i16; 2] {
         if !flying {
             return [0, 0];
@@ -296,14 +302,16 @@ impl CombatStats {
     /// + add`) whenever `mul ≥ 0.7` and there is no move-type term — the case for
     /// every player here. Sending a bare `1.0` (the old value) left the swing
     ///   animation at base cadence while Super Haste quadrupled the actual p_atk_spd.
+    #[must_use]
     pub fn client_atk_speed_multiplier(&self) -> f64 {
-        self.p_atk_spd as f64 / 333.0
+        f64::from(self.p_atk_spd) / 333.0
     }
 
     /// `Stat.SHOTS_BONUS` as the damage formulas read it — Java's
     /// `ShotsBonusFinalizer` returns `1 + enchantLevel·0.007` for a player's
     /// enchanted weapon and a flat 1 otherwise. The damage formulas add
     /// `SHOTS_BONUS / 100` to their flat shot multiplier; `Heal` multiplies by it.
+    #[must_use]
     pub fn shots_bonus(&self) -> f64 {
         1.0 + self.shots_bonus_add
     }
@@ -339,6 +347,7 @@ impl std::ops::DerefMut for BaseStats {
 
 impl BaseStats {
     /// A class template's own eight values, before dyes and armor sets.
+    #[must_use]
     pub fn from_template(t: &crate::player_template::PlayerTemplate) -> Self {
         Self::composed([
             t.base_str, t.base_dex, t.base_con, t.base_int, t.base_wit, t.base_men, t.base_luc,
@@ -347,6 +356,7 @@ impl BaseStats {
     }
 
     /// Composed `[STR, DEX, CON, INT, WIT, MEN, LUC, CHA]`, with no `StatUp` on top yet.
+    #[must_use]
     pub fn composed(v: [i32; 8]) -> Self {
         Self {
             values: BaseStatValues {
@@ -445,11 +455,13 @@ pub struct StatModifiers {
 
 impl StatModifiers {
     /// What stands on `stat` additively, 0 for nothing.
+    #[must_use]
     pub fn add_of(&self, stat: Stat) -> f64 {
         self.add.get(&stat).copied().unwrap_or(0.0)
     }
 
     /// What stands on `stat` multiplicatively, 1 for nothing.
+    #[must_use]
     pub fn mul_of(&self, stat: Stat) -> f64 {
         self.mul.get(&stat).copied().unwrap_or(1.0)
     }
@@ -459,6 +471,7 @@ impl StatModifiers {
     /// Java `CreatureStat.getMoveTypeValue(stat, type)` — the flat term for
     /// this stat in the creature's *current* locomotion state (0 when there is
     /// no `StatByMoveType` contribution for that pairing).
+    #[must_use]
     pub fn move_type_value(&self, stat: Stat, move_type: MoveType) -> f64 {
         *self.by_move_type.get(&(stat, move_type)).unwrap_or(&0.0)
     }
@@ -466,6 +479,7 @@ impl StatModifiers {
     /// Java `CreatureStat.getPositionTypeValue(stat, position)` — the
     /// multiplier for this stat at the given attacker position (**1.0**, not
     /// 0.0, when nothing contributes: this map multiplies).
+    #[must_use]
     pub fn position_value(&self, stat: Stat, position: Position) -> f64 {
         *self.by_position.get(&(stat, position)).unwrap_or(&1.0)
     }
@@ -489,6 +503,7 @@ pub struct BasicPropertyResists {
 impl BasicPropertyResists {
     /// `(level, end tick)` for one property. `NONE` never accrues and reads as
     /// a permanently-expired zero.
+    #[must_use]
     pub fn get(&self, property: crate::model::skill::BasicProperty) -> (i32, u64) {
         match property {
             crate::model::skill::BasicProperty::Physical => self.physical,
@@ -537,6 +552,7 @@ pub struct AttackTraits {
 
 impl AttackTraits {
     /// Java `getAttackTrait`: 1 for a trait nothing attacks with.
+    #[must_use]
     pub fn of(&self, trait_type: crate::model::skill::traits::TraitType) -> f64 {
         self.values.get(&trait_type).copied().unwrap_or(1.0)
     }

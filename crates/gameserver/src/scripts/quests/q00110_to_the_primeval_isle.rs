@@ -79,8 +79,8 @@ impl QuestScript for Q00110ToThePrimevalIsle {
                     return None;
                 }
                 if ctx.player_level() >= MIN_LEVEL {
-                    ctx.give_adena(189208, true);
-                    ctx.add_exp_and_sp(887732, 213);
+                    ctx.give_adena(189_208, true);
+                    ctx.add_exp_and_sp(887_732, 213);
                     ctx.exit_quest(false, true);
                     Some(event.to_string())
                 } else {

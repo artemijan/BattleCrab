@@ -1,4 +1,4 @@
-//! NpcBuffers — port of `ai/others/NpcBuffers` (`NpcBuffers`, `NpcBufferAI`
+//! `NpcBuffers` — port of `ai/others/NpcBuffers` (`NpcBuffers`, `NpcBufferAI`
 //! and `NpcBuffersData.xml`, kept here as a table): an NPC a player sets
 //! down (birthday cakes, the holiday tree, the protection stones) casts its
 //! buff while it stands, as long as its summoner is a player.

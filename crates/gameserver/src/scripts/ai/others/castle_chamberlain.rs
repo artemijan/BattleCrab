@@ -29,6 +29,7 @@ use data::model::clan::{
 use data::model::fort::{STATE_CONTRACTED, STATE_INDEPENDENT};
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
+use std::fmt::Write as _;
 
 /// The Lord's Crown and the two side cloaks: the lord's own (Cloak of Radiant
 /// Light, Cloak of Cold Darkness). The port gave the court magician's member
@@ -324,17 +325,18 @@ fn fort_status(ctx: &mut QuestCtx) -> Option<String> {
         .iter()
         .filter_map(|id| ctx.world.forts.get(id))
     {
-        let kind = if fort.id < 112 { 1300133 } else { 1300134 };
+        let kind = if fort.id < 112 { 1_300_133 } else { 1_300_134 };
         let status = match fort.state {
-            STATE_INDEPENDENT => 1300122,
-            STATE_CONTRACTED => 1300124,
-            _ => 1300123,
+            STATE_INDEPENDENT => 1_300_122,
+            STATE_CONTRACTED => 1_300_124,
+            _ => 1_300_123,
         };
-        list.push_str(&format!(
+        let _ = write!(
+            list,
             "<fstring>1300{}</fstring> (<fstring>{kind}</fstring>) : \
              <font color=\"00FFFF\"><fstring>{status}</fstring></font><br>",
             fort.id
-        ));
+        );
     }
     Some(ctx.get_htm("chamberlain-28.html").replace("%list%", &list))
 }
@@ -380,8 +382,7 @@ fn receive_report(ctx: &mut QuestCtx) -> Option<String> {
         .world
         .clans
         .get(&clan_id)
-        .map(|c| (c.name.clone(), c.leader_name().to_string()))
-        .unwrap_or_default();
+        .map_or_default(|c| (c.name.clone(), c.leader_name().to_string()));
     Some(
         ctx.get_htm("chamberlain-02.html")
             .replace("%clanleadername%", &leader_name)
@@ -817,7 +818,7 @@ fn set_func<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>) 
     None
 }
 
-/// `functions` (`castledecofunction.html`) — the CS_USE view of the levels.
+/// `functions` (`castledecofunction.html`) — the `CS_USE` view of the levels.
 fn functions_page(ctx: &mut QuestCtx) -> Option<String> {
     if !use_func_access(ctx) {
         return Some("chamberlain-21.html".to_string());
@@ -825,8 +826,7 @@ fn functions_page(ctx: &mut QuestCtx) -> Option<String> {
     let castle_id = chamberlain_castle_id(ctx.npc_id)?;
     let depth = |func: i32| {
         castle_function(ctx.world, castle_id, func)
-            .map(|f| f.level.to_string())
-            .unwrap_or_else(|| "0".to_string())
+            .map_or_else(|| "0".to_string(), |f| f.level.to_string())
     };
     Some(
         ctx.get_htm("castledecofunction.html")
@@ -919,8 +919,7 @@ fn cast_buff<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>)
         .data
         .skill_data
         .get(skill_id, skill_lvl)
-        .map(|sk| f64::from(sk.mp_consume + sk.mp_initial_consume))
-        .unwrap_or(0.0);
+        .map_or(0.0, |sk| f64::from(sk.mp_consume + sk.mp_initial_consume));
     let file = if cost < npc_mp(ctx) {
         let (npc, player) = (ctx.npc, ctx.player);
         crate::game_loop::npc::cast::cast_from_npc(ctx.world, npc, player, (skill_id, skill_lvl));
@@ -936,11 +935,7 @@ fn cast_buff<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>)
 }
 
 fn npc_mp(ctx: &QuestCtx) -> f64 {
-    ctx.world
-        .objects
-        .get_component::<data::model::components::stats::Vitals>(&ctx.npc)
-        .map(|v| v.cur_mp)
-        .unwrap_or(0.0)
+    crate::game_loop::combat::vitals_of(ctx.world, ctx.npc).map_or(0.0, |v| v.cur_mp)
 }
 
 // ---------------------------------------------------------------------------
@@ -1023,8 +1018,7 @@ fn give_crown(ctx: &mut QuestCtx) -> Option<String> {
         .world
         .objects
         .get_component::<Player>(&ctx.player)
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|p| p.name.clone());
     let html = ctx
         .get_htm("chamberlain-25.html")
         .replace("%owner_name%", &name)
@@ -1069,8 +1063,7 @@ fn siege_in_progress(ctx: &QuestCtx) -> bool {
 fn castle_name(ctx: &QuestCtx) -> String {
     chamberlain_castle_id(ctx.npc_id)
         .and_then(|id| ctx.world.castle(id))
-        .map(|c| c.name.clone())
-        .unwrap_or_default()
+        .map_or_default(|c| c.name.clone())
 }
 
 /// Java `isOwner`: `isGM()` or the

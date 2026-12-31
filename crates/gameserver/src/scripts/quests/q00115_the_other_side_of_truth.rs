@@ -75,8 +75,8 @@ fn reward(ctx: &mut QuestCtx, page: &'static str) -> String {
     if ctx.player_level() < MIN_LEVEL {
         return ctx.no_quest_level_reward_html();
     }
-    ctx.give_adena(193350, true);
-    ctx.add_exp_and_sp(956590, 229);
+    ctx.give_adena(193_350, true);
+    ctx.add_exp_and_sp(956_590, 229);
     ctx.exit_quest(false, true);
     page.to_string()
 }

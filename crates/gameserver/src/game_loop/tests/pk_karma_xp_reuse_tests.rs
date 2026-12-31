@@ -1,5 +1,5 @@
-//! `PkCount`, `KarmaCount`, `GiveXp` and `ReuseSkillById`: PkCount, GiveXp
-//! and ReuseSkillById from the Essence branch, KarmaCount from Salvation's
+//! `PkCount`, `KarmaCount`, `GiveXp` and `ReuseSkillById`: `PkCount`, `GiveXp`
+//! and `ReuseSkillById` from the Essence branch, `KarmaCount` from Salvation's
 //! Java.
 
 use super::*;

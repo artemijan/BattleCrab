@@ -5,6 +5,7 @@ use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{BELETH, BELETH_CHAMBER as CHAMBER};
 use crate::game_loop::npc::death::npc_do_die;
+use crate::game_loop::quests::timers::ScriptTimers;
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
@@ -72,7 +73,7 @@ fn enter(world: &mut World, wormhole: i32) {
 fn beleth_facing_the_raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, wormhole) = at_the_wormhole();
     enter(&mut world, wormhole);
-    world.script_timers = Default::default();
+    world.script_timers = ScriptTimers::default();
     let beleth = game_loop::npc::spawn::spawn_npc_at(&mut world, BELETH, 16_323, 213_170, -9357, 0);
     for member in RAID {
         game_loop::death::teleport_player(&mut world, member, 16_323, 211_000, -9357);
@@ -171,7 +172,7 @@ fn a_fight_nobody_goes_on_with() {
     assert!(world.geo.doors.is_open(DOORS[0]), "F232");
     // Nothing of it is left to come; the next raid begins anew.
     pass(&mut world, 200);
-    assert!(living(&world, LIKENESS).is_empty());
+    commons::assert_empty!(living(&world, LIKENESS));
     enter(&mut world, wormhole);
     pass(&mut world, 303);
     assert!(held(&world, PLAYER));
@@ -193,7 +194,7 @@ fn beleth_and_the_coffin() {
         npc_do_die(&mut world, wrong, PLAYER);
         assert_eq!(living(&world, LIKENESS).len(), 31);
         npc_do_die(&mut world, right, PLAYER);
-        assert!(living(&world, LIKENESS).is_empty());
+        commons::assert_empty!(living(&world, LIKENESS));
     }
     let beleth = await_npc(&mut world, BELETH, 70)[0];
     assert!(!held(&world, beleth));
@@ -222,7 +223,7 @@ fn beleth_and_the_coffin() {
     let priestess = await_npc(&mut world, PRIESTESS, 30)[0];
     pass(&mut world, 5);
     assert!(!held(&world, PLAYER) && !held(&world, RAID[9]));
-    assert!(world.npcs_with_id(BELETH).is_empty());
+    commons::assert_empty!(world.npcs_with_id(BELETH));
     assert!(world.geo.doors.is_open(DOORS[1]) && !world.geo.doors.is_open(DOORS[0]));
     assert_eq!(beleth_status(&world), 3);
     assert_eq!(world.grand_bosses[&BELETH].respawn_time, back, "dead once");

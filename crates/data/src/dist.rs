@@ -74,6 +74,7 @@ cached!(KARMA, karma, crate::karma_loss_data::KarmaLossData);
 
 /// The whole datapack, as `GameData::load_from(DIST)` builds it — for tests
 /// that only read.
+#[must_use]
 pub fn game_data() -> &'static GameData {
     static CELL: LazyLock<GameData> = LazyLock::new(game_data_handles);
     &CELL
@@ -82,6 +83,7 @@ pub fn game_data() -> &'static GameData {
 /// A `GameData` of the test's own: every table is a handle onto the shared
 /// parse, so this costs a pointer copy per table; a table is decoded when the
 /// test first reads it and copied when it first writes it.
+#[must_use]
 pub fn game_data_owned() -> GameData {
     game_data().clone()
 }

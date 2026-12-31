@@ -42,7 +42,7 @@ fn anais_lights_his_furnaces() {
         strike(&mut world, anais, 1.0);
         strike(&mut world, anais, 0.7);
         assert_eq!(changes(&mut rx, &furnaces), [(0, 1)], "one at a time");
-        assert!(living(&world, WARD).is_empty());
+        commons::assert_empty!(living(&world, WARD));
         pass(&mut world, 4);
         let first = living(&world, WARD)[0];
         strike(&mut world, anais, 0.7);
@@ -56,7 +56,7 @@ fn anais_lights_his_furnaces() {
         assert!(!living(&world, WARD).contains(&first));
         assert_eq!(changes(&mut rx, &furnaces), [(0, 2)], "F243");
         pass(&mut world, 5);
-        assert!(living(&world, WARD).is_empty());
+        commons::assert_empty!(living(&world, WARD));
         strike(&mut world, anais, 0.5);
         pass(&mut world, 25);
         strike(&mut world, anais, 0.25);
@@ -83,7 +83,7 @@ fn a_ward_gives_up_on_who_is_far() {
     let (x, y, z) = pos_of(&world, PLAYER).unwrap();
     set_position(&mut world, PLAYER, (x + 3000, y, z));
     pass(&mut world, 2);
-    assert!(living(&world, WARD).is_empty());
+    commons::assert_empty!(living(&world, WARD));
     assert!(world.npcs_with_id(FURNACE).contains(&furnace));
 }
 
@@ -102,7 +102,7 @@ fn a_ward_struck_down_puts_out_its_furnace() {
     assert_eq!(changes(&mut rx, &furnaces), [(0, 2)], "round 5");
     // Nor does the dead ward burst later.
     pass(&mut world, 20);
-    assert!(changes(&mut rx, &furnaces).is_empty());
+    commons::assert_empty!(changes(&mut rx, &furnaces));
 }
 
 fn heard(world: &World) -> (bool, bool) {
@@ -150,7 +150,7 @@ fn shyeed_dies_and_stays_dead_over_a_restart() {
         zone.effect.as_mut().unwrap().enabled = false;
     }
     queen_shyeed::start(&mut world);
-    assert!(living(&world, SHYEED).is_empty());
+    commons::assert_empty!(living(&world, SHYEED));
     assert_eq!(heard(&world), (false, true), "F244");
 }
 
@@ -175,7 +175,7 @@ fn shyeed_returns_in_her_time_and_leaves() {
     pass(&mut world, 10_700);
     assert_eq!(living(&world, SHYEED).len(), 1);
     pass(&mut world, 150);
-    assert!(living(&world, SHYEED).is_empty());
+    commons::assert_empty!(living(&world, SHYEED));
     assert_eq!(heard(&world), (false, false));
     assert!((11..=24).contains(&hours_to_return(&world)));
 }

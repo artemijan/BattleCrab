@@ -102,7 +102,7 @@ impl QuestScript for Q00452FindingTheLostSoldiers {
         } else {
             ctx.take_items(TAG_ID, -1);
             ctx.give_adena(95200, true);
-            ctx.add_exp_and_sp(435024, 50366);
+            ctx.add_exp_and_sp(435_024, 50366);
             ctx.exit_quest_type(QuestType::Daily, true);
             "32773-5.html"
         };

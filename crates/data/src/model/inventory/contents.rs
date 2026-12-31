@@ -22,10 +22,7 @@ impl Inventory {
     ) -> i32 {
         self.load_settled = false;
         self.bag_changed = true;
-        let stackable = catalog
-            .get(item_id)
-            .map(|t| t.is_stackable)
-            .unwrap_or(false);
+        let stackable = catalog.get(item_id).is_some_and(|t| t.is_stackable);
         if stackable && let Some(existing) = self.items.iter_mut().find(|i| i.item_id == item_id) {
             existing.count += count;
             return existing.object_id;
@@ -112,10 +109,7 @@ impl Inventory {
     ) {
         self.load_settled = false;
         self.bag_changed = true;
-        let stackable = catalog
-            .get(item_id)
-            .map(|t| t.is_stackable)
-            .unwrap_or(false);
+        let stackable = catalog.get(item_id).is_some_and(|t| t.is_stackable);
         if stackable && let Some(existing) = self.items.iter_mut().find(|i| i.item_id == item_id) {
             existing.count += count;
             return;
@@ -196,10 +190,7 @@ impl Inventory {
     pub fn restore_instance(&mut self, catalog: &ItemData, inst: ItemInstance) -> ItemInstance {
         self.load_settled = false;
         self.bag_changed = true;
-        let stackable = catalog
-            .get(inst.item_id)
-            .map(|t| t.is_stackable)
-            .unwrap_or(false);
+        let stackable = catalog.get(inst.item_id).is_some_and(|t| t.is_stackable);
         if stackable
             && let Some(existing) = self.items.iter_mut().find(|i| i.item_id == inst.item_id)
         {
@@ -219,6 +210,7 @@ impl Inventory {
     /// Total count of an item id across all instances
     /// (`Inventory.getInventoryItemCount` narrowed to no-enchant matching —
     /// what `AbstractScript.getQuestItemsCount` calls).
+    #[must_use]
     pub fn count_of(&self, item_id: i32) -> i64 {
         self.items
             .iter()
@@ -310,11 +302,13 @@ impl Inventory {
 
     /// Whether any object left the bag since the last
     /// [`Self::take_removed_objects`].
+    #[must_use]
     pub fn has_removed_objects(&self) -> bool {
         !self.removed_objects.is_empty()
     }
 
     /// Whether the bag changed since the last [`Self::take_bag_changed`].
+    #[must_use]
     pub fn bag_changed(&self) -> bool {
         self.bag_changed
     }
@@ -326,6 +320,7 @@ impl Inventory {
     }
 
     /// The paperdoll moves noted so far, without taking them.
+    #[must_use]
     pub fn paperdoll_events(&self) -> &[PaperdollEvent] {
         &self.paperdoll_events
     }
@@ -339,6 +334,7 @@ impl Inventory {
 
     /// Whether anything is waiting, so the per-tick drain can skip the common
     /// case without allocating.
+    #[must_use]
     pub fn has_pending_audit(&self) -> bool {
         !self.pending_audit.is_empty()
     }
@@ -370,6 +366,7 @@ impl Inventory {
     }
 
     /// The augment option ids of an item by object id, if augmented.
+    #[must_use]
     pub fn augmentation_of(&self, object_id: i32) -> Option<(i32, i32)> {
         let item = self.items.iter().find(|i| i.object_id == object_id)?;
         item.is_augmented()
@@ -377,6 +374,7 @@ impl Inventory {
     }
 
     /// Whether the item `object_id` is augmented (Java `Item.isAugmented`).
+    #[must_use]
     pub fn is_augmented(&self, object_id: i32) -> bool {
         self.items
             .iter()
@@ -420,6 +418,7 @@ impl Inventory {
     }
 
     /// The life stone id an item was augmented with (for the cancel fee).
+    #[must_use]
     pub fn augment_mineral(&self, object_id: i32) -> Option<i32> {
         self.items
             .iter()

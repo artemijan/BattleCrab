@@ -37,28 +37,28 @@ const INVINCIBILITY: i16 = 33;
 /// Bless the Blood, Recharge and Greater Battle Heal of Elcadia.
 const BUFFS: [i32; 3] = [6725, 6728, 6730];
 
-const CENTRAL_ROOM: (i32, i32, i32) = (85794, -249788, -8320);
-const SOUTH_ROOM: (i32, i32, i32) = (85798, -246566, -8320);
-const WEST_ROOM: (i32, i32, i32) = (82531, -249405, -8320);
-const EAST_ROOM: (i32, i32, i32) = (88665, -249784, -8320);
-const NORTH_ROOM: (i32, i32, i32) = (85792, -252336, -8320);
-const BACK: (i32, i32, i32) = (120710, -86971, -3392);
+const CENTRAL_ROOM: (i32, i32, i32) = (85794, -249_788, -8320);
+const SOUTH_ROOM: (i32, i32, i32) = (85798, -246_566, -8320);
+const WEST_ROOM: (i32, i32, i32) = (82531, -249_405, -8320);
+const EAST_ROOM: (i32, i32, i32) = (88665, -249_784, -8320);
+const NORTH_ROOM: (i32, i32, i32) = (85792, -252_336, -8320);
+const BACK: (i32, i32, i32) = (120_710, -86971, -3392);
 
 /// `Movie.SSQ2_HOLY_BURIAL_GROUND_OPENING`.
 const BURIAL_GROUND_OPENING: i32 = 24;
 
 /// Lines for a player who has not heard of Solina's tomb yet.
 const BOOK_LINES: [i32; 3] = [
-    1029452, // It seems that you cannot remember to the room of the watcher who found the book.
-    1029450, // We must search high and low in every room for the reading desk that contains the book we seek.
-    1029451, // Remember the content of the books that you found. You can't take them out with you.
+    1_029_452, // It seems that you cannot remember to the room of the watcher who found the book.
+    1_029_450, // We must search high and low in every room for the reading desk that contains the book we seek.
+    1_029_451, // Remember the content of the books that you found. You can't take them out with you.
 ];
 /// To remove the barrier, you must find the relics that fit the barrier and
 /// activate the device.
-const RELIC_LINE: i32 = 1029552;
+const RELIC_LINE: i32 = 1_029_552;
 /// The guardian of the seal doesn't seem to get injured at all until the
 /// barrier is destroyed.
-const FIGHT_LINE: i32 = 1029550;
+const FIGHT_LINE: i32 = 1_029_550;
 
 const START_NPCS: &[i32] = &[
     ODD_GLOBE,
@@ -86,6 +86,7 @@ const TALK_NPCS: &[i32] = &[
 pub struct SsqMonasteryOfSilence;
 
 /// The player's monastery, if they are in one.
+#[must_use]
 pub fn monastery_of(ctx: &QuestCtx) -> Option<i32> {
     world_of(ctx, TEMPLATE_ID)
 }

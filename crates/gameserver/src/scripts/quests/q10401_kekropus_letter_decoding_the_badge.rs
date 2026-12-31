@@ -17,8 +17,8 @@ const SOE_TOWN_OF_ADEN: i32 = 37115;
 const SOE_FORSAKEN_PLAINS: i32 = 37028;
 
 const MIN_LEVEL: i32 = 56;
-const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_61: i32 = 1802569;
-const FORSAKEN_PLAINS_IS_A_GOOD_HUNTING_ZONE: i32 = 1802555;
+const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_61: i32 = 1_802_569;
+const FORSAKEN_PLAINS_IS_A_GOOD_HUNTING_ZONE: i32 = 1_802_555;
 
 pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     name: QUEST_NAME,
@@ -26,7 +26,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     letter: Letter {
         quest_id: 10401,
         start_soe: SOE_TOWN_OF_ADEN,
-        teleport: (147540, 24661, -1984),
+        teleport: (147_540, 24661, -1984),
         ertheia: false,
         start_sound: "Npcdialog1.kekrops_quest_4",
         min_level: MIN_LEVEL,
@@ -37,7 +37,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     ext: ["html", "html"],
     reward_page: "02",
     scrolls: [SOE_TOWN_OF_ADEN, SOE_FORSAKEN_PLAINS],
-    reward: (731010, 175),
+    reward: (731_010, 175),
     reward_level: MIN_LEVEL,
     farewell: GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_61,
     good_hunting_zone: FORSAKEN_PLAINS_IS_A_GOOD_HUNTING_ZONE,

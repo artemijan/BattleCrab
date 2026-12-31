@@ -18,7 +18,7 @@ const MONSTERS: [i32; 10] = [
 ];
 const MIN_LEVEL: i32 = 97;
 const KILL_COUNT_VAR: &str = "KillCount";
-const ELIMINATE_THE_PAGANS_IN_THE_ANTEROOM: (i32, bool) = (538951, true);
+const ELIMINATE_THE_PAGANS_IN_THE_ANTEROOM: (i32, bool) = (538_951, true);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

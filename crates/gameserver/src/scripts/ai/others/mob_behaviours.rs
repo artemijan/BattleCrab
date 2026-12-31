@@ -202,7 +202,7 @@ impl QuestScript for PolymorphingOnAttack {
         else {
             return;
         };
-        if hp > (max_hp as f64 * morph.hp_percent as f64) / 100.0 {
+        if hp > (f64::from(max_hp) * f64::from(morph.hp_percent)) / 100.0 {
             return;
         }
         if ctx.roll(100) >= morph.chance {
@@ -309,19 +309,13 @@ impl QuestScript for TimakOrcTroopLeader {
         if crate::game_loop::npc::minions::count_spawned_minions(ctx.world, ctx.npc) >= 3 {
             return;
         }
-        let privates: Vec<i32> = ctx
-            .world
-            .data
-            .npc_data
-            .get(ctx.npc_id)
-            .map(|t| {
-                t.minions
-                    .iter()
-                    .filter(|m| m.group == "Privates")
-                    .map(|m| m.npc_id)
-                    .collect()
-            })
-            .unwrap_or_default();
+        let privates: Vec<i32> = ctx.world.data.npc_data.get(ctx.npc_id).map_or_default(|t| {
+            t.minions
+                .iter()
+                .filter(|m| m.group == "Privates")
+                .map(|m| m.npc_id)
+                .collect()
+        });
         for npc_id in privates {
             let already_out =
                 crate::game_loop::npc::minions::minion_of_id_alive(ctx.world, ctx.npc, npc_id);
@@ -391,9 +385,9 @@ impl QuestScript for FleeMonsters {
         };
         // `Util.calculateAngleFrom(attacker, npc)` — the direction that points
         // from the attacker to the mob, i.e. straight away.
-        let radians = ((npc_pos.y - att_pos.y) as f64).atan2((npc_pos.x - att_pos.x) as f64);
-        let dest_x = (npc_pos.x as f64 + FLEE_DISTANCE * radians.cos()) as i32;
-        let dest_y = (npc_pos.y as f64 + FLEE_DISTANCE * radians.sin()) as i32;
+        let radians = f64::from(npc_pos.y - att_pos.y).atan2(f64::from(npc_pos.x - att_pos.x));
+        let dest_x = (f64::from(npc_pos.x) + FLEE_DISTANCE * radians.cos()) as i32;
+        let dest_y = (f64::from(npc_pos.y) + FLEE_DISTANCE * radians.sin()) as i32;
         let (vx, vy, vz) = ctx
             .world
             .geo_of(npc)

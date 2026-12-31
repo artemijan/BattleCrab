@@ -17,8 +17,8 @@ const SOE_TOWN_OF_ADEN: i32 = 37116;
 const SOE_FIELDS_OF_MASSACRE: i32 = 37029;
 
 const MIN_LEVEL: i32 = 61;
-const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_65: i32 = 1802570;
-const FIELDS_OF_MASSACRE_IS_A_GOOD_HUNTING_ZONE: i32 = 1802556;
+const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_65: i32 = 1_802_570;
+const FIELDS_OF_MASSACRE_IS_A_GOOD_HUNTING_ZONE: i32 = 1_802_556;
 
 pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     name: QUEST_NAME,
@@ -26,7 +26,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     letter: Letter {
         quest_id: 10404,
         start_soe: SOE_TOWN_OF_ADEN,
-        teleport: (147619, 24681, -1984),
+        teleport: (147_619, 24681, -1984),
         ertheia: false,
         start_sound: "Npcdialog1.kekrops_quest_5",
         min_level: MIN_LEVEL,
@@ -37,7 +37,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     ext: ["html", "html"],
     reward_page: "02",
     scrolls: [SOE_TOWN_OF_ADEN, SOE_FIELDS_OF_MASSACRE],
-    reward: (807240, 193),
+    reward: (807_240, 193),
     reward_level: MIN_LEVEL,
     farewell: GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_65,
     good_hunting_zone: FIELDS_OF_MASSACRE_IS_A_GOOD_HUNTING_ZONE,

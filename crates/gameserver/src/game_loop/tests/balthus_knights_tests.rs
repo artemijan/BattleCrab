@@ -271,7 +271,7 @@ fn the_charge_goes_to_its_end(class: i32, race: i32, friend: i32, cond: i32, wea
     menu(&mut world, PLAYER, calls, 10555, 1);
     assert_eq!(item_count(&world, PLAYER, weapon), 1, "one only");
     pass_with_sweeps(&mut world, 6);
-    assert!(alive(&world, id, friend).is_empty());
+    commons::assert_empty!(alive(&world, id, friend));
 
     breathe(&mut world, id);
     pass_with_sweeps(&mut world, 7);
@@ -281,7 +281,7 @@ fn the_charge_goes_to_its_end(class: i32, race: i32, friend: i32, cond: i32, wea
     breathe(&mut world, id);
     breathe(&mut world, id);
     pass_with_sweeps(&mut world, 8);
-    assert!(alive(&world, id, OTHER_SHAPE).is_empty());
+    commons::assert_empty!(alive(&world, id, OTHER_SHAPE));
     assert!(alive(&world, id, STIG).is_empty() && alive(&world, id, TARTI).is_empty());
     assert_eq!(quest_cond(&world, PLAYER, Q10555), Some(15));
 

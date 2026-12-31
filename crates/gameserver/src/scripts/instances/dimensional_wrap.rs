@@ -56,48 +56,48 @@ const WARP_CRYSTAL: i32 = 39597;
 const LAST_FLOOR: i32 = 35;
 /// Past here Einster lets stragglers catch up.
 const ABYSS: i32 = 20;
-const ABYSS_AT: (i32, i32, i32) = (-76136, -216216, 4040);
+const ABYSS_AT: (i32, i32, i32) = (-76136, -216_216, 4040);
 
 /// (event, floor, where, the quest that opens it)
 const WAYS_UP: [(&str, i32, (i32, i32, i32), &str); 5] = [
     (
         "send_6_f",
         6,
-        (-219544, 248776, 3360),
+        (-219_544, 248_776, 3360),
         "Q10801_TheDimensionalWarpPart1",
     ),
     (
         "send_11_f",
         11,
-        (-206756, 242009, 6584),
+        (-206_756, 242_009, 6584),
         "Q10802_TheDimensionalWarpPart2",
     ),
     (
         "send_16_f",
         16,
-        (-219813, 248484, 9928),
+        (-219_813, 248_484, 9928),
         "Q10803_TheDimensionalWarpPart3",
     ),
     ("send_21_f", 21, ABYSS_AT, "Q10804_TheDimensionalWarpPart4"),
     (
         "send_26_f",
         26,
-        (-87191, -210129, 6984),
+        (-87191, -210_129, 6984),
         "Q10805_TheDimensionalWarpPart5",
     ),
 ];
 
 const TOP_CENTER: i32 = 2;
 
-const DIMENSIONAL_WARP_LV_S1: i32 = 1802575;
-const S1_SECONDS_ADDED: i32 = 1802609;
-const DIMENSIONAL_IMP_CRY: i32 = 1802624;
-const UNWORLDLY_IMP_CRY: i32 = 1802625;
-const ABYSSAL_IMP_CRY: i32 = 1802626;
-const ENERGY_HAS_DISSIPATED: i32 = 1802593;
-const ZONE_WILL_CLOSE_SOON: i32 = 1802704;
+const DIMENSIONAL_WARP_LV_S1: i32 = 1_802_575;
+const S1_SECONDS_ADDED: i32 = 1_802_609;
+const DIMENSIONAL_IMP_CRY: i32 = 1_802_624;
+const UNWORLDLY_IMP_CRY: i32 = 1_802_625;
+const ABYSSAL_IMP_CRY: i32 = 1_802_626;
+const ENERGY_HAS_DISSIPATED: i32 = 1_802_593;
+const ZONE_WILL_CLOSE_SOON: i32 = 1_802_704;
 /// Do you know who it is that you face? … an important part of battle.
-const ARCHON_LINES: std::ops::RangeInclusive<i32> = 1802594..=1802599;
+const ARCHON_LINES: std::ops::RangeInclusive<i32> = 1_802_594..=1_802_599;
 
 /// Deaths in a thousand that bring an imp.
 const CHANCE: &str = "chance";

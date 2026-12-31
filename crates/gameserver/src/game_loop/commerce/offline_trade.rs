@@ -251,18 +251,16 @@ pub(crate) fn store_trader(world: &World, object_id: i32) {
             let title = world
                 .objects
                 .get_component::<PrivateStore>(&object_id)
-                .map(|s| s.title.clone())
-                .unwrap_or_default();
+                .map_or_default(|s| s.title.clone());
             let items = world
                 .objects
                 .get_component::<Player>(&object_id)
-                .map(|p| {
+                .map_or_default(|p| {
                     p.sell_buff_list
                         .iter()
                         .map(|&(skill_id, price)| (skill_id, 0, price))
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             (title, items)
         }
         STORE_SELL | STORE_PACKAGE_SELL => {
@@ -316,7 +314,7 @@ pub(crate) fn store_trader(world: &World, object_id: i32) {
         store_type: if selling_buffs {
             STORE_SELL_BUFFS
         } else {
-            store_type as i32
+            i32::from(store_type)
         },
         title,
         items,
@@ -408,9 +406,9 @@ pub(crate) fn handle_voiced_offline(world: &mut World, client_id: u32) {
         s.send(sp::action_failed());
         return;
     }
-    s.send(sp::confirm_dlg(
-        sp::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32,
-    ));
+    s.send(sp::confirm_dlg(i32::from(
+        sp::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME,
+    )));
 }
 
 /// Java's `!isInInstance() && !isInVehicle() && canLogout()`, shared by the
@@ -482,7 +480,7 @@ pub(crate) fn restore_offline_traders(world: &mut World, traders: Vec<db::Offlin
     for row in traders {
         // Java `OFFLINE_MAX_DAYS`: a shop older than the limit is not brought
         // back (0 disables the check).
-        if cfg.max_days > 0 && row.time + (cfg.max_days as i64) * 86_400_000 <= now {
+        if cfg.max_days > 0 && row.time + i64::from(cfg.max_days) * 86_400_000 <= now {
             let _ = world.db.send(db::DbCommand::ClearOfflineTrader {
                 char_id: row.char.object_id,
             });

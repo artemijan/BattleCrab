@@ -217,7 +217,7 @@ fn the_demonic_ones_take_a_room_of_harnak() {
     pass(&mut world, 80);
     assert_eq!(all(&mut world, 22939..=22946).len(), 12, "back again");
     pass(&mut world, 525);
-    assert!(all(&mut world, 22939..=22946).is_empty());
+    commons::assert_empty!(all(&mut world, 22939..=22946));
     assert_eq!(all(&mut world, 22931..=22937).len(), 24);
 }
 
@@ -247,7 +247,7 @@ fn the_alarm_dies_down() {
         &seen_after(&mut world, &mut rx, |w| pass(w, 40)),
         1_600_071
     ));
-    assert!(all(&mut world, 22939..=22946).is_empty());
+    commons::assert_empty!(all(&mut world, 22939..=22946));
 }
 
 /// Who glowed is avenged: another of its kind comes and goes for the killer.

@@ -31,14 +31,17 @@ impl SellBuffData {
     }
 
     /// Java `ALLOWED_BUFFS.contains(skill.getId())`.
+    #[must_use]
     pub fn allows(&self, skill_id: i32) -> bool {
         self.allowed.contains(&skill_id)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.allowed.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.allowed.is_empty()
     }

@@ -50,6 +50,7 @@ fn hit_flags(hit: &AttackHit) -> i32 {
 /// player attacker's active ruby, else sapphire, else 0
 /// (`brooch_jewel::soulshot_visual_substitute`).
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn attack(
     attacker_object_id: i32,
     soulshot_visual: i32,
@@ -118,16 +119,17 @@ pub struct DieOptions {
 ///
 /// `opts.use_feather` is the fixed-resurrection button; the adventurer's-song
 /// flag stays false, as Java writes it.
+#[must_use]
 pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     opcodes::DIE.packet(&[
         I32(object_id),
-        I32(opts.to_village as i32),
-        I32(opts.to_clan_hall as i32),
-        I32(opts.to_castle as i32),
-        I32(opts.to_outpost as i32), // siege HQ / base camp
-        I32(opts.sweepable as i32),
-        I32(opts.use_feather as i32),
-        I32(opts.to_fortress as i32),
+        I32(i32::from(opts.to_village)),
+        I32(i32::from(opts.to_clan_hall)),
+        I32(i32::from(opts.to_castle)),
+        I32(i32::from(opts.to_outpost)), // siege HQ / base camp
+        I32(i32::from(opts.sweepable)),
+        I32(i32::from(opts.use_feather)),
+        I32(i32::from(opts.to_fortress)),
         I32(0), // disables feather button timer
         I32(0), // adventure's song
         U8(0),  // hide die animation
@@ -148,6 +150,7 @@ pub mod wait_type {
 /// Port of `serverpackets/ChangeWaitType` (0x29) — tells every observing
 /// client to drop the character into (or out of) the fake-death pose. Carries
 /// the position so late-arriving observers place the body correctly.
+#[must_use]
 pub fn change_wait_type(object_id: i32, move_type: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
     opcodes::CHANGE_WAIT_TYPE.ints(&[object_id, move_type, x, y, z])
 }
@@ -155,28 +158,33 @@ pub fn change_wait_type(object_id: i32, move_type: i32, x: i32, y: i32, z: i32) 
 /// Port of `serverpackets/ChairSit` — the player sits on the static object
 /// whose template id (`StaticObject.getId()`, not its object id) is
 /// `static_object_id`.
+#[must_use]
 pub fn chair_sit(object_id: i32, static_object_id: i32) -> Vec<u8> {
     opcodes::CHAIR_SIT.ints(&[object_id, static_object_id])
 }
 
 /// Port of `serverpackets/Revive`.
+#[must_use]
 pub fn revive(object_id: i32) -> Vec<u8> {
     opcodes::REVIVE.ints(&[object_id])
 }
 
 /// Port of `serverpackets/AutoAttackStart` — combat stance begins.
+#[must_use]
 pub fn auto_attack_start(object_id: i32) -> Vec<u8> {
     opcodes::AUTO_ATTACK_START.ints(&[object_id])
 }
 
 /// Port of `serverpackets/AutoAttackStop` — combat stance ends (15 s after
 /// the last swing, `AttackStanceTaskManager.COMBAT_TIME`).
+#[must_use]
 pub fn auto_attack_stop(object_id: i32) -> Vec<u8> {
     opcodes::AUTO_ATTACK_STOP.ints(&[object_id])
 }
 
 /// Port of `serverpackets/Dice` — the die lands at `(x, y, z)` showing
 /// `number`. Broadcast to the roller and everyone who can see them.
+#[must_use]
 pub fn dice(object_id: i32, item_id: i32, number: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
     opcodes::DICE.ints(&[object_id, item_id, number, x, y, z])
 }
@@ -184,6 +192,7 @@ pub fn dice(object_id: i32, item_id: i32, number: i32, x: i32, y: i32, z: i32) -
 /// Port of `serverpackets/SocialAction` (also carries the level-up effect,
 /// `SocialAction.LEVEL_UP` = 2122).
 pub const SOCIAL_ACTION_LEVEL_UP: i32 = 2122;
+#[must_use]
 pub fn social_action(object_id: i32, action_id: i32) -> Vec<u8> {
     opcodes::SOCIAL_ACTION.ints(&[object_id, action_id, 0])
 }
@@ -197,6 +206,7 @@ pub mod magic_attack_info {
 }
 
 /// `ExMagicAttackInfo` — the popup `type` over `target`, as `caster` sees it.
+#[must_use]
 pub fn ex_magic_attack_info(caster: i32, target: i32, kind: i32) -> Vec<u8> {
     opcodes::EX_MAGIC_ATTACK_INFO.ints(&[caster, target, kind])
 }
@@ -206,27 +216,32 @@ pub fn ex_magic_attack_info(caster: i32, target: i32, kind: i32) -> Vec<u8> {
 // ---------------------------------------------------------------------------
 
 /// `ExDuelAskStart` — "X challenges you to a duel" prompt.
+#[must_use]
 pub fn ex_duel_ask_start(requestor_name: &str, party_duel: i32) -> Vec<u8> {
     opcodes::EX_DUEL_ASK_START.packet(&[Str(requestor_name), I32(party_duel)])
 }
 
 /// `ExDuelReady` — the countdown finished; the client shows "ready".
+#[must_use]
 pub fn ex_duel_ready(party_duel: i32) -> Vec<u8> {
     opcodes::EX_DUEL_READY.ints(&[party_duel])
 }
 
 /// `ExDuelStart` — the duel is live.
+#[must_use]
 pub fn ex_duel_start(party_duel: i32) -> Vec<u8> {
     opcodes::EX_DUEL_START.ints(&[party_duel])
 }
 
 /// `ExDuelEnd` — closes the duel UI.
+#[must_use]
 pub fn ex_duel_end(party_duel: i32) -> Vec<u8> {
     opcodes::EX_DUEL_END.ints(&[party_duel])
 }
 
 /// `ExDuelUpdateUserInfo` — the opponent's bars in the duel panel.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn ex_duel_update_user_info(
     name: &str,
     object_id: i32,
@@ -254,11 +269,13 @@ pub fn ex_duel_update_user_info(
 }
 
 /// `ExAskCoupleAction`: `requester` asks for couple social `action_id`.
+#[must_use]
 pub fn ex_ask_couple_action(requester: i32, action_id: i32) -> Vec<u8> {
     opcodes::EX_ASK_COUPLE_ACTION.ints(&[action_id, requester])
 }
 
 /// `ExRotation`: the character turns to `heading`.
+#[must_use]
 pub fn ex_rotation(object_id: i32, heading: i32) -> Vec<u8> {
     opcodes::EX_ROTATION.ints(&[object_id, heading])
 }

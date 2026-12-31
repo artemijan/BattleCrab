@@ -11,7 +11,7 @@ use geo::{NSWE_ALL, NSWE_NORTH, synthetic_region};
 
 const DIST: &str = data::DIST_GAME;
 
-/// Region 20_18 covers world x,y ∈ [0, 32768): flat-ish ground at z = 0, with
+/// Region `20_18` covers world x,y ∈ [0, 32768): flat-ish ground at z = 0, with
 /// local cell column x == 10 walled off (no exits at all), so the panels have
 /// both open and blocked cells to render.
 fn install_region(world: &mut World) {

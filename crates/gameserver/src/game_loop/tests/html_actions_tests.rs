@@ -1,5 +1,5 @@
 //! The html action registry, the NPC
-//! StatusUpdate on MP spent, the visual id of another player's item rows and
+//! `StatusUpdate` on MP spent, the visual id of another player's item rows and
 //! headed teleports.
 
 use super::*;

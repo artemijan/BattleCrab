@@ -62,7 +62,7 @@ fn increase_caps_the_weekly_score() {
     );
     contribution::increase(&mut world, A, 5);
     assert_eq!(vars(&world, A).total, 120);
-    assert!(drain(&mut a).is_empty());
+    commons::assert_empty!(drain(&mut a));
 }
 
 fn contribution_info(pkts: &[Vec<u8>]) -> Option<Vec<i32>> {
@@ -95,7 +95,7 @@ fn info_and_reward() {
 
     // Total 50 < 100: silent.
     send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]);
-    assert!(drain(&mut a).is_empty());
+    commons::assert_empty!(drain(&mut a));
 
     helpers::set_player_var_int(&mut world, A, CLAN_CONTRIBUTION_TOTAL, 100);
     for n in 1..=5 {

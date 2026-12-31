@@ -1,4 +1,4 @@
-//! The path-worker service (THREADING_MODEL §1): pathfinding runs off
+//! The path-worker service (`THREADING_MODEL` §1): pathfinding runs off
 //! the game thread on one dedicated worker that shares the read-only geodata
 //! (`Arc<GeoEngine>`). Java calls `PathFinding.findPath` synchronously
 //! inside `Creature.moveToLocation`; here the game thread sends a
@@ -66,7 +66,7 @@ pub struct PathEventTx(
 impl PathEventTx {
     /// An `Err` means the game thread is gone — the worker exits on it.
     pub fn send(&self, event: PathEvent) -> Result<(), std::sync::mpsc::SendError<()>> {
-        (self.0)(event)
+        self.0(event)
     }
 }
 
@@ -140,7 +140,7 @@ pub fn spawn(
                 let mut path = find_path(view, &cfg, from, to, playable);
                 let mut to = to;
                 if attackable
-                    && !path.as_ref().is_some_and(|p| p.len() > 1)
+                    && path.as_ref().is_none_or(|p| p.len() <= 1)
                     && let Some((grid_path, x, y)) = attackable_grid_search(view, &cfg, from, to)
                 {
                     path = Some(grid_path);

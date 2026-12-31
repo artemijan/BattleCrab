@@ -68,8 +68,7 @@ pub(crate) fn on_join(world: &mut World, player_oid: i32, pledge_type: i32) {
     let level = world
         .objects
         .get_component::<Player>(&player_oid)
-        .map(|p| p.level)
-        .unwrap_or(0);
+        .map_or(0, |p| p.level);
     set_academy_level(world, player_oid, level);
 }
 
@@ -80,8 +79,9 @@ pub(crate) fn on_leave_clan(world: &mut World, player_oid: i32) {
     let (was_academy, apprentice, sponsor) = world
         .objects
         .get_component::<Player>(&player_oid)
-        .map(|p| (p.lvl_joined_academy > 0, p.apprentice, p.sponsor))
-        .unwrap_or((false, 0, 0));
+        .map_or((false, 0, 0), |p| {
+            (p.lvl_joined_academy > 0, p.apprentice, p.sponsor)
+        });
     if was_academy {
         set_academy_level(world, player_oid, 0);
     }
@@ -361,8 +361,5 @@ pub(crate) fn partner_name(world: &World, clan_id: i32, char_id: i32) -> String 
         .clans
         .get(&clan_id)
         .and_then(|c| c.members.iter().find(|m| m.char_id == partner))
-        .map(|m| m.name.clone())
-        // Java literally returns the string "Error" when the id names nobody
-        // in the clan; kept, since it is what a GM would see and chase.
-        .unwrap_or_else(|| "Error".to_string())
+        .map_or_else(|| "Error".to_string(), |m| m.name.clone())
 }

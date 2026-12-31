@@ -1,4 +1,4 @@
-//! `EffectPoint` totems (G19, PLAN_G19_SYMBOLS.md) — the seals the `SummonNpc`
+//! `EffectPoint` totems (G19, `PLAN_G19_SYMBOLS.md`) — the seals the `SummonNpc`
 //! effect drops at a ground point (Symbol of Noise, Day of Doom,
 //! Anti-summoning Field). Java splits this between
 //! `effecthandlers/SummonNpc.java` (the spawn) and

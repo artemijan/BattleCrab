@@ -76,8 +76,7 @@ pub(crate) fn cc_or_party_members(world: &World, party_id: u32) -> Vec<i32> {
         None => world
             .parties
             .get(&party_id)
-            .map(|p| p.members.clone())
-            .unwrap_or_default(),
+            .map_or_default(|p| p.members.clone()),
     }
 }
 
@@ -112,18 +111,14 @@ pub(crate) fn broadcast_sm_to_cc(world: &World, cc_id: u32, message_id: i16, par
 
 /// `Party.getLevel()` — the highest member level.
 pub(crate) fn party_level(world: &World, party_id: u32) -> i32 {
-    world
-        .parties
-        .get(&party_id)
-        .map(|p| {
-            p.members
-                .iter()
-                .filter_map(|m| world.objects.get_component::<Player>(m))
-                .map(|pl| pl.level)
-                .max()
-                .unwrap_or(0)
-        })
-        .unwrap_or(0)
+    world.parties.get(&party_id).map_or(0, |p| {
+        p.members
+            .iter()
+            .filter_map(|m| world.objects.get_component::<Player>(m))
+            .map(|pl| pl.level)
+            .max()
+            .unwrap_or(0)
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -227,7 +222,11 @@ pub(crate) fn handle_request_ex_ask_join_mpcc(world: &mut World, client_id: u32,
 
     // The dialog always goes to the target *party's leader*, not the clicked
     // player.
-    let Some(target_leader) = world.parties.get(&target_party).map(|p| p.leader()) else {
+    let Some(target_leader) = world
+        .parties
+        .get(&target_party)
+        .map(data::model::party::Party::leader)
+    else {
         return;
     };
     if crate::game_loop::character::requests::is_processing_request(world, target_leader) {
@@ -463,8 +462,7 @@ pub(crate) fn handle_request_ex_oust_from_mpcc(world: &mut World, client_id: u32
     let ousted_leader_name = world
         .parties
         .get(&target_party)
-        .map(|p| player_name_or_empty(world, p.leader()))
-        .unwrap_or_default();
+        .map_or_default(|p| player_name_or_empty(world, p.leader()));
 
     remove_party_from_channel(world, cc_id, target_party);
     broadcast_to_party(
@@ -509,8 +507,7 @@ pub(crate) fn handle_request_ex_mpcc_show_party_members_info(
     let members: Vec<PartyMemberInfoView> = world
         .parties
         .get(&party_id)
-        .map(|p| p.members.clone())
-        .unwrap_or_default()
+        .map_or_default(|p| p.members.clone())
         .into_iter()
         .filter_map(|oid| {
             world
@@ -581,8 +578,7 @@ pub(crate) fn on_party_leader_changed(
     let level = world
         .objects
         .get_component::<Player>(&new_leader)
-        .map(|p| p.level)
-        .unwrap_or(0);
+        .map_or(0, |p| p.level);
     let Some(cc) = world.command_channels.get_mut(&cc_id) else {
         return;
     };
@@ -646,8 +642,7 @@ fn cc_room_member_views(world: &World, room_id: i32) -> Vec<MpccRoomMemberView> 
     world
         .matching_rooms
         .get(room_id)
-        .map(|r| r.all_members())
-        .unwrap_or_default()
+        .map_or_default(data::model::matching_room::MatchingRoom::all_members)
         .into_iter()
         .filter_map(|oid| {
             let p = world.objects.get_component::<Player>(&oid)?;
@@ -676,13 +671,11 @@ pub(crate) fn create_cc_room(world: &mut World, leader: i32, party_id: u32) {
     let (title, max_level) = world
         .objects
         .get_component::<Player>(&leader)
-        .map(|p| (p.name.clone(), p.level))
-        .unwrap_or_default();
+        .map_or_default(|p| (p.name.clone(), p.level));
     let loot = world
         .parties
         .get(&party_id)
-        .map(|p| p.distribution.id())
-        .unwrap_or(0);
+        .map_or(0, |p| p.distribution.id());
     let room_id = world.matching_rooms.create_room(
         RoomKind::CommandChannel,
         title,
@@ -726,8 +719,7 @@ pub(crate) fn cc_room_add_member(world: &mut World, room_id: i32, player: i32) -
     let level = world
         .objects
         .get_component::<Player>(&player)
-        .map(|p| p.level)
-        .unwrap_or(0);
+        .map_or(0, |p| p.level);
     let accepted = world
         .matching_rooms
         .get(room_id)
@@ -749,8 +741,7 @@ pub(crate) fn cc_room_add_member(world: &mut World, room_id: i32, player: i32) -
     let (class_id, level) = world
         .objects
         .get_component::<Player>(&player)
-        .map(|p| (p.class_id, p.level))
-        .unwrap_or_default();
+        .map_or_default(|p| (p.class_id, p.level));
     let joiner = MpccRoomMemberView {
         object_id: player,
         name: name.clone(),
@@ -795,8 +786,7 @@ pub(crate) fn cc_room_remove_member(world: &mut World, room_id: i32, player: i32
         let members: Vec<i32> = world
             .matching_rooms
             .get(room_id)
-            .map(|r| r.all_members())
-            .unwrap_or_default();
+            .map_or_default(data::model::matching_room::MatchingRoom::all_members);
         let views = cc_room_member_views(world, room_id);
         let info = cc_room_info_packet(world, room_id);
         for oid in members {
@@ -915,8 +905,7 @@ pub(crate) fn handle_request_ex_manage_mpcc_room(world: &mut World, client_id: u
     let members: Vec<i32> = world
         .matching_rooms
         .get(pkt.room_id)
-        .map(|r| r.all_members())
-        .unwrap_or_default();
+        .map_or_default(data::model::matching_room::MatchingRoom::all_members);
     if let Some(info) = cc_room_info_packet(world, pkt.room_id) {
         for oid in members {
             send_to_player(world, oid, info.clone());
@@ -1005,12 +994,11 @@ pub(crate) fn handle_request_ex_mpcc_partymaster_list(world: &mut World, client_
     for oid in world
         .matching_rooms
         .get(room_id)
-        .map(|r| r.all_members())
-        .unwrap_or_default()
+        .map_or_default(data::model::matching_room::MatchingRoom::all_members)
     {
         let Some(leader) = party_id_of(world, oid)
             .and_then(|pid| world.parties.get(&pid))
-            .map(|p| p.leader())
+            .map(data::model::party::Party::leader)
         else {
             continue;
         };
@@ -1136,15 +1124,11 @@ pub(crate) fn is_in_looter_party(world: &World, picker: i32, owner: i32) -> bool
 }
 
 fn get_party_info(world: &World, party_id: u32) -> (String, i32, i32) {
-    world
-        .parties
-        .get(&party_id)
-        .map(|p| {
-            (
-                player_name_or_empty(world, p.leader()),
-                p.leader(),
-                p.members.len() as i32,
-            )
-        })
-        .unwrap_or_default()
+    world.parties.get(&party_id).map_or_default(|p| {
+        (
+            player_name_or_empty(world, p.leader()),
+            p.leader(),
+            p.members.len() as i32,
+        )
+    })
 }

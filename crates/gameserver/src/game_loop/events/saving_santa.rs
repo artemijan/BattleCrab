@@ -2,6 +2,7 @@
 //! the script `scripts::events::saving_santa`, started as a long-time event; the state
 //! lives here so that `World` does not name the script.
 
+use std::collections::HashMap;
 #[derive(Debug)]
 pub struct SavingSantaState {
     pub(crate) santa_free: bool,
@@ -24,7 +25,7 @@ impl Default for SavingSantaState {
             open_for_challenge: false,
             choice: 0,
             thomas: 0,
-            visited: Default::default(),
+            visited: HashMap::default(),
         }
     }
 }

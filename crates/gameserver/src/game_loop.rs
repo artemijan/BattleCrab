@@ -1,4 +1,4 @@
-//! The game thread and its 100 ms tick loop (THREADING_MODEL §2).
+//! The game thread and its 100 ms tick loop (`THREADING_MODEL` §2).
 //!
 //! Runs on one dedicated OS thread that owns [`World`]. The base tick is 100 ms,
 //! matching Java's `GameTimeTaskManager` and high-priority task-manager rate.
@@ -98,7 +98,7 @@ fn ground_item_store_period(world: &World) -> Option<u64> {
 }
 
 /// A tick that runs longer than this is the failure mode of the single-thread
-/// design, so it must be visible from day one (THREADING_MODEL §4 rule 4).
+/// design, so it must be visible from day one (`THREADING_MODEL` §4 rule 4).
 const TICK_OVERRUN_WARN: Duration = Duration::from_millis(50);
 
 /// How often the staggered autosave sweep runs — every 1 s (10 ticks), the same
@@ -141,6 +141,7 @@ pub struct Shutdown {
 }
 
 impl Shutdown {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -156,6 +157,7 @@ impl Shutdown {
         self.request();
     }
 
+    #[must_use]
     pub fn is_requested(&self) -> bool {
         self.requested.load(Ordering::SeqCst)
     }
@@ -163,6 +165,7 @@ impl Shutdown {
     /// Java's exit status for the stop: `System.exit(2)` after a restart
     /// countdown, 0 for a shutdown countdown or a signal (`SIGTERM`, the JVM
     /// hook's normal exit). The start scripts restart the server on 2.
+    #[must_use]
     pub fn exit_code(&self) -> u8 {
         if self.restart.load(Ordering::SeqCst) {
             2
@@ -206,6 +209,7 @@ pub struct GameThreadChannels {
 
 /// Spawn the game thread. Returns its join handle so `main` can wait for the
 /// final tick (drain + save) before exiting.
+#[must_use]
 pub fn spawn(shutdown: Shutdown, ch: GameThreadChannels) -> JoinHandle<()> {
     std::thread::Builder::new()
         .name("game-thread".to_string())
@@ -255,6 +259,10 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     // the thread is built; `//server_login`'s page prints it back, and
     // `//server_max_player` overwrites it.
     world.login.max_players = world.cfg.server.maximum_online_users;
+    if !world.cfg.olympiad.enabled {
+        world.quests = Arc::new(world.quests.without(&olympiad::SCRIPTS));
+        info!("Olympiad: disabled.");
+    }
     // `Config.ALT_DEV_NO_QUESTS` — Java returns from
     // `ScriptEngineManager.executeScriptList()` before loading anything, so
     // despite the name it drops **every** script (AI and events included), not

@@ -65,7 +65,7 @@ pub struct Skill {
     pub level: i32,
     pub name: String,
     /// Java `displayId` where the XML sets one (`None`: the id itself). Only
-    /// three custom skills on this dist do (the mount dragons, TvT's Ghost
+    /// three custom skills on this dist do (the mount dragons, `TvT`'s Ghost
     /// Walking).
     pub display_id: Option<i32>,
     /// `<icon>` — the client-side icon path (Java `Skill.getIcon()`, default
@@ -113,7 +113,7 @@ pub struct Skill {
     /// Read through [`Skill::affect_limit`], which reproduces Java's roll.
     pub affect_limit: (i32, i32),
     /// Java `_fanRange` from `<fanRange>` — `unk;startDegree;fanAffectRange;
-    /// fanAffectAngle`, the geometry behind the FAN/SQUARE/RING_RANGE scopes.
+    /// fanAffectAngle`, the geometry behind the `FAN/SQUARE/RING_RANGE` scopes.
     /// `[1]` rotates the arc/rect off the caster's heading, `[2]` is the fan
     /// radius / rect length / ring inner radius, `[3]` the fan's full angle /
     /// rect width. `[0]` is never read (non-zero exactly once in the dist).
@@ -252,7 +252,7 @@ pub struct Skill {
     pub stay_after_death: bool,
     /// Java `Skill.isDeleteAbnormalOnLeave()` (`<deleteAbnormalOnLeave>`,
     /// default false): the buff is not written to the effect save, so it is
-    /// gone at the next login. Eight skills carry it (the TvT team transforms
+    /// gone at the next login. Eight skills carry it (the `TvT` team transforms
     /// 6035/6036 among them).
     pub delete_abnormal_on_leave: bool,
     /// Java `Skill.canCastWhileDisabled()` (`<canCastWhileDisabled>`, default
@@ -383,7 +383,7 @@ pub struct Skill {
     pub attribute_type: Option<crate::model::stats::Element>,
     pub attribute_value: i32,
     /// The enchant sub-level this instance was built for (0 = unenchanted;
-    /// 1001–3020 = an enchant-route step — PLAN_G19_SKILL_ENCHANT.md).
+    /// 1001–3020 = an enchant-route step — `PLAN_G19_SKILL_ENCHANT.md`).
     pub sub_level: i32,
     /// Java `Skill._conditionLists` — the parsed `<conditions>` /
     /// `<targetConditions>` / `<passiveConditions>` blocks
@@ -398,7 +398,7 @@ pub struct Skill {
     /// A condition name this port doesn't implement is **not** in these lists
     /// — it is recorded by `SkillGaps` instead and the skill behaves as if it
     /// weren't declared, which is what the port did for every condition before
-    /// G34 S1. See PLAN_G34_SKILL_PARITY.md §S1.
+    /// G34 S1. See `PLAN_G34_SKILL_PARITY.md` §S1.
     /// Java `<basicProperty>` (390 learnable skills declare one). See
     /// [`BasicProperty`] — this is what ties a debuff into the stun-lock
     /// resistance chain.
@@ -453,6 +453,7 @@ pub enum PercentType {
 }
 
 impl PercentType {
+    #[must_use]
     pub fn test(self, current: i32, amount: i32) -> bool {
         match self {
             Self::More => current >= amount,
@@ -630,13 +631,14 @@ pub enum BuffSlot {
 
 impl Skill {
     /// Whether one of the skill's general effects is what `pred` looks for.
-    pub fn has_effect(&self, pred: impl Fn(&effects::SkillEffect) -> bool) -> bool {
+    pub fn has_effect(&self, pred: impl Fn(&SkillEffect) -> bool) -> bool {
         self.effects.iter().any(pred)
     }
 
     /// `SystemMessage.addSkillName(Skill)`: a skill shown under another id
     /// (`getId() != getDisplayId()`) is named by its text; any other by its
     /// id, level and sub-level.
+    #[must_use]
     pub fn name_param(&self) -> commons::system_messages::SmParam {
         match self.display_id {
             Some(display) if display != self.id => {
@@ -651,7 +653,7 @@ impl Skill {
     }
 
     /// Java `Skill.hasEffectType(..)`: [`Self::has_effect`] over every scope.
-    fn has_effect_in_any_scope(&self, pred: impl Fn(&effects::SkillEffect) -> bool) -> bool {
+    fn has_effect_in_any_scope(&self, pred: impl Fn(&SkillEffect) -> bool) -> bool {
         [
             &self.effects,
             &self.self_effects,
@@ -668,6 +670,7 @@ impl Skill {
 
     /// `hasEffectType(EffectType.EXTRACT_ITEM)`: a `Restoration` or
     /// `RestorationRandom` in any scope.
+    #[must_use]
     pub fn has_extract_item_effect(&self) -> bool {
         use SkillEffect::{GiveItem, GiveItemRandom};
         self.has_effect_in_any_scope(|e| matches!(e, GiveItem { .. } | GiveItemRandom { .. }))
@@ -675,12 +678,14 @@ impl Skill {
 
     /// `hasEffectType(EffectType.TELEPORT)`: a `Teleport` or `Escape` effect in
     /// any scope.
+    #[must_use]
     pub fn has_teleport_effect(&self) -> bool {
         use SkillEffect::{Escape, Teleport};
         self.has_effect_in_any_scope(|e| matches!(e, Teleport { .. } | Escape { .. }))
     }
 
     /// Java `Skill.isBad()`: `effectPoint < 0` (aggro/debuff/damage skills).
+    #[must_use]
     pub fn is_bad(&self) -> bool {
         self.effect_point < 0
     }
@@ -705,6 +710,7 @@ impl Skill {
 
     /// Java `Skill.isStatic()` — `isMagic == 2`. A static skill's cast time and
     /// reuse are fixed (no attack-speed scaling, no reuse-rate buff).
+    #[must_use]
     pub fn is_static(&self) -> bool {
         self.magic_type == 2
     }
@@ -717,12 +723,14 @@ impl Skill {
     /// a ground skill's only "target" is the caster standing in for the
     /// point (`Ground.java`), so Shadow Snare with a Magic Hold weapon rooted
     /// its own caster.
+    #[must_use]
     pub fn procs_weapon_skills(&self) -> bool {
         self.target_type != TargetType::Ground
             && matches!(self.affect_scope, AffectScope::Single | AffectScope::Other)
     }
 
     /// Java `Skill.isDance()` — `isMagic == 3`, the dance/song pool.
+    #[must_use]
     pub fn is_dance(&self) -> bool {
         self.magic_type == 3
     }
@@ -731,6 +739,7 @@ impl Skill {
     /// `EffectList.getDebuffCount` counts. `_buffType` tests trigger, toggle
     /// and dance before `isDebuff`, so a debuff of one of those kinds is not
     /// counted.
+    #[must_use]
     pub fn is_debuff_type(&self) -> bool {
         self.is_debuff
             && !self.is_triggered_skill
@@ -743,6 +752,7 @@ impl Skill {
     /// (`isMagic == 3`) `DANCE`, an `isDebuff` skill `DEBUFF`, and anything
     /// else a `BUFF` — except a healing potion (`HP_RECOVER`), which is `NONE`
     /// and takes no buff slot. A passive never enters the active list.
+    #[must_use]
     pub fn buff_slot(&self) -> BuffSlot {
         if self.operate_type == OperateType::Passive {
             BuffSlot::Uncapped
@@ -762,6 +772,7 @@ impl Skill {
     }
 
     /// Java `SkillOperateType.isAura()`: `A5`, `A6` and `AU`.
+    #[must_use]
     pub fn is_aura(&self) -> bool {
         matches!(self.operate_code.as_str(), "A5" | "A6" | "AU")
     }
@@ -770,6 +781,7 @@ impl Skill {
     /// `reuseDelayGroup` when one is set, else the skill's own id. Java's
     /// `Skill._reuseHashCode` minus the level/sub-level dimensions —
     /// `Player.reuses` is keyed per skill, not per level.
+    #[must_use]
     pub fn reuse_key(&self) -> i32 {
         if self.reuse_delay_group > 0 {
             self.reuse_delay_group
@@ -790,6 +802,7 @@ impl Skill {
     /// *shed* aggro must not wake the mob it was cast at. The hate *addition*
     /// beside it (`addDamageHate(caster, 0, -effectPoint)`) is **not** gated —
     /// only the AI wake is.
+    #[must_use]
     pub fn has_hate_effect(&self) -> bool {
         [
             &self.effects,
@@ -812,6 +825,7 @@ impl Skill {
 
     /// OR of the [`effect_flag`] bits this skill's effects contribute — Java's
     /// `AbstractEffect.getEffectFlags()` summed over the effect list.
+    #[must_use]
     pub fn effect_flags(&self) -> u64 {
         self.effects.iter().fold(0, |acc, e| {
             acc | match e {
@@ -875,6 +889,7 @@ impl Skill {
 
     /// The abnormal types this skill blocks while active — Java
     /// `EffectList.addBlockedAbnormalTypes` on effect start.
+    #[must_use]
     pub fn blocked_abnormals(&self) -> Vec<String> {
         self.effects
             .iter()
@@ -886,6 +901,7 @@ impl Skill {
             .collect()
     }
 
+    #[must_use]
     pub fn stat_modifier_effects(&self) -> Vec<StatModifierEffect> {
         let one = |stat, amount| StatModifierEffect {
             stat,

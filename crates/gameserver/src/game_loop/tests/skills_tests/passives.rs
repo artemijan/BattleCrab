@@ -35,7 +35,7 @@ fn worn_items(world: &World, items: &[i32]) -> Vec<data::model::char_data::ItemR
 /// and *all* the class's level-1 autoGet skills (`skillTrees`), computed the
 /// same way enter-world does, must show exactly the numbers the Java client
 /// draws — including the Spellcraft-boosted casting speed of 599. Locks in the
-/// finalizer fixes (pDef levelMod + slot-sub, mDef MEN×levelMod, RunSpeedBoost,
+/// finalizer fixes (pDef levelMod + slot-sub, mDef MEN×levelMod, `RunSpeedBoost`,
 /// `(int)` truncation) *and* the armor-conditioned passives end to end.
 ///
 /// The one golden test on shipped data: its numbers were read off the Java

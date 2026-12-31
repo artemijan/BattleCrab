@@ -71,7 +71,9 @@ impl<T: BodyField> BodyField for &[T] {
 /// A trailing field the client may leave out.
 impl<T: BodyField> BodyField for Option<T> {
     fn put(&self, w: &mut PacketWriter) {
-        self.iter().for_each(|field| field.put(w));
+        if let Some(field) = self {
+            field.put(w);
+        }
     }
 }
 

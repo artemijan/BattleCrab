@@ -8,6 +8,7 @@ use crate::game_loop::helpers::send_message;
 use crate::game_loop::upkeep::announcements::{self as table, Kind};
 use crate::game_loop::world::World;
 use network::server_packets;
+use std::fmt::Write as _;
 
 const ADD_SYNTAX: &str = "Syntax: //announces add <type> <delay> <repeat> <text>";
 const PER_PAGE: usize = 8;
@@ -179,7 +180,7 @@ fn edit(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some((kind, initial, delay, repeat)) = timing(world, client_id, &args[1..]) else {
         return;
     };
-    let content = args.get(5..).map(|c| c.join(" ")).unwrap_or_default();
+    let content = args.get(5..).map_or_default(|c| c.join(" "));
     let author = crate::game_loop::helpers::player_name_or_empty(world, object_id);
     let Some(a) = world.announcements.by_id.get_mut(&id) else {
         return;
@@ -322,12 +323,13 @@ fn list(world: &mut World, client_id: u32, args: &[&str]) {
     let mut body = String::new();
     for a in all.iter().skip(page * PER_PAGE).take(PER_PAGE) {
         body.push_str("<tr><td width=5></td>");
-        body.push_str(&format!(
+        let _ = write!(
+            body,
             "<td width=80>{}</td><td width=100>{}</td><td width=100>{}</td>",
             a.id,
             a.kind.name(),
             a.author
-        ));
+        );
         if a.kind.is_auto() {
             body.push_str(&button(
                 format!("bypass -h admin_announces restart {}", a.id),

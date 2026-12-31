@@ -91,7 +91,7 @@ impl QuestScript for WeakeningForces {
                     return None;
                 }
                 let tier = 1 + (ctx.quest_items_count(badge_general) / 100).min(9);
-                ctx.add_exp_and_sp(19164600 * tier, 191646 * tier);
+                ctx.add_exp_and_sp(19_164_600 * tier, 191_646 * tier);
                 ctx.give_items(STEEL_DOOR_GUILD_BOX, tier);
                 ctx.exit_quest_type(QuestType::Daily, true);
             }

@@ -52,20 +52,19 @@ async fn main() {
     }
 
     let mut servers = None;
-    o.login = match login {
-        Some(a) => a,
-        None => {
-            let s = boot::Servers::start().unwrap_or_else(|e| {
-                eprintln!("error: {e}");
-                std::process::exit(2);
-            });
-            println!("servers up on {}, logs in {}", s.login, s.dir.display());
-            o.db = Some(s.db_url.clone());
-            o.server_key = s.key.clone();
-            let a = s.login;
-            servers = Some(s);
-            a
-        }
+    o.login = if let Some(a) = login {
+        a
+    } else {
+        let s = boot::Servers::start().unwrap_or_else(|e| {
+            eprintln!("error: {e}");
+            std::process::exit(2);
+        });
+        println!("servers up on {}, logs in {}", s.login, s.dir.display());
+        o.db = Some(s.db_url.clone());
+        o.server_key.clone_from(&s.key);
+        let a = s.login;
+        servers = Some(s);
+        a
     };
 
     let mut failed = 0;

@@ -81,9 +81,9 @@ impl QuestScript for Q00240ImTheOnlyOneYouCanTrust {
                 "32640-9.html"
             }
         } else if ctx.is_cond(2) && ctx.quest_items_count(STAKATO_FANG) >= FANG_COUNT {
-            ctx.give_adena(147200, true);
+            ctx.give_adena(147_200, true);
             ctx.take_items(STAKATO_FANG, -1);
-            ctx.add_exp_and_sp(589542, 36800);
+            ctx.add_exp_and_sp(589_542, 36800);
             ctx.exit_quest(false, true);
             "32640-10.html"
         } else {

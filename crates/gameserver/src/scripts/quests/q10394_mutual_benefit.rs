@@ -43,7 +43,7 @@ const BUTTONS: &[Button] = &[
         "33862-07.html",
         Do(
             2,
-            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 6758129, 756)],
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 6_758_129, 756)],
         ),
     ),
 ];

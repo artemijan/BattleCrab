@@ -376,8 +376,7 @@ pub(crate) fn spawn_towers(world: &mut World, castle_id: i32) {
             .data
             .npc_data
             .get(s.npc_id)
-            .map(|t| t.type_name.clone())
-            .unwrap_or_default();
+            .map_or_default(|t| t.type_name.clone());
         let mut enabled = Vec::new();
         if type_name == "FlameTower" {
             let level = super::treasury::trap_upgrade_level(world, castle_id, flame_index);
@@ -444,21 +443,16 @@ pub(crate) fn flame_tower_gone(world: &mut World, npc_oid: i32) {
 
 /// `removeTowers()`: every control and flame tower of the castle goes.
 pub(super) fn remove_towers(world: &mut World, castle_id: i32) {
-    let towers: Vec<i32> = world
-        .sieges
-        .get(&castle_id)
-        .map(|s| {
-            s.spawned_npcs
-                .iter()
-                .copied()
-                .filter(|&oid| {
-                    npc_template(world, oid).is_some_and(|t| {
-                        matches!(t.type_name.as_str(), "ControlTower" | "FlameTower")
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let towers: Vec<i32> = world.sieges.get(&castle_id).map_or_default(|s| {
+        s.spawned_npcs
+            .iter()
+            .copied()
+            .filter(|&oid| {
+                npc_template(world, oid)
+                    .is_some_and(|t| matches!(t.type_name.as_str(), "ControlTower" | "FlameTower"))
+            })
+            .collect()
+    });
     for oid in towers {
         flame_tower_gone(world, oid);
         crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
@@ -483,24 +477,20 @@ pub(super) fn remove_towers(world: &mut World, castle_id: i32) {
 pub(super) fn spawn_siege_guards(world: &mut World, castle_id: i32) {
     let owned = super::owner_clan_id_opt(world, castle_id).is_some();
     let rows: Vec<data::model::siege::StationedGuard> = if owned {
-        world
-            .mercenaries
-            .get(&castle_id)
-            .map(|list| {
-                list.iter()
-                    .map(|m| data::model::siege::StationedGuard {
-                        spawn: SiegeSpawn {
-                            npc_id: m.npc_id,
-                            x: m.x,
-                            y: m.y,
-                            z: m.z,
-                            heading: m.heading,
-                        },
-                        respawn_delay: 0,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        world.mercenaries.get(&castle_id).map_or_default(|list| {
+            list.iter()
+                .map(|m| data::model::siege::StationedGuard {
+                    spawn: SiegeSpawn {
+                        npc_id: m.npc_id,
+                        x: m.x,
+                        y: m.y,
+                        z: m.z,
+                        heading: m.heading,
+                    },
+                    respawn_delay: 0,
+                })
+                .collect()
+        })
     } else {
         world
             .siege_guards
@@ -508,27 +498,21 @@ pub(super) fn spawn_siege_guards(world: &mut World, castle_id: i32) {
             .cloned()
             .unwrap_or_default()
     };
-    let towers: Vec<(i32, (i32, i32, i32))> = world
-        .sieges
-        .get(&castle_id)
-        .map(|s| {
-            s.spawned_npcs
-                .iter()
-                .copied()
-                .filter(|&oid| {
-                    npc_template(world, oid).is_some_and(|t| t.type_name == "ControlTower")
-                })
-                .filter_map(|oid| maybe_position(world, oid).map(|p| (oid, (p.x, p.y, p.z))))
-                .collect()
-        })
-        .unwrap_or_default();
+    let towers: Vec<(i32, (i32, i32, i32))> = world.sieges.get(&castle_id).map_or_default(|s| {
+        s.spawned_npcs
+            .iter()
+            .copied()
+            .filter(|&oid| npc_template(world, oid).is_some_and(|t| t.type_name == "ControlTower"))
+            .filter_map(|oid| maybe_position(world, oid).map(|p| (oid, (p.x, p.y, p.z))))
+            .collect()
+    });
     for row in rows {
         let s = row.spawn;
         // `ct.calculateDistance3D(spawn)` against the spawn point.
         let tower_oid = towers
             .iter()
             .map(|&(oid, (x, y, z))| {
-                let (dx, dy, dz) = ((x - s.x) as f64, (y - s.y) as f64, (z - s.z) as f64);
+                let (dx, dy, dz) = (f64::from(x - s.x), f64::from(y - s.y), f64::from(z - s.z));
                 (oid, dx * dx + dy * dy + dz * dz)
             })
             .min_by(|a, b| a.1.total_cmp(&b.1))

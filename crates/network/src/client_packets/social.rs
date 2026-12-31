@@ -32,6 +32,7 @@ impl RequestSendPost {
     /// the bytes left stops it before the items; an item with an object id or
     /// count below 1 stops it after them. A negative payment request clears
     /// the items (and the handler then refuses the mail).
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let receiver = r.read_string()?;
@@ -75,6 +76,7 @@ pub struct DeletePostList {
 }
 
 impl DeletePostList {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let count = r.read_i32()?;
@@ -98,6 +100,7 @@ pub struct Say2 {
 }
 
 impl Say2 {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let text = r.read_string()?;
@@ -118,6 +121,7 @@ impl Say2 {
 /// Port of `clientpackets/RequestBypassToServer` — one command string, sent
 /// by the client when an HTML `action="bypass -h …"` link is clicked (the
 /// `bypass -h ` prefix is stripped client-side; the command arrives bare).
+#[must_use]
 pub fn read_bypass_command(body_after_opcode: &[u8]) -> Option<String> {
     PacketReader::new(body_after_opcode).read_string()
 }
@@ -126,6 +130,7 @@ pub fn read_bypass_command(body_after_opcode: &[u8]) -> Option<String> {
 /// the target `url` plus five string arguments. `CommunityBoardHandler`
 /// maps the `url` (`Topic`/`Post`/`Region`/`Notice`) to a `_bbs*` write
 /// command; anything else answers a "not implemented" page.
+#[must_use]
 pub fn read_bbs_write(body_after_opcode: &[u8]) -> Option<[String; 6]> {
     PacketReader::new(body_after_opcode).read_string_array()
 }
@@ -133,6 +138,7 @@ pub fn read_bbs_write(body_after_opcode: &[u8]) -> Option<[String; 6]> {
 /// Port of `clientpackets/SendBypassBuildCmd.readImpl` — one command string for
 /// the `//command` GM bar, trimmed. The `admin_` prefix is added by the caller
 /// (Java's `useAdminCommand(player, "admin_" + cmd, true)`).
+#[must_use]
 pub fn read_build_command(body_after_opcode: &[u8]) -> Option<String> {
     PacketReader::new(body_after_opcode)
         .read_string()
@@ -140,6 +146,7 @@ pub fn read_build_command(body_after_opcode: &[u8]) -> Option<String> {
 }
 
 /// Port of `clientpackets/BypassUserCmd` — the `/command` bar's int command id.
+#[must_use]
 pub fn read_user_command(body_after_opcode: &[u8]) -> Option<i32> {
     PacketReader::new(body_after_opcode).read_i32()
 }
@@ -153,6 +160,7 @@ pub struct DlgAnswer {
 }
 
 impl DlgAnswer {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let [message_id, answer, requester_id] =
             PacketReader::new(body_after_opcode).read_i32_array()?;
@@ -165,11 +173,13 @@ impl DlgAnswer {
 }
 
 /// `RequestOustPartyMember` / `RequestChangePartyLeader` — one name.
+#[must_use]
 pub fn read_name(body_after_opcode: &[u8]) -> Option<String> {
     PacketReader::new(body_after_opcode).read_string()
 }
 
 /// `RequestAnswerFriendInvite` — a pad byte, then the response int.
+#[must_use]
 pub fn read_friend_answer(body_after_opcode: &[u8]) -> Option<i32> {
     let mut r = PacketReader::new(body_after_opcode);
     r.read_u8()?;
@@ -183,6 +193,7 @@ pub struct RequestSendFriendMsg {
 }
 
 impl RequestSendFriendMsg {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let [message, receiver] = PacketReader::new(body_after_opcode).read_string_array()?;
         Some(Self { message, receiver })

@@ -1,7 +1,7 @@
 //! Port of `model/BlockList` + `clientpackets/RequestBlock` — the per-player
 //! ignore list, and the `isBlocked` filter every broadcast channel applies.
 //!
-//! **`isBlocked` is two things ORed together**, and reading either alone is a
+//! **`isBlocked` is two things `ORed` together**, and reading either alone is a
 //! bug:
 //!
 //! ```text
@@ -220,17 +220,13 @@ fn remove_from_block_list(world: &mut World, client_id: u32, owner_oid: i32, tar
 
 /// Java `BlockList.sendListToOwner`.
 fn send_list_to_owner(world: &World, client_id: u32, owner_oid: i32) {
-    let ids: Vec<i32> = world
-        .block_lists
-        .get(&owner_oid)
-        .map(|set| {
-            let mut v: Vec<i32> = set.iter().copied().collect();
-            // A `FxHashSet` has no order; sort so the window is stable between
-            // openings rather than reshuffling on each request.
-            v.sort_unstable();
-            v
-        })
-        .unwrap_or_default();
+    let ids: Vec<i32> = world.block_lists.get(&owner_oid).map_or_default(|set| {
+        let mut v: Vec<i32> = set.iter().copied().collect();
+        // A `FxHashSet` has no order; sort so the window is stable between
+        // openings rather than reshuffling on each request.
+        v.sort_unstable();
+        v
+    });
     let names: Vec<String> = ids
         .into_iter()
         .map(|id| mail::char_name_by_id(world, id))

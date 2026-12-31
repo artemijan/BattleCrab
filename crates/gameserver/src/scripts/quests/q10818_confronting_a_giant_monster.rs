@@ -24,7 +24,7 @@ const DARK_SOUL_STONE: i32 = 46055;
 const OLYMPIAD_MANAGER_CERTIFICATE: i32 = 45629;
 const ISHUMA_CERTIFICATE: i32 = 45630;
 const SIR_KRISTOF_RODEMAI_CERTIFICATE: i32 = 45631;
-const EXP_AMOUNT: i32 = 542310795;
+const EXP_AMOUNT: i32 = 542_310_795;
 const DAICHIR_SERTIFICATE: i32 = 45628;
 const MIN_LEVEL: i32 = 99;
 
@@ -135,7 +135,7 @@ impl QuestScript for Q10818ConfrontingAGiantMonster {
             }
             if ctx.npc_id != TRASKEN {
                 ctx.set_var(&ctx.npc_id.to_string(), "1".to_string());
-            } else if !(ctx.quest_items_count(DARK_SOUL_STONE) > 0) {
+            } else if ctx.quest_items_count(DARK_SOUL_STONE) <= 0 {
                 ctx.give_items(DARK_SOUL_STONE, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);
             }

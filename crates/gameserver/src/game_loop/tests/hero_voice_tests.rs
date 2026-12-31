@@ -106,7 +106,7 @@ fn a_non_hero_is_refused_unless_gm() {
 
 /// `canUseHeroVoice()`: a second line inside `FloodProtectorHeroVoiceInterval`
 /// is refused with Java's literal `sendMessage` line (SM `S1_2`, not a
-/// prohibition SystemMessage) and reaches nobody; once the window rolls over
+/// prohibition `SystemMessage`) and reaches nobody; once the window rolls over
 /// the channel opens again.
 #[test]
 fn a_second_line_inside_the_flood_window_is_refused() {

@@ -570,7 +570,8 @@ impl QuestScript for WildAreas {
                 ctx.npc_do_cast(npc, npc, MUSHROOM_SPORES);
                 let mut near = ctx.visible_npcs(npc, Some(200));
                 near.retain(|&oid| {
-                    npc_template(ctx.world, oid).is_some_and(|t| t.is_monster())
+                    npc_template(ctx.world, oid)
+                        .is_some_and(data::npc_data::NpcTemplate::is_monster)
                         && !ctx.is_oid_dead(oid)
                 });
                 // One stun takes everybody around the mushroom.

@@ -16,6 +16,7 @@
 use crate::game_loop::clans::clan_of;
 use crate::game_loop::helpers::{send_message, send_sm_to_client as send_sm};
 use crate::game_loop::{helpers, npc, skills};
+use std::fmt::Write as _;
 
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
@@ -73,7 +74,7 @@ pub(crate) fn handle_bypass_user_cmd(world: &mut World, client_id: u32, body: &[
         USER_CMD_TIME => time(world, client_id),
         USER_CMD_PARTY_INFO => party_info(world, client_id, object_id),
         USER_CMD_CLAN_WAR_ATTACK | USER_CMD_CLAN_WAR_UNDER_ATTACK => {
-            clan_wars_list(world, client_id, object_id, command_id)
+            clan_wars_list(world, client_id, object_id, command_id);
         }
         USER_CMD_INSTANCE_ZONE => instance_zone(world, client_id, object_id),
         USER_CMD_CHANNEL_DELETE => channel_delete(world, client_id, object_id),
@@ -470,16 +471,14 @@ fn channel_info(world: &World, client_id: u32, object_id: i32) {
             let name = world
                 .objects
                 .get_component::<data::model::Player>(&leader)
-                .map(|pl| pl.name.clone())
-                .unwrap_or_default();
+                .map_or_default(|pl| pl.name.clone());
             (name, leader, p.members.len() as i32)
         })
         .collect();
     let leader_name = world
         .objects
         .get_component::<data::model::Player>(&cc.leader)
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|p| p.name.clone());
     let member_count = parties.iter().map(|(_, _, n)| n).sum::<i32>();
     let packet =
         server_packets::ex_multi_party_command_channel_info(&leader_name, member_count, &parties);
@@ -560,14 +559,15 @@ fn siege_status(world: &World, client_id: u32, object_id: i32) {
     };
     let mut rows = String::new();
     for (name, inside) in online_clan_members(world, clan_id, castle_id) {
-        rows.push_str(&format!(
+        let _ = write!(
+            rows,
             "<tr><td width=170>{name}</td><td width=100>{}</td></tr>",
             if inside {
                 "In the siege zone"
             } else {
                 "Not in the siege zone"
             }
-        ));
+        );
     }
     let (kills, deaths) = world
         .siege_kill_counts
@@ -624,10 +624,11 @@ fn clan_penalty(world: &World, client_id: u32, object_id: i32) {
     let mut penalty = false;
     let add = |label: &str, expiry: i64, rows: &mut String| {
         if expiry > now {
-            rows.push_str(&format!(
+            let _ = write!(
+                rows,
                 "<td width=170>{label}</td><td width=100 align=center>{}</td>",
                 commons::util::format_date(expiry)
-            ));
+            );
             true
         } else {
             false
@@ -668,7 +669,7 @@ fn clan_penalty(world: &World, client_id: u32, object_id: i32) {
 /// record (Java reads the command user's own match counts but the **target's**
 /// points — a quirk kept), plus this week's remaining matches.
 fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
-    if !data::model::olympiad::OLYMPIAD_ENABLED {
+    if !world.cfg.olympiad.enabled {
         send_sm(
             world,
             client_id,
@@ -750,7 +751,7 @@ fn my_birthday(world: &World, client_id: u32, object_id: i32) {
 /// `Player.mountPlayer(getPet())`: ride the summoned pet. The gate ladder is
 /// Java's, in order; each refusal has its own "strider" message. A player who
 /// is *already* mounted dismounts instead (Java's `else if (isMounted())`
-/// branch, with its NO_LANDING and hungry guards).
+/// branch, with its `NO_LANDING` and hungry guards).
 pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     use data::model::Player;
 

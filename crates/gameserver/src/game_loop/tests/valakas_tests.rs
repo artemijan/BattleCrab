@@ -576,7 +576,7 @@ fn valakas_casts_his_recovery_when_its_level_changes() {
 
     // Under three quarters of his health the second level is due.
     let v = world.vitals_mut(VALAKAS_OID);
-    v.cur_hp = v.max_hp as f64 * 0.6;
+    v.cur_hp = f64::from(v.max_hp) * 0.6;
     assert_eq!(beat(&mut world), Some((4691, 2)), "level 1 no longer fits");
 }
 
@@ -587,7 +587,7 @@ fn valakas_reads_his_health_in_whole_percents() {
     let mut world = fighting_at(IN_LAIR);
     {
         let v = world.vitals_mut(VALAKAS_OID);
-        v.cur_hp = v.max_hp as f64 * 0.505;
+        v.cur_hp = f64::from(v.max_hp) * 0.505;
     }
     let _rx = ingame_player(&mut world, 7, PLAYER, IN_LAIR.0, IN_LAIR.1, IN_LAIR.2);
     insert_valakas_skill(&mut world, 4690, 40);

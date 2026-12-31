@@ -3,7 +3,7 @@
 //! entity in `World.objects`, renders to clients (`StaticObjectInfo` +
 //! `DoorStatusUpdate`), blocks LOS/movement while closed (the collision
 //! side lives in `geo::doors::DoorGrid`, registered before the engine is
-//! shared), and opens/closes through `game_loop/doors.rs` — BY_TIME cycles
+//! shared), and opens/closes through `game_loop/doors.rs` — `BY_TIME` cycles
 //! at boot, everything else when a script/system calls open/close. Siege
 //! doors carry HP and can be targeted + attacked — melee via
 //! `DoorAction`/`AttackRequest` and by offensive skills — breaching the gate.

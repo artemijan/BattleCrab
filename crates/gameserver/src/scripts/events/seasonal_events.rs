@@ -723,7 +723,7 @@ impl QuestScript for Jayce {
         ctx.add_repeating_timer("JAYCE_SHOUT", 45_000, ctx.npc, 0);
     }
     fn on_timer_event(&self, ctx: &mut QuestCtx, _event: &str) {
-        /// I_LOOK_WEST and the two after it.
+        /// `I_LOOK_WEST` and the two after it.
         const LINES: [i32; 3] = [2_000_155, 2_000_156, 2_000_157];
         let line = LINES[ctx.roll(3) as usize];
         // `Broadcast.toKnownPlayersInRadius(npc, …, 1000)` (round 20: was the

@@ -27,7 +27,7 @@ use crate::game_loop::helpers::{send_sm_bare_to_player, send_to_player};
 /// entering or leaving water resends its `NpcInfo` (`ServerObjectInfo` for a
 /// speedless one) to every viewer; a summon has no such resend. The first
 /// check after a spawn only records the state, which the spawn's own
-/// `NpcInfo` already carried. TeleportZone targets players only on this dist
+/// `NpcInfo` already carried. `TeleportZone` targets players only on this dist
 /// (`targetClass="Player"` on all 36). The script zones that hear NPCs are
 /// revalidated behind the same distance filter, as Java's one
 /// `ZoneRegion.revalidateZones` call is.
@@ -116,9 +116,9 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         // f64: the fresh-player sentinel (`i32::MIN`) would overflow any
         // integer square.
         let (dx, dy, dz) = (
-            pos.x as f64 - lx as f64,
-            pos.y as f64 - ly as f64,
-            pos.z as f64 - lz as f64,
+            f64::from(pos.x) - f64::from(lx),
+            f64::from(pos.y) - f64::from(ly),
+            f64::from(pos.z) - f64::from(lz),
         );
         if dx * dx + dy * dy + dz * dz < 100.0 * 100.0 {
             return;
@@ -416,8 +416,7 @@ fn revalidate_teleport_zones(world: &mut World, object_id: i32, pos: (i32, i32, 
     let before = world
         .objects
         .get_component::<TeleportZones>(&object_id)
-        .map(|z| z.0.clone())
-        .unwrap_or_default();
+        .map_or_default(|z| z.0.clone());
     if inside.is_empty() && before.is_empty() {
         return;
     }
@@ -475,8 +474,7 @@ fn set_script_zones(world: &mut World, object_id: i32, now: Vec<i32>) {
     let before = world
         .objects
         .get_component::<ScriptZones>(&object_id)
-        .map(|z| z.0.clone())
-        .unwrap_or_default();
+        .map_or_default(|z| z.0.clone());
     if now == before {
         return;
     }
@@ -562,7 +560,7 @@ pub(crate) fn apply_zone_config(
             2 => mask &= !peace_bit,
             // 1 — a siege participant is exempt.
             1 if crate::game_loop::combat::pvp::has_siege_state(world, object_id) => {
-                mask &= !peace_bit
+                mask &= !peace_bit;
             }
             _ => {}
         }
@@ -606,7 +604,7 @@ pub(crate) fn apply_zone_config(
 /// the first of ALTERED (an effect zone), SIEGEWARZONE2 (an active siege
 /// zone), PVPZONE, PEACEZONE, else GENERALZONE, pushed only when the code
 /// changes (NOPVPZONE, after PEACEZONE, has PEACEZONE's code). Its
-/// `updatePvPStatus` on leaving a siege for GENERAL is the PvP flag
+/// `updatePvPStatus` on leaving a siege for GENERAL is the `PvP` flag
 /// [`refresh_siege_zone_flag`] already starts on the way out.
 fn update_danger_and_compass(world: &mut World, object_id: i32, mask: u8, pos: (i32, i32, i32)) {
     let (altered, danger) = super::effect_zones::altered_and_danger_at(world, object_id, pos);
@@ -662,10 +660,10 @@ fn in_pvp_instance(world: &World, object_id: i32) -> bool {
 /// `SiegeZone.onEnter/onExit` for one player: a siege zone is a combat zone only
 /// while its castle's siege runs, which the membership mask can't express — so
 /// the active-siege state is tracked separately. On a change: flip the flag, show
-/// the combat-zone message, rebroadcast UserInfo (the in-siege **crown** bit,
-/// Java `updatePlayerSiegeStateFlags` → `updateUserInfo`) and RelationChanged
+/// the combat-zone message, rebroadcast `UserInfo` (the in-siege **crown** bit,
+/// Java `updatePlayerSiegeStateFlags` → `updateUserInfo`) and `RelationChanged`
 /// (the attackable siege icon), and — on exit — flag the player (`startPvPFlag`),
-/// which the PvP task then blinks out.
+/// which the `PvP` task then blinks out.
 pub(crate) fn refresh_siege_zone_flag(world: &mut World, object_id: i32) {
     update_siege_zone_flag(world, object_id, true);
 }
@@ -798,7 +796,7 @@ pub(crate) fn for_each_player(world: &mut World, act: impl Fn(&mut World, i32)) 
 /// [`refresh_siege_zone_for_all`] for a siege that has just ended: the zone
 /// went inactive around whoever still stands in it, which Java's
 /// `updateZoneStatusForCharactersInside` answers with `YOU_HAVE_LEFT_A_COMBAT_
-/// ZONE` and no PvP flag.
+/// ZONE` and no `PvP` flag.
 pub(crate) fn deactivate_siege_zone_for_all(world: &mut World) {
     for_each_player(world, |world, oid| {
         update_siege_zone_flag(world, oid, false);
@@ -806,7 +804,7 @@ pub(crate) fn deactivate_siege_zone_for_all(world: &mut World) {
 }
 
 /// Java `Creature.isInsidePeaceZone(attacker, target)`: both sides must be
-/// playable (a pet or servitor counts on either side), a PvP instance never
+/// playable (a pet or servitor counts on either side), a `PvP` instance never
 /// protects (its zones carry no Peace bit, `apply_zone_config`), the karma
 /// exception reads the two acting players, an attacker whose acting player
 /// has `allowPeaceAttack` is let through, and otherwise either side standing
@@ -965,7 +963,7 @@ fn no_pvp_at(world: &World, object_id: i32, (x, y, z): (i32, i32, i32)) -> bool 
 }
 
 /// `ArenaZone.onEnter/onExit`: the combat-zone messages, sent only when the
-/// player was not (on entry) or is no longer (on exit) inside a PvP zone —
+/// player was not (on entry) or is no longer (on exit) inside a `PvP` zone —
 /// Java's `isInsideZone(ZoneId.PVP)`, which a peace zone overlapping the arena
 /// turns off. And `JailZone`'s `JAIL_IS_PVP` arm, which sends them on every
 /// crossing of the prison wall.

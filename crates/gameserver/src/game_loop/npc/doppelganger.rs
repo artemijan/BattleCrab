@@ -5,7 +5,7 @@
 //! `SummonHallucination` spawns `npcCount` clones of the caster scattered
 //! around the target. Each one:
 //! - looks like its summoner: `NpcInfo` carries the summoner's object id
-//!   (CLONE), clan, PvP flag and team;
+//!   (CLONE), clan, `PvP` flag and team;
 //! - starts with the summoner's timed buffs, each for its full duration
 //!   (`BuffInfo.getAbnormalTime()` is the total, not what is left);
 //! - runs to and follows its summoner (`DoppelgangerAI`'s follow controller);
@@ -32,7 +32,7 @@
 //!
 //! The "has received damage" line to the summoner (the three-argument
 //! `reduceCurrentHp`) is `combat::damage_message::creature_received_damage`.
-//! The summoner's PvP flag is read live (`sync_pvp_flag`), and so is the
+//! The summoner's `PvP` flag is read live (`sync_pvp_flag`), and so is the
 //! team (`NpcView::of`). Not modelled: the olympiad damage tally.
 
 use crate::game_loop::helpers;
@@ -135,13 +135,12 @@ fn copy_buffs(world: &mut World, owner: i32, clone: i32) {
     let buffs: Vec<(i32, i32, i32)> = world
         .objects
         .get_component::<data::model::components::skills::Buffs>(&owner)
-        .map(|b| {
+        .map_or_default(|b| {
             b.0.iter()
                 .filter(|x| x.abnormal_time > 0)
                 .map(|x| (x.skill_id, x.skill_level, x.abnormal_time))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     for (id, level, secs) in buffs {
         if let Some(skill) = crate::game_loop::skills::skill_by_id(world, id, level) {
             crate::game_loop::skills::effects::apply_continuous_effects(
@@ -341,13 +340,12 @@ fn clones_of(world: &World, owner: i32) -> Vec<i32> {
     world
         .objects
         .get_component::<SummonedNpcs>(&owner)
-        .map(|l| {
+        .map_or_default(|l| {
             l.0.iter()
                 .copied()
                 .filter(|&oid| is_doppelganger(world, oid))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 fn for_each_clone(world: &mut World, owner: i32, act: impl Fn(&mut World, i32)) {

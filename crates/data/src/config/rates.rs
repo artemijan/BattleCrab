@@ -263,10 +263,12 @@ impl Default for RatesConfig {
 }
 
 impl RatesConfig {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         Self::from_parsers(
             &PropertiesParser::load_rel(root, RATES_CONFIG_FILE),
@@ -275,6 +277,7 @@ impl RatesConfig {
     }
 
     /// `pvp` is `PVP.ini`, which holds the karma drop lists.
+    #[must_use]
     pub fn from_parsers(p: &PropertiesParser, pvp: &PropertiesParser) -> Self {
         let d = Self::default();
         let or_base = |raw: f32, base_key: &str| {
@@ -285,20 +288,20 @@ impl RatesConfig {
             }
         };
         Self {
-            rate_xp: p.get_float("RateXp", 1.0) as f64,
-            rate_sp: p.get_float("RateSp", 1.0) as f64,
+            rate_xp: f64::from(p.get_float("RateXp", 1.0)),
+            rate_sp: f64::from(p.get_float("RateSp", 1.0)),
             rate_karma_lost: {
                 // `RATE_KARMA_LOST = getFloat("RateKarmaLost", -1); if (== -1)
                 // RATE_KARMA_LOST = RATE_XP;`
-                let raw = p.get_float("RateKarmaLost", -1.0) as f64;
+                let raw = f64::from(p.get_float("RateKarmaLost", -1.0));
                 if raw == -1.0 {
-                    p.get_float("RateXp", 1.0) as f64
+                    f64::from(p.get_float("RateXp", 1.0))
                 } else {
                     raw
                 }
             },
-            rate_raidboss_points: p.get_float("RateRaidbossPointsReward", 1.0) as f64,
-            rate_siege_guards_price: p.get_float("RateSiegeGuardsPrice", 1.0) as f64,
+            rate_raidboss_points: f64::from(p.get_float("RateRaidbossPointsReward", 1.0)),
+            rate_siege_guards_price: f64::from(p.get_float("RateSiegeGuardsPrice", 1.0)),
             rate_karma_exp_lost: f64::from(p.get_float("RateKarmaExpLost", 1.0)),
             pet_xp_rate: f64::from(p.get_float("PetXpRate", 1.0)),
             sin_eater_xp_rate: f64::from(p.get_float("SinEaterXpRate", 1.0)),
@@ -341,14 +344,14 @@ impl RatesConfig {
                 .collect(),
             pet_food_rate: p.get_int("PetFoodRate", 1),
             rate_drop_manor: p.get_int("RateDropManor", 1),
-            rate_party_xp: p.get_float("RatePartyXp", 1.0) as f64,
-            rate_party_sp: p.get_float("RatePartySp", 1.0) as f64,
-            death_drop_chance_multiplier: p.get_float("DeathDropChanceMultiplier", 1.0) as f64,
-            death_drop_amount_multiplier: p.get_float("DeathDropAmountMultiplier", 1.0) as f64,
-            spoil_drop_chance_multiplier: p.get_float("SpoilDropChanceMultiplier", 1.0) as f64,
-            spoil_drop_amount_multiplier: p.get_float("SpoilDropAmountMultiplier", 1.0) as f64,
-            raid_drop_chance_multiplier: p.get_float("RaidDropChanceMultiplier", 1.0) as f64,
-            raid_drop_amount_multiplier: p.get_float("RaidDropAmountMultiplier", 1.0) as f64,
+            rate_party_xp: f64::from(p.get_float("RatePartyXp", 1.0)),
+            rate_party_sp: f64::from(p.get_float("RatePartySp", 1.0)),
+            death_drop_chance_multiplier: f64::from(p.get_float("DeathDropChanceMultiplier", 1.0)),
+            death_drop_amount_multiplier: f64::from(p.get_float("DeathDropAmountMultiplier", 1.0)),
+            spoil_drop_chance_multiplier: f64::from(p.get_float("SpoilDropChanceMultiplier", 1.0)),
+            spoil_drop_amount_multiplier: f64::from(p.get_float("SpoilDropAmountMultiplier", 1.0)),
+            raid_drop_chance_multiplier: f64::from(p.get_float("RaidDropChanceMultiplier", 1.0)),
+            raid_drop_amount_multiplier: f64::from(p.get_float("RaidDropAmountMultiplier", 1.0)),
             drop_chance_by_id: parse_id_multiplier_list(
                 &p.get_string("DropChanceMultiplierByItemId", ""),
             ),
@@ -357,25 +360,24 @@ impl RatesConfig {
             ),
             drop_max_occurrences_normal: p
                 .get_int("DropMaxOccurrencesNormal", d.drop_max_occurrences_normal),
-            quest_item_drop_amount_multiplier: p.get_float("QuestItemDropAmountMultiplier", 1.0)
-                as f64,
-            rate_quest_reward: p.get_float("RateQuestReward", 1.0) as f64,
-            rate_quest_reward_adena: p.get_float("RateQuestRewardAdena", 1.0) as f64,
-            rate_quest_reward_xp: p.get_float("RateQuestRewardXP", 1.0) as f64,
-            rate_quest_reward_sp: p.get_float("RateQuestRewardSP", 1.0) as f64,
-            rate_quest_reward_fp: p.get_float("RateQuestRewardFP", 1.0) as f64,
+            quest_item_drop_amount_multiplier: f64::from(p.get_float("QuestItemDropAmountMultiplier", 1.0)),
+            rate_quest_reward: f64::from(p.get_float("RateQuestReward", 1.0)),
+            rate_quest_reward_adena: f64::from(p.get_float("RateQuestRewardAdena", 1.0)),
+            rate_quest_reward_xp: f64::from(p.get_float("RateQuestRewardXP", 1.0)),
+            rate_quest_reward_sp: f64::from(p.get_float("RateQuestRewardSP", 1.0)),
+            rate_quest_reward_fp: f64::from(p.get_float("RateQuestRewardFP", 1.0)),
             drop_adena_min_level_difference: p.get_int("DropAdenaMinLevelDifference", 8),
             drop_adena_max_level_difference: p.get_int("DropAdenaMaxLevelDifference", 15),
-            drop_adena_min_level_gap_chance: p.get_float("DropAdenaMinLevelGapChance", 10.0) as f64,
+            drop_adena_min_level_gap_chance: f64::from(p.get_float("DropAdenaMinLevelGapChance", 10.0)),
             drop_item_min_level_difference: p.get_int("DropItemMinLevelDifference", 5),
             drop_item_max_level_difference: p.get_int("DropItemMaxLevelDifference", 10),
-            drop_item_min_level_gap_chance: p.get_float("DropItemMinLevelGapChance", 10.0) as f64,
-            rate_vitality_exp_multiplier: p.get_float(
+            drop_item_min_level_gap_chance: f64::from(p.get_float("DropItemMinLevelGapChance", 10.0)),
+            rate_vitality_exp_multiplier: f64::from(p.get_float(
                 "RateVitalityExpMultiplier",
                 d.rate_vitality_exp_multiplier as f32,
-            ) as f64,
-            rate_vitality_gain: p.get_float("RateVitalityGain", d.rate_vitality_gain as f32) as f64,
-            rate_vitality_lost: p.get_float("RateVitalityLost", d.rate_vitality_lost as f32) as f64,
+            )),
+            rate_vitality_gain: f64::from(p.get_float("RateVitalityGain", d.rate_vitality_gain as f32)),
+            rate_vitality_lost: f64::from(p.get_float("RateVitalityLost", d.rate_vitality_lost as f32)),
             vitality_max_items_allowed: p
                 .get_int("VitalityMaxItemsAllowed", d.vitality_max_items_allowed),
             player_drop_limit: p.get_int("PlayerDropLimit", d.player_drop_limit),

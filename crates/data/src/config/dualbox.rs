@@ -2,7 +2,7 @@
 //! `Config.java`, read by Java's `AntiFeedManager` to cap how many characters
 //! from one IP may take part in a thing at once.
 //!
-//! Only the **event** cap has a consumer in this port so far (the TvT
+//! Only the **event** cap has a consumer in this port so far (the `TvT`
 //! registration gate); the login and olympiad caps are carried because the
 //! whitelist below is shared by all three and the keys are cheap to read, and
 //! because a missing key silently falling back to a code default is the
@@ -23,7 +23,7 @@ pub struct DualboxConfig {
     /// consumer yet.
     pub max_olympiad_participants_per_ip: i32,
     /// `DualboxCheckMaxL2EventParticipantsPerIP` (0 here: unlimited) — participants per
-    /// IP in an event, read by the TvT registration gate. `0` means unlimited,
+    /// IP in an event, read by the `TvT` registration gate. `0` means unlimited,
     /// and Java skips the check entirely at 0 rather than treating it as a cap.
     pub max_event_participants_per_ip: i32,
     /// `DualboxCountOfflineTraders` (False here) — whether an offline shop still
@@ -39,6 +39,7 @@ pub struct DualboxConfig {
 impl DualboxConfig {
     /// The event cap for one address: the global limit plus the whitelist's
     /// extra allowance (Java `max + DUALBOX_CHECK_WHITELIST.getOrDefault(…, 0)`).
+    #[must_use]
     pub fn event_limit_for(&self, ip: &str) -> i32 {
         self.max_event_participants_per_ip + self.whitelist.get(ip).copied().unwrap_or(0)
     }
@@ -69,14 +70,14 @@ fn parse_whitelist(raw: &str) -> FxHashMap<String, i32> {
         if entry.is_empty() {
             continue;
         }
-        match entry.split_once(',') {
-            Some((addr, num)) => match num.trim().parse::<i32>() {
-                Ok(extra) => {
-                    out.insert(addr.trim().to_string(), extra);
-                }
-                Err(_) => tracing::warn!("DualboxCheck: invalid whitelist count in '{entry}'."),
-            },
-            None => tracing::warn!("DualboxCheck: invalid whitelist entry '{entry}'."),
+        if let Some((addr, num)) = entry.split_once(',') {
+            if let Ok(extra) = num.trim().parse::<i32>() {
+                out.insert(addr.trim().to_string(), extra);
+            } else {
+                tracing::warn!("DualboxCheck: invalid whitelist count in '{entry}'.");
+            }
+        } else {
+            tracing::warn!("DualboxCheck: invalid whitelist entry '{entry}'.");
         }
     }
     out

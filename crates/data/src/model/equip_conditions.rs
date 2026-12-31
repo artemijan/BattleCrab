@@ -90,6 +90,7 @@ pub(crate) fn two_handed_weapon_equipped(
         .is_some_and(|t| t.body_part == crate::item_data::SLOT_LR_HAND)
 }
 
+#[must_use]
 pub fn weapon_condition_passes(
     mask: u32,
     inventory: &Inventory,
@@ -159,7 +160,7 @@ pub fn conditioned_passive_buffs(
     inventory: &Inventory,
     hp_percent_now: i32,
     night: bool,
-    passive_gate: impl Fn(&crate::model::skill::Skill) -> bool,
+    passive_gate: impl Fn(&Skill) -> bool,
 ) -> Vec<ActiveBuff> {
     use crate::model::skill::target::OperateType;
     let mut out = Vec::new();
@@ -246,6 +247,7 @@ fn weapon_mask_of(inv: &Inventory, items: &crate::item_data::ItemData) -> Option
 }
 
 /// The weapon `rhand`'s type mask and two-handedness; `None` for no weapon.
+#[must_use]
 pub fn weapon_mask_of_id(rhand: i32, items: &crate::item_data::ItemData) -> Option<(u32, bool)> {
     if rhand == 0 {
         return None;
@@ -260,6 +262,7 @@ pub fn weapon_mask_of_id(rhand: i32, items: &crate::item_data::ItemData) -> Opti
 
 /// `EquipArmorSkillCondition`: the chest must be of a listed type; a full-body
 /// chest settles it, otherwise the legs must match too.
+#[must_use]
 pub fn wears_armor_of(inv: &Inventory, items: &crate::item_data::ItemData, mask: u8) -> bool {
     let chest = inv.paperdoll_item_id(PaperdollSlot::Chest);
     if chest == 0 || items.armor_type(chest).mask_bit() & mask == 0 {
@@ -276,6 +279,7 @@ pub fn wears_armor_of(inv: &Inventory, items: &crate::item_data::ItemData, mask:
 }
 
 /// `caster.getSecondaryWeaponItem().getItemType() == ArmorType.SIGIL`.
+#[must_use]
 pub fn holds_sigil(inv: &Inventory, items: &crate::item_data::ItemData) -> bool {
     let lhand = inv.paperdoll_item_id(PaperdollSlot::LHand);
     lhand != 0 && items.armor_type(lhand) == crate::item_data::kinds::ArmorType::Sigil

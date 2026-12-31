@@ -188,8 +188,7 @@ fn fighter(world: &World, object_id: i32) -> Fighter {
     f.clan_name = world
         .clans
         .get(&p.clan_id)
-        .map(|c| c.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|c| c.name.clone());
     f
 }
 
@@ -660,12 +659,11 @@ pub(crate) fn enable_skills(world: &mut World, oid: i32) {
     let keys: Vec<i32> = world
         .objects
         .get_component::<data::model::components::skills::SkillBook>(&oid)
-        .map(|b| {
+        .map_or_default(|b| {
             b.0.iter()
                 .map(|(&id, &level)| (id, level))
                 .collect::<Vec<_>>()
         })
-        .unwrap_or_default()
         .into_iter()
         .filter_map(|(id, level)| crate::game_loop::skills::skill_by_id(world, id, level))
         .filter(|s| s.reuse_delay <= FIFTEEN_MINUTES_MS)

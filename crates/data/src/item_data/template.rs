@@ -151,7 +151,7 @@ pub struct ItemTemplate {
     #[serde(default)]
     pub blessed: bool,
     /// `<set name="is_dragon_weapon"/>` — Java `Weapon.isDragonWeapon()`. A
-    /// PvP hit from one is scaled by the target's `DRAGON_WEAPON_DEFENCE`.
+    /// `PvP` hit from one is scaled by the target's `DRAGON_WEAPON_DEFENCE`.
     #[serde(default)]
     pub is_dragon_weapon: bool,
     /// `<set name="crystal_count"/>` — crystals yielded on crystallization (0 =
@@ -294,7 +294,7 @@ pub struct ItemTemplate {
     /// distinguishes are kept (see [`ActionType`]).
     pub default_action: ActionType,
     /// `<cond>` blocks, in document order (Java `ItemTemplate._preConditions`).
-    /// ANDed at evaluation, each with its own refusal message — see
+    /// `ANDed` at evaluation, each with its own refusal message — see
     /// [`crate::item_cond`].
     pub pre_conditions: Vec<ItemCondition>,
     /// `<set name="is_oly_restricted">` (Java `_isOlyRestricted`) — barred from
@@ -349,6 +349,7 @@ impl ItemTemplate {
     /// | `time` / `duration` | `0` | `-1` (permanent) |
     /// | `attack_radius` | `0` | `40` (single-target melee reach) |
     /// | `is_sellable` | `false` | `true` |
+    #[must_use]
     pub fn for_test() -> Self {
         Self {
             time: -1,
@@ -363,6 +364,7 @@ impl ItemTemplate {
 impl ItemTemplate {
     /// The `subLevel` of this item's `NORMAL` line `(skill_id, level)` — 0
     /// for every line but the talismans' (see [`Self::typed_skills`]).
+    #[must_use]
     pub fn normal_sub_level(&self, skill_id: i32, level: i32) -> i32 {
         self.typed_skills
             .iter()
@@ -371,6 +373,7 @@ impl ItemTemplate {
     }
 
     /// Java `isCrystallizable`: a grade and a crystal count.
+    #[must_use]
     pub fn is_crystallizable(&self) -> bool {
         self.crystal_type != CrystalType::None && self.crystal_count > 0
     }
@@ -378,6 +381,7 @@ impl ItemTemplate {
     /// Java `getCrystalCount(enchantLevel)`: past +3, armor and accessories
     /// add the grade's armor bonus × (3e − 6), weapons its weapon bonus ×
     /// (2e − 3); from +1 to +3 both add their bonus × e.
+    #[must_use]
     pub fn crystal_count_at(&self, enchant: i32) -> i32 {
         let (armor_steps, weapon_steps) = if enchant > 3 {
             (3 * enchant - 6, 2 * enchant - 3)
@@ -400,6 +404,7 @@ impl ItemTemplate {
     /// Java `Item.getEnchantOptions()`: the three option ids at
     /// `enchant_level`, zeros when the level has none. What the item block
     /// and `EnchantResult` show.
+    #[must_use]
     pub fn enchant_options_at(&self, enchant_level: i32) -> [i32; 3] {
         self.enchant_options
             .get(&enchant_level)
@@ -408,11 +413,13 @@ impl ItemTemplate {
     }
 
     /// A weapon or a piece of armor, as opposed to an `EtcItem`.
+    #[must_use]
     pub fn is_weapon_or_armor(&self) -> bool {
         matches!(self.kind, ItemKind::Weapon | ItemKind::Armor)
     }
 
     /// `ItemTemplate.isEquipable`: has a body part and isn't an `EtcItem`.
+    #[must_use]
     pub fn is_equipable(&self) -> bool {
         self.kind != ItemKind::Etc && self.body_part != SLOT_NONE
     }
@@ -422,6 +429,7 @@ impl ItemTemplate {
     /// bait is let through here, and not the coupons and pendants that name the
     /// part they are for. Arrows and bolts go on this way too (`equipItem`'s
     /// same-grade rule is in `may_equip`).
+    #[must_use]
     pub fn is_worn_by_use(&self) -> bool {
         use super::kinds::EtcItemType;
         self.is_equipable()
@@ -434,6 +442,7 @@ impl ItemTemplate {
     /// `ItemTemplate._heroItem` — an id range computed in the constructor, not a
     /// datapack flag: the hero weapons (6611-6621), the hero circlet
     /// (6842) and the three later hero accessories (9388-9390).
+    #[must_use]
     pub fn is_hero_item(&self) -> bool {
         (6611..=6621).contains(&self.item_id)
             || (9388..=9390).contains(&self.item_id)
@@ -442,12 +451,14 @@ impl ItemTemplate {
 
     /// `ItemTemplate._common` — another constructor id range: 11605-12361 and
     /// 20639-20653.
+    #[must_use]
     pub fn is_common(&self) -> bool {
         (11605..=12361).contains(&self.item_id) || (20639..=20653).contains(&self.item_id)
     }
 
     /// `ItemTemplate._pvpItem` — a constructor id range, like the two above.
     /// Only the augment packets read it (`AltAllowAugmentPvPItems`).
+    #[must_use]
     pub fn is_pvp_item(&self) -> bool {
         let id = self.item_id;
         (10667..=10835).contains(&id)
@@ -468,6 +479,7 @@ impl ItemTemplate {
 
     /// `ItemTemplate.isEnchantable` — narrowed to the `enchant_enabled` flag
     /// (the `Config.ENCHANT_BLACKLIST` check isn't modelled).
+    #[must_use]
     pub fn is_enchantable(&self) -> bool {
         self.enchant_enabled
     }
@@ -475,16 +487,19 @@ impl ItemTemplate {
     /// `ItemTemplate.isDropable` — droppable on the ground and by a death
     /// drop. The instance's part of `Item.isDropable` (augmented, visual id)
     /// is `game_loop::items::item_lock::is_dropable`.
+    #[must_use]
     pub fn is_dropable(&self) -> bool {
         self.trade_flags.dropable
     }
 
     /// `Item.isTradeable` — may change owner (trade, private store, mail).
+    #[must_use]
     pub fn is_tradable(&self) -> bool {
         self.trade_flags.tradable
     }
 
     /// `Item.isDestroyable` — may be destroyed by the player.
+    #[must_use]
     pub fn is_destroyable(&self) -> bool {
         self.trade_flags.destroyable
     }
@@ -493,12 +508,14 @@ impl ItemTemplate {
     /// caller owns that, since it needs the inventory). A private warehouse
     /// accepts any depositable item; the clan warehouse and freight also
     /// require tradability.
+    #[must_use]
     pub fn is_depositable(&self, private_warehouse: bool) -> bool {
         self.trade_flags.depositable && (private_warehouse || self.is_tradable())
     }
 
     /// `Item.isTimeLimitedItem` — the template declares a `time` lifetime, so
     /// the item expires. Java refuses to scatter such items on death.
+    #[must_use]
     pub fn is_time_limited(&self) -> bool {
         self.time > 0
     }
@@ -510,6 +527,7 @@ impl ItemTemplate {
     /// Per **unit** — a stack costs `sell_price() * count`, halving before the
     /// multiply, which is what Java does and what the odd-priced items round
     /// against.
+    #[must_use]
     pub fn sell_price(&self) -> i64 {
         self.price / 2
     }

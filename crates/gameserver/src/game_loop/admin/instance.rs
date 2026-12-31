@@ -10,6 +10,7 @@ use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::space::instances;
 use crate::game_loop::world::World;
 use data::instance_data::InstanceTemplate;
+use std::fmt::Write as _;
 
 /// Templates the retail panel hides from the list — the Olympiad arenas and the
 /// Chambers of Delusion, all driven by their own managers (Java
@@ -62,8 +63,10 @@ pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i
             use crate::game_loop::party::command_channel as cc;
             cc::party_id_of(world, gm_oid)
                 .and_then(|party| cc::cc_id_of_party(world, party))
-                .map(|channel| cc::cc_members(world, channel))
-                .unwrap_or_else(|| crate::game_loop::party::group_or_self(world, gm_oid))
+                .map_or_else(
+                    || crate::game_loop::party::group_or_self(world, gm_oid),
+                    |channel| cc::cc_members(world, channel),
+                )
         }
         _ => {
             send_message(
@@ -118,8 +121,7 @@ pub(super) fn admin_instance_destroy(world: &mut World, client_id: u32, args: &[
     let members: Vec<i32> = world
         .instances
         .get(id)
-        .map(|i| i.members.keys().copied().collect())
-        .unwrap_or_default();
+        .map_or_default(|i| i.members.keys().copied().collect());
     for member in members {
         crate::game_loop::helpers::send_to_player(
             world,
@@ -172,7 +174,8 @@ fn send_template_list(world: &World, client_id: u32, page: i32) {
         .skip(current as usize * TEMPLATES_PER_PAGE)
         .take(TEMPLATES_PER_PAGE)
     {
-        data.push_str(&format!(
+        let _ = write!(
+            data,
             "<table border=0 cellpadding=0 cellspacing=0 bgcolor=\"363636\">\
              <tr><td align=center fixwidth=\"250\"><font color=\"LEVEL\">{name} ({id})</font></td></tr></table>\
              <table border=0 cellpadding=0 cellspacing=0 bgcolor=\"363636\">\
@@ -182,8 +185,8 @@ fn send_template_list(world: &World, client_id: u32, page: i32) {
              <td align=center fixwidth=\"83\"><button value=\"Show me!\" action=\"bypass -h admin_instancelist id={id}\" width=\"85\" height=\"20\" back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr></table><br>",
             name = template_name(t),
             id = t.id,
-            worlds = fmt_worlds(world, t),
-        ));
+            worlds = fmt_worlds(world, t)
+        );
     }
     show_admin_html_replace(
         world,
@@ -219,12 +222,13 @@ fn send_template_details(world: &World, client_id: u32, template_id: i32) {
         .collect();
     live.sort_by_key(|(_, count)| *count); // Java sorts by player count
     for (id, _) in live {
-        instance_list.push_str(&format!(
+        let _ = write!(
+            instance_list,
             "<table border=0 cellpadding=2 cellspacing=0 bgcolor=\"363636\"><tr>\
              <td fixwidth=\"83\">{id}</td>\
              <td fixwidth=\"83\"><button value=\"Teleport!\" action=\"bypass -h admin_instanceteleport {id}\" width=75 height=18 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td>\
-             <td fixwidth=\"83\"><button value=\"Destroy!\" action=\"bypass -h admin_instancedestroy {id}\" width=75 height=18 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td></tr></table>",
-        ));
+             <td fixwidth=\"83\"><button value=\"Destroy!\" action=\"bypass -h admin_instancedestroy {id}\" width=75 height=18 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td></tr></table>"
+        );
     }
 
     show_admin_html_replace(
@@ -256,7 +260,7 @@ fn fmt_worlds(world: &World, t: &InstanceTemplate) -> String {
     format!("{} / {}", world.instances.world_count(t.id), cap)
 }
 
-/// The display name (Java's field defaults to "UnknownInstance" when the XML
+/// The display name (Java's field defaults to "`UnknownInstance`" when the XML
 /// has no `name` attribute).
 fn template_name(t: &InstanceTemplate) -> &str {
     t.name.as_deref().unwrap_or("UnknownInstance")
@@ -285,9 +289,10 @@ fn kv_int(args: &[&str], key: &str) -> Option<i32> {
 /// target at all the GM's own.
 pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let subject = match args.first() {
-        Some(name) => match super::lookup::find_online_player(world, name) {
-            Some(oid) => oid,
-            None => {
+        Some(name) => {
+            if let Some(oid) = super::lookup::find_online_player(world, name) {
+                oid
+            } else {
                 send_message(
                     world,
                     client_id,
@@ -296,7 +301,7 @@ pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i
                 send_message(world, client_id, "Usage: //instancezone [playername]");
                 return;
             }
-        },
+        }
         None => match crate::game_loop::combat::target::current(world, object_id) {
             Some(t) if world.objects.has_component::<data::model::Player>(&t) => t,
             Some(_) => return,
@@ -385,13 +390,14 @@ fn display_instance_times(world: &mut World, client_id: u32, subject: i32) {
             .instance_templates
             .instance_name(id)
             .unwrap_or("null");
-        rows.push_str(&format!(
+        let _ = write!(
+            rows,
             "<tr><td>{instance}</td><td>{}:{}</td><td><button value=\"Clear\" \
              action=\"bypass -h admin_instancezone_clear {name} {id}\" width=60 height=15 \
              back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr>",
             left / 3600,
             (left % 3600) / 60
-        ));
+        );
     }
     let html = format!(
         "<html><title>Instances</title><center><table width=260>\

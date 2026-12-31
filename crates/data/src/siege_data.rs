@@ -52,6 +52,7 @@ impl Default for SiegeSettings {
 }
 
 impl SiegeSettings {
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         let p = PropertiesParser::load(format!("{file_path}{SIEGE_CONFIG_FILE}"));
         let d = Self::default();
@@ -91,6 +92,7 @@ fn siege_config(file_path: &str) -> PropertiesParser {
 
 /// Load the control + flame tower spawns per castle. Each `<Castle><Kind>Tower<N>`
 /// value is `x,y,z,npcId[,…]`; we take the first four fields.
+#[must_use]
 pub fn load_siege_towers(file_path: &str) -> FxHashMap<i32, Vec<SiegeSpawn>> {
     siege_towers(&siege_config(file_path))
 }
@@ -118,6 +120,7 @@ fn siege_towers(p: &PropertiesParser) -> FxHashMap<i32, Vec<SiegeSpawn>> {
 /// The trap zones of each castle's flame towers, in `Siege.ini` order (the
 /// `towerIndex` the chamberlain sells upgrades by): every field after the
 /// first four of `<Castle>FlameTower<N>` (Java `TowerSpawn.getZoneList`).
+#[must_use]
 pub fn load_flame_tower_zones(file_path: &str) -> FxHashMap<i32, Vec<Vec<i32>>> {
     flame_tower_zones(&siege_config(file_path))
 }
@@ -159,6 +162,7 @@ pub struct SiegeScheduleEntry {
 }
 
 /// `data/xsd`-validated `<schedule castleId day hour siegeEnabled …/>` rows.
+#[must_use]
 pub fn load_siege_schedule(file_path: &str) -> FxHashMap<i32, SiegeScheduleEntry> {
     let path = format!("{file_path}{SIEGE_SCHEDULE_FILE}");
     let Ok(content) = std::fs::read_to_string(&path) else {

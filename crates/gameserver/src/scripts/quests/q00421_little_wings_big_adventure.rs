@@ -303,7 +303,7 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
         if tree_data(ctx.npc_id).is_none() {
             return;
         }
-        let range = ctx.world.cfg.character.alt_party_range as f64;
+        let range = f64::from(ctx.world.cfg.character.alt_party_range);
         if !crate::game_loop::space::distance::within_3d(ctx.world, ctx.npc, ctx.player, range) {
             return;
         }

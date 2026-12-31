@@ -669,22 +669,19 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
     let members: Vec<i32> = world
         .instances
         .get(instance_id)
-        .map(|i| i.members.keys().copied().collect())
-        .unwrap_or_default();
+        .map_or_default(|i| i.members.keys().copied().collect());
     for member in members {
         exit(world, member);
     }
     let npcs = world
         .instances
         .get(instance_id)
-        .map(|i| i.npcs.clone())
-        .unwrap_or_default();
+        .map_or_default(|i| i.npcs.clone());
     crate::game_loop::npc::death::despawn_npcs(world, npcs);
     let doors = world
         .instances
         .get(instance_id)
-        .map(|i| i.doors.clone())
-        .unwrap_or_default();
+        .map_or_default(|i| i.doors.clone());
     for door_oid in doors {
         despawn_instance_door(world, instance_id, door_oid);
     }
@@ -706,12 +703,11 @@ pub(crate) fn remove_npcs(world: &mut World, instance_id: i32) {
     let npcs = world
         .instances
         .get_mut(instance_id)
-        .map(|i| std::mem::take(&mut i.npcs))
-        .unwrap_or_default();
+        .map_or_default(|i| std::mem::take(&mut i.npcs));
     crate::game_loop::npc::death::despawn_npcs(world, npcs);
 }
 
-/// Remove one instance door copy: DeleteObject to the instance, drop it from the
+/// Remove one instance door copy: `DeleteObject` to the instance, drop it from the
 /// region index, and despawn the entity.
 fn despawn_instance_door(world: &mut World, instance_id: i32, door_oid: i32) {
     let region = region_cell_of(world, door_oid).unwrap_or((0, 0, 0));
@@ -977,9 +973,9 @@ fn enter_group(
         GROUP_PARTY => party
             .and_then(|_| crate::game_loop::party::party_members(world, player))
             .unwrap_or_default(),
-        GROUP_COMMAND_CHANNEL => cc
-            .map(|cc| crate::game_loop::party::command_channel::cc_members(world, cc))
-            .unwrap_or_default(),
+        GROUP_COMMAND_CHANNEL => {
+            cc.map_or_default(|cc| crate::game_loop::party::command_channel::cc_members(world, cc))
+        }
         _ => Vec::new(),
     };
     group.extend(others.into_iter().filter(|&m| m != player));

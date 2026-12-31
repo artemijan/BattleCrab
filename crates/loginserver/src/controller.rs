@@ -1,7 +1,7 @@
 //! The `LoginController` actor: single owner of all mutable login state
 //! (authed clients, failed-login counters, IP bans), per the concurrency
 //! model. Connection tasks talk to it via messages; DB work runs inside the
-//! actor (acceptable at login rates, see PLAN_LOGIN_SERVER.md §5). Password
+//! actor (acceptable at login rates, see `PLAN_LOGIN_SERVER.md` §5). Password
 //! hashing does not: it is slow on purpose, so [`ControllerHandle`] does it in
 //! the caller's task and sends the result along.
 
@@ -25,7 +25,7 @@ use tracing::{info, warn};
 /// `LoginResult` outcomes seen by `RequestAuthLogin`.
 #[derive(Debug)]
 pub enum AuthOutcome {
-    /// AUTH_SUCCESS — account checked in on the LS.
+    /// `AUTH_SUCCESS` — account checked in on the LS.
     Success {
         key: SessionKey,
         access_level: i32,
@@ -44,12 +44,12 @@ pub enum AuthOutcome {
 struct AuthedEntry {
     key: SessionKey,
     kick: mpsc::Sender<LoginFailReason>,
-    /// server_id → character count, filled by ReplyCharacters
+    /// `server_id` → character count, filled by `ReplyCharacters`
     /// (`LoginClient._charsOnServers`). Only servers with ≥1 char get an entry
     /// (Java's `if (charsNum > 0)`); `None` until such a reply arrives.
     chars_on_servers: Option<HashMap<i32, i32>>,
     /// How many game servers were asked for this account's char count
-    /// (`RequestCharacters` fan-out) and how many have replied. The ServerList
+    /// (`RequestCharacters` fan-out) and how many have replied. The `ServerList`
     /// waits for `chars_received >= chars_expected` so a slow second server
     /// isn't dropped — the map alone can't tell "0 chars" from "not replied".
     chars_expected: usize,
@@ -194,26 +194,26 @@ pub enum Msg {
         last_server: i32,
         reply: oneshot::Sender<bool>,
     },
-    /// ReplyCharacters (0x08) — `setCharactersOnServer`.
+    /// `ReplyCharacters` (0x08) — `setCharactersOnServer`.
     SetCharactersOnServer {
         server_id: i32,
         account: String,
         chars: i32,
     },
     /// `LoginClient.getCharsOnServ` — returns `(all_replied, counts)`. The
-    /// ServerList polls this until `all_replied` (or it times out) so every
+    /// `ServerList` polls this until `all_replied` (or it times out) so every
     /// connected game server's count is included, not just the first to answer.
     GetCharsOnServers {
         account: String,
         reply: oneshot::Sender<(bool, Option<HashMap<i32, i32>>)>,
     },
-    /// RequestTempBan (0x0A).
+    /// `RequestTempBan` (0x0A).
     TempBan {
         account: String,
         ip: String,
         ban_time: i64,
     },
-    /// ChangePassword (0x0B) — the update and the response to the right GS.
+    /// `ChangePassword` (0x0B) — the update and the response to the right GS.
     ChangePassword {
         account: String,
         character_name: String,
@@ -236,7 +236,7 @@ struct Controller {
     authed_clients: HashMap<String, AuthedEntry>,
     failed_logins: FailedLogins,
     gs: gs_table::GameServerTable,
-    /// `LoginServer._loginStatus` — global override (STATUS_NORMAL default).
+    /// `LoginServer._loginStatus` — global override (`STATUS_NORMAL` default).
     login_status: i32,
 }
 
@@ -250,6 +250,7 @@ pub struct ControllerHandle {
     password_changes: Arc<Semaphore>,
 }
 
+#[must_use]
 pub fn spawn(
     settings: ControllerSettings,
     db: DatabaseConnection,
@@ -466,7 +467,7 @@ impl ControllerHandle {
     }
 
     /// `(all_expected_servers_replied, counts)` for the account. The caller
-    /// (ServerList) polls this, sleeping between tries, until the first element
+    /// (`ServerList`) polls this, sleeping between tries, until the first element
     /// is `true` or its own timeout elapses — then sends whatever counts it has.
     pub async fn chars_on_servers(&self, account: &str) -> (bool, Option<HashMap<i32, i32>>) {
         let account = account.to_string();
@@ -897,10 +898,7 @@ impl Controller {
     }
 
     async fn register_server_on_db(&self, id: i32, hex_id: &[u8], hosts: &[(String, String)]) {
-        let external_host = hosts
-            .first()
-            .map(|(_, host)| host.clone())
-            .unwrap_or_default();
+        let external_host = hosts.first().map_or_default(|(_, host)| host.clone());
         // Without the row it is refused at its next connect after a restart.
         if let Err(e) = entities::repo::gameservers::register(
             &self.db,
@@ -936,7 +934,7 @@ impl Controller {
                 }
                 gs_table::server_status::SERVER_TYPE => entry.server_type = value,
                 gs_table::server_status::SERVER_LIST_SQUARE_BRACKET => {
-                    entry.showing_brackets = value == 1
+                    entry.showing_brackets = value == 1;
                 }
                 gs_table::server_status::MAX_PLAYERS => entry.max_players = value,
                 gs_table::server_status::SERVER_AGE => entry.age_limit = value,
@@ -968,7 +966,7 @@ impl Controller {
                 ServerListEntry {
                     server_id: gsi.id as u8,
                     ip,
-                    port: gsi.port as i32,
+                    port: i32::from(gsi.port),
                     age_limit: 0,
                     pvp: true, // GameServerInfo.IS_PVP
                     current_players: gsi.accounts.len() as u16,

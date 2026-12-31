@@ -69,7 +69,7 @@ impl EnchantItemGroup {
                 return h.chance;
             }
         }
-        self.chances.last().map(|h| h.chance).unwrap_or(-1.0)
+        self.chances.last().map_or(-1.0, |h| h.chance)
     }
 }
 
@@ -141,6 +141,7 @@ impl EnchantScroll {
     /// `_items.getOrDefault(itemId, _scrollGroupId)` — the group
     /// `getChance` reads. Round 17: the per-item `altScrollGroupId` was not
     /// parsed (no dist row uses it).
+    #[must_use]
     pub fn scroll_group_for(&self, item_id: i32) -> i32 {
         self.item_ids
             .get(&item_id)
@@ -189,6 +190,7 @@ pub struct EnchantData {
 }
 
 impl EnchantData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -211,6 +213,7 @@ impl EnchantData {
         data
     }
 
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -218,6 +221,7 @@ impl EnchantData {
     /// No groups or scrolls, but the dist's derived ceilings (30 each), so a
     /// test world's enchanted gear is not read as over a ceiling of 0.
     #[cfg(any(test, feature = "test-support"))]
+    #[must_use]
     pub fn for_test() -> Self {
         Self {
             max_weapon_enchant: 30,
@@ -228,11 +232,13 @@ impl EnchantData {
     }
 
     /// A branded scroll's definition, if `item_id` is one.
+    #[must_use]
     pub fn scroll(&self, item_id: i32) -> Option<&EnchantScroll> {
         self.scrolls.get(&item_id)
     }
 
     /// A support item's definition, if `item_id` is one.
+    #[must_use]
     pub fn support(&self, item_id: i32) -> Option<&EnchantSupport> {
         self.supports.get(&item_id)
     }
@@ -263,6 +269,7 @@ impl EnchantData {
     /// come from the branded scroll ([`EnchantScroll`]) or are 0 for a standard
     /// grade scroll. Returns `-1.0` when the item can't be resolved (Java's
     /// error sentinel).
+    #[must_use]
     pub fn base_chance(
         &self,
         template: &ItemTemplate,
@@ -291,6 +298,7 @@ impl EnchantData {
     /// The over-enchant ceiling for an item's `type2` (Java's `isWeapon()` /
     /// `TYPE2_ACCESSORY` / other-armour arms in `EnterWorld` and `UseItem`);
     /// `None` for anything else, which Java never checks.
+    #[must_use]
     pub fn max_enchant_for_type2(&self, type2: i32) -> Option<i32> {
         match type2 {
             crate::item_data::TYPE2_WEAPON => Some(self.max_weapon_enchant),
@@ -313,6 +321,7 @@ impl EnchantData {
     /// - the scroll's `targetGrade` must equal the target's `crystalTypePlus`.
     ///
     /// `scroll_is_weapon` is the scroll template's `EnchantTraits::weapon`.
+    #[must_use]
     pub fn is_target_valid(
         &self,
         scroll: &EnchantScroll,
@@ -348,6 +357,7 @@ impl EnchantData {
     /// `EnchantScroll.isValid`'s support branch + `AbstractEnchantItem.isValid`
     /// on the support). For a standard scroll and a plain `INC_PROP` support it
     /// reduces to matching weapon/armor and the grade/range.
+    #[must_use]
     pub fn is_support_valid(
         &self,
         scroll_type: EtcItemType,
@@ -599,7 +609,7 @@ fn build_support(e: &quick_xml::events::BytesStart) -> Option<EnchantSupport> {
         .unwrap_or(1);
     Some(EnchantSupport {
         id,
-        target_grade: crate::xml::attr_parse(e, "targetGrade").unwrap_or_default(),
+        target_grade: xml::attr_parse(e, "targetGrade").unwrap_or_default(),
         min_enchant: attr(e, "minEnchant")
             .and_then(|s| s.parse().ok())
             .unwrap_or(0),
@@ -625,7 +635,7 @@ fn build_scroll(e: &quick_xml::events::BytesStart) -> Option<EnchantScroll> {
         .unwrap_or(1);
     Some(EnchantScroll {
         id,
-        target_grade: crate::xml::attr_parse(e, "targetGrade").unwrap_or_default(),
+        target_grade: xml::attr_parse(e, "targetGrade").unwrap_or_default(),
         min_enchant: attr(e, "minEnchant")
             .and_then(|s| s.parse().ok())
             .unwrap_or(0),

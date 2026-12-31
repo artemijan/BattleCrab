@@ -368,8 +368,8 @@ const VACCINE: i32 = 9584;
 const GENERATORS_DOWN: &str = "19296";
 const GENERATORS_NEEDED: i32 = 5;
 // NpcStringIds
-const THE_GOLEM_GENERATOR_HAS_APPEARED: i32 = 1802298;
-const USE_VACCINE_ON_GOLEM_GENERATOR: (i32, bool) = (539354, true);
+const THE_GOLEM_GENERATOR_HAS_APPEARED: i32 = 1_802_298;
+const USE_VACCINE_ON_GOLEM_GENERATOR: (i32, bool) = (539_354, true);
 /// `ExShowScreenMessage.TOP_CENTER`.
 const TOP_CENTER: i32 = 2;
 

@@ -219,34 +219,30 @@ fn send_warehouse(
     // A player's warehouse is named after the player and its rows test the
     // owner's conditions; a clan's is named after the clan leader
     // (`clan.getLeaderName()`).
-    let (name, adena, items, unavailable) = match target {
-        Some(t) => {
-            let Some(wh) = world
-                .objects
-                .get_component::<data::model::inventory::Warehouse>(&t)
-            else {
-                return;
-            };
-            let unavailable =
-                crate::game_loop::items::conditions::owner_rows(world, t, wh.0.items());
-            (
-                name.to_string(),
-                wh.0.adena(),
-                wh.0.items().to_vec(),
-                unavailable,
-            )
-        }
-        None => {
-            let Some(clan) = clan_id.and_then(|id| world.clans.get(&id)) else {
-                return;
-            };
-            (
-                clan.leader_name().to_string(),
-                clan.warehouse.0.adena(),
-                clan.warehouse.0.items().to_vec(),
-                network::enter_world::OwnerRows::default(),
-            )
-        }
+    let (name, adena, items, unavailable) = if let Some(t) = target {
+        let Some(wh) = world
+            .objects
+            .get_component::<data::model::inventory::Warehouse>(&t)
+        else {
+            return;
+        };
+        let unavailable = crate::game_loop::items::conditions::owner_rows(world, t, wh.0.items());
+        (
+            name.to_string(),
+            wh.0.adena(),
+            wh.0.items().to_vec(),
+            unavailable,
+        )
+    } else {
+        let Some(clan) = clan_id.and_then(|id| world.clans.get(&id)) else {
+            return;
+        };
+        (
+            clan.leader_name().to_string(),
+            clan.warehouse.0.adena(),
+            clan.warehouse.0.items().to_vec(),
+            network::enter_world::OwnerRows::default(),
+        )
     };
     for send_type in [1, 2] {
         let pkt = server_packets::gm_view_warehouse_withdraw_list(

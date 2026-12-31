@@ -117,7 +117,7 @@ pub(crate) fn is_gm(world: &World, object_id: i32) -> bool {
 /// Read-modify-write one object's [`AdminFlags`](model::components::player::AdminFlags),
 /// creating the component from its all-false default when absent.
 ///
-/// The systems' half of the GM flags: olympiad observer mode, TvT's freeze and
+/// The systems' half of the GM flags: olympiad observer mode, `TvT`'s freeze and
 /// the `//invul`-style toggles all set *one* bit on a component that may or may
 /// not be there yet, and must leave every other bit alone — a GM who enters
 /// observer mode keeps their `//hide`. Absent and all-false are the same state
@@ -218,18 +218,15 @@ pub(crate) fn set_account_var(world: &mut World, object_id: i32, key: &str, valu
     else {
         return;
     };
-    match world
+    if let Some(v) = world
         .objects
         .get_component_mut::<model::components::player::AccountVariables>(&object_id)
     {
-        Some(v) => {
-            v.0.insert(key.to_string(), value.clone());
-        }
-        None => {
-            let mut v = model::components::player::AccountVariables::default();
-            v.0.insert(key.to_string(), value.clone());
-            world.objects.add_components(&object_id, v);
-        }
+        v.0.insert(key.to_string(), value.clone());
+    } else {
+        let mut v = model::components::player::AccountVariables::default();
+        v.0.insert(key.to_string(), value.clone());
+        world.objects.add_components(&object_id, v);
     }
     let _ = world.db.send(db::DbCommand::StoreAccountVar {
         account_name: account,
@@ -383,16 +380,12 @@ pub(crate) fn get_others_in_matching_room(
     room_id: i32,
     player_oid: i32,
 ) -> Vec<i32> {
-    world
-        .matching_rooms
-        .get(room_id)
-        .map(|r| {
-            r.all_members()
-                .into_iter()
-                .filter(|&o| o != player_oid)
-                .collect()
-        })
-        .unwrap_or_default()
+    world.matching_rooms.get(room_id).map_or_default(|r| {
+        r.all_members()
+            .into_iter()
+            .filter(|&o| o != player_oid)
+            .collect()
+    })
 }
 
 /// The instance (world partition) an object is in (Java

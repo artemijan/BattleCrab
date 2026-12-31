@@ -1,4 +1,4 @@
-//! The manor period scheduler: ModeTimes, the boot mode, and the daily
+//! The manor period scheduler: `ModeTimes`, the boot mode, and the daily
 //! Maintenance → Modifiable → Approved transitions.
 
 // ---------------------------------------------------------------------------
@@ -43,7 +43,7 @@ pub(super) fn mode_times(world: &World) -> ModeTimes {
 
 fn daily_millis(now_millis: i64, hour: i32, minute: i32) -> i64 {
     let day = now_millis.div_euclid(MILLIS_PER_DAY);
-    day * MILLIS_PER_DAY + hour as i64 * MILLIS_PER_HOUR + minute as i64 * MILLIS_PER_MINUTE
+    day * MILLIS_PER_DAY + i64::from(hour) * MILLIS_PER_HOUR + i64::from(minute) * MILLIS_PER_MINUTE
 }
 
 /// Port of `CastleManorManager` init's wall-clock mode guess, as Java means it:

@@ -35,8 +35,8 @@ const NPC_HEAL: (i32, i32) = (4065, 8);
 const MONSTER_AT: (i32, i32, i32, i32) = (82425, 47232, -3216, 0);
 const SSQ_DYING_MESSAGE: i32 = 9;
 const NEXT_TIME_YOU_WILL_NOT_ESCAPE: i32 = 19305;
-const THAT_STRANGER_MUST_BE_DEFEATED: i32 = 1800845;
-const DONT_FALL_TOO_FAR_BEHIND: i32 = 1800846;
+const THAT_STRANGER_MUST_BE_DEFEATED: i32 = 1_800_845;
+const DONT_FALL_TOO_FAR_BEHIND: i32 = 1_800_846;
 
 /// Ten to thirty seconds to the next heal.
 fn heal_delay(ctx: &QuestCtx) -> u64 {

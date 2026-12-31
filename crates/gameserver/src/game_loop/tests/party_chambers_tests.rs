@@ -71,7 +71,7 @@ fn the_nightmare_kamaloka() {
     let id = arrive(&mut world);
     assert_eq!(world.instances.get(id).unwrap().template_id, 258);
     assert_eq!(instance_of(&world, MATE), id);
-    assert!(alive(&world, id, 26093).is_empty());
+    commons::assert_empty!(alive(&world, id, 26093));
     pass(&mut world, 11);
 
     // Each with their escort, as the spawn line has it.
@@ -95,10 +95,10 @@ fn the_nightmare_kamaloka() {
     assert_eq!(instance_of(&world, MATE), id, "F247");
 
     for (boss, door) in [
-        (26093, 18170002),
-        (26094, 18170004),
-        (26096, 18170006),
-        (26099, 18170008),
+        (26093, 18_170_002),
+        (26094, 18_170_004),
+        (26096, 18_170_006),
+        (26099, 18_170_008),
     ] {
         assert!(!door_open(&world, id, door));
         kill_all(&mut world, id, &[boss]);
@@ -385,7 +385,7 @@ fn the_dark_cloud_mansion() {
     };
 
     // The start, the hall, the healers, the hall again.
-    for (next, door) in [(1, 24230001), (2, 24230002)] {
+    for (next, door) in [(1, 24_230_001), (2, 24_230_002)] {
         assert!(!door_open(&world, id, door));
         kill_all(&mut world, id, &SUBORDINATES);
         assert_eq!(status(&world), next);
@@ -395,12 +395,12 @@ fn the_dark_cloud_mansion() {
     assert_eq!(healers.len(), 4);
     step_to(&mut world, PLAYER, healers[0]);
     strike(&mut world, healers[0], 0.9);
-    assert!(!door_open(&world, id, 24230002), "shut behind them");
+    assert!(!door_open(&world, id, 24_230_002), "shut behind them");
     kill_all(&mut world, id, &[22400]);
     drain(&mut rx);
     click(&mut world, 32288);
     assert!(any_html(&mut rx).contains("Symbol of Faith"));
-    assert!(door_open(&world, id, 24230002));
+    assert!(door_open(&world, id, 24_230_002));
     kill_all(&mut world, id, &SUBORDINATES);
     assert_eq!(status(&world), 4);
 
@@ -426,13 +426,13 @@ fn the_dark_cloud_mansion() {
         open_chat(&mut world, right);
     }
     assert_eq!(status(&world), 5);
-    assert!(alive(&world, id, 32324).is_empty());
-    assert!(!door_open(&world, id, 24230005));
+    commons::assert_empty!(alive(&world, id, 32324));
+    assert!(!door_open(&world, id, 24_230_005));
     click(&mut world, 32289);
-    assert!(door_open(&world, id, 24230005));
+    assert!(door_open(&world, id, 24_230_005));
     kill_all(&mut world, id, &SUBORDINATES);
     assert_eq!(status(&world), 6);
-    assert!(door_open(&world, id, 24230003));
+    assert!(door_open(&world, id, 24_230_003));
     kill_all(&mut world, id, &SUBORDINATES);
     assert_eq!(status(&world), 7);
 
@@ -448,7 +448,7 @@ fn the_dark_cloud_mansion() {
     for _ in 0..200 {
         strike(&mut world, solid[0], 1.0);
     }
-    assert!(!door_open(&world, id, 24230004));
+    assert!(!door_open(&world, id, 24_230_004));
     let called: usize = SUBORDINATES
         .iter()
         .map(|&n| alive(&world, id, n).len())
@@ -457,10 +457,10 @@ fn the_dark_cloud_mansion() {
     assert!(!is_dead(&world, solid[0]));
     click(&mut world, 32290);
     assert_eq!(status(&world), 8);
-    assert!(door_open(&world, id, 24230004));
+    assert!(door_open(&world, id, 24_230_004));
     kill_all(&mut world, id, &SUBORDINATES);
     assert_eq!(status(&world), 9);
-    assert!(door_open(&world, id, 24230006));
+    assert!(door_open(&world, id, 24_230_006));
 
     // The seven: a miss brings them all anew, and no more than seven.
     for _ in 0..2 {
@@ -474,7 +474,7 @@ fn the_dark_cloud_mansion() {
         assert_eq!(real.len(), 3);
         step_to(&mut world, PLAYER, real[0]);
         strike(&mut world, real[0], 0.9);
-        assert!(!door_open(&world, id, 24230006));
+        assert!(!door_open(&world, id, 24_230_006));
         pass(&mut world, 2);
         assert_eq!(samples(&world, id).len(), 6);
         let fake = all
@@ -498,7 +498,7 @@ fn the_dark_cloud_mansion() {
         strike(&mut world, sample, 0.9);
     }
     assert_eq!(status(&world), 10);
-    assert!(samples(&world, id).is_empty());
+    commons::assert_empty!(samples(&world, id));
     for _ in 0..2 {
         click(&mut world, 32291);
         assert_eq!(item_count(&world, PLAYER, 9690), 1);

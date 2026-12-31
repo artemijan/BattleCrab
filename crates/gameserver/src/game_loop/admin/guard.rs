@@ -77,7 +77,7 @@ pub(crate) fn report(world: &World, client_id: u32, reject: Reject) {
     match reject {
         Reject::Sm(id) => helpers::send_sm_to_client(world, client_id, id, &[]),
         Reject::Msg(text) => {
-            helpers::send_sm_to_client(world, client_id, sm_ids::S1_2, &[SmParam::Text(text)])
+            helpers::send_sm_to_client(world, client_id, sm_ids::S1_2, &[SmParam::Text(text)]);
         }
     }
 }

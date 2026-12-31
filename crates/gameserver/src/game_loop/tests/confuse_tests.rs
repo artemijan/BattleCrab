@@ -25,7 +25,7 @@ const BYSTANDER_OID: i32 = NPC_OID + 1;
 fn register_mob(world: &mut World, id: i32, type_name: &str, clans: &[&str]) {
     register_npc_with(world, id, type_name, 5, 500.0, |t| {
         t.collision_radius = 10.0;
-        t.clans = clans.iter().map(|s| s.to_string()).collect();
+        t.clans = clans.iter().map(std::string::ToString::to_string).collect();
     });
 }
 

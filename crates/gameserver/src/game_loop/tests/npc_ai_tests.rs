@@ -385,7 +385,7 @@ fn a_struck_mob_with_its_core_ai_off_does_not_attack() {
 }
 
 /// `thinkActive` still runs with the core AI off: a mob far from its spawn
-/// with nothing to fight walks home (`returnHome`: MOVE_TO the spawn).
+/// with nothing to fight walks home (`returnHome`: `MOVE_TO` the spawn).
 #[test]
 fn a_mob_with_its_core_ai_off_still_walks_home() {
     let (mut world, _rx) = world_with_mob();
@@ -548,7 +548,7 @@ fn the_heal_rung_points_the_ai_target_at_the_healed() {
     world.comp_mut::<NpcAi>(mob).target = super::npc_cast_tests::PLAYER;
     {
         let v = world.vitals_mut(mob);
-        v.cur_hp = v.max_hp as f64 * 0.1;
+        v.cur_hp = f64::from(v.max_hp) * 0.1;
     }
 
     // At 10 % HP the heal chance is 135 %: certain.
@@ -595,7 +595,11 @@ fn a_leashed_mob_walks_to_its_spawn_and_arrives_active() {
     let (mut world, _rx) = leashed_mob_on_its_way_home();
     assert_eq!(hate_count(&world, MOB), 0);
     let hp = world.vitals(MOB);
-    assert_eq!(hp.cur_hp, hp.max_hp as f64, "restored once, when it fires");
+    assert_eq!(
+        hp.cur_hp,
+        f64::from(hp.max_hp),
+        "restored once, when it fires"
+    );
 
     let mut halfway = None;
     for _ in 0..600 {

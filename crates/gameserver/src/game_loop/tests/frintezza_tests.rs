@@ -1,6 +1,7 @@
 //! Frintezza (Last Imperial Tomb) slice 1: entry + the room-crawl status machine.
 
 use super::*;
+use std::collections::HashMap;
 
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::bosses::frintezza;
@@ -12,11 +13,11 @@ use data::model::door::Door;
 
 const HALL_ALARM: i32 = 18328;
 const TRASH: i32 = 18329;
-/// One of the FIRST_ROOM_DOORS the crawl opens when the alarm falls.
-const FIRST_ROOM_DOOR: i32 = 17130051;
+/// One of the `FIRST_ROOM_DOORS` the crawl opens when the alarm falls.
+const FIRST_ROOM_DOOR: i32 = 17_130_051;
 /// The first door of each group: the first room's, its route's, the second
 /// room's and its route's.
-const DOORS: [i32; 4] = [FIRST_ROOM_DOOR, 17130042, 17130061, 17130045];
+const DOORS: [i32; 4] = [FIRST_ROOM_DOOR, 17_130_042, 17_130_061, 17_130_045];
 
 /// A minimal template 136 (the real one has ~50 mobs per room) with `room_size`
 /// mobs per room — 1 makes the crawl advance on a single kill per room.
@@ -46,10 +47,10 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
         }
         world.data.door_data.insert_for_test(DoorTemplate {
             node_x: [-87000; 4],
-            node_y: [-141000; 4],
+            node_y: [-141_000; 4],
             node_z: -9168,
             x: -87000,
-            y: -141000,
+            y: -141_000,
             z: -9168,
             open_time: 0,
             close_time: -1,
@@ -66,7 +67,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
         respawn_secs: 0,
         respawn_random_secs: 0,
         in_territory: false,
-        parameters: Default::default(),
+        parameters: HashMap::default(),
         minions: Vec::new(),
         spawn_animation: false,
     };
@@ -77,7 +78,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
         banned_territories: Vec::new(),
         npcs,
     };
-    let room = |name: &str| group(name, false, vec![mob(TRASH, -87000, -141000); room_size]);
+    let room = |name: &str| group(name, false, vec![mob(TRASH, -87000, -141_000); room_size]);
     world
         .data
         .instance_templates
@@ -87,7 +88,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             duration_min: 120,
             empty_destroy_min: 5,
             enter_type: data::instance_data::EnterType::Fixed,
-            enter_locations: vec![(-88015, -141153, -9168, 0)],
+            enter_locations: vec![(-88015, -141_153, -9168, 0)],
             exit: ExitType::Origin,
             doors: DOORS
                 .map(|id| data::instance_data::TemplateDoor {
@@ -96,7 +97,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
                 })
                 .to_vec(),
             groups: vec![
-                group("default", true, vec![mob(HALL_ALARM, -87904, -141296)]),
+                group("default", true, vec![mob(HALL_ALARM, -87904, -141_296)]),
                 room("room1"),
                 room("room2_part1"),
                 room("room2_part2"),
@@ -296,7 +297,7 @@ pub(super) fn cast_ids(pkts: &[Vec<u8>]) -> Vec<i32> {
 
 fn set_hp_fraction(world: &mut World, oid: i32, frac: f64) {
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
-        v.cur_hp = v.max_hp as f64 * frac;
+        v.cur_hp = f64::from(v.max_hp) * frac;
     }
 }
 
@@ -449,7 +450,7 @@ fn one_heavy_blow_arms_both_morphs() {
 }
 
 /// Round 6: the second morph cancels the song timer and starts it over, so
-/// the older one plays nothing; a song's name goes up as its NpcString.
+/// the older one plays nothing; a song's name goes up as its `NpcString`.
 #[test]
 fn the_second_morph_restarts_the_song_clock() {
     let (mut world, _tx, _db, _l) = test_world();

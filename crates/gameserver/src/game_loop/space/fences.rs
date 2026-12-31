@@ -130,8 +130,7 @@ pub(crate) fn ids(world: &World, oid: i32) -> Vec<i32> {
     let upper = world
         .objects
         .get_component::<Fence>(&oid)
-        .map(|f| f.upper.as_slice())
-        .unwrap_or_default();
+        .map_or_default(|f| f.upper.as_slice());
     std::iter::once(oid).chain(upper.iter().copied()).collect()
 }
 

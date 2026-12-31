@@ -1,4 +1,4 @@
-//! WarriorFishingBlock — port of `ai/others/WarriorFishingBlock`. The
+//! `WarriorFishingBlock` — port of `ai/others/WarriorFishingBlock`. The
 //! monsters a fisher reels in: two seconds after appearing each one turns on
 //! the player it has targeted (or vanishes without one) and leaves 50 s
 //! later. Nothing in Salvation spawns them any more but a GM.
@@ -18,13 +18,13 @@ const MONSTERS: [i32; 8] = [
 
 /// "Croak, Croak! Food like $s1 in this place?!", "$s1, How lucky I am!",
 /// "Pray that you caught a wrong fish $s1!".
-const ON_SPAWN: [i32; 3] = [1010400, 1010401, 1010402];
+const ON_SPAWN: [i32; 3] = [1_010_400, 1_010_401, 1_010_402];
 /// "Do you know what a frog tastes like?", "I will show you the power of a
 /// frog!", "I will swallow at a mouthful!".
-const ON_ATTACK: [i32; 3] = [1010403, 1010404, 1010405];
+const ON_ATTACK: [i32; 3] = [1_010_403, 1_010_404, 1_010_405];
 /// "Ugh, no chance. How could this elder pass away like this!", "Croak!
 /// Croak! A frog is dying!", "A frog tastes bad! Yuck!".
-const ON_KILL: [i32; 3] = [1010406, 1010407, 1010408];
+const ON_KILL: [i32; 3] = [1_010_406, 1_010_407, 1_010_408];
 
 const CHANCE_TO_SHOUT_ON_ATTACK: i32 = 33;
 const DESPAWN_MS: u64 = 50_000;

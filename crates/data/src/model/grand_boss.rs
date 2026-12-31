@@ -1,10 +1,10 @@
 //! Grand bosses — the `grandboss_data` slice Java's `GrandBossManager` keeps in
-//! memory (`_storedInfo` StatSet + `_bossStatus`): each boss's stored spawn
+//! memory (`_storedInfo` `StatSet` + `_bossStatus`): each boss's stored spawn
 //! location, HP/MP, respawn time and status, loaded once at boot. The spawn /
 //! AI / boss-zone lifecycle that drives `status` over time is a later milestone
 //! (G21); this slice backs the read-only `//grandboss` admin panel.
 
-/// One `grandboss_data` row (Java `_storedInfo` StatSet + the `_bossStatus`
+/// One `grandboss_data` row (Java `_storedInfo` `StatSet` + the `_bossStatus`
 /// entry). Keyed by `boss_id` in `world::World::grand_bosses`.
 #[derive(Debug, Clone)]
 pub struct GrandBoss {

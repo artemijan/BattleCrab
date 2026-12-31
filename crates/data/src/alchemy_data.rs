@@ -23,6 +23,7 @@ pub struct AlchemyCraft {
 
 impl AlchemyCraft {
     /// Percent a try succeeds.
+    #[must_use]
     pub fn chance(&self) -> f32 {
         if self.chance > 0.0 {
             return self.chance;
@@ -42,6 +43,7 @@ pub struct AlchemyData {
 }
 
 impl AlchemyData {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let content = std::fs::read_to_string(format!("{root}{ALCHEMY_FILE}"));
         Self::parse_str(&content.unwrap_or_default())
@@ -82,6 +84,7 @@ impl AlchemyData {
         Self { crafts }
     }
 
+    #[must_use]
     pub fn get(&self, skill_id: i32, level: i32) -> Option<&AlchemyCraft> {
         self.crafts
             .iter()

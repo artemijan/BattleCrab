@@ -2,7 +2,7 @@
 //! and their two managers.
 //!
 //! A fortress siege shares the castle's [`Siege`](data::model::siege::Siege)
-//! for who fights on which side, so the battlefield code (siege PvP, camps,
+//! for who fights on which side, so the battlefield code (siege `PvP`, camps,
 //! the restart points) needs no second copy. The registered clans are its
 //! attackers; the owner joins as `Owner` while the siege runs, and never
 //! reaches the database. Everything else is on [`Fort`](data::model::fort::Fort).
@@ -198,7 +198,7 @@ fn check_auto_task(world: &mut World, fort_id: i32) {
     if !world
         .sieges
         .get(&fort_id)
-        .is_some_and(|s| s.has_attackers())
+        .is_some_and(data::model::siege::Siege::has_attackers)
     {
         schedule_merchant(world, fort_id, delay);
         return;
@@ -279,8 +279,7 @@ pub(crate) fn announce(world: &World, fort_id: i32, message: i16, params: &[SmPa
     let mut clans: Vec<i32> = world
         .sieges
         .get(&fort_id)
-        .map(|s| s.clans.iter().map(|c| c.clan_id).collect())
-        .unwrap_or_default();
+        .map_or_default(|s| s.clans.iter().map(|c| c.clan_id).collect());
     if let Some(owner) = world.forts.get(&fort_id).map(|f| f.owner_id)
         && owner != 0
         && !clans.contains(&owner)

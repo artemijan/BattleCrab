@@ -32,6 +32,7 @@ pub struct GeoPath {
 impl GeoPath {
     /// Java `isOnGeodataPath()`: false once the final route point is the
     /// active segment — arrival there ends the move.
+    #[must_use]
     pub fn has_next(&self) -> bool {
         self.index != self.points.len() - 1
     }
@@ -74,12 +75,13 @@ pub struct MoveData {
 }
 
 /// Port of `Util.calculateHeadingFrom(double dx, double dy)`.
+#[must_use]
 pub fn calculate_heading(dx: f64, dy: f64) -> i32 {
     let mut angle_target = dy.atan2(dx).to_degrees();
     if angle_target < 0.0 {
         angle_target += 360.0;
     }
-    (angle_target * 182.044444444) as i32
+    (angle_target * 182.044_444_444) as i32
 }
 
 /// Port of `enums/Position` — where the attacker stands relative to the
@@ -98,12 +100,13 @@ pub enum Position {
 /// `Position.getPosition(from, to)`: compare the target's heading with the
 /// from→to direction. `diff` near 0 (same facing, attacker behind) = BACK,
 /// near 0x8000 (facing each other) = FRONT, the quarter-turn bands = SIDE.
+#[must_use]
 pub fn get_position(from_x: i32, from_y: i32, to_x: i32, to_y: i32, to_heading: i32) -> Position {
-    let heading_to = calculate_heading((to_x - from_x) as f64, (to_y - from_y) as f64);
+    let heading_to = calculate_heading(f64::from(to_x - from_x), f64::from(to_y - from_y));
     let diff = (to_heading - heading_to).abs();
-    if (0x2000..=0x6000).contains(&diff) || ((diff - 0xA000) as u32 as u64) <= 0x4000 {
+    if (0x2000..=0x6000).contains(&diff) || u64::from((diff - 0xA000) as u32) <= 0x4000 {
         Position::Side
-    } else if ((diff - 0x2000) as u32 as u64) <= 0xC000 {
+    } else if u64::from((diff - 0x2000) as u32) <= 0xC000 {
         Position::Front
     } else {
         Position::Back
@@ -149,8 +152,8 @@ pub fn advance_route(
     m.progress = None;
     // `moveToNextRoutePoint`'s `broadcastMoveToLocation(true)`.
     m.last_broadcast_tick = Some(now);
-    let dx = (dest_x - pos.x) as f64;
-    let dy = (dest_y - pos.y) as f64;
+    let dx = f64::from(dest_x - pos.x);
+    let dy = f64::from(dest_y - pos.y);
     let distance = (dx * dx + dy * dy).sqrt();
     m.total_ticks = (10.0 * distance / speed) as u64;
     m.speed = speed;

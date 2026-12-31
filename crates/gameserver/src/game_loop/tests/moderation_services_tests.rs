@@ -100,7 +100,7 @@ fn the_report_cooldown_names_the_minutes_left() {
         sm_ids::YOU_CAN_MAKE_ANOTHER_REPORT_IN_S1_MIN_YOU_HAVE_S2_POINT_S_REMAINING_ON_THIS_ACCOUNT,
         &[
             SmParam::Int(19),
-            SmParam::Int(bot_report::DAILY_POINTS as i32 - 1),
+            SmParam::Int(i32::from(bot_report::DAILY_POINTS) - 1),
         ],
     );
     assert!(drain(&mut rx).contains(&expected));

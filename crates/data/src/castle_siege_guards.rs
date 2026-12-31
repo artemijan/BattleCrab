@@ -50,6 +50,7 @@ pub struct CastleSiegeGuards {
 }
 
 impl CastleSiegeGuards {
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         let mut tickets = FxHashMap::default();
         let mut spawns = Vec::new();
@@ -81,6 +82,7 @@ impl CastleSiegeGuards {
             .filter(move |s| s.castle_id == castle_id && s.side == side)
     }
 
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -105,6 +107,7 @@ impl CastleSiegeGuards {
     }
 
     /// Java `SiegeGuardManager.getSiegeGuardByItem(castleId, itemId)`.
+    #[must_use]
     pub fn by_item(&self, castle_id: i32, item_id: i32) -> Option<&SiegeGuardHolder> {
         self.tickets
             .get(&item_id)
@@ -112,6 +115,7 @@ impl CastleSiegeGuards {
     }
 
     /// Java `SiegeGuardManager.getSiegeGuardByNpc(castleId, npcId)`.
+    #[must_use]
     pub fn by_npc(&self, castle_id: i32, npc_id: i32) -> Option<&SiegeGuardHolder> {
         self.tickets
             .values()
@@ -119,6 +123,7 @@ impl CastleSiegeGuards {
     }
 
     /// Java `SiegeGuardManager.getSiegeGuardByItem(castleId, itemId) != null`.
+    #[must_use]
     pub fn is_ticket_of(&self, castle_id: i32, item_id: i32) -> bool {
         self.by_item(castle_id, item_id).is_some()
     }

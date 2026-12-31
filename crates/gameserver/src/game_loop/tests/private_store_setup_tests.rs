@@ -53,7 +53,7 @@ fn only_the_action_and_the_buy_packet_start_managing() {
     let (mut world, mut rx) = shopkeeper();
     on_packet(&mut world, 1, vec![cop::REQUEST_PRIVATE_STORE_MANAGE_SELL]);
     assert_eq!(store_type(&world), 0);
-    assert!(drain(&mut rx).is_empty());
+    commons::assert_empty!(drain(&mut rx));
 
     private_store::handle_store_action(&mut world, 1, 1);
     assert_eq!(store_type(&world), 2, "SELL_MANAGE");

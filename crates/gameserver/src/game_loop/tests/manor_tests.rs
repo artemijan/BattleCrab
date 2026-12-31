@@ -713,10 +713,10 @@ fn manor_setup_views_gated_by_period() {
     );
 }
 
-/// **RequestSetSeed writes the owner's next-period seed setup, filtering bad
+/// **`RequestSetSeed` writes the owner's next-period seed setup, filtering bad
 /// lines.** A valid seed within its limit/price band is stored; an unknown
 /// seed and an over-limit sale are dropped. **It is refused outside the
-/// modifiable period** (Java's `!isModifiablePeriod` → ActionFailed).
+/// modifiable period** (Java's `!isModifiablePeriod` → `ActionFailed`).
 #[test]
 fn request_set_seed_writes_next_period() {
     let (mut world, _rx) = manor_world(seed_full(1, 90001, 91001, 10, 8100, 8100));

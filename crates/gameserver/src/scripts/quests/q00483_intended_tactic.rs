@@ -87,7 +87,7 @@ impl QuestScript for Q00483IntendedTactic {
                     ctx.take_items(TRUTHFUL_ONES_BLOOD, -1);
                     ctx.give_items(TOKEN_OF_INSOLENCE_TOWER, 1);
                 }
-                ctx.add_exp_and_sp(1500000, 360);
+                ctx.add_exp_and_sp(1_500_000, 360);
                 ctx.exit_quest_type(QuestType::Daily, true);
                 Some(
                     if truthful {

@@ -73,9 +73,9 @@ impl QuestScript for Q00191VainConclusion {
                 ctx.set_cond(3, true);
             }
             "30512-02.html" if memo == 4 => {
-                ctx.give_adena(117327, true);
+                ctx.give_adena(117_327, true);
                 if ctx.player_level() < MAX_LEVEL_FOR_EXP_SP {
-                    ctx.add_exp_and_sp(309467, 20614);
+                    ctx.add_exp_and_sp(309_467, 20614);
                 }
                 ctx.exit_quest(false, true);
             }

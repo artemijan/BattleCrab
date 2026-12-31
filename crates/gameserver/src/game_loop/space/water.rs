@@ -48,11 +48,13 @@ const DEFAULT_BASE_BREATH: i32 = 100;
 /// class base 100 % for everyone and a `DIFF` worth milliseconds.
 pub(crate) fn breath_ms(world: &World, object_id: i32) -> u64 {
     use data::model::stats::Stat;
-    let base_breath = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .and_then(|p| world.data.player_templates.get(p.base_template_class()))
-        .map_or(DEFAULT_BASE_BREATH, |t| t.base_breath) as f64;
+    let base_breath = f64::from(
+        world
+            .objects
+            .get_component::<Player>(&object_id)
+            .and_then(|p| world.data.player_templates.get(p.base_template_class()))
+            .map_or(DEFAULT_BASE_BREATH, |t| t.base_breath),
+    );
     let percent = world
         .objects
         .get_component::<data::model::components::stats::StatModifiers>(&object_id)
@@ -150,7 +152,7 @@ pub(crate) fn drown_tick(world: &mut World) {
             continue;
         };
         // `double reduceHp = getMaxHp() / 100.0; if (reduceHp < 1) reduceHp = 1;`
-        let reduce_hp = (max_hp as f64 / 100.0).max(1.0);
+        let reduce_hp = (f64::from(max_hp) / 100.0).max(1.0);
         // Straight to HP: through the ordinary player-damage path a full CP
         // bar would hold its breath indefinitely.
         super::falling::damage_self(world, oid, reduce_hp);

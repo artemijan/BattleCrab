@@ -160,7 +160,7 @@ impl MigrationTrait for Migration {
         create_character_summons(manager).await?;
         create_character_tpbookmark(manager).await?;
         create_character_variables(manager).await?;
-        create_characters(manager).await?;
+        Box::pin(create_characters(manager)).await?;
         create_clan_data(manager).await?;
         create_clan_notices(manager).await?;
         create_clan_privs(manager).await?;

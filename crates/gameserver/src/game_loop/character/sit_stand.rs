@@ -104,7 +104,7 @@ pub(crate) fn on_arrived(world: &mut World, object_id: i32) {
     }
 }
 
-/// `AbstractAI.setIntention`: a MOVE_TO order drops the parked sit.
+/// `AbstractAI.setIntention`: a `MOVE_TO` order drops the parked sit.
 pub(crate) fn on_move_intention(world: &mut World, object_id: i32) {
     world
         .objects

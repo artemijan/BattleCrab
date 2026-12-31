@@ -78,7 +78,7 @@ fn storm(
     let at = |world: &mut World, spot: (i32, i32, i32)| {
         game_loop::space::position::set_position(world, PLAYER, spot);
     };
-    at(world, (-147682, 174400, -10872));
+    at(world, (-147_682, 174_400, -10872));
     drain(rx);
     open_chat(world, device);
     assert!(any_html(rx).contains("need a key"));
@@ -94,27 +94,27 @@ fn storm(
     appear(world);
     for member in RAID {
         let p = game_loop::space::position::pos_of(world, member).unwrap();
-        assert_eq!((p.0, p.1), (-148972, 209879));
+        assert_eq!((p.0, p.1), (-148_972, 209_879));
     }
-    assert!(door_open(world, id, 15240002));
+    assert!(door_open(world, id, 15_240_002));
     // F226: one who comes back goes up alone, and calls no second Tauti.
-    at(world, (-147682, 174400, -10872));
-    game_loop::space::position::set_position(world, RAID[1], (-147700, 174400, -10872));
+    at(world, (-147_682, 174_400, -10872));
+    game_loop::space::position::set_position(world, RAID[1], (-147_700, 174_400, -10872));
     event(world, device, SCRIPT, "teleport");
     game_loop::death::handle_appearing(world, 1);
     let left = game_loop::space::position::pos_of(world, RAID[1]).unwrap();
-    assert_eq!(left.1, 174400);
-    game_loop::space::position::set_position(world, RAID[1], (-148972, 209879, -10199));
-    assert!(alive(world, id, bosses[0]).is_empty());
+    assert_eq!(left.1, 174_400);
+    game_loop::space::position::set_position(world, RAID[1], (-148_972, 209_879, -10199));
+    commons::assert_empty!(alive(world, id, bosses[0]));
     pass(world, 61);
     let tauti = alive(world, id, bosses[0]);
     assert_eq!(tauti.len(), 1);
-    assert!(door_open(world, id, 15240001));
+    assert!(door_open(world, id, 15_240_001));
 
     let tauti = tauti[0];
     strike(world, tauti, 0.9);
     assert_eq!(world.instances.status(id), 5);
-    assert!(!door_open(world, id, 15240001) && !door_open(world, id, 15240002));
+    assert!(!door_open(world, id, 15_240_001) && !door_open(world, id, 15_240_002));
     strike(world, tauti, 0.2);
     assert_eq!(world.instances.status(id), 5);
     let cast = casts(world, tauti, Some(100), 60);
@@ -125,7 +125,7 @@ fn storm(
     );
     strike(world, tauti, 0.14);
     assert_eq!(world.instances.status(id), 6);
-    assert!(alive(world, id, bosses[0]).is_empty());
+    commons::assert_empty!(alive(world, id, bosses[0]));
     pass(world, 16);
     let axe = alive(world, id, bosses[1]);
     assert_eq!(axe.len(), 1);

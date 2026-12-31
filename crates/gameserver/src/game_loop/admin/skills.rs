@@ -219,8 +219,7 @@ fn give_available_skills(
     let known = world
         .objects
         .get_component::<SkillBook>(&target)
-        .map(|b| b.0.clone())
-        .unwrap_or_default();
+        .map_or_default(|b| b.0.clone());
     let replaced = crate::game_loop::skills::replaced_skills(world, target);
     // `getAllAvailableSkills(includeByFs, includeRequiredItems)` is the
     // auto-learn selection `rewardSkills` makes, with the two flags in place
@@ -293,8 +292,7 @@ fn give_clan_skills(
     if world
         .clans
         .get(&clan_id)
-        .map(|c| c.leader_id != target)
-        .unwrap_or(true)
+        .is_none_or(|c| c.leader_id != target)
     {
         helpers::send_sm_to_client(
             world,
@@ -360,13 +358,11 @@ fn take_skills_of(world: &mut World, source: i32, taker: i32) -> rustc_hash::FxH
     let skills = world
         .objects
         .get_component::<SkillBook>(&source)
-        .map(|b| b.0.clone())
-        .unwrap_or_default();
+        .map_or_default(|b| b.0.clone());
     world
         .objects
         .get_component_mut::<SkillBook>(&taker)
-        .map(|book| std::mem::replace(&mut book.0, skills))
-        .unwrap_or_default()
+        .map_or_default(|book| std::mem::replace(&mut book.0, skills))
 }
 
 /// `AdminSkill`'s `//get_skills` — park the GM's own skills and take the

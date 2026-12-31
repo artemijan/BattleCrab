@@ -84,9 +84,9 @@ fn read_right_book(ctx: &mut QuestCtx, book: usize) -> Option<String> {
         }
         _ => {
             let (helper, at) = if book == 2 {
-                (JUDE_VAN_ETINA, (85783, -253471, -8320, 65))
+                (JUDE_VAN_ETINA, (85783, -253_471, -8320, 65))
             } else {
-                (SOLINAS_EVIL_THOUGHTS, (85793, -247581, -8320, 0))
+                (SOLINAS_EVIL_THOUGHTS, (85793, -247_581, -8320, 0))
             };
             if let Some(helper) = ctx.add_spawn(helper, at, false, 0, world) {
                 ctx.npc_cast(helper, player, RESIST_HOLY, 1);
@@ -223,7 +223,7 @@ impl QuestScript for Q10294SevenSignsToTheMonastery {
             SOLINA_LAY_BROTHER,
             SOLINA_LAY_BROTHER,
         ] {
-            ctx.add_spawn(id, (88655, -250591, -8320, 144), false, 0, world);
+            ctx.add_spawn(id, (88655, -250_591, -8320, 144), false, 0, world);
         }
     }
 

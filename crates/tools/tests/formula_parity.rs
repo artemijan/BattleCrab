@@ -359,9 +359,9 @@ mod java {
     /// ```
     pub fn atk_spd(skill_time: f64, atk_spd: i32, magic: bool) -> i32 {
         if magic {
-            ((skill_time / atk_spd as f64) * 333.0) as i32
+            ((skill_time / f64::from(atk_spd)) * 333.0) as i32
         } else {
-            ((skill_time / atk_spd as f64) * 300.0) as i32
+            ((skill_time / f64::from(atk_spd)) * 300.0) as i32
         }
     }
 
@@ -445,11 +445,11 @@ mod java {
         let (static_shot_bonus, m_atk_mul) =
             if ((sps || bss) && caster == Caster::PlayerMage) || caster == Caster::Summon {
                 (
-                    mp_consume as f64 * if bss { 2.4 } else { 1.0 },
+                    f64::from(mp_consume) * if bss { 2.4 } else { 1.0 },
                     if bss { 4.0 } else { 2.0 } * shots_bonus,
                 )
             } else if (sps || bss) && caster == Caster::Npc {
-                (2.4 * mp_consume as f64, 4.0 * shots_bonus)
+                (2.4 * f64::from(mp_consume), 4.0 * shots_bonus)
             } else {
                 // This branch takes **no** `shotsBonus`.
                 let mut m_atk_mul = 1.0;
@@ -530,8 +530,8 @@ mod java {
         if ranged {
             rate *= 1.3;
         }
-        if rate > rate_roll as f64 {
-            if (100.0 - (2.0 * con_bonus)) < perfect_roll as f64 {
+        if rate > f64::from(rate_roll) {
+            if (100.0 - (2.0 * con_bonus)) < f64::from(perfect_roll) {
                 2 // SHIELD_DEFENSE_PERFECT_BLOCK
             } else {
                 1 // SHIELD_DEFENSE_SUCCEED
@@ -583,7 +583,7 @@ mod java {
             magic_level = target_level + 3;
         }
         let base_mod =
-            ((((magic_level - target_level) + 3) * lvl_bonus_rate) + activate_rate) as f64 + 30.0
+            f64::from((((magic_level - target_level) + 3) * lvl_bonus_rate) + activate_rate) + 30.0
                 - target_basic_property;
         let rate = base_mod * element_mod * trait_mod * buff_debuff_mod;
         if trait_mod > 0.0 {
@@ -681,7 +681,8 @@ mod java {
                 m_acc_modifier = 90;
             }
         }
-        let product = m_acc_modifier as f64 * lvl_modifier * target_modifier as f64 * res_modifier;
+        let product =
+            f64::from(m_acc_modifier) * lvl_modifier * f64::from(target_modifier) * res_modifier;
         100 - java_round_float(product)
     }
 
@@ -725,10 +726,10 @@ mod java {
     pub fn enchant_def_bonus(crystal_plus: Grade, blessed_bonus: f64, enchant: i32) -> f64 {
         match crystal_plus {
             Grade::R => {
-                (2.0 * blessed_bonus * enchant as f64)
-                    + (6.0 * blessed_bonus * i32::max(0, enchant - 3) as f64)
+                (2.0 * blessed_bonus * f64::from(enchant))
+                    + (6.0 * blessed_bonus * f64::from(i32::max(0, enchant - 3)))
             }
-            _ => enchant as f64 + 3.0 * i32::max(0, enchant - 3) as f64,
+            _ => f64::from(enchant) + 3.0 * f64::from(i32::max(0, enchant - 3)),
         }
     }
 
@@ -741,8 +742,8 @@ mod java {
     /// default: return (2 * enchant) + (4 * Math.max(0, enchant - 3));
     /// ```
     pub fn enchant_m_atk_bonus(crystal_plus: Grade, blessed_bonus: f64, enchant: i32) -> f64 {
-        let e = enchant as f64;
-        let o = i32::max(0, enchant - 3) as f64;
+        let e = f64::from(enchant);
+        let o = f64::from(i32::max(0, enchant - 3));
         match crystal_plus {
             Grade::R => (5.0 * blessed_bonus * e) + (10.0 * blessed_bonus * o),
             Grade::S => 4.0 * e + 8.0 * o,
@@ -771,8 +772,8 @@ mod java {
         ranged: bool,
         enchant: i32,
     ) -> f64 {
-        let e = enchant as f64;
-        let o = i32::max(0, enchant - 3) as f64;
+        let e = f64::from(enchant);
+        let o = f64::from(i32::max(0, enchant - 3));
         match crystal_plus {
             Grade::R => {
                 let b = blessed_bonus;
@@ -842,7 +843,7 @@ mod java {
     pub fn shots_bonus(enchant: i32) -> f64 {
         let mut base = 1.0;
         if enchant > 0 {
-            base += (enchant as f64 * 0.7) / 100.0;
+            base += (f64::from(enchant) * 0.7) / 100.0;
         }
         base
     }
@@ -1132,13 +1133,13 @@ mod java {
         f64::from(roll) < rate
     }
 
-    /// `Formulas.calculatePvpPveBonus`, PvE arm:
+    /// `Formulas.calculatePvpPveBonus`, `PvE` arm:
     ///
     /// ```java
     /// return Math.max(0.05, (1 + ((pveAttack * pveRaidAttack) - (pveDefense * pveRaidDefense))) * pvePenalty);
     /// ```
     ///
-    /// The PvP arm is the same shape with `dragonDefense * (1 + (pvpAttack -
+    /// The `PvP` arm is the same shape with `dragonDefense * (1 + (pvpAttack -
     /// pvpDefense))` and no penalty, so the two collapse onto one expression
     /// with the raid pair and the penalty at identity. `dragonDefense` and the
     /// `Math.max(0.05, …)` floor live at the port's call site
@@ -1151,7 +1152,7 @@ mod java {
         raid_defence_mul: f64,
         pve_penalty: f64,
     ) -> f64 {
-        (0.05f64).max(
+        0.05f64.max(
             (1.0 + ((attack_mul * raid_attack_mul) - (defence_mul * raid_defence_mul)))
                 * pve_penalty,
         )
@@ -1344,7 +1345,7 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
 fn attribute_bonus_matches_java_across_the_band() {
     for attack in (0..=400).step_by(7) {
         for defence in (0..=400).step_by(11) {
-            let (a, d) = (attack as f64, defence as f64);
+            let (a, d) = (f64::from(attack), f64::from(defence));
             let ours = formulas::land_rate::calc_attribute_bonus(a, d);
             let theirs = java::attribute_bonus(a, d);
             assert!(
@@ -1633,7 +1634,7 @@ fn timing_formulas_match_java_across_the_grid() {
                     ..Default::default()
                 };
                 let skill = Skill {
-                    magic_type: if magic { 1 } else { 0 },
+                    magic_type: i32::from(magic),
                     ..Default::default()
                 };
                 assert_eq!(

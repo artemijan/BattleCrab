@@ -24,9 +24,9 @@ const RATEL: i32 = 27527;
 
 const EXP_REWARD: i64 = 1716;
 const TOP_CENTER: i32 = 2;
-const FIGHT_USING_SKILLS: i32 = 1802516;
-const ATTACK_THE_MONSTER: i32 = 1802514;
-const AUTOMATE_SOULSHOT_AS_SHOWN_IN_THE_TUTORIAL: i32 = 1032350;
+const FIGHT_USING_SKILLS: i32 = 1_802_516;
+const ATTACK_THE_MONSTER: i32 = 1_802_514;
+const AUTOMATE_SOULSHOT_AS_SHOWN_IN_THE_TUTORIAL: i32 = 1_032_350;
 
 pub struct FaeronTrainingGrounds {
     name: &'static str,
@@ -47,7 +47,7 @@ pub const FAERON_TRAINING_GROUNDS_1: FaeronTrainingGrounds = FaeronTrainingGroun
     template_id: [251],
     quest: "Q10735_ASpecialPower",
     shots: 2509,
-    leave_msg: 1802619,
+    leave_msg: 1_802_619,
 };
 
 pub const FAERON_TRAINING_GROUNDS_2: FaeronTrainingGrounds = FaeronTrainingGrounds {
@@ -57,7 +57,7 @@ pub const FAERON_TRAINING_GROUNDS_2: FaeronTrainingGrounds = FaeronTrainingGroun
     template_id: [252],
     quest: "Q10736_ASpecialPower",
     shots: 1835,
-    leave_msg: 1802618,
+    leave_msg: 1_802_618,
 };
 
 /// Each stage's cond, monster and spawn group.

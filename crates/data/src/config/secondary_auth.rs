@@ -112,6 +112,7 @@ impl SecondaryAuthConfig {
     }
 
     /// `SecondaryAuthData.isForbiddenPassword`.
+    #[must_use]
     pub fn is_forbidden_password(&self, password: &str) -> bool {
         self.forbidden_passwords.contains(password)
     }

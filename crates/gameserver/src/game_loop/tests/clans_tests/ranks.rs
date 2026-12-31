@@ -55,7 +55,7 @@ fn pledge_class_table_matches_calculate_pledge_class() {
 }
 
 /// Java `Clan.changeLevel` touches no member: the leader's `pledge_class`
-/// (the on-head crown) keeps its old value and no UserInfo goes out, so the
+/// (the on-head crown) keeps its old value and no `UserInfo` goes out, so the
 /// level-5 crown shows only at the next login.
 #[test]
 fn set_clan_level_leaves_member_pledge_class_alone() {
@@ -401,7 +401,7 @@ fn member_query_body(name: &str) -> Vec<u8> {
     packet_body(&[&0, &name])
 }
 
-/// Setting a member's power grade: CL_MANAGE_RANKS gate, leader untouchable,
+/// Setting a member's power grade: `CL_MANAGE_RANKS` gate, leader untouchable,
 /// grade + persistence + the SM 1761 broadcast; the member-detail and
 /// power-info panes answer with the new rank.
 #[test]
@@ -507,7 +507,7 @@ fn enter_world_derives_privs_from_rank_table() {
     assert_eq!((p.clan_privs, p.power_grade), (0x0C, 5));
 }
 
-/// J, fixed: in Java a CL_MANAGE_RANKS holder gives any rank to anyone,
+/// J, fixed: in Java a `CL_MANAGE_RANKS` holder gives any rank to anyone,
 /// themselves included. Only the leader does here; an officer stays at or
 /// below their own rank and privileges.
 #[test]

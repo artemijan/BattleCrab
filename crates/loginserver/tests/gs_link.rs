@@ -1,7 +1,7 @@
 //! M4 acceptance (protocol side): a simulated Java game server registers over
-//! the GS link (InitLS → BlowFishKey → GameServerAuth → AuthResponse), the
-//! client sees it in ServerList, gets PlayOk, and the GS validates the
-//! session via PlayerAuthRequest — the full end-to-end handoff.
+//! the GS link (`InitLS` → `BlowFishKey` → `GameServerAuth` → `AuthResponse`), the
+//! client sees it in `ServerList`, gets `PlayOk`, and the GS validates the
+//! session via `PlayerAuthRequest` — the full end-to-end handoff.
 
 mod common;
 
@@ -55,7 +55,7 @@ async fn with_open_game_server() -> (TestServer, SimGameServer) {
     (server, gs)
 }
 
-/// RequestServerLogin for server 1 → `PlayOk`, whose session ints it returns.
+/// `RequestServerLogin` for server 1 → `PlayOk`, whose session ints it returns.
 async fn select_server(client: &mut Client, login_key: SessionInts) -> SessionInts {
     let mut w = with_login_key(0x02, login_key);
     w.write_u8(1);

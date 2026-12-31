@@ -27,6 +27,6 @@ pub(in crate::scripts) const QUEST: ErtheiaAssassination = ErtheiaAssassination 
     wrong_class: WRONG_CLASS,
     not_yet: NOT_YET,
     previous: crate::scripts::quests::q10522_the_dark_secret_of_varka_silenos::QUEST_NAME,
-    reward_exp: 327446943,
+    reward_exp: 327_446_943,
     avenger: None,
 };

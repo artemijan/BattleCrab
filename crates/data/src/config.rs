@@ -116,7 +116,7 @@ pub struct CombatConfig {
     pub community_board: CommunityBoardConfig,
     /// `Custom/PremiumSystem.ini` — the account-premium reward multipliers.
     pub premium: PremiumConfig,
-    /// `Feature.ini` — the wyvern-riding gates (WyvernManager reads them).
+    /// `Feature.ini` — the wyvern-riding gates (`WyvernManager` reads them).
     pub feature: FeatureConfig,
     /// `Custom/OfflineTrade.ini` — the offline-shop lifecycle.
     pub offline_trade: OfflineTradeConfig,
@@ -260,6 +260,7 @@ pub(crate) fn datapack_path(root: &str, value: &str) -> String {
 impl Config {
     /// Java: `Config.load(ServerMode.GAME)`. Reads from the process working
     /// directory; `load_from` is the form that takes an explicit datapack root.
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -273,6 +274,7 @@ impl Config {
     /// the datapack — above all the SQLite `URL`, which is shared with the
     /// login server — keep resolving against the directory the process was
     /// actually started in.
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let server = ServerConfig::load_from(root);
         let character = CharacterConfig::load_from(root);
@@ -375,6 +377,7 @@ impl Config {
     }
 
     /// The runtime bundle the game thread keeps on `World`.
+    #[must_use]
     pub fn combat(&self) -> CombatConfig {
         CombatConfig {
             server: self.server.clone(),

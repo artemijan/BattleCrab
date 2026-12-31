@@ -12,7 +12,7 @@
 //! item ones are ported here.
 //!
 //! An item may carry **several** `<conditions>` blocks. `attachCondition` appends
-//! each to a list that `checkCondition` walks in order, so they are ANDed —
+//! each to a list that `checkCondition` walks in order, so they are `ANDed` —
 //! but each carries its **own** refusal message, which is why the list is not
 //! collapsed into one [`Cond::And`].
 //!
@@ -479,7 +479,7 @@ mod tests {
         );
         assert_eq!(
             player_condition(&attrs(&[("MaximumVitalityPoints", "140000")])),
-            Some(Cond::MaximumVitalityPoints(140000))
+            Some(Cond::MaximumVitalityPoints(140_000))
         );
     }
 

@@ -133,13 +133,12 @@ pub(crate) fn attachment_views(
         .mail
         .attachments
         .get(&message_id)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.items()
                 .iter()
                 .filter_map(|it| world.data.item_data.get(it.item_id).map(|t| (it, t)))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 fn list_views(world: &World, rows: Vec<MailListRow>) -> Vec<MailListView> {

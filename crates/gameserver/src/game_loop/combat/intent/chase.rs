@@ -188,7 +188,7 @@ pub(super) fn maybe_move_to_pawn(
     let Some(actor) = combatant(world, object_id) else {
         return false;
     };
-    let reach = offset_value as f64 + actor.collision_radius + target.collision_radius;
+    let reach = f64::from(offset_value) + actor.collision_radius + target.collision_radius;
     let distance = distance_2d(&actor, target);
 
     // `target.isCreature() && !target.isDoor()` — only a creature is
@@ -359,7 +359,7 @@ pub(super) fn follow_step(
         return;
     };
     let distance_3d = actor.position().distance_3d(&target.position());
-    if distance_3d <= follow_range as f64 {
+    if distance_3d <= f64::from(follow_range) {
         return; // already inside the follow range: the task does nothing
     }
     if distance_3d > FOLLOW_ABANDON_DISTANCE {
@@ -459,7 +459,7 @@ pub(super) fn chase_pawn(
         return;
     };
     let Some((dest_x, dest_y, dest_z, heading)) =
-        pawn_destination(&attacker, target, offset as f64)
+        pawn_destination(&attacker, target, f64::from(offset))
     else {
         return;
     };
@@ -741,9 +741,9 @@ pub(crate) fn pawn_destination(
     target: &Combatant,
     offset_value: f64,
 ) -> Option<(i32, i32, i32, i32)> {
-    let dx = (target.x - mover.x) as f64;
-    let dy = (target.y - mover.y) as f64;
-    let dz = (target.z - mover.z) as f64;
+    let dx = f64::from(target.x - mover.x);
+    let dy = f64::from(target.y - mover.y);
+    let dz = f64::from(target.z - mover.z);
     let distance = (dx * dx + dy * dy).sqrt();
     // "approximation for moving closer when z coordinates are different" — a
     // target up a slope is walked to more tightly, since part of the offset is

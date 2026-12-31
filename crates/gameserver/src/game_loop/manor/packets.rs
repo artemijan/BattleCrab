@@ -1,4 +1,4 @@
-//! Packet handlers: the setup gates, set_seed/set_crop writes and the
+//! Packet handlers: the setup gates, `set_seed/set_crop` writes and the
 //! buy-seed / procure-crop trades.
 
 use super::persist::save_after_action;
@@ -111,9 +111,9 @@ pub(crate) fn handle_request_set_seed(world: &mut World, client_id: u32, body: &
         .filter_map(|(seed_id, sales, price)| {
             let seed = world.data.manor.seed_by_id(seed_id)?;
             let ref_price = reference_price(world, seed_id);
-            let min = (ref_price as f64 * 0.6) as i64;
-            let max = ref_price as i64 * 10;
-            (sales <= (seed.limit_seeds * rate) as i64 && price >= min && price <= max).then_some(
+            let min = (f64::from(ref_price) * 0.6) as i64;
+            let max = i64::from(ref_price) * 10;
+            (sales <= i64::from(seed.limit_seeds * rate) && price >= min && price <= max).then_some(
                 SeedProduction {
                     seed_id,
                     amount: sales,
@@ -141,7 +141,7 @@ pub(crate) fn handle_request_set_crop(world: &mut World, client_id: u32, body: &
             return;
         }
         if sales > 0 {
-            items.push((item_id, sales, price, reward_type as i32));
+            items.push((item_id, sales, price, i32::from(reward_type)));
         }
     }
     if items.is_empty() {
@@ -163,9 +163,9 @@ pub(crate) fn handle_request_set_crop(world: &mut World, client_id: u32, body: &
                 .iter()
                 .find(|s| s.crop_id == crop_id)?;
             let ref_price = reference_price(world, crop_id);
-            let min = (ref_price as f64 * 0.6) as i64;
-            let max = ref_price as i64 * 10;
-            (sales <= (seed.limit_crops * rate) as i64 && price >= min && price <= max).then_some(
+            let min = (f64::from(ref_price) * 0.6) as i64;
+            let max = i64::from(ref_price) * 10;
+            (sales <= i64::from(seed.limit_crops * rate) && price >= min && price <= max).then_some(
                 CropProcure {
                     crop_id,
                     amount: sales,
@@ -309,7 +309,7 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
     let adena = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&player_oid)
-        .map_or(0, |i| i.adena());
+        .map_or(0, data::model::inventory::Inventory::adena);
     if adena < total_price {
         send_to_client(
             world,
@@ -485,7 +485,7 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         let Some(reward_id) = reward_id_of(world, crop_id, reward_type) else {
             continue;
         };
-        let reward_price = reference_price(world, reward_id) as i64;
+        let reward_price = i64::from(reference_price(world, reward_id));
         if reward_price == 0 {
             continue;
         }

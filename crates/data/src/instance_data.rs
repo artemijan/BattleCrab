@@ -95,6 +95,7 @@ pub struct EnterCondition {
 }
 
 impl EnterCondition {
+    #[must_use]
     pub fn int_param(&self, name: &str) -> Option<i32> {
         self.params.get(name).and_then(|v| v.trim().parse().ok())
     }
@@ -161,7 +162,7 @@ pub enum TemplateParam {
 pub struct InstanceTemplate {
     pub id: i32,
     /// The `name` attribute, or `None` when absent (Java's field defaults to
-    /// "UnknownInstance"); cosmetic, shown only in the GM instance panel.
+    /// "`UnknownInstance`"); cosmetic, shown only in the GM instance panel.
     pub name: Option<String>,
     /// `maxWorlds` — concurrent copies allowed, or -1 for unlimited.
     pub max_worlds: i32,
@@ -187,7 +188,7 @@ pub struct InstanceTemplate {
     /// `<removeBuffs type="ALL">`, the only type this dist has: a player
     /// coming in loses their buffs.
     pub remove_buffs: bool,
-    /// `<misc isPvP>`: inside, every place is a PvP zone and none a peace
+    /// `<misc isPvP>`: inside, every place is a `PvP` zone and none a peace
     /// zone (`Creature.isInsideZone`).
     pub is_pvp: bool,
     /// `<parameters>`, read by the instance's script.
@@ -202,6 +203,7 @@ impl InstanceTemplate {
     /// The weekly and daily times are UTC, as the siege schedule's are:
     /// Rust's std has no time zone, so they differ from Java's server-local
     /// `Calendar` by the deployment's UTC offset.
+    #[must_use]
     pub fn calculate_reenter_time(&self, now_ms: i64) -> i64 {
         const DAY: i64 = 86_400_000;
         let mut time = -1;
@@ -210,7 +212,7 @@ impl InstanceTemplate {
                 ReenterReset::After(ms) => return now_ms + ms,
                 ReenterReset::At { day, hour, minute } => {
                     let today = now_ms.div_euclid(DAY);
-                    let offset = hour as i64 * 3_600_000 + minute as i64 * 60_000;
+                    let offset = i64::from(hour) * 3_600_000 + i64::from(minute) * 60_000;
                     let mut candidate = today * DAY + offset;
                     if candidate <= now_ms {
                         candidate += DAY;
@@ -218,7 +220,7 @@ impl InstanceTemplate {
                     if let Some(day) = day {
                         // 1970-01-01 was a Thursday (3 with Monday 0).
                         let at = (candidate.div_euclid(DAY) + 3).rem_euclid(7);
-                        candidate += (day as i64 - at).rem_euclid(7) * DAY;
+                        candidate += (i64::from(day) - at).rem_euclid(7) * DAY;
                         if candidate <= now_ms {
                             candidate += 7 * DAY;
                         }
@@ -260,13 +262,14 @@ pub struct InstanceData {
 }
 
 impl InstanceData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
     pub fn load_from(root: &str) -> Self {
         let mut templates = Vec::new();
-        for path in crate::xml::xml_files_under(format!("{root}{INSTANCE_DIR}")) {
+        for path in xml::xml_files_under(format!("{root}{INSTANCE_DIR}")) {
             if let Ok(content) = std::fs::read_to_string(&path)
                 && let Some(mut t) = parse(&content)
             {
@@ -312,6 +315,7 @@ impl InstanceData {
     }
 
     /// `InstanceManager.getInstanceTemplateNames()`: (id, name) in file order.
+    #[must_use]
     pub fn template_names(&self) -> &[(i32, String)] {
         &self.name_list
     }
@@ -321,10 +325,12 @@ impl InstanceData {
         self.names.get(&template_id).map(String::as_str)
     }
 
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
+    #[must_use]
     pub fn get(&self, id: i32) -> Option<&InstanceTemplate> {
         self.by_id.get(&id)
     }
@@ -334,10 +340,12 @@ impl InstanceData {
         self.by_id.values()
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_id.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_id.is_empty()
     }
@@ -533,7 +541,8 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
         }
         "reset" => {
             if let Some(time) = attr_i32(e, "time").filter(|&t| t > 0) {
-                p.reenter.push(ReenterReset::After(time as i64 * 60_000));
+                p.reenter
+                    .push(ReenterReset::After(i64::from(time) * 60_000));
             } else {
                 let day = attr_str(e, "day").and_then(|d| {
                     [

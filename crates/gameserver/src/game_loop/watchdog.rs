@@ -56,7 +56,11 @@ impl Default for Heartbeat {
 impl Heartbeat {
     /// The loop is alive and starts on `activity`.
     pub(crate) fn beat(&self, activity: Activity) {
-        *self.0.activity.lock().unwrap_or_else(|e| e.into_inner()) = activity;
+        *self
+            .0
+            .activity
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = activity;
         self.0.beats.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -83,7 +87,11 @@ impl Heartbeat {
             }
             silent += 1;
             if silent >= polls {
-                let activity = *self.0.activity.lock().unwrap_or_else(|e| e.into_inner());
+                let activity = *self
+                    .0
+                    .activity
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 return activity.to_string();
             }
         }

@@ -4,13 +4,14 @@
 //! *player* does not, because `Player.hasBasicPropertyResist()` is
 //! `isInCategory(SIXTH_CLASS_GROUP)` and that category holds only awakened
 //! classes this chronicle doesn't have. Getting that asymmetry backwards
-//! silently rewrites PvP, so it is asserted directly.
+//! silently rewrites `PvP`, so it is asserted directly.
 
 use super::*;
 use crate::game_loop;
 use crate::game_loop::stats::basic_property::{
     RESIST_DURATION_TICKS, has_resist, increase_resist_level, resist_bonus, resist_level,
 };
+use data::model::formulas::land_rate::LandRateBounds;
 use data::model::skill::BasicProperty;
 
 const MOB: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID + 7701;
@@ -80,7 +81,7 @@ fn the_chain_decays_fifteen_seconds_after_the_last_landed_debuff() {
 /// **The asymmetry.** `Creature.hasBasicPropertyResist()` is unconditionally
 /// true; `Player` overrides it to `isInCategory(SIXTH_CLASS_GROUP)`, which this
 /// dist populates with awakened classes (148+) only. So mobs accrue and players
-/// never do — PvE stun-lock resistance without touching PvP chain-CC.
+/// never do — `PvE` stun-lock resistance without touching `PvP` chain-CC.
 #[test]
 fn mobs_accrue_resistance_and_players_do_not() {
     let mut world = world_with_mob();
@@ -121,7 +122,7 @@ fn the_two_basic_property_terms_enter_the_formula_at_different_points() {
     // With lvlBonusRate 0 the level gap drops out: 0 + 50 + 30 = 80, inside the
     // 10–90 clamp so it passes through untouched.
     let rate = |stat_term, chain| {
-        let no_ranges = Default::default();
+        let no_ranges = LandRateBounds::default();
         calc_effect_land_rate(40, 50, 0, 40, 1.0, 1.0, 1.0, stat_term, chain, no_ranges)
     };
     for (stat_term, chain, expected, why) in [
@@ -146,10 +147,32 @@ fn the_two_basic_property_terms_enter_the_formula_at_different_points() {
     // (40 − 90 + 3) × 2 + 80 = −14, clamped up to 10 — and the chain still
     // takes it to 0. Multiply before the clamp instead and a level-3 chain
     // would leave a 10 % stun landing forever.
-    let floored = calc_effect_land_rate(40, 50, 2, 90, 1.0, 1.0, 1.0, 0.0, 1.0, Default::default());
+    let floored = calc_effect_land_rate(
+        40,
+        50,
+        2,
+        90,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        1.0,
+        LandRateBounds::default(),
+    );
     assert!((floored - 10.0).abs() < 1e-9, "floored at 10: {floored}");
     assert_eq!(
-        calc_effect_land_rate(40, 50, 2, 90, 1.0, 1.0, 1.0, 0.0, 0.0, Default::default()),
+        calc_effect_land_rate(
+            40,
+            50,
+            2,
+            90,
+            1.0,
+            1.0,
+            1.0,
+            0.0,
+            0.0,
+            LandRateBounds::default()
+        ),
         0.0,
         "…and the chain still takes it to 0"
     );

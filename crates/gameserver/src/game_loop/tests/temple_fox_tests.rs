@@ -89,7 +89,7 @@ fn q143_angel_is_silent_after_the_message() {
     crate::game_loop::testutils::story::give_quest(&mut world, PLAYER, Q143, "5");
     talk(&mut world, angel, Q143);
     let page = any_html(&mut rx);
-    assert!(!page.is_empty());
+    assert_ne!(page, "");
     assert!(!page.contains("The angel looks lost"), "{page}");
 }
 

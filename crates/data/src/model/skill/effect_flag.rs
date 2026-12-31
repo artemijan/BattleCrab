@@ -43,7 +43,7 @@ pub const NOBLESS_BLESSING: u64 = 1 << 6;
 /// 1418, Flames of Invincibility 1427, Dance of Medusa 367, Sonic/Force
 /// Barrier 442/443). `CreatureStatus.reduceHp`'s real gate: `if
 /// (creature.isHpBlocked() && !(isDOT || isHPConsumption)) return;` — a
-/// DoT tick or a skill's own HP cost still goes through.
+/// `DoT` tick or a skill's own HP cost still goes through.
 pub const HP_BLOCK: u64 = 1 << 7;
 /// `MP_BLOCK` — MP cannot be drained or restored while this is up.
 ///
@@ -156,7 +156,7 @@ pub const RESURRECTION_SPECIAL: u64 = 1 << 24;
 /// effect (bot-report punishment skill 6038). Read in exactly one place,
 /// `Say2`: a chat-banned player under *this* flag is told they were
 /// reported as an illegal-program user, instead of getting the ordinary
-/// prohibition notice. The block itself comes from the CHAT_BAN punishment
+/// prohibition notice. The block itself comes from the `CHAT_BAN` punishment
 /// the effect starts, not from the flag.
 pub const CHAT_BLOCK: u64 = 1 << 25;
 /// `DISARMED` — Java `Creature.isDisarmed()`: `UseItem` refuses a weapon or

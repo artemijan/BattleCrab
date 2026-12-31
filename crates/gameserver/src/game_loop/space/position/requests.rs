@@ -184,7 +184,10 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         helpers::send_action_failed(world, client_id);
         return;
     }
-    let (dx, dy) = ((pkt.target_x - cur.x) as f64, (pkt.target_y - cur.y) as f64);
+    let (dx, dy) = (
+        f64::from(pkt.target_x - cur.x),
+        f64::from(pkt.target_y - cur.y),
+    );
     if dx * dx + dy * dy > 98_010_000.0 {
         helpers::send_action_failed(world, client_id);
         return;

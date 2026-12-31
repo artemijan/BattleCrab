@@ -4,6 +4,7 @@
 //! attributes, mp rewards, and AI parameters wait for the combat/AI milestone
 //! (G9) — same "parse what the milestone consumes" pattern as `ItemData` (G5).
 
+use crate::fake_player_data::FakePlayerData;
 use crate::xml;
 use commons::util::parsed_or;
 use rustc_hash::FxHashMap;
@@ -271,7 +272,7 @@ pub struct NpcTemplate {
     /// [`Self::ai_param_f64`].
     pub ai_params: FxHashMap<String, String>,
     /// `<parameters><skill name id level/>` — the parameter `SkillHolder`s
-    /// (`union_skill` on the EffectPoint totems, boss AI skills, …). These are
+    /// (`union_skill` on the `EffectPoint` totems, boss AI skills, …). These are
     /// NOT template skills (`getSkills()`); see `skill_list`'s note.
     pub ai_skill_params: FxHashMap<String, (i32, i32)>,
     /// `<attribute><defence fire water wind earth holy dark/>` — the template
@@ -304,6 +305,7 @@ impl NpcTemplate {
     /// none). The weapon it holds (`rhand`) is display only:
     /// `Npc.getActiveWeaponItem()` and `Summon.getActiveWeaponItem()` are
     /// always null, so `getAttackType` never reads a weapon for either.
+    #[must_use]
     pub fn attack_type(&self) -> crate::item_data::kinds::WeaponType {
         use crate::item_data::kinds::WeaponType;
         match self.base_attack_type.parse().unwrap_or_default() {
@@ -314,6 +316,7 @@ impl NpcTemplate {
 
     /// A `<parameters><param>` scalar as f64 with a default — Java
     /// `template.getParameters().getFloat(name, default)`.
+    #[must_use]
     pub fn ai_param_f64(&self, name: &str, default: f64) -> f64 {
         parsed_or(&self.ai_params, name, default)
     }
@@ -321,12 +324,14 @@ impl NpcTemplate {
     /// A `<parameters><param>` scalar as i32 with a default — Java
     /// `template.getParameters().getInt(name, default)` (e.g. the manor
     /// manager's `manor_id`).
+    #[must_use]
     pub fn ai_param_i32(&self, name: &str, default: i32) -> i32 {
         parsed_or(&self.ai_params, name, default)
     }
 
     /// Membership in Java's `Monster` subtree (`Npc.isMonster()` —
     /// `instanceof Monster`): the auto-attackable mob types.
+    #[must_use]
     pub fn is_monster(&self) -> bool {
         matches!(
             self.type_name.as_str(),
@@ -344,6 +349,7 @@ impl NpcTemplate {
     /// Java `me instanceof Guard` — the town guards that hunt PKs. 186 NPCs on
     /// this dist. Distinct from the siege `Defender` guards, which have their
     /// own aggro path.
+    #[must_use]
     pub fn is_guard(&self) -> bool {
         self.type_name == "Guard"
     }
@@ -354,6 +360,7 @@ impl NpcTemplate {
     /// neighbour into its fight, but an `ALL` neighbour answers only a caller
     /// that shares one of its clans (or is `ALL` itself). Either side with no
     /// clan at all never matches.
+    #[must_use]
     pub fn shares_clan_with(&self, other: &NpcTemplate) -> bool {
         if self.clans.is_empty() || other.clans.is_empty() {
             return false;
@@ -368,6 +375,7 @@ impl NpcTemplate {
     /// this template in any of `clans`? Unlike [`Self::shares_clan_with`],
     /// only *this* side's `ALL` matches everything — Java tests the generic
     /// clan id against its own set, never against the argument.
+    #[must_use]
     pub fn is_clan(&self, clans: &[String]) -> bool {
         if self.clans.is_empty() || clans.is_empty() {
             return false;
@@ -379,6 +387,7 @@ impl NpcTemplate {
     /// guards, and the `FriendlyMob` quest pixies (an `Attackable` that never
     /// aggroes a player — `Player.isAutoAttackable` refuses it — but hits back
     /// when struck).
+    #[must_use]
     pub fn runs_attackable_ai(&self) -> bool {
         self.is_monster() || self.is_guard() || self.type_name == "FriendlyMob"
     }
@@ -386,6 +395,7 @@ impl NpcTemplate {
     /// Membership in Java's `Attackable` subtree (`Creature.isAttackable()`
     /// override) — what `NpcInfo`'s ATTACKABLE byte and the HP status-bar on
     /// target derive from.
+    #[must_use]
     pub fn is_attackable_class(&self) -> bool {
         self.is_monster()
             || matches!(
@@ -404,6 +414,7 @@ impl NpcTemplate {
     /// a `reduceHp` that does nothing, so a merchant or a gatekeeper someone
     /// forced an attack on never loses HP. `UCTower` is a `Folk` too but
     /// overrides `reduceCurrentHp` itself, so it is left out.
+    #[must_use]
     pub fn has_folk_status(&self) -> bool {
         matches!(
             self.type_name.as_str(),
@@ -428,6 +439,7 @@ impl NpcTemplate {
     /// `isAutoAttackable(Player)` narrowed to the no-PvP-state world: only the
     /// `Monster` subtree attacks/is attacked without force-use (Guards only
     /// auto-attack karma players, which don't exist yet).
+    #[must_use]
     pub fn is_auto_attackable(&self) -> bool {
         self.is_monster()
     }
@@ -436,12 +448,14 @@ impl NpcTemplate {
     /// `_title.contains("Quest")` — not an XML flag. Quest mobs are excluded
     /// from the champion lottery so a quest chain's kill count cannot be
     /// gated behind a 10×-HP version of the target.
+    #[must_use]
     pub fn is_quest_monster(&self) -> bool {
         self.title.contains("Quest")
     }
 
     /// `Npc.isRaid()` — `instanceof RaidBoss` (which `GrandBoss` extends).
     /// Used by the `NpcViewMod` drop-list preview to pick the raid rate.
+    #[must_use]
     pub fn is_raid(&self) -> bool {
         matches!(self.type_name.as_str(), "RaidBoss" | "GrandBoss")
     }
@@ -502,10 +516,12 @@ impl Clone for NpcData {
 }
 
 impl NpcData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         Self::load_from_with(file_path, true)
     }
@@ -514,9 +530,9 @@ impl NpcData {
     /// main tree, parse `stats/npcs/custom/` as well.
     ///
     /// **The port never read that directory**, which left 14 templates
-    /// unloaded — among them the TvT event manager (70010/70011), so
+    /// unloaded — among them the `TvT` event manager (70010/70011), so
     /// `//event_start TvT` spawned nothing at all, and Kadmos (1003000), so
-    /// `//spawn 1003000` failed. The TvT test injected the template by hand
+    /// `//spawn 1003000` failed. The `TvT` test injected the template by hand
     /// with a comment saying it was doing so "*so `event_start`'s spawn
     /// resolves*", which is the shape a fixture takes when it is papering over
     /// a loader gap rather than exercising one.
@@ -524,17 +540,19 @@ impl NpcData {
     /// Java parses the custom directory **second**, so a custom file redefining
     /// an id wins. `parse_file` inserts into the same map, which reproduces
     /// that.
+    #[must_use]
     pub fn load_from_with(file_path: &str, custom: bool) -> Self {
         Self::load_checked(file_path, custom, None, false)
     }
 
     /// [`Self::load_from_with`] against the loaded skills, as Java's parse
-    /// does: a `<skillList>` row whose skill SkillData lacks is skipped (with
+    /// does: a `<skillList>` row whose skill `SkillData` lacks is skipped (with
     /// Java's log line), so a repeated id whose later level is missing keeps
     /// the earlier one.
     ///
     /// `fake_players` is `EnableFakePlayers`: with it off (this dist) the
     /// `<fakePlayer>` templates are dropped, as Java's `continue` drops them.
+    #[must_use]
     pub fn load_with_skills(
         file_path: &str,
         custom: bool,
@@ -628,7 +646,7 @@ impl NpcData {
     /// Java `NpcData.getAllMonstersOfLevel(level)` — templates of exactly
     /// `level` whose type is `Monster` (Java `isType`, case-insensitive). Sorted
     /// by id so the admin spawn-by-level menu's `Next` pagination is stable
-    /// across calls (Java relies on unspecified FxHashMap order).
+    /// across calls (Java relies on unspecified `FxHashMap` order).
     pub fn monsters_of_level(&self, level: i32) -> Vec<&NpcTemplate> {
         let mut v: Vec<&NpcTemplate> = self
             .by_id
@@ -669,22 +687,24 @@ impl NpcData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             by_id: FxHashMap::default(),
             drop_index: OnceLock::new(),
-            fake_players: Default::default(),
+            fake_players: FakePlayerData::default(),
             fake_players_enabled: false,
         }
     }
 
     /// Synthetic catalog for unit tests (same hook as `ItemData::from_templates`).
     #[doc(hidden)]
+    #[must_use]
     pub fn from_templates(templates: Vec<NpcTemplate>) -> Self {
         Self {
             by_id: templates.into_iter().map(|t| (t.id, t)).collect(),
             drop_index: OnceLock::new(),
-            fake_players: Default::default(),
+            fake_players: FakePlayerData::default(),
             fake_players_enabled: false,
         }
     }
@@ -769,6 +789,7 @@ impl NpcData {
     /// The shipped `<fakePlayer>` template `npc_id` (`custom/fpc_*.xml`),
     /// parsed as `EnableFakePlayers` on would keep it.
     #[cfg(any(test, feature = "test-support"))]
+    #[must_use]
     pub fn shipped_fake_template_for_test(npc_id: i32) -> NpcTemplate {
         let mut by_id = FxHashMap::default();
         let mut registry = crate::fake_player_data::FakePlayerData::default();
@@ -796,6 +817,7 @@ impl NpcData {
 
 /// A blank template with Java's `CreatureTemplate`/`NpcTemplate` defaults,
 /// filled in by the parser (and handy for tests).
+#[must_use]
 pub fn default_template(id: i32) -> NpcTemplate {
     NpcTemplate {
         id,
@@ -1394,8 +1416,8 @@ fn add_drop_item(
 ) {
     let holder = DropHolder {
         item_id: attr_parse::<i32>(e, "id").unwrap_or(0),
-        min: attr_parse::<i32>(e, "min").unwrap_or(1) as i64,
-        max: attr_parse::<i32>(e, "max").unwrap_or(1) as i64,
+        min: i64::from(attr_parse::<i32>(e, "min").unwrap_or(1)),
+        max: i64::from(attr_parse::<i32>(e, "max").unwrap_or(1)),
         chance: attr_parse::<f64>(e, "chance").unwrap_or(0.0),
         lucky: *drop_scope == DropScope::Lucky,
     };
@@ -1467,8 +1489,7 @@ fn attr_str(e: &quick_xml::events::BytesStart, key: &str) -> Option<String> {
         .find(|a| a.key.as_ref() == key)
         .map(|a| {
             a.normalized_value(quick_xml::XmlVersion::Implicit1_0)
-                .map(std::borrow::Cow::into_owned)
-                .unwrap_or_else(|_| a.value.into_owned())
+                .map_or_else(|_| a.value.into_owned(), std::borrow::Cow::into_owned)
         })
 }
 

@@ -82,7 +82,7 @@ impl QuestScript for Q10708StrengthenTheBarrier {
             }
             let at = ctx.npc_location(ctx.npc)?;
             for id in [LAIKEL, LAIKEL, LAIKEL, SEALBREAKER, SEALBREAKER] {
-                if let Some(mob) = ctx.add_spawn(id, at, true, 120000, 0) {
+                if let Some(mob) = ctx.add_spawn(id, at, true, 120_000, 0) {
                     ctx.npc_attack_player_desire(mob, ctx.player);
                 }
             }
@@ -104,7 +104,7 @@ impl QuestScript for Q10708StrengthenTheBarrier {
                 ctx.exit_quest(false, true);
                 ctx.give_story_quest_reward();
                 if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(20881876, 152);
+                    ctx.add_exp_and_sp(20_881_876, 152);
                 }
             }
             _ => return None,

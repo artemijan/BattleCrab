@@ -13,6 +13,7 @@ use data::model::stats::Element;
 /// `ExChooseInventoryAttributeItem` — open the stone's window: the stone,
 /// how many there are, a flag per element, the stone's max level and the
 /// items it may go on.
+#[must_use]
 pub fn ex_choose_inventory_attribute_item(
     item_id: i32,
     count: i64,
@@ -35,6 +36,7 @@ pub fn ex_choose_inventory_attribute_item(
 }
 
 /// `ExAttributeEnchantResult` — 0 on any success, 2 when every stone failed.
+#[must_use]
 pub fn ex_attribute_enchant_result(
     result: i32,
     is_weapon: bool,
@@ -56,18 +58,21 @@ pub fn ex_attribute_enchant_result(
 }
 
 /// `ExShowBaseAttributeCancelWindow` — every attributed item with its fee.
+#[must_use]
 pub fn ex_show_base_attribute_cancel_window(items: &[(i32, i64)]) -> Vec<u8> {
     opcodes::EX_SHOW_BASE_ATTRIBUTE_CANCEL_WINDOW
         .rows(items, |&(object_id, price)| [I32(object_id), I64(price)])
 }
 
 /// `ExBaseAttributeCancelResult` — always result 1, the item and the element.
+#[must_use]
 pub fn ex_base_attribute_cancel_result(object_id: i32, element: i32) -> Vec<u8> {
     opcodes::EX_BASE_ATTRIBUTE_CANCEL_RESULT.ints(&[1, object_id, element])
 }
 
 /// `ExChangeAttributeItemList` — the window type, the crystal and the
 /// weapons it may change, each as `writeItem`.
+#[must_use]
 pub fn ex_change_attribute_item_list(
     kind: u8,
     crystal_id: i32,
@@ -87,14 +92,17 @@ pub fn ex_change_attribute_item_list(
 
 /// `ExChangeAttributeInfo` — the crystal, the mask of elements the weapon
 /// may change to (every one but its own), and the weapon.
+#[must_use]
 pub fn ex_change_attribute_info(crystal_id: i32, mask: i32, object_id: i32) -> Vec<u8> {
     opcodes::EX_CHANGE_ATTRIBUTE_INFO.ints(&[crystal_id, mask, object_id])
 }
 
+#[must_use]
 pub fn ex_change_attribute_ok() -> Vec<u8> {
     opcodes::EX_CHANGE_ATTRIBUTE_OK.packet(&[])
 }
 
+#[must_use]
 pub fn ex_change_attribute_fail() -> Vec<u8> {
     opcodes::EX_CHANGE_ATTRIBUTE_FAIL.packet(&[])
 }

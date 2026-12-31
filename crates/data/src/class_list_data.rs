@@ -36,6 +36,7 @@ impl XmlTable for ClassListData {
 }
 
 impl ClassListData {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         Self::read(root)
     }

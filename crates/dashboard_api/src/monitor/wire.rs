@@ -37,6 +37,7 @@ pub struct Parsed<T> {
     pub malformed: usize,
 }
 
+#[must_use]
 pub fn parse_body<T: DeserializeOwned>(body: &str) -> Parsed<T> {
     let mut out = Parsed {
         rows: Vec::new(),
@@ -63,7 +64,7 @@ pub fn parse_kick(body: &str) -> Result<bool, String> {
     }
     serde_json::from_str::<serde_json::Value>(line)
         .ok()
-        .and_then(|v| v.get("kicked").and_then(|k| k.as_bool()))
+        .and_then(|v| v.get("kicked").and_then(serde_json::Value::as_bool))
         .ok_or_else(|| "unexpected answer to a kick".to_string())
 }
 

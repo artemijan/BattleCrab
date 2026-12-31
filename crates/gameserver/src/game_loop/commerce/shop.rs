@@ -156,7 +156,7 @@ fn save_stock(world: &mut World, list_id: i32, item_id: i32, stock: ProductStock
 /// Whether the NPC is a merchant (Java `instanceof Merchant` — `Merchant`
 /// and its subclasses `Fisherman`, `PetManager`, `Teleporter`,
 /// `FortLogistics` and `FortManager`; the `type` attribute stands in for the
-/// class hierarchy, like the VillageMaster check).
+/// class hierarchy, like the `VillageMaster` check).
 pub(crate) fn is_merchant(world: &World, npc_object_id: i32) -> bool {
     npc_template(world, npc_object_id).is_some_and(|t| {
         matches!(
@@ -276,7 +276,7 @@ pub(crate) fn show_wear_window(world: &mut World, client_id: u32, player: i32, l
     let money = world
         .objects
         .get_component::<Inventory>(&player)
-        .map_or(0, |inv| inv.adena());
+        .map_or(0, data::model::inventory::Inventory::adena);
     let packet = trade::shop_preview_list(
         list,
         &world.data,
@@ -563,8 +563,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
     let adena = world
         .objects
         .get_component::<Inventory>(&player)
-        .map(|i| i.adena())
-        .unwrap_or(0);
+        .map_or(0, data::model::inventory::Inventory::adena);
     if adena < sub_total {
         send_sm_and_action_failed(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA, &[]);
         return;
@@ -826,8 +825,7 @@ pub(crate) fn refund_items_of(
     world
         .objects
         .get_component::<data::model::inventory::Refund>(&player)
-        .map(|r| r.items().to_vec())
-        .unwrap_or_default()
+        .map_or_default(|r| r.items().to_vec())
 }
 
 /// Port of `clientpackets/RequestRefundItem.runImpl` (ex 0x72): buy back items
@@ -918,8 +916,7 @@ pub(crate) fn handle_request_refund_item(world: &mut World, client_id: u32, body
     let held_adena = world
         .objects
         .get_component::<Inventory>(&player)
-        .map(|i| i.adena())
-        .unwrap_or(0);
+        .map_or(0, data::model::inventory::Inventory::adena);
     if adena_cost < 0
         || held_adena < adena_cost
         || (adena_cost > 0

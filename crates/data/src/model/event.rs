@@ -235,7 +235,7 @@ pub enum CeremonyStep {
     LeavesIn(u32, i32),
 }
 
-/// The TvT lifecycle phase. Java tracks this implicitly through `EVENT_ACTIVE`
+/// The `TvT` lifecycle phase. Java tracks this implicitly through `EVENT_ACTIVE`
 /// plus which quest timers are armed; the port makes it explicit so the
 /// registration-close handler and (later) the fight handlers can guard on it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -255,7 +255,7 @@ pub enum TvtPhase {
     Ending,
 }
 
-/// TvT runtime — port of the static fields in `custom/events/TeamVsTeam/TvT.java`.
+/// `TvT` runtime — port of the static fields in `custom/events/TeamVsTeam/TvT.java`.
 #[derive(Debug, Default)]
 pub struct TvtState {
     pub phase: TvtPhase,
@@ -273,7 +273,7 @@ pub struct TvtState {
     /// The spawned event-manager NPC (Giran), despawned when registration
     /// closes (Java `MANAGER_NPC_INSTANCE`).
     pub manager_oid: Option<i32>,
-    /// The PvP instance world id, once the arena stands up (Java `PVP_WORLD`;
+    /// The `PvP` instance world id, once the arena stands up (Java `PVP_WORLD`;
     /// slice 2).
     pub world_id: Option<i32>,
     /// The two arena manager copies (Java's `addSpawn(MANAGER, …_BUFFER_SPAWN_LOC,
@@ -292,6 +292,7 @@ pub struct TvtState {
 }
 
 impl TvtState {
+    #[must_use]
     pub fn is_active(&self) -> bool {
         self.phase != TvtPhase::Inactive
     }
@@ -307,7 +308,7 @@ impl TvtState {
     }
 }
 
-/// The event lifecycle manager. Java has no single "EventManager" class — each
+/// The event lifecycle manager. Java has no single "`EventManager`" class — each
 /// `Event` script drives itself off its schedule — so this is the port's thin
 /// adaptor: it names the running event (for the re-entry guard and the admin
 /// panel) and owns its runtime state. `game_loop/events::{start,stop}` dispatch

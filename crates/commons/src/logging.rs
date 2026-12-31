@@ -36,6 +36,7 @@
 //! in the finished line. Java has no such guard. A call site needs none.
 
 use std::borrow::Cow;
+use std::fmt::Write as _;
 use std::io::Write;
 use std::path::Path;
 use std::time::Duration;
@@ -161,7 +162,7 @@ pub(crate) fn escape_line(line: &str, format: LineFormat) -> Cow<'_, str> {
         if !escaped(c) {
             out.push(c);
         } else if format == LineFormat::Json {
-            out.push_str(&format!("\\u{:04x}", u32::from(c)));
+            let _ = write!(out, "\\u{:04x}", u32::from(c));
         } else {
             out.extend(c.escape_default());
         }
@@ -410,8 +411,7 @@ pub fn install_panic_hook() {
         };
         let location = info
             .location()
-            .map(|l| l.to_string())
-            .unwrap_or_else(|| "<unknown>".to_string());
+            .map_or_else(|| "<unknown>".to_string(), std::string::ToString::to_string);
         let thread = std::thread::current()
             .name()
             .unwrap_or("<unnamed>")

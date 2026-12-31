@@ -53,11 +53,13 @@ pub struct RecipeHolder {
 
 impl RecipeHolder {
     /// Java `isDwarvenRecipe()`.
+    #[must_use]
     pub fn is_dwarven(&self) -> bool {
         !self.is_common_recipe
     }
 
     /// The `<statUse>` amount for `stat` (`CUR_MP`, `CUR_HP`, …), 0 if absent.
+    #[must_use]
     pub fn stat_use(&self, stat: &str) -> f64 {
         self.stat_use
             .iter()
@@ -68,6 +70,7 @@ impl RecipeHolder {
     /// Java `getRandomProduct()` given its `Rnd.get(100)` draw: walk the group
     /// subtracting each chance until one outnumbers what is left. `None` when
     /// the chances never do.
+    #[must_use]
     pub fn random_product(&self, roll: f64) -> Option<RecipeProduct> {
         let mut random = roll;
         for product in &self.product_group {
@@ -193,11 +196,13 @@ impl XmlTable for RecipeData {
 }
 
 impl RecipeData {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         Self::read(root)
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -209,20 +214,24 @@ impl RecipeData {
     }
 
     /// `getRecipeList(listId)`.
+    #[must_use]
     pub fn get(&self, list_id: i32) -> Option<&RecipeHolder> {
         self.recipes.get(&list_id)
     }
 
     /// `getRecipeByItemId(itemId)` — the recipe an etc-item teaches.
+    #[must_use]
     pub fn by_recipe_item_id(&self, item_id: i32) -> Option<&RecipeHolder> {
         let id = self.by_item.get(&item_id)?;
         self.recipes.get(id)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.recipes.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.recipes.is_empty()
     }
@@ -260,7 +269,7 @@ mod tests {
     use super::*;
 
     fn recipes(xml: &str) -> RecipeData {
-        crate::xml::parsed(RecipeData::parse, xml)
+        xml::parsed(RecipeData::parse, xml)
     }
 
     /// Each `<item>` goes to the list it stands in. Java `put`s by id, so a

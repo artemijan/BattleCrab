@@ -16,6 +16,6 @@ pub(in crate::scripts) const QUEST: DimensionalWarp = DimensionalWarp {
     mob: DIMENSIONAL_BINDER,
     killed_var: "killed_23467",
     previous: Some("Q10801_TheDimensionalWarpPart1"),
-    reward_exp: 49380951086,
+    reward_exp: 49_380_951_086,
     reward_item: None,
 };

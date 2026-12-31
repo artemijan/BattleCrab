@@ -169,7 +169,7 @@ mod tests {
             vec![(6364, 1, 6)],
             "the third field is the enchant"
         );
-        assert!(parse_item_list("").is_empty());
+        commons::assert_empty!(parse_item_list(""));
         assert_eq!(
             parse_item_list("junk;57 abc;;57 5"),
             vec![(57, 5, 0)],

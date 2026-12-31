@@ -68,10 +68,12 @@ impl ItemAuctionData {
         Self { by_id }
     }
 
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
+    #[must_use]
     pub fn get(&self, instance_id: i32) -> Option<&AuctionInstanceCfg> {
         self.by_id.get(&instance_id)
     }
@@ -80,10 +82,12 @@ impl ItemAuctionData {
         self.by_id.values()
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_id.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_id.is_empty()
     }
@@ -164,9 +168,9 @@ fn parse_item(e: &BytesStart) -> Option<AuctionItem> {
     Some(AuctionItem {
         auction_item_id: attr_i32(e, "auctionItemId")?,
         auction_length_min,
-        auction_init_bid: attr_i32(e, "auctionInitBid").unwrap_or(0) as i64,
+        auction_init_bid: i64::from(attr_i32(e, "auctionInitBid").unwrap_or(0)),
         item_id: attr_i32(e, "itemId")?,
-        item_count: attr_i32(e, "itemCount").unwrap_or(1) as i64,
+        item_count: i64::from(attr_i32(e, "itemCount").unwrap_or(1)),
         enchant_level: 0,
     })
 }
@@ -195,7 +199,7 @@ mod tests {
         assert_eq!(c.items.len(), 2);
         assert_eq!(c.items[0].item_id, 9901);
         assert_eq!(c.items[0].enchant_level, 15);
-        assert_eq!(c.items[0].auction_init_bid, 100000);
+        assert_eq!(c.items[0].auction_init_bid, 100_000);
         assert_eq!(c.items[1].item_count, 2);
     }
 

@@ -144,6 +144,7 @@ impl Fort {
     }
 
     /// The siege commanders still alive, by their number.
+    #[must_use]
     pub fn commanders(&self) -> Vec<i32> {
         self.npcs
             .iter()
@@ -155,11 +156,13 @@ impl Fort {
     }
 
     /// `Fort.getFortSize()`.
+    #[must_use]
     pub fn size(&self) -> i32 {
         if self.fort_type == 0 { 3 } else { 5 }
     }
 
     /// `Fort.getOwnedTime()`, in seconds.
+    #[must_use]
     pub fn owned_seconds(&self, now_millis: i64) -> i32 {
         if self.last_owned_time == 0 {
             0
@@ -169,6 +172,7 @@ impl Fort {
     }
 
     /// `Fort.getCastleIdByAmbassador(npcId)`.
+    #[must_use]
     pub fn castle_of_envoy(&self, npc_id: i32) -> Option<i32> {
         self.spawns
             .envoys
@@ -178,6 +182,7 @@ impl Fort {
     }
 
     /// `Fort.isBorderFortress()`: envoys of more than one castle come here.
+    #[must_use]
     pub fn is_border(&self) -> bool {
         let first = self.spawns.envoys.first().map(|e| e.1);
         self.spawns.envoys.iter().any(|e| Some(e.1) != first)

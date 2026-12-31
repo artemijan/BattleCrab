@@ -278,7 +278,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
 }
 
 /// Clan-leader flag comes from the live clan table (Java reads it off
-/// the restored `Clan` object) — fix it before the first UserInfo.
+/// the restored `Clan` object) — fix it before the first `UserInfo`.
 fn apply_clan_flags(world: &World, bundle: &mut PlayerData) {
     if let Some(clan) = world.clans.get(&bundle.player.clan_id) {
         bundle.player.clan_leader = clan.leader_id == bundle.player.object_id;
@@ -413,8 +413,7 @@ fn report_illegal_skills(
             .data
             .skill_data
             .get(*skill_id, *level)
-            .map(|s| s.name.clone())
-            .unwrap_or_default();
+            .map_or_default(|s| s.name.clone());
         crate::game_loop::moderation::punishment::handle_illegal_player_action(
             world,
             object_id,
@@ -430,7 +429,7 @@ fn report_illegal_skills(
 /// The login hooks once the session is in `world.clients`, in Java
 /// `EnterWorld`'s order: instance restore, sweeps, buffs, the GM state, the
 /// spawn broadcast, the clan / friend / quest / mail notices and the rest,
-/// ending with "EnterWorld has finished".
+/// ending with "`EnterWorld` has finished".
 fn run_login_hooks(
     world: &mut World,
     client_id: u32,
@@ -625,7 +624,7 @@ fn run_login_hooks(
 /// crystals, agathion charms, runes) and the augment bonuses, then
 /// `restoreCharData`'s dye skills, dual-class skills and ability check, then
 /// `recalculateStats(false)`, `refreshOverloaded(false)` and
-/// `refreshExpertisePenalty()`. The EnterWorld burst that follows reads it
+/// `refreshExpertisePenalty()`. The `EnterWorld` burst that follows reads it
 /// all off the live player.
 ///
 /// The penalties were already set on the bundle at load
@@ -713,7 +712,7 @@ fn show_server_news(world: &World, client_id: u32, object_id: i32) {
     send_to_client(world, client_id, server_packets::npc_html_message(0, &html));
 }
 
-/// Spawn into the world registry (Java `World.addObject` at EnterWorld).
+/// Spawn into the world registry (Java `World.addObject` at `EnterWorld`).
 ///
 /// Takes the whole `World`, not just the store, so the new player lands in
 /// `World.player_regions` in the same step it lands in the ECS — an entity

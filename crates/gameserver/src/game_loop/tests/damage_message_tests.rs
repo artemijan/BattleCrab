@@ -215,8 +215,8 @@ fn a_missed_swing_sends_no_line() {
     drain(&mut victim_rx);
 
     combat::handle_attack_hit(&mut world, ATTACKER, VICTIM, 10, true, false, 0);
-    assert!(sm_ids_of(&drain(&mut rx)).is_empty());
-    assert!(sm_ids_of(&drain(&mut victim_rx)).is_empty());
+    commons::assert_empty!(sm_ids_of(&drain(&mut rx)));
+    commons::assert_empty!(sm_ids_of(&drain(&mut victim_rx)));
 }
 
 fn own_summon(world: &mut World, owner: i32, pet: bool) {

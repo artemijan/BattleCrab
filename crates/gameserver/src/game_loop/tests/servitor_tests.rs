@@ -351,12 +351,12 @@ fn wolf_with_exp_curve(world: &mut World) {
                 owner_exp_taken: 73,
                 // Level 2 is strictly stronger, so "did levelling do anything?"
                 // is answerable rather than vacuous.
-                p_atk: 10.0 * lvl as f64,
-                m_atk: 8.0 * lvl as f64,
-                p_def: 20.0 * lvl as f64,
-                m_def: 15.0 * lvl as f64,
-                max_hp: 100.0 * lvl as f64,
-                max_mp: 50.0 * lvl as f64,
+                p_atk: 10.0 * f64::from(lvl),
+                m_atk: 8.0 * f64::from(lvl),
+                p_def: 20.0 * f64::from(lvl),
+                m_def: 15.0 * f64::from(lvl),
+                max_hp: 100.0 * f64::from(lvl),
+                max_mp: 50.0 * f64::from(lvl),
                 regen_hp: 2.0,
                 regen_mp: 0.9,
                 // Cost rises with level, so "does the cost follow the level?"

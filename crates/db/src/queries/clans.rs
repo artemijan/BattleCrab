@@ -253,8 +253,8 @@ pub(crate) async fn load_recruit_waiting(
                 player_id: w.char_id,
                 level: c.and_then(|c| c.level).unwrap_or(0),
                 karma: w.karma,
-                class_id: c.map(|c| c.base_class).unwrap_or(0),
-                name: c.map(|c| c.char_name.clone()).unwrap_or_default(),
+                class_id: c.map_or(0, |c| c.base_class),
+                name: c.map_or_default(|c| c.char_name.clone()),
             }
         })
         .collect()
@@ -277,7 +277,7 @@ pub(crate) async fn load_recruit_applicants(
             let c = chars.iter().find(|c| c.char_id == a.char_id);
             data::model::clan_entry::PledgeApplicantInfo {
                 player_id: a.char_id,
-                name: c.map(|c| c.char_name.clone()).unwrap_or_default(),
+                name: c.map_or_default(|c| c.char_name.clone()),
                 level: c.and_then(|c| c.level).unwrap_or(0),
                 class_id: 0,
                 karma: a.karma,

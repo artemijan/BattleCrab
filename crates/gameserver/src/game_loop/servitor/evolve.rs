@@ -77,18 +77,16 @@ const RESTORE: [(i32, i32, i32, i32); 5] = [
 /// as `showChatWindow` does.
 fn refuse(world: &mut World, client_id: u32, npc_object_id: i32, file: &str) {
     let npc_name = crate::game_loop::npc::npc_template(world, npc_object_id)
-        .map(|t| t.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|t| t.name.clone());
     let html = crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,
         format!("{}data/html/{file}", world.data.root),
     )
-    .map(|c| {
+    .map_or_default(|c| {
         c.replace("%objectId%", &npc_object_id.to_string())
             .replace("%npcname%", &npc_name)
-    })
-    .unwrap_or_default();
+    });
     send_to_client(
         world,
         client_id,
@@ -111,8 +109,8 @@ fn button_of(command: &str) -> Option<i32> {
 /// `PetManager.onBypassFeedback` alone: on any other NPC Java hands them to
 /// `Npc.onBypassFeedback`, where nothing claims them.
 fn manager_button(world: &World, npc_object_id: i32, command: &str) -> Option<i32> {
-    if !crate::game_loop::npc::npc_template(world, npc_object_id)
-        .is_some_and(|t| t.type_name == "PetManager")
+    if crate::game_loop::npc::npc_template(world, npc_object_id)
+        .is_none_or(|t| t.type_name != "PetManager")
     {
         return None;
     }
@@ -463,7 +461,7 @@ fn summon_evolved(
             SUMMON_ANIMATION_SKILL,
             1,
             1000,
-            600000,
+            600_000,
             None,
         );
         if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {

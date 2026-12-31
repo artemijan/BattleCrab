@@ -103,8 +103,7 @@ fn send_recipe_book(world: &World, oid: i32, is_dwarven: bool) {
     let max_mp = world
         .objects
         .get_component::<components::stats::Vitals>(&oid)
-        .map(|v| v.max_mp)
-        .unwrap_or(0);
+        .map_or(0, |v| v.max_mp);
     let recipes = book_ids(world, oid, is_dwarven);
     send_to_player(
         world,
@@ -128,7 +127,12 @@ pub(crate) fn handle_book_destroy(world: &mut World, client_id: u32, recipe_id: 
         );
         return;
     }
-    let Some(is_dwarven) = world.data.recipes.get(recipe_id).map(|r| r.is_dwarven()) else {
+    let Some(is_dwarven) = world
+        .data
+        .recipes
+        .get(recipe_id)
+        .map(data::recipe_data::RecipeHolder::is_dwarven)
+    else {
         send_sm_to_client(world, client_id, sm_ids::THE_RECIPE_IS_INCORRECT, &[]);
         return;
     };
@@ -146,15 +150,14 @@ pub(crate) fn handle_book_destroy(world: &mut World, client_id: u32, recipe_id: 
     let slots: Vec<(i32, i32)> = world
         .objects
         .get_component::<components::player::Shortcuts>(&oid)
-        .map(|s| {
+        .map_or_default(|s| {
             s.iter()
                 .filter(|sc| {
                     sc.id == recipe_id && sc.kind == data::model::shortcut::ShortcutType::Recipe
                 })
                 .map(|sc| (sc.slot, sc.page))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     for (slot, page) in slots {
         crate::game_loop::client::shortcuts::delete_shortcut(
             world, client_id, oid, slot, page, None,
@@ -167,14 +170,13 @@ fn book_ids(world: &World, oid: i32, is_dwarven: bool) -> Vec<i32> {
     world
         .objects
         .get_component::<components::commerce::RecipeBook>(&oid)
-        .map(|b| {
+        .map_or_default(|b| {
             if is_dwarven {
                 b.dwarven.clone()
             } else {
                 b.common.clone()
             }
         })
-        .unwrap_or_default()
 }
 
 // --- recipe learning (item handler `Recipes`) ------------------------------
@@ -229,13 +231,13 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
             (
                 Stat::RecipeDwarven,
                 world.cfg.character.dwarf_recipe_limit,
-                book.map(|b| b.dwarven.len()).unwrap_or(0),
+                book.map_or(0, |b| b.dwarven.len()),
             )
         } else {
             (
                 Stat::RecipeCommon,
                 world.cfg.character.common_recipe_limit,
-                book.map(|b| b.common.len()).unwrap_or(0),
+                book.map_or(0, |b| b.common.len()),
             )
         };
         // Expand Dwarven/Common Craft (1368/1369, `EnlargeSlot`): the base
@@ -244,7 +246,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
             .objects
             .get_component::<components::stats::StatModifiers>(&object_id)
         {
-            Some(mods) => data::model::stat_finalize::finalize(mods, stat, base as f64) as i32,
+            Some(mods) => data::model::stat_finalize::finalize(mods, stat, f64::from(base)) as i32,
             None => base,
         };
         (limit, len)
@@ -593,8 +595,7 @@ fn mp_gauge(world: &World, oid: i32) -> (i32, i32) {
     world
         .objects
         .get_component::<components::stats::Vitals>(&oid)
-        .map(|v| (v.cur_mp as i32, v.max_mp))
-        .unwrap_or((0, 0))
+        .map_or((0, 0), |v| (v.cur_mp as i32, v.max_mp))
 }
 
 // --- crafting --------------------------------------------------------------
@@ -1243,7 +1244,12 @@ fn active_store_items(world: &World, oid: i32, is_dwarven: bool) -> Vec<(i32, i6
         .items
         .iter()
         .filter(|(id, _)| {
-            world.data.recipes.get(*id).map(|r| r.is_dwarven()) == Some(is_dwarven)
+            world
+                .data
+                .recipes
+                .get(*id)
+                .map(data::recipe_data::RecipeHolder::is_dwarven)
+                == Some(is_dwarven)
                 && world
                     .objects
                     .get_component::<components::commerce::RecipeBook>(&oid)

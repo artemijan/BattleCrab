@@ -153,8 +153,8 @@ fn an_npc_without_a_route_gets_no_state() {
     }
 }
 
-/// `cycle` (REPEAT_GO_FIRST) returns to the first node; `back`
-/// (REPEAT_GO_BACK) retraces its steps: the `-= 2` in Java's arithmetic is
+/// `cycle` (`REPEAT_GO_FIRST`) returns to the first node; `back`
+/// (`REPEAT_GO_BACK`) retraces its steps: the `-= 2` in Java's arithmetic is
 /// what produces the 1 after the 2.
 #[test]
 fn a_repeating_route_goes_round_or_back() {

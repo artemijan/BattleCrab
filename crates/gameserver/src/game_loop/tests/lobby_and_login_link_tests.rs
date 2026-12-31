@@ -62,10 +62,10 @@ fn character_names_take_is_alpha_numeric_and_the_name_template() {
 
     world.cfg.server.char_name_template = "[A-Z][a-z]*".into();
     assert_eq!(create(&mut world, "lower"), vec![fail(4)]);
-    assert!(create(&mut world, "Upper").is_empty());
+    commons::assert_empty!(create(&mut world, "Upper"));
     // A broken pattern falls back to `.*`.
     world.cfg.server.char_name_template = "[".into();
-    assert!(create(&mut world, "lower").is_empty());
+    commons::assert_empty!(create(&mut world, "lower"));
 }
 
 /// `RequestCharacterNameCreatable` runs the same two checks.
@@ -81,7 +81,7 @@ fn the_name_creatable_probe_takes_the_same_checks() {
 }
 
 /// `FakePlayerData.getProperName(_name) != null`: a fake player's name, any
-/// case, is INCORRECT_NAME at creation and NAME_ALREADY_EXISTS at the probe.
+/// case, is `INCORRECT_NAME` at creation and `NAME_ALREADY_EXISTS` at the probe.
 /// Only a kept `<fakePlayer>` template (`EnableFakePlayers` on) names one.
 #[test]
 fn a_fake_players_name_is_refused() {
@@ -91,7 +91,7 @@ fn a_fake_players_name_is_refused() {
         create(&mut world, "Evi").is_empty(),
         "no fake players: on to the DB"
     );
-    assert!(probe(&mut world, "Evi").is_empty());
+    commons::assert_empty!(probe(&mut world, "Evi"));
 
     world.data.npc_data.insert_fake_player_name_for_test("Evi");
     assert_eq!(create(&mut world, "eVI"), vec![fail(4)]);
@@ -182,7 +182,7 @@ fn assert_let_through(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes
 
 /// With `SecondaryAuth.xml` on, `CharacterSelect` opens the PIN window
 /// instead of selecting: NEW without a stored PIN. A forbidden or short PIN
-/// is a WRONG_PATTERN ack; a good one is stored hashed and acked. A wrong
+/// is a `WRONG_PATTERN` ack; a good one is stored hashed and acked. A wrong
 /// PIN counts a try, the right one authes the client and the select goes on.
 #[test]
 fn the_pin_gates_character_select() {
@@ -250,7 +250,7 @@ fn the_pin_gates_character_select() {
 
 /// The `maxAttempts`-th wrong PIN bans the account and the IP at the login
 /// server for `banTime` minutes, sends the `SATempBan` mail, and closes the
-/// client with PASSWORD_BAN.
+/// client with `PASSWORD_BAN`.
 #[test]
 fn the_last_wrong_pin_bans_at_the_login_server() {
     let (mut world, mut db_rx, mut link, mut rx) = sa_world();

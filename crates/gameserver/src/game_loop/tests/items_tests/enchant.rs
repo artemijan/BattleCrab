@@ -6,6 +6,7 @@ use data::EnchantData;
 use data::enchant_data::{EnchantScroll, TargetGates};
 use data::item_data::kinds::{CrystalType, EtcItemType, ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;
+use std::collections::HashMap;
 
 /// A D-grade sword worth [`BLADE_CRYSTALS`] crystals.
 const BLADE: i32 = 50001;
@@ -372,7 +373,7 @@ fn scroll() -> EnchantScroll {
         scroll_group_id: 0,
         random_min: 1,
         random_max: 1,
-        item_ids: Default::default(),
+        item_ids: HashMap::default(),
     }
 }
 

@@ -40,21 +40,6 @@ impl quests::QuestScript for Recorder {
     fn talk_npcs(&self) -> &[i32] {
         &[NPC_ID]
     }
-    fn move_finished_npcs(&self) -> &[i32] {
-        &[NPC_ID]
-    }
-    fn creature_death_npcs(&self) -> &[i32] {
-        &[NPC_ID]
-    }
-    fn enter_zone_ids(&self) -> &[i32] {
-        &[SCRIPT_ZONE]
-    }
-    fn exit_zone_ids(&self) -> &[i32] {
-        &[SCRIPT_ZONE]
-    }
-    fn handles_global_events(&self) -> bool {
-        true
-    }
     fn on_talk(&self, _ctx: &mut quests::QuestCtx) -> Option<String> {
         None
     }
@@ -77,8 +62,17 @@ impl quests::QuestScript for Recorder {
             ctx.npc, ctx.player
         ));
     }
+    fn move_finished_npcs(&self) -> &[i32] {
+        &[NPC_ID]
+    }
     fn on_move_finished(&self, ctx: &mut quests::QuestCtx) {
         self.push(format!("moved {}", ctx.npc));
+    }
+    fn enter_zone_ids(&self) -> &[i32] {
+        &[SCRIPT_ZONE]
+    }
+    fn exit_zone_ids(&self) -> &[i32] {
+        &[SCRIPT_ZONE]
     }
     fn on_enter_zone(&self, ctx: &mut quests::QuestCtx, creature: i32, zone_id: i32) {
         self.push(format!("enter {zone_id} {creature} player={}", ctx.player));
@@ -86,8 +80,14 @@ impl quests::QuestScript for Recorder {
     fn on_exit_zone(&self, _ctx: &mut quests::QuestCtx, creature: i32, zone_id: i32) {
         self.push(format!("exit {zone_id} {creature}"));
     }
+    fn creature_death_npcs(&self) -> &[i32] {
+        &[NPC_ID]
+    }
     fn on_creature_death(&self, ctx: &mut quests::QuestCtx, killer: i32) {
         self.push(format!("death {} killer={killer}", ctx.npc));
+    }
+    fn handles_global_events(&self) -> bool {
+        true
     }
     fn on_level_changed(&self, _ctx: &mut quests::QuestCtx, old_level: i32, new_level: i32) {
         self.push(format!("level {old_level}->{new_level}"));
@@ -150,7 +150,7 @@ fn a_repeating_timer_fires_at_its_period_until_cancelled() {
     assert_eq!(take(&log).len(), 3, "at 300, 600 and 900 ms");
     press(&mut world, "stop");
     advance_ticks(&mut world, 10);
-    assert!(take(&log).is_empty());
+    commons::assert_empty!(take(&log));
 }
 
 /// `Npc.onDecay` → `stopTimerHolders`: the task dies with the NPC, but the
@@ -161,7 +161,7 @@ fn an_npc_despawn_stops_its_timers_but_keeps_the_holder() {
     press(&mut world, "repeat");
     crate::game_loop::npc::death::despawn_npc_by_oid(&mut world, NPC);
     advance_ticks(&mut world, 10);
-    assert!(take(&log).is_empty());
+    commons::assert_empty!(take(&log));
     assert_eq!(world.script_timers.len(), 1);
 }
 

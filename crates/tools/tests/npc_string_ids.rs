@@ -1,7 +1,7 @@
-//! NpcString ids the game server sends, checked against Java's
+//! `NpcString` ids the game server sends, checked against Java's
 //! `NpcStringId` table.
 //!
-//! The port has no NpcString table: each script names the ids it says as
+//! The port has no `NpcString` table: each script names the ids it says as
 //! `const NAME: i32 = id;` (or `BASE + n` off a story's first id), or passes a
 //! literal. A wrong id is silent: the client shows another line. Little Wing
 //! said `1000308` (`ADENA`) for `THE_STONE_THE_ELVEN_STONE_BROKE` (42048)
@@ -14,12 +14,12 @@
 //! directories, `*_tests.rs`, `tests.rs` and whatever follows a
 //! `#[cfg(test)]` line).
 //!
-//! Two checks, because a const does not say that it holds an NpcString:
-//! - a const named like a Java NpcString carries that string's id, when its
-//!   value is an NpcString id at all (`ADENA = 57` is an item);
-//! - the id handed to the server's NpcString writers (`npc_say*`, the screen
+//! Two checks, because a const does not say that it holds an `NpcString`:
+//! - a const named like a Java `NpcString` carries that string's id, when its
+//!   value is an `NpcString` id at all (`ADENA = 57` is an item);
+//! - the id handed to the server's `NpcString` writers (`npc_say*`, the screen
 //!   messages, `ExSendUIEvent`), when it is a literal or a const of the same
-//!   file, is a Java NpcString id.
+//!   file, is a Java `NpcString` id.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -129,8 +129,8 @@ fn i32_consts(text: &str) -> BTreeMap<String, i64> {
     values
 }
 
-/// Server consts that share a name with a Java NpcString and whose value
-/// happens to be an NpcString id, but which hold something else.
+/// Server consts that share a name with a Java `NpcString` and whose value
+/// happens to be an `NpcString` id, but which hold something else.
 const NOT_NPC_STRINGS: &[(&str, &str)] = &[
     // Class ids.
     ("game_loop/items/support_boxes.rs", "GLADIATOR"),
@@ -166,7 +166,7 @@ fn names_whole(long: &str, short: &str) -> bool {
         || long.contains(&format!("_{short}_"))
 }
 
-/// A const named as a Java NpcString, holding an NpcString id, holds that
+/// A const named as a Java `NpcString`, holding an `NpcString` id, holds that
 /// string's id (or the id of a longer Java name it shortens).
 #[test]
 fn npc_string_consts_carry_javas_ids() {
@@ -201,7 +201,7 @@ fn npc_string_consts_carry_javas_ids() {
     );
 }
 
-/// How to find the NpcString among a writer's arguments.
+/// How to find the `NpcString` among a writer's arguments.
 #[derive(Clone, Copy)]
 enum Arg {
     At(usize),
@@ -209,7 +209,7 @@ enum Arg {
     SecondLast,
 }
 
-/// The server's NpcString writers and where each takes the id. Methods and
+/// The server's `NpcString` writers and where each takes the id. Methods and
 /// free functions of one name take it in the same place counted from the
 /// end, so one entry serves both (`ctx.npc_say(id)`,
 /// `say::npc_say(world, npc, id)`, `server_packets::npc_say(oid, npc_id, id)`).
@@ -281,8 +281,8 @@ fn call_args(text: &str, open: usize) -> Vec<String> {
     args
 }
 
-/// Every NpcString a writer is handed as a literal or a same-file const is a
-/// Java NpcString id.
+/// Every `NpcString` a writer is handed as a literal or a same-file const is a
+/// Java `NpcString` id.
 #[test]
 fn npc_strings_sent_are_javas() {
     let (_, by_id) = java();

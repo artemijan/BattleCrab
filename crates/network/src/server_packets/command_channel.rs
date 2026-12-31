@@ -18,23 +18,27 @@ use commons::network::{
 use data::model::matching_room::MatchingRoom;
 
 /// `ExOpenMPCC` — open the command channel window. No body.
+#[must_use]
 pub fn ex_open_mpcc() -> Vec<u8> {
     opcodes::EX_OPEN_MPCC.packet(&[])
 }
 
 /// `ExCloseMPCC` — close the command channel window. No body.
+#[must_use]
 pub fn ex_close_mpcc() -> Vec<u8> {
     opcodes::EX_CLOSE_MPCC.packet(&[])
 }
 
 /// `ExAskJoinMPCC` — the yes/no invite dialog on the target party's leader.
 /// The client keeps the trailing int with the dialog; nothing reads it here.
+#[must_use]
 pub fn ex_ask_join_mpcc(requestor_name: &str) -> Vec<u8> {
     opcodes::EX_ASK_JOIN_MPCC.packet(&[Str(requestor_name), I32(0)])
 }
 
 /// `ExMPCCPartyInfoUpdate` — a party joined (`mode` 1) or left (`mode` 0)
 /// the channel.
+#[must_use]
 pub fn ex_mpcc_party_info_update(
     leader_name: &str,
     leader_object_id: i32,
@@ -58,6 +62,7 @@ pub struct PartyMemberInfoView {
 }
 
 /// `ExMPCCShowPartyMemberInfo` — a party's roster, queried by the CC window.
+#[must_use]
 pub fn ex_mpcc_show_party_member_info(members: &[PartyMemberInfoView]) -> Vec<u8> {
     opcodes::EX_MPCC_SHOW_PARTY_MEMBER_INFO.rows(members, |m| {
         [Str(&m.name), I32(m.object_id), I32(m.class_id)]
@@ -80,6 +85,7 @@ pub struct MpccRoomListView {
 
 /// `ExListMpccWaiting` — the CC-room browser. `total` is the unpaged match
 /// count; `rooms` is the current page (Java pages by 64 like the party list).
+#[must_use]
 pub fn ex_list_mpcc_waiting(total: usize, rooms: &[MpccRoomListView]) -> Vec<u8> {
     let mut w = opcodes::EX_LIST_MPCC_WAITING.writer();
     w.write_i32s(&[total as i32, rooms.len() as i32]);
@@ -95,6 +101,7 @@ pub fn ex_list_mpcc_waiting(total: usize, rooms: &[MpccRoomListView]) -> Vec<u8>
 
 /// `ExMPCCRoomInfo` — the room's settings panel. `location` is its leader's
 /// community-board region.
+#[must_use]
 pub fn ex_mpcc_room_info(room: &MatchingRoom, location: i32) -> Vec<u8> {
     opcodes::EX_MPCC_ROOM_INFO.packet(&super::party_room::room_settings(room, location))
 }
@@ -114,6 +121,7 @@ pub struct MpccRoomMemberView {
 
 /// `ExMPCCRoomMember` — the room's member list. `recipient_type` is the
 /// `MatchingMemberType` ordinal of the player this copy goes to.
+#[must_use]
 pub fn ex_mpcc_room_member(recipient_type: i32, members: &[MpccRoomMemberView]) -> Vec<u8> {
     let mut w = opcodes::EX_MPCC_ROOM_MEMBER.writer();
     w.write_i32(recipient_type);
@@ -132,6 +140,7 @@ pub fn ex_mpcc_room_member(recipient_type: i32, members: &[MpccRoomMemberView]) 
 
 /// `ExManageMpccRoomMember` — a single-member add/update/delete row.
 /// `mode`: 0 = add, 1 = update, 2 = delete (`ExManagePartyRoomMemberType`).
+#[must_use]
 pub fn ex_manage_mpcc_room_member(mode: i32, m: &MpccRoomMemberView) -> Vec<u8> {
     opcodes::EX_MANAGE_PARTY_ROOM_MEMBER.packet(&[
         I32(mode),
@@ -145,11 +154,13 @@ pub fn ex_manage_mpcc_room_member(mode: i32, m: &MpccRoomMemberView) -> Vec<u8> 
 }
 
 /// `ExDissmissMPCCRoom` — the room was disbanded (close the window). No body.
+#[must_use]
 pub fn ex_dissmiss_mpcc_room() -> Vec<u8> {
     opcodes::EX_DISSMISS_MPCC_ROOM.packet(&[])
 }
 
 /// `ExMPCCPartymasterList` — the distinct party leader names in the room.
+#[must_use]
 pub fn ex_mpcc_partymaster_list(names: &[String]) -> Vec<u8> {
     opcodes::EX_MPCC_PARTYMASTER_LIST.rows(names, |n| [Str(n)])
 }
@@ -157,6 +168,7 @@ pub fn ex_mpcc_partymaster_list(names: &[String]) -> Vec<u8> {
 /// `ExMultiPartyCommandChannelInfo` — the `/channelinfo` window: the channel
 /// leader, its total member count, and one row per party (leader name, leader
 /// object id, member count). The loot int is Java's hard-coded 0.
+#[must_use]
 pub fn ex_multi_party_command_channel_info(
     leader_name: &str,
     member_count: i32,

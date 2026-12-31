@@ -4,7 +4,8 @@ pub mod tls;
 
 use commons::network::PacketWriter;
 
-/// RequestAuthLogin: the first packet to the login server.
+/// `RequestAuthLogin`: the first packet to the login server.
+#[must_use]
 pub fn auth_login(user: &str, password: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(0x00);

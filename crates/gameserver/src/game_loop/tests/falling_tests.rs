@@ -24,7 +24,7 @@ fn faller(world: &mut World, max_hp: i32) -> UnboundedReceiver<bytes::Bytes> {
     let rx = ingame_player(world, 1, 4001, 1000, 1000, 0);
     let v = world.vitals_mut(4001);
     v.max_hp = max_hp;
-    v.cur_hp = max_hp as f64;
+    v.cur_hp = f64::from(max_hp);
     rx
 }
 

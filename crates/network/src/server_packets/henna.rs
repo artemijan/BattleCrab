@@ -34,6 +34,7 @@ pub type HennaStatWire = [i16; 8];
 /// Java's slot count (`3 - getHennaEmptySlots()`), the regular slots' dyes as
 /// `(dye_id, allowed_for_class)`, and the premium slot as `(dye_id, time left
 /// in seconds or the raw duration, allowed)`.
+#[must_use]
 pub fn henna_info(
     sums: HennaStatWire,
     slots: i32,
@@ -46,7 +47,7 @@ pub fn henna_info(
     }
     w.write_i32(slots);
     w.write_rows(dyes, |&(dye_id, allowed)| {
-        [I32(dye_id), I32(allowed as i32)]
+        [I32(dye_id), I32(i32::from(allowed))]
     });
     write_premium_dye(&mut w, premium);
     w.into_bytes()
@@ -57,13 +58,14 @@ pub(super) fn write_premium_dye(w: &mut PacketWriter, premium: Option<(i32, i32,
     let (dye_id, time, allowed) = premium.unwrap_or((0, 0, false));
     w.write_i32(dye_id);
     w.write_i32(time);
-    w.write_i32(allowed as i32);
+    w.write_i32(i32::from(allowed));
 }
 
 /// Port of `serverpackets/HennaEquipList` — the draw window: dyes the player's
 /// class may wear and currently holds the item for. Java counts every dye the
 /// class may wear but writes only the held ones; the count here is of the
 /// lines written, so the client does not misread the list.
+#[must_use]
 pub fn henna_equip_list(adena: i64, lines: &[HennaLine]) -> Vec<u8> {
     let mut w = opcodes::HENNA_EQUIP_LIST.writer();
     w.write_i64(adena);
@@ -74,7 +76,7 @@ pub fn henna_equip_list(adena: i64, lines: &[HennaLine]) -> Vec<u8> {
         w.write_i32(item_id);
         w.write_i64(count);
         w.write_i64(fee);
-        w.write_i32(allowed as i32);
+        w.write_i32(i32::from(allowed));
         w.write_i32(duration);
     }
     w.into_bytes()
@@ -82,6 +84,7 @@ pub fn henna_equip_list(adena: i64, lines: &[HennaLine]) -> Vec<u8> {
 
 /// Port of `serverpackets/HennaRemoveList` — the remove window: the worn dyes,
 /// all four slots, under Java's "max size" and "slots used" counts.
+#[must_use]
 pub fn henna_remove_list(adena: i64, max: i32, used: i32, lines: &[HennaRemoveLine]) -> Vec<u8> {
     let mut w = opcodes::HENNA_UNEQUIP_LIST.writer();
     w.write_i64(adena);
@@ -104,6 +107,7 @@ pub type StatPreview = [(i32, i16); 8];
 
 /// Port of `serverpackets/HennaItemDrawInfo` — the "draw this dye" preview:
 /// costs + the current vs. after-adding stat columns.
+#[must_use]
 pub fn henna_item_draw_info(
     dye: &data::henna_data::Henna,
     allowed: bool,
@@ -115,7 +119,7 @@ pub fn henna_item_draw_info(
     w.write_i32(dye.dye_item_id);
     w.write_i64(dye.wear_count);
     w.write_i64(dye.wear_fee);
-    w.write_i32(allowed as i32);
+    w.write_i32(i32::from(allowed));
     w.write_i64(adena);
     for &(current, preview) in stats {
         w.write_i32(current);
@@ -126,6 +130,7 @@ pub fn henna_item_draw_info(
 }
 
 /// Port of `serverpackets/HennaItemRemoveInfo` — the "remove this dye" preview.
+#[must_use]
 pub fn henna_item_remove_info(
     dye_id: i32,
     item_id: i32,
@@ -140,7 +145,7 @@ pub fn henna_item_remove_info(
     w.write_i32(item_id);
     w.write_i64(count);
     w.write_i64(fee);
-    w.write_i32(allowed as i32);
+    w.write_i32(i32::from(allowed));
     w.write_i64(adena);
     for &(current, preview) in stats {
         w.write_i32(current);

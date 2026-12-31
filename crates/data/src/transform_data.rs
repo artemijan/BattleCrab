@@ -83,6 +83,7 @@ pub enum TransformKind {
 impl TransformKind {
     /// Java's `calcWeaponBaseValue` gate: `true` when the equipped weapon
     /// replaces the transform's `<base>` value rather than the other way round.
+    #[must_use]
     pub fn weapon_overrides_base(self) -> bool {
         matches!(self, Self::Combat | Self::ModeChange)
     }
@@ -90,6 +91,7 @@ impl TransformKind {
     /// Java `Transform.isStance()` (`MODE_CHANGE`) — the sibling gate on
     /// `calcWeaponPlusBaseValue`: a stance keeps the class template's values,
     /// so its `<moving>` speeds never reach `SpeedFinalizer`.
+    #[must_use]
     pub fn is_stance(self) -> bool {
         matches!(self, Self::ModeChange)
     }
@@ -238,6 +240,7 @@ impl TransformTemplate {
 
 impl Transform {
     /// The gender-appropriate template (Java `getTemplate(creature)`).
+    #[must_use]
     pub fn template(&self, is_female: bool) -> &TransformTemplate {
         if is_female { &self.female } else { &self.male }
     }
@@ -245,6 +248,7 @@ impl Transform {
     /// Java `Creature.getLevelMod()` while transformed: `None` for a stance,
     /// which keeps `(level + 89) / 100`; otherwise `Transform.getLevelMod`,
     /// the level row's `levelMod`, or 1 where the template has no row.
+    #[must_use]
     pub fn level_mod(&self, is_female: bool, level: i32) -> Option<f64> {
         if self.kind.is_stance() {
             return None;
@@ -272,6 +276,7 @@ pub struct TransformData {
 }
 
 impl TransformData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -299,6 +304,7 @@ impl TransformData {
         Self { by_id, skill_ids }
     }
 
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             by_id: FxHashMap::default(),
@@ -306,6 +312,7 @@ impl TransformData {
         }
     }
 
+    #[must_use]
     pub fn get(&self, id: i32) -> Option<&Transform> {
         self.by_id.get(&id)
     }
@@ -332,6 +339,7 @@ impl TransformData {
     /// active and must never reach `character_skills` — a row that leaks there
     /// re-applies the skill's passives (e.g. Dissonance's Accuracy -50) on
     /// every login with no transform backing it.
+    #[must_use]
     pub fn is_transform_skill(&self, id: i32) -> bool {
         self.skill_ids.contains(&id)
     }
@@ -339,12 +347,13 @@ impl TransformData {
     /// Java `Creature.getLevelMod()` for a player in transform `transform_id`
     /// (0 = none): `(level + 89) / 100`, or the form's own (see
     /// [`Transform::level_mod`]).
+    #[must_use]
     pub fn level_mod(&self, transform_id: i32, is_female: bool, level: i32) -> f64 {
         (transform_id != 0)
             .then(|| self.get(transform_id))
             .flatten()
             .and_then(|tf| tf.level_mod(is_female, level))
-            .unwrap_or((level as f64 + 89.0) / 100.0)
+            .unwrap_or((f64::from(level) + 89.0) / 100.0)
     }
 }
 
@@ -457,7 +466,7 @@ fn parse(content: &str) -> Option<Transform> {
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => match e.name().as_ref() {
+            Ok(Event::Start(e) | Event::Empty(e)) => match e.name().as_ref() {
                 "transform" => {
                     id = attr(&e, "id").and_then(|s| s.parse().ok());
                     kind = attr(&e, "type")

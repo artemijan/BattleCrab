@@ -17,8 +17,8 @@ use network::server_packets::quest_sounds;
 const ANDREI: i32 = 31292;
 const AGNES: i32 = 31588;
 const ZENYA: i32 = 32140;
-const ADENA: (i32, i64) = (57, 500560);
-const EXP_REWARD: i32 = 23747100;
+const ADENA: (i32, i64) = (57, 500_560);
+const EXP_REWARD: i32 = 23_747_100;
 const SP_REWARD: i32 = 5699;
 const MIN_LEVEL: i32 = 80;
 const PHANTOM_SOLIDER: i32 = 23186;
@@ -26,7 +26,7 @@ const PHANTOM_WARRIOR: i32 = 23187;
 const PHANTOM_ARCHER: i32 = 23188;
 const PHANTOM_SHAMAN: i32 = 23189;
 const PHANTOM_MARTYR: i32 = 23190;
-const THANK_YOU_WITH_YOUR_HELP_WE_WERE_ABLE_TO_SURVIVE_A_GREAT_CRISIS: i32 = 537451;
+const THANK_YOU_WITH_YOUR_HELP_WE_WERE_ABLE_TO_SURVIVE_A_GREAT_CRISIS: i32 = 537_451;
 
 const HUNT: [(i32, i32); 5] = [
     (PHANTOM_SOLIDER, 15),

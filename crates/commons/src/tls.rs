@@ -35,6 +35,7 @@ const MAX_RECORD: usize = 1400;
 /// ring has no post-quantum key exchange, hence the deprecation. Neither has
 /// the OpenSSL 1.1.1 of the client.
 #[expect(deprecated)]
+#[must_use]
 pub fn provider() -> CryptoProvider {
     CryptoProvider {
         cipher_suites: vec![
@@ -47,6 +48,7 @@ pub fn provider() -> CryptoProvider {
 }
 
 /// The SHA-256 of a public key (its DER `SubjectPublicKeyInfo`), in hex.
+#[must_use]
 pub fn fingerprint(public_key_info: &[u8]) -> String {
     let hash = Sha256::digest(public_key_info);
     hash.iter().map(|b| format!("{b:02x}")).collect()
@@ -56,6 +58,7 @@ pub fn fingerprint(public_key_info: &[u8]) -> String {
 pub struct ServerKey(KeyPair);
 
 impl ServerKey {
+    #[must_use]
     pub fn generate() -> Self {
         Self(KeyPair::generate_for(&PKCS_ED25519).expect("the system has randomness"))
     }
@@ -89,11 +92,13 @@ impl ServerKey {
     }
 
     /// What the client knows the server by.
+    #[must_use]
     pub fn fingerprint(&self) -> String {
         fingerprint(&self.0.subject_public_key_info())
     }
 
     /// What a listener needs to serve TLS under this key.
+    #[must_use]
     pub fn acceptor(&self) -> TlsAcceptor {
         let certificate = CertificateParams::default()
             .self_signed(&self.0)
@@ -130,6 +135,7 @@ pub async fn accept(acceptor: &TlsAcceptor, stream: TcpStream) -> std::io::Resul
 
 /// The login server's key commands: `--make-tls-key FILE` and
 /// `--tls-fingerprint FILE`. `None` when `args` hold neither.
+#[must_use]
 pub fn key_command(args: &[String]) -> Option<Result<String, String>> {
     let [command, file] = args else {
         return None;

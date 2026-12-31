@@ -157,7 +157,7 @@ mod tests {
     /// A malformed or unexpected body degrades to "offline", never to a panic.
     #[test]
     fn a_malformed_snapshot_reports_offline() {
-        for line in [r#"{}"#, r#"{"servers":"nope"}"#, r#"{"servers":[{}]}"#] {
+        for line in [r"{}", r#"{"servers":"nope"}"#, r#"{"servers":[{}]}"#] {
             let body: serde_json::Value = serde_json::from_str(line).unwrap();
             let servers = parse_servers(&body);
             assert!(!servers.iter().any(|s| s.up), "{line} must not read as up");

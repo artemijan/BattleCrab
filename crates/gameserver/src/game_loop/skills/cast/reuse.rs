@@ -316,7 +316,7 @@ pub(crate) fn reuse_skill_by_id(world: &mut World, effector: i32, skill_id: i32,
         .data
         .skill_data
         .get(skill_id, level)
-        .map(|s| s.reuse_key())
+        .map(data::model::skill::Skill::reuse_key)
     else {
         return;
     };

@@ -1,9 +1,9 @@
 //! The Beauty Shop — Java `RequestShowBeautyList`, `RequestRegistBeauty`,
 //! `RequestShowResetShopList` and `NotifyExitBeautyShop`, with
-//! `ExBeautyItemList` at enter-world. The shop opens from LaVieEnRose's
+//! `ExBeautyItemList` at enter-world. The shop opens from `LaVieEnRose`'s
 //! `ExShowBeautyMenu`. A changed look is the three player variables
-//! `visualHairId`, `visualHairColorId` and `visualFaceId`, which UserInfo and
-//! CharInfo draw over the character's own.
+//! `visualHairId`, `visualHairColorId` and `visualFaceId`, which `UserInfo` and
+//! `CharInfo` draw over the character's own.
 //!
 //! - F153 (in `data::beauty_shop`): each race keeps its own lists. A race and
 //!   sex with none (Kamael women, Ertheia men) is refused, where Java throws.
@@ -70,7 +70,7 @@ fn list(world: &World, oid: i32, kind: i32) -> Option<Vec<u8>> {
     })
 }
 
-/// LaVieEnRose's `beauty-change`: the shop on its change page, with the
+/// `LaVieEnRose`'s `beauty-change`: the shop on its change page, with the
 /// face list.
 pub(crate) fn open_change(world: &World, oid: i32) {
     send_to_player(
@@ -88,7 +88,7 @@ pub(crate) fn open_change(world: &World, oid: i32) {
     );
 }
 
-/// LaVieEnRose's `beauty-restore`: the shop on its restore page, with the
+/// `LaVieEnRose`'s `beauty-restore`: the shop on its restore page, with the
 /// character's own look.
 pub(crate) fn open_restore(world: &World, oid: i32) {
     send_to_player(
@@ -123,7 +123,7 @@ pub(crate) fn has_changed_look(world: &World, oid: i32) -> bool {
         })
 }
 
-/// EnterWorld: `ExBeautyItemList` when the race and sex have a list.
+/// `EnterWorld`: `ExBeautyItemList` when the race and sex have a list.
 pub(crate) fn send_item_list(world: &World, oid: i32) {
     if let Some(data) = beauty_data(world, oid) {
         send_to_player(world, oid, server_packets::ex_beauty_item_list(data));

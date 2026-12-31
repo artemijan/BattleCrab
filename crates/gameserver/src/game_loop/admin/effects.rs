@@ -3,7 +3,7 @@
 //!
 //! The abnormal-visual-effect subset (`//invis`/`//para`/`//bighead`/…, teams,
 //! `//settargetable`, `//event_trigger`, `//set_displayeffect`)
-//! needs a per-creature AbnormalVisualEffect list / Team / targetable runtime
+//! needs a per-creature `AbnormalVisualEffect` list / Team / targetable runtime
 //! state this server does not model yet, so those stay deferred (still gated by
 //! `AdminCommands.xml`, reaching the "not implemented" path). `//playmovie`
 //! carries the full `MovieHolder` bookkeeping (see [`admin_playmovie`]).
@@ -112,7 +112,7 @@ pub(super) fn admin_social(world: &mut World, client_id: u32, object_id: i32, ar
 /// `exclude` — Java `World.forEachVisibleObjectInRange(activeChar, …)`, which
 /// omits the reference object itself.
 fn creatures_in_range(world: &World, center: &Position, radius: i32, exclude: i32) -> Vec<i32> {
-    let r = radius as f64;
+    let r = f64::from(radius);
     let mut out = Vec::new();
     for cs in world.clients.values() {
         if let ClientSession::InGame(s) = cs {
@@ -291,13 +291,14 @@ pub(super) fn admin_setteam(
     let targets: Vec<i32> = if close {
         let radius = match args.get(1) {
             None => 400.0,
-            Some(r) => match r.parse::<i32>() {
-                Ok(r) => r as f64,
-                Err(_) => {
+            Some(r) => {
+                if let Ok(r) = r.parse::<i32>() {
+                    f64::from(r)
+                } else {
                     send_message(world, client_id, usage);
                     return;
                 }
-            },
+            }
         };
         let Some(origin) = maybe_position(world, object_id) else {
             return;
@@ -386,7 +387,7 @@ pub(super) fn admin_settargetable(world: &mut World, object_id: i32) {
 
 /// `//para [type]` / `//unpara [type]` on the current target, and the `_all`
 /// variants over nearby players. Type 1 draws PARALYZE, anything else
-/// FLESH_STONE (Java's split; `_all` always draws PARALYZE and `//para_all`
+/// `FLESH_STONE` (Java's split; `_all` always draws PARALYZE and `//para_all`
 /// passes over GMs); the block itself is `AdminFlags.paralyzed`. Paralysing
 /// runs `startParalyze`: the swing and the cast in flight are dropped and
 /// the walk stops. Silent, as in Java; the single form needs a creature
@@ -436,7 +437,7 @@ pub(super) fn admin_para(world: &mut World, object_id: i32, args: &[&str], on: b
     }
 }
 
-/// `//bighead` / `//shrinkhead` — the BIG_HEAD abnormal visual on the
+/// `//bighead` / `//shrinkhead` — the `BIG_HEAD` abnormal visual on the
 /// creature target; silent, and nothing without one (Java's null target
 /// throws into an empty catch).
 pub(super) fn admin_bighead(world: &mut World, object_id: i32, on: bool) {

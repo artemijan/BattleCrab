@@ -45,11 +45,13 @@ pub struct PvpConfig {
 }
 
 impl PvpConfig {
-    /// The flag duration in 100 ms ticks, which is what the PvP flag task
+    /// The flag duration in 100 ms ticks, which is what the `PvP` flag task
     /// counts in.
+    #[must_use]
     pub fn normal_ticks(&self) -> u64 {
         crate::model::ticks::ms_to_ticks(self.pvp_normal_time_ms)
     }
+    #[must_use]
     pub fn pvp_ticks(&self) -> u64 {
         crate::model::ticks::ms_to_ticks(self.pvp_pvp_time_ms)
     }

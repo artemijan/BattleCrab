@@ -15,7 +15,7 @@ const CRONOS: i32 = 30610;
 const MIMYU: i32 = 30747;
 const SOE: i32 = 46257;
 const MIN_LEVEL: i32 = 100;
-const TALK_TO_MIMYU: i32 = 584305;
+const TALK_TO_MIMYU: i32 = 584_305;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30610-00.htm")];

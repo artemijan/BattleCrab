@@ -41,7 +41,7 @@ fn spot_in(world: &World, zone: &Zone, z: i32, fits: impl Fn(&[&Zone]) -> bool) 
 }
 
 fn middle_z(zone: &Zone) -> i32 {
-    (zone.territory.min_z + zone.territory.max_z) / 2
+    i32::midpoint(zone.territory.min_z, zone.territory.max_z)
 }
 
 /// Through the button of `npc`, and arrived.
@@ -136,7 +136,7 @@ fn the_forgotten_temple() {
 
     // What lay there goes with the instance.
     instances::destroy(&mut world, id);
-    assert!(floor(&world, id).is_empty());
+    commons::assert_empty!(floor(&world, id));
 }
 
 /// Round 5: the Adler at the temple's end sends one who has finished to
@@ -224,7 +224,7 @@ fn the_devils_isle() {
     set_position(&mut world, lematan, (88108, -209_252, -3744));
     game_loop::space::visibility::update_npc_region(&mut world, lematan);
     strike(&mut world, lematan, 0.45);
-    assert!(alive(&world, id, 18634).is_empty());
+    commons::assert_empty!(alive(&world, id, 18634));
     pass(&mut world, 30);
     assert!(near(&world, lematan, (85000, -208_699, 0), 300.0));
     let crew = alive(&world, id, 18634);
@@ -249,7 +249,7 @@ fn the_devils_isle() {
     give_quest(&mut world, PLAYER, Q129, "3");
     npc_do_die(&mut world, lematan, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q129), Some(4));
-    assert!(alive(&world, id, 18634).is_empty());
+    commons::assert_empty!(alive(&world, id, 18634));
     let adventurer = alive(&world, id, 32511)[0];
     let zones = &world.data.zone_data.zones;
     let sea = zones.iter().find(|z| z.id == 20109).unwrap();
@@ -372,7 +372,7 @@ fn the_altar_of_the_ketra() {
         flames = flames.max(alive(&world, id, 18661).len());
     }
     assert_eq!(flames, 1, "F245: one at a time");
-    assert!(alive(&world, id, 18605).is_empty());
+    commons::assert_empty!(alive(&world, id, 18605));
     strike(&mut world, latana, 0.25);
     npc_do_die(&mut world, latana, PLAYER);
     assert_eq!(quest_cond(&world, PLAYER, Q144), Some(4));
@@ -385,7 +385,7 @@ fn the_altar_of_the_ketra() {
         .count();
     assert_eq!(shots, 2);
     pass(&mut world, 12);
-    assert!(alive(&world, id, 18604).is_empty());
+    commons::assert_empty!(alive(&world, id, 18604));
     let at = pos_of(&world, supporter).unwrap();
     step(&mut world, PLAYER, at);
     event(&mut world, supporter, Q144, "32512-03.html");
@@ -414,7 +414,7 @@ fn latana_again_for_one_who_killed_her() {
     let at = pos_of(&world, latana).unwrap();
     step(&mut world, PLAYER, (at.0 + 150, at.1, at.2));
     pass(&mut world, 4);
-    assert!(alive(&world, id, 18660).is_empty());
+    commons::assert_empty!(alive(&world, id, 18660));
     assert_eq!(alive(&world, id, 32512).len(), 1);
 }
 
@@ -466,7 +466,7 @@ fn the_pailaka_under_the_castle() {
     let victim = alive(&world, id, 36562)[0];
     open_chat(&mut world, victim);
     pass(&mut world, 118);
-    assert!(monsters(&world, id).is_empty());
+    commons::assert_empty!(monsters(&world, id));
     pass(&mut world, 4);
     // F245: whoever led the party in may leave.
     instances::exit(&mut world, PLAYER);

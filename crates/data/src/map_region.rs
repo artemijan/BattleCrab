@@ -7,7 +7,7 @@
 //! wins first (its per-race `<race point=…>` names the target region — this is
 //! what pulls e.g. Elven Ruins back to Talking Island even though its coarse
 //! 32768-unit map tile is shared with Giran Harbour); only outside every
-//! RespawnZone does it fall back to the map-tile lookup (`getMapRegion`).
+//! `RespawnZone` does it fall back to the map-tile lookup (`getMapRegion`).
 //!
 //! The chaotic (`isChaotic`) points — where a player with negative reputation
 //! respawns, `getNearestKarmaRespawn` — and the `<banned race= point=/>`
@@ -93,6 +93,7 @@ fn map_tile_y(y: i32) -> i32 {
 }
 
 impl MapRegionData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -131,12 +132,14 @@ impl MapRegionData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self::from_regions(Vec::new())
     }
 
     /// Synthetic regions for unit tests.
     #[doc(hidden)]
+    #[must_use]
     pub fn from_regions(regions: Vec<MapRegion>) -> Self {
         Self {
             regions,
@@ -149,6 +152,7 @@ impl MapRegionData {
 
     /// Synthetic regions + respawn zones for unit tests.
     #[doc(hidden)]
+    #[must_use]
     pub fn from_parts(regions: Vec<MapRegion>, respawn_zones: Vec<RespawnZone>) -> Self {
         Self {
             regions,
@@ -160,6 +164,7 @@ impl MapRegionData {
     }
 
     /// `getMapRegionX(posX)` / `getMapRegionY(posY)`: the map tile indices.
+    #[must_use]
     pub fn tile_of(x: i32, y: i32) -> (i32, i32) {
         (map_tile_x(x), map_tile_y(y))
     }
@@ -176,12 +181,14 @@ impl MapRegionData {
     /// region's ordinary respawn point, `pick` choosing among them
     /// (`RandomRespawnInTownEnabled`; the caller rolls). `None` for an unknown
     /// region or one with no points.
+    #[must_use]
     pub fn spawn_loc_by_region_name(&self, name: &str, pick: usize) -> Option<(i32, i32, i32)> {
         let points = &self.region_by_name(name)?.respawn_points;
         (!points.is_empty()).then(|| points[pick % points.len()])
     }
 
     /// `getMapRegion(locX, locY)`.
+    #[must_use]
     pub fn region_at(&self, x: i32, y: i32) -> Option<&MapRegion> {
         let tile = (map_tile_x(x), map_tile_y(y));
         self.regions.iter().find(|r| r.tiles.contains(&tile))
@@ -194,13 +201,14 @@ impl MapRegionData {
     /// `MapRegionManager.getBBs(loc)` — the community-board region code at a
     /// point, falling back to the default respawn region's code exactly like
     /// Java (`REGIONS.get(DEFAULT_RESPAWN).getBbs()`), then to 0.
+    #[must_use]
     pub fn bbs_at(&self, x: i32, y: i32) -> i32 {
         self.region_at(x, y)
             .or_else(|| self.region_by_name(DEFAULT_RESPAWN))
             .map_or(0, |r| r.bbs)
     }
 
-    /// `ZoneManager.getZone(loc, RespawnZone.class)`: the first RespawnZone
+    /// `ZoneManager.getZone(loc, RespawnZone.class)`: the first `RespawnZone`
     /// whose polygon and z band contain the point.
     fn respawn_zone_at(&self, x: i32, y: i32, z: i32) -> Option<&RespawnZone> {
         self.respawn_zones.iter().find(|zn| {
@@ -213,6 +221,7 @@ impl MapRegionData {
     /// region's `locId`, following its `<banned>` redirect for `race`, the
     /// default respawn region's when the name is unknown — else the map
     /// tile's (`getMapRegionLocId`), 0 off the map.
+    #[must_use]
     pub fn loc_id_at(&self, x: i32, y: i32, z: i32, race: Race) -> i32 {
         let Some(zone) = self.respawn_zone_at(x, y, z) else {
             return self.region_at(x, y).map_or(0, |r| r.loc_id);
@@ -294,6 +303,7 @@ impl MapRegionData {
     ///
     /// `pick` indexes into the chosen region's ordinary spawn points
     /// (`RandomRespawnInTownEnabled` — the caller rolls).
+    #[must_use]
     pub fn town_respawn(
         &self,
         x: i32,
@@ -312,6 +322,7 @@ impl MapRegionData {
     /// `getNearestKarmaRespawn`: a chaotic spawn point of the same region,
     /// for a player with negative reputation. A region without chaotic points
     /// answers with an ordinary one (`getChaoticSpawnLoc`).
+    #[must_use]
     pub fn chaotic_respawn(
         &self,
         x: i32,
@@ -432,7 +443,7 @@ fn parse_str(
 }
 
 /// Parse the `type="RespawnZone"` entries of `respawn.xml`. Same geometry rules
-/// as `zone_data`/`spawn_data` (`<node X= Y=/>` + `minZ`/`maxZ`, all NPoly in
+/// as `zone_data`/`spawn_data` (`<node X= Y=/>` + `minZ`/`maxZ`, all `NPoly` in
 /// this dist), plus the per-race `<race name= point=/>` region map.
 fn parse_respawn_zones(content: &str) -> Vec<RespawnZone> {
     let mut out = Vec::new();

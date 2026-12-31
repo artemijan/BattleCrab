@@ -25,7 +25,7 @@ const CAPSULED_WISP: i32 = 17588;
 const AGATHION_FAIRY: i32 = 17380;
 const GLIMMER: i32 = 12001;
 const MIN_LEVEL: i32 = 88;
-const YOU_VE_CAPTURED_A_WISP_SUCCESSFULLY: i32 = 1030101;
+const YOU_VE_CAPTURED_A_WISP_SUCCESSFULLY: i32 = 1_030_101;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33100-08.htm")];

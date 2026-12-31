@@ -214,7 +214,7 @@ fn the_status_pane_exp_fraction_is_a_float_division() {
     r.read_i64();
     let written = f64::from_le_bytes(r.read_bytes(8).unwrap().try_into().unwrap());
     // `(float) 1 / 3`, not the double 0.333…33.
-    assert_eq!(written.to_bits(), 0.3333333432674408_f64.to_bits());
+    assert_eq!(written.to_bits(), 0.333_333_343_267_440_8_f64.to_bits());
 }
 
 // --- SendBypassBuildCmd -----------------------------------------------------

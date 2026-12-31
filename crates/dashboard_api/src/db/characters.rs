@@ -45,7 +45,7 @@ fn to_summary(row: Model) -> CharacterSummary {
         class_id: row.classid.unwrap_or(0),
         race: row.race.unwrap_or(0),
         sex: row.sex.unwrap_or(0),
-        online_time: row.onlinetime.map(i64::from).unwrap_or(0),
+        online_time: row.onlinetime.map_or(0, i64::from),
         last_access: row.last_access,
         online: row.online.unwrap_or(0) != 0,
     }

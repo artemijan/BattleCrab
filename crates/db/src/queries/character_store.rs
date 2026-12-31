@@ -12,7 +12,15 @@ use crate::health::write_failed;
 use commons::util::now_millis;
 use data::model::rows::SkillBuffRow;
 use data::model::shortcut::Macro;
-use entities::entity::*;
+use entities::entity::{
+    character_contacts, character_daily_rewards, character_friends, character_hennas,
+    character_instance_time, character_item_reuse_save, character_macroses,
+    character_pet_skills_save, character_quests, character_recipebook, character_reco_bonus,
+    character_shortcuts, character_skills, character_skills_save, character_subclasses,
+    character_summon_skills_save, character_summons, character_tpbookmark, character_variables,
+    characters, heroes, item_elementals, item_special_abilities, item_variables, item_variations,
+    items, merchant_lease, olympiad_nobles, pets,
+};
 
 use entities::sea_orm::ActiveValue::{Set, Unchanged};
 use entities::sea_orm::sea_query::{Expr, ExprTrait, Func, OnConflict};
@@ -85,7 +93,7 @@ pub(crate) async fn create_checks(
         .count(db)
         .await
         .unwrap_or(0) as i64;
-    if max_characters > 0 && count >= max_characters as i64 {
+    if max_characters > 0 && count >= i64::from(max_characters) {
         return Err(CreateResult::TooMany);
     }
     if name_exists(db, name).await {

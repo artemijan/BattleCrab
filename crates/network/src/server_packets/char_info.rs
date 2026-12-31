@@ -10,6 +10,7 @@ use data::model::components::stats::{Speeds, Vitals};
 use data::model::inventory::PaperdollSlot;
 
 /// Port of `serverpackets/ExNewSkillToLearnByLevelUp` — no body.
+#[must_use]
 pub fn ex_new_skill_to_learn_by_level_up() -> Vec<u8> {
     opcodes::EX_NEW_SKILL_TO_LEARN_BY_LEVEL_UP.packet(&[])
 }
@@ -17,6 +18,7 @@ pub fn ex_new_skill_to_learn_by_level_up() -> Vec<u8> {
 /// Port of `serverpackets/ExVoteSystemInfo` — the recommendation panel state.
 /// The bonus fields (`bonusTime`/`bonusVal`/`bonusType`) are always 0, as
 /// Java's constructor hard-codes them.
+#[must_use]
 pub fn ex_vote_system_info(rec_left: i32, rec_have: i32) -> Vec<u8> {
     opcodes::EX_VOTE_SYSTEM_INFO.ints(&[rec_left, rec_have, 0, 0, 0])
 }
@@ -24,6 +26,7 @@ pub fn ex_vote_system_info(rec_left: i32, rec_have: i32) -> Vec<u8> {
 /// Port of `serverpackets/DeleteObject` — removes an object from the client's
 /// screen when it leaves the observer's known area. The last byte is Java's
 /// unexplained "c2".
+#[must_use]
 pub fn delete_object(object_id: i32) -> Vec<u8> {
     opcodes::DELETE_OBJECT.packet(&[I32(object_id), U8(0)])
 }
@@ -118,6 +121,7 @@ pub struct CharInfoState {
 /// live abnormal-visual client-id list (`game_loop::skills::abnormal::visual_effects`),
 /// passed in rather than read off the view because `PlayerView` carries no
 /// `Buffs`; `state` carries the manager-sourced fields ([`CharInfoState`]).
+#[must_use]
 pub fn char_info(
     v: &data::model::PlayerView,
     visuals: &[i16],
@@ -140,24 +144,21 @@ pub fn char_info(
     let mut w = PacketWriter::with_capacity(512);
     w.write_u8(opcodes::CHAR_INFO);
     w.write_u8(0); // Grand Crusade
-    match v.vehicle {
-        Some(seat) => {
-            w.write_i32(seat.seat_x);
-            w.write_i32(seat.seat_y);
-            w.write_i32(seat.seat_z);
-            w.write_i32(seat.boat_object_id);
-        }
-        None => {
-            w.write_i32(pos.x);
-            w.write_i32(pos.y);
-            w.write_i32(pos.z);
-            w.write_i32(0);
-        }
+    if let Some(seat) = v.vehicle {
+        w.write_i32(seat.seat_x);
+        w.write_i32(seat.seat_y);
+        w.write_i32(seat.seat_z);
+        w.write_i32(seat.boat_object_id);
+    } else {
+        w.write_i32(pos.x);
+        w.write_i32(pos.y);
+        w.write_i32(pos.z);
+        w.write_i32(0);
     }
     w.write_i32(p.object_id);
     w.write_string(p.shown_name());
     w.write_i16(p.race as i16);
-    w.write_u8(p.is_female as u8);
+    w.write_u8(u8::from(p.is_female));
     // `getBaseTemplate().getPlayerClass().getRootClass()`.
     w.write_i32(data::model::class_names::root_class(
         p.base_template_class(),
@@ -204,11 +205,11 @@ pub fn char_info(
     w.write_i32(p.visible_clan_crest_id());
     w.write_i32(p.visible_ally_id());
     w.write_i32(p.visible_ally_crest_id());
-    w.write_u8(!p.sitting as u8); // Java `!isSitting()`
-    w.write_u8(speeds.running as u8);
-    w.write_u8(state.in_combat as u8); // Java isInCombat — sword drawn
-    w.write_u8(state.alike_dead as u8); // Java !isInOlympiadMode() && isAlikeDead()
-    w.write_u8(state.invisible as u8); // Java isInvisible()
+    w.write_u8(u8::from(!p.sitting)); // Java `!isSitting()`
+    w.write_u8(u8::from(speeds.running));
+    w.write_u8(u8::from(state.in_combat)); // Java isInCombat — sword drawn
+    w.write_u8(u8::from(state.alike_dead)); // Java !isInOlympiadMode() && isAlikeDead()
+    w.write_u8(u8::from(state.invisible)); // Java isInvisible()
     w.write_u8(p.mount_type); // mount type (1 strider, 2 wyvern, 3 wolf, 0 none)
     w.write_u8(p.store_type); // private store type
     // Cubic count then one short per cubic id. This was hard-coded to 0, so a
@@ -218,7 +219,7 @@ pub fn char_info(
     for id in cubics {
         w.write_i16(*id as i16);
     }
-    w.write_u8(v.in_matching_room as u8); // Java isInMatchingRoom (G30)
+    w.write_u8(u8::from(v.in_matching_room)); // Java isInMatchingRoom (G30)
     // Java: `insideZone(WATER) ? 1 : isFlyingMounted() ? 2 : 0`, where
     // `isFlyingMounted()` is *transform*-based (a flying transform) — a
     // wyvern rider stays 0 even in Java (its flight renders via the mount npc
@@ -247,10 +248,10 @@ pub fn char_info(
     } else {
         state.clan_crest_large_id
     });
-    w.write_u8(p.is_noble as u8 + p.is_exalted as u8); // Java getNobleLevel — the nobless sparkle
-    w.write_u8(p.hero_aura as u8); // hero (isHero || (isGM && GMHeroAura))
+    w.write_u8(u8::from(p.is_noble) + u8::from(p.is_exalted)); // Java getNobleLevel — the nobless sparkle
+    w.write_u8(u8::from(p.hero_aura)); // hero (isHero || (isGM && GMHeroAura))
     let (bait_x, bait_y, bait_z) = state.fishing_bait;
-    w.write_u8(state.is_fishing as u8); // Java isFishing
+    w.write_u8(u8::from(state.is_fishing)); // Java isFishing
     w.write_i32(bait_x);
     w.write_i32(bait_y);
     w.write_i32(bait_z);
@@ -279,7 +280,7 @@ pub fn char_info(
     let stealth = state.gm_see_invis && !visuals.contains(&STEALTH_CLIENT_ID);
     crate::user_info::write_abnormal_visuals(&mut w, visuals, stealth);
     w.write_u8(if p.true_hero { 100 } else { 0 }); // Java isTrueHero (//settruehero)
-    w.write_u8(crate::user_info::hair_accessory_enabled(v) as u8);
+    w.write_u8(u8::from(crate::user_info::hair_accessory_enabled(v)));
     w.write_u8(v.ability_points_used() as u8); // used ability points
     w.into_bytes()
 }
@@ -312,6 +313,7 @@ fn write_speeds(w: &mut PacketWriter, speeds: &Speeds, flying: bool) {
 /// holder and its state from the NPC. `collision` is the NPC's current
 /// cylinder (`getCollisionRadius`/`Height`); `visuals` its abnormal visual
 /// effects. Java writes the NPC's script value as the pvp flag.
+#[must_use]
 pub fn fake_player_info(
     v: &data::model::npc::NpcView,
     t: &data::npc_data::NpcTemplate,
@@ -343,7 +345,7 @@ pub fn fake_player_info(
     w.write_i32(npc.object_id);
     w.write_string(&t.name);
     w.write_i16(t.race.unwrap_or(0) as i16);
-    w.write_u8(t.is_female as u8);
+    w.write_u8(u8::from(t.is_female));
     w.write_i32(data::model::class_names::root_class(fpc.class_id));
     w.write_i32(0); // Inventory.PAPERDOLL_UNDER
     for id in [
@@ -378,7 +380,10 @@ pub fn fake_player_info(
     w.write_i32(p_atk_spd);
     write_speeds(&mut w, speeds, t.flying || npc.transform_flying);
     w.write_f64(speeds.client_move_multiplier());
-    w.write_f64(combat.map_or(1.0, |c| c.client_atk_speed_multiplier()));
+    w.write_f64(combat.map_or(
+        1.0,
+        data::model::components::stats::CombatStats::client_atk_speed_multiplier,
+    ));
     w.write_f64(collision.0);
     w.write_f64(collision.1);
     w.write_i32(fpc.hair);
@@ -390,16 +395,16 @@ pub fn fake_player_info(
     w.write_i32(field(|c| c.crest_id));
     w.write_i32(field(|c| c.ally_id));
     w.write_i32(field(|c| c.ally_crest_id));
-    w.write_u8(!fpc.sitting as u8);
-    w.write_u8(speeds.running as u8);
-    w.write_u8(*in_combat as u8);
-    w.write_u8(vitals.dead as u8); // isAlikeDead()
-    w.write_u8(*invisible as u8);
+    w.write_u8(u8::from(!fpc.sitting));
+    w.write_u8(u8::from(speeds.running));
+    w.write_u8(u8::from(*in_combat));
+    w.write_u8(u8::from(vitals.dead)); // isAlikeDead()
+    w.write_u8(u8::from(*invisible));
     w.write_u8(0); // mount type
     w.write_u8(fpc.private_store_type as u8);
     w.write_i16(0); // cubics
     w.write_u8(0); // isInMatchingRoom
-    w.write_u8(*in_water as u8);
+    w.write_u8(u8::from(*in_water));
     w.write_i16(fpc.recommends as i16);
     w.write_i32(0); // mount npc id
     w.write_i32(fpc.class_id);
@@ -408,8 +413,8 @@ pub fn fake_player_info(
     w.write_u8(*team);
     w.write_i32(field(|c| c.crest_large_id));
     w.write_u8(fpc.noble_level as u8);
-    w.write_u8(fpc.hero as u8);
-    w.write_u8(fpc.fishing as u8);
+    w.write_u8(u8::from(fpc.hero));
+    w.write_u8(u8::from(fpc.fishing));
     w.write_i32(fpc.bait_location.0);
     w.write_i32(fpc.bait_location.1);
     w.write_i32(fpc.bait_location.2);
@@ -428,7 +433,7 @@ pub fn fake_player_info(
     w.write_u8(0);
     crate::user_info::write_abnormal_visuals(&mut w, visuals, *invisible);
     w.write_u8(0); // cocPlayer position
-    w.write_u8((fpc.hair > 0 || fpc.equip_hair2 > 0) as u8);
+    w.write_u8(u8::from(fpc.hair > 0 || fpc.equip_hair2 > 0));
     w.write_u8(0); // used ability points
     w.into_bytes()
 }

@@ -35,6 +35,7 @@ fn write_offered_items(
 /// `WH_TYPE_PRIVATE`/`_CLAN`. Protocol 140 sends it as `send_type` 1 (the
 /// header, with the stackable count in place of Interlude's id list) and then
 /// 2 (the items).
+#[must_use]
 pub fn warehouse_deposit_list(
     send_type: u8,
     wh_type: i16,
@@ -60,6 +61,7 @@ pub fn warehouse_deposit_list(
 /// `serverpackets/WareHouseWithdrawalList` — the withdraw window: the warehouse
 /// contents, the player's adena, and the current inventory fill (`inv_size`),
 /// sent as `send_type` 1 (the header) and then 2 (the items).
+#[must_use]
 pub fn warehouse_withdrawal_list(
     send_type: u8,
     wh_type: i16,
@@ -91,6 +93,7 @@ pub fn warehouse_withdrawal_list(
 
 /// `serverpackets/PackageToList` — the freight "send to" chooser: every other
 /// character on the account, by object id and name.
+#[must_use]
 pub fn package_to_list(chars: &[(i32, String)]) -> Vec<u8> {
     opcodes::PACKAGE_TO_LIST.rows(chars, |(object_id, name)| [I32(*object_id), Str(name)])
 }
@@ -101,6 +104,7 @@ pub fn package_to_list(chars: &[(i32, String)]) -> Vec<u8> {
 /// `Item`: `owner` is the sender's [`OwnerRows`]).
 ///
 /// [`OwnerRows`]: crate::enter_world::OwnerRows
+#[must_use]
 pub fn package_sendable_list(
     send_type: u8,
     recipient_object_id: i32,

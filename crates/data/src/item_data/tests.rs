@@ -220,7 +220,7 @@ fn parses_weapon_and_armor_stats() {
 }
 
 /// `Armor.set`: a left-hand armor with no `armor_type` is a SHIELD, and
-/// jewellery is TYPE2_ACCESSORY by the whole body-part value.
+/// jewellery is `TYPE2_ACCESSORY` by the whole body-part value.
 #[test]
 fn shields_and_jewellery_take_java_armor_types() {
     let data = parse_items(
@@ -362,7 +362,7 @@ fn nesting_and_messages_of_conditions_survive_the_parse() {
             message: CondMessage::Silent,
         }]
     );
-    assert!(data.get(3).unwrap().pre_conditions.is_empty());
+    commons::assert_empty!(data.get(3).unwrap().pre_conditions);
 }
 
 mod for_test_is_faithful {
@@ -398,7 +398,7 @@ mod for_test_is_faithful {
         assert!(t.capsuled_items.is_empty());
         assert_eq!(t.extractable_count_min, 0);
         assert_eq!(t.extractable_count_max, 0);
-        assert!(t.item_skills.is_empty());
+        commons::assert_empty!(t.item_skills);
         assert_eq!(t.etc_item_type, EtcItemType::Other);
         assert!(!t.enchant_enabled);
         assert_eq!(t.enchant_limit, 0);

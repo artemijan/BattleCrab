@@ -131,7 +131,7 @@ fn clan_create_guards_and_success() {
     ));
 }
 
-/// ClanMaster dialog navigation: `Quest ClanMaster <page>` events render
+/// `ClanMaster` dialog navigation: `Quest ClanMaster <page>` events render
 /// the page (bare bypass resolved through `LastFolkNpc`), with the
 /// leader-required remap for non-leaders.
 #[test]
@@ -444,7 +444,7 @@ fn a_declined_clan_invite_frees_both_sides() {
     assert!(partner_request(&world, 3002).is_none());
 }
 
-/// The accept burst: JoinPledge + roster + info/count broadcasts + SMs +
+/// The accept burst: `JoinPledge` + roster + info/count broadcasts + SMs +
 /// persistence.
 #[test]
 fn an_accepted_clan_invite_joins_and_tells_both_sides() {

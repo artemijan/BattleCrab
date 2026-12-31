@@ -16,6 +16,6 @@ pub(in crate::scripts) const QUEST: DimensionalWarp = DimensionalWarp {
     mob: ABYSSAL_BERSERKER,
     killed_var: "killed_23478",
     previous: Some("Q10805_TheDimensionalWarpPart5"),
-    reward_exp: 73923033600,
+    reward_exp: 73_923_033_600,
     reward_item: None,
 };

@@ -16,6 +16,7 @@
 
 pub mod backup;
 
+use std::fmt::Write as _;
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -49,6 +50,7 @@ pub struct OpenError {
 /// Directory the running executable lives in, which is what a relative database
 /// path is resolved against. Falls back to the working directory only if the
 /// platform cannot report the executable's location.
+#[must_use]
 pub fn executable_dir() -> std::path::PathBuf {
     std::env::current_exe()
         .ok()
@@ -180,6 +182,7 @@ fn url_userinfo_has_password(url: &str) -> bool {
 }
 
 /// The URL with any password replaced, for messages and logs.
+#[must_use]
 pub fn redact(url: &str) -> String {
     let mut out = String::with_capacity(url.len());
     let (head, query) = match url.split_once('?') {
@@ -192,7 +195,7 @@ pub fn redact(url: &str) -> String {
     }) {
         Some((scheme, userinfo, host)) if userinfo.contains(':') => {
             let user = userinfo.split(':').next().unwrap_or("");
-            out.push_str(&format!("{scheme}://{user}:***@{host}"));
+            let _ = write!(out, "{scheme}://{user}:***@{host}");
         }
         _ => out.push_str(head),
     }
@@ -294,6 +297,7 @@ pub async fn init(jdbc_url: &str, max_connections: u32) -> Result<SqlitePool, Db
 /// Whether `error` is about the state of the database right now (locked, disk
 /// full, unreachable) and not about the statement: the same write can succeed
 /// later. Anything unknown is not, so nobody retries a bad statement forever.
+#[must_use]
 pub fn is_transient(error: &sea_orm::DbErr) -> bool {
     use sea_orm::{DbErr, RuntimeErr};
     match error {
@@ -356,14 +360,12 @@ fn parse_jdbc_sqlite_url(url: &str) -> Result<(String, Vec<(String, String)>), D
         Some((p, q)) => (p, Some(q)),
         None => (rest, None),
     };
-    let params = query
-        .map(|q| {
-            q.split('&')
-                .filter_map(|kv| kv.split_once('='))
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
+    let params = query.map_or_default(|q| {
+        q.split('&')
+            .filter_map(|kv| kv.split_once('='))
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    });
     Ok((path.to_string(), params))
 }
 
@@ -397,8 +399,7 @@ pub mod testing {
                 std::process::id(),
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_nanos())
-                    .unwrap_or(0)
+                    .map_or(0, |d| d.as_nanos())
             );
             match std::env::var(ENV) {
                 Ok(admin_url) if !admin_url.is_empty() => {
@@ -428,6 +429,7 @@ pub mod testing {
             }
         }
 
+        #[must_use]
         pub fn is_postgres(&self) -> bool {
             matches!(self.place, Place::Postgres { .. })
         }
@@ -481,7 +483,7 @@ pub mod testing {
             Some((b, q)) => (b, format!("?{q}")),
             None => (admin_url, String::new()),
         };
-        let after_scheme = base.find("://").map(|i| i + 3).unwrap_or(0);
+        let after_scheme = base.find("://").map_or(0, |i| i + 3);
         let server = match base[after_scheme..].find('/') {
             Some(i) => &base[..after_scheme + i],
             None => base,

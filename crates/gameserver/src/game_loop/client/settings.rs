@@ -54,14 +54,12 @@ pub(crate) fn stored_key_mapping(world: &World, client_id: u32) -> Vec<u8> {
 
 /// Decode the tab-joined variable back to the raw blob the client saved.
 fn decode_key_mapping(stored: Option<&str>) -> Vec<u8> {
-    stored
-        .map(|stored| {
-            stored
-                .split('\t')
-                .filter(|p| !p.is_empty())
-                .filter_map(|p| p.parse::<i8>().ok())
-                .map(|b| b as u8)
-                .collect()
-        })
-        .unwrap_or_default()
+    stored.map_or_default(|stored| {
+        stored
+            .split('\t')
+            .filter(|p| !p.is_empty())
+            .filter_map(|p| p.parse::<i8>().ok())
+            .map(|b| b as u8)
+            .collect()
+    })
 }

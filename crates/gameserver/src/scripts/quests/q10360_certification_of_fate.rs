@@ -51,7 +51,7 @@ const SPIRITSHOT: i32 = 3949;
 const PAULINA_EQUIPMENT_SET: i32 = 46850;
 
 // Locations
-const WASTELANDS_TELEPORT: (i32, i32, i32) = (-24795, 188754, -3960);
+const WASTELANDS_TELEPORT: (i32, i32, i32) = (-24795, 188_754, -3960);
 
 // Misc
 const MIN_LEVEL: i32 = 38;

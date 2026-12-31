@@ -21,6 +21,7 @@ pub const BEAUTY_FAILURE: i32 = 0;
 pub const BEAUTY_SUCCESS: i32 = 1;
 
 /// `ExShowBeautyMenu`: open the shop on `kind`, with the current look.
+#[must_use]
 pub fn ex_show_beauty_menu(kind: i32, (hair, hair_color, face): (i32, i32, i32)) -> Vec<u8> {
     opcodes::EX_SHOW_BEAUTY_MENU.ints(&[kind, hair, hair_color, face])
 }
@@ -47,6 +48,7 @@ pub fn ex_response_beauty_list<'a>(
 
 /// `ExResponseBeautyRegistReset`: the result of a change or a restore, with
 /// the wallet and the look after it.
+#[must_use]
 pub fn ex_response_beauty_regist_reset(
     adena: i64,
     tickets: i64,
@@ -67,6 +69,7 @@ pub fn ex_response_beauty_regist_reset(
 
 /// `ExResponseResetList`: the wallet and the character's own look, for the
 /// restore page.
+#[must_use]
 pub fn ex_response_reset_list(
     adena: i64,
     tickets: i64,
@@ -82,6 +85,7 @@ pub fn ex_response_reset_list(
 }
 
 /// `ExBeautyItemList`: every hair, face and hair colour with its prices.
+#[must_use]
 pub fn ex_beauty_item_list(data: &BeautyData) -> Vec<u8> {
     fn entry(w: &mut commons::network::PacketWriter, first: i32, item: &BeautyItem) {
         w.write_i32(first);

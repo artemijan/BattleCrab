@@ -32,9 +32,9 @@ const IDENTITY_CARD: i32 = 13822;
 const DISGUISED: i32 = 113;
 const GUARD_SKILL: i32 = 5978;
 
-const DOOR_ONE: i32 = 17240001;
-const DOOR_TWO: i32 = 17240003;
-const DOOR_THREE: i32 = 17240005;
+const DOOR_ONE: i32 = 17_240_001;
+const DOOR_TWO: i32 = 17_240_003;
+const DOOR_THREE: i32 = 17_240_005;
 pub const SAVE_POINT: [(i32, i32, i32); 4] = [
     (-75775, 213_415, -7120),
     (-74959, 209_240, -7472),

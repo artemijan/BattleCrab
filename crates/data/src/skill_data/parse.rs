@@ -61,7 +61,7 @@ struct SkillParser {
 
     /// Effects collected for the current skill: (xml name, per-level params
     /// keyed by param name — `amount` for stat modifiers, `power` for the
-    /// instant damage/heal handlers —, mode, RestorationRandom groups).
+    /// instant damage/heal handlers —, mode, `RestorationRandom` groups).
     effects: Vec<ParsedEffect>,
     /// The current `<effect>`'s level-range attributes (Java `NamedParamInfo`).
     cur_effect_levels: (Option<i32>, Option<i32>, Option<i32>, Option<i32>),
@@ -279,7 +279,7 @@ impl SkillParser {
             self.field_rows.clear();
             self.pending_range = None;
         } else if self.path.len() == 1 {
-            self.cur_field = name.clone();
+            self.cur_field.clone_from(&name);
             // Any `<*Effects>` block opens the effect section; which one
             // it is decides the scope every effect inside gets.
             if name.ends_with("ffects") {
@@ -309,7 +309,7 @@ impl SkillParser {
             self.pending_level = attr_i32(e, "level").unwrap_or(0);
             self.pending_range = ranged_bounds(e);
         } else if self.path.len() == 3 && self.cond_block.is_some() {
-            self.cur_cond_field = name.clone();
+            self.cur_cond_field.clone_from(&name);
         } else if self.path.len() == 2 && self.in_effects && name == "effect" {
             if self.cur_scope == EffectScope::Other {
                 record_dropped_scope(
@@ -328,7 +328,7 @@ impl SkillParser {
             self.cur_restoration_groups = Vec::new();
             self.cur_effect_sub_params = FxHashMap::default();
         } else if self.path.len() == 3 && self.in_effects {
-            self.cur_effect_field = name.clone();
+            self.cur_effect_field.clone_from(&name);
         } else if self.path.len() == 4 && self.in_effects && name == "value" {
             self.pending_level = attr_i32(e, "level").unwrap_or(0);
             self.pending_range = ranged_bounds(e);

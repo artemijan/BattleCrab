@@ -181,7 +181,7 @@ fn a_healer_heals_the_worst_off_of_its_faction() {
     ] {
         let (mut world, _db, _l) = support_world();
         let mut healer = world.data.npc_data.get(HEALER_ID).unwrap().clone();
-        healer.clans = clans.iter().map(|s| s.to_string()).collect();
+        healer.clans = clans.iter().map(std::string::ToString::to_string).collect();
         world.data.npc_data.insert_for_test(healer);
         let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
         scene(&mut world, None, ALLY, 0);

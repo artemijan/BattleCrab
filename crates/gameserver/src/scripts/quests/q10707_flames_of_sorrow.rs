@@ -30,9 +30,9 @@ const MARK: i32 = 39508;
 
 const MIN_LEVEL: i32 = 46;
 const MAX_LEVEL: i32 = 51;
-const WE_WILL_NOT_TURN_BACK: i32 = 1802667;
-const THE_WAR_IS_NOT_YET_OVER: i32 = 1802666;
-const THANK_YOU_DELIVER_THIS_MARK_OF_GRATITUDE_TO_LEO: i32 = 1802659;
+const WE_WILL_NOT_TURN_BACK: i32 = 1_802_667;
+const THE_WAR_IS_NOT_YET_OVER: i32 = 1_802_666;
+const THANK_YOU_DELIVER_THIS_MARK_OF_GRATITUDE_TO_LEO: i32 = 1_802_659;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -97,7 +97,7 @@ impl QuestScript for Q10707FlamesOfSorrow {
                 ctx.exit_quest(false, true);
                 ctx.give_story_quest_reward();
                 if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(6049417, 378);
+                    ctx.add_exp_and_sp(6_049_417, 378);
                 }
                 Some(event.to_string())
             }

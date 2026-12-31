@@ -53,6 +53,7 @@ impl Default for AllowedRacesConfig {
 
 impl AllowedRacesConfig {
     /// Test seam: build a config with an explicit allow-list.
+    #[must_use]
     pub fn with_allowed_for_test(allowed: [bool; 7]) -> Self {
         Self { allowed }
     }
@@ -60,6 +61,7 @@ impl AllowedRacesConfig {
     /// Whether `race` (a Java `Race` ordinal) may be created. An unknown
     /// ordinal is allowed — Java's `switch` has no `default` arm that refuses,
     /// so a race it does not name falls through to creation.
+    #[must_use]
     pub fn allows(&self, race: i32) -> bool {
         usize::try_from(race)
             .ok()
@@ -154,13 +156,13 @@ pub struct CustomMiscConfig {
     /// `ShopMinRangeFromNpc` (100) — the same distance from any NPC.
     pub shop_min_range_from_npc: i32,
     /// `L2WalkerProtection` — refuse a whisper whose text opens with an
-    /// L2Walker bot-client command, and punish the sender.
+    /// `L2Walker` bot-client command, and punish the sender.
     pub walker_protection: bool,
     /// `SchemeBuffer.ini`'s `BufferMaxSchemesPerChar` (4 here) — the
     /// community board's scheme cap.
     pub buffer_max_schemes: usize,
     /// `BufferItemId` (57) / `BufferStaticCostPerBuff` (-1, i.e. per-buff
-    /// prices) — the SchemeBuffer NPC's fee. Read but inert: that NPC's
+    /// prices) — the `SchemeBuffer` NPC's fee. Read but inert: that NPC's
     /// dialog is not ported.
     pub buffer_item_id: i32,
     pub buffer_static_cost_per_buff: i32,
@@ -181,7 +183,7 @@ pub struct CustomMiscConfig {
     /// soulshots / spiritshots on every attack and cast (`Npc.rechargeShots`).
     pub fake_player_use_shots: bool,
     /// `FakePlayerKillsRewardPvP` (`FAKE_PLAYER_KILL_PVP`): killing a flagged
-    /// fake player counts a PvP kill (`Npc.doDie`).
+    /// fake player counts a `PvP` kill (`Npc.doDie`).
     pub fake_player_kill_pvp: bool,
     /// `FakePlayerUnflaggedKillsKarma` (`FAKE_PLAYER_KILL_KARMA`): killing an
     /// unflagged fake player costs karma and counts a PK (`Npc.doDie`), and a
@@ -189,7 +191,7 @@ pub struct CustomMiscConfig {
     /// (`Player.doDie`).
     pub fake_player_kill_karma: bool,
     /// `FakePlayerAutoAttackable` (`FAKE_PLAYER_AUTO_ATTACKABLE`): a fake
-    /// player can be attacked without a PvP flag, and attacking one flags no
+    /// player can be attacked without a `PvP` flag, and attacking one flags no
     /// one.
     pub fake_player_auto_attackable: bool,
     /// `FakePlayerAggroMonsters` / `FakePlayerAggroPlayers` /
@@ -209,7 +211,7 @@ pub struct CustomMiscConfig {
     /// registers the `.changepassword` voiced command. False on this dist.
     pub allow_change_password: bool,
     /// `PvpAnnounce.ini`'s `AnnouncePkPvP` (`PvpAnnounceConfig.ANNOUNCE_PK_PVP`):
-    /// a PK or PvP kill (of a player, or of a fake player) is told to everyone
+    /// a PK or `PvP` kill (of a player, or of a fake player) is told to everyone
     /// online. False on this dist.
     pub announce_pk_pvp: bool,
     /// `AnnouncePkPvPNormalMessage` (True): as the `$s1` system message (1987);
@@ -296,24 +298,25 @@ impl Default for CustomMiscConfig {
             faction_starting_location: (85332, 16199, -1252),
             faction_manager_location: (85712, 15974, -1260, 26808),
             faction_good_base_location: (45306, 48878, -3058),
-            faction_evil_base_location: (-44037, -113283, -237),
+            faction_evil_base_location: (-44037, -113_283, -237),
             faction_guards_enabled: true,
             faction_good_team_name: "Good".into(),
             faction_evil_team_name: "Evil".into(),
-            faction_good_name_color: 0x00FF00,
-            faction_evil_name_color: 0x0000FF,
+            faction_good_name_color: 0x0000_FF00,
+            faction_evil_name_color: 0x0000_00FF,
             faction_respawn_at_base: true,
             faction_auto_nobless: false,
             faction_specific_chat: true,
             faction_balance_online_players: true,
             faction_balance_player_exceed_limit: 20,
             custom_starting_location_enabled: false,
-            custom_starting_location: (50821, 186527, -3625),
+            custom_starting_location: (50821, 186_527, -3625),
         }
     }
 }
 
 impl CustomMiscConfig {
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let d = Self::default();
         let online = PropertiesParser::load_rel(root, ONLINE_INFO_CONFIG_FILE);
@@ -440,7 +443,7 @@ fn hex_color(raw: &str, default: i32) -> i32 {
     i32::from_str_radix(raw.trim(), 16).unwrap_or(default)
 }
 
-/// Java `Say2.WALKER_COMMAND_LIST` — the L2Walker bot client announces itself
+/// Java `Say2.WALKER_COMMAND_LIST` — the `L2Walker` bot client announces itself
 /// by whispering these verbs, so a whisper *starting with* one is taken as
 /// proof of an emulator rather than a player typing.
 pub const WALKER_COMMAND_LIST: [&str; 8] = [

@@ -18,11 +18,11 @@ const INVISIBLE_NPC: i32 = 18919;
 
 /// Each guardian, and the door their death opens; the Dark Rider ends it.
 const GUARDIANS: [(i32, Option<i32>); 5] = [
-    (26093, Some(18170002)), // Mino
-    (26094, Some(18170004)), // Sola
-    (26096, Some(18170006)), // Ariarc
-    (26099, Some(18170008)), // Sirra
-    (26102, None),           // Dark Rider
+    (26093, Some(18_170_002)), // Mino
+    (26094, Some(18_170_004)), // Sola
+    (26096, Some(18_170_006)), // Ariarc
+    (26099, Some(18_170_008)), // Sirra
+    (26102, None),             // Dark Rider
 ];
 
 pub struct NightmareKamaloka;
@@ -144,12 +144,11 @@ impl QuestScript for NightmareKamaloka {
         if ctx.instance_template(world) != TEMPLATE_ID {
             return;
         }
-        match GUARDIANS.iter().find(|g| g.0 == ctx.npc_id) {
-            Some(&(_, Some(door))) => ctx.open_close_instance_door(world, door, true),
-            _ => {
-                let minutes = ctx.world.cfg.general.instance_finish_time_min;
-                ctx.finish_instance(world, minutes);
-            }
+        if let Some(&(_, Some(door))) = GUARDIANS.iter().find(|g| g.0 == ctx.npc_id) {
+            ctx.open_close_instance_door(world, door, true);
+        } else {
+            let minutes = ctx.world.cfg.general.instance_finish_time_min;
+            ctx.finish_instance(world, minutes);
         }
     }
 }

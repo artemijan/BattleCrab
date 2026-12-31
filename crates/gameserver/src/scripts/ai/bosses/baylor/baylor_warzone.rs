@@ -269,7 +269,7 @@ impl QuestScript for BaylorWarzone {
             if ctx.instance_template(world) == TEMPLATE {
                 let (x, y, z) = BATTLE_PORT;
                 ctx.teleport_to(x, y, z);
-                for door in 24220008..=24220019 {
+                for door in 24_220_008..=24_220_019 {
                     ctx.open_close_instance_door(world, door, false);
                 }
             }

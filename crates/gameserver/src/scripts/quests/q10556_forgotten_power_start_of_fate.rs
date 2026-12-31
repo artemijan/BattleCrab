@@ -37,7 +37,7 @@ const SOLTKREIG_POWER: i32 = 32268;
 const NAVIAROPE_POWER: i32 = 32269;
 const LEISTER_POWER: i32 = 32270;
 const LAKCIS_POWER: i32 = 32271;
-const TALK_TO_THE_MONK_OF_CHAOS_NYOU_CAN_LEARN_ABOUT_THE_REVELATION_SKILLS: i32 = 1803438;
+const TALK_TO_THE_MONK_OF_CHAOS_NYOU_CAN_LEARN_ABOUT_THE_REVELATION_SKILLS: i32 = 1_803_438;
 
 /// The place of each god's power and the Balthus class it is for; the button is 272 + the place, the step 2 + the place.
 const PLACES: [(&str, i32); 8] = [

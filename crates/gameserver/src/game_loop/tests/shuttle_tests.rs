@@ -13,10 +13,10 @@ use network::client_packets::ex_opcodes as exop;
 const RIDER: i32 = 3001;
 const WATCHER: i32 = 3002;
 /// The lift of Cruma Tower, at its entrance and in its depths.
-const CRUMA: (i32, i32, i32) = (17728, 114176, -3502);
+const CRUMA: (i32, i32, i32) = (17728, 114_176, -3502);
 const CRUMA_DEPTHS: i32 = -11712;
-const ENTRANCE_DOOR: i32 = 20210004;
-const DEPTHS_DOOR: i32 = 20210005;
+const ENTRANCE_DOOR: i32 = 20_210_004;
+const DEPTHS_DOOR: i32 = 20_210_005;
 const INFO: i16 = 0xCB;
 const GET_ON: i16 = 0xCC;
 const GET_OFF: i16 = 0xCD;
@@ -133,10 +133,10 @@ fn the_cruma_lift_goes_down_and_takes_its_rider_along() {
         world_door_open(w, DEPTHS_DOOR)
     });
     assert_eq!(at(&world, RIDER), (CRUMA.0, CRUMA.1, CRUMA_DEPTHS));
-    let out = [0, 17727, 114500, -11660];
+    let out = [0, 17727, 114_500, -11660];
     send_ints(&mut world, 1, exop::REQUEST_SHUTTLE_GET_OFF, &out);
     assert!(!aboard(&world, RIDER));
-    assert_eq!(at(&world, RIDER), (17727, 114500, -11660));
+    assert_eq!(at(&world, RIDER), (17727, 114_500, -11660));
     assert_eq!(ex_packets(&drain(&mut rx), GET_OFF).len(), 1);
 
     run_until(&mut world, "the way back", |w| {
@@ -151,7 +151,7 @@ fn the_cruma_lift_goes_down_and_takes_its_rider_along() {
 fn nobody_steps_off_a_lift_in_aden() {
     let (mut world, _rx, _) = beside_the_lift();
     get_on(&mut world, 1);
-    let aden = [0, 147450, 26741, -2204];
+    let aden = [0, 147_450, 26741, -2204];
     send_ints(&mut world, 1, exop::REQUEST_SHUTTLE_GET_OFF, &aden);
     assert!(aboard(&world, RIDER));
     assert_eq!(at(&world, RIDER), CRUMA);
@@ -179,7 +179,7 @@ fn logging_out_on_the_way_wakes_outside_the_next_door() {
     assert!(!aboard(&world, RIDER));
     let (x, y, z) = at(&world, RIDER);
     assert!((x - CRUMA.0).abs() < 5, "{x}");
-    assert!(y > 114410 + 50, "beyond the door: {y}");
+    assert!(y > 114_410 + 50, "beyond the door: {y}");
     assert!((z - -11668).abs() < 50, "{z}");
 }
 

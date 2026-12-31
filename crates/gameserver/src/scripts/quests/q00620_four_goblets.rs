@@ -335,16 +335,16 @@ impl QuestScript for Q00620FourGoblets {
                 "31453-13.htm".to_string()
             }),
             // Chamberlain teleports (free with the brooch, else a Grave Pass).
-            "15" => tomb_teleport(ctx, 178298, -84574, -7216, "31919-0.htm"),
-            "16" => tomb_teleport(ctx, 186942, -75602, -2834, "31920-0.htm"),
+            "15" => tomb_teleport(ctx, 178_298, -84574, -7216, "31919-0.htm"),
+            "16" => tomb_teleport(ctx, 186_942, -75602, -2834, "31920-0.htm"),
             "17" => {
                 // Nameless Spirit's teleport out (always allowed).
                 if count(ctx, ANTIQUE_BROOCH) >= 1 {
-                    ctx.teleport_to(169590, -90218, -2914);
+                    ctx.teleport_to(169_590, -90218, -2914);
                     None
                 } else {
                     ctx.take_items(GRAVE_PASS, 1);
-                    ctx.teleport_to(169590, -90218, -2914);
+                    ctx.teleport_to(169_590, -90218, -2914);
                     Some("31452-6.htm".to_string())
                 }
             }

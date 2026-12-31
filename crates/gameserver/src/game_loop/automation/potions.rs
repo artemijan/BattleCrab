@@ -87,11 +87,11 @@ fn run_for_player(world: &mut World, player_oid: i32, cfg: &data::config::AutoPo
     let mp = world
         .objects
         .get_component::<Vitals>(&player_oid)
-        .map(|v| (v.cur_mp, v.max_mp as f64));
+        .map(|v| (v.cur_mp, f64::from(v.max_mp)));
     let cp = world
         .objects
         .get_component::<PlayerVitals>(&player_oid)
-        .map(|v| (v.cur_cp, v.max_cp as f64));
+        .map(|v| (v.cur_cp, f64::from(v.max_cp)));
 
     let mut carries_any = false;
     for (pool, label, pools) in [
@@ -102,7 +102,7 @@ fn run_for_player(world: &mut World, player_oid: i32, cfg: &data::config::AutoPo
         let (Some((current, max)), true) = (pools, pool.enabled) else {
             continue;
         };
-        let below = max > 0.0 && (current / max) * 100.0 < pool.percentage as f64;
+        let below = max > 0.0 && (current / max) * 100.0 < f64::from(pool.percentage);
         // Java walks the id list and sets `success` on the first one the player
         // *carries*, drinking only if the pool is actually low.
         for &item_id in &pool.item_ids {

@@ -133,7 +133,7 @@ fn a_timed_ban_and_the_switches() {
     for t in 0..10 {
         strike(&mut world, ip, t);
     }
-    assert!(ban_commands(&mut db_rx).is_empty());
+    commons::assert_empty!(ban_commands(&mut db_rx));
 
     // 0 timeout: no deadline at all.
     world.auth_guard.cfg.unauthenticated_timeout_ms = 0;

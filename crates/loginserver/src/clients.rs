@@ -82,19 +82,21 @@ impl Registration {
         CURRENT.scope(self.0.clone(), task).await
     }
 
+    #[must_use]
     pub fn conn(&self) -> Conn {
         Conn(self.0.clone())
     }
 }
 
 impl Conn {
+    #[must_use]
     pub fn stats(&self) -> &ConnectionStats {
         &self.0.stats
     }
 
     /// Resolves once the dashboard asked for this connection to be closed.
     pub async fn kicked(&self) {
-        self.0.kick.notified().await
+        self.0.kick.notified().await;
     }
 
     /// Past `RequestAuthLogin`: at the server list.
@@ -128,6 +130,7 @@ pub fn note_outbound(wire_bytes: u64) {
 
 /// Asks connection `id` to close, if it is the one that opened at
 /// `connected_ms`. Its task sends the client a login failure and hangs up.
+#[must_use]
 pub fn kick(id: u64, connected_ms: u64) -> bool {
     let entry = lock(&REGISTRY).get(&id).cloned();
     match entry {
@@ -140,6 +143,7 @@ pub fn kick(id: u64, connected_ms: u64) -> bool {
 }
 
 /// Every open connection, oldest first.
+#[must_use]
 pub fn records() -> Vec<ClientRecord> {
     let entries: Vec<Arc<Entry>> = lock(&REGISTRY).values().cloned().collect();
     entries.iter().map(|e| record(e)).collect()

@@ -208,6 +208,63 @@ fn oly_manager_rejects_subclass() {
     );
 }
 
+/// `OlympiadEnabled`: off, the stored round and heroes are not taken, no season
+/// clock is armed, and the shutdown does not write the empty state over them.
+#[test]
+fn a_disabled_olympiad_loads_runs_and_saves_nothing() {
+    for enabled in [true, false] {
+        let (mut world, _tx, mut db_rx, _l) = test_world();
+        world.cfg.olympiad.enabled = enabled;
+        let timers = world.scheduler.len();
+        let round = db::DbEvent::OlympiadLoaded {
+            current_cycle: 3,
+            period: 0,
+            olympiad_end: i64::MAX / 4,
+            validation_end: 0,
+            next_weekly_change: i64::MAX / 4,
+            nobles: Vec::new(),
+            eom: Vec::new(),
+        };
+        handle_db_event(&mut world, round);
+        let heroes = db::DbEvent::HeroesLoaded {
+            heroes: Vec::new(),
+            counts: vec![(500, 1)],
+            diary: Vec::new(),
+            fights: Vec::new(),
+        };
+        handle_db_event(&mut world, heroes);
+
+        let cycle = world.olympiad.current_cycle;
+        assert_eq!(cycle == 3, enabled, "enabled {enabled}: the cycle");
+        let counted = !world.olympiad.hero_counts.is_empty();
+        assert_eq!(counted, enabled, "enabled {enabled}: the heroes");
+        let clock = world.scheduler.len() > timers;
+        assert_eq!(clock, enabled, "enabled {enabled}: the clock");
+
+        drain_db(&mut db_rx);
+        olympiad::save_all(&world);
+        let saved = drain_db(&mut db_rx);
+        let written = matches!(saved[..], [DbCommand::SaveOlympiad { .. }]);
+        assert_eq!(written, enabled, "enabled {enabled}: the save");
+        assert_eq!(saved.is_empty(), !enabled, "enabled {enabled}: the save");
+    }
+}
+
+/// The scripts a disabled Olympiad leaves out are real ones, and only they go.
+#[test]
+fn a_disabled_olympiad_leaves_its_scripts_out() {
+    let all = crate::scripts::build_registry();
+    let rest = all.without(&olympiad::SCRIPTS);
+    for name in olympiad::SCRIPTS {
+        assert!(all.by_name(name).is_some(), "{name} is registered");
+        assert!(rest.by_name(name).is_none(), "{name} is left out");
+    }
+    let manager = data::model::olympiad::OLYMPIAD_MANAGER_NPC;
+    assert!(rest.first_talk_quests(manager).is_empty(), "no menu");
+    let count = |registry: &game_loop::quests::QuestRegistry| registry.names().len();
+    assert_eq!(count(&rest) + olympiad::SCRIPTS.len(), count(&all));
+}
+
 /// The boot load populates the state, and the shutdown save emits the same
 /// noble record back to the DB.
 #[test]
@@ -901,7 +958,11 @@ fn olympiad_observer_round_trip() {
         "scoped into the stadium's instance"
     );
     let pos = world.position(300);
-    assert_eq!((pos.x, pos.y), (-88077, -252849), "teleported to the stand");
+    assert_eq!(
+        (pos.x, pos.y),
+        (-88077, -252_849),
+        "teleported to the stand"
+    );
     assert!(
         drain(&mut rx)
             .iter()
@@ -1129,7 +1190,7 @@ fn the_round_end_snapshots_the_class_leaderboard() {
     world.olympiad.period = 0;
 
     // Before the round ends the board is empty — the snapshot is the source.
-    assert!(olympiad::class_leader_board(&world, 88).is_empty());
+    commons::assert_empty!(olympiad::class_leader_board(&world, 88));
 
     olympiad::handle_olympiad_end(&mut world);
 
@@ -1388,8 +1449,7 @@ fn a_raid_kill_reaches_a_nobles_hero_diary() {
             .olympiad
             .hero_diary
             .get(&oid)
-            .map(|d| d.iter().map(|e| (e.action, e.param)).collect())
-            .unwrap_or_default();
+            .map_or_default(|d| d.iter().map(|e| (e.action, e.param)).collect());
         if noble {
             assert_eq!(rows, vec![(oid, 100_000 + BOSS_NPC)], "the diary row");
             assert_eq!(live, vec![(1, BOSS_NPC)], "and the live entry");

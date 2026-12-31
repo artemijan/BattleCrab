@@ -54,8 +54,8 @@ const HEALING_POTION: i32 = 13033;
 /// What the rooms' guards held: the scroll, and the rooms any of which may
 /// give it, once.
 const UPGRADES: [(i32, &[i32]); 2] = [
-    (13056, &[2316001, 2316002, 2316003]),
-    (13057, &[2316007, 2316008]),
+    (13056, &[2_316_001, 2_316_002, 2_316_003]),
+    (13057, &[2_316_007, 2_316_008]),
 ];
 
 const TARGET_AT: (i32, i32, i32, i32) = (105_465, -41817, -1768, 0);

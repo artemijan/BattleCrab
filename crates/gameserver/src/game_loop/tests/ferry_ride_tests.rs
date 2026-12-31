@@ -289,7 +289,7 @@ fn a_ferry_announces_vehicle_started_where_a_path_begins() {
     assert_eq!(vehicle_started_states(&drain(&mut rx), boat), vec![1]);
     // Point 0 → 1 continues the same path.
     advance_ticks(&mut world, 25);
-    assert!(vehicle_started_states(&drain(&mut rx), boat).is_empty());
+    commons::assert_empty!(vehicle_started_states(&drain(&mut rx), boat));
 }
 
 /// `Vehicle.updatePosition`: a ferry under way and its riders move along

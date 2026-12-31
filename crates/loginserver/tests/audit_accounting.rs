@@ -21,7 +21,7 @@ use commons::audit::{self, AuditConfig};
 fn accounting_file(dir: &std::path::Path) -> Option<std::path::PathBuf> {
     std::fs::read_dir(dir)
         .ok()?
-        .filter_map(|e| e.ok())
+        .filter_map(std::result::Result::ok)
         .filter(|e| !e.path().is_symlink())
         .map(|e| e.path())
         .find(|p| {

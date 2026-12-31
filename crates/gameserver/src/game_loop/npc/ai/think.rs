@@ -101,10 +101,10 @@ fn mind_of(world: &World, npc_oid: i32) -> Option<Mind> {
     // or dropped a dead target.
     let friendly = npc.friendly_ai(&world.data);
     let summon = !friendly && me.has::<components::summons::ServitorOf>();
-    if !friendly
-        && !summon
-        && !npc.attackable_ai(&world.data)
-        && !(npc.is_defender(&world.data)
+    if !(friendly
+        || summon
+        || npc.attackable_ai(&world.data)
+        || npc.is_defender(&world.data)
             && game_loop::siege::active_siege_guard_residence(world, npc_oid).is_some())
     {
         return None;
@@ -385,7 +385,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             // `getHating(hated)`: strikes a hidden, invulnerable or
             // spawn-protected player off the list on the way.
             let aggro = get_hating(world, npc_oid, target);
-            if aggro + global_aggro as f64 > 0.0 {
+            if aggro + f64::from(global_aggro) > 0.0 {
                 if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
                     ai.intention = NpcIntention::Attack;
                     ai.attack_timeout_tick = world.tick + ATTACK_TIMEOUT_TICKS;
@@ -451,7 +451,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // No target: either return to the spawn anchor when drifted too far
     // (`Config.MAX_DRIFT_RANGE`), or — while inside that radius — take an
     // occasional random walk (`AttackableAI.thinkActive`'s two idle branches).
-    let max_drift = world.cfg.npc.max_drift_range as f64;
+    let max_drift = f64::from(world.cfg.npc.max_drift_range);
     let core = me.get::<npc::Npc>().expect("npc");
     let &components::space::Position { x, y, z, .. } = me
         .get::<components::space::Position>()
@@ -476,7 +476,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     if !can_move || moving {
         return;
     }
-    let dist_sq = ((spawn.0 - x) as f64).powi(2) + ((spawn.1 - y) as f64).powi(2);
+    let dist_sq = f64::from(spawn.0 - x).powi(2) + f64::from(spawn.1 - y).powi(2);
     // The walk home's target legs: `getTarget() == null ||
     // getTarget().isInvisible() || (getTarget().isPlayer() &&
     // !ATTACKABLES_CAMP_PLAYER_CORPSES && getTarget().asPlayer().isAlikeDead())`.
@@ -485,10 +485,10 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // it is. (An id no longer in the world is no target: Java's forget would
     // have cleared it.)
     let invisible = |t: i32| helpers::is_invisible(world, t);
-    let holds_target = target != 0
-        && crate::game_loop::space::position::region_cell_of(world, target).is_some()
+    let holds_target = (world.cfg.npc.attackables_camp_player_corpses || !dead_player_target)
         && !invisible(target)
-        && !(dead_player_target && !world.cfg.npc.attackables_camp_player_corpses);
+        && crate::game_loop::space::position::region_cell_of(world, target).is_some()
+        && target != 0;
     if dist_sq > max_drift * max_drift && !holds_target {
         // `!npc.isWalker()`: a route NPC's way home is its route. And
         // `onIntentionMoveTo` refuses a caster.
@@ -584,8 +584,9 @@ fn random_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32), spawn
         // drift circle around the spawn point.
         let delta_x = world.roll(drift * 2);
         let delta_y = delta_x + world.roll(drift * 2 - delta_x + 1);
-        let delta_y =
-            (((delta_y as f64).powi(2) - (delta_x as f64).powi(2)).max(0.0)).sqrt() as i32;
+        let delta_y = (f64::from(delta_y).powi(2) - f64::from(delta_x).powi(2))
+            .max(0.0)
+            .sqrt() as i32;
         // Java uses the NPC's current z, not the spawn z.
         (
             (delta_x + spawn.0) - drift,
@@ -600,8 +601,8 @@ fn random_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32), spawn
         .geo_of(npc_oid)
         .get_valid_location(cur.0, cur.1, cur.2, x1, y1, z1);
     // `Util.calculateDistance(spawn, moveLoc) <= MAX_DRIFT_RANGE`.
-    let from_spawn_sq = ((vx - spawn.0) as f64).powi(2) + ((vy - spawn.1) as f64).powi(2);
-    if from_spawn_sq <= (drift as f64) * (drift as f64) {
+    let from_spawn_sq = f64::from(vx - spawn.0).powi(2) + f64::from(vy - spawn.1).powi(2);
+    if from_spawn_sq <= f64::from(drift) * f64::from(drift) {
         move_npc_to(world, npc_oid, vx, vy, vz);
     }
 }
@@ -630,7 +631,7 @@ fn think_attack_distrusted(world: &mut World, npc_oid: i32, forced: i32) {
         super::set_active_intention(world, npc_oid);
         return;
     };
-    let range = attacker.atk_range as f64 + victim.collision_radius;
+    let range = f64::from(attacker.atk_range) + victim.collision_radius;
     let (Some(npos), Some(tpos)) = (
         maybe_position(world, npc_oid),
         maybe_position(world, forced),
@@ -750,7 +751,9 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
             return;
         };
         let spawn = npc.spawn_loc;
-        let is_monster = npc.template(&world.data).is_some_and(|t| t.is_monster());
+        let is_monster = npc
+            .template(&world.data)
+            .is_some_and(data::npc_data::NpcTemplate::is_monster);
         // `npc.isInCombat()` = `AttackStanceTaskManager.hasAttackStanceTask`.
         // Being *attacked* re-arms the attack timeout, so at this point only
         // the mob's own recent swings can still hold the stance.
@@ -773,12 +776,8 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
             && helpers::instance_of(world, npc_oid) == 0
             && (in_combat || !players_visible)
         {
-            let heading = world
-                .objects
-                .get_component::<components::space::Position>(&npc_oid)
-                .map(|p| p.heading)
-                .unwrap_or(0);
-            npc::relocate_npc(world, npc_oid, spawn.0, spawn.1, spawn.2, heading);
+            // Heading 0: the one it has.
+            npc::relocate_npc(world, npc_oid, spawn.0, spawn.1, spawn.2, 0);
         }
         return;
     }
@@ -882,22 +881,21 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         .objects
         .has_component::<components::space::Movement>(&npc_oid);
     let reach = if ai_type_of(world, npc_oid) == AiType::Archer {
-        NPC_BOW_RANGE as f64 + combined_collision
+        f64::from(NPC_BOW_RANGE) + combined_collision
     } else if moving {
-        (attacker.atk_range as f64 + combined_collision) * 2.0
+        (f64::from(attacker.atk_range) + combined_collision) * 2.0
     } else {
-        attacker.atk_range as f64 + combined_collision
+        f64::from(attacker.atk_range) + combined_collision
     };
     let dist_sq =
-        ((victim.x - attacker.x) as f64).powi(2) + ((victim.y - attacker.y) as f64).powi(2);
+        f64::from(victim.x - attacker.x).powi(2) + f64::from(victim.y - attacker.y).powi(2);
 
     let can_move = world
         .objects
         .get_component::<npc::Npc>(&npc_oid)
         .expect("npc")
         .template(&world.data)
-        .map(|t| t.can_move)
-        .unwrap_or(false);
+        .is_some_and(|t| t.can_move);
     // Out of range: close, or — when the target has become unreachable — pick
     // another. `checkTarget` only fails for a dead target or an *immobilised*
     // mob that can't close (Java gates its range/LOS test on

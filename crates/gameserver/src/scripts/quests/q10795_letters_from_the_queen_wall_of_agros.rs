@@ -16,7 +16,7 @@ const HERMIT: i32 = 31616;
 const SOE_GODDARD: i32 = 39584;
 const SOE_WALL_OF_ARGOS: i32 = 39585;
 
-const GROW_STRONGER_UNTIL_NAVARI_AT_LV_76: i32 = 1802677;
+const GROW_STRONGER_UNTIL_NAVARI_AT_LV_76: i32 = 1_802_677;
 
 pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     name: QUEST_NAME,
@@ -24,7 +24,7 @@ pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     letter: Letter {
         quest_id: 10795,
         start_soe: SOE_GODDARD,
-        teleport: (147711, -53956, -2728),
+        teleport: (147_711, -53956, -2728),
         ertheia: true,
         start_sound: "Npcdialog1.serenia_quest_10",
         min_level: 70,
@@ -34,7 +34,7 @@ pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     npcs: [GREGORY, HERMIT],
     scrolls: [SOE_GODDARD, SOE_WALL_OF_ARGOS],
     scroll_hint: None,
-    reward_exp: 1088640,
+    reward_exp: 1_088_640,
     reward_sp: 261,
     farewell: GROW_STRONGER_UNTIL_NAVARI_AT_LV_76,
     answers: Answers::PagesOnly,

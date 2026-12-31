@@ -17,9 +17,9 @@ fn at_war(
     (world, db_rx, [a_rx, b_rx])
 }
 
-/// War declaration: the guard chain, the BLOOD_DECLARATION creation with both
+/// War declaration: the guard chain, the `BLOOD_DECLARATION` creation with both
 /// sides' SMs + persistence, the counter-declaration turning it MUTUAL, and
-/// the PvP consequences (lawful kills, war relation bits, free attackability).
+/// the `PvP` consequences (lawful kills, war relation bits, free attackability).
 #[test]
 fn clan_war_declare_and_mutual() {
     let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = two_clans();
@@ -221,7 +221,7 @@ fn a_cease_fire_is_paid_in_reputation() {
     );
 }
 
-/// Surrender: refused during BLOOD_DECLARATION, accepted in MUTUAL, where it
+/// Surrender: refused during `BLOOD_DECLARATION`, accepted in MUTUAL, where it
 /// costs 5,000 reputation and keeps the war until the delete task.
 #[test]
 fn a_surrender_gives_the_other_side_the_win() {

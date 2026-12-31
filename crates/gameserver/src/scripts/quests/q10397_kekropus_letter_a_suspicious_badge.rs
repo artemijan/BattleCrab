@@ -17,8 +17,8 @@ const SOE_TOWN_OF_OREN: i32 = 37114;
 const SOE_SEA_OF_SPORES: i32 = 37027;
 
 const MIN_LEVEL: i32 = 52;
-const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_58: i32 = 1802568;
-const SEA_OF_SPORES_IS_A_GOOD_HUNTING_ZONE: i32 = 1802554;
+const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_58: i32 = 1_802_568;
+const SEA_OF_SPORES_IS_A_GOOD_HUNTING_ZONE: i32 = 1_802_554;
 
 pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     name: QUEST_NAME,
@@ -37,7 +37,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     ext: ["html", "html"],
     reward_page: "02",
     scrolls: [SOE_TOWN_OF_OREN, SOE_SEA_OF_SPORES],
-    reward: (635250, 152),
+    reward: (635_250, 152),
     reward_level: MIN_LEVEL,
     farewell: GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_58,
     good_hunting_zone: SEA_OF_SPORES_IS_A_GOOD_HUNTING_ZONE,

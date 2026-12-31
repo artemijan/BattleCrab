@@ -35,6 +35,7 @@ pub enum MagicFailure {
 /// floor are applied here *ahead* of `mcrit`. (The trait and attribute mods are
 /// real and applied by the caller; only random/pvpPve are still identities.)
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn calc_magic_dam(
     m_atk: f64,
     m_def: f64,
@@ -61,6 +62,7 @@ pub fn calc_magic_dam(
 /// `calcMagicDam`'s tail, after every multiplier: `damage += critMagicAdd;
 /// return Math.max(1, damage);` — `crit_add` is `calcCritDamageAdd`'s magic
 /// branch, already zero when the cast did not crit.
+#[must_use]
 pub fn finish_magic_dam(damage: f64, crit_add: f64) -> f64 {
     (damage + crit_add).max(1.0)
 }
@@ -75,6 +77,7 @@ pub fn finish_magic_dam(damage: f64, crit_add: f64) -> f64 {
 ///
 /// Additive, and the stat is divided by 100 first — a +10 weapon's 1.07 adds
 /// 0.0107 to the flat 2 or 4.
+#[must_use]
 pub fn spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64) -> f64 {
     if bss {
         4.0 + (shots_bonus / 100.0)
@@ -95,6 +98,7 @@ pub fn spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64) -> f64 {
 /// ```
 ///
 /// `sapphire_bonus` is the attacker's worn sapphire's, 0 without one.
+#[must_use]
 pub fn mana_spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64, sapphire_bonus: f64) -> f64 {
     let bonus = (shots_bonus / 100.0) + sapphire_bonus;
     if bss {
@@ -125,6 +129,7 @@ pub fn mana_spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64, sapphire_bo
 ///
 /// Java's `Double.isNaN(baseChance)` branch is unreachable here — the parser
 /// defaults a missing `<chance>` to 100.
+#[must_use]
 pub fn calc_probability(
     magic_level: i32,
     base_chance: i32,
@@ -140,10 +145,10 @@ pub fn calc_probability(
     trait_mod: f64,
     roll: i32,
 ) -> bool {
-    let threshold = ((magic_level + base_chance - target_level) as f64 - abnormal_resist)
+    let threshold = (f64::from(magic_level + base_chance - target_level) - abnormal_resist)
         * attribute_mod
         * trait_mod;
-    (roll as f64) < threshold
+    f64::from(roll) < threshold
 }
 
 /// `Formulas.calcManaDam` — the MP-drain damage formula, which is *not* the
@@ -161,6 +166,7 @@ pub fn calc_probability(
 /// Unlike `calcMagicDam`, Salvation's `calcManaDam` has no `max(1, …)` floor
 /// and no crit add.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn calc_mana_dam(
     m_atk: f64,
     m_def: f64,
@@ -215,6 +221,7 @@ pub fn calc_mana_dam(
 /// `gaussian` is supplied by the caller (`World::roll_gaussian`) to keep this
 /// function pure. `defence` is passed as 0 for a skill that is not both active
 /// and bad, matching the Java branch.
+#[must_use]
 pub fn calc_magic_affected(m_atk: f64, defence: f64, gaussian: f64) -> bool {
     let attack = 2.0 * m_atk;
     let sum = attack + defence;
@@ -254,6 +261,7 @@ pub fn calc_magic_affected(m_atk: f64, defence: f64, gaussian: f64) -> bool {
 /// Java's `(creature.getLevel() - target.getLevel()) / 25` is **integer**
 /// division; it is written out rather than dropped.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn calc_magic_crit(
     m_crit_rate: f64,
     has_negative_effect: bool,
@@ -268,13 +276,13 @@ pub fn calc_magic_crit(
     roll: i32,
 ) -> bool {
     if !has_negative_effect {
-        return m_crit_rate.min(320.0) > roll as f64;
+        return m_crit_rate.min(320.0) > f64::from(roll);
     }
     let mut rate = (m_crit_rate - defence_add) * (1.0 - (defence_rate - 1.0).min(0.8));
     if caster_level >= 78 || target_level >= 78 {
         rate += f64::from(caster_level).sqrt() + f64::from((caster_level - target_level) / 25);
     }
-    rate.clamp(30.0, max_rate) > roll as f64
+    rate.clamp(30.0, max_rate) > f64::from(roll)
 }
 
 /// Inputs to [`calc_magic_success_rate`] — one field per term of Java's
@@ -282,7 +290,7 @@ pub fn calc_magic_crit(
 #[derive(Debug, Clone)]
 pub struct MagicSuccess<'a> {
     /// Java `attacker.isAttackable() || target.isAttackable()` — true when
-    /// either side is a monster/guard, i.e. any PvE cast. Selects the
+    /// either side is a monster/guard, i.e. any `PvE` cast. Selects the
     /// level-difference branch; false takes the magic-accuracy branch.
     pub pve: bool,
     pub target_level: i32,
@@ -313,13 +321,13 @@ pub struct MagicSuccess<'a> {
 /// `Formulas.calcMagicSuccess` — the percent chance (may fall below 0, meaning
 /// "always fails") that a magic attack is not resisted.
 ///
-/// PvE branch: `lvlModifier = 1.3^(targetLevel - effectiveLevel)`, so the
+/// `PvE` branch: `lvlModifier = 1.3^(targetLevel - effectiveLevel)`, so the
 /// penalty compounds fast — a 9-level gap already costs ~10 points and an
 /// 18-level gap drives the rate to 0. On top of that, targets at
 /// `MinNPCLevelForMagicPenalty` or above that outlevel the *caster* by 3+
 /// multiply the failure term by `SkillChancePenaltyForLvLDifferences`.
 ///
-/// PvP branch: a step table on `magicAccuracy - magicEvasion`.
+/// `PvP` branch: a step table on `magicAccuracy - magicEvasion`.
 ///
 /// Java's `resModifier` is `getMul(MAGIC_SUCCESS_RES, 1)`, applied to the whole
 /// failure term.
@@ -331,6 +339,7 @@ pub struct MagicSuccess<'a> {
 /// overlooked **skills**: Anti Magic 146 and M. Def. 147 grant the stat through
 /// `ResistDDMagic`, an `AbstractStatPercentEffect`, which merges
 /// *multiplicatively* and so is exactly what `getMul` reads.
+#[must_use]
 pub fn calc_magic_success_rate(i: &MagicSuccess) -> i32 {
     let mut lvl_modifier = 1.0f64;
     let mut target_modifier = 1.0f64;
@@ -364,10 +373,13 @@ pub fn calc_magic_success_rate(i: &MagicSuccess) -> i32 {
         };
     }
 
-    100 - java_round_float(m_acc_modifier as f64 * lvl_modifier * target_modifier * i.res_modifier)
+    100 - java_round_float(
+        f64::from(m_acc_modifier) * lvl_modifier * target_modifier * i.res_modifier,
+    )
 }
 
 /// `Rnd.get(100) < rate` — `roll` is 0-99.
+#[must_use]
 pub fn calc_magic_success(i: &MagicSuccess, roll: i32) -> bool {
     roll < calc_magic_success_rate(i)
 }
@@ -479,7 +491,7 @@ mod tests {
         );
     }
 
-    /// A PvE cast with no level gap and no level-78 penalty: `1.3^0 = 1`, so
+    /// A `PvE` cast with no level gap and no level-78 penalty: `1.3^0 = 1`, so
     /// `rate = 100 - 1 = 99`.
     fn pve_input(target_level: i32, effective_level: i32) -> MagicSuccess<'static> {
         MagicSuccess {
@@ -557,7 +569,7 @@ mod tests {
         }
     }
 
-    /// PvP (neither side an `Attackable`) takes the magic-accuracy step table
+    /// `PvP` (neither side an `Attackable`) takes the magic-accuracy step table
     /// instead; the level gap is irrelevant there.
     #[test]
     fn magic_success_pvp_uses_the_accuracy_table() {

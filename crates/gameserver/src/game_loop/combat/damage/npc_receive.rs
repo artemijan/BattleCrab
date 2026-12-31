@@ -241,7 +241,8 @@ pub(crate) fn npc_receive_damage(
 
     // `onActionAttacked`'s minion call: an `Attackable` that fights back pulls
     // its pack in.
-    let is_monster = npc::npc_template(world, npc_oid).is_some_and(|t| t.is_monster());
+    let is_monster =
+        npc::npc_template(world, npc_oid).is_some_and(data::npc_data::NpcTemplate::is_monster);
     if is_monster {
         npc::minions::on_assist(world, npc_oid, attacker_oid);
     }
@@ -448,7 +449,7 @@ fn hp_divisor(world: &World, npc_oid: i32) -> f64 {
             .get_component::<Npc>(&npc_oid)
             .is_some_and(|n| n.champion);
     if is_champion && cfg.hp != 0 {
-        cfg.hp as f64
+        f64::from(cfg.hp)
     } else if world
         .objects
         .has_component::<data::model::components::player::AdvancedHeadquarter>(&npc_oid)
@@ -603,7 +604,7 @@ fn settle_overhit(
     }
 }
 
-/// `PetStatus.reduceHp`'s notice to the owner: YOUR_PET_RECEIVED_S2_DAMAGE_BY_C1
+/// `PetStatus.reduceHp`'s notice to the owner: `YOUR_PET_RECEIVED_S2_DAMAGE_BY_C1`
 /// with the attacker's name and `(int) value`. A no-op for anything but a pet.
 fn pet_damage_notice(world: &World, npc_oid: i32, attacker_oid: i32, value: f64) {
     if !world
@@ -685,7 +686,7 @@ pub(crate) const ATTACK_TIMEOUT_TICKS: u64 = 1200;
 /// with no HP change: the aggro/wake half of `npc_receive_damage`, used by
 /// non-damaging offensive effects (Spoil). `addDamageHate(attacker, 0, 1)`
 /// (hate += 1), reset the calm-after-spawn counter, arm the timeout, run, and
-/// switch to the attack intention. No StatusUpdate — HP didn't move.
+/// switch to the attack intention. No `StatusUpdate` — HP didn't move.
 pub(crate) fn npc_wake_on_attacked(world: &mut World, npc_oid: i32, attacker_oid: i32) {
     if helpers::is_dead(world, npc_oid) || npc_oid == attacker_oid {
         return;

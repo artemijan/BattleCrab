@@ -60,11 +60,11 @@ pub fn within_3d_xyz(world: &World, oid: i32, x: i32, y: i32, z: i32, range: f64
 }
 
 pub fn dist3d_xyz(x1: i32, y1: i32, z1: i32, x2: i32, y2: i32, z2: i32) -> f64 {
-    (((x2 - x1) as f64).powi(2) + ((y2 - y1) as f64).powi(2) + ((z2 - z1) as f64).powi(2)).sqrt()
+    (f64::from(x2 - x1).powi(2) + f64::from(y2 - y1).powi(2) + f64::from(z2 - z1).powi(2)).sqrt()
 }
 
 pub fn distance_2d_xy(tx: i32, ty: i32, cx: i32, cy: i32) -> f64 {
-    (((tx - cx) as f64).powi(2) + ((ty - cy) as f64).powi(2)).sqrt()
+    (f64::from(tx - cx).powi(2) + f64::from(ty - cy).powi(2)).sqrt()
 }
 
 /// [`within_3d`] widened by both objects' collision radii before comparing —

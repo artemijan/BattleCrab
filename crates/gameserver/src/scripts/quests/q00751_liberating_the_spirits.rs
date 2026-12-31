@@ -19,7 +19,7 @@ const RODERIK: i32 = 30631;
 const DEADMANS_FLESH: i32 = 34971;
 const NEEDED: i64 = 40;
 const MIN_LEVEL: i32 = 95;
-const SUMMON_SCALDISECT_OF_HELLFIRE: i32 = 537921;
+const SUMMON_SCALDISECT_OF_HELLFIRE: i32 = 537_921;
 /// Memo state: Scaldisect has been called.
 const CALLED: i32 = 1;
 

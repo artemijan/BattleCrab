@@ -84,7 +84,7 @@ impl QuestScript for Q10391ASuspiciousHelper {
             "33859-04.html" if ctx.is_cond(2) => {
                 ctx.exit_quest(false, true);
                 ctx.give_story_quest_reward();
-                ctx.add_exp_and_sp(388290, 93);
+                ctx.add_exp_and_sp(388_290, 93);
                 Some(event.to_string())
             }
             _ => None,

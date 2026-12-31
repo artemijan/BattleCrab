@@ -605,7 +605,7 @@ fn a_managers_hall_is_found_by_its_npc() {
 
 /// Pretend Onyx Hall's one door is a test door; its id.
 fn give_onyx_a_door(world: &mut World) -> i32 {
-    let door_id = 24190001;
+    let door_id = 24_190_001;
     let door = test_door(door_id, data::door_data::DoorOpenMethod::None);
     crate::game_loop::npc::doors::spawn_door_for_test(world, door);
     world.clan_halls.get_mut(&ONYX).unwrap().doors = vec![door_id];
@@ -822,7 +822,7 @@ fn removing_a_function_clears_it() {
 use data::zone_data::ZoneData;
 
 /// **Banish ejects outsiders standing in the hall but leaves the owning clan's
-/// members** (Java `banishOthers`, scoped by the ClanHallZone). The outsider
+/// members** (Java `banishOthers`, scoped by the `ClanHallZone`). The outsider
 /// lands around the banish point, scattered by `MaxOffsetOnTeleport` (50 here)
 /// as `teleToLocation(getBanishSpawnLoc(), true)` does: the two rolls below
 /// are x then y, each `Rnd.get(-50, 50)`.
@@ -832,7 +832,7 @@ fn banish_ejects_outsiders_but_not_members() {
     world.data.zone_data = ZoneData::load_from(DIST).into();
     world.clan_halls = load_clan_halls(DIST);
     world.clan_halls.get_mut(&23).unwrap().owner_id = 100;
-    let inside = (-14943, 125584, -3000);
+    let inside = (-14943, 125_584, -3000);
     let (outsider, member) = (8400, 8401);
     let _r1 = ingame_player(&mut world, 11, outsider, inside.0, inside.1, inside.2);
     let _r2 = ingame_player(&mut world, 12, member, inside.0, inside.1, inside.2);
@@ -848,7 +848,7 @@ fn banish_ejects_outsiders_but_not_members() {
     let op = world.position(outsider);
     assert_eq!(
         (op.x, op.y),
-        (-14684 - 50, 125655 + 50),
+        (-14684 - 50, 125_655 + 50),
         "the outsider was banished, scattered around the point"
     );
     let mp = world.position(member);
@@ -886,7 +886,7 @@ fn a_halls_regen_function_boosts_only_its_own_members() {
         "not bought"
     );
 
-    let (x, y, z) = (-14943, 125584, -3000);
+    let (x, y, z) = (-14943, 125_584, -3000);
     for (client, player, clan, expected) in
         [(13, 8500, 100, (2.0, 1.0)), (14, 8501, 999, (1.0, 1.0))]
     {
@@ -966,7 +966,7 @@ fn a_hall_teleport_moves_the_player() {
 use crate::game_loop::clans::hall_function::{BuffCastOutcome, cast_hall_buff};
 
 /// Build a world with a clan-hall manager NPC and a nearby player, plus a
-/// synthetic "Wind Walk" (4342_2) branded onto the Might buff template so it
+/// synthetic "Wind Walk" (`4342_2`) branded onto the Might buff template so it
 /// lands in the player's `Buffs`. `mp` is the manager's starting MP.
 fn buff_world(
     mp: f64,
@@ -1108,7 +1108,7 @@ fn a_manager_serves_its_item_buylist() {
 
 /// Set up a dead player (clan 42) whose clan owns Onyx Hall, respawn them "to
 /// clanhall", and return their exp/lost-exp/position afterward. `restore_level`
-/// = the EXP_RESTORE function level to buy (0 = none).
+/// = the `EXP_RESTORE` function level to buy (0 = none).
 fn respawn_at_hall(restore_level: i32, exp: i64, lost: i64) -> (i64, i64, (i32, i32, i32)) {
     let (mut world, _db, _l) = combat_test_world();
     world.clan_halls = load_clan_halls(DIST);
@@ -1140,7 +1140,7 @@ fn respawn_at_hall(restore_level: i32, exp: i64, lost: i64) -> (i64, i64, (i32, 
     (p.exp, p.lost_exp_on_death, (pos.x, pos.y, pos.z))
 }
 
-/// **Respawning at the hall restores lost exp** via the EXP_RESTORE function
+/// **Respawning at the hall restores lost exp** via the `EXP_RESTORE` function
 /// (level 1 = 35%); without it the exp stays lost. Either way the player lands
 /// at the hall's owner-restart point.
 #[test]

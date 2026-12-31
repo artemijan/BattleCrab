@@ -23,7 +23,7 @@ fn alive_row(boss_id: i32, (x, y, z): (i32, i32, i32)) -> GrandBoss {
 }
 
 /// The nest, where the Queen's row puts her.
-const NEST: (i32, i32, i32) = (-21610, 181594, -5734);
+const NEST: (i32, i32, i32) = (-21610, 181_594, -5734);
 
 /// A world that knows `boss_id` by a live row at `spot`; nobody is spawned.
 fn world_with_boss(boss_id: i32, spot: (i32, i32, i32)) -> World {
@@ -103,7 +103,7 @@ fn a_kill_stores_the_corpse_and_arms_a_window_drawn_in_milliseconds() {
     assert_eq!(i64::from(asked), range * 2 + 1, "inclusive on both ends");
     assert_eq!(delay, 19 * 3_600_000 + 1_234_567);
 
-    let mut world = queen_at((-21000, 181000, -5700));
+    let mut world = queen_at((-21000, 181_000, -5700));
     let v = world.vitals(QUEEN_OID);
     let full = (f64::from(v.max_hp), f64::from(v.max_mp));
     world.force_roll(1_234_567);
@@ -113,7 +113,7 @@ fn a_kill_stores_the_corpse_and_arms_a_window_drawn_in_milliseconds() {
 
     let b = &world.grand_bosses[&QUEEN];
     assert_eq!(b.status, DEAD);
-    assert_eq!((b.loc_x, b.loc_y, b.loc_z), (-21000, 181000, -5700));
+    assert_eq!((b.loc_x, b.loc_y, b.loc_z), (-21000, 181_000, -5700));
     assert_eq!((b.current_hp, b.current_mp), full);
     // The row takes the wall clock, so allow the test a slow minute.
     let late = b.respawn_time - (killed_at + delay);
@@ -299,8 +299,8 @@ fn boot_brings_a_dead_boss_back_only_when_its_window_is_over() {
 #[test]
 fn a_simple_boss_roars_on_spawn_and_on_death() {
     const CORE: i32 = crate::game_loop::npc::bosses::core_boss::CORE;
-    let mut world = world_with_boss(CORE, (17726, 108915, -6480));
-    let mut rx = ingame_player(&mut world, 9, 5001, 17726, 108915, -6480);
+    let mut world = world_with_boss(CORE, (17726, 108_915, -6480));
+    let mut rx = ingame_player(&mut world, 9, 5001, 17726, 108_915, -6480);
 
     grand_boss::resolve_at_boot(&mut world);
     assert!(
@@ -320,9 +320,9 @@ fn a_simple_boss_roars_on_spawn_and_on_death() {
 #[test]
 fn a_cinematic_boss_spawns_silently() {
     const ANTHARAS: i32 = 29068;
-    const LAIR: (i32, i32, i32) = (185708, 114298, -8221);
+    const LAIR: (i32, i32, i32) = (185_708, 114_298, -8221);
     let mut world = world_with_boss(ANTHARAS, LAIR);
-    let mut rx = ingame_player(&mut world, 9, 5001, 185708, 114298, -8221);
+    let mut rx = ingame_player(&mut world, 9, 5001, 185_708, 114_298, -8221);
 
     grand_boss::resolve_at_boot(&mut world);
     assert_eq!(npc_count(&mut world, ANTHARAS), 1, "he did spawn");

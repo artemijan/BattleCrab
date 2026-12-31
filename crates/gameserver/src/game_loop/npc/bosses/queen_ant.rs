@@ -18,20 +18,20 @@ pub const NURSE: i32 = 29003;
 
 /// `_larva = addSpawn(LARVA, -21600, 179482, -5846, …)`.
 const LARVA_X: i32 = -21600;
-const LARVA_Y: i32 = 179482;
+const LARVA_Y: i32 = 179_482;
 const LARVA_Z: i32 = -5846;
 
 /// The Queen's home (`QUEEN_X/Y/Z`) — the anchor the leash check pulls her back
 /// to, and where she comes back after death.
-pub(crate) const QUEEN_HOME: (i32, i32, i32) = (-21610, 181594, -5734);
+pub(crate) const QUEEN_HOME: (i32, i32, i32) = (-21610, 181_594, -5734);
 /// Her nest (`_queenNestZone`, zone 12012).
 pub(crate) const NEST_ZONE: i32 = 12012;
 /// `TELEPORT_LOCATION_ONE/TWO/THREE`: where `spawnBoss` sends whoever stands
 /// in the nest when she appears.
 const NEST_EXITS: [(i32, i32, i32); 3] = [
-    (-19480, 187344, -5600),
-    (-17928, 180912, -5520),
-    (-23808, 182368, -5600),
+    (-19480, 187_344, -5600),
+    (-17928, 180_912, -5520),
+    (-23808, 182_368, -5600),
 ];
 /// The royal guards and the nurses come back sooner than the raid-minion
 /// default: `onKill` hands their leader `(280 + rnd(40)) s` and 10 s.
@@ -164,8 +164,7 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
     }
     let skill_id = if mage { RAID_CURSE } else { RAID_CURSE2 };
     let abnormal = crate::game_loop::skills::skill_by_id(world, skill_id, 1)
-        .map(|s| s.abnormal_type)
-        .unwrap_or_default();
+        .map_or_default(|s| s.abnormal_type);
     if !crate::game_loop::skills::abnormal::has_abnormal_type(world, player_oid, &abnormal)
         && world.roll(4) == 0
     {
@@ -266,7 +265,7 @@ fn wounded(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<Vitals>(&oid)
-        .is_some_and(|v| !v.dead && v.cur_hp < v.max_hp as f64)
+        .is_some_and(|v| !v.dead && v.cur_hp < f64::from(v.max_hp))
 }
 
 /// Living nurse minions of this Queen.

@@ -109,7 +109,7 @@ impl QuestScript for Q00645GhostsOfBatur {
         let count = ctx.quest_items_count(CURSED_GRAVE_GOODS);
         if count > 0 && count < 180 {
             ctx.give_adena(56000 + count * 64, false);
-            ctx.add_exp_and_sp(138000, 7997);
+            ctx.add_exp_and_sp(138_000, 7997);
             ctx.exit_quest(true, true);
             return Some("32017-07.html".to_string());
         }

@@ -42,7 +42,7 @@ pub(crate) const MANAGER: i32 = 70010;
 
 // Java `MANAGER_SPAWN_LOC = new Location(83425, 148585, -3406, 32938)`.
 const MANAGER_X: i32 = 83425;
-const MANAGER_Y: i32 = 148585;
+const MANAGER_Y: i32 = 148_585;
 const MANAGER_Z: i32 = -3406;
 const MANAGER_HEADING: i32 = 32938;
 
@@ -57,13 +57,13 @@ const MAXIMUM_PARTICIPANT_COUNT: usize = 24; // Scoreboard has 25 slots.
 
 // The coliseum arena (Java `INSTANCE_ID` + door/spawn `Location`s).
 const INSTANCE_ID: i32 = 3049;
-const BLUE_DOOR_ID: i32 = 24190002;
-const RED_DOOR_ID: i32 = 24190003;
-const BLUE_SPAWN: (i32, i32, i32) = (147447, 46722, -3416);
-const RED_SPAWN: (i32, i32, i32) = (151536, 46722, -3416);
+const BLUE_DOOR_ID: i32 = 24_190_002;
+const RED_DOOR_ID: i32 = 24_190_003;
+const BLUE_SPAWN: (i32, i32, i32) = (147_447, 46722, -3416);
+const RED_SPAWN: (i32, i32, i32) = (151_536, 46722, -3416);
 // Buffer NPCs (the manager reused): `(x, y, z, heading)`.
-const BLUE_BUFFER: (i32, i32, i32, i32) = (147450, 46913, -3400, 49000);
-const RED_BUFFER: (i32, i32, i32, i32) = (151545, 46528, -3400, 16000);
+const BLUE_BUFFER: (i32, i32, i32, i32) = (147_450, 46913, -3400, 49000);
+const RED_BUFFER: (i32, i32, i32, i32) = (151_545, 46528, -3400, 16000);
 
 // Java `Team` ordinals (`Creature._team` — 0 none / 1 blue / 2 red).
 const TEAM_NONE: u8 = 0;
@@ -76,7 +76,7 @@ const BOTTOM_RIGHT: i32 = 8;
 
 /// The custom Ghost Walking skill (Java `GHOST_WALKING`) — 30s of
 /// invulnerability (`DamageBlock` HP/MP) applied on respawn.
-const GHOST_WALKING: i32 = 100000;
+const GHOST_WALKING: i32 = 100_000;
 /// Seconds a killed participant waits before the arena respawns them (Java
 /// `startQuestTimer("ResurrectPlayer", 10000)`).
 const RESURRECT_DELAY_SECS: u64 = 10;
@@ -266,7 +266,7 @@ pub(crate) fn teleport_to_arena(world: &mut World) {
     // side (`getRandomBoolean`), so the odd player lands on that random side.
     let mut roster = world.events.tvt.player_list.clone();
     world.draw_shuffle(&mut roster);
-    world.events.tvt.player_list = roster.clone();
+    world.events.tvt.player_list.clone_from(&roster);
     let mut to_blue = world.draw_chance(50.0);
     for player in roster {
         super::arena::set_registered(world, player, false);
@@ -702,7 +702,7 @@ pub(crate) fn load_schedule(root: &str) -> Vec<String> {
     let mut buf = Vec::new();
     loop {
         match reader.read_event_into(&mut buf) {
-            Ok(quick_xml::events::Event::Start(e)) | Ok(quick_xml::events::Event::Empty(e)) => {
+            Ok(quick_xml::events::Event::Start(e) | quick_xml::events::Event::Empty(e)) => {
                 if e.name().as_ref() == "schedule"
                     && let Some(pattern) = e
                         .attributes()
@@ -1094,7 +1094,7 @@ fn registration_refusal(world: &World, player: i32) -> Option<&'static [&'static
 }
 
 /// Java's per-team grouping in `StartFight`: parties of `PARTY_MEMBER_COUNT`
-/// (7) under FINDERS_KEEPERS, and — when the team is bigger than one party —
+/// (7) under `FINDERS_KEEPERS`, and — when the team is bigger than one party —
 /// a command channel formed around the first party with every later party
 /// added to it.
 fn group_team(world: &mut World, team: &[i32]) {

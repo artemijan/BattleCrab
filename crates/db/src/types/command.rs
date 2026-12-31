@@ -392,7 +392,7 @@ pub enum DbCommand {
     },
     AddFreightItems {
         owner_id: i32,
-        items: Vec<data::model::char_data::ItemRow>,
+        items: Vec<ItemRow>,
         /// The item ids among `items` that stack.
         stackable: Vec<i32>,
         /// `ALT_FREIGHT_SLOTS`.
@@ -899,7 +899,7 @@ pub enum DbCommand {
     },
     /// Upsert one `account_gsdata` row (Java `AccountVariables.storeMe`,
     /// write-through). Used by `//primepoints` for the account-scoped
-    /// "PRIME_POINTS" variable.
+    /// "`PRIME_POINTS`" variable.
     StoreAccountVar {
         account_name: String,
         var: String,
@@ -1144,7 +1144,7 @@ pub enum DbCommand {
         scheme_name: String,
     },
     /// Insert / delete a `bbs_favorites` row (Java `FavoriteBoard`
-    /// ADD_FAVORITE / DELETE_FAVORITE). `fav_id` is allocated on the game thread
+    /// `ADD_FAVORITE` / `DELETE_FAVORITE`). `fav_id` is allocated on the game thread
     /// (the table-wide AUTOINCREMENT PK, written explicitly here) so the
     /// memory-first mirror carries it immediately. Used by the community board's
     /// `bbs_add_fav`/`_bbsdelfav_`.

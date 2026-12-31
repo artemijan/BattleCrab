@@ -213,7 +213,7 @@ impl QuestScript for Q00177SplitDestiny {
             5 if !of_hand
                 && ctx.give_item_randomly(PETRIFIED_GIANTS_FOOT_PIECE, 1, 10, 1.0, true) =>
             {
-                ctx.set_cond(6, true)
+                ctx.set_cond(6, true);
             }
             _ => {}
         }

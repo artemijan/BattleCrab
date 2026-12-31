@@ -55,18 +55,13 @@ fn other_file(root: &str, x: i32, y: i32) -> PathBuf {
 /// Java's `<npc …/> <!-- name -->` line: `count` only above 1, `heading`
 /// only above 0, the respawn in whole seconds.
 fn npc_line(world: &World, s: &NewSpawn) -> String {
-    let name = world
-        .data
-        .npc_data
-        .get(s.npc_id)
-        .map(|t| {
-            if t.title.is_empty() {
-                t.name.clone()
-            } else {
-                format!("{} - {}", t.name, t.title)
-            }
-        })
-        .unwrap_or_default();
+    let name = world.data.npc_data.get(s.npc_id).map_or_default(|t| {
+        if t.title.is_empty() {
+            t.name.clone()
+        } else {
+            format!("{} - {}", t.name, t.title)
+        }
+    });
     let mut line = format!("\t\t\t<npc id=\"{}", s.npc_id);
     if s.count > 1 {
         let _ = write!(line, "\" count=\"{}", s.count);

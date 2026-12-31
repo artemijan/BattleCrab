@@ -89,16 +89,16 @@ pub const RELICS: [Relic; 4] = [
     },
 ];
 
-const START_LOC: (i32, i32, i32) = (45545, -249423, -6760);
-const BACK_LOC: (i32, i32, i32) = (120727, -86868, -3392);
-const ROOM_LOC: (i32, i32, i32) = (56078, -252944, -6768);
-const ROOM_2_LOC: (i32, i32, i32) = (55955, -250394, -6760);
+const START_LOC: (i32, i32, i32) = (45545, -249_423, -6760);
+const BACK_LOC: (i32, i32, i32) = (120_727, -86868, -3392);
+const ROOM_LOC: (i32, i32, i32) = (56078, -252_944, -6768);
+const ROOM_2_LOC: (i32, i32, i32) = (55955, -250_394, -6760);
 
 /// The glow of the teleport device and of the four altars.
-const EMITTERS: [i32; 5] = [21100100, 21100200, 21100202, 21100204, 21100206];
-const WALLS: [i32; 4] = [21100001, 21100006, 21100010, 21100014];
-const TELEPORTER_WALL: i32 = 21100018;
-const TRAP_DOORS: [i32; 4] = [21100101, 21100102, 21100103, 21100104];
+const EMITTERS: [i32; 5] = [21_100_100, 21_100_200, 21_100_202, 21_100_204, 21_100_206];
+const WALLS: [i32; 4] = [21_100_001, 21_100_006, 21_100_010, 21_100_014];
+const TELEPORTER_WALL: i32 = 21_100_018;
+const TRAP_DOORS: [i32; 4] = [21_100_101, 21_100_102, 21_100_103, 21_100_104];
 const TRAP: &str = "solina_trap";
 
 /// `Movie.SSQ2_SOLINA_TOMB_OPENING` and `SSQ2_SOLINA_TOMB_CLOSING`.

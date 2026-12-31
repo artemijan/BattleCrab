@@ -61,7 +61,7 @@ fn find_dualbox_reports_ips_at_or_above_the_threshold() {
         "shared IP reported"
     );
     // Threshold 3 is above the pair → nothing.
-    assert!(dualbox_ips(&world, 3, false).is_empty());
+    commons::assert_empty!(dualbox_ips(&world, 3, false));
 }
 
 // --- AdminRepairChar (G33 tail) ---------------------------------------------

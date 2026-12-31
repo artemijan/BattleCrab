@@ -1,4 +1,4 @@
-//! Per-client connection task: the LoginClient lifecycle
+//! Per-client connection task: the `LoginClient` lifecycle
 //! (`LoginClient.java` + `ReadHandler` dispatch + `LoginClientPackets` state
 //! checks), sequential per connection. Kicks (account-in-use) arrive over a
 //! channel the read loop selects on.
@@ -24,7 +24,7 @@ use commons::network::traffic::note_inbound_frame;
 type Writer = WriteHalf<ServerStream>;
 
 /// `LoginController.LOGIN_TIMEOUT` — 5 minutes.
-const LOGIN_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+const LOGIN_TIMEOUT: Duration = Duration::from_mins(5);
 /// The longest packet a client may send. A login, the longest there is, takes
 /// about 300 bytes. Not in Java, whose clients may send 64 KB.
 const MAX_PAYLOAD: usize = 1024;
@@ -258,11 +258,7 @@ async fn dispatch(
             let Some(account_id) = r.read_i32() else {
                 return Ok(false);
             };
-            let status = if ctx.config.show_pi_agreement {
-                0x01
-            } else {
-                0x00
-            };
+            let status = u8::from(ctx.config.show_pi_agreement);
             send(
                 write,
                 server_packets::pi_agreement_check(account_id, status),
@@ -285,7 +281,7 @@ async fn dispatch(
             }
             let skey1 = r.read_i32().unwrap();
             let skey2 = r.read_i32().unwrap();
-            let server_id = r.read_u8().unwrap() as i32;
+            let server_id = i32::from(r.read_u8().unwrap());
             let key = session.session_key.expect("authed implies session key");
             // If the license screen was skipped, the client never got the
             // loginOk pair, so it can't be checked.

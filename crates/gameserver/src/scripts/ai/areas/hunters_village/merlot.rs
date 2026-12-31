@@ -13,7 +13,7 @@ const MERLOT: i32 = 34018;
 const ATELIA_CRYSTAL: i32 = 45610;
 const DIMENSIONAL_COIN: i32 = 45941;
 const MIN_LEVEL: i32 = 99;
-const DIMENSIONAL_RAID: (i32, i32, i32) = (116503, 75392, -2712);
+const DIMENSIONAL_RAID: (i32, i32, i32) = (116_503, 75392, -2712);
 
 pub struct Merlot;
 

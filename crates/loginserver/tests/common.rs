@@ -5,6 +5,7 @@
 // subset of it, so per-binary dead_code warnings are false positives.
 #![allow(dead_code)]
 
+use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use commons::crypt::NewCrypt;
@@ -40,6 +41,7 @@ pub async fn connect(addr: std::net::SocketAddr) -> tls::Stream {
     connected.expect("the handshake succeeds")
 }
 
+#[must_use]
 pub fn test_config() -> LoginConfig {
     LoginConfig {
         // Status channel off in tests: nothing binds a monitoring port.
@@ -47,7 +49,7 @@ pub fn test_config() -> LoginConfig {
         internal_status_port: 0,
         login_bind_address: "127.0.0.1".into(),
         port_login: 0,
-        tls_key_file: Default::default(),
+        tls_key_file: PathBuf::default(),
         game_server_login_host: "127.0.0.1".into(),
         game_server_login_port: 0,
         database_url: "sqlite::memory:".into(),
@@ -113,7 +115,7 @@ pub async fn start_server_with(config: LoginConfig, timeouts: Timeouts) -> TestS
         ControllerSettings {
             auto_create_accounts: config.auto_create_accounts,
             login_try_before_ban: config.login_try_before_ban,
-            login_block_after_ban_ms: config.login_block_after_ban as i64 * 1000,
+            login_block_after_ban_ms: i64::from(config.login_block_after_ban) * 1000,
             show_licence: config.show_licence,
             accept_new_gameserver: config.accept_new_gameserver,
         },
@@ -316,6 +318,7 @@ pub async fn link_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimGame
 
 /// `GameServerAuth` (the `AuthRequest` sender layout) as far as the hexid,
 /// which comes next with its length and then the hosts.
+#[must_use]
 pub fn game_server_auth(
     desired_id: u8,
     accept_alternate: bool,
@@ -394,12 +397,14 @@ impl Client {
 pub type SessionInts = [i32; 2];
 
 /// The two ints after the opcode.
+#[must_use]
 pub fn session_ints(packet: &[u8]) -> SessionInts {
     [1, 5].map(|at| i32::from_le_bytes(packet[at..at + 4].try_into().unwrap()))
 }
 
 /// The session ints of `reply`, which has to be `LoginOk`.
 #[track_caller]
+#[must_use]
 pub fn login_ok(reply: &[u8]) -> SessionInts {
     assert_eq!(reply[0], 0x03, "LoginOk");
     session_ints(reply)
@@ -413,6 +418,7 @@ pub fn assert_login_fail(reply: &[u8], reason: u8, name: &str) {
 }
 
 /// A client packet that starts with the session ints of `LoginOk`.
+#[must_use]
 pub fn with_login_key(opcode: u8, login_key: SessionInts) -> PacketWriter {
     let mut w = PacketWriter::new();
     w.write_u8(opcode);
@@ -422,11 +428,12 @@ pub fn with_login_key(opcode: u8, login_key: SessionInts) -> PacketWriter {
     w
 }
 
+#[must_use]
 pub fn request_server_list(login_key: SessionInts) -> Vec<u8> {
     with_login_key(0x05, login_key).into_bytes()
 }
 
-/// Connect + RequestAuthLogin; returns the first auth reply packet.
+/// Connect + `RequestAuthLogin`; returns the first auth reply packet.
 pub async fn login(addr: std::net::SocketAddr, user: &str, password: &str) -> (Client, Vec<u8>) {
     let mut client = Client::connect(addr).await;
     client.send(&auth_login(user, password)).await;

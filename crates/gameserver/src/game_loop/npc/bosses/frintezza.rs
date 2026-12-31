@@ -1,6 +1,6 @@
 //! Last Imperial Tomb (Frintezza), an instanced boss encounter
 //! (Java `ai/bosses/Frintezza/LastImperialTomb`). Native state machine driven by
-//! the thin `last_imperial_tomb` QuestScript (talk/kill hooks),
+//! the thin `last_imperial_tomb` `QuestScript` (talk/kill hooks),
 //! mirroring Java's `LastImperialTomb extends AbstractInstance`.
 //!
 //! Playable end-to-end: entry + the room-crawl (`onKill` status 0→4, slice 1),
@@ -37,14 +37,14 @@ const HALL_ALARM: i32 = 18328;
 
 // The four door groups the crawl opens as each room is cleared.
 const FIRST_ROOM_DOORS: &[i32] = &[
-    17130051, 17130052, 17130053, 17130054, 17130055, 17130056, 17130057, 17130058,
+    17_130_051, 17_130_052, 17_130_053, 17_130_054, 17_130_055, 17_130_056, 17_130_057, 17_130_058,
 ];
 const SECOND_ROOM_DOORS: &[i32] = &[
-    17130061, 17130062, 17130063, 17130064, 17130065, 17130066, 17130067, 17130068, 17130069,
-    17130070,
+    17_130_061, 17_130_062, 17_130_063, 17_130_064, 17_130_065, 17_130_066, 17_130_067, 17_130_068,
+    17_130_069, 17_130_070,
 ];
-const FIRST_ROUTE_DOORS: &[i32] = &[17130042, 17130043];
-const SECOND_ROUTE_DOORS: &[i32] = &[17130045, 17130046];
+const FIRST_ROUTE_DOORS: &[i32] = &[17_130_042, 17_130_043];
+const SECOND_ROUTE_DOORS: &[i32] = &[17_130_045, 17_130_046];
 
 /// Open every door in a group for this instance (Java `world.openCloseDoor`).
 fn open_doors(world: &mut World, instance_id: i32, doors: &[i32]) {
@@ -137,8 +137,8 @@ pub(crate) fn on_monster_killed(world: &mut World, killer_oid: i32, npc_oid: i32
 
 /// `FIRST_ROOM_CENTER` / `SECOND_ROOM_CENTER`: where a room's guards go when
 /// there is no one to attack.
-const FIRST_ROOM_CENTER: (i32, i32, i32) = (-87904, -141296, -9168);
-const SECOND_ROOM_CENTER: (i32, i32, i32) = (-87919, -147013, -9214);
+const FIRST_ROOM_CENTER: (i32, i32, i32) = (-87904, -141_296, -9168);
+const SECOND_ROOM_CENTER: (i32, i32, i32) = (-87919, -147_013, -9214);
 
 /// Java `attackPlayer` for each guard of a fresh room: a random living,
 /// visible member of the instance gets 500 hate and the guard runs at him;
@@ -189,37 +189,37 @@ const FRINTEZZA: i32 = 29045;
 /// `(x,y,z,heading)`.
 const PORTRAIT_SPAWNS: [[i32; 9]; 4] = [
     [
-        29048, -89381, -153981, -9168, 3368, -89378, -153968, -9168, 3368,
+        29048, -89381, -153_981, -9168, 3368, -89378, -153_968, -9168, 3368,
     ],
     [
-        29048, -86234, -152467, -9168, 37656, -86261, -152492, -9168, 37656,
+        29048, -86234, -152_467, -9168, 37656, -86261, -152_492, -9168, 37656,
     ],
     [
-        29049, -89342, -152479, -9168, -5152, -89311, -152491, -9168, -5152,
+        29049, -89342, -152_479, -9168, -5152, -89311, -152_491, -9168, -5152,
     ],
     [
-        29049, -86189, -153968, -9168, 29456, -86217, -153956, -9168, 29456,
+        29049, -86189, -153_968, -9168, 29456, -86217, -153_956, -9168, 29456,
     ],
 ];
-const CUBE_POS: (i32, i32, i32) = (-87904, -141296, -9168);
+const CUBE_POS: (i32, i32, i32) = (-87904, -141_296, -9168);
 /// Java `DUMMY` / `DUMMY2` — invisible actors that exist only to anchor camera
 /// shots. The cinematic frames Frintezza's hall from points no real NPC stands
 /// at, so the shots hang off these and Java deletes each one the moment its
 /// last shot has played.
 const DUMMY: i32 = 29052;
 const DUMMY2: i32 = 29053;
-const FRINTEZZA_DUMMY_POS: (i32, i32, i32, i32) = (-87784, -155083, -9087, 16048);
-const OVERHEAD_DUMMY_POS: (i32, i32, i32, i32) = (-87784, -153298, -9175, 16384);
-const PORTRAIT_DUMMY1_POS: (i32, i32, i32, i32) = (-89566, -153168, -9165, 16048);
-const PORTRAIT_DUMMY3_POS: (i32, i32, i32, i32) = (-86004, -153168, -9165, 16048);
+const FRINTEZZA_DUMMY_POS: (i32, i32, i32, i32) = (-87784, -155_083, -9087, 16048);
+const OVERHEAD_DUMMY_POS: (i32, i32, i32, i32) = (-87784, -153_298, -9175, 16384);
+const PORTRAIT_DUMMY1_POS: (i32, i32, i32, i32) = (-89566, -153_168, -9165, 16048);
+const PORTRAIT_DUMMY3_POS: (i32, i32, i32, i32) = (-86004, -153_168, -9165, 16048);
 /// `sendPacketX`'s pivot — players west of this x get the left-hand shot.
 const PORTRAIT_SPLIT_X: i32 = -87784;
 /// The skill `scarletDummy` casts at `overheadDummy` as Scarlet rises.
 const SCARLET_RISE_SKILL: i32 = 5004;
-const FRINTEZZA_POS: (i32, i32, i32, i32) = (-87780, -155086, -9080, 16384);
-const SCARLET_POS: (i32, i32, i32, i32) = (-87789, -153295, -9176, 16384);
+const FRINTEZZA_POS: (i32, i32, i32, i32) = (-87780, -155_086, -9080, 16384);
+const SCARLET_POS: (i32, i32, i32, i32) = (-87789, -153_295, -9176, 16384);
 const PRELUDE_SKILL: i32 = 5006;
-/// NpcString 1000526 `MOURNFUL_CHORALE_PRELUDE`, the prelude's banner.
+/// `NpcString` 1000526 `MOURNFUL_CHORALE_PRELUDE`, the prelude's banner.
 const MOURNFUL_CHORALE_PRELUDE: i32 = 1_000_526;
 /// Java `FRINTEZZA_WAIT_TIME` — 10 minutes after the arena is cleared.
 const INTRO_WAIT_MS: u64 = 10 * 60 * 1000;
@@ -338,8 +338,7 @@ fn instance_members(world: &World, instance_id: i32) -> Vec<i32> {
     world
         .instances
         .get(instance_id)
-        .map(|i| i.members.keys().copied().collect())
-        .unwrap_or_default()
+        .map_or_default(|i| i.members.keys().copied().collect())
 }
 
 /// Spawn a cinematic actor already frozen (immobilized, and optionally
@@ -410,18 +409,14 @@ pub(crate) const MORPH_CAMERA: u8 = 10;
 
 /// `world.getAliveNpcs(ids)`.
 fn alive_in_instance(world: &World, instance_id: i32, ids: &[i32]) -> Vec<i32> {
-    world
-        .instances
-        .get(instance_id)
-        .map(|i| {
-            i.npcs
-                .iter()
-                .copied()
-                .filter(|&oid| {
-                    crate::game_loop::npc::npc_id_of(world, oid).is_some_and(|id| ids.contains(&id))
-                        && !helpers::is_dead(world, oid)
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+    world.instances.get(instance_id).map_or_default(|i| {
+        i.npcs
+            .iter()
+            .copied()
+            .filter(|&oid| {
+                crate::game_loop::npc::npc_id_of(world, oid).is_some_and(|id| ids.contains(&id))
+                    && !helpers::is_dead(world, oid)
+            })
+            .collect()
+    })
 }

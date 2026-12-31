@@ -118,7 +118,7 @@ fn clones_expire() {
         assert!(!world.objects.has_component::<Doppelganger>(&c));
         assert!(world.objects.get_component::<Position>(&c).is_none());
     }
-    assert!(summoned_npcs(&world, OWNER).is_empty());
+    commons::assert_empty!(summoned_npcs(&world, OWNER));
 }
 
 /// F46: they go when the summoner dies; F47: when the summoner teleports.
@@ -127,14 +127,14 @@ fn death_and_teleport_end_them() {
     let (mut world, ..) = world();
     let first = clone_attack(&mut world);
     crate::game_loop::death::player_do_die(&mut world, OWNER, MOB);
-    assert!(summoned_npcs(&world, OWNER).is_empty());
+    commons::assert_empty!(summoned_npcs(&world, OWNER));
     assert!(!doppelganger::is_doppelganger(&world, first[0]));
 
     crate::game_loop::death::do_revive(&mut world, OWNER);
     let second = clone_attack(&mut world);
     assert_eq!(second.len(), 3);
     crate::game_loop::death::teleport_player(&mut world, OWNER, 5000, 5000, 0);
-    assert!(summoned_npcs(&world, OWNER).is_empty());
+    commons::assert_empty!(summoned_npcs(&world, OWNER));
 }
 
 fn hunting(world: &World, clone: i32) -> Option<i32> {

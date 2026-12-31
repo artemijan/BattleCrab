@@ -18,8 +18,14 @@ impl Inventory {
     /// Java maps `none` to `PAPERDOLL_TOTALSLOTS`, one past the array; the
     /// only caller that does not first rule out a slotless item is the try-on
     /// preview, which handles that case itself.
+    #[must_use]
     pub fn body_part_slot(body_part: i64) -> Option<PaperdollSlot> {
-        use item_data::*;
+        use item_data::{
+            SLOT_AGATHION, SLOT_BACK, SLOT_BELT, SLOT_BROOCH, SLOT_BROOCH_JEWEL, SLOT_CHEST,
+            SLOT_DECO, SLOT_FEET, SLOT_GLOVES, SLOT_HAIR, SLOT_HAIR2, SLOT_HEAD, SLOT_L_BRACELET,
+            SLOT_L_EAR, SLOT_L_FINGER, SLOT_L_HAND, SLOT_LEGS, SLOT_NECK, SLOT_R_BRACELET,
+            SLOT_R_EAR, SLOT_R_FINGER, SLOT_R_HAND, SLOT_UNDERWEAR,
+        };
         Some(match body_part {
             SLOT_UNDERWEAR => PaperdollSlot::Under,
             SLOT_R_EAR => PaperdollSlot::REar,
@@ -51,8 +57,9 @@ impl Inventory {
     /// `BodyPart.getPaperdollIndex` — [`Self::body_part_slot`] plus the parts
     /// that borrow another's slot: `lrhand` the right hand, `fullarmor` and
     /// `alldress` the chest, `hairall` the hair.
+    #[must_use]
     pub fn body_part_index(body_part: i64) -> Option<PaperdollSlot> {
-        use item_data::*;
+        use item_data::{SLOT_ALLDRESS, SLOT_FULL_ARMOR, SLOT_HAIRALL, SLOT_LR_HAND};
         match body_part {
             SLOT_LR_HAND => Some(PaperdollSlot::RHand),
             SLOT_FULL_ARMOR | SLOT_ALLDRESS => Some(PaperdollSlot::Chest),
@@ -65,9 +72,15 @@ impl Inventory {
     /// to. The multi-slot runs collapse onto their part: every agathion,
     /// talisman and brooch-jewel slot answers `agathion`, `deco1` and
     /// `brooch_jewel`, whose own slot is the *first* of the run.
+    #[must_use]
     pub fn body_part_of_slot(slot: PaperdollSlot) -> i64 {
         use PaperdollSlot as P;
-        use item_data::*;
+        use item_data::{
+            SLOT_AGATHION, SLOT_BACK, SLOT_BELT, SLOT_BROOCH, SLOT_BROOCH_JEWEL, SLOT_CHEST,
+            SLOT_DECO, SLOT_FEET, SLOT_GLOVES, SLOT_HAIR, SLOT_HAIR2, SLOT_HEAD, SLOT_L_BRACELET,
+            SLOT_L_EAR, SLOT_L_FINGER, SLOT_L_HAND, SLOT_LEGS, SLOT_NECK, SLOT_R_BRACELET,
+            SLOT_R_EAR, SLOT_R_FINGER, SLOT_R_HAND, SLOT_UNDERWEAR,
+        };
         match slot {
             P::Under => SLOT_UNDERWEAR,
             P::Head => SLOT_HEAD,
@@ -376,6 +389,7 @@ impl Inventory {
         self.take_slot(slot as usize)
     }
 
+    #[must_use]
     pub fn paperdoll_item(&self, slot: PaperdollSlot) -> Option<&ItemInstance> {
         self.paperdoll[slot as usize].and_then(|oid| self.find(oid))
     }
@@ -383,6 +397,7 @@ impl Inventory {
     /// The paperdoll index (`items.loc_data`) an `object_id` is equipped in,
     /// if any. Used to persist character-creation results and runtime
     /// equip/unequip changes.
+    #[must_use]
     pub fn paperdoll_slot_of(&self, object_id: i32) -> Option<usize> {
         self.paperdoll.iter().position(|s| *s == Some(object_id))
     }
@@ -391,16 +406,19 @@ impl Inventory {
     /// *before* a destroy to learn which instances the removal unequipped —
     /// see [`Self::remove_item`] for why that has to be driven by hand here
     /// when Java gets it for free inside `Inventory.removeItem`.
+    #[must_use]
     pub fn equipped_object_ids(&self) -> Vec<i32> {
         self.paperdoll.iter().flatten().copied().collect()
     }
 
     /// `getPaperdollObjectId` — 0 when the slot is empty.
+    #[must_use]
     pub fn paperdoll_object_id(&self, slot: PaperdollSlot) -> i32 {
         self.paperdoll_item(slot).map_or(0, |i| i.object_id)
     }
 
     /// `getPaperdollItemId` — 0 when the slot is empty.
+    #[must_use]
     pub fn paperdoll_item_id(&self, slot: PaperdollSlot) -> i32 {
         self.paperdoll_item(slot).map_or(0, |i| i.item_id)
     }
@@ -408,6 +426,7 @@ impl Inventory {
     /// The stored visual id of the item in `slot`, 0 when empty — what the
     /// character-select screen reads (Java `restoreVisibleInventory` takes
     /// the `visualId` variable as stored, without the race check).
+    #[must_use]
     pub fn paperdoll_visual_id(&self, slot: PaperdollSlot) -> i32 {
         self.paperdoll_appearance(slot).visual_id
     }
@@ -422,6 +441,7 @@ impl Inventory {
 
     /// `getPaperdollAugmentation` — the option ids of the item equipped in
     /// `slot`, or `None` when the slot is empty / unaugmented.
+    #[must_use]
     pub fn paperdoll_augmentation(&self, slot: PaperdollSlot) -> Option<(i32, i32)> {
         let item = self.paperdoll_item(slot)?;
         item.is_augmented()
@@ -444,6 +464,7 @@ impl Inventory {
         }
     }
 
+    #[must_use]
     pub fn paperdoll_enchant_level(&self, slot: PaperdollSlot) -> i32 {
         self.paperdoll_item(slot).map_or(0, |i| i.enchant_level)
     }

@@ -140,6 +140,7 @@ pub struct PlayerSnapshot {
 }
 
 impl PlayerSnapshot {
+    #[must_use]
     pub fn of(
         p: &data::model::Player,
         pos: &data::model::components::space::Position,
@@ -162,7 +163,7 @@ impl PlayerSnapshot {
             face: p.face,
             hair_style: p.hair_style,
             hair_color: p.hair_color,
-            sex: p.is_female as i32,
+            sex: i32::from(p.is_female),
             heading: pos.heading,
             x: pos.x,
             y: pos.y,
@@ -254,7 +255,7 @@ pub struct PlayerSaveData {
     /// Every subclass slot, the active one carrying the live progress (Java
     /// `storeCharSub`'s `UPDATE` per holder).
     pub subclasses: Vec<data::model::SubClass>,
-    /// Worn henna dyes as `(slot 1-3, symbol_id)` (class_index 0).
+    /// Worn henna dyes as `(slot 1-3, symbol_id)` (`class_index` 0).
     pub hennas: Vec<(i32, i32)>,
     /// Registered recipes as `(recipe_list_id, is_dwarven)` — the `type` column
     /// (1 dwarven / 0 common) is derived on the game thread from `RecipeData`.

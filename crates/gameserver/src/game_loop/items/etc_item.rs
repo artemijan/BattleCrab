@@ -1,4 +1,4 @@
-//! EtcItem "use" handlers: the ItemHandler dispatch, seeds, item skills,
+//! `EtcItem` "use" handlers: the `ItemHandler` dispatch, seeds, item skills,
 //! consume checks and extractables.
 
 use super::charge_fish_shot;
@@ -37,8 +37,7 @@ pub(crate) fn use_etc_item(
         .data
         .item_data
         .get(item_id)
-        .map(|t| t.handler)
-        .unwrap_or_default();
+        .map_or_default(|t| t.handler);
     // Java `IItemHandler.onItemUse`'s answer, which decides the item's reuse
     // stamp. The handlers whose items carry a `reuse_delay` (ItemSkills,
     // ExtractableItems, RollingDice, SummonItems) answer as Java does; the
@@ -267,7 +266,7 @@ fn use_harvester(world: &mut World, client_id: u32, object_id: i32, item_object_
     }
     let dead_monster =
         crate::game_loop::combat::target::current(world, object_id).is_some_and(|target| {
-            npc::npc_template(world, target).is_some_and(|t| t.is_monster())
+            npc::npc_template(world, target).is_some_and(data::npc_data::NpcTemplate::is_monster)
                 && world
                     .objects
                     .get_component::<data::model::components::stats::Vitals>(&target)
@@ -419,7 +418,7 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     let Some(pos) = maybe_position(world, object_id) else {
         return false;
     };
-    let radian = (pos.heading as f64) * (360.0 / 65536.0) * std::f64::consts::PI / 180.0;
+    let radian = f64::from(pos.heading) * (360.0 / 65536.0) * std::f64::consts::PI / 180.0;
     let course = std::f64::consts::PI;
     let x = pos.x + ((std::f64::consts::PI + radian + course).cos() * 40.0) as i32;
     let y = pos.y + ((std::f64::consts::PI + radian + course).sin() * 40.0) as i32;
@@ -477,8 +476,7 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
             .objects
             .get_component::<data::model::Player>(&object_id)
             .filter(|p| p.is_mounted())
-            .map(|p| p.mount_npc_id)
-            .unwrap_or(0);
+            .map_or(0, |p| p.mount_npc_id);
         let eats = mount_npc_id != 0
             && world
                 .data
@@ -597,8 +595,7 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
     let dead = world
         .objects
         .get_component::<data::model::components::stats::Vitals>(&target_oid)
-        .map(|v| v.dead)
-        .unwrap_or(true);
+        .is_none_or(|v| v.dead);
     if dead {
         send(world, sm_ids::INVALID_TARGET);
         return;
@@ -606,8 +603,7 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
     let already_seeded = world
         .objects
         .get_component::<Npc>(&target_oid)
-        .map(|n| n.seeded)
-        .unwrap_or(false);
+        .is_some_and(|n| n.seeded);
     if already_seeded {
         helpers::send_action_failed(world, client_id);
         return;
@@ -774,20 +770,19 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
         if skills::cast::is_skill_disabled(world, object_id, &skill) {
             continue;
         }
-        let target_oid = match skill.target_type {
-            TargetType::Self_ => object_id,
-            _ => {
-                let Some(player) = world.objects.get_component::<Player>(&object_id) else {
-                    continue;
-                };
-                let Some(pos) = maybe_position(world, object_id) else {
-                    continue;
-                };
-                let target_ref = crate::game_loop::combat::target::current(world, object_id);
-                match resolve_cast_target(world, player, &pos, target_ref, &skill, true, false) {
-                    Ok(oid) => oid,
-                    Err(_) => continue,
-                }
+        let target_oid = if skill.target_type == TargetType::Self_ {
+            object_id
+        } else {
+            let Some(player) = world.objects.get_component::<Player>(&object_id) else {
+                continue;
+            };
+            let Some(pos) = maybe_position(world, object_id) else {
+                continue;
+            };
+            let target_ref = crate::game_loop::combat::target::current(world, object_id);
+            match resolve_cast_target(world, player, &pos, target_ref, &skill, true, false) {
+                Ok(oid) => oid,
+                Err(_) => continue,
             }
         };
         // `SkillCaster.run`'s `instantCast` also covers `isAbnormalInstant()`
@@ -992,7 +987,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             let amount = if max == min {
                 min
             } else {
-                min + world.roll((max - min + 1) as i32) as i64
+                min + i64::from(world.roll((max - min + 1) as i32))
             };
             if amount == 0 {
                 continue;

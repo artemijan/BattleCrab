@@ -192,7 +192,7 @@ fn a_struck_mob_calls_its_clan_within_the_help_range() {
         register_clan_mob(&mut world, ORC_B_ID, mate);
         if ignores_caller {
             edit_npc(&mut world, ORC_B_ID, |t| {
-                t.ignore_clan_npc_ids.push(ORC_A_ID)
+                t.ignore_clan_npc_ids.push(ORC_A_ID);
             });
         }
         register_clan_mob(&mut world, ORC_A_ID, caller);

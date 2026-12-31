@@ -85,7 +85,7 @@ pub(crate) fn dispel_by_category(
     world: &mut World,
     target_oid: i32,
     skill: &Skill,
-    slot: &DispelSlot,
+    slot: DispelSlot,
     rate: i32,
     max: i32,
 ) {
@@ -95,7 +95,7 @@ pub(crate) fn dispel_by_category(
         return;
     }
     let picked = cancel_steal_effects(world, target_oid, skill, slot, rate, max);
-    if *slot == DispelSlot::Buff && super::suppress::is_cancel(skill) {
+    if slot == DispelSlot::Buff && super::suppress::is_cancel(skill) {
         super::suppress::suppress(world, target_oid, &picked);
         return;
     }
@@ -112,7 +112,7 @@ pub(crate) fn cancel_steal_effects(
     world: &mut World,
     target_oid: i32,
     skill: &Skill,
-    slot: &DispelSlot,
+    slot: DispelSlot,
     rate: i32,
     max: i32,
 ) -> Vec<i32> {
@@ -146,9 +146,9 @@ pub(crate) fn cancel_steal_effects(
                         continue;
                     }
                     let hit = rate >= 100 || {
-                        let chance = rate as f64
-                            + ((skill.magic_level - bs.magic_level) as f64 * 2.0)
-                            + ((abnormal_time / 120) as f64 * resist);
+                        let chance = f64::from(rate)
+                            + (f64::from(skill.magic_level - bs.magic_level) * 2.0)
+                            + (f64::from(abnormal_time / 120) * resist);
                         world.roll(100) < (chance as i32).clamp(25, 75)
                     };
                     if hit {
@@ -192,16 +192,16 @@ pub(crate) fn cancel_steal_effects(
 fn can_be_stolen(world: &World, bs: &Skill) -> bool {
     /// `CommonSkill.CARAVANS_SECRET_MEDICINE`.
     const CARAVANS_SECRET_MEDICINE: i32 = 2341;
-    bs.can_be_dispelled
-        && !bs.is_debuff
-        && !bs.stay_after_death
-        && !world
+    !(!bs.can_be_dispelled
+        || bs.is_debuff
+        || bs.stay_after_death
+        || world
             .data
             .skill_trees
             .hero_skills()
             .contains(&(bs.id, bs.level))
-        && !world.data.skill_trees.is_gm_skill(bs.id)
-        && !(bs.magic_type == 2 && bs.id != CARAVANS_SECRET_MEDICINE)
+        || world.data.skill_trees.is_gm_skill(bs.id)
+        || bs.magic_type == 2 && bs.id != CARAVANS_SECRET_MEDICINE)
 }
 
 /// `StealAbnormal.instant` — only from another player: the
@@ -212,7 +212,7 @@ pub(crate) fn steal_abnormal(
     caster_oid: i32,
     target_oid: i32,
     skill: &Skill,
-    slot: &DispelSlot,
+    slot: DispelSlot,
     rate: i32,
     max: i32,
 ) {
@@ -277,7 +277,7 @@ pub(super) fn abnormal_time_change(
     let picked: Vec<(i32, i32)> = world
         .objects
         .get_component::<Buffs>(&target_oid)
-        .map(|b| {
+        .map_or_default(|b| {
             b.0.iter()
                 .filter(|b| !b.passive && b.abnormal_time > 0)
                 .filter(|b| slots.is_empty() || slots.contains(&b.abnormal_type))
@@ -292,8 +292,7 @@ pub(super) fn abnormal_time_change(
                 })
                 .map(|b| (b.skill_id, b.effector_oid))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     for (skill_id, effector_oid) in picked {
         let Some(expires_at_tick) = world
             .objects

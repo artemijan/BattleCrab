@@ -54,8 +54,8 @@ const SAYHA_SEER: i32 = 189;
 
 const FORTRESS_TEMPLATE: i32 = 254;
 const CHAMBER_TEMPLATE: i32 = 255;
-const DOOR_2: i32 = 17230102;
-const DOOR_4: i32 = 17230104;
+const DOOR_2: i32 = 17_230_102;
+const DOOR_4: i32 = 17_230_104;
 
 const SPOT: (i32, i32, i32) = (-80_565, 251_763, -3_080);
 
@@ -132,7 +132,8 @@ fn clear_monsters(world: &mut World, id: i32) {
         .clone()
         .into_iter()
         .filter(|&oid| {
-            game_loop::npc::npc_template(world, oid).is_some_and(|t| t.is_monster())
+            game_loop::npc::npc_template(world, oid)
+                .is_some_and(data::npc_data::NpcTemplate::is_monster)
                 && !game_loop::helpers::is_dead(world, oid)
         })
         .collect();
@@ -228,7 +229,7 @@ fn an_ertheia_fighter_becomes_a_marauder() {
         kill_beside(&mut world, SKELETON_WARRIOR);
         let log = find_ex_opcode(&mut rx, server_packets::opcodes::EX_QUEST_NPC_LOG_LIST)
             .expect("ExQuestNpcLogList");
-        assert_eq!(npc_log_counts(&log), vec![(575113, kill)]);
+        assert_eq!(npc_log_counts(&log), vec![(575_113, kill)]);
         assert_eq!(npcs_of(&mut world, TELESHA).len(), usize::from(kill == 5));
     }
     let telesha = npcs_of(&mut world, TELESHA)[0];
@@ -246,7 +247,7 @@ fn an_ertheia_fighter_becomes_a_marauder() {
         )
     );
     event_at(&mut world, telesha, Q10751, "SPAWN_WIZZARD");
-    assert!(npcs_of(&mut world, TELESHA).is_empty());
+    commons::assert_empty!(npcs_of(&mut world, TELESHA));
     let wizard = npcs_of(&mut world, MYSTERIOUS_WIZARD)[0];
     drain(&mut rx);
     first_talk_at(&mut world, wizard);
@@ -361,8 +362,8 @@ fn the_fortress_of_the_dead_brings_q10752_to_the_ripper() {
         item_count(&world, PLAYER, KAIN_PROPHECY_MACHINE_FRAGMENT),
         1
     );
-    assert!(alive(&world, id, KAIN_FORTRESS).is_empty());
-    assert!(alive(&world, id, MYSTERIOUS_WIZARD).is_empty());
+    commons::assert_empty!(alive(&world, id, KAIN_FORTRESS));
+    commons::assert_empty!(alive(&world, id, MYSTERIOUS_WIZARD));
     advance_ticks(&mut world, 251);
     assert_eq!(game_loop::helpers::instance_of(&world, PLAYER), 0);
 
@@ -391,7 +392,7 @@ fn nebulite_drops_fill_the_kill_log_and_reach_cond_3() {
     world.clear_forced_rolls();
     let log = find_ex_opcode(&mut rx, server_packets::opcodes::EX_QUEST_NPC_LOG_LIST)
         .expect("ExQuestNpcLogList");
-    assert_eq!(npc_log_counts(&log), vec![(575311, 1)]);
+    assert_eq!(npc_log_counts(&log), vec![(575_311, 1)]);
 
     for npc_id in [
         NEBULITE_EYE,
@@ -466,7 +467,7 @@ fn athreas_boxes_turn_up_her_belongings() {
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(10));
 
     talk_at(&mut world, athrea, Q10753);
-    assert!(npcs_of(&mut world, ATHREAS_BOX).is_empty());
+    commons::assert_empty!(npcs_of(&mut world, ATHREAS_BOX));
     event_at(&mut world, athrea, Q10753, "30758-09.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(11));
 }
@@ -514,14 +515,14 @@ fn the_chamber_of_prophecies_runs_its_rooms() {
 
     event_at(&mut world, grail, CHAMBER, "33996-02.html");
     assert_eq!(item_count(&world, PLAYER, ATELIA), 1);
-    assert!(alive(&world, id, GRAIL).is_empty());
+    commons::assert_empty!(alive(&world, id, GRAIL));
     let wizard = alive(&world, id, MYSTERIOUS_WIZARD)[0];
     let page = script_page("instances/ChamberOfProphecies", "33980.html", wizard);
     assert_greets(&mut world, &mut rx, wizard, &page);
     event_at(&mut world, wizard, CHAMBER, "33980-05.html");
     assert_eq!(world.instances.status(id), 6);
     advance_ticks(&mut world, 21);
-    assert!(alive(&world, id, MYSTERIOUS_WIZARD).is_empty());
+    commons::assert_empty!(alive(&world, id, MYSTERIOUS_WIZARD));
 
     let kain = alive(&world, id, KAIN_CHAMBER)[0];
     drain(&mut rx);

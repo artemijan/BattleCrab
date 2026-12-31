@@ -20,8 +20,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     Some(match xml_name.as_str() {
         "Escape" if cx.parsed::<EscapeDest>("escapeType").is_some() => cx
             .parsed("escapeType")
-            .map(|dest| vec![skill::effects::SkillEffect::Escape { dest }])
-            .unwrap_or_default(),
+            .map_or_default(|dest| vec![skill::effects::SkillEffect::Escape { dest }]),
         // Fixed-destination teleports — the Scrolls of Escape.
         // Coordinates are per *level*: skill 2213 alone carries
         // 22 towns, one per level.
@@ -180,8 +179,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TakeFortStart" => vec![skill::effects::SkillEffect::TakeFortStart],
         "TakeCastle" => cx
             .parsed("side")
-            .map(|side| vec![skill::effects::SkillEffect::TakeCastle { side }])
-            .unwrap_or_default(),
+            .map_or_default(|side| vec![skill::effects::SkillEffect::TakeCastle { side }]),
         "Flag" => vec![skill::effects::SkillEffect::PvpFlag],
         "CallLearnedSkill" => vec![skill::effects::SkillEffect::CallLearnedSkill {
             skill_id: cx.int_param("skillId", 0),

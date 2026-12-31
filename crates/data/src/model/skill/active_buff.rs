@@ -88,6 +88,7 @@ impl ActiveBuff {
     /// goes to the short-buff slot (`ShortBuffStatusUpdate`), never to the
     /// buff bars (`AbnormalStatusUpdate`, `PartySpelled`,
     /// `ExOlympiadSpelledInfo`).
+    #[must_use]
     pub fn is_healing_potion(&self) -> bool {
         self.abnormal_type == "HP_RECOVER"
     }
@@ -95,12 +96,14 @@ impl ActiveBuff {
     /// Whether `EffectList.updateEffectIcons` puts this buff on the buff bars:
     /// an active (not passive) buff in use, `isDisplayedForEffected()`, and
     /// not a healing potion.
+    #[must_use]
     pub fn on_buff_bar(&self) -> bool {
         !self.passive && self.in_use && self.displayed && !self.is_healing_potion()
     }
 
     /// Java `BuffInfo.getTime()`: whole seconds left at `now_tick` (10 ticks a
     /// second); a permanent entry (`u64::MAX` expiry) reads `-1`.
+    #[must_use]
     pub fn remaining_secs(&self, now_tick: u64) -> i32 {
         if self.expires_at_tick == u64::MAX {
             -1
@@ -120,6 +123,7 @@ impl ActiveBuff {
     /// Augment options build a *similar* buff by hand in `game_loop::stats::options`
     /// with `expires_at_tick: 0` and an empty abnormal type; that difference is
     /// untested, so it is deliberately not folded in here.
+    #[must_use]
     pub fn passive_pump(skill_id: i32, skill_level: i32, effects: Vec<StatModifierEffect>) -> Self {
         Self {
             displayed: true,

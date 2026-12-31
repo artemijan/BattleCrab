@@ -56,7 +56,7 @@ pub(crate) fn open_manage_buy(world: &mut World, client_id: u32) {
 
 /// Re-send `PrivateStoreManageListBuy` **without** touching the store type —
 /// what Java does on every `SetPrivateStoreListBuy` refusal (the player is
-/// already in BUY_MANAGE from opening the window).
+/// already in `BUY_MANAGE` from opening the window).
 pub(super) fn send_manage_buy_window(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
@@ -141,8 +141,7 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
     let title = world
         .objects
         .get_component::<PrivateBuyStore>(&owner)
-        .map(|s| s.title.clone())
-        .unwrap_or_default();
+        .map_or_default(|s| s.title.clone());
     world.objects.add_components(
         &owner,
         PrivateBuyStore {
@@ -356,7 +355,7 @@ fn private_store_sell(
     let seller_name = crate::game_loop::helpers::player_name_or_empty(world, seller);
     let mut ok = false;
     let mut total_price: i64 = 0;
-    for item in requested.iter_mut() {
+    for item in &mut requested {
         // The first wanted line with this item id; only a matching price
         // with something left to take counts as found.
         //
@@ -484,7 +483,7 @@ fn wanted_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
     world
         .objects
         .get_component::<PrivateBuyStore>(&owner)
-        .map(|store| {
+        .map_or_default(|store| {
             store
                 .items
                 .iter()
@@ -498,5 +497,4 @@ fn wanted_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
                 })
                 .collect()
         })
-        .unwrap_or_default()
 }

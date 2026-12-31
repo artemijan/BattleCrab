@@ -252,7 +252,7 @@ pub(crate) fn cast_line(world: &mut World, player: i32) {
         // Java `_baitLocation = calculateBaitLocation()` stores the null:
         // `CharInfo` writes zeros for the bob from here on.
         set_session(world, player, |f| {
-            (f.bait_x, f.bait_y, f.bait_z) = (0, 0, 0)
+            (f.bait_x, f.bait_y, f.bait_z) = (0, 0, 0);
         });
         refuse(
             world,
@@ -333,12 +333,11 @@ pub(crate) fn reel_and_wait(world: &mut World, player: i32) {
 
 fn reel_in_with_reward(world: &mut World, player: i32) {
     let bait = equipped(world, player, PaperdollSlot::LHand);
-    let mut chance = match world.data.fishing_data.bait(bait) {
-        Some(b) => b.chance,
-        None => {
-            reel_in(world, player, REASON_LOSE, false);
-            return;
-        }
+    let mut chance = if let Some(b) = world.data.fishing_data.bait(bait) {
+        b.chance
+    } else {
+        reel_in(world, player, REASON_LOSE, false);
+        return;
     };
     // A fishing shot doubles the win chance; the Golden one makes the catch
     // certain.
@@ -424,7 +423,7 @@ fn award_catch(world: &mut World, player: i32, client_id: u32, bait: i32) {
         .objects
         .get_component::<Player>(&player)
         .map_or(1, |p| p.level);
-    let lvl_mod = (level as f64).powf(2.2) * caught.multiplier as f64;
+    let lvl_mod = f64::from(level).powf(2.2) * f64::from(caught.multiplier);
     let bonus = crate::game_loop::helpers::stat_mul(
         world,
         player,
@@ -475,16 +474,20 @@ fn stop_fishing(world: &mut World, player: i32, end: EndType) {
 /// Java `Fishing.calculateBaitLocation` + `computeBaitZ`: the bob lands a
 /// random `baitDistance` ahead of the player along their heading. It fails
 /// (sending nothing here; the caller sends "you can't fish here") unless the
-/// player is in a FishingZone and the bob's `(x, y)` lies in a WaterZone,
+/// player is in a `FishingZone` and the bob's `(x, y)` lies in a `WaterZone`,
 /// whose top (`getWaterZ`) is the bob's z; with geodata at the bob, the ground
 /// at the bob's z and at the player's z must not rise above that surface.
 fn calculate_bait_location(world: &World, player: i32) -> Option<(i32, i32, i32)> {
     let p = maybe_position(world, player)?;
     let fd = &world.data.fishing_data;
-    let dist = rnd_between(world, fd.bait_distance_min, fd.bait_distance_max) as f64;
-    let angle = p.heading as f64 * (std::f64::consts::TAU / 65536.0);
-    let bx = (p.x as f64 + angle.cos() * dist) as i32;
-    let by = (p.y as f64 + angle.sin() * dist) as i32;
+    let dist = f64::from(rnd_between(
+        world,
+        fd.bait_distance_min,
+        fd.bait_distance_max,
+    ));
+    let angle = f64::from(p.heading) * (std::f64::consts::TAU / 65536.0);
+    let bx = (f64::from(p.x) + angle.cos() * dist) as i32;
+    let by = (f64::from(p.y) + angle.sin() * dist) as i32;
     if !in_zone(world, player, ZoneKind::Fishing) {
         return None;
     }

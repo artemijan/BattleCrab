@@ -27,7 +27,7 @@ const HEART: i32 = 19081;
 const LARVA: i32 = 29208;
 const CLOUD: i32 = 18998;
 const HEART_HALL: i32 = 12109;
-const CENTER: (i32, i32, i32) = (81208, -182095, -9895);
+const CENTER: (i32, i32, i32) = (81208, -182_095, -9895);
 const Q759: &str = "Q00759_TheDwarvenNightmareContinues";
 
 fn cave() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
@@ -67,12 +67,12 @@ fn to_trasken(world: &mut World, daichir: i32) -> i32 {
     for &tie in &ties[..26] {
         npc_do_die(world, tie, PLAYER);
     }
-    assert!(living(world, TEREDOR).is_empty());
+    commons::assert_empty!(living(world, TEREDOR));
     npc_do_die(world, ties[26], PLAYER);
     let teredors = living(world, TEREDOR);
     assert_eq!(teredors.len(), 29);
     for &teredor in &teredors[..18] {
-        assert!(living(world, TAIL).is_empty());
+        commons::assert_empty!(living(world, TAIL));
         npc_do_die(world, teredor, PLAYER);
     }
     let tail = living(world, TAIL)[0];
@@ -115,7 +115,7 @@ fn daichir_refuses_until_the_raid_is_right() {
     appear(&mut world);
     assert_eq!(within(&world, LAIR), RAID.len());
     // The way out, for one.
-    let device = game_loop::npc::spawn::spawn_npc_at(&mut world, DEVICE, 75445, -182112, -9880, 0);
+    let device = game_loop::npc::spawn::spawn_npc_at(&mut world, DEVICE, 75445, -182_112, -9880, 0);
     event(&mut world, device.unwrap(), SCRIPT, "exitEarthWyrnCave");
     appear(&mut world);
     assert_eq!(within(&world, LAIR), RAID.len() - 1);
@@ -141,7 +141,7 @@ fn a_cave_left_alone_or_aborted_opens_again() {
     let (mut world, _rx, daichir) = cave();
     event(&mut world, daichir, "Daichir", "enterEarthWyrnCave");
     appear(&mut world);
-    let device = game_loop::npc::spawn::spawn_npc_at(&mut world, DEVICE, 75445, -182112, -9880, 0);
+    let device = game_loop::npc::spawn::spawn_npc_at(&mut world, DEVICE, 75445, -182_112, -9880, 0);
     assert!(device.is_some());
     gather(&mut world, SPOT);
     pass(&mut world, 890);
@@ -155,7 +155,7 @@ fn a_cave_left_alone_or_aborted_opens_again() {
     assert!(admin_abort(&mut world).contains("aborted"));
     appear(&mut world);
     assert_eq!((trasken_status(&world), within(&world, LAIR)), (0, 0));
-    assert!(living(&world, TRASKEN).is_empty());
+    commons::assert_empty!(living(&world, TRASKEN));
     assert!(admin_abort(&mut world).contains("can't"));
 }
 
@@ -173,7 +173,7 @@ fn the_heart_kills_trasken() {
     // Only who stands by him, and only half of a raid of fourteen.
     assert_eq!(within(&world, HEART_HALL), 1);
     gather(&mut world, beside);
-    let hall = (88110, -173795, -15980);
+    let hall = (88110, -173_795, -15980);
     set_position(&mut world, PLAYER, hall);
     pass(&mut world, 2);
     appear(&mut world);
@@ -187,13 +187,13 @@ fn the_heart_kills_trasken() {
     assert!(!game_loop::helpers::is_dead(&world, trasken));
     pass(&mut world, 6);
     appear(&mut world);
-    assert!(living(&world, TRASKEN).is_empty());
+    commons::assert_empty!(living(&world, TRASKEN));
     assert_eq!(trasken_status(&world), 3);
     assert_eq!(within(&world, LAIR), RAID.len());
-    assert!(living(&world, LARVA).is_empty());
+    commons::assert_empty!(living(&world, LARVA));
     // Nothing of the fight goes on.
     pass(&mut world, 600);
-    assert!(living(&world, TEREDOR).is_empty());
+    commons::assert_empty!(living(&world, TEREDOR));
     assert_eq!(
         (trasken_status(&world), within(&world, LAIR)),
         (3, RAID.len())
@@ -260,7 +260,7 @@ fn trasken_hides_strikes_and_dies_of_blows_too() {
         poisoned |= has_buff(&world, PLAYER, 14334);
     }
     assert!(poisoned);
-    assert!(pos_of(&world, trasken).unwrap() == CENTER);
+    assert_eq!(pos_of(&world, trasken).unwrap(), CENTER);
 
     // He goes under, and comes up elsewhere or here, as hurt as he was.
     game_loop::quests::timers::add(&mut world, SCRIPT, "spawn_rnd", 100, trasken, 0, false);
@@ -300,5 +300,5 @@ fn a_raid_too_slow_by_the_heart() {
     appear(&mut world);
     assert_eq!(trasken_status(&world), 0);
     assert_eq!((within(&world, HEART_HALL), within(&world, LAIR)), (0, 0));
-    assert!(living(&world, TRASKEN).is_empty());
+    commons::assert_empty!(living(&world, TRASKEN));
 }

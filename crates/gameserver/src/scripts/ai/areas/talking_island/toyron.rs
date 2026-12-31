@@ -9,7 +9,7 @@ use crate::scripts::quests::q10542_searching_for_new_power as q10542;
 const TOYRON: i32 = 33004;
 /// The Museum Dungeon's template.
 const TEMPLATE_ID: i32 = 182;
-const MUSEUM_OUT: (i32, i32, i32) = (-111464, 255828, -1440);
+const MUSEUM_OUT: (i32, i32, i32) = (-111_464, 255_828, -1440);
 
 pub struct Toyron;
 

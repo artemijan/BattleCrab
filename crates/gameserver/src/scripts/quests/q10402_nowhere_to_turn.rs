@@ -34,8 +34,8 @@ const MIN_LEVEL: i32 = 56;
 const MAX_LEVEL: i32 = 61;
 const ERTHEIA: i32 = 6;
 const KILLED_COUNT: &str = "KILLED_COUNT";
-/// The NpcString of the counter in the quest log.
-const LOG: (i32, bool) = (540211, true);
+/// The `NpcString` of the counter in the quest log.
+const LOG: (i32, bool) = (540_211, true);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -52,7 +52,7 @@ const BUTTONS: &[Button] = &[
         "33865-07.html",
         Do(
             2,
-            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 9115741, 1315)],
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 9_115_741, 1315)],
         ),
     ),
 ];

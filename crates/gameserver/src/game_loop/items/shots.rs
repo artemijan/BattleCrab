@@ -123,8 +123,7 @@ pub(crate) fn disable_auto_shots_all(world: &mut World, object_id: i32) {
 pub(crate) fn auto_shots(world: &World, object_id: i32) -> Vec<i32> {
     world
         .comp_opt::<data::model::Player>(object_id)
-        .map(|p| p.auto_shots.clone())
-        .unwrap_or_default()
+        .map_or_default(|p| p.auto_shots.clone())
 }
 
 /// Port of `handlers/itemhandlers/{SoulShots,SpiritShot,BlessedSpiritShot}.useItem`:
@@ -226,9 +225,8 @@ pub(crate) fn charge_shot(
     let have = world
         .objects
         .get_component::<Inventory>(&object_id)
-        .map(|inv| inv.count_of(shot_item_id))
-        .unwrap_or(0);
-    if have < shot_count as i64 {
+        .map_or(0, |inv| inv.count_of(shot_item_id));
+    if have < i64::from(shot_count) {
         if !disable_auto_shot(world, object_id, shot_item_id)
             && let Some(cid) = client_id
         {
@@ -247,8 +245,7 @@ pub(crate) fn charge_shot(
     let changes = world
         .objects
         .get_component_mut::<Inventory>(&object_id)
-        .map(|inv| inv.remove_item(shot_item_id, shot_count as i64))
-        .unwrap_or_default();
+        .map_or_default(|inv| inv.remove_item(shot_item_id, i64::from(shot_count)));
 
     // Charge, notify, replay the count change, play the visual.
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
@@ -302,8 +299,7 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
             .data
             .item_data
             .get(item_id)
-            .map(|t| t.handler)
-            .unwrap_or_default()
+            .map_or_default(|t| t.handler)
     };
     // `if (_enable) { if (!canManipulateWithItemId(item.getId())) … }`, ahead
     // of every shot-type test.
@@ -350,8 +346,7 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
         let have = world
             .objects
             .get_component::<Inventory>(&object_id)
-            .map(|inv| inv.count_of(item_id))
-            .unwrap_or(0);
+            .map_or(0, |inv| inv.count_of(item_id));
         if needed > have {
             send(
                 world,
@@ -533,8 +528,7 @@ pub(crate) fn use_beast_shot(
     let have = world
         .objects
         .get_component::<Inventory>(&object_id)
-        .map(|inv| inv.count_of(shot_item_id))
-        .unwrap_or(0);
+        .map_or(0, |inv| inv.count_of(shot_item_id));
     if have < consumption {
         // `if (!activeOwner.disableAutoShot(itemId))` the not-enough line.
         if !disable_auto_shot(world, object_id, shot_item_id) {
@@ -555,8 +549,7 @@ pub(crate) fn use_beast_shot(
         let changes = world
             .objects
             .get_component_mut::<Inventory>(&object_id)
-            .map(|inv| inv.remove_item(shot_item_id, consumption))
-            .unwrap_or_default();
+            .map_or_default(|inv| inv.remove_item(shot_item_id, consumption));
         if !changes.is_empty() {
             inventory::send_inventory_update(world, object_id, changes);
         }
@@ -605,8 +598,7 @@ pub(crate) fn recharge_shots(
         if world
             .objects
             .get_component::<Inventory>(&object_id)
-            .map(|inv| inv.count_of(item_id))
-            .unwrap_or(0)
+            .map_or(0, |inv| inv.count_of(item_id))
             == 0
         {
             remove_auto_shot(world, object_id, item_id);
@@ -616,8 +608,7 @@ pub(crate) fn recharge_shots(
             .data
             .item_data
             .get(item_id)
-            .map(|t| t.handler)
-            .unwrap_or_default();
+            .map_or_default(|t| t.handler);
         if (magic && handler.is_spiritshot()) || (physical && handler.is_soulshot()) {
             charge_shot(world, object_id, item_id, handler, true);
         } else if fish && handler.is_fishshot() {
@@ -667,8 +658,7 @@ pub(crate) fn charge_fish_shot(world: &mut World, object_id: i32, shot_item_id: 
     let have = world
         .objects
         .get_component::<Inventory>(&object_id)
-        .map(|inv| inv.count_of(shot_item_id))
-        .unwrap_or(0);
+        .map_or(0, |inv| inv.count_of(shot_item_id));
     if have < 1 {
         return false;
     }
@@ -682,8 +672,7 @@ pub(crate) fn charge_fish_shot(world: &mut World, object_id: i32, shot_item_id: 
     let changes = world
         .objects
         .get_component_mut::<Inventory>(&object_id)
-        .map(|inv| inv.remove_item(shot_item_id, 1))
-        .unwrap_or_default();
+        .map_or_default(|inv| inv.remove_item(shot_item_id, 1));
     if !changes.is_empty() {
         inventory::send_inventory_update(world, object_id, changes);
     }
@@ -692,8 +681,7 @@ pub(crate) fn charge_fish_shot(world: &mut World, object_id: i32, shot_item_id: 
         .data
         .item_data
         .get(shot_item_id)
-        .map(|t| t.item_skills.clone())
-        .unwrap_or_default();
+        .map_or_default(|t| t.item_skills.clone());
     broadcast_shot_visual(world, object_id, &visual);
     true
 }
@@ -724,8 +712,7 @@ pub(crate) fn shot_visual(
             .data
             .item_data
             .get(shot_item_id)
-            .map(|t| t.item_skills.clone())
-            .unwrap_or_default(),
+            .map_or_default(|t| t.item_skills.clone()),
     }
 }
 

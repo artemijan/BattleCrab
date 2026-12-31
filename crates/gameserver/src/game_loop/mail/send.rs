@@ -314,7 +314,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
     let adena = world
         .objects
         .get_component::<Inventory>(&player)
-        .map_or(0, |inv| inv.adena());
+        .map_or(0, data::model::inventory::Inventory::adena);
     if adena - attached_adena < fee {
         send_sm_to_player(
             world,

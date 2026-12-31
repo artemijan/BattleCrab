@@ -182,8 +182,7 @@ pub(crate) fn unavailable_in_bag(world: &World, player: i32) -> Vec<i32> {
     world
         .objects
         .get_component::<data::model::inventory::Inventory>(&player)
-        .map(|inv| unavailable_items(world, player, inv.items()))
-        .unwrap_or_default()
+        .map_or_default(|inv| unavailable_items(world, player, inv.items()))
 }
 
 /// Send the rows whose "available" byte is no longer what it was in `before`:
@@ -283,8 +282,7 @@ pub(crate) fn on_enter_world(world: &World, player: i32) {
     let rows = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&player)
-        .map(|inv| owner_rows(world, player, inv.items()))
-        .unwrap_or_default();
+        .map_or_default(|inv| owner_rows(world, player, inv.items()));
     let mut resend = rows.unavailable;
     for oid in rows.hidden_visuals {
         if !resend.contains(&oid) {
@@ -511,8 +509,7 @@ fn siege_zone(world: &World, who: &Effector, value: i32) -> bool {
     let (state, side) = world
         .objects
         .get_component::<Player>(&player_oid)
-        .map(|p| (p.siege_state, p.siege_side))
-        .unwrap_or((0, 0));
+        .map_or((0, 0), |p| (p.siege_state, p.siege_side));
     // `Player.isRegisteredOnThisSiegeField(residenceId)`: the side the siege
     // stamped on the member, or a territory-war side (81-89).
     let registered = side == castle_id || (81..=89).contains(&side);
@@ -559,7 +556,7 @@ fn acting_clan_of(world: &World, who: &Effector) -> Option<i32> {
 }
 
 fn castle_of(world: &World, clan_id: i32) -> i32 {
-    world.clans.get(&clan_id).map(|c| c.castle_id).unwrap_or(0)
+    world.clans.get(&clan_id).map_or(0, |c| c.castle_id)
 }
 
 /// `Player.getPlayerSide()` — the side of the castle the clan owns.
@@ -572,8 +569,7 @@ fn side_of(world: &World, who: &Effector) -> CastleSide {
         .castles
         .iter()
         .find(|c| c.id == castle_id)
-        .map(|c| c.side)
-        .unwrap_or(CastleSide::Neutral)
+        .map_or(CastleSide::Neutral, |c| c.side)
 }
 
 fn in_vehicle(world: &World, player_oid: i32) -> bool {
@@ -672,13 +668,12 @@ pub(crate) fn check_item_restriction(world: &mut World, player_oid: i32) {
     let worn: Vec<(i32, i32, i32)> = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&player_oid)
-        .map(|inv| {
+        .map_or_default(|inv| {
             inv.equipped_items()
                 .iter()
                 .map(|i| (i.object_id, i.item_id, i.enchant_level))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
 
     for (item_object_id, item_id, enchant) in worn {
         let Some(template) = world.data.item_data.get(item_id) else {

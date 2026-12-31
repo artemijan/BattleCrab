@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// AllianceMaster's dist page, run through the same strip the cache applies.
+/// `AllianceMaster`'s dist page, run through the same strip the cache applies.
 fn alliance_page(name: &str) -> String {
     script_page("village_master/AllianceMaster", name, NPC_OID)
 }

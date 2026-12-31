@@ -74,7 +74,7 @@ fn a_mission_is_locked_below_its_level() {
     assert_eq!(world.clans[&CLAN].reputation_score, 0);
     assert_eq!(count_of_item(&world, A, TOKEN), 0);
     let vars = world.comp::<PlayerVariables>(A);
-    assert!(vars.get_int_list(DAILY_MISSION_ONE_TIME).is_empty());
+    commons::assert_empty!(vars.get_int_list(DAILY_MISSION_ONE_TIME));
     let pkts = drain(&mut a);
     assert_eq!(info(&pkts), Some(vec![(3001, 80, 1)]));
 }
@@ -126,7 +126,7 @@ fn clanless_player_gets_only_the_count() {
     assert!(info(&pkts).is_none());
     assert_eq!(count(&pkts), Some((0, 16)));
     claim(&mut world, 1, 3001);
-    assert!(drain(&mut a).is_empty());
+    commons::assert_empty!(drain(&mut a));
     assert_eq!(count_of_item(&world, A, TOKEN), 0);
 }
 

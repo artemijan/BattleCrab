@@ -276,7 +276,7 @@ fn the_hp_condition_reads_the_target() {
 
     // A wounded owner and a healthy target: the cubic fires.
     let v = world.vitals_mut(OWNER);
-    v.cur_hp = v.max_hp as f64 * 0.10;
+    v.cur_hp = f64::from(v.max_hp) * 0.10;
     set_foe_hp(&mut world, FOE_HP);
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
     assert!(hp(&world, FOE) < FOE_HP, "the owner's own HP is not asked");
@@ -423,7 +423,7 @@ fn a_heal_cubic_tends_the_owners_servitor() {
         crate::game_loop::servitor::summon_servitor(&mut world, OWNER, 47391, 1, 1200, 0, 0)
             .expect("summoned");
     let v = world.vitals_mut(servitor);
-    v.cur_hp = v.max_hp as f64 * 0.2;
+    v.cur_hp = f64::from(v.max_hp) * 0.2;
     let before = hp(&world, servitor);
     summon(&mut world, 3, 1);
     // `triggerRate` roll, `successRate` roll, then `nextDouble() > 0.2`.

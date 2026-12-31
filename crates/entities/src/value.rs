@@ -54,7 +54,7 @@ impl sea_query::ValueType for LooseF64 {
     fn try_from(v: Value) -> Result<Self, sea_query::ValueTypeErr> {
         match v {
             Value::Double(Some(v)) => Ok(Self(v)),
-            Value::Float(Some(v)) => Ok(Self(v as f64)),
+            Value::Float(Some(v)) => Ok(Self(f64::from(v))),
             Value::BigInt(Some(v)) => Ok(Self(v as f64)),
             Value::Int(Some(v)) => Ok(Self(f64::from(v))),
             _ => Err(sea_query::ValueTypeErr),

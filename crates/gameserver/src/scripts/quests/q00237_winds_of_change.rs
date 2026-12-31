@@ -109,9 +109,9 @@ impl QuestScript for Q00237WindsOfChange {
                 if !ctx.is_started() || !ctx.is_cond(cond) {
                     return None;
                 }
-                ctx.give_adena(213876, true);
+                ctx.give_adena(213_876, true);
                 ctx.give_items(item, 1);
-                ctx.add_exp_and_sp(892773, 60012);
+                ctx.add_exp_and_sp(892_773, 60012);
                 ctx.exit_quest(false, true);
                 true
             }

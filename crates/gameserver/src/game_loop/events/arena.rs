@@ -32,7 +32,7 @@ pub(super) fn is_engaged_elsewhere(world: &World, player: i32) -> bool {
     world
         .objects
         .get_component::<Player>(&player)
-        .is_some_and(|p| p.is_registered_on_event())
+        .is_some_and(data::model::Player::is_registered_on_event)
         || crate::game_loop::olympiad::registration::is_registered_in_comp(world, player)
         || super::block_checker::arena_of(world, player).is_some()
 }

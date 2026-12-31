@@ -433,7 +433,8 @@ pub(crate) fn on_action(
                 // The faction arm ahead of it (`FactionSystem.ini`, off on the
                 // dist) does the same for a guard of the other side.
                 if (!already_targeted || shift)
-                    && npc_template(world, target).is_some_and(|t| t.is_guard())
+                    && npc_template(world, target)
+                        .is_some_and(data::npc_data::NpcTemplate::is_guard)
                     && ((crate::game_loop::npc::fake_player::is_fake(world, target)
                         && crate::game_loop::combat::has_attack_stance(world, target))
                         || pvp::faction_guard_hostile(world, object_id, target))

@@ -86,6 +86,7 @@ fn has_optional_equipped(
 /// then counted by its own visual id. The set's enchant floor is read by item
 /// id in both (`getSetEnchant(player)`). A `visual="true"` set is otherwise an
 /// ordinary set: Java never reads the flag, so wearing its real pieces counts.
+#[must_use]
 pub fn granted_skills_for(
     data: &ArmorSetData,
     inv: &Inventory,
@@ -156,6 +157,7 @@ pub fn granted_skills_for(
 /// `game_loop::items::armor_sets::set_stat_sums` against borrowed data — for
 /// the login path, where neither the `Inventory` nor a `World` is available
 /// yet.
+#[must_use]
 pub fn set_stat_sums_for(data: &ArmorSetData, inv: &Inventory) -> ArmorSetStats {
     let mut total = ArmorSetStats::default();
     let mut applied = std::collections::BTreeSet::new();
@@ -180,6 +182,7 @@ pub fn set_stat_sums_for(data: &ArmorSetData, inv: &Inventory) -> ArmorSetStats 
 
 /// `game_loop::items::armor_sets::max_set_enchant` against borrowed data
 /// (packet builders hold an `Inventory` and a `GameData`, but no `World`).
+#[must_use]
 pub fn max_set_enchant_for(data: &ArmorSetData, inv: &Inventory) -> i32 {
     let mut best = 0;
     let mut seen = std::collections::BTreeSet::new();

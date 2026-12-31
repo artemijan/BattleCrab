@@ -23,9 +23,9 @@ const BOZ_2: i32 = 19305;
 const BOZ_3: i32 = 19403;
 const CLONES: [i32; 6] = [19299, 19300, 19301, 19302, 19303, 19304];
 
-const DOOR_1: i32 = 16200015;
-const DOOR_2: i32 = 16200016;
-const DOOR_3: i32 = 16200201;
+const DOOR_1: i32 = 16_200_015;
+const DOOR_2: i32 = 16_200_016;
+const DOOR_3: i32 = 16_200_201;
 
 /// Dark Spheres, Wind, Thrust, Buster and Breath: the chance in a hundred,
 /// and the part of his HP at which Spicula Zero starts to use it.

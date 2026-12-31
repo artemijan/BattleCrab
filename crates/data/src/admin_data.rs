@@ -53,6 +53,7 @@ impl Default for AccessLevel {
 impl AccessLevel {
     /// Java `AccessLevel()` no-arg ctor — the level-0 "User" fallback used when
     /// a character's stored access level does not resolve to a defined tier.
+    #[must_use]
     pub fn user_default() -> Self {
         Self {
             level: 0,
@@ -99,6 +100,7 @@ pub struct AdminData {
 }
 
 impl AdminData {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -131,9 +133,7 @@ impl AdminData {
                     .unwrap_or(default)
             };
             let get_bool = |key: &str, default: bool| {
-                attr(key)
-                    .map(|v| v.eq_ignore_ascii_case("true"))
-                    .unwrap_or(default)
+                attr(key).map_or(default, |v| v.eq_ignore_ascii_case("true"))
             };
             let get_color = |key: &str| {
                 attr(key)
@@ -177,9 +177,8 @@ impl AdminData {
             let access_level = attr("accessLevel")
                 .and_then(|v| v.parse::<i32>().ok())
                 .unwrap_or(100);
-            let require_confirm = attr("confirmDlg")
-                .map(|v| v.eq_ignore_ascii_case("true"))
-                .unwrap_or(false);
+            let require_confirm =
+                attr("confirmDlg").is_some_and(|v| v.eq_ignore_ascii_case("true"));
             // Key on the lowercased command: L2J's handlers dispatch on
             // `actualCommand.toLowerCase()`, and some XML entries are camelCase
             // (e.g. `deleteNpcByObjectId`, the `chsiege_*` family)
@@ -207,12 +206,14 @@ impl AdminData {
     /// Java `AdminData.getAccessLevel` — negatives collapse to the Banned
     /// (`-1`) tier; a miss returns the shared level-0 "User" fallback (Java
     /// hands back a fresh `AccessLevel()`).
+    #[must_use]
     pub fn access_level(&self, level: i32) -> &AccessLevel {
         let key = if level < 0 { -1 } else { level };
         self.access_levels.get(&key).unwrap_or(&self.user_default)
     }
 
     /// `true` if this level number resolves to a defined GM tier.
+    #[must_use]
     pub fn is_gm(&self, level: i32) -> bool {
         self.access_level(level).is_gm
     }
@@ -228,6 +229,7 @@ impl AdminData {
     /// rather than per login; the port answers `0` for the same case and leaves
     /// the config alone, which has the same observable effect without a
     /// mutable global.
+    #[must_use]
     pub fn effective_access_level(&self, level: i32, default_level: i32) -> i32 {
         if self.access_level(level).level != 0 || default_level <= 0 {
             return level;
@@ -239,6 +241,7 @@ impl AdminData {
         }
     }
 
+    #[must_use]
     pub fn highest_level(&self) -> i32 {
         self.highest_level
     }
@@ -252,11 +255,13 @@ impl AdminData {
 
     /// `true` if the command has a defined access right (Java: a handler is
     /// registered). The "known command" set for dispatch.
+    #[must_use]
     pub fn has_command(&self, command: &str) -> bool {
         self.command_rights.contains_key(command)
     }
 
     /// Java `AdminData.requireConfirm` — undefined commands do not confirm.
+    #[must_use]
     pub fn require_confirm(&self, command: &str) -> bool {
         self.command_rights
             .get(command)
@@ -266,6 +271,7 @@ impl AdminData {
     /// Java `AdminData.hasAccess`: an undefined command is granted only to the
     /// master level (Java auto-registers a right for it; we grant without the
     /// caching insert), otherwise checked against its right.
+    #[must_use]
     pub fn has_access(&self, command: &str, char_level: i32) -> bool {
         match self.command_rights.get(command) {
             Some(right) => self.right_has_access(right, char_level),
@@ -286,6 +292,7 @@ impl AdminData {
     /// Java `AccessLevel.hasChildAccess`: does `char_level`'s childAccess chain
     /// reach `target_level`? The chain is strictly descending in the real data;
     /// a depth cap guards against a malformed cyclic config.
+    #[must_use]
     pub fn has_child_access(&self, char_level: i32, target_level: i32) -> bool {
         let mut current = self.access_levels.get(&char_level);
         for _ in 0..self.access_levels.len().max(1) {
@@ -309,6 +316,7 @@ impl AdminData {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             user_default: AccessLevel::user_default(),

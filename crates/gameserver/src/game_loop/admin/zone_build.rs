@@ -1,6 +1,6 @@
 //! `AdminZoneBuild` and `ZoneBuildManager`: a GM draws a zone polygon by
 //! clicking the ground while "Draw" is on, sees it as an `ExServerPrimitive`
-//! outline, and saves it as a `ScriptZone` NPoly file under `data/zones/`.
+//! outline, and saves it as a `ScriptZone` `NPoly` file under `data/zones/`.
 //!
 //! The saved file is the datapack shape Java writes; the port's zone loader
 //! reads a fixed list of files, so a saved zone takes effect only once it is
@@ -13,9 +13,10 @@ use data::enums::AdminTeleportType;
 use data::model::Player;
 use data::model::components::player::ZoneBuilder;
 use network::server_packets::{self, PrimitivePoint};
+use std::fmt::Write as _;
 
-const RED: u32 = 0xFF0000;
-const GREEN: u32 = 0x00FF00;
+const RED: u32 = 0x00FF_0000;
+const GREEN: u32 = 0x0000_FF00;
 /// Points a packet carries before the drawing rolls over to the next name.
 const PER_PACKET: usize = 10;
 
@@ -113,10 +114,11 @@ fn paths_for_html(points: &[(i32, i32, i32)]) -> String {
     }
     let mut sb = String::from("<table width=300>");
     for (i, (x, y, z)) in points.iter().enumerate() {
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<tr><td width=20>{i}</td><td width=120>X: {x} Y: {y} Z: {z}</td><td width=80>{}</td></tr>",
             HTML_DELETE_BUTTON.replace("%d", &i.to_string())
-        ));
+        );
     }
     sb.push_str("</table>");
     sb
@@ -271,7 +273,7 @@ pub(crate) fn handle_save_answer(
     true
 }
 
-/// `ZoneBuildManager.buildZone`: write the points as a `ScriptZone` NPoly,
+/// `ZoneBuildManager.buildZone`: write the points as a `ScriptZone` `NPoly`,
 /// ±1000 around the first point's z, then clear the drawing.
 fn build_zone(world: &mut World, client_id: u32, object_id: i32) {
     let points = points_of(world, object_id);
@@ -285,13 +287,14 @@ fn build_zone(world: &mut World, client_id: u32, object_id: i32) {
     let z = points[0].2;
     let mut sb = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     sb.push_str("<list enabled=\"true\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"../xsd/zones.xsd\">\n");
-    sb.push_str(&format!(
-        "\t<zone name=\"{name}_Zone_{now}\" type=\"ScriptZone\" shape=\"NPoly\" minZ=\"{}\" maxZ=\"{}\">\n",
+    let _ = writeln!(
+        sb,
+        "\t<zone name=\"{name}_Zone_{now}\" type=\"ScriptZone\" shape=\"NPoly\" minZ=\"{}\" maxZ=\"{}\">",
         z - 1000,
         z + 1000
-    ));
+    );
     for (x, y, _) in &points {
-        sb.push_str(&format!("\t\t<node X=\"{x}\" Y=\"{y}\" />\n"));
+        let _ = writeln!(sb, "\t\t<node X=\"{x}\" Y=\"{y}\" />");
     }
     sb.push_str("\t</zone>\n</list>");
     let path = format!("{}{file_name}", world.data.root);

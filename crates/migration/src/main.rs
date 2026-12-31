@@ -152,13 +152,14 @@ async fn main() -> std::process::ExitCode {
 
     let result = match args.command.as_str() {
         "up" => Migrator::up(&db, args.steps).await,
-        "down" => match args.steps {
-            Some(_) => Migrator::down(&db, args.steps).await,
-            None => {
+        "down" => {
+            if args.steps.is_some() {
+                Migrator::down(&db, args.steps).await
+            } else {
                 eprintln!("`down` needs -n: rolling everything back is `reset --yes`");
                 return std::process::ExitCode::FAILURE;
             }
-        },
+        }
         "status" => Migrator::status(&db).await,
         "fresh" => Migrator::fresh(&db).await,
         "refresh" => Migrator::refresh(&db).await,

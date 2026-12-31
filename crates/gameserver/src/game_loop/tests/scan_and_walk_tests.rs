@@ -142,7 +142,7 @@ fn a_players_walk_takes_the_geodata_floor() {
     assert_eq!((md.dest_x, md.dest_y, md.dest_z), (100, 16008, 0));
 }
 
-/// `updatePosition`: "Broadcast MoveToLocation on arrived" — the walker and
+/// `updatePosition`: "Broadcast `MoveToLocation` on arrived" — the walker and
 /// everyone around get one more `MoveToLocation` whose start and end are
 /// the spot reached.
 #[test]
@@ -157,7 +157,7 @@ fn arriving_broadcasts_a_move_to_location_sync() {
     assert!(!world.objects.has_component::<Movement>(&5005), "arrived");
     let sync = server_packets::move_to_location(5005, (200, 0, 0), (200, 0, 0));
     assert!(
-        drain(&mut rx).contains(&sync.to_vec()),
+        drain(&mut rx).contains(&sync.clone()),
         "the arrival sync reached the walker"
     );
 }

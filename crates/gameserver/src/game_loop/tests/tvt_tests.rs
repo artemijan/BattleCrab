@@ -1,6 +1,6 @@
 //! Team vs Team event (G28) — the full match: registration (open →
 //! register/cancel → window close), arena stand-up (team split + teleport),
-//! scoring + respawn, and EndFight (winner reward / tie, forfeit, teardown).
+//! scoring + respawn, and `EndFight` (winner reward / tie, forfeit, teardown).
 
 use super::*;
 use crate::game_loop::space::position::set_position;
@@ -34,7 +34,7 @@ fn register_coliseum_template(world: &mut World) {
 
 /// An in-game player at `oid` with a participation-eligible level.
 fn eligible_player(world: &mut World, client_id: u32, oid: i32) {
-    ingame_player(world, client_id, oid, 83425, 148585, -3406);
+    ingame_player(world, client_id, oid, 83425, 148_585, -3406);
     set_level(world, oid, 85);
 }
 
@@ -104,7 +104,7 @@ fn a_player_registers_and_cancels() {
 
     let html = tvt::on_manager_event(&mut world, 1, 100, "CancelParticipation");
     assert_eq!(html.as_deref(), Some("registration-canceled.html"));
-    assert!(world.events.tvt.player_list.is_empty());
+    commons::assert_empty!(world.events.tvt.player_list);
     assert!(!world.player(100).registered_on_event);
 }
 
@@ -116,7 +116,7 @@ fn registration_takes_level_85() {
         (300, 84, "registration-failed.html"),
         (301, 85, "registration-success.html"),
     ] {
-        ingame_player(&mut world, oid as u32, oid, 83425, 148585, -3406);
+        ingame_player(&mut world, oid as u32, oid, 83425, 148_585, -3406);
         set_level(&mut world, oid, level);
         let html = tvt::on_manager_event(&mut world, oid as u32, oid, "Participate");
         assert_eq!(html.as_deref(), Some(page), "at {level}");
@@ -176,7 +176,7 @@ fn window_close_cancels_for_too_few_participants() {
     tvt::teleport_to_arena(&mut world);
     assert_eq!(world.events.active, None);
     assert_eq!(world.events.tvt.phase, TvtPhase::Inactive);
-    assert!(world.events.tvt.player_list.is_empty());
+    commons::assert_empty!(world.events.tvt.player_list);
     assert!(!world.player(100).registered_on_event);
     // Manager despawned.
     assert!(world.events.tvt.manager_oid.is_none());
@@ -308,7 +308,7 @@ fn resurrect_revives_a_dead_participant_at_their_team_spawn() {
 
     assert!(!world.vitals(victim).dead);
     // Teleported to the red spawn (x is not geo-adjusted, unlike z).
-    assert_eq!(world.position(victim).x, 151536);
+    assert_eq!(world.position(victim).x, 151_536);
 }
 
 #[test]
@@ -415,7 +415,7 @@ fn a_logout_that_empties_a_team_forfeits_the_match() {
 
     // Second red leaves: red empty, blue not → forfeit.
     drop_out(&mut world, reds[1]);
-    assert!(world.events.tvt.red_team.is_empty());
+    commons::assert_empty!(world.events.tvt.red_team);
     assert!(world.events.tvt.team_forfeit);
     advance_ticks(&mut world, 99);
     assert_eq!(world.events.tvt.phase, TvtPhase::Fighting);
@@ -434,7 +434,7 @@ fn a_logout_that_empties_a_team_forfeits_the_match() {
 fn each_phase_arms_a_countdown_that_the_end_cancels() {
     let (mut world, _oids) = started_with_players(3);
     // The fourth is the one whose screen is read.
-    let mut rx = ingame_player(&mut world, 9, 300, 83425, 148585, -3406);
+    let mut rx = ingame_player(&mut world, 9, 300, 83425, 148_585, -3406);
     set_level(&mut world, 300, 85);
     tvt::on_manager_event(&mut world, 9, 300, "Participate");
     tvt::teleport_to_arena(&mut world);
@@ -529,7 +529,7 @@ fn the_arena_manager_buffs_and_heals() {
         1.0,
         "a fighting participant is refused"
     );
-    assert!(live_buffs(&world, player).is_empty());
+    commons::assert_empty!(live_buffs(&world, player));
 
     // Out of combat: the buffs of a fighter class and a full top-up.
     world.objects.add_components(
@@ -670,7 +670,7 @@ fn the_schedule_is_read_from_the_config() {
     let path = "data/scripts/custom/events/TeamVsTeam/config.xml";
     let read = |files: &[(&str, &str)]| data::dist::with_datapack_files(files, tvt::load_schedule);
     assert_eq!(read(&[(path, xml)]), ["0 20 * * *", "30 21 * * 6"]);
-    assert!(read(&[]).is_empty());
+    commons::assert_empty!(read(&[]));
 }
 
 /// **The event's cron schedule arms itself and re-arms on firing.**
@@ -896,7 +896,7 @@ fn a_forfeit_goes_to_the_team_left() {
 }
 
 /// The arena stand-up regroups each side like Java's `StartFight`: old
-/// parties are left, each team becomes parties of ≤7 (FINDERS_KEEPERS), and a
+/// parties are left, each team becomes parties of ≤7 (`FINDERS_KEEPERS`), and a
 /// team bigger than one party gets a command channel holding every party.
 #[test]
 fn teleport_to_arena_groups_teams_into_parties_and_ccs() {

@@ -43,7 +43,7 @@ const BUTTONS: &[Button] = &[
     ("33846-05.htm", Accept),
     (
         "33846-08.html",
-        ShowAndDo(2, &[StoryReward, ExpSp(19688585, 914), Finish]),
+        ShowAndDo(2, &[StoryReward, ExpSp(19_688_585, 914), Finish]),
     ),
 ];
 

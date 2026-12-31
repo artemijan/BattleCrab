@@ -194,7 +194,7 @@ fn the_steam_corridors_fire_stands_still() {
     let (mut world, _all) = seven(99);
     let id = enter(&mut world, STEAM_CORRIDOR);
     let fires = alive(&world, id, 19161);
-    assert!(!fires.is_empty());
+    assert_ne!(fires, [] as [i32; 0]);
     for fire in fires {
         let activity = *world.comp::<SpawnActivity>(fire);
         assert!(!activity.random_walk && !activity.random_animation);

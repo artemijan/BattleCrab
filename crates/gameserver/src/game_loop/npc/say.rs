@@ -53,7 +53,7 @@ pub(crate) fn npc_say_param(world: &World, npc_oid: i32, npc_string_id: i32, par
     broadcast_say(world, npc_oid, NPC_GENERAL, &pkt);
 }
 
-/// The `NpcSay` of an NPC_GENERAL line, with or without its `$s1`; `None`
+/// The `NpcSay` of an `NPC_GENERAL` line, with or without its `$s1`; `None`
 /// for an object with no NPC template.
 fn say_packet(
     world: &World,
@@ -70,7 +70,7 @@ fn say_packet(
 
 /// `npc.broadcastPacket(new CreatureSay(npc, chatType, npcStringId))` with
 /// its string parameters: the scripts that build a `CreatureSay` rather than
-/// an `NpcSay` (PolymorphingOnAttack, Q00457, Kratei's Cube, Freya
+/// an `NpcSay` (`PolymorphingOnAttack`, Q00457, Kratei's Cube, Freya
 /// Celebration). Every known player gets it, whatever the chat type (no 1250
 /// radius), and, it being a `CreatureSay`, a snooped receiver mirrors it.
 pub(crate) fn npc_creature_say(

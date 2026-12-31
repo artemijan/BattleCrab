@@ -57,6 +57,7 @@ pub enum HealCaster {
 /// Unlike the damage formulas, Salvation kept `Heal`'s shot terms
 /// multiplicative (`4 * shotsBonus`).
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn calc_heal(
     m_atk: f64,
     sps: bool,
@@ -71,11 +72,11 @@ pub fn calc_heal(
     let (static_bonus, m_atk_mul) =
         if (shot && caster == HealCaster::PlayerMage) || caster == HealCaster::Summon {
             (
-                mp_consume as f64 * if bss { 2.4 } else { 1.0 },
+                f64::from(mp_consume) * if bss { 2.4 } else { 1.0 },
                 if bss { 4.0 } else { 2.0 } * shots_bonus,
             )
         } else if shot && caster == HealCaster::Npc {
-            (2.4 * mp_consume as f64, 4.0 * shots_bonus)
+            (2.4 * f64::from(mp_consume), 4.0 * shots_bonus)
         } else {
             (
                 0.0,

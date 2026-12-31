@@ -17,9 +17,9 @@ const Q10318: &str = "Q10318_DecayingDarkness";
 const Q10351: &str = "Q10351_OwnerOfHall";
 const Q10354: &str = "Q10354_ResurrectedOwnerOfHall";
 const Q10704: &str = "Q10704_BottleOfOctavisSoul";
-const DOOR_1: i32 = 26210002;
-const DOOR_2: i32 = 26210001;
-const BATTLE: (i32, i32, i32) = (208720, 120576, -10000);
+const DOOR_1: i32 = 26_210_002;
+const DOOR_2: i32 = 26_210_001;
+const BATTLE: (i32, i32, i32) = (208_720, 120_576, -10000);
 
 /// The NPC ids of one arena.
 struct Arena {
@@ -54,7 +54,7 @@ fn place_all(world: &mut World, at: (i32, i32, i32)) {
 fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
     // The doors open before whoever comes near, and close a minute later.
     assert!(!door_open(world, id, DOOR_1));
-    place_all(world, (209450, 120576, -10000));
+    place_all(world, (209_450, 120_576, -10000));
     game_loop::quests::handle_creature_see_sweep(world);
     pass(world, 2);
     assert!(door_open(world, id, DOOR_1) && !door_open(world, id, DOOR_2));
@@ -62,14 +62,14 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
     assert!(door_open(world, id, DOOR_2));
     // F228: one stands between the doors when they close.
     place_all(world, BATTLE);
-    set_position(world, RAID[1], (209100, 120576, -10000));
+    set_position(world, RAID[1], (209_100, 120_576, -10000));
     pass(world, 60);
     appear(world);
     assert!(!door_open(world, id, DOOR_1) && !door_open(world, id, DOOR_2));
     let left = pos_of(world, RAID[1]).unwrap();
     assert_eq!((left.0, left.1), (BATTLE.0, BATTLE.1));
     // Who comes after that is taken there.
-    set_position(world, RAID[2], (210000, 120576, -10000));
+    set_position(world, RAID[2], (210_000, 120_576, -10000));
     game_loop::space::zones::revalidate_zone(world, RAID[2], true);
     let late = pos_of(world, RAID[2]).unwrap();
     assert_eq!((late.0, late.1), (BATTLE.0, BATTLE.1));
@@ -90,8 +90,8 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
         game_loop::npc::walkers::walker_tick(world);
         pass(world, 1);
         let b = pos_of(world, beast).unwrap();
-        west |= b.0 < 206700;
-        east |= b.0 > 207700;
+        west |= b.0 < 206_700;
+        east |= b.0 > 207_700;
         let o = pos_of(world, octavis).unwrap();
         assert!((o.0 - b.0).abs() < 1600 && (o.1 - b.1).abs() < 1600);
     }
@@ -116,7 +116,7 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
         assert!(cast.is_empty(), "{cast:?}");
     }
     npc_do_die(world, octavis, PLAYER);
-    assert!(alive(world, id, arena.beast).is_empty());
+    commons::assert_empty!(alive(world, id, arena.beast));
 
     // F228: whoever struck the last blow leaves, and it goes on.
     place_all(world, BATTLE);
@@ -132,27 +132,27 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
     assert_eq!(instance_of(world, PLAYER), id);
     place_all(world, BATTLE);
 
-    assert!(alive(world, id, arena.gladiator).is_empty());
+    commons::assert_empty!(alive(world, id, arena.gladiator));
     strike(world, second, 0.995);
     pass(world, 8);
     assert_eq!(alive(world, id, arena.gladiator).len(), 1);
-    assert!(door_open(world, id, 26210101));
+    assert!(door_open(world, id, 26_210_101));
     pass(world, 25);
     assert_eq!(alive(world, id, arena.gladiator).len(), 6);
-    assert!(!door_open(world, id, 26210101), "closed behind him");
+    assert!(!door_open(world, id, 26_210_101), "closed behind him");
     for _ in 0..5 {
         pass(world, 30);
         strike(world, second, 0.9);
     }
-    assert!(!alive(world, id, arena.minion).is_empty());
+    assert_ne!(alive(world, id, arena.minion), [] as [i32; 0]);
     let cast = casts(world, second, Some(200), 240);
     assert!(cast.contains(&14026) && cast.contains(&14027), "{cast:?}");
     // One falls just before Octavis does, and does not come back.
     let fallen = alive(world, id, arena.gladiator)[0];
     npc_do_die(world, fallen, PLAYER);
     npc_do_die(world, second, PLAYER);
-    assert!(alive(world, id, arena.gladiator).is_empty());
-    assert!(alive(world, id, arena.minion).is_empty());
+    commons::assert_empty!(alive(world, id, arena.gladiator));
+    commons::assert_empty!(alive(world, id, arena.minion));
     pass(world, 20);
     let last = alive(world, id, arena.octavis[2]);
     assert_eq!(last.len(), 1);

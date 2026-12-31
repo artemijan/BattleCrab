@@ -25,11 +25,10 @@ pub(crate) fn skill_power_mul(world: &World, caster_oid: i32, magic: bool) -> f6
     world
         .objects
         .get_component::<StatModifiers>(&caster_oid)
-        .map(|m| {
+        .map_or(1.0, |m| {
             (1.0 + m.add.get(&stat).copied().unwrap_or(0.0))
                 * m.mul.get(&stat).copied().unwrap_or(1.0)
         })
-        .unwrap_or(1.0)
 }
 
 /// `getStat().getValue(Stat.SKILL_POWER_ADD, 0)` — flat power the damage
@@ -55,7 +54,7 @@ pub(super) fn skill_evasion_dodges(
         .get_component::<StatModifiers>(&target_oid)
         .and_then(|m| m.skill_evasion.get(&skill.magic_type)?.last().copied())
         .unwrap_or(0.0);
-    if chance <= 0.0 || (world.roll(100) as f64) >= chance {
+    if chance <= 0.0 || f64::from(world.roll(100)) >= chance {
         return false;
     }
     let (caster_name, target_name) = (
@@ -134,8 +133,7 @@ pub(in crate::game_loop::skills) fn roll_magic_crit(
     let m_crit_rate = world
         .objects
         .get_component::<CombatStats>(&caster_oid)
-        .map(|c| c.m_crit_hit)
-        .unwrap_or(0.0);
+        .map_or(0.0, |c| c.m_crit_hit);
     let crit_roll = world.roll(1000);
     // `DEFENCE_MAGIC_CRITICAL_RATE`/`_ADD` are the **target's**, read only when
     // the skill has a negative effect.

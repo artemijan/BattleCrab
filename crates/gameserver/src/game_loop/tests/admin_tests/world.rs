@@ -201,7 +201,7 @@ fn stored_announcements_greet_and_repeat() {
     gm(&mut world, 1, "announces remove 1");
     assert!(!world.announcements.by_id.contains_key(&1));
     crate::game_loop::upkeep::announcements::show(&world, 2, 7702);
-    assert!(chat_lines(&drain(&mut user)).is_empty());
+    commons::assert_empty!(chat_lines(&drain(&mut user)));
 }
 
 /// `//geo_pos` with no geodata loaded answers the "no geodata" line (does not
@@ -223,7 +223,7 @@ fn admin_event_trigger_and_playmovie_send_their_packets() {
     gm(&mut world, 1, "event_trigger 21170110 true");
     let got = drain(&mut rx);
     assert!(
-        got.iter().any(|p| is_for(p, 0xCF, 21170110) && p[5] == 1),
+        got.iter().any(|p| is_for(p, 0xCF, 21_170_110) && p[5] == 1),
         "OnEventTrigger 0xCF with the id and enabled byte"
     );
 
@@ -526,7 +526,7 @@ fn admin_geogrid_draws_and_erases_grid() {
     let prims = |pkts: &[Vec<u8>]| -> Vec<usize> {
         pkts.iter()
             .filter(|p| is_ex(p, 0x11))
-            .map(|p| p.len())
+            .map(std::vec::Vec::len)
             .collect()
     };
 
@@ -785,7 +785,7 @@ fn playmovie_movie_holder_bookkeeping() {
 }
 
 /// `//instancedestroy` warns everyone inside with the "destroyed by Game
-/// Master" screen banner before the teleport-out, like Java's AdminInstance.
+/// Master" screen banner before the teleport-out, like Java's `AdminInstance`.
 #[test]
 fn admin_instancedestroy_warns_the_players_inside() {
     let (mut world, _gm_rx, mut inhabitant) = gm_and_other_with_pages(6441, 6442);

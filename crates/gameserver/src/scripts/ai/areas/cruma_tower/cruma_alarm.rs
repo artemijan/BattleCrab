@@ -183,7 +183,7 @@ const CARSUS: i32 = 30483;
 /// The teleport devices of the lower floors.
 const TELEPORT_DEVICE: i32 = 33157;
 /// "You can go to Underground Lv. 3 using the elevator in the back."
-const YOU_CAN_GO_TO_UNDERGROUND_LV_3: i32 = 1802656;
+const YOU_CAN_GO_TO_UNDERGROUND_LV_3: i32 = 1_802_656;
 const MESSAGE: &str = "MESSAGE";
 const MESSAGE_MS: u64 = 15_000;
 
@@ -246,19 +246,18 @@ impl QuestScript for CrumaTower {
                 .map(|n| n.trim().parse().ok())
                 .collect::<Option<Vec<i32>>>()
         });
-        match spot.as_deref() {
-            Some(&[x, y, z, ..]) => {
-                if ctx
-                    .world
-                    .objects
-                    .has_component::<data::model::Player>(&attacker)
-                {
-                    crate::game_loop::combat::death::teleport_player(ctx.world, attacker, x, y, z);
-                } else {
-                    crate::game_loop::npc::relocate_npc(ctx.world, attacker, x, y, z, 0);
-                }
+        if let Some(&[x, y, z, ..]) = spot.as_deref() {
+            if ctx
+                .world
+                .objects
+                .has_component::<data::model::Player>(&attacker)
+            {
+                crate::game_loop::combat::death::teleport_player(ctx.world, attacker, x, y, z);
+            } else {
+                crate::game_loop::npc::relocate_npc(ctx.world, attacker, x, y, z, 0);
             }
-            _ => tracing::warn!("Invalid location for Cruma Tower teleport device."),
+        } else {
+            tracing::warn!("Invalid location for Cruma Tower teleport device.");
         }
         None
     }

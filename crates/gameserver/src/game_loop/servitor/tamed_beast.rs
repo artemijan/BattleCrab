@@ -73,8 +73,8 @@ pub(crate) fn spawn_tamed_beast(
     Some(oid)
 }
 
-/// `Player.onTeleported`: "for (TamedBeast tamedBeast : _tamedBeast)
-/// tamedBeast.deleteMe()" — a teleport sends the owner's beasts away rather
+/// `Player.onTeleported`: "for (`TamedBeast` tamedBeast : _tamedBeast)
+/// `tamedBeast.deleteMe()`" — a teleport sends the owner's beasts away rather
 /// than leaving them to trot across the map.
 pub(crate) fn despawn_owned_beasts(world: &mut World, owner: i32) {
     let mut beasts = Vec::new();

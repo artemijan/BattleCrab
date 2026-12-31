@@ -232,6 +232,6 @@ mod tests {
         assert_eq!(arenas[0].battle, [(2, 0, 0), (3, 0, 0)]);
         assert_eq!(arenas[0].watchers, [(4, 0, 0)]);
         assert_eq!(arenas[1].battle, [(6, 0, 0)]);
-        assert!(arenas[1].wait.is_empty());
+        commons::assert_empty!(arenas[1].wait);
     }
 }

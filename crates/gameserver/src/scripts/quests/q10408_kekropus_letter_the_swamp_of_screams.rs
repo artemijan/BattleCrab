@@ -17,8 +17,8 @@ const SOE_TOWN_OF_RUNE: i32 = 37117;
 const SOE_SWAMP_OF_SCREAMS: i32 = 37030;
 
 const MIN_LEVEL: i32 = 65;
-const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_70: i32 = 1802571;
-const SWAMP_OF_SCREAMS_IS_A_GOOD_HUNTING_ZONE: i32 = 1802557;
+const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_70: i32 = 1_802_571;
+const SWAMP_OF_SCREAMS_IS_A_GOOD_HUNTING_ZONE: i32 = 1_802_557;
 
 pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     name: QUEST_NAME,
@@ -37,7 +37,7 @@ pub(in crate::scripts) const QUEST: KekropusLetter = KekropusLetter {
     ext: ["html", "html"],
     reward_page: "02",
     scrolls: [SOE_TOWN_OF_RUNE, SOE_SWAMP_OF_SCREAMS],
-    reward: (942690, 226),
+    reward: (942_690, 226),
     reward_level: MIN_LEVEL,
     farewell: GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_70,
     good_hunting_zone: SWAMP_OF_SCREAMS_IS_A_GOOD_HUNTING_ZONE,

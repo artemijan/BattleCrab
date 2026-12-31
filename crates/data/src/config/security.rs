@@ -97,11 +97,12 @@ impl IniSection for SecurityConfig {
             ),
             max_connections_per_ip: p.get_int("MaxConnectionsPerIP", d.max_connections_per_ip),
             fast_connection_limit: p.get_int("FastConnectionLimit", d.fast_connection_limit),
-            normal_connection_time: p
-                .get_int("NormalConnectionTime", d.normal_connection_time as i32)
-                as i64,
-            fast_connection_time: p.get_int("FastConnectionTime", d.fast_connection_time as i32)
-                as i64,
+            normal_connection_time: i64::from(
+                p.get_int("NormalConnectionTime", d.normal_connection_time as i32),
+            ),
+            fast_connection_time: i64::from(
+                p.get_int("FastConnectionTime", d.fast_connection_time as i32),
+            ),
             enable_packet_rate_limit: p
                 .get_bool("EnablePacketRateLimit", d.enable_packet_rate_limit),
             max_packets_per_second: p

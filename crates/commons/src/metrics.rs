@@ -35,6 +35,7 @@ impl Counter {
         self.0.fetch_add(n, Ordering::Relaxed);
     }
 
+    #[must_use]
     pub fn get(&self) -> u64 {
         self.0.load(Ordering::Relaxed)
     }
@@ -49,6 +50,7 @@ impl Gauge {
         self.0.store(v, Ordering::Relaxed);
     }
 
+    #[must_use]
     pub fn get(&self) -> u64 {
         self.0.load(Ordering::Relaxed)
     }
@@ -120,11 +122,13 @@ fn slot(name: &str, kind: Kind) -> Arc<AtomicU64> {
 
 /// Get-or-create. Hold the returned handle in a hot path rather than calling
 /// this per event — the lookup takes a lock, the handle does not.
+#[must_use]
 pub fn counter(name: &str) -> Counter {
     Counter(slot(name, Kind::Counter))
 }
 
 /// Get-or-create, as [`counter`].
+#[must_use]
 pub fn gauge(name: &str) -> Gauge {
     Gauge(slot(name, Kind::Gauge))
 }
@@ -138,6 +142,7 @@ pub struct Reading {
 }
 
 /// Every metric, its kind and its current value, sorted by name.
+#[must_use]
 pub fn readings() -> Vec<Reading> {
     lock(registry())
         .iter()
@@ -205,7 +210,7 @@ mod tests {
         counter("test_kind_counter").incr();
         gauge("test_kind_gauge").set(7);
         // Re-fetching under the other kind shares the slot, not the kind.
-        gauge("test_kind_counter");
+        let _ = gauge("test_kind_counter");
         let all = readings();
         let find = |n: &str| all.iter().find(|r| r.name == n).cloned().unwrap();
         assert_eq!(find("test_kind_counter").kind, Kind::Counter);

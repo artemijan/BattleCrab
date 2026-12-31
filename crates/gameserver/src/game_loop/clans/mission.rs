@@ -336,7 +336,7 @@ fn request_reward(world: &mut World, oid: i32, m: &DailyMission) -> bool {
     true
 }
 
-/// `RequestExPledgeMissionReward` (ex 0x143, PlayerAction flood slot): claim
+/// `RequestExPledgeMissionReward` (ex 0x143, `PlayerAction` flood slot): claim
 /// every displayable, unclaimed mission filed under `id`, answering each with
 /// its info row; then the claim count.
 pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
@@ -456,7 +456,7 @@ pub(crate) fn on_attackable_kill(world: &mut World, killer: i32, npc_oid: i32) {
     }
     let is_raid = crate::game_loop::npc::npc_id_of(world, npc_oid)
         .and_then(|id| world.data.npc_data.get(id))
-        .is_some_and(|t| t.is_raid());
+        .is_some_and(data::npc_data::NpcTemplate::is_raid);
     if !is_raid || helpers::instance_of(world, npc_oid) <= 0 {
         return;
     }

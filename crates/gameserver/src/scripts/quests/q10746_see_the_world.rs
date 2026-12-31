@@ -18,14 +18,14 @@ const SOULSHOT: i32 = 1463;
 const SPIRITSHOT: i32 = 3948;
 const SCROLL_OF_ESCAPE: i32 = 736;
 const PAULINA_EQUIPMENT_SET: i32 = 46849;
-const GLUDIN_VILLAGE: (i32, i32, i32) = (-80684, 149770, -3040);
+const GLUDIN_VILLAGE: (i32, i32, i32) = (-80684, 149_770, -3040);
 
 const MIN_LEVEL: i32 = 19;
 const MAX_LEVEL: i32 = 25;
 /// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
-const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1802620;
+const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1_802_620;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -92,8 +92,8 @@ impl QuestScript for Q10746SeeTheWorld {
                 ctx.give_items(SPIRITSHOT, 1500);
                 ctx.give_items(SCROLL_OF_ESCAPE, 10);
                 ctx.give_items(PAULINA_EQUIPMENT_SET, 1);
-                ctx.give_adena(147600, true);
-                ctx.add_exp_and_sp(161998, 5);
+                ctx.give_adena(147_600, true);
+                ctx.add_exp_and_sp(161_998, 5);
                 ctx.send_screen_message_npc_string(
                     CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY,
                     TOP_CENTER,

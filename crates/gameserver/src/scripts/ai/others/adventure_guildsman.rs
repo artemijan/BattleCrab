@@ -1,4 +1,4 @@
-//! AdventureGuildsman — port of `ai/others/AdventureGuildsman`. The town
+//! `AdventureGuildsman` — port of `ai/others/AdventureGuildsman`. The town
 //! Adventure Guildsman: PC-point buffs, the PC Café lottery ticket and its
 //! prize trades, the voucher-for-seal trades of the awakened, and the
 //! R-grade talisman multisells by class group.

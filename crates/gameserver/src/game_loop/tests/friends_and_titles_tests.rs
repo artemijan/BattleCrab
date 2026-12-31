@@ -80,7 +80,7 @@ fn an_offline_detail_goes_through_the_db() {
         exop::REQUEST_FRIEND_DETAIL_INFO,
         &name_body("offline"),
     );
-    assert!(drain(&mut a_rx).is_empty());
+    commons::assert_empty!(drain(&mut a_rx));
     assert!(drain_db(&mut db).iter().any(|c| matches!(
         c,
         db::DbCommand::LoadCharDetail {
@@ -117,7 +117,7 @@ fn contacts_add_refuse_and_delete() {
             1,
             exop::REQUEST_EX_ADD_CONTACT_TO_CONTACT_LIST,
             &name_body(name),
-        )
+        );
     };
     add(&mut world, "P7952");
     assert_eq!(world.comp::<Contacts>(A).0, vec!["P7952".to_string()]);
@@ -150,7 +150,7 @@ fn contacts_add_refuse_and_delete() {
         exop::REQUEST_EX_DELETE_CONTACT_FROM_CONTACT_LIST,
         &name_body("P7952"),
     );
-    assert!(world.comp::<Contacts>(A).0.is_empty());
+    commons::assert_empty!(world.comp::<Contacts>(A).0);
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn contacts_need_mail() {
     let (mut world, _db, mut a_rx, _b) = world_of_two();
     world.cfg.general.allow_mail = false;
     send_ex(&mut world, 1, exop::REQUEST_EX_SHOW_CONTACT_LIST, &[]);
-    assert!(drain(&mut a_rx).is_empty());
+    commons::assert_empty!(drain(&mut a_rx));
 }
 
 #[test]
@@ -179,12 +179,12 @@ fn the_color_title_item_buys_a_title() {
     drain(&mut a_rx);
     send_ex(&mut world, 1, exop::REQUEST_CHANGE_NICKNAME_COLOR, &brave);
     let p = world.player(A);
-    assert_eq!((p.title.as_str(), p.title_color), ("Brave", 0x97F8FC));
+    assert_eq!((p.title.as_str(), p.title_color), ("Brave", 0x0097_F8FC));
     assert_eq!(count_of_item(&world, A, COLOR_TITLE), 0);
 
     send_ex(&mut world, 1, exop::REQUEST_RESET_NICKNAME, &[]);
     let p = world.player(A);
-    assert_eq!((p.title.as_str(), p.title_color), ("", 0xFFFF77));
+    assert_eq!((p.title.as_str(), p.title_color), ("", 0x00FF_FF77));
     assert!(has_opcode(
         &drain(&mut a_rx),
         server_packets::opcodes::NICK_NAME_CHANGED

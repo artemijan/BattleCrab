@@ -15,7 +15,7 @@ const ANDY: i32 = 33845;
 const SOE_OREN: i32 = 39574;
 const SOE_SEA_OF_SPORES: i32 = 39575;
 
-const GROW_STRONGER_UNTIL_NAVARI_AT_LV_58: i32 = 1802673;
+const GROW_STRONGER_UNTIL_NAVARI_AT_LV_58: i32 = 1_802_673;
 
 pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     name: QUEST_NAME,
@@ -33,7 +33,7 @@ pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     npcs: [HOLINT, ANDY],
     scrolls: [SOE_OREN, SOE_SEA_OF_SPORES],
     scroll_hint: None,
-    reward_exp: 635250,
+    reward_exp: 635_250,
     reward_sp: 152,
     farewell: GROW_STRONGER_UNTIL_NAVARI_AT_LV_58,
     answers: Answers::PagesOnly,

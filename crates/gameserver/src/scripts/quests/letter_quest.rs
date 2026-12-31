@@ -18,8 +18,8 @@ use crate::scripts::quests::q10751_winds_of_fate_encounters::{
 };
 use network::server_packets::{quest_sounds, sm_ids};
 
-const QUEEN_NAVARI_HAS_SENT_A_LETTER: i32 = 575500;
-const KEKROPUS_LETTER_HAS_ARRIVED: i32 = 539051;
+const QUEEN_NAVARI_HAS_SENT_A_LETTER: i32 = 575_500;
+const KEKROPUS_LETTER_HAS_ARRIVED: i32 = 539_051;
 
 /// The fields Java's subclasses set in their constructors.
 pub(in crate::scripts) struct Letter {

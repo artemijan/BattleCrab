@@ -9,7 +9,7 @@ const SIZRAK: i32 = 33_669;
 
 pub(crate) const PLAYER: i32 = 7401;
 
-pub(crate) const SPOT: (i32, i32, i32) = (-114500, 255000, -1440);
+pub(crate) const SPOT: (i32, i32, i32) = (-114_500, 255_000, -1440);
 
 /// An NPC next to the player.
 pub(crate) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
@@ -144,7 +144,7 @@ pub(crate) fn open_chat(world: &mut World, npc: i32) {
     handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Chat 0")));
 }
 
-/// The talk_page `quest` answers a talk with.
+/// The `talk_page` `quest` answers a talk with.
 pub(crate) fn talk_page(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,

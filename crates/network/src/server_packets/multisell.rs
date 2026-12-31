@@ -43,6 +43,7 @@ const FLAG_SHOW_ALL: i32 = 32;
 /// declares `applyTaxes`, so the price displayed is the price charged.
 ///
 /// `infos` runs parallel to `rows`: each row's `itemEnchantment`, if any.
+#[must_use]
 pub fn multi_sell_list(
     list: &MultisellList,
     rows: &[PreparedRow],
@@ -61,11 +62,11 @@ pub fn multi_sell_list(
     w.write_i32(list.list_id);
     w.write_u8(0); // `ShowType`
     w.write_i32(1 + (index / PAGE_SIZE) as i32); // page, from 1
-    w.write_i32(finished as i32);
+    w.write_i32(i32::from(finished));
     w.write_i32(PAGE_SIZE as i32);
     w.write_i32(size as i32);
     w.write_u8(0); // `ShowVariationItem`
-    w.write_u8(list.is_chance_multisell as u8);
+    w.write_u8(u8::from(list.is_chance_multisell));
     w.write_i32(FLAG_SHOW_ALL);
 
     for i in 0..size {
@@ -80,7 +81,7 @@ pub fn multi_sell_list(
         let same_kind = |id: i32| info_kind.is_some() && items.get(id).map(|t| t.kind) == info_kind;
         // The entry id addresses the *row* (Java indexes its prepared list).
         w.write_i32(row_index as i32 + 1); // entry id, from 1
-        w.write_u8(entry.stackable as u8);
+        w.write_u8(u8::from(entry.stackable));
         // Echoed back by `MultiSellChoose`.
         w.write_i16(info.map_or(0, |i| i.enchant_level) as i16);
         write_item_info(&mut w, info.as_ref(), items);
@@ -88,36 +89,30 @@ pub fn multi_sell_list(
         w.write_i16(entry.ingredients.len() as i16);
 
         for product in &entry.products {
-            match items.get(product.id) {
-                Some(t) => {
-                    w.write_i32(product.id); // displayId == id on this dist
-                    w.write_i64(t.body_part);
-                    w.write_i16(t.type2 as i16);
-                }
-                None => {
-                    w.write_i32(product.id);
-                    w.write_i64(0);
-                    w.write_i16(65535u16 as i16);
-                }
+            if let Some(t) = items.get(product.id) {
+                w.write_i32(product.id); // displayId == id on this dist
+                w.write_i64(t.body_part);
+                w.write_i16(t.type2 as i16);
+            } else {
+                w.write_i32(product.id);
+                w.write_i64(0);
+                w.write_i16(65535u16 as i16);
             }
             let display = info.filter(|_| list.maintain_enchantment && same_kind(product.id));
             w.write_i64(list.product_count(product));
             w.write_i16(display_enchant(product.enchant_level, display.as_ref()));
             // `(int) Math.ceil(chance)`; NaN/None → 0 (display-only product).
-            w.write_i32(product.chance.map(|c| c.ceil() as i32).unwrap_or(0));
+            w.write_i32(product.chance.map_or(0, |c| c.ceil() as i32));
             write_item_info(&mut w, display.as_ref(), items);
         }
 
         for ingredient in &entry.ingredients {
-            match items.get(ingredient.id) {
-                Some(t) => {
-                    w.write_i32(ingredient.id);
-                    w.write_i16(t.type2 as i16);
-                }
-                None => {
-                    w.write_i32(ingredient.id);
-                    w.write_i16(65535u16 as i16);
-                }
+            if let Some(t) = items.get(ingredient.id) {
+                w.write_i32(ingredient.id);
+                w.write_i16(t.type2 as i16);
+            } else {
+                w.write_i32(ingredient.id);
+                w.write_i16(65535u16 as i16);
             }
             let display = info.filter(|_| same_kind(ingredient.id));
             w.write_i64(list.ingredient_count_taxed(ingredient, tax_rate));
@@ -162,6 +157,7 @@ fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>, items: &It
 }
 
 /// Port of `serverpackets/ExMultiSellResult`.
+#[must_use]
 pub fn ex_multi_sell_result(success: bool, ty: i32, count: i32) -> Vec<u8> {
-    opcodes::EX_MULTISELL_RESULT.packet(&[U8(success as u8), I32(ty), I32(count)])
+    opcodes::EX_MULTISELL_RESULT.packet(&[U8(u8::from(success)), I32(ty), I32(count)])
 }

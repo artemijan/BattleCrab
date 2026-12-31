@@ -17,6 +17,7 @@ pub mod enchant_result {
 
 /// Port of `serverpackets/ChooseInventoryItem` — tells the client to open the
 /// enchant window for scroll `item_id` (sent by the `EnchantScrolls` handler).
+#[must_use]
 pub fn choose_inventory_item(item_id: i32) -> Vec<u8> {
     opcodes::CHOOSE_INVENTORY_ITEM.ints(&[item_id])
 }
@@ -24,24 +25,28 @@ pub fn choose_inventory_item(item_id: i32) -> Vec<u8> {
 /// Port of `serverpackets/ExPutEnchantScrollItemResult` — acks the
 /// scroll+target selection (`result` = scroll object id on success, 0 on
 /// failure).
+#[must_use]
 pub fn ex_put_enchant_scroll_item_result(result: i32) -> Vec<u8> {
     opcodes::EX_PUT_ENCHANT_SCROLL_ITEM_RESULT.ints(&[result])
 }
 
 /// Port of `serverpackets/ExPutEnchantTargetItemResult` — acks the target-item
 /// selection (`result` = target object id on success, 0 on failure).
+#[must_use]
 pub fn ex_put_enchant_target_item_result(result: i32) -> Vec<u8> {
     opcodes::EX_PUT_ENCHANT_TARGET_ITEM_RESULT.ints(&[result])
 }
 
 /// Port of `serverpackets/ExPutEnchantSupportItemResult` — acks the support
 /// selection (`result` = support object id on success, 0 on failure).
+#[must_use]
 pub fn ex_put_enchant_support_item_result(result: i32) -> Vec<u8> {
     opcodes::EX_PUT_ENCHANT_SUPPORT_ITEM_RESULT.ints(&[result])
 }
 
 /// Port of `serverpackets/ExRemoveEnchantSupportItemResult` — acks clearing the
 /// support (empty body, Java `STATIC_PACKET`).
+#[must_use]
 pub fn ex_remove_enchant_support_item_result() -> Vec<u8> {
     opcodes::EX_REMOVE_ENCHANT_SUPPORT_ITEM_RESULT.packet(&[])
 }
@@ -51,6 +56,7 @@ pub fn ex_remove_enchant_support_item_result() -> Vec<u8> {
 /// the item's resulting level (success/safe/blessed). The three trailing shorts
 /// are the augment option ids — always 0 for a plain item
 /// (`Item.DEFAULT_ENCHANT_OPTIONS`).
+#[must_use]
 pub fn enchant_result(
     result: i32,
     crystal: i32,

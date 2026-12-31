@@ -356,7 +356,7 @@ fn a_physical_skill_is_softened_by_the_weapon_trait_too() {
             race_modifier: 1.0,
         }];
 
-        let max = world.vitals(NPC_OID).max_hp as f64;
+        let max = f64::from(world.vitals(NPC_OID).max_hp);
         world.vitals_mut(NPC_OID).cur_hp = max;
         world.force_rolls([0, 50]);
         effects::apply_skill_effects(&mut world, ATTACKER, NPC_OID, &skill);

@@ -1,5 +1,5 @@
 //! `hexid.txt` — the game server's identity on the login server
-//! (`Config` HEXID_FILE block + `LoginServerThread` constructor).
+//! (`Config` `HEXID_FILE` block + `LoginServerThread` constructor).
 
 use commons::config::PropertiesParser;
 use commons::util::{generate_hex, hexid_from_string, hexid_to_string};
@@ -17,10 +17,12 @@ pub struct HexId {
 impl HexId {
     /// Java: if `hexid.txt` has `HexID`+`ServerID`, use them and `SERVER_ID`;
     /// otherwise generate a fresh 16-byte hexid and use `RequestServerID`.
+    #[must_use]
     pub fn load(request_id: i32) -> Self {
         Self::load_from("", request_id)
     }
 
+    #[must_use]
     pub fn load_from(root: &str, request_id: i32) -> Self {
         let path = format!("{root}{HEXID_FILE}");
         if std::path::Path::new(&path).exists() {

@@ -27,12 +27,12 @@ const ESCAPE_DEVICE: i32 = 32947;
 const PORTAL: i32 = 32944;
 /// Each with the door it closes, the one it opens and the guards it calls.
 const TIME_BOMBS: [(i32, Option<i32>, i32, &str); 3] = [
-    (32951, None, 26190001, "timebomb_1_guards"),
-    (32952, Some(26190001), 26190006, "timebomb_2_guards"),
-    (32953, Some(26190006), DOOR_3, "timebomb_3_guards"),
+    (32951, None, 26_190_001, "timebomb_1_guards"),
+    (32952, Some(26_190_001), 26_190_006, "timebomb_2_guards"),
+    (32953, Some(26_190_006), DOOR_3, "timebomb_3_guards"),
 ];
-const DOOR_3: i32 = 26190005;
-const DOOR_4: i32 = 26190004;
+const DOOR_3: i32 = 26_190_005;
+const DOOR_4: i32 = 26_190_004;
 const PAWN: i32 = 22985;
 const LATTICE: i32 = 32955;
 const JOSEPHINA: i32 = 32956;
@@ -45,41 +45,41 @@ const MOVIE_SPEZION_WAKES: i32 = 53;
 
 type Spot = (i32, i32, i32);
 
-const ORBIS: Spot = (213242, 53235, -8213);
-const LAIR: Spot = (184972, 144176, -11755);
-const SPEZION_SPOT: (i32, i32, i32, i32) = (184901, 143307, -11761, 0);
+const ORBIS: Spot = (213_242, 53235, -8213);
+const LAIR: Spot = (184_972, 144_176, -11755);
+const SPEZION_SPOT: (i32, i32, i32, i32) = (184_901, 143_307, -11761, 0);
 const DEVICE_SPOTS: [Spot; 8] = [
-    (212276, 115403, -816),
-    (213494, 116823, -831),
-    (219057, 112289, -1233),
-    (218010, 109434, -1223),
-    (217812, 119060, -1690),
-    (219287, 118906, -1671),
-    (210842, 120480, -1239),
-    (207996, 117838, -1239),
+    (212_276, 115_403, -816),
+    (213_494, 116_823, -831),
+    (219_057, 112_289, -1233),
+    (218_010, 109_434, -1223),
+    (217_812, 119_060, -1690),
+    (219_287, 118_906, -1671),
+    (210_842, 120_480, -1239),
+    (207_996, 117_838, -1239),
 ];
 const ARRIVAL_SPOTS: [Spot; 11] = [
-    (212423, 115695, -825),
-    (212445, 114285, -829),
-    (213656, 113256, -825),
-    (217769, 110626, -1268),
-    (218588, 110497, -1237),
-    (218591, 111554, -1235),
-    (218186, 120196, -1666),
-    (217028, 118864, -1670),
-    (209554, 118818, -1274),
-    (210374, 118688, -1243),
-    (209795, 117626, -1229),
+    (212_423, 115_695, -825),
+    (212_445, 114_285, -829),
+    (213_656, 113_256, -825),
+    (217_769, 110_626, -1268),
+    (218_588, 110_497, -1237),
+    (218_591, 111_554, -1235),
+    (218_186, 120_196, -1666),
+    (217_028, 118_864, -1670),
+    (209_554, 118_818, -1274),
+    (210_374, 118_688, -1243),
+    (209_795, 117_626, -1229),
 ];
 const LIZARD_SPOTS: [Spot; 8] = [
-    (213003, 114101, -814),
-    (214256, 113238, -833),
-    (217713, 112080, -1233),
-    (218794, 109451, -1221),
-    (218232, 118350, -1675),
-    (218236, 117922, -1662),
-    (209498, 120271, -1239),
-    (208832, 117624, -1237),
+    (213_003, 114_101, -814),
+    (214_256, 113_238, -833),
+    (217_713, 112_080, -1233),
+    (218_794, 109_451, -1221),
+    (218_232, 118_350, -1675),
+    (218_236, 117_922, -1662),
+    (209_498, 120_271, -1239),
+    (208_832, 117_624, -1237),
 ];
 
 /// How far the party is, which is where the portal leads.
@@ -93,12 +93,12 @@ const MINUTES: &str = "minutes";
 
 const TOP_CENTER: i32 = 2;
 // NpcStringIds
-const YOU_NEED_TO_FIND_ESCAPE_DEVICE: i32 = 1811149;
-const ESCAPE_DEVICE_IS_MOVED: i32 = 1811150;
-const A_DOOR_OPENS_SOMEWHERE: i32 = 1811151;
-const DOOR_OPEN_STAY_WITH_THE_BOMB: i32 = 1811152;
-const ONLY_CHANGES_IN_THE_LIGHT: i32 = 1811153;
-const THE_DOOR_IS_OPEN: i32 = 1811154;
+const YOU_NEED_TO_FIND_ESCAPE_DEVICE: i32 = 1_811_149;
+const ESCAPE_DEVICE_IS_MOVED: i32 = 1_811_150;
+const A_DOOR_OPENS_SOMEWHERE: i32 = 1_811_151;
+const DOOR_OPEN_STAY_WITH_THE_BOMB: i32 = 1_811_152;
+const ONLY_CHANGES_IN_THE_LIGHT: i32 = 1_811_153;
+const THE_DOOR_IS_OPEN: i32 = 1_811_154;
 
 pub struct PrisonOfDarkness;
 

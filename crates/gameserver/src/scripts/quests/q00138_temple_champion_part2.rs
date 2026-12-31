@@ -100,7 +100,7 @@ impl QuestScript for Q00138TempleChampionPart2 {
                 }
                 ctx.give_adena(84593, true);
                 if ctx.player_level() < MAX_LEVEL {
-                    ctx.add_exp_and_sp(187062, 20);
+                    ctx.add_exp_and_sp(187_062, 20);
                 }
                 ctx.exit_quest(false, true);
             }

@@ -148,7 +148,7 @@ impl QuestScript for AdventurerDailyHunt {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         kills::without_npc(ctx, |ctx| {
-            kills::collect(ctx, 1, (self.item, self.needed, 0.4), true)
+            kills::collect(ctx, 1, (self.item, self.needed, 0.4), true);
         });
     }
 }

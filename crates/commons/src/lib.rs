@@ -20,3 +20,15 @@ pub mod shutdown;
 pub mod system_messages;
 pub mod tls;
 pub mod util;
+
+/// `assert!(x.is_empty())` that shows what `x` held.
+#[macro_export]
+macro_rules! assert_empty {
+    ($held:expr $(,)?) => {
+        $crate::assert_empty!($held, "expected nothing")
+    };
+    ($held:expr, $($why:tt)+) => {{
+        let held = &$held;
+        assert!(held.is_empty(), "{}: {held:?}", format_args!($($why)+));
+    }};
+}

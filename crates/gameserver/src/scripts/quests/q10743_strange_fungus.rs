@@ -28,7 +28,7 @@ const ERTHEIA: i32 = 6;
 const EVOLVED_SPAWN_VAR: &str = "EvolvedSpawn";
 const KILL_COUNT_VAR: &str = "KillCount";
 const TOP_CENTER: i32 = 2;
-const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1802620;
+const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1_802_620;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

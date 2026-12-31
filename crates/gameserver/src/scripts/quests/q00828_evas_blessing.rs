@@ -23,11 +23,11 @@ const CAPTIVES: [i32; 32] = [
 ];
 const GLUDIN_HERO_REWARD: i32 = 46375;
 const MIN_LEVEL: i32 = 100;
-/// The NpcString of the counter in the quest log.
+/// The `NpcString` of the counter in the quest log.
 const LOG: (i32, bool) = (82811, true);
-const WHAT_WHO_ARE_YOU: i32 = 1802979;
-const WE_MUST_ALERT_THE_COMMANDER_ABOUT_THESE_INTRUDERS: i32 = 1802980;
-const ALERT_EVERYONE: i32 = 1802981;
+const WHAT_WHO_ARE_YOU: i32 = 1_802_979;
+const WE_MUST_ALERT_THE_COMMANDER_ABOUT_THESE_INTRUDERS: i32 = 1_802_980;
+const ALERT_EVERYONE: i32 = 1_802_981;
 
 const CAPTIVES_TEXT: [i32; 3] = [
     WHAT_WHO_ARE_YOU,
@@ -49,7 +49,7 @@ const BUTTONS: &[Button] = &[
             2,
             &[
                 GiveRated(GLUDIN_HERO_REWARD, 1),
-                ExpSp(2422697985, 5814450),
+                ExpSp(2_422_697_985, 5_814_450),
                 FinishDaily,
             ],
         ),

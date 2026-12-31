@@ -350,7 +350,7 @@ pub(in crate::scripts) fn count_each(ctx: &mut QuestCtx, cond: i32, var: &str, n
 }
 
 /// The rows of a kill counter, as `npc_log_list` answers them: the npc or
-/// NpcString it is for, whether it is an NpcString, and the count.
+/// `NpcString` it is for, whether it is an `NpcString`, and the count.
 pub(in crate::scripts) type KillLog = Vec<(i32, bool, i32)>;
 
 /// The count in `var` on one line, at `cond` only.

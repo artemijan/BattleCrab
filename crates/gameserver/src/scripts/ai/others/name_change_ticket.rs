@@ -1,4 +1,4 @@
-//! NameChangeTicket — port of `ai/others/NameChangeTicket`. The ticket's page
+//! `NameChangeTicket` — port of `ai/others/NameChangeTicket`. The ticket's page
 //! (`data/html/item/23622.htm`) sends `item_<objectId>_Script
 //! NameChangeTicket <name>`; a player holding a ticket is renamed and the
 //! ticket spent.

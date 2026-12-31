@@ -31,9 +31,7 @@ fn main() {
     // instead of baking in a stale bundle.
     println!("cargo:rerun-if-changed={}", dist.display());
 
-    let is_empty = std::fs::read_dir(&dist)
-        .map(|mut entries| entries.next().is_none())
-        .unwrap_or(true);
+    let is_empty = std::fs::read_dir(&dist).map_or(true, |mut entries| entries.next().is_none());
 
     if is_empty {
         println!(

@@ -15,7 +15,7 @@ const NAMO: i32 = 33973;
 const SOE_TOWN_OF_GIRAN: i32 = 39586;
 const SOE_DRAGON_VALLEY: i32 = 39587;
 
-const YOU_HAVE_COMPLETED_ALL_OF_QUEEN_NAVARIS_LETTER: i32 = 1802678;
+const YOU_HAVE_COMPLETED_ALL_OF_QUEEN_NAVARIS_LETTER: i32 = 1_802_678;
 
 pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     name: QUEST_NAME,
@@ -23,7 +23,7 @@ pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     letter: Letter {
         quest_id: 10798,
         start_soe: SOE_TOWN_OF_GIRAN,
-        teleport: (86674, 148630, -3401),
+        teleport: (86674, 148_630, -3401),
         ertheia: true,
         start_sound: "Npcdialog1.serenia_quest_11",
         min_level: 81,
@@ -33,7 +33,7 @@ pub(in crate::scripts) const QUEST: QueenLetter = QueenLetter {
     npcs: [MAXIMILIAN, NAMO],
     scrolls: [SOE_TOWN_OF_GIRAN, SOE_DRAGON_VALLEY],
     scroll_hint: None,
-    reward_exp: 1277640,
+    reward_exp: 1_277_640,
     reward_sp: 306,
     farewell: YOU_HAVE_COMPLETED_ALL_OF_QUEEN_NAVARIS_LETTER,
     answers: Answers::PagesOnly,

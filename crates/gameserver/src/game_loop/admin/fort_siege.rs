@@ -9,6 +9,7 @@ use crate::game_loop::fort::{self, Registration};
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use network::server_packets::{SmParam, sm_ids};
+use std::fmt::Write as _;
 
 pub(super) fn admin_fort_siege(
     world: &mut World,
@@ -88,10 +89,11 @@ pub(super) fn admin_fort_siege(
 fn show_forts(world: &mut World, client_id: u32) {
     let mut cells = String::new();
     for (i, fort) in world.forts.values().enumerate() {
-        cells.push_str(&format!(
+        let _ = write!(
+            cells,
             "<td fixwidth=90><a action=\"bypass -h admin_fortsiege {0}\">{1} id: {0}</a></td>",
             fort.id, fort.name
-        ));
+        );
         if (i + 1) % 3 == 0 {
             cells.push_str("</tr><tr>");
         }

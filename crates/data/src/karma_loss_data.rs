@@ -27,12 +27,14 @@ impl Default for KarmaLossData {
 
 impl KarmaLossData {
     /// The table under this dist's shipped `MaximumPlayerLevel`.
+    #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         Self::load_from_with(file_path, crate::experience::DIST_PLAYER_MAXIMUM_LEVEL)
     }
 
     /// `player_maximum_level` is Java's `PlayerConfig.PLAYER_MAXIMUM_LEVEL`,
     /// already incremented.
+    #[must_use]
     pub fn load_from_with(root: &str, player_maximum_level: i32) -> Self {
         let content = crate::xml::read_required("KarmaLossData", root, KARMA_LOSS_FILE);
         Self {
@@ -47,11 +49,13 @@ impl KarmaLossData {
 
     /// Java `KarmaLossData.getModifier(level)`: at or past the bound, the last
     /// slot.
+    #[must_use]
     pub fn modifier(&self, level: i32) -> f64 {
         self.modifiers.at(level)
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn empty() -> Self {
         Self {
             modifiers: LevelTable::empty(),

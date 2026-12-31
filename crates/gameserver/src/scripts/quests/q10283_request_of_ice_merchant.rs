@@ -18,8 +18,8 @@ pub const QUEST_NAME: &str = "Q10283_RequestOfIceMerchant";
 const RAFFORTY: i32 = 32020;
 const KIER: i32 = 32022;
 const JINIA: i32 = 32760;
-const JINIA_SPAWN: (i32, i32, i32, i32) = (104473, -107549, -3695, 44954);
-const MOVE_TO_END: (i32, i32, i32) = (104457, -107010, -3698);
+const JINIA_SPAWN: (i32, i32, i32, i32) = (104_473, -107_549, -3695, 44954);
+const MOVE_TO_END: (i32, i32, i32) = (104_457, -107_010, -3698);
 const MIN_LEVEL: i32 = 82;
 
 /// On Kier: the Jinia he brought out.

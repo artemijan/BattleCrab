@@ -124,7 +124,7 @@ fn only_a_player_caster_carries_the_skill_consequences() {
 
 /// `AnnouncePkPvP` on: killing an unflagged fake player is announced to
 /// everyone online as a PK (`$s1`, 1987); off, nothing is. Without
-/// `AnnouncePkPvPNormalMessage` the PvP line goes out on the announcement
+/// `AnnouncePkPvPNormalMessage` the `PvP` line goes out on the announcement
 /// channel, and the `$killer`/`$target` template is the config's.
 #[test]
 fn a_kill_of_a_fake_player_is_announced() {
@@ -287,7 +287,7 @@ fn a_fake_player_drops_and_picks_up_its_loot() {
         !world.objects.has_component::<GroundItem>(&item),
         "picked up"
     );
-    assert!(fake_drops(&world).is_empty());
+    commons::assert_empty!(fake_drops(&world));
     assert!(
         !fake_player::think_pickup(&mut world, FPC),
         "no list: the aggro pick runs"

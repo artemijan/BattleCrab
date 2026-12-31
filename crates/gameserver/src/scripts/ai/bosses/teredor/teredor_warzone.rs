@@ -39,7 +39,7 @@ const INCUBATION: (i32, i32) = (14412, 1);
 const TEREDOR_POISON: i32 = 14112;
 
 /// 1811220.
-const TEREDOR_SUMMONS_SUBORDINATE: i32 = 1811220;
+const TEREDOR_SUMMONS_SUBORDINATE: i32 = 1_811_220;
 const TOP_CENTER: i32 = 2;
 
 /// Teredor walks off when his HP, in whole percent as Java's

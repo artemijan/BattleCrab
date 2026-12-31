@@ -19,7 +19,7 @@ pub(in crate::scripts) fn finish_chapter(ctx: &mut QuestCtx, min_level: i32, pag
     if ctx.player_level() < min_level {
         return "level_check.html".to_string();
     }
-    ctx.add_exp_and_sp(52518015, 5817677);
+    ctx.add_exp_and_sp(52_518_015, 5_817_677);
     ctx.exit_quest(false, true);
     page.to_string()
 }

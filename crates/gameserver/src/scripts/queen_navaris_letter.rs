@@ -11,7 +11,7 @@ use super::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const MIN_LEVEL: i32 = 76;
-const YOU_HAVE_COMPLETED_ALL_OF_QUEEN_NAVARIS_LETTER: i32 = 1802678;
+const YOU_HAVE_COMPLETED_ALL_OF_QUEEN_NAVARIS_LETTER: i32 = 1_802_678;
 
 /// What differs between the Rippers' letter and the Stratomancers'.
 pub(super) struct QueenNavarisLetter {
@@ -33,7 +33,7 @@ impl QueenNavarisLetter {
         Letter {
             quest_id: self.id,
             start_soe: self.scrolls[0],
-            teleport: (147711, -52920, -2728),
+            teleport: (147_711, -52920, -2728),
             ertheia: true,
             start_sound: "Npcdialog1.serenia_quest_13",
             min_level: MIN_LEVEL,
@@ -84,7 +84,7 @@ impl QuestScript for QueenNavarisLetter {
             if ctx.player_level() < MIN_LEVEL {
                 return Some(ctx.no_quest_level_reward_html());
             }
-            ctx.add_exp_and_sp(1277640, 306);
+            ctx.add_exp_and_sp(1_277_640, 306);
             ctx.give_story_quest_reward();
             ctx.send_screen_message_npc_string(
                 YOU_HAVE_COMPLETED_ALL_OF_QUEEN_NAVARIS_LETTER,

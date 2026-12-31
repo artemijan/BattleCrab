@@ -2,12 +2,12 @@
 //! every two to three hours Gainak goes to war for thirty minutes. Its town
 //! stops being a peace zone, the siege zone beside it becomes a combat zone,
 //! three Mysterious Assassins come (and come back a minute after each one
-//! falls there), and a player who kills another on that ground scores a PvP
+//! falls there), and a player who kills another on that ground scores a `PvP`
 //! kill.
 //!
 //! Gainak's `SiegeZone` belongs to no castle, so no siege ever switches it on:
 //! what its `onEnter`/`onExit`/`updateZoneStatusForCharactersInside` do while
-//! it is active is here, beside the war that activates it — the PvP and siege
+//! it is active is here, beside the war that activates it — the `PvP` and siege
 //! flags through [`apply_war`], the combat-zone messages, the mount rules and
 //! the flag on the way out from the zone hooks. Java's `NO_SUMMON_FRIEND`
 //! flag ("FIXME: Custom ?") is asked through `zones::in_no_summon_friend`,
@@ -107,7 +107,7 @@ pub(crate) fn on_battlefield_at_war(world: &World, oid: i32) -> bool {
 }
 
 /// `onPlayerDeath`: a player killed by a player on the battlefield at war
-/// scores the killer a PvP kill.
+/// scores the killer a `PvP` kill.
 pub(crate) fn on_player_death(world: &mut World, killer: i32, victim: i32) {
     if !world.objects.has_component::<Player>(&victim) || !on_battlefield_at_war(world, victim) {
         return;

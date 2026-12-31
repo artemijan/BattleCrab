@@ -219,8 +219,7 @@ fn handle_voiced_change_password(
     let character = world
         .objects
         .get_component::<data::model::Player>(&sender_oid)
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|p| p.name.clone());
     let _ = world
         .login
         .link

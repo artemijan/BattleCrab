@@ -8,7 +8,7 @@
 //! The kill-chain counts the living tagged mobs rather than a kill counter.
 //! The wave mobs also spawn in the open world, so a [`SailrenWaveMob`] marker
 //! scopes the chain to this fight. Java's `_raidStatus` is [`SailrenFight`]
-//! (IN_FIGHT from the entry to the end) and the global variable
+//! (`IN_FIGHT` from the entry to the end) and the global variable
 //! `SailrenRespawn` (DEAD for an hour after the kill, kept over a restart). A
 //! fight that runs 3 200 s, or sees no blow for 10 minutes, ends with
 //! `TIME_OUT`: the players go to town and every NPC in the zone is removed;
@@ -224,7 +224,7 @@ pub(crate) fn handle_time_out(world: &mut World, seq: u32) {
     }
 }
 
-/// `handleTimeout`: IN_FIGHT falls back to ALIVE, the players in the zone go
+/// `handleTimeout`: `IN_FIGHT` falls back to ALIVE, the players in the zone go
 /// to town and every NPC there is removed.
 fn time_out(world: &mut World) {
     world.sailren.in_fight = false;

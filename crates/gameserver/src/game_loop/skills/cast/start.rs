@@ -146,7 +146,7 @@ pub(crate) fn start_casting(
             let Some(pos) = world.objects.get_component::<Position>(&object_id) else {
                 return;
             };
-            data::model::movement::calculate_heading((tx - pos.x) as f64, (ty - pos.y) as f64)
+            data::model::movement::calculate_heading(f64::from(tx - pos.x), f64::from(ty - pos.y))
         };
         position::turn(world, object_id, heading);
     }
@@ -163,11 +163,11 @@ pub(crate) fn start_casting(
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&object_id) else {
             return;
         };
-        if vitals.cur_mp < skill.mp_initial_consume as f64 {
+        if vitals.cur_mp < f64::from(skill.mp_initial_consume) {
             helpers::send_sm_and_action_failed(world, client_id, sm_ids::NOT_ENOUGH_MP, &[]);
             return;
         }
-        vitals.cur_mp -= skill.mp_initial_consume as f64;
+        vitals.cur_mp -= f64::from(skill.mp_initial_consume);
         mp_update = Some(vitals.cur_mp as i32);
     }
     if let Some(mp) = mp_update {
@@ -255,7 +255,7 @@ pub(crate) fn start_casting(
                 client_id,
                 object_id,
                 skill.item_consume_id,
-                skill.item_consume_count as i64,
+                i64::from(skill.item_consume_count),
             );
         }
     }
@@ -348,7 +348,7 @@ pub(crate) fn begin_cast(
 
 /// Every cast-stop path funnels here — Java `SkillCaster.stopCasting`: free
 /// the casting slot, then fire whatever the cast held back (the queued skill
-/// `useMagic` replay, or `EVT_FINISH_CASTING` → the saved MOVE_TO / pending
+/// `useMagic` replay, or `EVT_FINISH_CASTING` → the saved `MOVE_TO` / pending
 /// equip). The dead don't replay (guarded in `run_queued_action`; the slot is
 /// also cleared in `player_do_die`).
 pub(crate) fn stop_casting(world: &mut World, object_id: i32) {

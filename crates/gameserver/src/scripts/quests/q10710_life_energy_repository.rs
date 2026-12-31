@@ -24,15 +24,15 @@ const LIFE_ENERGY: i32 = 33962;
 const EMBRYO: i32 = 27521;
 const FRAGMENT: i32 = 39512;
 const EMBRYO_LOC: [(i32, i32, i32); 5] = [
-    (177832, -14365, -2464),
-    (177531, -14191, -2464),
-    (177746, -14364, -2464),
-    (177658, -14223, -2464),
-    (177555, -14281, -2464),
+    (177_832, -14365, -2464),
+    (177_531, -14191, -2464),
+    (177_746, -14364, -2464),
+    (177_658, -14223, -2464),
+    (177_555, -14281, -2464),
 ];
 const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 65;
-const THE_REPOSITORY_IS_ATTACKED_FIGHT_FIGHT: i32 = 1802496;
+const THE_REPOSITORY_IS_ATTACKED_FIGHT_FIGHT: i32 = 1_802_496;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -108,7 +108,7 @@ impl QuestScript for Q10710LifeEnergyRepository {
                 ctx.exit_quest(false, true);
                 ctx.give_story_quest_reward();
                 if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(15207327, 750);
+                    ctx.add_exp_and_sp(15_207_327, 750);
                 }
             }
             _ => return None,

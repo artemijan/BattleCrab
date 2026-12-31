@@ -150,7 +150,7 @@ fn a_cast_self_buff_pumps_its_stat_until_it_expires() {
 }
 
 /// A buff cast on another player lands on the *target*: their stats pump,
-/// their client gets the AbnormalStatusUpdate, and the expiry restores.
+/// their client gets the `AbnormalStatusUpdate`, and the expiry restores.
 #[test]
 fn buff_on_other_player_lands_on_target() {
     let (mut world, ..) = cast_test_world();
@@ -184,7 +184,7 @@ fn buff_on_other_player_lands_on_target() {
 
 /// `Target.java` asks for no Ctrl, but `SkillCaster.castSkill` does: "You
 /// should not heal/buff monsters without pressing the ctrl button" —
-/// INVALID_TARGET for a positive-effect skill on a monster unless forced
+/// `INVALID_TARGET` for a positive-effect skill on a monster unless forced
 /// (round 38; round 11 had read only the target handler).
 #[test]
 fn buff_on_monster_needs_ctrl() {
@@ -241,7 +241,7 @@ fn a_buff_on_a_monster_pumps_it_and_shows_in_the_target_window() {
     // abnormal_time 20 s = 200 ticks.
     advance_ticks(&mut world, 205);
     assert!((p_atk(&world) - base).abs() < 1e-6, "reverted on expiry");
-    assert!(all_buff_ids(&world, npc_oid).is_empty());
+    commons::assert_empty!(all_buff_ids(&world, npc_oid));
 }
 
 /// A live buff is captured into the save as its **remaining seconds** and comes

@@ -71,7 +71,7 @@ fn register_and_delete_shortcut_round_trip() {
         0,
         "panel now empty"
     );
-    assert!(player_shortcuts(&world, 3001).is_empty());
+    commons::assert_empty!(player_shortcuts(&world, 3001));
     assert!(
         drain_db(&mut db_rx).is_empty(),
         "shortcut delete does not touch the DB"
@@ -198,7 +198,7 @@ fn delete_macro_cascades_panel_slots() {
         w.write_i32(1000);
         w.into_bytes()
     });
-    assert!(world.comp::<Macros>(3001).entries.is_empty());
+    commons::assert_empty!(world.comp::<Macros>(3001).entries);
     assert!(
         player_shortcuts(&world, 3001).is_empty(),
         "macro slot cascade-deleted"
@@ -261,7 +261,7 @@ fn skill_upgrade_updates_matching_shortcuts() {
 
     // No matching slot → no traffic.
     shortcuts::update_skill_shortcuts(&mut world, 3001, 9999, 1, 0);
-    assert!(drain(&mut rx).is_empty());
+    commons::assert_empty!(drain(&mut rx));
     assert!(drain_db(&mut db_rx).is_empty());
 }
 

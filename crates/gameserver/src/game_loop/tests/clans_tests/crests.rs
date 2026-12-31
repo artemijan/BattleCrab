@@ -10,7 +10,7 @@ fn crest_bytes(len: usize, fill: u8) -> Vec<u8> {
 
 /// Small clan-crest set/delete: the level-3 gate, privilege gate, dissolution
 /// gate, oversized-payload reject, and a full set→query→delete round trip
-/// that keeps UserInfo's crest id in sync for every online member.
+/// that keeps `UserInfo`'s crest id in sync for every online member.
 #[test]
 fn small_pledge_crest_set_query_delete() {
     let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3003);

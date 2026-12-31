@@ -3,6 +3,7 @@
 
 use super::*;
 use data::model::components::combat::Immobilized;
+use data::model::skill::effects::FlyTiming;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::SkillFly;
 
@@ -135,7 +136,7 @@ fn target_rush_is_refused_where_it_cannot_charge() {
 }
 
 /// `checkUseConditions`: `skill.isFlyType() && caster.isMovementDisabled()` —
-/// a pinned caster gets a bare ActionFailed, while an ordinary skill is still
+/// a pinned caster gets a bare `ActionFailed`, while an ordinary skill is still
 /// castable from the same spot.
 #[test]
 fn rooted_caster_cannot_rush() {
@@ -256,7 +257,7 @@ fn shove(distance: i32) -> Skill {
         effect_point: -100,
         target_type: TargetType::EnemyOnly,
         effects: vec![SkillEffect::KnockBack {
-            timing: Default::default(),
+            timing: FlyTiming::default(),
             distance,
             knock_down: false,
             fly_type: FlyType::PushHorizontal,
@@ -277,7 +278,7 @@ fn knock_down(id: i32, abnormal_type: &str) -> Skill {
         abnormal_level: 1,
         abnormal_type: abnormal_type.into(),
         effects: vec![SkillEffect::KnockBack {
-            timing: Default::default(),
+            timing: FlyTiming::default(),
             distance: 50,
             knock_down: true,
             fly_type: FlyType::PushDownHorizontal,
@@ -383,7 +384,7 @@ fn blink_skill(angle: i32) -> Skill {
             angle,
             range: 200,
             fly_type: FlyType::Dummy,
-            timing: Default::default(),
+            timing: FlyTiming::default(),
         }],
         ..Default::default()
     }

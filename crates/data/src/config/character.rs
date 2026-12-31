@@ -952,6 +952,7 @@ fn parse_id_list(raw: &str) -> Vec<i32> {
 impl CharacterConfig {
     /// Java `MAX_ITEM_IN_PACKET`: the largest of the three inventory sizes,
     /// the cap on how many lines an item-list packet may carry.
+    #[must_use]
     pub fn max_item_in_packet(&self) -> i32 {
         self.inventory_max_no_dwarf
             .max(self.inventory_max_dwarf)
@@ -971,6 +972,7 @@ impl CharacterConfig {
     /// owner. Every other teleport — gatekeepers, quests, `//tp` — goes
     /// through the plain overload, so this must never be folded into the
     /// shared teleport path.
+    #[must_use]
     pub fn teleport_offset(&self) -> i32 {
         self.max_offset_on_teleport.max(0)
     }
@@ -978,6 +980,7 @@ impl CharacterConfig {
     /// `MAX_SP` as `PlayableStat` uses it: Java stores
     /// `getLong("MaxSp", …) >= 0 ? value : Long.MAX_VALUE`, so a **negative**
     /// configured value means "no ceiling" rather than "no SP".
+    #[must_use]
     pub fn sp_ceiling(&self) -> i64 {
         if self.max_sp >= 0 {
             self.max_sp
@@ -988,6 +991,7 @@ impl CharacterConfig {
 
     /// `Player.getInventoryLimit()`, narrowed to the race-based base (dwarves
     /// get a bigger bag).
+    #[must_use]
     pub fn inventory_limit(&self, race: i32) -> i32 {
         if race == crate::enums::Race::Dwarf as i32 {
             self.inventory_max_dwarf
@@ -1010,6 +1014,7 @@ impl CharacterConfig {
     /// so raising a `MaximumSlotsFor…` key in `Player.ini` moves all of them
     /// together; the `Stat::InventoryNormal` bonus (`EnlargeSlot`) is added on
     /// top by the caller, as Java does with `getValue(Stat.INVENTORY_NORMAL, 0)`.
+    #[must_use]
     pub fn inventory_limit_for(&self, race: i32, is_gm: bool) -> i32 {
         if is_gm {
             self.inventory_max_gm
@@ -1018,6 +1023,7 @@ impl CharacterConfig {
         }
     }
 
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -1026,6 +1032,7 @@ impl CharacterConfig {
         clippy::too_many_lines,
         reason = "one field per Character.ini key; a single literal makes the compiler check every field is read"
     )]
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let p = PropertiesParser::load_rel(root, CHARACTER_CONFIG_FILE);
         let general = general_ini(root);
@@ -1038,7 +1045,7 @@ impl CharacterConfig {
             ) * 86_400_000,
             mentor_penalty_for_mentee_leave: i64::from(p.get_int("MentorPenaltyForMenteeLeave", 2))
                 * 86_400_000,
-            starting_adena: p.get_int("StartingAdena", 0) as i64,
+            starting_adena: i64::from(p.get_int("StartingAdena", 0)),
             // Java: `if (MAX_ADENA < 0) MAX_ADENA = Long.MAX_VALUE;`
             max_adena: match p.get_long("MaxAdena", d.max_adena) {
                 v if v < 0 => i64::MAX,
@@ -1070,9 +1077,9 @@ impl CharacterConfig {
             disable_tutorial: p.get_bool("DisableTutorial", d.disable_tutorial),
             raid_loot_rights_interval: p.get_int("RaidLootRightsInterval", 900) as u64,
             raid_loot_rights_cc_size: p.get_int("RaidLootRightsCCSize", 45),
-            respawn_restore_cp: p.get_float("RespawnRestoreCP", 0.0) as f64,
-            respawn_restore_hp: p.get_float("RespawnRestoreHP", 65.0) as f64,
-            respawn_restore_mp: p.get_float("RespawnRestoreMP", 0.0) as f64,
+            respawn_restore_cp: f64::from(p.get_float("RespawnRestoreCP", 0.0)),
+            respawn_restore_hp: f64::from(p.get_float("RespawnRestoreHP", 65.0)),
+            respawn_restore_mp: f64::from(p.get_float("RespawnRestoreMP", 0.0)),
             max_pvtstore_buy_slots_dwarf: p
                 .get_int("MaxPvtStoreBuySlotsDwarf", d.max_pvtstore_buy_slots_dwarf),
             max_pvtstore_buy_slots_other: p
@@ -1091,7 +1098,7 @@ impl CharacterConfig {
             party_invite_timeout_secs: p
                 .get_int("PartyInviteTimeout", d.party_invite_timeout_secs)
                 .clamp(1, 600),
-            blow_rate_chance_limit: p.get_int("BlowRateChanceLimit", 80) as f64,
+            blow_rate_chance_limit: f64::from(p.get_int("BlowRateChanceLimit", 80)),
             alt_leave_party_leader: p.get_bool("AltLeavePartyLeader", d.alt_leave_party_leader),
             petitioning_allowed: p.get_bool("PetitioningAllowed", d.petitioning_allowed),
             max_petitions_per_player: p
@@ -1104,12 +1111,12 @@ impl CharacterConfig {
             raidboss_use_vitality: p.get_bool("RaidbossUseVitality", d.raidboss_use_vitality),
             party_xp_cutoff_method: p.get_string("PartyXpCutoffMethod", "level").to_lowercase(),
             party_xp_cutoff_level: p.get_int("PartyXpCutoffLevel", 20),
-            party_xp_cutoff_percent: p.get_float("PartyXpCutoffPercent", 3.0) as f64,
+            party_xp_cutoff_percent: f64::from(p.get_float("PartyXpCutoffPercent", 3.0)),
             party_xp_cutoff_gaps: parse_tuples_separated_by_semicolon(
                 &p.get_string("PartyXpCutoffGaps", "0,9;10,14;15,99"),
             ),
             party_xp_cutoff_gap_percents: p.get_list("PartyXpCutoffGapPercent", "100;30;0", ';'),
-            alt_weight_limit: p.get_float("AltWeightLimit", d.alt_weight_limit as f32) as f64,
+            alt_weight_limit: f64::from(p.get_float("AltWeightLimit", d.alt_weight_limit as f32)),
             inventory_max_no_dwarf: p.get_int("MaximumSlotsForNoDwarf", d.inventory_max_no_dwarf),
             inventory_max_dwarf: p.get_int("MaximumSlotsForDwarf", d.inventory_max_dwarf),
             inventory_max_gm: p.get_int("MaximumSlotsForGMPlayer", d.inventory_max_gm),
@@ -1123,18 +1130,18 @@ impl CharacterConfig {
             alt_dual_class_without_quest: p
                 .get_bool("AltDualClassWithoutQuest", d.alt_dual_class_without_quest),
             ability_points_reset_sp: p.get_long("AbilityPointsResetSP", d.ability_points_reset_sp),
-            fee_delete_transfer_skills: p.get_int(
+            fee_delete_transfer_skills: i64::from(p.get_int(
                 "FeeDeleteTransferSkills",
                 d.fee_delete_transfer_skills as i32,
-            ) as i64,
-            fee_delete_subclass_skills: p.get_int(
+            )),
+            fee_delete_subclass_skills: i64::from(p.get_int(
                 "FeeDeleteSubClassSkills",
                 d.fee_delete_subclass_skills as i32,
-            ) as i64,
-            fee_delete_dualclass_skills: p.get_int(
+            )),
+            fee_delete_dualclass_skills: i64::from(p.get_int(
                 "FeeDeleteDualClassSkills",
                 d.fee_delete_dualclass_skills as i32,
-            ) as i64,
+            )),
             awakening_enabled: p.get_bool("AwakeningEnabled", d.awakening_enabled),
             hardin_enable_all_races: p.get_bool("HardinEnableAllRaces", d.hardin_enable_all_races),
             hardin_enable_all_specs: p.get_bool("HardinEnableAllSpecs", d.hardin_enable_all_specs),
@@ -1169,17 +1176,17 @@ impl CharacterConfig {
                 .get_int("CharacterDataStoreInterval", 15)
                 .max(1) as u64
                 * 600,
-            run_spd_boost: p.get_float("RunSpeedBoost", 35.0) as f64,
-            max_p_atk: p.get_float("MaxPAtk", 999_999.0) as f64,
-            max_m_atk: p.get_float("MaxMAtk", 999_999.0) as f64,
-            max_p_crit_rate: p.get_float("MaxPCritRate", 500.0) as f64,
-            max_m_crit_rate: p.get_float("MaxMCritRate", 200.0) as f64,
+            run_spd_boost: f64::from(p.get_float("RunSpeedBoost", 35.0)),
+            max_p_atk: f64::from(p.get_float("MaxPAtk", 999_999.0)),
+            max_m_atk: f64::from(p.get_float("MaxMAtk", 999_999.0)),
+            max_p_crit_rate: f64::from(p.get_float("MaxPCritRate", 500.0)),
+            max_m_crit_rate: f64::from(p.get_float("MaxMCritRate", 200.0)),
             max_p_skill_crit_rate: f64::from(p.get_int("MaxPSkillCritRate", 2000)),
-            max_p_atk_speed: p.get_float("MaxPAtkSpeed", 1500.0) as f64,
-            max_m_atk_speed: p.get_float("MaxMAtkSpeed", 1999.0) as f64,
-            max_evasion: p.get_float("MaxEvasion", 250.0) as f64,
-            max_run_speed: p.get_float("MaxRunSpeed", 300.0) as f64,
-            max_run_speed_summon: p.get_float("MaxRunSpeedSummon", 350.0) as f64,
+            max_p_atk_speed: f64::from(p.get_float("MaxPAtkSpeed", 1500.0)),
+            max_m_atk_speed: f64::from(p.get_float("MaxMAtkSpeed", 1999.0)),
+            max_evasion: f64::from(p.get_float("MaxEvasion", 250.0)),
+            max_run_speed: f64::from(p.get_float("MaxRunSpeed", 300.0)),
+            max_run_speed_summon: f64::from(p.get_float("MaxRunSpeedSummon", 350.0)),
             max_hp: f64::from(p.get_int("MaxHP", 150_000)),
             // Java: `getLong(..) >= 0 ? value : Long.MAX_VALUE`.
             max_sp: p.get_long("MaxSp", 50_000_000_000),
@@ -1213,14 +1220,14 @@ impl CharacterConfig {
                     "MpVampiricAttackAffectsPvP",
                     d.mp_vampiric_attack_affects_pvp,
                 ),
-            player_reflect_percent_limit: p.get_float(
+            player_reflect_percent_limit: f64::from(p.get_float(
                 "PlayerReflectPercentLimit",
                 d.player_reflect_percent_limit as f32,
-            ) as f64,
-            non_player_reflect_percent_limit: p.get_float(
+            )),
+            non_player_reflect_percent_limit: f64::from(p.get_float(
                 "NonPlayerReflectPercentLimit",
                 d.non_player_reflect_percent_limit as f32,
-            ) as f64,
+            )),
             dance_consume_additional_mp: p
                 .get_bool("DanceConsumeAdditionalMP", d.dance_consume_additional_mp),
             store_skill_cooltime: p.get_bool("StoreSkillCooltime", d.store_skill_cooltime),

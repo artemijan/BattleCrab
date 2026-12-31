@@ -28,13 +28,13 @@ const NARSIDES: i32 = 33992;
 const ENRAGED_GIANT_NARSIDES: i32 = 27534;
 const GIANT_MINION: i32 = 27535;
 const REGENERATION_DEVICE_CORE: i32 = 39716;
-const NARSIDES_LOC: (i32, i32, i32, i32) = (16422, 113281, -9064, 0);
+const NARSIDES_LOC: (i32, i32, i32, i32) = (16422, 113_281, -9064, 0);
 const MINIONS_LOC: [(i32, i32, i32, i32); 2] =
-    [(16313, 113301, -9064, 0), (16515, 113298, -9064, 0)];
+    [(16313, 113_301, -9064, 0), (16515, 113_298, -9064, 0)];
 
 const MIN_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
-const CURSED_ERTHEIA_I_WILL_KILL_YOU_ALL: i32 = 1802542;
+const CURSED_ERTHEIA_I_WILL_KILL_YOU_ALL: i32 = 1_802_542;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -136,7 +136,7 @@ impl QuestScript for Q10776TheWrathOfTheGiants {
             "30485-08.html" => {
                 if ctx.is_cond(4) {
                     ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(10046941, 1161);
+                    ctx.add_exp_and_sp(10_046_941, 1161);
                     ctx.exit_quest(false, true);
                 }
             }
@@ -191,7 +191,7 @@ impl QuestScript for Q10776TheWrathOfTheGiants {
             "SPAWN_MINIONS" => {
                 if ctx.player != 0 {
                     for loc in MINIONS_LOC {
-                        if let Some(mob) = ctx.add_spawn(GIANT_MINION, loc, false, 120000, 0) {
+                        if let Some(mob) = ctx.add_spawn(GIANT_MINION, loc, false, 120_000, 0) {
                             ctx.npc_attack_player_desire(mob, ctx.player);
                         }
                     }
@@ -207,7 +207,7 @@ impl QuestScript for Q10776TheWrathOfTheGiants {
                     if ctx.player != 0 {
                         ctx.npc_attack_player_desire(master, ctx.player);
                     }
-                    ctx.add_timer("MASTER_DESPAWN", 120000, master, 0);
+                    ctx.add_timer("MASTER_DESPAWN", 120_000, master, 0);
                 }
                 ctx.delete_npc_of(npc);
             }

@@ -358,7 +358,10 @@ async fn write_recruiting_or_war(db: &DatabaseConnection, cmd: DbCommand) -> Res
         DbCommand::DeleteClanWar { clan1, clan2 } => {
             use clan_wars::Column::{Clan1, Clan2};
             let (a, b) = (&clan1.to_string(), &clan2.to_string());
-            let either_way = (Clan1.eq(a).and(Clan2.eq(b))).or(Clan1.eq(b).and(Clan2.eq(a)));
+            let either_way = Clan1
+                .eq(a)
+                .and(Clan2.eq(b))
+                .or(Clan1.eq(b).and(Clan2.eq(a)));
             delete::<clan_wars::Entity>(db, [either_way]).await
         }
         _ => unreachable!("`db::commands::handle` routed a non-clans command here"),

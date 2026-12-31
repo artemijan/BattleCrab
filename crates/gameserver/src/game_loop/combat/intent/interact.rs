@@ -261,24 +261,19 @@ pub(super) fn player_pickup_think(world: &mut World, object_id: i32) {
     // holds the item at its last spot ([`gone_target_spot`]) and walks there.
     let gone = gone_target_spot(world, object_id, item_object_id);
     let item_gone = gone.is_some();
-    let item = match (
+    let item = if let (Some(item_pos), true) = (
         maybe_position(world, item_object_id),
         world
             .objects
             .has_component::<components::commerce::GroundItem>(&item_object_id),
     ) {
-        // The item is a plain `WorldObject`, so `maybeMoveToPawn` adds only
-        // the picker's collision radius to the 36-unit offset — and never
-        // follows it, which is why a pick-up gets none of the moving-target
-        // slack a creature chase does.
-        (Some(item_pos), true) => stationary_pawn(&item_pos),
-        _ => {
-            let Some(spot) = gone else {
-                set_player_idle_intention(world, object_id);
-                return;
-            };
-            spot
-        }
+        stationary_pawn(&item_pos)
+    } else {
+        let Some(spot) = gone else {
+            set_player_idle_intention(world, object_id);
+            return;
+        };
+        spot
     };
     if maybe_move_to_pawn(
         world,

@@ -20,7 +20,7 @@ use crate::scripts::quests::q10772_reports_from_cruma_tower_part1::{
 pub const QUEST_NAME: &str = "Q10777_ReportsFromCrumaTowerPart2";
 
 const BELKADHI: i32 = 30485;
-const OWL_LOC: (i32, i32, i32, i32) = (17666, 108589, -9072, 0);
+const OWL_LOC: (i32, i32, i32, i32) = (17666, 108_589, -9072, 0);
 const TELEPORT: i32 = 2588;
 
 const MIN_LEVEL: i32 = 46;
@@ -101,7 +101,7 @@ impl QuestScript for Q10777ReportsFromCrumaTowerPart2 {
             "30485-09.html" => {
                 if ctx.is_cond(2) {
                     ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(1257435, 36);
+                    ctx.add_exp_and_sp(1_257_435, 36);
                     ctx.exit_quest(false, true);
                 }
             }
@@ -115,6 +115,6 @@ impl QuestScript for Q10777ReportsFromCrumaTowerPart2 {
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        despawn_owl(ctx, event)
+        despawn_owl(ctx, event);
     }
 }

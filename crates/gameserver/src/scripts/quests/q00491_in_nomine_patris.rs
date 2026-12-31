@@ -84,7 +84,7 @@ impl QuestScript for Q00491InNominePatris {
             "33649-06.html" if ctx.is_started() && ctx.is_cond(2) => {
                 ctx.npc_say_known_of(npc, THANK_YOU_MAYBE_I_WONT_HAVE_TO_GET_INVOLVED);
                 let level = i64::from(ctx.player_level());
-                ctx.add_exp_and_sp(184210 * level, 45 * level);
+                ctx.add_exp_and_sp(184_210 * level, 45 * level);
                 ctx.exit_quest_type(QuestType::Daily, true);
             }
             _ => return None,

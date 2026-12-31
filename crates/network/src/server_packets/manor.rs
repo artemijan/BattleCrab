@@ -23,6 +23,7 @@ pub mod compass_zone {
 /// Port of `serverpackets/ExSetCompassZoneCode` — the client's compass zone
 /// indicator (peace icon vs general), sent by `Player.revalidateZone` when
 /// the code changes.
+#[must_use]
 pub fn ex_set_compass_zone_code(code: i32) -> Vec<u8> {
     opcodes::EX_SET_COMPASS_ZONE_CODE.ints(&[code])
 }
@@ -30,6 +31,7 @@ pub fn ex_set_compass_zone_code(code: i32) -> Vec<u8> {
 /// Port of `serverpackets/ExSendManorList` — the castle ids that have a manor
 /// (Java writes the count then each `getResidenceId()`). Empty when manor is
 /// disabled (`AllowManor = False`).
+#[must_use]
 pub fn ex_send_manor_list(castle_ids: &[i32]) -> Vec<u8> {
     opcodes::EX_SEND_MANOR_LIST.rows(castle_ids, |&id| [I32(id)])
 }
@@ -79,6 +81,7 @@ pub type CropSetting = (i64, i64, u8);
 /// Port of `serverpackets/ExShowSeedSetting` — the owner's "Edit Seed Setup"
 /// window (`manor_menu_select` request 7). One line per seed the castle can
 /// farm.
+#[must_use]
 pub fn ex_show_seed_setting(manor_id: i32, seeds: &[ManorSettingEntry<SeedSetting>]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_SEED_SETTING.writer();
     w.write_i32(manor_id);
@@ -97,6 +100,7 @@ pub fn ex_show_seed_setting(manor_id: i32, seeds: &[ManorSettingEntry<SeedSettin
 
 /// Port of `serverpackets/ExShowCropSetting` — the owner's "Edit Crop Setup"
 /// window (`manor_menu_select` request 8).
+#[must_use]
 pub fn ex_show_crop_setting(manor_id: i32, crops: &[ManorSettingEntry<CropSetting>]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_CROP_SETTING.writer();
     w.write_i32(manor_id);
@@ -134,6 +138,7 @@ pub struct ManorDefaultEntry {
 /// from `CastleManorManager.getCrops()` (one seed per distinct crop id). The
 /// two per-line prices are the seed/crop items' reference prices, resolved from
 /// item data by the caller.
+#[must_use]
 pub fn ex_show_manor_default_info(crops: &[ManorDefaultEntry], hide_buttons: bool) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_MANOR_DEFAULT_INFO.writer();
     w.write_u8(u8::from(hide_buttons)); // hide "Seed Purchase" / "Crop Sales"
@@ -170,6 +175,7 @@ pub struct SeedInfoEntry {
 /// (`OnNpcManorBypass` request 3), listing what the castle's manor currently
 /// sells. `seeds = None` mirrors Java's `_seeds == null` (a next-period view
 /// with no setup): the header is written with a `0` count and nothing else.
+#[must_use]
 pub fn ex_show_seed_info(
     manor_id: i32,
     hide_buttons: bool,
@@ -223,6 +229,7 @@ pub struct CropInfoEntry {
 /// `crops = None` mirrors Java's `_crops == null` (next-period view while the
 /// manor isn't yet approved): the header is written without a crop count.
 /// Sent from `game_loop::manor` off the castle's `CropProcure` state.
+#[must_use]
 pub fn ex_show_crop_info(
     manor_id: i32,
     hide_buttons: bool,
@@ -255,6 +262,7 @@ pub type SeedForSale = (i32, i64, i64);
 
 /// Port of `serverpackets/BuyListSeed` — the Manor Manager's seed shop: the
 /// castle's current production with stock and a price.
+#[must_use]
 pub fn buy_list_seed(money: i64, manor_id: i32, seeds: &[SeedForSale]) -> Vec<u8> {
     let mut w = opcodes::BUY_LIST_SEED.writer();
     w.write_i64(money);
@@ -296,6 +304,7 @@ pub struct SellCropEntry {
 
 /// Port of `serverpackets/ExShowSellCropList` — the crops in the player's
 /// bag, with what this manor pays for each.
+#[must_use]
 pub fn ex_show_sell_crop_list(manor_id: i32, crops: &[SellCropEntry]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_SELL_CROP_LIST.writer();
     w.write_i32(manor_id);
@@ -308,19 +317,16 @@ pub fn ex_show_sell_crop_list(manor_id: i32, crops: &[SellCropEntry]) -> Vec<u8>
         w.write_i32(c.reward1_item_id);
         w.write_u8(1);
         w.write_i32(c.reward2_item_id);
-        match c.procure {
-            Some((amount, price, reward)) => {
-                w.write_i32(manor_id);
-                w.write_i64(amount);
-                w.write_i64(price);
-                w.write_u8(reward);
-            }
-            None => {
-                w.write_i32(-1);
-                w.write_i64(0);
-                w.write_i64(0);
-                w.write_u8(0);
-            }
+        if let Some((amount, price, reward)) = c.procure {
+            w.write_i32(manor_id);
+            w.write_i64(amount);
+            w.write_i64(price);
+            w.write_u8(reward);
+        } else {
+            w.write_i32(-1);
+            w.write_i64(0);
+            w.write_i64(0);
+            w.write_u8(0);
         }
         w.write_i64(c.count);
     }
@@ -329,6 +335,7 @@ pub fn ex_show_sell_crop_list(manor_id: i32, crops: &[SellCropEntry]) -> Vec<u8>
 
 /// Port of `serverpackets/ExShowProcureCropDetail` — every castle that buys
 /// `crop_id`: `(castle_id, amount, price, reward)`.
+#[must_use]
 pub fn ex_show_procure_crop_detail(crop_id: i32, castles: &[(i32, i64, i64, u8)]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_PROCURE_CROP_DETAIL.writer();
     w.write_i32(crop_id);
@@ -347,6 +354,7 @@ pub fn ex_show_procure_crop_detail(crop_id: i32, castles: &[(i32, i64, i64, u8)]
 /// used by `//pccafepoints`: `periodType = 1` (acquisition window),
 /// `remainTime = 0`, `pointType` red when spending (`add < 0`) else cyan, and
 /// the trailing `time * 3` seconds value.
+#[must_use]
 pub fn ex_pccafe_point_info(points: i32, add_point: i32, time: i32) -> Vec<u8> {
     // Period type 1 = acquisition; colour 2 = red, 1 = cyan.
     pccafe_point_info(
@@ -360,6 +368,7 @@ pub fn ex_pccafe_point_info(points: i32, add_point: i32, time: i32) -> Vec<u8> {
 
 /// `new ExPCCafePointInfo()`: every field 0, period 0 ("don't show the
 /// window"). `EnterWorld` sends it to a player with no points.
+#[must_use]
 pub fn ex_pccafe_point_info_empty() -> Vec<u8> {
     pccafe_point_info(0, 0, 0, 0, 0)
 }
@@ -380,6 +389,7 @@ fn pccafe_point_info(points: i32, add_point: i32, period: u8, color: u8, time: i
 /// Port of `serverpackets/settings/ExUISetting` — the player's stored UI key
 /// mapping, replayed verbatim (`game_loop::client::settings` stores the save, the
 /// lobby feeds the stored blob back in here; an empty slice = never saved).
+#[must_use]
 pub fn ex_ui_setting(key_mapping: &[u8]) -> Vec<u8> {
     opcodes::EX_UI_SETTING.rows(key_mapping, |&byte| [U8(byte)])
 }
@@ -387,16 +397,19 @@ pub fn ex_ui_setting(key_mapping: &[u8]) -> Vec<u8> {
 /// Port of `serverpackets/ShowMiniMap` — opens the world-map window.
 /// `map_id` 0 = the base world map (1665 = the Seven Signs variant, unused).
 /// The trailing byte is the Seven Signs period state (always 0 here).
+#[must_use]
 pub fn show_mini_map(map_id: i32) -> Vec<u8> {
     opcodes::SHOW_MINI_MAP.packet(&[I32(map_id), U8(0)])
 }
 
 /// `serverpackets/ShowCalculator` — opens the calculator window.
+#[must_use]
 pub fn show_calculator(calculator_id: i32) -> Vec<u8> {
     opcodes::SHOW_CALC.ints(&[calculator_id])
 }
 
 /// `serverpackets/ShowXMasSeal` — opens the Christmas seal window.
+#[must_use]
 pub fn show_xmas_seal(item_id: i32) -> Vec<u8> {
     opcodes::SHOW_XMAS_SEAL.ints(&[item_id])
 }
@@ -404,6 +417,7 @@ pub fn show_xmas_seal(item_id: i32) -> Vec<u8> {
 /// Port of `serverpackets/ExAutoSoulShot`: acks a `RequestAutoSoulShot`
 /// toggle so the client updates the shortcut's auto-use glow (`itemId`,
 /// `enable` 1/0, `type`).
+#[must_use]
 pub fn ex_auto_soul_shot(item_id: i32, enable: bool, shot_type: i32) -> Vec<u8> {
     opcodes::EX_AUTO_SOUL_SHOT.ints(&[item_id, i32::from(enable), shot_type])
 }

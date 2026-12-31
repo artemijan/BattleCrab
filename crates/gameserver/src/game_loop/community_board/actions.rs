@@ -150,8 +150,7 @@ pub(super) fn do_buff(world: &mut World, client_id: u32, object_id: i32, command
     // Last token is the return page; the rest are `id,level` pairs.
     let (page, buffs) = parts
         .split_last()
-        .map(|(p, b)| (Some(*p), b))
-        .unwrap_or((None, &[]));
+        .map_or((None, [].as_slice()), |(p, b)| (Some(*p), b));
 
     let price = world.cfg.community_board.buff_price * buffs.len() as i64;
     if !charge(world, client_id, object_id, price) {

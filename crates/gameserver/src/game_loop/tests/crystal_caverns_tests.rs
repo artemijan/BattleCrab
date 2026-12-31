@@ -164,7 +164,7 @@ fn the_coral_garden() {
         drain(&mut all[0]);
         open_chat(&mut world, first);
         let info = game_loop::space::visibility::npc_info_bytes(&world, first).unwrap();
-        for string in [10307006i32, 10307005] {
+        for string in [10_307_006_i32, 10_307_005] {
             let bytes = string.to_le_bytes();
             assert!(info.windows(4).any(|w| w == bytes), "{string}");
         }
@@ -193,10 +193,10 @@ fn the_coral_garden() {
             assert!(seconds < 600);
         }
     }
-    assert!(door_open(&world, id, 24240026));
+    assert!(door_open(&world, id, 24_240_026));
     let boss = bosses(&world, id, [25799, 26116, 26115, 26114]);
     assert_eq!(boss.len(), 1);
-    fell_behind_a_shut_door(&mut world, id, boss[0], 24240026);
+    fell_behind_a_shut_door(&mut world, id, boss[0], 24_240_026);
     assert!(minutes_left(&world, id) <= 5);
 }
 
@@ -267,13 +267,13 @@ fn the_emerald_square() {
     for n in 2..=9 {
         let c = cannon(&world, n);
         assert!(targetable(&world, c), "{n}");
-        assert!(!door_open(&world, id, 24220006));
+        assert!(!door_open(&world, id, 24_220_006));
         npc_do_die(&mut world, c, PLAYER);
     }
-    assert!(door_open(&world, id, 24220005) && door_open(&world, id, 24220006));
+    assert!(door_open(&world, id, 24_220_005) && door_open(&world, id, 24_220_006));
     let bosses = bosses(&world, id, [25796, 26107, 26106, 26105]);
     assert_eq!(bosses.len(), 2);
-    fell_behind_a_shut_door(&mut world, id, bosses[0], 24220006);
+    fell_behind_a_shut_door(&mut world, id, bosses[0], 24_220_006);
     assert!(minutes_left(&world, id) > 20);
     let now = world.now_millis();
     assert!(
@@ -452,7 +452,7 @@ fn the_altar_of_shilen() {
             -9824,
         ),
     ] {
-        let door = 25180001 + floor;
+        let door = 25_180_001 + floor;
         assert!(!door_open(&world, id, door));
         ask_captain(&mut world, id, z);
         assert!(door_open(&world, id, door));
@@ -514,19 +514,19 @@ fn the_altar_of_shilen() {
     let gospels = alive(&world, id, 23132);
     assert_eq!(gospels.len(), 2);
     npc_do_die(&mut world, gospels[0], PLAYER);
-    assert!(door_open(&world, id, 25180004));
+    assert!(door_open(&world, id, 25_180_004));
     pass_with_sweeps(&mut world, 6);
-    assert!(!door_open(&world, id, 25180004));
+    assert!(!door_open(&world, id, 25_180_004));
     npc_do_die(&mut world, gospels[1], PLAYER);
     pass_with_sweeps(&mut world, 6);
-    assert!(door_open(&world, id, 25180004));
+    assert!(door_open(&world, id, 25_180_004));
 
     let dinford = alive(&world, id, 34332)[0];
     step_to(&mut world, dinford);
     open_chat(&mut world, dinford);
     event(&mut world, dinford, ALTAR, "final_door");
     assert_eq!(status(&world), 7);
-    assert!(door_open(&world, id, 25180007));
+    assert!(door_open(&world, id, 25_180_007));
     let maliss = alive(&world, id, 25855)[0];
     let isadora = alive(&world, id, 25856)[0];
     world.vitals_mut(maliss).cur_hp = 100_000.0;
@@ -539,7 +539,7 @@ fn the_altar_of_shilen() {
     npc_do_die(&mut world, isadora, PLAYER);
     pass_with_sweeps(&mut world, 2);
     assert_eq!(status(&world), 8);
-    assert!(alive(&world, id, 19123).is_empty());
+    commons::assert_empty!(alive(&world, id, 19123));
     let last = alive(&world, id, 25876);
     assert_eq!(last.len(), 1, "F248");
     npc_do_die(&mut world, last[0], PLAYER);

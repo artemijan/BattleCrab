@@ -1,4 +1,4 @@
-//! WeaverOlf — port of `ai/others/WeaverOlf`. Olf Kanore and Olf Adams
+//! `WeaverOlf` — port of `ai/others/WeaverOlf`. Olf Kanore and Olf Adams
 //! unseal magic pins, pouches, rune clips and ornaments for adena; the
 //! grade of what comes out is a roll, and half the time nothing does.
 //!
@@ -13,7 +13,7 @@ const OLFS: [i32; 2] = [
 ];
 
 /// By grade: C, B, A, S.
-const UNSEAL_PRICE: [i64; 4] = [3200, 11800, 26500, 136600];
+const UNSEAL_PRICE: [i64; 4] = [3200, 11800, 26500, 136_600];
 
 /// The roll (of 200) at or under which each outcome lands: top, high, mid,
 /// low; above the last nothing comes out.
@@ -54,7 +54,7 @@ const PAGES: [&str; 8] = [
 ];
 
 const ADENA: i32 = 57;
-const WHAT_A_PREDICAMENT_MY_ATTEMPTS_WERE_UNSUCCESSFUL: i32 = 1300162;
+const WHAT_A_PREDICAMENT_MY_ATTEMPTS_WERE_UNSUCCESSFUL: i32 = 1_300_162;
 
 pub struct WeaverOlf;
 
@@ -113,14 +113,11 @@ impl QuestScript for WeaverOlf {
         ctx.take_items(ADENA, price);
         ctx.take_items(items[0], 1);
         let roll = ctx.roll(200);
-        match CHANCES.iter().position(|&c| roll <= c) {
-            Some(i) => {
-                ctx.give_items(items[i + 1], 1);
-            }
-            None => {
-                let npc = ctx.npc;
-                ctx.npc_say_of(npc, WHAT_A_PREDICAMENT_MY_ATTEMPTS_WERE_UNSUCCESSFUL);
-            }
+        if let Some(i) = CHANCES.iter().position(|&c| roll <= c) {
+            ctx.give_items(items[i + 1], 1);
+        } else {
+            let npc = ctx.npc;
+            ctx.npc_say_of(npc, WHAT_A_PREDICAMENT_MY_ATTEMPTS_WERE_UNSUCCESSFUL);
         }
         None
     }

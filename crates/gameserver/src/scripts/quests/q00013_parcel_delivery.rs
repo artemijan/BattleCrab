@@ -69,7 +69,7 @@ impl QuestScript for Q00013ParcelDelivery {
                 if !ctx.is_started() || !ctx.is_cond(1) || ctx.quest_items_count(PACKAGE) == 0 {
                     return Some("31539-02.html".to_string());
                 }
-                ctx.give_adena(271980, true);
+                ctx.give_adena(271_980, true);
                 ctx.add_exp_and_sp(1_279_632, 307);
                 ctx.exit_quest(false, true);
             }

@@ -8,7 +8,7 @@ use data::model::stats::Stat;
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 
-/// `RearDamage` multiplies a hit from behind only, and never a DoT tick.
+/// `RearDamage` multiplies a hit from behind only, and never a `DoT` tick.
 #[test]
 fn rear_damage_counts_from_behind() {
     use crate::game_loop::combat::do_attack_multipliers;

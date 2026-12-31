@@ -56,6 +56,7 @@ pub struct Fighter {
 }
 
 impl Fighter {
+    #[must_use]
     pub fn new(object_id: i32, name: String, base_class: i32) -> Self {
         Self {
             object_id,
@@ -89,6 +90,7 @@ pub struct OlympiadMatch {
 }
 
 impl OlympiadMatch {
+    #[must_use]
     pub fn new(arena: usize, kind: CompetitionType, one: Fighter, two: Fighter) -> Self {
         Self {
             arena,
@@ -101,22 +103,26 @@ impl OlympiadMatch {
     }
 
     /// `containsParticipant`.
+    #[must_use]
     pub fn contains(&self, object_id: i32) -> bool {
         self.side_of(object_id).is_some()
     }
 
     /// The index of `object_id` in [`Self::fighters`].
+    #[must_use]
     pub fn side_of(&self, object_id: i32) -> Option<usize> {
         self.fighters.iter().position(|f| f.object_id == object_id)
     }
 
     /// `OlympiadGameTask.isGameStarted`.
+    #[must_use]
     pub fn is_game_started(&self) -> bool {
         self.state >= MatchState::GameStarted
     }
 
     /// `OlympiadGameTask.isBattleStarted`, which is also each fighter's
     /// `isOlympiadStart()`.
+    #[must_use]
     pub fn is_battle_started(&self) -> bool {
         self.state == MatchState::BattleInProgress
     }
@@ -150,6 +156,7 @@ pub struct NobleStats {
 impl NobleStats {
     /// A noble's very first record: `OlympiadStartPoints`, no matches yet
     /// (Java `registerNoble`'s fresh `StatSet`).
+    #[must_use]
     pub fn fresh(class_id: i32, name: String, start_points: i32) -> Self {
         Self {
             class_id,
@@ -164,13 +171,6 @@ impl NobleStats {
     }
 }
 
-// Tunables — dist `config/Olympiad.ini` (authoritative). Hard-coded here in
-// slice 1; live-config plumbing is a later concern.
-/// `OlympiadEnabled` — **True** on this dist. Java's `Config.OLYMPIAD_ENABLED`
-/// gates `/olympiadstat` (and the manager's registration menus).
-pub const OLYMPIAD_ENABLED: bool = true;
-
-/// `OlympiadStartPoints` — a noble's starting Olympiad points.
 /// `OlympiadStartPoints`'s shipped value, kept for the tests that assert a fresh
 /// noble's balance without loading a config.
 pub const DEFAULT_POINTS: i32 = 10;
@@ -271,18 +271,21 @@ pub struct DiaryEntry {
 impl OlympiadState {
     /// Whether `object_id` holds hero status — crowned **and** claimed (Java
     /// `Hero.isHero`).
+    #[must_use]
     pub fn is_hero(&self, object_id: i32) -> bool {
         self.is_crowned(object_id) && self.claimed_heroes.contains(&object_id)
     }
 
     /// Whether `object_id` was crowned this cycle but has not collected the
     /// status yet (Java `Hero.isUnclaimedHero`).
+    #[must_use]
     pub fn is_unclaimed_hero(&self, object_id: i32) -> bool {
         self.is_crowned(object_id) && !self.claimed_heroes.contains(&object_id)
     }
 
     /// Membership of the current crown, claimed or not (Java
     /// `HEROES.containsKey`).
+    #[must_use]
     pub fn is_crowned(&self, object_id: i32) -> bool {
         self.heroes.iter().any(|(id, _)| *id == object_id)
     }
@@ -291,6 +294,7 @@ impl OlympiadState {
 impl OlympiadState {
     /// The class-group key a player competes within (Java
     /// `OlympiadManager.getClassGroup`, by the class played).
+    #[must_use]
     pub fn class_group(
         categories: &crate::category_data::CategoryData,
         class_id: i32,
@@ -332,6 +336,7 @@ impl OlympiadState {
 
     /// Java `OlympiadManager.getCountOpponents` — the non-class registrants plus
     /// the number of populated class groups (Java sums a Set size and a Map size).
+    #[must_use]
     pub fn count_opponents(&self) -> usize {
         self.non_class_registers.len() + self.class_registers.len()
     }
@@ -339,6 +344,7 @@ impl OlympiadState {
     /// Matches a noble may still enter this week (Java
     /// `getRemainingWeeklyMatches`). An unknown noble has the full allowance.
     /// `max` is `OlympiadMaxWeeklyMatches`.
+    #[must_use]
     pub fn remaining_weekly_matches(&self, object_id: i32, max: i32) -> i32 {
         let done = self.nobles.get(&object_id).map_or(0, |n| n.comp_done_week);
         (max - done).max(0)
@@ -346,27 +352,32 @@ impl OlympiadState {
 
     /// Whether `object_id` has been drawn for a match that is not over yet
     /// (Java `OlympiadManager.isInCompetition`).
+    #[must_use]
     pub fn is_in_competition(&self, object_id: i32) -> bool {
         self.matches.iter().any(|m| m.contains(object_id))
     }
 
     /// `Player.isInOlympiadMode()`.
+    #[must_use]
     pub fn is_in_mode(&self, object_id: i32) -> bool {
         self.in_mode.contains(&object_id)
     }
 
     /// The match `object_id` is drawn for.
+    #[must_use]
     pub fn match_of(&self, object_id: i32) -> Option<&OlympiadMatch> {
         self.matches.iter().find(|m| m.contains(object_id))
     }
 
     /// The match running in a stadium.
+    #[must_use]
     pub fn match_in(&self, arena: usize) -> Option<&OlympiadMatch> {
         self.matches.iter().find(|m| m.arena == arena)
     }
 
     /// Whether `object_id` sits in either registration queue (Java
     /// `OlympiadManager.isRegistered`).
+    #[must_use]
     pub fn is_registered(&self, object_id: i32) -> bool {
         self.non_class_registers.contains(&object_id)
             || self

@@ -46,17 +46,20 @@ fn best_worn(inventory: &Inventory, jewels: &Jewels) -> Option<BroochJewel> {
 }
 
 /// Java `Player.getActiveRubyJewel()`.
+#[must_use]
 pub fn active_ruby(inventory: &Inventory) -> Option<BroochJewel> {
     best_worn(inventory, &RUBIES)
 }
 
 /// Java `Player.getActiveShappireJewel()`.
+#[must_use]
 pub fn active_sapphire(inventory: &Inventory) -> Option<BroochJewel> {
     best_worn(inventory, &SAPPHIRES)
 }
 
 /// The `Attack` packet's `_soulshotVisualSubstitute` for a player attacker:
 /// the active ruby's item id, else the active sapphire's, else 0.
+#[must_use]
 pub fn soulshot_visual_substitute(inventory: &Inventory) -> i32 {
     active_ruby(inventory)
         .or_else(|| active_sapphire(inventory))
@@ -68,6 +71,7 @@ pub fn soulshot_visual_substitute(inventory: &Inventory) -> i32 {
 ///
 /// Unlike Java, the Earth mage line counts as a caster: it is an Orc line, but
 /// a damage mage like the other races' wizards.
+#[must_use]
 pub fn is_mage_caster(class_id: i32, race: i32) -> bool {
     if crate::model::class_names::is_earth_mage(class_id) {
         return true;

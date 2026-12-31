@@ -25,7 +25,7 @@ const IMMENSE_WINDIMA: i32 = 23420;
 const MIN_LEVEL: i32 = 24;
 const VORTEX_COUNT_VAR: &str = "VortexKillCount";
 const WINDIMA_COUNT_VAR: &str = "WindimaKillCount";
-const IMMENSE_WINDIMA_OR_GIANT_WINDIMA: i32 = 575711;
+const IMMENSE_WINDIMA_OR_GIANT_WINDIMA: i32 = 575_711;
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -46,7 +46,7 @@ const BUTTONS: &[Button] = &[
     ("33963-05.htm", Accept),
     (
         "33963-08.html",
-        ShowAndDo(2, &[StoryReward, ExpSp(808754, 151), Finish]),
+        ShowAndDo(2, &[StoryReward, ExpSp(808_754, 151), Finish]),
     ),
 ];
 

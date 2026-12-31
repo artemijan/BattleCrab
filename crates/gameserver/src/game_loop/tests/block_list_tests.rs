@@ -477,7 +477,7 @@ fn alliance_chat_outside_an_alliance_is_refused() {
         ids_after_opcode(&drain(&mut rx_a), opcodes::SYSTEM_MESSAGE),
         vec![sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE]
     );
-    assert!(drain(&mut rx_b).is_empty());
+    commons::assert_empty!(drain(&mut rx_b));
 }
 
 /// `RequestFriendInvite` toward a player you blocked: `YOU_HAVE_BLOCKED_C1`

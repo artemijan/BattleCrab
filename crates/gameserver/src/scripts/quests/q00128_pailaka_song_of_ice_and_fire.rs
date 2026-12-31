@@ -43,11 +43,11 @@ const MAX_LEVEL: i32 = 55;
 
 /// `Instance.finishInstance()`: the configured time to leave.
 const FINISH_MIN: i32 = 5;
-const PAPION_SPOT: (i32, i32, i32, i32) = (-53903, 181484, -4555, 30456);
-const KINSUS_SPOT: (i32, i32, i32, i32) = (-61415, 181418, -4818, 63852);
-const GARGOS_SPOT: (i32, i32, i32, i32) = (-61354, 183624, -4821, 63613);
-const ADIANTUM_SPOT: (i32, i32, i32, i32) = (-53297, 185027, -4617, 1512);
-const ADLER_SPOT: (i32, i32, i32, i32) = (-53297, 185027, -4617, 33486);
+const PAPION_SPOT: (i32, i32, i32, i32) = (-53903, 181_484, -4555, 30456);
+const KINSUS_SPOT: (i32, i32, i32, i32) = (-61415, 181_418, -4818, 63852);
+const GARGOS_SPOT: (i32, i32, i32, i32) = (-61354, 183_624, -4821, 63613);
+const ADIANTUM_SPOT: (i32, i32, i32, i32) = (-53297, 185_027, -4617, 1512);
+const ADLER_SPOT: (i32, i32, i32, i32) = (-53297, 185_027, -4617, 33486);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

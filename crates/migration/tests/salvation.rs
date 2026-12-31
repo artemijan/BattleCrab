@@ -16,14 +16,16 @@ async fn column(pool: &SqlitePool, table: &str, name: &str) -> (String, i64, Opt
     .unwrap()
     .iter()
     .find(|r| r.get::<String, _>("name") == name)
-    .map(|r| {
-        (
-            r.get::<String, _>("type"),
-            r.get::<i64, _>("notnull"),
-            r.get::<Option<String>, _>("dflt_value"),
-        )
-    })
-    .unwrap_or_else(|| panic!("no column {table}.{name}"))
+    .map_or_else(
+        || panic!("no column {table}.{name}"),
+        |r| {
+            (
+                r.get::<String, _>("type"),
+                r.get::<i64, _>("notnull"),
+                r.get::<Option<String>, _>("dflt_value"),
+            )
+        },
+    )
 }
 
 #[tokio::test]

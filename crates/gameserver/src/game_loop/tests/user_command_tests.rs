@@ -184,6 +184,21 @@ fn my_birthday_reports_the_creation_date() {
     );
 }
 
+/// `OlympiadStat` answers "not in progress" first of all when `OlympiadEnabled`
+/// is off, target or none.
+#[test]
+fn olympiad_stat_says_so_when_the_olympiad_is_off() {
+    let (mut world, ..) = test_world();
+    world.cfg.olympiad.enabled = false;
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+    user_cmd(&mut world, 1, 109);
+    assert_eq!(
+        sm_ids_of(&drain(&mut rx)),
+        [server_packets::sm_ids::THE_OLYMPIAD_GAMES_ARE_NOT_CURRENTLY_IN_PROGRESS]
+    );
+}
+
 /// **`/olympiadstat` needs a noble target.** Without one the client is told
 /// so; with one it gets the record + the weekly allowance.
 #[test]

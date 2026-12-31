@@ -99,7 +99,7 @@ const ROOM_CHANGE_RANDOM_TIME: i32 = 120;
 /// The ground shakes so long before the change.
 const QUAKE_MS: i64 = 5000;
 
-const TWENTY_MINUTES_ARE_ADDED: i32 = 1800881;
+const TWENTY_MINUTES_ARE_ADDED: i32 = 1_800_881;
 
 /// The room, counted from 1 so that 0 is none yet.
 const ROOM: &str = "currentRoom";

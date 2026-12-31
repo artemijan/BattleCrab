@@ -74,10 +74,12 @@ impl MonsterBook {
         Self { cards }
     }
 
+    #[must_use]
     pub fn by_id(&self, id: i32) -> Option<&Card> {
         self.cards.iter().find(|c| c.id == id)
     }
 
+    #[must_use]
     pub fn by_monster(&self, npc_id: i32) -> Option<&Card> {
         self.cards.iter().find(|c| c.monster == npc_id)
     }

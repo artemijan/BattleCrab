@@ -116,6 +116,7 @@ pub enum InventorySlot {
 
 impl InventorySlot {
     /// Java `getSlot()` — the backing paperdoll slot.
+    #[must_use]
     pub fn slot(self) -> PaperdollSlot {
         match self {
             Self::Under => PaperdollSlot::Under,
@@ -198,6 +199,7 @@ pub enum UserInfoType {
 impl UserInfoType {
     /// Java `getBlockLength()` — the fixed byte size of this block (including
     /// its own 2-byte length prefix where the packet writes one).
+    #[must_use]
     pub fn block_length(self) -> i32 {
         match self {
             Self::Relation => 4,
@@ -271,12 +273,14 @@ pub enum NpcInfoType {
 
 impl NpcInfoType {
     /// Java `getMask()`.
+    #[must_use]
     pub fn mask(self) -> usize {
         self as usize
     }
 
     /// Java `getBlockLength()` (strings add `chars * 2` on top — see
     /// `NpcInfo.calcBlockSize`).
+    #[must_use]
     pub fn block_length(self) -> i32 {
         match self {
             Self::Id => 4,
@@ -480,11 +484,13 @@ impl Faction {
         Faction::AdventureGuild,
     ];
 
+    #[must_use]
     pub fn id(self) -> i32 {
         self as i32 + 1
     }
 
     /// The most points each level holds, from level 0.
+    #[must_use]
     pub fn points(self) -> &'static [i32] {
         match self {
             Self::BlackbirdClan => &[200, 1200, 3200, 6200, 11200, 19200, 30200],
@@ -494,13 +500,14 @@ impl Faction {
             Self::KingdomRoyalGuards => &[
                 100, 900, 2500, 4900, 8100, 12100, 16900, 22500, 29700, 38500, 48900,
             ],
-            Self::FishingGuild => &[100, 7300, 18100, 32500, 53500, 78700, 106700],
+            Self::FishingGuild => &[100, 7300, 18100, 32500, 53500, 78700, 106_700],
             Self::HuntersGuild | Self::AdventureGuild => {
                 &[200, 4000, 9600, 19900, 32500, 47200, 64000]
             }
         }
     }
 
+    #[must_use]
     pub fn level_at(self, points: i32) -> usize {
         self.points().iter().position(|&p| points <= p).unwrap_or(0)
     }

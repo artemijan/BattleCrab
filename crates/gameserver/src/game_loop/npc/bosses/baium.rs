@@ -9,7 +9,7 @@
 //! grand-boss lifecycle spawns the **stone** at ALIVE, and the live boss only
 //! ever exists mid-fight (or when crash-recovery restores one).
 //!
-//! He uses the four-state status ladder (ALIVE 0 / WAITING 1 / IN_FIGHT 2 /
+//! He uses the four-state status ladder (ALIVE 0 / WAITING 1 / `IN_FIGHT` 2 /
 //! DEAD 3), like Antharas and Valakas.
 //!
 //! Baium's cinematic uses **no `SpecialCamera`** (unlike Valakas's 19 and
@@ -75,7 +75,7 @@ const SOCIAL_ROAR: i32 = 1;
 
 /// `HEAL_OF_BAIUM` (4135, "Baium Heal") — the self-heal the idle check casts.
 const HEAL_OF_BAIUM: i32 = 4135;
-/// The CHECK_ATTACK beat (Java 60 s).
+/// The `CHECK_ATTACK` beat (Java 60 s).
 const CHECK_ATTACK_TICKS: u64 = 600;
 /// 30 minutes with no hit → the fight resets and Baium sleeps again.
 const RESET_IDLE_TICKS: u64 = 18_000;
@@ -130,7 +130,7 @@ pub(crate) fn spawn_archangels(world: &mut World) {
 /// - **ALIVE / WAITING**: place the sleeping **stone** (29025) at `BAIUM_LOC`.
 ///   Java collapses `WAITING` to `ALIVE` here — a server that went down during
 ///   the 30-minute entry window comes back with the statue, not a half-fight.
-/// - **IN_FIGHT**: crash-recovery — the server died mid-fight, so bring the
+/// - **`IN_FIGHT`**: crash-recovery — the server died mid-fight, so bring the
 ///   **live** boss back at its stored location and HP with its archangels
 ///   already circling.
 pub(crate) fn spawn_from_record(world: &mut World, boss: &GrandBoss) {
@@ -211,7 +211,7 @@ pub(crate) fn wake_up(world: &mut World, stone_oid: i32, waker_oid: i32) -> Opti
     Some(oid)
 }
 
-/// Start the inactivity clock (`_lastAttack = now`) and the CHECK_ATTACK beat —
+/// Start the inactivity clock (`_lastAttack = now`) and the `CHECK_ATTACK` beat —
 /// shared by a fresh wake and a crash-recovery of a live boss.
 fn arm_combat_watch(world: &mut World, baium_oid: i32) {
     let now = world.tick;
@@ -488,27 +488,24 @@ pub(crate) fn handle_select_target(world: &mut World) {
         let most_hated = world
             .objects
             .get_component::<data::model::npc::AggroList>(&angel)
-            .and_then(|a| a.most_hated());
+            .and_then(data::model::npc::AggroList::most_hated);
         let keep = most_hated.filter(|&p| is_living_lair_player(world, p));
         let target = match keep {
             Some(p) => Some(p),
             None => player_in_range(world, angel, ARCHANGEL_REACH, true),
         };
-        match target {
-            Some(player) => {
-                // `if (archangel.getTarget() != target) clearAggroList()`.
-                if most_hated != Some(player) {
-                    crate::game_loop::ai::clear_aggro(world, angel);
-                }
-                crate::game_loop::npc::minions::add_hate(world, angel, player, ENGAGE_HATE);
-            }
-            None => {
-                // `FOLLOW` Baium: the departed player's hate goes, or the
-                // attack think would keep chasing them.
+        if let Some(player) = target {
+            // `if (archangel.getTarget() != target) clearAggroList()`.
+            if most_hated != Some(player) {
                 crate::game_loop::ai::clear_aggro(world, angel);
-                if let Some((x, y, z)) = baium_pos {
-                    crate::game_loop::ai::move_npc_to(world, angel, x, y, z);
-                }
+            }
+            crate::game_loop::npc::minions::add_hate(world, angel, player, ENGAGE_HATE);
+        } else {
+            // `FOLLOW` Baium: the departed player's hate goes, or the
+            // attack think would keep chasing them.
+            crate::game_loop::ai::clear_aggro(world, angel);
+            if let Some((x, y, z)) = baium_pos {
+                crate::game_loop::ai::move_npc_to(world, angel, x, y, z);
             }
         }
     }
@@ -558,7 +555,7 @@ fn player_in_range(world: &mut World, from: i32, range: f64, nearest: bool) -> O
             return;
         }
         // 3D, like `getVisibleObjectsInRange` (`calculateDistance3D`).
-        let dz = (pos.z - origin.z) as f64;
+        let dz = f64::from(pos.z - origin.z);
         let d2 = pos.distance_2d(&origin);
         let d = (d2 * d2 + dz * dz).sqrt();
         if d <= range && best.is_none_or(|(_, bd)| nearest && d < bd) {
@@ -668,7 +665,7 @@ pub(crate) fn on_archangel_attacked(world: &mut World, angel: i32, attacker: i32
         let most_hated = world
             .objects
             .get_component::<data::model::npc::AggroList>(&angel)
-            .and_then(|a| a.most_hated())
+            .and_then(data::model::npc::AggroList::most_hated)
             .filter(|&m| {
                 crate::game_loop::space::distance::distance_3d(world, angel, m)
                     .is_some_and(|d| d < SPEAR_REACH)
@@ -682,7 +679,7 @@ pub(crate) fn on_archangel_attacked(world: &mut World, angel: i32, attacker: i32
     let hurt = world
         .objects
         .get_component::<Vitals>(&angel)
-        .is_some_and(|v| v.cur_hp / (v.max_hp as f64) < 0.5);
+        .is_some_and(|v| v.cur_hp / f64::from(v.max_hp) < 0.5);
     if world.roll(100) < 5 && hurt {
         crate::game_loop::npc::cast::cast_skill(world, angel, angel, ANGEL_HEAL, 1);
     }
@@ -734,7 +731,7 @@ pub(crate) fn manage_and_cast(world: &mut World, baium_oid: i32) {
 /// same shape as his threat weighting.
 fn choose_skill(world: &mut World, baium_oid: i32) -> i32 {
     let (cur, max) = match world.objects.get_component::<Vitals>(&baium_oid) {
-        Some(v) => (v.cur_hp, v.max_hp as f64),
+        Some(v) => (v.cur_hp, f64::from(v.max_hp)),
         None => return BAIUM_ATTACK,
     };
     // Java's ladders share a tail, so the pool is expressed as the list of
@@ -896,11 +893,11 @@ pub(crate) fn admin_respawn(world: &mut World) -> Option<&'static str> {
 pub(crate) fn admin_abort(world: &mut World) -> &'static str {
     let fighting =
         crate::game_loop::npc::bosses::grand_boss::status(world, BAIUM) == Some(IN_FIGHT);
-    if !fighting {
-        "Baium: You cannot abort attack right now!"
-    } else {
+    if fighting {
         back_to_sleep(world);
         "Baium: Aborting fight!"
+    } else {
+        "Baium: You cannot abort attack right now!"
     }
 }
 
@@ -922,7 +919,7 @@ fn wounded_below(world: &World, oid: i32, fraction: f64) -> bool {
     world
         .objects
         .get_component::<Vitals>(&oid)
-        .is_some_and(|v| v.cur_hp < v.max_hp as f64 * fraction)
+        .is_some_and(|v| v.cur_hp < f64::from(v.max_hp) * fraction)
 }
 
 /// The `CLEAR_ZONE` timer armed by the kill. Java's `RESPAWN_BAIUM` cancels

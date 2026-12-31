@@ -55,8 +55,7 @@ pub(crate) fn use_ticket(
     let clan_id = world
         .objects
         .get_component::<Player>(&object_id)
-        .map(|p| p.clan_id)
-        .unwrap_or(0);
+        .map_or(0, |p| p.clan_id);
     let owns = castle_id.is_some_and(|id| {
         clan_id != 0 && world.clans.get(&clan_id).is_some_and(|c| c.castle_id == id)
     });
@@ -131,7 +130,9 @@ pub(crate) fn use_ticket(
         world,
         client_id,
         server_packets::confirm_dlg_with(
-            sm_ids::PLACE_S1_IN_THE_CURRENT_LOCATION_AND_DIRECTION_DO_YOU_WISH_TO_CONTINUE as i32,
+            i32::from(
+                sm_ids::PLACE_S1_IN_THE_CURRENT_LOCATION_AND_DIRECTION_DO_YOU_WISH_TO_CONTINUE,
+            ),
             &[SmParam::NpcName(holder.npc_id)],
             CONFIRM_TIMEOUT_MS,
             0,
@@ -253,7 +254,7 @@ fn place(
 /// set is not partitioned by castle.
 fn too_close_to_another_ticket(world: &World, x: i32, y: i32, z: i32) -> bool {
     world.mercenaries.values().flatten().any(|m| {
-        let (dx, dy, dz) = ((m.x - x) as f64, (m.y - y) as f64, (m.z - z) as f64);
+        let (dx, dy, dz) = (f64::from(m.x - x), f64::from(m.y - y), f64::from(m.z - z));
         (dx * dx + dy * dy + dz * dz).sqrt() < TICKET_SPACING
     })
 }

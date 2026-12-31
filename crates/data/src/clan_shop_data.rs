@@ -28,8 +28,9 @@ pub struct ClanShopData {
 }
 
 impl ClanShopData {
+    #[must_use]
     pub fn load_from(file_path: &str, items: &ItemData) -> Self {
-        let content = crate::xml::read_required("ClanShopData", file_path, CLAN_SHOP_FILE);
+        let content = xml::read_required("ClanShopData", file_path, CLAN_SHOP_FILE);
         Self::parse_str(&content, items)
     }
 
@@ -65,11 +66,13 @@ impl ClanShopData {
     }
 
     /// Java `getProducts()`.
+    #[must_use]
     pub fn products(&self) -> &[ClanShopProduct] {
         &self.products
     }
 
     /// Java `getProduct(itemId)` — the first product for the item.
+    #[must_use]
     pub fn product(&self, item_id: i32) -> Option<&ClanShopProduct> {
         self.products.iter().find(|p| p.item_id == item_id)
     }

@@ -1,6 +1,6 @@
 //! Player-info views shared far beyond the party system: the UserInfo/CharInfo
 //! relation bitmask, the broadcast helpers that push a changed player to
-//! everyone who can see them, and the CharInfo state block. Extracted from
+//! everyone who can see them, and the `CharInfo` state block. Extracted from
 //! `party.rs`, whose 30+ external callers only ever wanted these.
 
 use crate::game_loop::combat::pvp;
@@ -131,8 +131,7 @@ pub(crate) fn player_view(world: &World, object_id: i32) -> Option<data::model::
             .cursed_weapons
             .iter()
             .find(|c| c.item_id == equipped)
-            .map(|c| c.level() as u8)
-            .unwrap_or(0);
+            .map_or(0, |c| c.level() as u8);
     }
     v.in_water = crate::game_loop::space::position::move_to::is_in_water(world, object_id);
     v.clan_crest_large_id = clan_crest_large_id(world, v.p.clan_id);
@@ -179,7 +178,7 @@ pub(crate) fn send_user_info_equip_slot(world: &World, object_id: i32, only: Opt
 
 /// Send the player their own fresh `UserInfo` — Java's plain
 /// `sendPacket(new UserInfo(player))`, without [`broadcast_user_info`]'s
-/// CharInfo half.
+/// `CharInfo` half.
 pub(crate) fn send_user_info(world: &World, object_id: i32) {
     send_any_to_player(world, object_id, user_info_packet(world, object_id));
 }
@@ -451,7 +450,7 @@ fn schedule_char_info(world: &mut World, object_id: i32) {
 ///
 /// Java checks `isVisibleFor` per recipient, so a hidden player still reaches
 /// GMs (with the see-invisible variant) and their own party — see
-/// [`visibility::char_info_sight`]. Without that gate any UserInfo-
+/// [`visibility::char_info_sight`]. Without that gate any `UserInfo`-
 /// broadcasting action (transform, title, store, buff…) popped a hidden GM
 /// back onto every nearby client.
 ///
@@ -470,10 +469,7 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
             .objects
             .get_component::<data::model::components::player::AdminFlags>(&object_id)
             .is_some_and(|f| f.hidden);
-        if !hidden {
-            broadcast::broadcast_to_others(world, object_id, &char_info);
-            onlookers(world, object_id)
-        } else {
+        if hidden {
             let Some(region) = crate::game_loop::space::position::region_cell_of(world, object_id)
             else {
                 return;
@@ -502,6 +498,9 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
                 sent_to.push(viewer);
             }
             sent_to
+        } else {
+            broadcast::broadcast_to_others(world, object_id, &char_info);
+            onlookers(world, object_id)
         }
     };
     // "Update relation": each onlooker that got the `CharInfo` also gets a
@@ -573,9 +572,9 @@ pub(crate) fn broadcast_reputation(world: &mut World, object_id: i32) {
 /// reach nobody else either) gets the `RelationCache`-checked
 /// `RelationChanged`.
 pub(crate) fn refresh_relations_to_onlookers(world: &mut World, object_id: i32) {
-    onlookers(world, object_id)
-        .into_iter()
-        .for_each(|viewer| refresh_known_relation(world, object_id, viewer));
+    for viewer in onlookers(world, object_id) {
+        refresh_known_relation(world, object_id, viewer);
+    }
 }
 
 /// Java `Player.getClanCrestLargeId()`: the large crest shows only while the
@@ -619,19 +618,18 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
         is_fishing: fishing.is_some_and(|f| f.is_fishing),
         fishing_bait: fishing.map_or((0, 0, 0), |f| (f.bait_x, f.bait_y, f.bait_z)),
         armor_min_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
-            .clamp(0, u8::MAX as i32) as u8,
+            .clamp(0, i32::from(u8::MAX)) as u8,
         visual_ids: world
             .objects
             .get_component::<data::model::inventory::Inventory>(&object_id)
-            .map(|inv| {
+            .map_or_default(|inv| {
                 server_packets::CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID.map(|slot| {
                     world
                         .data
                         .appearance
                         .visual_id(&inv.paperdoll_appearance(slot), p.map_or(0, |p| p.race))
                 })
-            })
-            .unwrap_or_default(),
+            }),
         gm_see_invis: false,
         invisible: world
             .objects

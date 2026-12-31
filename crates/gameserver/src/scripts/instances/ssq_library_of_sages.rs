@@ -26,10 +26,10 @@ const FIRST_LINE_MS: u64 = 3_000;
 pub const LINE_MS: u64 = 10_000;
 pub const FOLLOW: &str = "FOLLOW";
 const ELCADIA_LINES: [i32; 4] = [
-    1029351, // I must ask Librarian Sophia about the book.
-    1029352, // This library... It's huge but there aren't many useful books, right?
-    1029353, // An underground library... I hate damp and smelly places...
-    1029354, // The book that we seek is certainly here. Search inch by inch.
+    1_029_351, // I must ask Librarian Sophia about the book.
+    1_029_352, // This library... It's huge but there aren't many useful books, right?
+    1_029_353, // An underground library... I hate damp and smelly places...
+    1_029_354, // The book that we seek is certainly here. Search inch by inch.
 ];
 
 const FIRST_TALK_NPCS: &[i32] = &[
@@ -45,6 +45,7 @@ const FIRST_TALK_NPCS: &[i32] = &[
 pub struct SsqLibraryOfSages;
 
 /// `player.getInstanceWorld()` when it is of `template_id`.
+#[must_use]
 pub fn world_of(ctx: &QuestCtx, template_id: i32) -> Option<i32> {
     let world = ctx.player_instance();
     (world != 0 && ctx.instance_template(world) == template_id).then_some(world)

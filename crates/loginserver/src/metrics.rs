@@ -43,6 +43,7 @@ pub struct LoginStage {
 }
 
 impl LoginStage {
+    #[must_use]
     pub fn handshaking() -> Self {
         Self {
             _slot: sessions_handshaking().hold(),
@@ -50,6 +51,7 @@ impl LoginStage {
     }
 
     /// The handshake slot is released when the caller overwrites it with this.
+    #[must_use]
     pub fn logged_in() -> Self {
         Self {
             _slot: sessions_logged_in().hold(),
@@ -71,6 +73,7 @@ pub fn note_outbound_frame(encrypted_len: usize) {
 /// The returned guard is the connection's slot in `connections_open`; the
 /// connection task owns it, so the count drops when the task ends however it
 /// ends, including by panic.
+#[must_use]
 pub fn note_connection_opened() -> commons::metrics::GaugeHold {
     connections_accepted().incr();
     connections_open().hold()

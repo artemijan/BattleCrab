@@ -34,7 +34,7 @@ pub(crate) const SWEEP_PERIOD: u64 = 10;
 
 /// `(ZoneId.ALTERED, ZoneId.DANGER_AREA)` for a player standing at `pos`:
 /// `EffectZone.onEnter` sets ALTERED for any player it tracks, and
-/// DANGER_AREA too unless the zone turns `showDangerIcon` off. It tracks only
+/// `DANGER_AREA` too unless the zone turns `showDangerIcon` off. It tracks only
 /// whom `isAffected` lets in: not a player when its `targetClass` is `Npc`,
 /// nobody while it is disabled, and nobody in an instance (no effect zone on
 /// this dist names one).
@@ -260,7 +260,7 @@ pub(crate) fn damage_zone_tick(world: &mut World) {
                     world,
                     oid,
                     oid,
-                    params.hp_per_tick as f64 * vuln,
+                    f64::from(params.hp_per_tick) * vuln,
                     // Java's zone damage passes a null skill, through the
                     // three-argument overload.
                     crate::game_loop::combat::DamageHit {
@@ -273,7 +273,7 @@ pub(crate) fn damage_zone_tick(world: &mut World) {
                 // Java applies the same multiplier to the MP tick.
                 let vuln =
                     1.0 + stat_add(world, oid, data::model::stats::Stat::DamageZoneVuln) / 100.0;
-                spend_mp(world, oid, params.mp_per_tick as f64 * vuln);
+                spend_mp(world, oid, f64::from(params.mp_per_tick) * vuln);
             }
         }
     }

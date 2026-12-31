@@ -251,7 +251,7 @@ fn store_request_opening(
     if world
         .objects
         .get_component::<data::model::Player>(&customer)
-        .is_some_and(|p| p.is_registered_on_event())
+        .is_some_and(data::model::Player::is_registered_on_event)
     {
         crate::game_loop::helpers::send_message(
             world,
@@ -378,7 +378,7 @@ fn store_title(world: &mut World, owner: i32, body: &[u8], store: &str) -> Optio
 /// Name the owner's sell list, which one that never opened a store gets here.
 fn set_sell_title(world: &mut World, owner: i32, title: &str) {
     if let Some(store) = world.comp_or_insert::<PrivateStore>(owner) {
-        store.title = title.to_owned();
+        title.clone_into(&mut store.title);
     }
 }
 
@@ -396,7 +396,7 @@ pub(crate) fn handle_set_msg(world: &mut World, client_id: u32, body: &[u8], buy
     };
     if buy {
         if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner) {
-            store.title = title.clone();
+            store.title.clone_from(&title);
         } else {
             world.objects.add_components(
                 &owner,
@@ -423,7 +423,7 @@ pub(crate) fn store_msg_for_viewer(world: &World, owner: i32) -> Option<Vec<u8>>
         .objects
         .get_component::<data::model::Player>(&owner)?
         .store_type;
-    let title = |store: Option<&PrivateStore>| store.map(|s| s.title.clone()).unwrap_or_default();
+    let title = |store: Option<&PrivateStore>| store.map_or_default(|s| s.title.clone());
     match store_type {
         STORE_TYPE_SELL => Some(sp::msg_sell(
             owner,
@@ -438,16 +438,14 @@ pub(crate) fn store_msg_for_viewer(world: &World, owner: i32) -> Option<Vec<u8>>
             &world
                 .objects
                 .get_component::<PrivateBuyStore>(&owner)
-                .map(|s| s.title.clone())
-                .unwrap_or_default(),
+                .map_or_default(|s| s.title.clone()),
         )),
         crate::game_loop::commerce::crafting::STORE_TYPE_MANUFACTURE => Some(sp::recipe_shop_msg(
             owner,
             &world
                 .objects
                 .get_component::<ManufactureStore>(&owner)
-                .map(|s| s.title.clone())
-                .unwrap_or_default(),
+                .map_or_default(|s| s.title.clone()),
         )),
         _ => None,
     }

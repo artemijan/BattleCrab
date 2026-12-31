@@ -63,6 +63,7 @@ fn write_summons(w: &mut PacketWriter, summons: &[PartySummonView]) {
 /// `serverpackets/AskJoinParty`, plus the seconds the invite waits for its
 /// answer: our client shows them as a bar; a client that does not know the
 /// field ignores it.
+#[must_use]
 pub fn ask_join_party(requestor_name: &str, loot_rule_id: i32, timeout_secs: i32) -> Vec<u8> {
     opcodes::ASK_JOIN_PARTY.packet(&[Str(requestor_name), I32(loot_rule_id), I32(timeout_secs)])
 }
@@ -70,6 +71,7 @@ pub fn ask_join_party(requestor_name: &str, loot_rule_id: i32, timeout_secs: i32
 /// `serverpackets/JoinParty` — the answer echoed to the requestor. The
 /// trailing int is a field Java labels "Find me!" and does not identify;
 /// written 0 there too.
+#[must_use]
 pub fn join_party(response: i32) -> Vec<u8> {
     opcodes::JOIN_PARTY.ints(&[response, 0])
 }
@@ -90,6 +92,7 @@ fn write_party_member(w: &mut PacketWriter, m: &PartyMemberView) {
 
 /// `serverpackets/PartySmallWindowAll` — the receiver's full party window
 /// (every member **except the receiver**, leader first).
+#[must_use]
 pub fn party_small_window_all(
     leader_object_id: i32,
     loot_rule_id: i32,
@@ -110,6 +113,7 @@ pub fn party_small_window_all(
 
 /// `serverpackets/PartySmallWindowAdd` — one new member for existing members'
 /// windows (note: loot rule is an **int** here, a byte in `…All`).
+#[must_use]
 pub fn party_small_window_add(
     leader_object_id: i32,
     loot_rule_id: i32,
@@ -125,11 +129,13 @@ pub fn party_small_window_add(
 }
 
 /// `serverpackets/PartySmallWindowDelete`.
+#[must_use]
 pub fn party_small_window_delete(object_id: i32, name: &str) -> Vec<u8> {
     opcodes::PARTY_SMALL_WINDOW_DELETE.packet(&[I32(object_id), Str(name)])
 }
 
 /// `serverpackets/PartySmallWindowDeleteAll`.
+#[must_use]
 pub fn party_small_window_delete_all() -> Vec<u8> {
     vec![opcodes::PARTY_SMALL_WINDOW_DELETE_ALL]
 }
@@ -155,6 +161,7 @@ pub mod party_window_flags {
 
 /// `serverpackets/PartySmallWindowUpdate` — masked member-field refresh for
 /// the other members' windows.
+#[must_use]
 pub fn party_small_window_update(m: &PartyMemberView, flags: u16) -> Vec<u8> {
     use party_window_flags as f;
     let mut w = opcodes::PARTY_SMALL_WINDOW_UPDATE.writer();
@@ -188,6 +195,7 @@ pub fn party_small_window_update(m: &PartyMemberView, flags: u16) -> Vec<u8> {
 }
 
 /// `serverpackets/PartyMemberPosition` — the 12 s member-location refresh.
+#[must_use]
 pub fn party_member_position(locations: &[(i32, i32, i32, i32)]) -> Vec<u8> {
     opcodes::PARTY_MEMBER_POSITION.rows(locations, |&(object_id, x, y, z)| {
         [I32(object_id), I32(x), I32(y), I32(z)]
@@ -195,11 +203,13 @@ pub fn party_member_position(locations: &[(i32, i32, i32, i32)]) -> Vec<u8> {
 }
 
 /// `serverpackets/ExAskModifyPartyLooting` — the leader wants a new loot rule.
+#[must_use]
 pub fn ex_ask_modify_party_looting(leader_name: &str, loot_rule_id: i32) -> Vec<u8> {
     opcodes::EX_ASK_MODIFY_PARTY_LOOTING.packet(&[Str(leader_name), I32(loot_rule_id)])
 }
 
 /// `serverpackets/ExSetPartyLooting` — the loot-rule change verdict.
+#[must_use]
 pub fn ex_set_party_looting(result: i32, loot_rule_id: i32) -> Vec<u8> {
     opcodes::EX_SET_PARTY_LOOTING.ints(&[result, loot_rule_id])
 }
@@ -207,6 +217,7 @@ pub fn ex_set_party_looting(result: i32, loot_rule_id: i32) -> Vec<u8> {
 /// `serverpackets/ExTacticalSign` — put token `token_id` over `target`'s head,
 /// or clear whatever token it wears with `token_id = 0`. There is no "clear
 /// everything" form: each sign is removed by naming its target again.
+#[must_use]
 pub fn ex_tactical_sign(target: i32, token_id: i32) -> Vec<u8> {
     opcodes::EX_TACTICAL_SIGN.ints(&[target, token_id])
 }
@@ -216,9 +227,10 @@ pub fn ex_tactical_sign(target: i32, token_id: i32) -> Vec<u8> {
 /// `(templateId, secondsLeft)` pair per instance still on cooldown. Java's
 /// leading byte is `!hide`: the user command always passes `hide = false`,
 /// `RequestInzoneWaitingTime` passes what the client asked.
+#[must_use]
 pub fn ex_inzone_waiting(show: bool, current_template_id: i32, reuse: &[(i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_INZONE_WAITING_INFO.writer();
-    w.write_u8(show as u8); // !hide
+    w.write_u8(u8::from(show)); // !hide
     w.write_i32(current_template_id);
     w.write_i32(reuse.len() as i32);
     for (template_id, seconds) in reuse {
@@ -229,21 +241,25 @@ pub fn ex_inzone_waiting(show: bool, current_template_id: i32, reuse: &[(i32, i3
 }
 
 /// `ExRequestPartyMatchingHistory`: `(title, leader)` of the last rooms.
+#[must_use]
 pub fn ex_party_matching_room_history(rows: &[(String, String)]) -> Vec<u8> {
     opcodes::EX_PARTY_MATCHING_ROOM_HISTORY.rows(rows, |(title, leader)| [Str(title), Str(leader)])
 }
 
 /// `ExDivideAdenaStart`: open the distributor's split window.
+#[must_use]
 pub fn ex_divide_adena_start() -> Vec<u8> {
     opcodes::EX_DIVIDE_ADENA_START.packet(&[])
 }
 
 /// `ExDivideAdenaCancel`: close the split window.
+#[must_use]
 pub fn ex_divide_adena_cancel() -> Vec<u8> {
     opcodes::EX_DIVIDE_ADENA_CANCEL.packet(&[U8(0)])
 }
 
 /// `ExDivideAdenaDone`: the split's result, as one member sees it.
+#[must_use]
 pub fn ex_divide_adena_done(
     is_party_leader: bool,
     is_cc_leader: bool,
@@ -267,6 +283,7 @@ pub fn ex_divide_adena_done(
 /// `isServitor() ? 2 : isPet() ? 1 : 0`; `buffs` are the rows Java added
 /// (displayed, not a toggle, not a healing potion). The `addSkill(Skill)`
 /// list Java also writes is never filled on this dist.
+#[must_use]
 pub fn party_spelled(
     kind: i32,
     object_id: i32,

@@ -19,7 +19,7 @@ use data::model::components::stats::Vitals;
 use data::model::movement::MoveData;
 use data::model::npc::NpcAi;
 use network::server_packets;
-/// `AttackableAI.thinkAttack`'s AggroDistanceCheck leash body: if `npc_oid` is
+/// `AttackableAI.thinkAttack`'s `AggroDistanceCheck` leash body: if `npc_oid` is
 /// a leashable monster now beyond its configured range from spawn, forget every
 /// target, heal to full when `AggroDistanceCheckRestoreLife` is set, and send it
 /// — plus its whole escort — back to the spawn point with
@@ -75,15 +75,15 @@ fn leash_home_point(world: &World, npc_oid: i32) -> Option<(i32, i32, i32)> {
         return None;
     }
     // `spawn.getChaseRange() > 0 ? max(MAX_DRIFT_RANGE, chaseRange) : …`
-    let range = if chase_range > 0 {
+    let range = f64::from(if chase_range > 0 {
         chase_range.max(world.cfg.npc.max_drift_range)
     } else if is_raid {
         world.cfg.npc.aggro_distance_check_raid_range
     } else {
         world.cfg.npc.aggro_distance_check_range
-    } as f64;
+    });
     let pos = world.objects.get_component::<Position>(&npc_oid)?;
-    let dist_sq = ((spawn.0 - pos.x) as f64).powi(2) + ((spawn.1 - pos.y) as f64).powi(2);
+    let dist_sq = f64::from(spawn.0 - pos.x).powi(2) + f64::from(spawn.1 - pos.y).powi(2);
     (dist_sq > range * range).then_some(spawn)
 }
 
@@ -95,8 +95,8 @@ fn leash_send_home(world: &mut World, npc_oid: i32, spawn: (i32, i32, i32)) {
     if world.cfg.npc.aggro_distance_check_restore_life
         && let Some(v) = world.objects.get_component_mut::<Vitals>(&npc_oid)
     {
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
+        v.cur_hp = f64::from(v.max_hp);
+        v.cur_mp = f64::from(v.max_mp);
     }
     combat::abort_attack(world, npc_oid);
     clear_aggro(world, npc_oid);
@@ -160,7 +160,7 @@ fn chase_arrived_in_place(world: &mut World, npc_oid: i32, pawn: PawnRef) {
     let on_route = world
         .objects
         .get_component::<Movement>(&npc_oid)
-        .is_some_and(|Movement(m)| m.geo_path.as_ref().is_some_and(|p| p.has_next()));
+        .is_some_and(Movement::has_next_point);
     if on_route {
         crate::game_loop::space::visibility::broadcast_move_to_location(world, npc_oid);
         if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
@@ -280,8 +280,8 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     // `Creature.moveToLocation`, which Java shares between players and mobs.
     let (original_x, original_y, original_z) = (x, y, z);
     let original_distance = {
-        let dx = (x - start.0) as f64;
-        let dy = (y - start.1) as f64;
+        let dx = f64::from(x - start.0);
+        let dy = f64::from(y - start.1);
         (dx * dx + dy * dy).sqrt()
     };
     // Deliberate divergence: Java also skips the clamp for a monster whose
@@ -302,8 +302,8 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
     let template = crate::game_loop::npc::npc_template(world, npc_oid);
     let flying = crate::game_loop::npc::npc_is_flying(world, npc_oid);
     let friendly = template.is_some_and(|t| t.type_name == "FriendlyNpc");
-    let monster = template.is_some_and(|t| t.is_monster());
-    let attackable = template.is_some_and(|t| t.is_attackable_class());
+    let monster = template.is_some_and(data::npc_data::NpcTemplate::is_monster);
+    let attackable = template.is_some_and(data::npc_data::NpcTemplate::is_attackable_class);
     let neighbors_active =
         world.cfg.general.grids_always_on || super::region_active(world, npc_oid);
     let geo_block = !flying && !in_water && neighbors_active;
@@ -327,8 +327,8 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
         z = vz;
     }
 
-    let dx = (x - start.0) as f64;
-    let dy = (y - start.1) as f64;
+    let dx = f64::from(x - start.0);
+    let dy = f64::from(y - start.1);
     let distance = (dx * dx + dy * dy).sqrt();
 
     // The clamp cut the move short — the direct line is blocked, so ask the
@@ -486,11 +486,11 @@ fn begin_npc_move(
     pawn: Option<PawnRef>,
     region: data::model::region::RegionKey,
 ) {
-    let dx = (x - start.0) as f64;
-    let dy = (y - start.1) as f64;
+    let dx = f64::from(x - start.0);
+    let dy = f64::from(y - start.1);
     let distance = (dx * dx + dy * dy).sqrt();
     let travel = if floating {
-        let dz = (z - start.2) as f64;
+        let dz = f64::from(z - start.2);
         (distance * distance + dz * dz).sqrt()
     } else {
         distance

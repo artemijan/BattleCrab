@@ -32,7 +32,7 @@ fn quest_q00109_multi_cond_one_time() {
 
     // Out of order, Kahman's payout does nothing.
     event(&mut world, kahman, q, "31554-02.html");
-    assert!(any_html(&mut rx).is_empty());
+    assert_eq!(any_html(&mut rx), "");
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
 
     // The corpse: cond 2 + the note.
@@ -50,7 +50,7 @@ fn quest_q00109_multi_cond_one_time() {
     // Kahman pays out; one-time exit keeps the COMPLETED state.
     let (adena, exp) = (item_count(&world, 3001, 57), world.player(3001).exp);
     event(&mut world, kahman, q, "31554-02.html");
-    assert_eq!(item_count(&world, 3001, 57), adena + 900990);
+    assert_eq!(item_count(&world, 3001, 57), adena + 900_990);
     assert!(world.player(3001).exp > exp);
     assert!(
         quest_completed(&world, 3001, q),
@@ -105,7 +105,7 @@ fn quest_q00110_to_the_primeval_isle() {
     event(&mut world, NPC_OID + 1, q, "32113-04.html");
     assert_eq!(
         item_count(&world, 3001, 57),
-        a + 189208,
+        a + 189_208,
         "Marquez pays 189208 adena"
     );
     assert!(
@@ -162,7 +162,7 @@ fn quest_q00124_meeting_the_elroki() {
     talk(&mut world, NPC_OID + 1, q);
     assert_eq!(
         item_count(&world, 3001, 57),
-        a + 100013,
+        a + 100_013,
         "Asamah pays 100013 adena"
     );
     assert_ne!(
@@ -279,7 +279,7 @@ fn quest_q00111_elrokian_hunters_proof() {
     );
     assert_eq!(
         item_count(&world, 3001, 57),
-        a + 1702800,
+        a + 1_702_800,
         "final adena reward"
     );
     assert_eq!(item_count(&world, 3001, 8773), 0, "practice trap consumed");

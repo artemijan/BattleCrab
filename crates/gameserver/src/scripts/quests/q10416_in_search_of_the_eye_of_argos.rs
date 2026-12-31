@@ -37,7 +37,7 @@ const MIN_LEVEL: i32 = 70;
 const MAX_LEVEL: i32 = 75;
 const ERTHEIA: i32 = 6;
 const KILL_COUNT: &str = "KillCount";
-const DEFEAT_THE_BEASTS_OF_THE_VALLEY: (i32, bool) = (541611, true);
+const DEFEAT_THE_BEASTS_OF_THE_VALLEY: (i32, bool) = (541_611, true);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -56,7 +56,7 @@ const BUTTONS: &[Button] = &[
             2,
             &[
                 NeedLevel(MIN_LEVEL),
-                ExpSp(178732196, 261),
+                ExpSp(178_732_196, 261),
                 StoryReward,
                 Finish,
             ],

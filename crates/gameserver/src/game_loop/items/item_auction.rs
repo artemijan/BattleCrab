@@ -51,7 +51,7 @@ pub(crate) fn on_loaded(world: &mut World, next_auction_id: i32, auctions: Vec<I
     // instance's auction that starts no earlier than it ends, whose catalogue
     // item is gone, or that finished past the expiry window.
     let now = commons::util::now_millis();
-    let expiry = world.cfg.general.alt_item_auction_expired_after_days as i64 * 86_400_000;
+    let expiry = i64::from(world.cfg.general.alt_item_auction_expired_after_days) * 86_400_000;
     let w: &World = world;
     let expired: Vec<i32> = w
         .item_auctions
@@ -339,14 +339,13 @@ fn clear_canceled_bids(world: &mut World, auction_id: i32) {
         .item_auctions
         .auctions
         .get(&auction_id)
-        .map(|a| {
+        .map_or_default(|a| {
             a.bids
                 .iter()
                 .filter(|b| b.is_canceled())
                 .map(|b| b.player_obj_id)
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     for player_obj_id in canceled {
         let _ = world.db.send(DbCommand::DeleteItemAuctionBid {
             auction_id,
@@ -376,7 +375,7 @@ fn create_auction(world: &mut World, instance_id: i32, after: i64) -> i32 {
         sched.hour,
         sched.minute,
     );
-    let ending_time = starting_time + length_min as i64 * MILLIS_PER_MINUTE;
+    let ending_time = starting_time + i64::from(length_min) * MILLIS_PER_MINUTE;
 
     let auction_id = world.item_auctions.alloc_auction_id();
     let auction = ItemAuction::new(
@@ -661,7 +660,7 @@ pub(crate) fn cancel_bid(world: &mut World, auction_id: i32, client_id: u32, pla
     match a.state {
         AuctionState::Created => return false,
         AuctionState::Finished => {
-            let expired_after = world.cfg.general.alt_item_auction_expired_after_days as i64;
+            let expired_after = i64::from(world.cfg.general.alt_item_auction_expired_after_days);
             let now = commons::util::now_millis();
             if a.starting_time < now - expired_after * 86_400_000 {
                 return false;
@@ -856,7 +855,7 @@ fn build_info_packet(
     let mut w = PacketWriter::new();
     w.write_u8(sp::opcodes::EX);
     w.write_i16(sp::opcodes::EX_ITEM_AUCTION_INFO);
-    w.write_u8(if refresh { 0 } else { 1 }); // Java writes `!refresh`
+    w.write_u8(u8::from(!refresh)); // Java writes `!refresh`
     let cur = &world.item_auctions.auctions[&current_id];
     w.write_i32(cur.instance_id);
     let highest = cur.highest_bid().map(|b| b.last_bid);
@@ -883,8 +882,9 @@ fn build_info_packet(
 fn write_auction_item(world: &World, w: &mut commons::network::PacketWriter, auction_id: i32) {
     let a = &world.item_auctions.auctions[&auction_id];
     let (item_id, count, enchant) = catalogue_item(world, a.instance_id, a.auction_item_id)
-        .map(|it| (it.item_id, it.item_count, it.enchant_level))
-        .unwrap_or((0, 1, 0));
+        .map_or((0, 1, 0), |it| {
+            (it.item_id, it.item_count, it.enchant_level)
+        });
     let inst = data::model::inventory::ItemInstance::detached(0, item_id, count, enchant);
     if let Some(t) = world.data.item_data.get(item_id) {
         network::enter_world::write_item_entry(w, &inst, t, false);

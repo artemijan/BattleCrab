@@ -8,7 +8,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 pub const SCRIPT_NAME: &str = "RemembranceTower";
 
 const REMEMBRANCE_TOWER: i32 = 33989;
-const EMITTER_ID: i32 = 17250700;
+const EMITTER_ID: i32 = 17_250_700;
 
 pub struct RemembranceTower;
 

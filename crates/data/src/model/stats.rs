@@ -51,6 +51,7 @@ impl BaseStat {
     ];
 
     /// Java's `BaseStat.values()[ordinal]`; `None` outside it.
+    #[must_use]
     pub fn from_java_ordinal(ordinal: i32) -> Option<BaseStat> {
         let index = usize::try_from(ordinal).ok()?;
         Self::JAVA_ORDER.get(index).copied()
@@ -362,7 +363,7 @@ pub enum Stat {
     PveRaidPhysicalAttackDefence,
     PveRaidPhysicalSkillDefence,
     PveRaidMagicalSkillDefence,
-    /// Java `Stat.DRAGON_WEAPON_DEFENCE` — the target's multiplier on the PvP
+    /// Java `Stat.DRAGON_WEAPON_DEFENCE` — the target's multiplier on the `PvP`
     /// bonus when the attacker's weapon `isDragonWeapon()`. `DragonWeaponDefence`
     /// declares it; no skill on this dist carries that effect, so it is 1.
     DragonWeaponDefence,
@@ -535,7 +536,7 @@ pub enum Stat {
     /// `EnlargeSlot` with no `<type>`, which defaults to this) raises it.
     InventoryNormal,
     /// Java `Stat.STORAGE_PRIVATE` ("whLimit") — private-warehouse slot bonus.
-    /// Expand Warehouse (1371, `EnlargeSlot` type=STORAGE_PRIVATE) raises it.
+    /// Expand Warehouse (1371, `EnlargeSlot` `type=STORAGE_PRIVATE`) raises it.
     StoragePrivate,
     /// Java `Stat.TRADE_SELL`/`TRADE_BUY` ("tradeSellLimit"/"tradeBuyLimit") —
     /// private-store listing slot bonuses. Expand Trade (1370) carries two
@@ -562,7 +563,7 @@ pub enum Stat {
     /// established "dead in Java too" pattern.
     BlowRate,
     /// The elemental attack values — Java `Stat.FIRE_POWER`… (`AttributeFinalizer`,
-    /// PLAN_G19_ATTRIBUTES.md). Fed by `AttackAttribute` effects (Holy Weapon
+    /// `PLAN_G19_ATTRIBUTES.md`). Fed by `AttackAttribute` effects (Holy Weapon
     /// 1043's `HOLY +20`); read by `Formulas.calcAttributeBonus`'s attack side.
     FirePower,
     WaterPower,
@@ -643,6 +644,7 @@ impl Element {
     ];
 
     /// `AttributeType.findByClientId` for the six elements.
+    #[must_use]
     pub fn from_index(index: i32) -> Option<Self> {
         usize::try_from(index)
             .ok()
@@ -651,12 +653,14 @@ impl Element {
     }
 
     /// `AttributeType.getOpposite`: fire/water, wind/earth, holy/dark.
+    #[must_use]
     pub fn opposite(self) -> Self {
         let i = self.index();
         Self::ALL[if i.is_multiple_of(2) { i + 1 } else { i - 1 }]
     }
 
     /// Index into per-element arrays (client-id order).
+    #[must_use]
     pub fn index(self) -> usize {
         self as usize
     }
@@ -664,6 +668,7 @@ impl Element {
     /// `Stat.valueOf(attribute + (defence ? "_RES" : "_POWER"))` — every caller
     /// picks between the two sides off the same `defence` flag, so the pair is
     /// one lookup in client-id order rather than two parallel matches.
+    #[must_use]
     pub fn attribute_stat(self, defence: bool) -> Stat {
         let (power, res) = match self {
             Element::Fire => (Stat::FirePower, Stat::FireRes),
@@ -685,6 +690,7 @@ impl Stat {
     /// An unmapped name yields `None` and the effect is dropped, matching
     /// Java's own behaviour on an unknown enum constant (`getEnum` throws and
     /// the handler is skipped with a log).
+    #[must_use]
     pub fn from_xml(name: &str) -> Option<Self> {
         const NAMES: [(&str, Stat); 14] = [
             ("REGENERATE_HP_RATE", Stat::RegenerateHpRate),

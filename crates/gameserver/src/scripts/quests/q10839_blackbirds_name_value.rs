@@ -21,7 +21,7 @@ const BLACKBIRD_REPORT_LAFFIAN: i32 = 46136;
 const BLACKBIRD_SEAL: i32 = 46132;
 const MIN_LEVEL: i32 = 101;
 pub(in crate::scripts) const KILL_COUNT_VAR: &str = "KillCount";
-const DEFEAT_THE_EMBRYO_2: (i32, bool) = (583911, true);
+const DEFEAT_THE_EMBRYO_2: (i32, bool) = (583_911, true);
 
 const NEEDED: i32 = 200;
 /// `onKill` here and in Time to Recover (10840): one more embryo at cond 1,
@@ -54,7 +54,7 @@ const BUTTONS: &[Button] = &[
             2,
             &[
                 Give(BLACKBIRD_REPORT_LAFFIAN, 1),
-                ExpSp(12103836150, 2904900),
+                ExpSp(12_103_836_150, 2_904_900),
                 Finish,
                 Tell("Q10836_DisappearedClanMember", "REPORT"),
             ],

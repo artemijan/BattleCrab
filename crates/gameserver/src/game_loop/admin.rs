@@ -68,17 +68,48 @@ pub(crate) mod zone_build;
 
 // The command bodies and the small enums the dispatch table names live in the
 // modules above; glob them in so `dispatch` reads as one flat routing table.
-use castle::*;
-use character::*;
-use cursed_weapons::*;
-use editchar::*;
-use editchar::{find::*, quests::*, summons::*};
-use effects::*;
-use flags::*;
-use gm_util::*;
-use grand_boss::*;
-use hero::*;
-use menu::*;
+use castle::{admin_castlemanage, admin_manor};
+use character::{
+    Counter, admin_add_exp_sp, admin_add_exp_sp_menu, admin_change_level, admin_changesubclass,
+    admin_nokarma, admin_remove_exp_sp, admin_set_color, admin_set_counter, admin_set_element,
+    admin_set_enchant, admin_set_sex, admin_set_title, admin_setclass, admin_setreputation,
+    admin_setsubclass, admin_vitality,
+};
+use cursed_weapons::{
+    admin_cw_add, admin_cw_goto, admin_cw_info, admin_cw_info_menu, admin_cw_reload,
+    admin_cw_remove,
+};
+use editchar::{
+    admin_changename, admin_character_info, admin_edit_character, admin_fullfood, admin_partyinfo,
+    admin_rec, admin_remove_clan_penalty, admin_set_pvp_flag, admin_setparam,
+};
+use editchar::{
+    find::{admin_character_list, admin_find_account, admin_find_character, admin_show_characters},
+    quests::{admin_charquestmenu, admin_setcharquest},
+    summons::{admin_show_pet_inv, admin_summon_info, admin_summon_setlvl, admin_unsummon},
+};
+use effects::{
+    admin_atmosphere, admin_bighead, admin_camera, admin_clearteams, admin_earthquake,
+    admin_effect, admin_event_trigger, admin_para, admin_play_sound, admin_playmovie,
+    admin_set_displayeffect, admin_settargetable, admin_setteam, admin_social,
+};
+use flags::{
+    GmFlag, admin_ave_abnormal, admin_hide, admin_invis_menu, admin_setinvis, admin_silence,
+    set_hidden, toggle_flag, toggle_flag_on_target,
+};
+use gm_util::{
+    admin_bbs, admin_checkolympiad, admin_config_server, admin_debug, admin_diet, admin_fakechat,
+    admin_gmlist, admin_html, admin_loadhtml, admin_msg, admin_msgx, admin_online,
+    admin_play_sounds, admin_quest_info, admin_reload, admin_setconfig, admin_show_quests,
+    admin_skill_test, admin_switch_gm_buffs, admin_targetsay, admin_tradeoff, admin_worldchat,
+};
+use grand_boss::{admin_grandboss, admin_grandboss_action};
+use hero::{admin_givehero, admin_sethero, admin_setnoble, admin_settruehero};
+use menu::{
+    admin_admin, admin_ban_menu, admin_char_manage, admin_goto_char_menu, admin_kick_menu,
+    admin_kill_menu, admin_recall_char_menu, admin_recall_clan_menu, admin_recall_party_menu,
+    admin_teleport_character_to_menu, show_admin_html,
+};
 
 // The enter-world GM startup block (`EnterWorld.runImpl`) is driven from
 // `lobby::enter_world::handle_enter_world`, so re-export it out of the admin module.
@@ -88,21 +119,65 @@ pub(crate) use flags::apply_gm_startup;
 pub(crate) use skills::refresh_skill_list;
 pub(crate) use world_cmds::{begin_shutdown, server_shutdown_tick};
 
-use instance::*;
-use items::*;
+use instance::{
+    admin_instance_create, admin_instance_destroy, admin_instance_list, admin_instance_panel,
+    admin_instance_teleport, admin_instancezone, admin_instancezone_clear,
+};
+use items::{
+    admin_augment, admin_create_coin, admin_create_item, admin_delete_item,
+    admin_delete_quest_item, admin_destroy_items, admin_give_item_target, admin_give_item_to_all,
+    admin_item_menu, admin_use_item,
+};
 use lookup::target_display_name;
-use moderation::*;
-use mounts::*;
-use pledge::*;
-use points::*;
-use premium::*;
-use skills::*;
-use skills::{buffs::*, cast::*, menu::*};
-use spawn::*;
-use teleport::*;
-use transforms::*;
-use vitals::*;
-use world_cmds::*;
+use moderation::{
+    admin_changelvl, admin_character_disconnect, admin_find_dualbox, admin_find_ip, admin_gm,
+    admin_gmchat, admin_hwid, admin_kick, admin_kick_non_gm, admin_login_ban, admin_login_unban,
+    admin_punish_shortcut, admin_punishment, admin_punishment_add, admin_punishment_remove,
+    admin_repair_char, admin_serverinfo, admin_snoop, admin_target, admin_tracert,
+    admin_unpunish_shortcut,
+};
+use mounts::{Mount, admin_ride};
+use pledge::{
+    admin_add_clan_skill, admin_clan_changeleader, admin_clan_force_pending, admin_clan_info,
+    admin_clan_show_pending, admin_pledge,
+};
+use points::{admin_pccafepoints, admin_primepoints};
+use premium::admin_premium;
+use skills::{
+    admin_add_skill, admin_get_skills, admin_give_all_skills, admin_give_clan_skills,
+    admin_remove_all_skills, admin_remove_skill, admin_reset_skills, admin_setskill,
+    show_char_skills,
+};
+use skills::{
+    buffs::{
+        admin_areacancel, admin_buff, admin_removereuse, admin_stopallbuffs, admin_stopbuff,
+        admin_viewblockedeffects, admin_viewskilleffects, show_buffs,
+    },
+    cast::admin_cast,
+    menu::admin_skill_menu,
+};
+use spawn::{
+    admin_circlespawn, admin_delete, admin_delete_group, admin_delete_npc_by_object_id,
+    admin_instance_spawns, admin_list_spawns, admin_npc_index, admin_respawnall, admin_scan,
+    admin_spawn, admin_spawn_debug_print, admin_spawn_index, admin_spawn_menu, admin_spawn_phase,
+    admin_spawn_reload, admin_spawnat, admin_summon, admin_top_spawn_count, admin_unspawnall,
+};
+use teleport::{
+    admin_gmspeed, admin_go, admin_goto, admin_move_to, admin_recall, admin_recall_npc,
+    admin_sendhome, admin_superhaste, admin_teleport_character, admin_teleport_coords,
+    admin_teleport_menu, admin_teleport_to_character, admin_teleportto, admin_teleto_mode,
+    admin_walk,
+};
+use transforms::{
+    admin_dismount_or_untransform, admin_ride_transform, admin_transform, admin_untransform,
+};
+use vitals::{Vital, admin_heal, admin_kill, admin_res, admin_res_monster, set_vital};
+use world_cmds::{
+    admin_buy, admin_door, admin_geo_can_see, admin_geo_pos, admin_geocell, admin_geomap,
+    admin_multisell, admin_path_find, admin_server_abort, admin_server_gm_only,
+    admin_server_list_age, admin_server_list_type, admin_server_login, admin_server_max_player,
+    admin_server_shutdown, admin_zone_check, admin_zone_visual, admin_zone_visual_clear,
+};
 
 // Sibling `game_loop` modules the command bodies reach through `super::`. Before
 // `admin` became a folder these were plain `super::` siblings; re-importing them
@@ -369,7 +444,7 @@ fn dispatch_panels_players(
         // sub-panels. Their buttons route back through the `admin_` bypass.
         "admin_admin" | "admin_admin1" | "admin_admin2" | "admin_admin3" | "admin_admin4"
         | "admin_admin5" | "admin_admin6" | "admin_admin7" => {
-            admin_admin(world, client_id, command)
+            admin_admin(world, client_id, command);
         }
         "admin_serverinfo" => admin_serverinfo(world, client_id),
         // `AdminManor` — the manor status page (`game_menu.htm`'s "Manor info").
@@ -400,7 +475,7 @@ fn dispatch_panels_players(
         // Super-haste movement buff (self).
         "admin_superhaste" | "admin_speed" => admin_superhaste(world, client_id, object_id, args),
         "admin_superhaste_menu" | "admin_speed_menu" => {
-            show_admin_html(world, client_id, "gm_menu.htm")
+            show_admin_html(world, client_id, "gm_menu.htm");
         }
         // Directional self-nudge.
         "admin_gonorth" => admin_go(world, client_id, object_id, "north", args),
@@ -417,7 +492,7 @@ fn dispatch_panels_players(
         // Teleport HTML menus — `admin_tele` is the "Additional Movement
         // Options" window (`move.htm`), NOT a coordinate teleport.
         "admin_show_moves" | "admin_show_moves_other" | "admin_show_teleport" | "admin_tele" => {
-            admin_teleport_menu(world, client_id, object_id, command)
+            admin_teleport_menu(world, client_id, object_id, command);
         }
         // AdminRide — strider/wolf/wyvern are mounts; horse/bike are transforms.
         "admin_ride_strider" => admin_ride(world, client_id, object_id, Mount::Strider),
@@ -426,7 +501,7 @@ fn dispatch_panels_players(
         "admin_ride_horse" => admin_ride_transform(world, client_id, object_id, 106),
         "admin_ride_bike" => admin_ride_transform(world, client_id, object_id, 20001),
         "admin_unride" | "admin_unride_strider" | "admin_unride_wolf" | "admin_unride_wyvern" => {
-            admin_dismount_or_untransform(world, object_id)
+            admin_dismount_or_untransform(world, object_id);
         }
         // AdminTransform.
         "admin_transform" => admin_transform(world, client_id, object_id, args),
@@ -447,19 +522,19 @@ fn dispatch_panels_players(
         // "Move:" row). `//instant_move` is a command of its own; the other
         // three ride on `//teleto <word>`.
         "admin_instant_move" => {
-            admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Demonic)
+            admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Demonic);
         }
         // Only the `//teleto` spelling carries the mode words in Java; the two
         // aliases are the plain teleport-to-character forms.
         "admin_teleto" => match args.first().copied() {
             Some("sayune") => {
-                admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Sayune)
+                admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Sayune);
             }
             Some("charge") => {
-                admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Charge)
+                admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Charge);
             }
             Some("end") => {
-                admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Normal)
+                admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Normal);
             }
             // Java's arms are exact matches on the three mode words; a bare
             // `//teleto` (or any other word) falls off the if-chain.
@@ -478,10 +553,10 @@ fn dispatch_panels_players(
         "admin_enchant" => admin_item_menu(world, client_id, "enchant.htm"),
         // Wipe the GM's own inventory (equipped included only for the `all` forms).
         "admin_destroy_all_items" | "admin_destroyallitems" => {
-            admin_destroy_items(world, client_id, object_id, true)
+            admin_destroy_items(world, client_id, object_id, true);
         }
         "admin_destroy_items" | "admin_destroyitems" => {
-            admin_destroy_items(world, client_id, object_id, false)
+            admin_destroy_items(world, client_id, object_id, false);
         }
         // Destroy part or all of one stack, by the item's object id.
         "admin_delete_item" => admin_delete_item(world, client_id, args),
@@ -640,7 +715,7 @@ fn dispatch_spawns_skills(
     match command {
         // Broadcast a message to every online player.
         "admin_announce" | "admin_announce_crit" | "admin_announce_screen" => {
-            announcements::announce(world, client_id, object_id, args, command)
+            announcements::announce(world, client_id, object_id, args, command);
         }
         "admin_announces" => announcements::announces(world, client_id, object_id, args),
         // Spawn NPC(s) at the anchor (target or GM).
@@ -653,13 +728,13 @@ fn dispatch_spawns_skills(
         ),
         // Every NPC template in the GM misc room.
         "admin_spawn_misc" | "admin_spawnmisc" => {
-            spawn::admin_spawn_misc(world, client_id, object_id)
+            spawn::admin_spawn_misc(world, client_id, object_id);
         }
         // Spawn one NPC at explicit coordinates.
         "admin_spawnat" => admin_spawnat(world, client_id, object_id, args),
         // Spawn/NPC HTML menus.
         "admin_show_spawns" | "admin_show_npcs" | "admin_spawn_debug_menu" => {
-            admin_spawn_menu(world, client_id, command)
+            admin_spawn_menu(world, client_id, command);
         }
         // "Spawn by Level" List buttons → Monster-type NPCs of that level.
         "admin_spawn_index" => admin_spawn_index(world, client_id, args),
@@ -680,10 +755,10 @@ fn dispatch_spawns_skills(
         "admin_list_spawns" => admin_list_spawns(world, client_id, object_id, args, false),
         "admin_list_positions" => admin_list_spawns(world, client_id, object_id, args, true),
         "admin_top_spawn_count" | "admin_topspawncount" => {
-            admin_top_spawn_count(world, client_id, args)
+            admin_top_spawn_count(world, client_id, args);
         }
         "admin_spawn_debug_print" | "admin_spawn_debug_print_menu" => {
-            admin_spawn_debug_print(world, client_id, object_id, command, args)
+            admin_spawn_debug_print(world, client_id, object_id, command, args);
         }
         // List NPCs visible from the GM.
         "admin_scan" => admin_scan(world, client_id, object_id, args),
@@ -738,7 +813,7 @@ fn dispatch_spawns_skills(
         "admin_setlh" => admin_set_element(world, client_id, object_id, PaperdollSlot::Head, args),
         "admin_setlc" => admin_set_element(world, client_id, object_id, PaperdollSlot::Chest, args),
         "admin_setlg" => {
-            admin_set_element(world, client_id, object_id, PaperdollSlot::Gloves, args)
+            admin_set_element(world, client_id, object_id, PaperdollSlot::Gloves, args);
         }
         "admin_setll" => admin_set_element(world, client_id, object_id, PaperdollSlot::Legs, args),
         "admin_setlb" => admin_set_element(world, client_id, object_id, PaperdollSlot::Feet, args),
@@ -748,7 +823,7 @@ fn dispatch_spawns_skills(
         "admin_seteh" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Head, args),
         "admin_setec" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Chest, args),
         "admin_seteg" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::Gloves, args)
+            admin_set_enchant(world, client_id, object_id, PaperdollSlot::Gloves, args);
         }
         "admin_setel" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Legs, args),
         "admin_seteb" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Feet, args),
@@ -757,10 +832,10 @@ fn dispatch_spawns_skills(
         "admin_setle" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::LEar, args),
         "admin_setre" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::REar, args),
         "admin_setlf" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::LFinger, args)
+            admin_set_enchant(world, client_id, object_id, PaperdollSlot::LFinger, args);
         }
         "admin_setrf" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::RFinger, args)
+            admin_set_enchant(world, client_id, object_id, PaperdollSlot::RFinger, args);
         }
         "admin_seten" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Neck, args),
         "admin_setun" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Under, args),
@@ -877,20 +952,20 @@ fn dispatch_editchar_utility(
         "admin_instancezones" => menu::admin_instancezones(world, client_id, args),
         "admin_augment" => admin_augment(world, client_id, object_id, args),
         "admin_fight_calculator" | "admin_fight_calculator_show" | "admin_fcs" => {
-            fight_calculator::admin_fight_calculator(world, client_id, object_id, command, args)
+            fight_calculator::admin_fight_calculator(world, client_id, object_id, command, args);
         }
         "admin_olympiad_game"
         | "admin_addolypoints"
         | "admin_removeolypoints"
         | "admin_setolypoints" => {
-            olympiad::admin_olympiad(world, client_id, object_id, command, args)
+            olympiad::admin_olympiad(world, client_id, object_id, command, args);
         }
         "admin_zone_build"
         | "admin_zone_build_save"
         | "admin_zone_build_delete"
         | "admin_zone_build_toggle"
         | "admin_zone_build_clear" => {
-            zone_build::admin_zone_build(world, client_id, object_id, command, args)
+            zone_build::admin_zone_build(world, client_id, object_id, command, args);
         }
         "admin_region"
         | "admin_regions"
@@ -903,7 +978,7 @@ fn dispatch_editchar_utility(
         | "admin_regionclear"
         | "admin_regionsclear" => debug_draw::admin_regions(world, client_id, object_id, command),
         "admin_cam" | "admin_camex" | "admin_cam3" => {
-            admin_camera(world, client_id, object_id, command, args)
+            admin_camera(world, client_id, object_id, command, args);
         }
         "admin_recall_char_menu" => admin_recall_char_menu(world, client_id, object_id, full),
         "admin_recall_party_menu" => admin_recall_party_menu(world, client_id, object_id, full),
@@ -911,7 +986,7 @@ fn dispatch_editchar_utility(
         "admin_kick_menu" => admin_kick_menu(world, client_id, args),
         "admin_kill_menu" => admin_kill_menu(world, client_id, object_id, full),
         "admin_teleport_character_to_menu" => {
-            admin_teleport_character_to_menu(world, client_id, full)
+            admin_teleport_character_to_menu(world, client_id, full);
         }
         _ => return false,
     }
@@ -985,7 +1060,7 @@ fn dispatch_world_geo(
         | "admin_startfortsiege"
         | "admin_setfort"
         | "admin_removefort" => {
-            fort_siege::admin_fort_siege(world, client_id, object_id, command, args)
+            fort_siege::admin_fort_siege(world, client_id, object_id, command, args);
         }
         // AdminVitality (player vitality points).
         "admin_set_vitality" => admin_vitality(world, client_id, object_id, "set", args),
@@ -1078,11 +1153,11 @@ fn dispatch_world_geo(
         "admin_forge_values" => pforge::admin_forge_values(world, client_id, args),
         "admin_forge_send" => pforge::admin_forge_send(world, client_id, object_id, args),
         "admin_geomap_missing_htmls" => {
-            missing_htmls::admin_geomap_missing_htmls(world, client_id, object_id)
+            missing_htmls::admin_geomap_missing_htmls(world, client_id, object_id);
         }
         "admin_world_missing_htmls" => missing_htmls::admin_world_missing_htmls(world, client_id),
         "admin_next_missing_html" => {
-            missing_htmls::admin_next_missing_html(world, client_id, object_id)
+            missing_htmls::admin_next_missing_html(world, client_id, object_id);
         }
         "admin_geosave" => geo_editor::admin_geosave(world, client_id, object_id),
         "admin_geosaveall" => geo_editor::admin_geosaveall(world, client_id),
@@ -1114,10 +1189,10 @@ fn dispatch_effects_server(
         // panel's "Effect" button (`admin_effect_menu $qbox`) runs the same
         // MagicSkillUse; the `_menu` tail only adds the re-served panel below.
         "admin_effect" | "admin_npc_use_skill" | "admin_effect_menu" => {
-            admin_effect(world, client_id, object_id, args)
+            admin_effect(world, client_id, object_id, args);
         }
         "admin_earthquake" | "admin_earthquake_menu" => {
-            admin_earthquake(world, client_id, object_id, args)
+            admin_earthquake(world, client_id, object_id, args);
         }
         "admin_atmosphere" | "admin_atmosphere_menu" => admin_atmosphere(world, client_id, args),
         "admin_play_sound" => admin_play_sound(world, client_id, object_id, full),
@@ -1130,14 +1205,14 @@ fn dispatch_effects_server(
         "admin_unpara" | "admin_unpara_menu" => admin_para(world, object_id, args, false, false),
         "admin_para_all" | "admin_para_all_menu" => admin_para(world, object_id, args, true, true),
         "admin_unpara_all" | "admin_unpara_all_menu" => {
-            admin_para(world, object_id, args, false, true)
+            admin_para(world, object_id, args, false, true);
         }
         "admin_bighead" => admin_bighead(world, object_id, true),
         "admin_shrinkhead" => admin_bighead(world, object_id, false),
         "admin_playmovie" => admin_playmovie(world, client_id, args),
         "admin_event_trigger" => admin_event_trigger(world, client_id, object_id, args),
         "admin_set_displayeffect" | "admin_set_displayeffect_menu" => {
-            admin_set_displayeffect(world, client_id, object_id, args)
+            admin_set_displayeffect(world, client_id, object_id, args);
         }
         // `AdminEffects`' invisibility family: `//invis` *sets* hidden,
         // `//vis` *sets* visible (never toggles), `//setinvis` toggles the
@@ -1168,7 +1243,7 @@ fn dispatch_effects_server(
         "admin_server_abort" => admin_server_abort(world, object_id),
         // Java tests `command.equals` for these two.
         "admin_server_gm_only" | "admin_server_all" if args.is_empty() => {
-            admin_server_gm_only(world, client_id, command == "admin_server_gm_only")
+            admin_server_gm_only(world, client_id, command == "admin_server_gm_only");
         }
         "admin_server_gm_only" | "admin_server_all" => {}
         "admin_server_max_player" => admin_server_max_player(world, client_id, args),
@@ -1212,7 +1287,7 @@ fn dispatch_effects_server(
         "admin_spawn_reload" => admin_spawn_reload(world),
         "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, args),
         "admin_add_clan_skill" => {
-            guard::run(world, client_id, object_id, args, admin_add_clan_skill)
+            guard::run(world, client_id, object_id, args, admin_add_clan_skill);
         }
         "admin_play_sounds" => admin_play_sounds(world, client_id, args),
         "admin_bbs" => admin_bbs(world, client_id, object_id),

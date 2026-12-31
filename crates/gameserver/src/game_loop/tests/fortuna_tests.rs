@@ -52,7 +52,7 @@ fn twenty_seven_waves_and_ron() {
     assert_ne!(id, 0);
     for (client, &member) in PARTY.iter().enumerate() {
         assert_eq!(instance_of(&world, member), id);
-        game_loop::combat::death::teleport_player(&mut world, member, 42104, -175320, -7974);
+        game_loop::combat::death::teleport_player(&mut world, member, 42104, -175_320, -7974);
         game_loop::death::handle_appearing(&mut world, client as u32 + 1);
     }
     let mut quests = model::components::social::Quests::default();

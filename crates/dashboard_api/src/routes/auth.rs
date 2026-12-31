@@ -61,6 +61,7 @@ pub struct AccountView {
 impl AccountView {
     /// Needs the config because "is an admin" is a comparison against
     /// `AdminAccessLevel`, not a fact stored on the row.
+    #[must_use]
     pub fn new(account: &accounts::Account, config: &crate::config::DashboardConfig) -> Self {
         AccountView {
             email: account.email.clone(),
@@ -229,10 +230,7 @@ async fn login(
 
     // Verify even when the account is missing, against a dummy hash, so the
     // response time doesn't reveal which addresses exist.
-    let stored = account
-        .as_ref()
-        .map(|a| a.password.clone())
-        .unwrap_or_default();
+    let stored = account.as_ref().map_or_default(|a| a.password.clone());
     let ok = verify_password(&body.password, &stored).await;
 
     let Some(account) = account.filter(|_| ok) else {

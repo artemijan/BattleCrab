@@ -5,6 +5,7 @@ use super::admin_player_commands_tests::{
     GM, PL, aim, gm_and_player, gm_answer, gm_cmd, gm_cmd_confirmed,
 };
 use super::*;
+use std::collections::HashMap;
 
 use data::model::npc::RuntimeSpawn;
 use network::server_packets::opcodes::NPC_HTML_MESSAGE;
@@ -42,7 +43,7 @@ fn template(
         name: Some(name.to_string()),
         file: file.to_string(),
         ai: None,
-        parameters: Default::default(),
+        parameters: HashMap::default(),
         territories: territories.clone(),
         banned_territories: Vec::new(),
         groups: vec![SpawnGroup {
@@ -65,7 +66,7 @@ fn template(
                 db_save,
                 locations: Vec::new(),
                 minions: Vec::new(),
-                parameters: Default::default(),
+                parameters: HashMap::default(),
             }],
         }],
     }
@@ -98,7 +99,7 @@ fn spawn_failures_follow_java() {
     gm_cmd(&mut world, "spawn 90502 lots");
     let pkts = drain(&mut gm);
     assert!(has_opcode(&pkts, NPC_HTML_MESSAGE), "spawns.htm");
-    assert!(texts(&pkts).is_empty());
+    commons::assert_empty!(texts(&pkts));
     assert_eq!(npc_count(&mut world, 90502), 0);
 
     gm_cmd(&mut world, "spawn 90502 0");
@@ -268,7 +269,7 @@ fn a_permanent_admin_spawn_respawns() {
     assert_eq!(first.len(), 1);
     assert_eq!(world.comp::<RuntimeSpawn>(first[0]).respawn_secs, 5);
     crate::game_loop::npc::death::on_decay(&mut world, first[0]);
-    assert!(world.npcs_with_id(MOB_ID).is_empty());
+    commons::assert_empty!(world.npcs_with_id(MOB_ID));
     advance_ticks(&mut world, 49);
     assert!(world.npcs_with_id(MOB_ID).is_empty(), "not before 5 s");
     advance_ticks(&mut world, 1);
@@ -478,7 +479,7 @@ fn delete_of_a_db_boss_drops_its_record() {
     drain_db(&mut db);
     aim(&mut world, boss);
     gm_cmd(&mut world, "delete");
-    assert!(world.npcs_with_id(BOSS_ID).is_empty());
+    commons::assert_empty!(world.npcs_with_id(BOSS_ID));
     assert!(!world.boss_spawn_refs.contains_key(&BOSS_ID), "forgotten");
     assert!(
         drain_db(&mut db)

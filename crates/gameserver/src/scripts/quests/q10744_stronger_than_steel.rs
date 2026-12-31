@@ -87,7 +87,7 @@ impl QuestScript for Q10744StrongerThanSteel {
                 1 => html = "33954-01.html".to_string(),
                 2 => html = "33954-04.html".to_string(),
                 3 => {
-                    ctx.add_exp_and_sp(153994, 5);
+                    ctx.add_exp_and_sp(153_994, 5);
                     ctx.exit_quest(false, true);
                     html = "33954-05.html".to_string();
                 }

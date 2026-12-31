@@ -24,7 +24,7 @@ const UNIT_ELITE_SOLDIER: [i32; 32] = [
 ];
 const GLUDIN_HERO_REWARD: i32 = 46375;
 const MIN_LEVEL: i32 = 100;
-/// The NpcString of the counter in the quest log.
+/// The `NpcString` of the counter in the quest log.
 const LOG: (i32, bool) = (83011, true);
 
 /// Who may take the quest.
@@ -41,7 +41,7 @@ const BUTTONS: &[Button] = &[
             2,
             &[
                 GiveRated(GLUDIN_HERO_REWARD, 1),
-                ExpSp(2422697985, 5814450),
+                ExpSp(2_422_697_985, 5_814_450),
                 FinishDaily,
             ],
         ),

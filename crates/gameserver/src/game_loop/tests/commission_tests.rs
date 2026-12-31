@@ -242,7 +242,7 @@ fn an_extension_and_a_discount_are_both_spent() {
 
     // A voucher the player does not hold drops the packet unanswered.
     let out = register(&mut f, 1000, 1, 0, 2);
-    assert!(out.is_empty());
+    commons::assert_empty!(out);
     assert_eq!(f.world.commission.items.len(), 1);
 }
 

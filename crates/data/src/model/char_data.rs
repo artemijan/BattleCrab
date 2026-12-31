@@ -122,7 +122,7 @@ pub struct CharData {
     /// `characters.bookmarkslot` and the `character_tpbookmark` rows.
     pub bookmark_slot: i32,
     pub bookmarks: Vec<crate::model::TeleportBookmark>,
-    /// Account-scoped `account_gsdata` "PRIME_POINTS" (NCoin balance). Loaded at
+    /// Account-scoped `account_gsdata` "`PRIME_POINTS`" (`NCoin` balance). Loaded at
     /// selection alongside the character row; not a `characters` column.
     pub prime_points: i32,
     /// Every `account_gsdata` row of the account (Java `AccountVariables`),
@@ -138,7 +138,7 @@ pub struct CharData {
     pub subclasses: Vec<crate::model::SubClass>,
     pub char_slot: i32,
     pub items: Vec<ItemRow>,
-    /// `character_skills` rows: (skill_id, skill_level, skill_sub_level) —
+    /// `character_skills` rows: (`skill_id`, `skill_level`, `skill_sub_level`) —
     /// the sub-level is the enchant route step (0 = unenchanted).
     /// Learned skills for the **active** class index (what the login path puts
     /// in the skill book).
@@ -168,7 +168,7 @@ pub struct CharData {
     /// `character_summon_skills_save` (every class index) and
     /// `character_pet_skills_save` (this character's collars).
     pub summon_effects: crate::model::rows::SummonEffectRows,
-    /// `character_shortcuts` rows (class_index 0).
+    /// `character_shortcuts` rows (`class_index` 0).
     pub shortcuts: Vec<crate::model::shortcut::Shortcut>,
     /// `character_macroses` rows, commands already decoded.
     pub macros: Vec<crate::model::shortcut::Macro>,
@@ -221,6 +221,7 @@ impl CharData {
     /// A fresh level-1 character at `(x, y, z)`, for tests and benchmarks.
     #[doc(hidden)]
     #[cfg(any(test, feature = "test-support", feature = "bench-api"))]
+    #[must_use]
     pub fn for_test(object_id: i32, name: &str, account: &str, (x, y, z): (i32, i32, i32)) -> Self {
         CharData {
             object_id,

@@ -17,14 +17,17 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
     world.sieges.insert(3, siege_with_attacker(3));
     let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(24190001, DoorOpenMethod::None),
+        test_door(24_190_001, DoorOpenMethod::None),
     ); // closed, hp 1000
     crate::game_loop::npc::doors::open_door(&mut world, door);
-    assert!(world.geo.doors.is_open(24190001), "door starts open");
+    assert!(world.geo.doors.is_open(24_190_001), "door starts open");
 
     // start_siege → the castle gate is closed at full HP.
     crate::game_loop::siege::start_siege(&mut world, 3, 0);
-    assert!(!world.geo.doors.is_open(24190001), "siege closes the gate");
+    assert!(
+        !world.geo.doors.is_open(24_190_001),
+        "siege closes the gate"
+    );
     assert_eq!(world.comp::<Door>(door).current_hp, 1000, "gate at full HP");
 
     // Breach: damage to 0 → the gate is destroyed; it stays shut, and a dead
@@ -35,7 +38,7 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
     );
     assert_eq!(world.comp::<Door>(door).current_hp, 0, "gate destroyed");
     assert!(
-        !world.geo.doors.is_open(24190001),
+        !world.geo.doors.is_open(24_190_001),
         "a broken gate is not opened"
     );
     assert!(
@@ -55,7 +58,7 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
     crate::game_loop::siege::end_siege(&mut world, 3);
     let d = world.comp::<Door>(door);
     assert_eq!(d.current_hp, 1000, "revived to full HP");
-    assert!(!world.geo.doors.is_open(24190001), "and closed");
+    assert!(!world.geo.doors.is_open(24_190_001), "and closed");
 }
 
 /// Castle 3's gate at (100, 0) with `hp` left, inside its siege zone; the siege
@@ -70,7 +73,7 @@ fn gate_in_the_siege_zone(siege_runs: bool, hp: i32) -> (World, i32) {
     }
     let gate = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(24190001, data::door_data::DoorOpenMethod::None),
+        test_door(24_190_001, data::door_data::DoorOpenMethod::None),
     );
     world.comp_mut::<model::door::Door>(gate).current_hp = hp;
     (world, gate)
@@ -95,9 +98,9 @@ fn select_the_gate(world: &mut World, gate: i32) {
     assert_eq!(world.comp::<TargetRef>(3001).0, Some(gate), "door targeted");
 }
 
-/// DoorAction end to end: click a siege door to target it, then attack it —
+/// `DoorAction` end to end: click a siege door to target it, then attack it —
 /// the swing damages the gate and eventually breaks it. Makes
-/// siege::damage_door reachable in-game.
+/// `siege::damage_door` reachable in-game.
 #[test]
 fn siege_door_can_be_targeted_and_breached_by_attack() {
     use model::door::Door;
@@ -129,7 +132,7 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
     }
     assert_eq!(world.comp::<Door>(door).current_hp, 0, "gate destroyed");
     assert!(
-        !world.geo.doors.is_open(24190001),
+        !world.geo.doors.is_open(24_190_001),
         "a gate broken in a siege stays shut"
     );
 }
@@ -442,7 +445,7 @@ fn a_struck_door_calls_defenders_in_clan_help_range() {
     add_test_npc(&mut world, monster, 20001, "Monster", 75, 60, 0, -100);
     let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
-        test_door(24190001, DoorOpenMethod::None),
+        test_door(24_190_001, DoorOpenMethod::None),
     );
     let _rx = ingame_caster(&mut world, 1, 3001, 80, 0);
 

@@ -6,6 +6,7 @@ use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::skill::Skill;
 use network::server_packets::sm_ids;
+use std::fmt::Write as _;
 
 use crate::game_loop::combat::target;
 
@@ -123,10 +124,11 @@ fn skill_list_page(world: &World, client_id: u32) {
         let Some(name) = PLAYER_RACES.get(race as usize) else {
             continue;
         };
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<tr><td><Button ALIGN=LEFT ICON=\"NORMAL\" action=\"bypass admin_skill_race {name}\">{}</Button></td></tr>",
             enum_to_string(name)
-        ));
+        );
     }
     crate::game_loop::admin::menu::show_admin_html_replace(
         world,
@@ -154,10 +156,11 @@ fn skill_race_page(world: &World, client_id: u32, race: i32) {
             _ => "777777",
         };
         let enum_name = data::model::class_names::class_name(class_id).unwrap_or_default();
-        sb.push_str(&format!(
+        let _ = write!(
+            sb,
             "<tr><td><Button ALIGN=LEFT ICON=\"NORMAL\" action=\"bypass admin_skill_class {enum_name}\"><font color=\"{color}\">{}</font></Button></td></tr>",
             crate::game_loop::admin::editchar::find::class_name(world, class_id)
-        ));
+        );
     }
     let race_name = enum_to_string(PLAYER_RACES.get(race as usize).copied().unwrap_or_default());
     crate::game_loop::admin::menu::show_admin_html_replace(
@@ -340,10 +343,11 @@ pub(super) fn remove_skills_page(world: &mut World, client_id: u32, page: usize)
     ));
     html.push_str("</td></tr></table><br><table width=270><tr><td>Note: Do not forget that modifying players skills can</td></tr><tr><td>ruin the game...</td></tr></table><br><center>Click on the skill you wish to remove:</center><br><center><table width=270><tr>");
     for x in 0..max_pages {
-        html.push_str(&format!(
+        let _ = write!(
+            html,
             "<td><a action=\"bypass -h admin_remove_skills {x}\">P{}</a></td>",
             x + 1
-        ));
+        );
     }
     html.push_str("</tr></table></center><br><table width=270><tr><td width=80>Name:</td><td width=60>Level:</td><td width=40>Id:</td></tr>");
     for &(id, lvl) in &skills[start..end] {
@@ -351,11 +355,11 @@ pub(super) fn remove_skills_page(world: &mut World, client_id: u32, page: usize)
             .data
             .skill_data
             .get(id, lvl)
-            .map(|s| s.name.clone())
-            .unwrap_or_default();
-        html.push_str(&format!(
+            .map_or_default(|s| s.name.clone());
+        let _ = write!(
+            html,
             "<tr><td width=80><a action=\"bypass -h admin_remove_skill {id}\">{name}</a></td><td width=60>{lvl}</td><td width=40>{id}</td></tr>"
-        ));
+        );
     }
     html.push_str("</table><br><center><table>Remove skill by ID :<tr><td>Id: </td><td><edit var=\"id_to_remove\" width=110></td></tr></table></center><center><button value=\"Remove skill\" action=\"bypass -h admin_remove_skill $id_to_remove\" width=110 height=15 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></center><br><center><button value=\"Back\" action=\"bypass -h admin_current_player\" width=40 height=15 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></center></body></html>");
     crate::game_loop::admin::menu::send_admin_html_content(world, client_id, &html);

@@ -119,7 +119,7 @@ fn the_debuff_land_rate_clamp_follows_the_config_keys() {
     assert_eq!(rate(from_cfg, 5), 75.0);
 }
 
-/// `MaxHpFinalizer`'s HP_LIMIT arm: the finalized total is capped at `MaxHP`.
+/// `MaxHpFinalizer`'s `HP_LIMIT` arm: the finalized total is capped at `MaxHP`.
 #[test]
 fn player_max_hp_is_capped_by_the_config_key() {
     let mut data = dist::game_data_owned();
@@ -496,7 +496,7 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
 }
 
 /// A player of `access_level` (3001, client 1) with two Long Swords under a
-/// weapon ceiling of 30: 9_000_001 is +31, 9_000_002 is +30.
+/// weapon ceiling of 30: `9_000_001` is +31, `9_000_002` is +30.
 fn over_enchanted_owner(access_level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     const SWORD: i32 = 2;
     let (mut world, ..) = admin_world();
@@ -622,7 +622,7 @@ fn a_cast_is_only_interruptible_while_the_cast_branch_is_on() {
     );
 }
 
-/// `EffectTickRatio` sets both the DoT cadence and the per-tick amount, so
+/// `EffectTickRatio` sets both the `DoT` cadence and the per-tick amount, so
 /// halving it halves the interval and the damage together.
 #[test]
 fn the_effect_tick_ratio_drives_both_cadence_and_amount() {
@@ -796,7 +796,7 @@ fn character_create_refuses_a_forbidden_name() {
 fn a_subclass_stops_at_its_own_ceiling_and_the_base_class_does_not() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let table_max = world.data.experience.max_level as i32;
+    let table_max = i32::from(world.data.experience.max_level);
     assert!(table_max >= 5, "the fixture table needs room for both caps");
 
     // Cap the subclass two levels under the table so the two cases differ.

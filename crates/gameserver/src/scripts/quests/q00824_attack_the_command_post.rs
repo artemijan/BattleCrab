@@ -36,7 +36,7 @@ const BUTTONS: &[Button] = &[
             2,
             &[
                 Give(ADEN_VANGUARD_SUPPLY_BOX, 1),
-                ExpSp(3954960000, 9491880),
+                ExpSp(3_954_960_000, 9_491_880),
                 FinishDaily,
             ],
         ),

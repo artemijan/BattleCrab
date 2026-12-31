@@ -1,4 +1,4 @@
-//! Skill enchanting — slice 2 of PLAN_G19_SKILL_ENCHANT.md: the ex-packet
+//! Skill enchanting — slice 2 of `PLAN_G19_SKILL_ENCHANT.md`: the ex-packet
 //! flow (`RequestExEnchantSkillInfo` 0x0E / `RequestExEnchantSkill` 0x0F /
 //! `RequestExEnchantSkillInfoDetail` 0x43) and the enchant transaction
 //! itself, over slice 1's pre-built sub-level variants and cost table.
@@ -111,7 +111,7 @@ pub(crate) fn handle_request_enchant_skill_info(world: &mut World, client_id: u3
     else {
         return;
     };
-    let (level, sub) = (level as i32, sub as i32);
+    let (level, sub) = (i32::from(level), i32::from(sub));
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
@@ -203,7 +203,7 @@ fn read_enchant_request(ex_body: &[u8]) -> Option<(i32, i32, i32, i32)> {
     let skill_id = r.read_i32()?;
     let level = r.read_i16()?;
     let sub = r.read_i16()?;
-    let (level, sub) = (level as i32, sub as i32);
+    let (level, sub) = (i32::from(level), i32::from(sub));
     if skill_id <= 0 || level <= 0 || sub < 0 || type_name(ty).is_none() {
         return None;
     }
@@ -449,7 +449,7 @@ fn roll_and_apply(
             .data
             .skill_data
             .get(skill_id, level)
-            .map(|s| s.reuse_key());
+            .map(data::model::skill::Skill::reuse_key);
         let now = world.tick;
         if let Some(key) = key
             && let Some(reuses) = world.objects.get_component_mut::<Reuses>(&object_id)

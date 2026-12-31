@@ -228,8 +228,7 @@ pub(crate) fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
     let mut out: Vec<Skill> = world
         .objects
         .get_component::<Buffs>(&oid)
-        .map(known_buffs)
-        .unwrap_or_default()
+        .map_or_default(known_buffs)
         .into_iter()
         .filter_map(|(id, level)| skill_by_id(world, id, level))
         .collect();
@@ -394,7 +393,7 @@ fn attacker_type_matches(world: &World, oid: i32, wanted: AttackerType) -> bool 
             .is_some(),
         AttackerType::Attackable => {
             crate::game_loop::npc::npc_template(world, oid)
-            .is_some_and(|t| t.is_attackable_class())
+            .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
             // A summon is an NPC entity here but `Summon`, not `Attackable`,
             // in Java's hierarchy.
             && !crate::game_loop::helpers::is_playable(world, oid)
@@ -713,7 +712,7 @@ pub(crate) fn fire_damage_received_triggers(
 
 /// `TriggerSkillByDeathBlow.onDamageReceivedEvent` — on the same event as
 /// [`fire_damage_received_triggers`], for a hit of at least the bearer's
-/// current HP. Unlike the damage twins it hears DoT ticks too and always casts
+/// current HP. Unlike the damage twins it hears `DoT` ticks too and always casts
 /// as the bearer.
 pub(crate) fn fire_death_blow_triggers(world: &mut World, victim: i32, attacker: i32, damage: f64) {
     let listeners: Vec<DamageTrigger> = started_skills(world, victim)
@@ -812,7 +811,7 @@ fn fire_option_triggers(
         if t.skill_id == 0 || t.skill_level == 0 {
             continue;
         }
-        if (world.roll(100) as f64) >= t.chance {
+        if f64::from(world.roll(100)) >= t.chance {
             continue;
         }
         let Some(skill) = skill_by_id(world, t.skill_id, t.skill_level) else {

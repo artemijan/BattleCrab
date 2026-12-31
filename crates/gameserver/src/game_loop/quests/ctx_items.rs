@@ -18,15 +18,14 @@ use network::server_packets::quest_sounds;
 use network::server_packets::sm_ids;
 use tracing::warn;
 
-impl<'w> QuestCtx<'w> {
+impl QuestCtx<'_> {
     // --- item / reward primitives (AbstractScript ports) ------------------
 
     /// `getQuestItemsCount`.
     pub fn quest_items_count(&self, item_id: i32) -> i64 {
         self.world
             .comp_opt::<Inventory>(self.player)
-            .map(|inv| inv.count_of(item_id))
-            .unwrap_or(0)
+            .map_or(0, |inv| inv.count_of(item_id))
     }
 
     /// `hasQuestItems(player, …)`: at least one of every item.
@@ -80,7 +79,7 @@ impl<'w> QuestCtx<'w> {
 
     /// `Quest.rewardItems` — the turn-in variant with the reward multipliers:
     /// `RateQuestRewardAdena` for adena; otherwise, with
-    /// `UseQuestRewardMultipliers` on, the per-type rate of an EtcItem
+    /// `UseQuestRewardMultipliers` on, the per-type rate of an `EtcItem`
     /// (potion, scroll, recipe, material, else `RateQuestReward`) and none at
     /// all for a weapon or armor piece, as Java's `instanceof EtcItem` arm
     /// leaves them; with it off, the flat `RateQuestReward`. An id without a
@@ -335,7 +334,7 @@ impl<'w> QuestCtx<'w> {
         self.act(|ctx| {
             crate::game_loop::death::add_exp_and_sp(
                 ctx.world, ctx.player, exp as f64, sp as f64, false,
-            )
+            );
         });
     }
 

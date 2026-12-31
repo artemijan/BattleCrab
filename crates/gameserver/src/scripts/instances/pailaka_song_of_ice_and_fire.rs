@@ -27,7 +27,7 @@ const TEMPLE: i32 = 20108;
 const ENTRANCE: (i32, i32, i32) = (-52875, 188_232, -4696);
 
 const NPC_SHOUT: i32 = 23;
-const OHH_OH_OH: i32 = 1800209;
+const OHH_OH_OH: i32 = 1_800_209;
 
 pub struct PailakaSongOfIceAndFire;
 

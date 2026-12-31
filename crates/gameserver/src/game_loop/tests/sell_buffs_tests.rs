@@ -116,7 +116,7 @@ fn listing_a_buff_respects_the_price_and_count_limits() {
 
     // Removing empties the list again.
     shop_bypass(&mut world, 1, &format!("sellbuffremove {BUFF}"));
-    assert!(listed(&world).is_empty());
+    commons::assert_empty!(listed(&world));
 
     // `MaxBuffs` (2 here) caps the list; the next one is told so.
     for id in [BUFF + 1, BUFF + 2] {

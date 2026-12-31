@@ -25,7 +25,7 @@ fn delusion_teleport_goes_in_and_comes_back() {
     let worker = beside(&mut world, 32484);
     talk(&mut world, worker, "DelusionTeleport");
     assert!(
-        near(&world, (-114597, -152501, 0), 10) || near(&world, (-114589, -154162, 0), 10),
+        near(&world, (-114_597, -152_501, 0), 10) || near(&world, (-114_589, -154_162, 0), 10),
         "in the hall"
     );
     assert_eq!(
@@ -54,7 +54,7 @@ fn teleport_to_fantasy_returns_to_the_gatekeeper() {
 
     let paddies = beside(&mut world, 32378);
     event(&mut world, paddies, "TeleportToFantasy", "TELEPORT");
-    assert!(near(&world, (-12672, 122776, 0), 10), "back at Bella");
+    assert!(near(&world, (-12672, 122_776, 0), 10), "back at Bella");
     assert_eq!(
         game_loop::helpers::player_var(&world, PLAYER, "FANTASY_RETURN"),
         None
@@ -64,7 +64,7 @@ fn teleport_to_fantasy_returns_to_the_gatekeeper() {
     let paddies = beside(&mut world, 32378);
     event(&mut world, paddies, "TeleportToFantasy", "TELEPORT");
     assert!(near(&world, (43835, -47749, 0), 10), "sent to Rune");
-    assert!(says(&drain(&mut rx), 1600019));
+    assert!(says(&drain(&mut rx), 1_600_019));
 }
 
 /// Moe calls for donations five minutes after spawning, three lines a
@@ -75,11 +75,11 @@ fn aden_reconstructor_calls_for_donations() {
     beside(&mut world, 33584);
     drain(&mut rx);
     advance_ticks(&mut world, 5 * 60 * 10 + 1);
-    assert!(says(&drain(&mut rx), 1811313));
+    assert!(says(&drain(&mut rx), 1_811_313));
     advance_ticks(&mut world, 10);
-    assert!(says(&drain(&mut rx), 1811314));
+    assert!(says(&drain(&mut rx), 1_811_314));
     advance_ticks(&mut world, 10);
-    assert!(says(&drain(&mut rx), 1811315));
+    assert!(says(&drain(&mut rx), 1_811_315));
 }
 
 /// Ancient adena for adena, one for one, with the bad-number and
@@ -184,7 +184,7 @@ fn the_proclaimer_greets_and_blesses() {
     drain(&mut rx);
     open_chat(&mut world, proclaimer);
     let out = drain(&mut rx);
-    assert!(says(&out, 1300172), "the whisper");
+    assert!(says(&out, 1_300_172), "the whisper");
     let html = out
         .iter()
         .find_map(|p| decode_npc_html(p))
@@ -203,7 +203,7 @@ fn the_proclaimer_greets_and_blesses() {
     drain(&mut rx);
     open_chat(&mut world, proclaimer);
     let out = drain(&mut rx);
-    assert!(!says(&out, 1300172), "no whisper for the Dark side");
+    assert!(!says(&out, 1_300_172), "no whisper for the Dark side");
 }
 
 /// Clanless, plain member and leader see their pages; the leader trades ten
@@ -311,7 +311,7 @@ fn the_divine_beast_leaves_an_untransformed_owner() {
     let beast = crate::game_loop::servitor::summon_servitor(&mut world, PLAYER, 14870, 0, 0, 0, 0);
     assert!(beast.is_some());
     advance_ticks(&mut world, 25);
-    assert!(crate::game_loop::servitor::servitors_of(&world, PLAYER).is_empty());
+    commons::assert_empty!(crate::game_loop::servitor::servitors_of(&world, PLAYER));
 }
 
 /// The Clan Flag blesses its summoner's clan; with a clanless summoner it
@@ -355,7 +355,7 @@ fn the_dimensional_rifter_pulls_its_attacker() {
     advance_ticks(&mut world, 30);
     let (rx_, ry, _) = position::pos_of(&world, rifter).unwrap();
     assert!(near(&world, (rx_, ry, 0), 100), "pulled to the Rifter");
-    assert!(says(&drain(&mut rx), 1811218));
+    assert!(says(&drain(&mut rx), 1_811_218));
 }
 
 /// Crimson Hatu Otis shouts once under 30 % HP.
@@ -366,12 +366,12 @@ fn crimson_hatu_otis_rages_under_thirty_percent() {
     drain(&mut rx);
     attack(&mut world, otis);
     attack(&mut world, otis);
-    assert!(!says(&drain(&mut rx), 1800178), "not at full HP");
+    assert!(!says(&drain(&mut rx), 1_800_178), "not at full HP");
     world.vitals_mut(otis).cur_hp = 1.0;
     attack(&mut world, otis);
-    assert!(says(&drain(&mut rx), 1800178));
+    assert!(says(&drain(&mut rx), 1_800_178));
     attack(&mut world, otis);
-    assert!(!says(&drain(&mut rx), 1800178), "only once");
+    assert!(!says(&drain(&mut rx), 1_800_178), "only once");
 }
 
 // ---------------------------------------------------------------------------
@@ -539,7 +539,7 @@ fn tersis_heralds_celebrate_a_dragon() {
     let (mut world, mut rx) = rune_world();
     let valakas = npc_east(&mut world, VALAKAS_ID, 300);
     crate::game_loop::quests::dispatch::notify_kill(&mut world, PLAYER, valakas, VALAKAS_ID, false);
-    assert!(says(&drain(&mut rx), 901900151));
+    assert!(says(&drain(&mut rx), 901_900_151));
     assert_eq!(world.npcs_with_id(4326).len(), 9);
 
     // Stand next to the Rune herald (44153, -48520): `broadcastSay(NPC_GENERAL)`
@@ -548,7 +548,9 @@ fn tersis_heralds_celebrate_a_dragon() {
     advance_ticks(&mut world, 3001);
     let out = drain(&mut rx);
     assert!(
-        [1910172, 1910173, 1910174].iter().any(|&m| says(&out, m)),
+        [1_910_172, 1_910_173, 1_910_174]
+            .iter()
+            .any(|&m| says(&out, m)),
         "the Rune herald shouts"
     );
     // A herald at hand (the towns' ones are out of reach of the test spot).
@@ -576,7 +578,7 @@ fn a_provisional_hall_is_entered_and_left() {
 
     crate::game_loop::upkeep::global_vars::set(&mut world, "PCH_OWNER_188", 77);
     event(&mut world, kerry, "ProvisionalHalls", "enter");
-    assert!(near(&world, (-121864, -111240, 0), 50));
+    assert!(near(&world, (-121_864, -111_240, 0), 50));
 
     let maid = beside(&mut world, 33360);
     event(&mut world, maid, "ProvisionalHalls", "leave");
@@ -729,7 +731,7 @@ fn the_court_magician_serves_only_the_castle_clan() {
     let (mut world, mut rx) = rune_world();
     let magician = beside(&mut world, 35648);
     let page = page_after(&mut world, &mut rx, |w| open_chat(w, magician));
-    assert!(!page.is_empty());
+    assert_ne!(page, "");
     event(&mut world, magician, "CastleCourtMagician", "giveCloak");
     assert_eq!(item_count(&world, PLAYER, 34925), 0);
 }
@@ -979,7 +981,7 @@ fn sumiels_teleport_says_nothing() {
     let (sumiel, _) = furnace_room(&mut world);
     drain(&mut rx);
     event(&mut world, sumiel, "Minigame", "teleport1");
-    assert!(near(&world, (113187, -85388, -3424), 100));
+    assert!(near(&world, (113_187, -85388, -3424), 100));
     use network::server_packets::opcodes::{NPC_SAY, SAY2};
     let out = drain(&mut rx);
     assert!(!out.is_empty(), "he was told of the teleport");
@@ -1192,7 +1194,7 @@ fn area_teleporters_send_the_player_on() {
     let (mut world, mut rx) = rune_world();
     let zenya = beside(&mut world, 32140);
     event(&mut world, zenya, "Zenya", "teleport");
-    assert!(near(&world, (183400, -81208, 0), 100), "the Imperial Tomb");
+    assert!(near(&world, (183_400, -81208, 0), 100), "the Imperial Tomb");
 
     let belas = beside(&mut world, 34056);
     drain(&mut rx);
@@ -1277,7 +1279,7 @@ fn a_party_runs_a_kamaloka_labyrinth() {
     let instance = instances::instance_of_for_test(&world, PLAYER);
     assert_ne!(instance, 0, "the leader is in");
     assert_eq!(instances::instance_of_for_test(&world, MATE), instance);
-    assert!(near(&world, (-10700, -174882, 0), 50), "at the entrance");
+    assert!(near(&world, (-10700, -174_882, 0), 50), "at the entrance");
 
     let npcs = world.instances.get(instance).unwrap().npcs.clone();
     let of = |world: &World, id: i32| -> Vec<i32> {

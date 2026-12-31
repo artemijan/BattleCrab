@@ -3,7 +3,7 @@
 //!
 //! The `global_variables` table and its sea-orm entity have existed in this
 //! port since the schema baseline; nothing read or wrote them. Two markers
-//! ("no GlobalVariables table in the port") were wrong about that.
+//! ("no `GlobalVariables` table in the port") were wrong about that.
 //!
 //! Writes go through immediately rather than on Java's 30-minute `onSave`
 //! timer. That matches how the rest of this port persists small global state,
@@ -31,8 +31,7 @@ pub(crate) fn get_bool(world: &World, name: &str, default: bool) -> bool {
     world
         .global_vars
         .get(name)
-        .map(|v| v.eq_ignore_ascii_case("true"))
-        .unwrap_or(default)
+        .map_or(default, |v| v.eq_ignore_ascii_case("true"))
 }
 
 /// `remove(name)` — drop the variable, here and in the table.

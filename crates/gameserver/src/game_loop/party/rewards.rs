@@ -41,7 +41,7 @@ pub(crate) fn distribute_xp_and_sp(
     let sq_level_sum: f64 = rewarded
         .iter()
         .filter(|(id, _)| valid.contains(id))
-        .map(|&(_, l)| (l as f64) * (l as f64))
+        .map(|&(_, l)| f64::from(l) * f64::from(l))
         .sum();
     if sq_level_sum <= 0.0 {
         return;
@@ -56,7 +56,7 @@ pub(crate) fn distribute_xp_and_sp(
         if !valid.contains(&member) {
             continue; // Java: `member.addExpAndSp(0, 0)` — a no-op here.
         }
-        let pre = (level as f64) * (level as f64) / sq_level_sum;
+        let pre = f64::from(level) * f64::from(level) / sq_level_sum;
         let mut xp = xp_reward * pre;
         let mut sp = sp_reward * pre;
         // `calculateExpSpPartyCutoff`: premium rates first, then the cutoff.
@@ -67,8 +67,8 @@ pub(crate) fn distribute_xp_and_sp(
         if highfive {
             match data::model::party::highfive_cutoff_percent(top_level - level, &gaps, &percents) {
                 Some(pct) => {
-                    xp = xp * pct as f64 / 100.0;
-                    sp = sp * pct as f64 / 100.0;
+                    xp = xp * f64::from(pct) / 100.0;
+                    sp = sp * f64::from(pct) / 100.0;
                 }
                 None => continue, // outside every gap range: nothing at all
             }

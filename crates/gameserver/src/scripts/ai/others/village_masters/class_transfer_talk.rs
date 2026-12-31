@@ -1,4 +1,4 @@
-//! ClassTransferTalk — port of `ai/others/VillageMasters/ClassTransferTalk`:
+//! `ClassTransferTalk` — port of `ai/others/VillageMasters/ClassTransferTalk`:
 //! the "Can you tell me about the 1st Class Transfer?" pages of the village
 //! masters. It only explains; the transfer itself is Q10331 Start of Fate.
 //!

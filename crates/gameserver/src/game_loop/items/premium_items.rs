@@ -57,8 +57,7 @@ pub(crate) fn handle_request_withdraw_premium_item(world: &mut World, client_id:
     let name = world
         .objects
         .get_component::<data::model::Player>(&player)
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
+        .map_or_default(|p| p.name.clone());
     if player != char_id {
         crate::game_loop::moderation::punishment::illegal_action(
             world,

@@ -132,8 +132,7 @@ impl Servers {
 
     pub fn game_log(&self) -> String {
         std::fs::read(self.dir.join("gameserver.log"))
-            .map(|b| String::from_utf8_lossy(&b).into_owned())
-            .unwrap_or_default()
+            .map_or_default(|b| String::from_utf8_lossy(&b).into_owned())
     }
 
     /// Warnings, errors and panics the game server logged once it was up.

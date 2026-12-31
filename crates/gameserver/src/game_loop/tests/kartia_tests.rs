@@ -30,8 +30,8 @@ const ZELLAKA: i32 = 19253;
 const ADOLPH: i32 = 33609;
 const ELISE: i32 = 33617;
 /// Where room 3 is entered.
-const ROOM_3: (i32, i32, i32) = (-111618, 18200, -10319);
-const DOORS: [i32; 3] = [16180031, 16180032, 16180033];
+const ROOM_3: (i32, i32, i32) = (-111_618, 18200, -10319);
+const DOORS: [i32; 3] = [16_180_031, 16_180_032, 16_180_033];
 
 fn flags(world: &World, oid: i32) -> (bool, bool) {
     let f = world.comp::<AdminFlags>(oid);
@@ -85,7 +85,7 @@ fn enter_solo(messenger: &str) -> (World, UnboundedReceiver<bytes::Bytes>, i32) 
     let id = instances::instance_of_for_test(&world, PLAYER);
     assert_ne!(id, 0, "inside");
     let adolph = alive(&world, id, 33608)[0];
-    place(&mut world, PLAYER, (-107700, 22037, -10962));
+    place(&mut world, PLAYER, (-107_700, 22037, -10962));
     event(&mut world, adolph, LABYRINTH, messenger);
     (world, rx, id)
 }
@@ -139,14 +139,14 @@ fn solo_labyrinth() {
     assert!(!game_loop::helpers::is_dead(&world, mirror), "undying");
     assert!(door_open(&world, id, DOORS[1]));
     pass_with_sweeps(&mut world, 6);
-    assert!(alive(&world, id, MIRROR).is_empty());
+    commons::assert_empty!(alive(&world, id, MIRROR));
     assert_eq!(param(&world, id, "ROOM"), 3);
 
     // Room 2: the door closes 20 seconds after the first comes in, and the
     // Watchman opens the next.
     let others = monsters(&world, id);
     assert_eq!(others, 21);
-    place(&mut world, PLAYER, (-111614, 20300, -10462));
+    place(&mut world, PLAYER, (-111_614, 20300, -10462));
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12020);
     pass_with_sweeps(&mut world, 21);
     assert!(!door_open(&world, id, DOORS[1]));
@@ -184,11 +184,11 @@ fn solo_labyrinth() {
 #[test]
 fn monsters_wake_on_sight() {
     let (mut world, _rx, id) = enter_solo("sendElise");
-    place(&mut world, PLAYER, (-107700, 22037, -10962));
+    place(&mut world, PLAYER, (-107_700, 22037, -10962));
     pass_with_sweeps(&mut world, 3);
     let guard = alive(&world, id, GUARD)[0];
     // Nobody near: out of the way.
-    place(&mut world, PLAYER, (-107700, 22037, -10962));
+    place(&mut world, PLAYER, (-107_700, 22037, -10962));
     for helper in [ADOLPH, 33611, 33613, 33615, 33618] {
         for oid in alive(&world, id, helper) {
             game_loop::npc::death::despawn_npc_by_oid(&mut world, oid);
@@ -221,7 +221,7 @@ fn the_mirror_leaves() {
     pass_with_sweeps(&mut world, 175);
     assert_eq!(alive(&world, id, MIRROR).len(), 1);
     pass_with_sweeps(&mut world, 8);
-    assert!(alive(&world, id, MIRROR).is_empty());
+    commons::assert_empty!(alive(&world, id, MIRROR));
     assert!(door_open(&world, id, DOORS[1]));
     assert_eq!(param(&world, id, "ROOM"), 3);
 }
@@ -262,7 +262,7 @@ fn helpers() {
     assert!(health(&world, barton) >= 0.69);
 
     // Far from the player: Adolph first, then the rest.
-    place(&mut world, PLAYER, (-111550, 22036, -10580));
+    place(&mut world, PLAYER, (-111_550, 22036, -10580));
     pass_with_sweeps(&mut world, 8);
     for oid in [adolph, barton, spirit] {
         let p = world.position(oid);
@@ -272,7 +272,7 @@ fn helpers() {
     // Eliyah's spirits go with him.
     let eliyah = alive(&world, id, 33615)[0];
     slay(&mut world, spirit, eliyah);
-    assert!(alive(&world, id, 33618).is_empty());
+    commons::assert_empty!(alive(&world, id, 33618));
     slay(&mut world, spirit, adolph);
     assert!(world.instances.get(id).is_none());
     assert_eq!(instances::instance_of_for_test(&world, PLAYER), 0);
@@ -363,19 +363,19 @@ fn party_labyrinth() {
     assert_eq!(monsters(&world, id), 0);
 
     // F214: the one who was late is brought in.
-    place(&mut world, PLAYER, (-111614, 20300, -10462));
+    place(&mut world, PLAYER, (-111_614, 20300, -10462));
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12020);
-    place(&mut world, MATE, (-111620, 21300, -10577));
+    place(&mut world, MATE, (-111_620, 21300, -10577));
     quests::dispatch::notify_enter_zone(&mut world, MATE, 12023);
-    assert_eq!(pos(&world, MATE), (-111620, 21300), "the door is open");
+    assert_eq!(pos(&world, MATE), (-111_620, 21300), "the door is open");
     pass_with_sweeps(&mut world, 21);
     quests::dispatch::notify_enter_zone(&mut world, MATE, 12023);
-    assert_eq!(pos(&world, MATE), (-111614, 20565));
+    assert_eq!(pos(&world, MATE), (-111_614, 20565));
     place(&mut world, PLAYER, ROOM_3);
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12021);
     pass_with_sweeps(&mut world, 11);
     quests::dispatch::notify_enter_zone(&mut world, MATE, 12024);
-    assert_eq!(pos(&world, MATE), (-111618, 18345));
+    assert_eq!(pos(&world, MATE), (-111_618, 18345));
 
     // Five stages, and the fifth its own monsters.
     let mut stages = Vec::new();
@@ -392,7 +392,7 @@ fn party_labyrinth() {
     // The quest is for who is near.
     let near = *world.position(zellaka);
     place(&mut world, PLAYER, (near.x, near.y, near.z));
-    place(&mut world, MATE, (-109201, 22021, -10819));
+    place(&mut world, MATE, (-109_201, 22021, -10819));
     slay(&mut world, MATE, zellaka);
     assert_eq!(quest_cond(&world, PLAYER, Q494), Some(2));
     assert_eq!(quest_cond(&world, MATE, Q494), Some(1));
@@ -607,16 +607,16 @@ fn prisoners_get_away() {
         clear(&mut world, id);
         pass_with_sweeps(&mut world, 1);
     }
-    assert!(!alive(&world, id, 18830).is_empty());
+    assert_ne!(alive(&world, id, 18830), [] as [i32; 0]);
     clear_room_1(&mut world, id, 2);
     assert!(alive(&world, id, 18830).is_empty(), "Boz' Energy");
     let left = alive(&world, id, PRISONER);
-    assert!(!left.is_empty());
+    assert_ne!(left, [] as [i32; 0]);
     for p in left {
         assert!(!affected(&world, p, 14988) && !affected(&world, p, 14989));
     }
     pass_with_sweeps(&mut world, 60);
-    assert!(alive(&world, id, PRISONER).is_empty());
+    commons::assert_empty!(alive(&world, id, PRISONER));
 }
 
 /// F214: a wave that came by the clock leaves no timer behind. And the Life
@@ -650,7 +650,7 @@ fn no_timer_is_left_over() {
     set_hp_fraction(&mut world, mirror, 0.05);
     quests::dispatch::notify_attack(&mut world, PLAYER, mirror, MIRROR, None, false, 1.0);
     pass_with_sweeps(&mut world, 10);
-    assert!(alive(&world, id, MIRROR).is_empty());
+    commons::assert_empty!(alive(&world, id, MIRROR));
     let next = (param(&world, id, "ROOM"), param(&world, id, "STAGE"));
     assert_eq!(next, (3, 1));
 }
@@ -677,7 +677,7 @@ fn a_friend_wakes_them_too() {
     let guard = instances::spawn_npc(&mut world, id, GUARD, at.x + 150, at.y, at.z, 0).unwrap();
     game_loop::npc::walkers::start_route(&mut world, guard, "kartia_85_route_1_1");
     assert!(walks(&world, guard));
-    place(&mut world, PLAYER, (-111550, 22036, -10580));
+    place(&mut world, PLAYER, (-111_550, 22036, -10580));
     quests::dispatch::handle_creature_see_sweep(&mut world);
     assert_eq!(flags(&world, guard), (false, false));
     assert!(!walks(&world, guard));
@@ -797,9 +797,9 @@ fn one_messenger() {
     assert_eq!(alive(&world, id, ADOLPH).len(), 1);
     assert_eq!(alive(&world, id, 33611).len(), 1, "Barton stays");
     let eliyah = alive(&world, id, 33615)[0];
-    place(&mut world, PLAYER, (-109296, 21800, -10816));
+    place(&mut world, PLAYER, (-109_296, 21800, -10816));
     event(&mut world, eliyah, HELPERS, "start");
-    assert!(alive(&world, id, 33618).is_empty());
+    commons::assert_empty!(alive(&world, id, 33618));
 }
 
 /// The clock at a door runs from the first to come in. In room 3 what is
@@ -812,7 +812,7 @@ fn the_doors_and_the_troops_of_party_room_3() {
     world.instances.set_var(id, "SURVIVOR_COUNT", 2);
     pass_with_sweeps(&mut world, 3);
     assert_eq!(param(&world, id, "ROOM"), 3);
-    place(&mut world, PLAYER, (-111614, 20300, -10462));
+    place(&mut world, PLAYER, (-111_614, 20300, -10462));
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12020);
     pass_with_sweeps(&mut world, 10);
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12020);
@@ -849,7 +849,7 @@ fn the_doors_and_the_troops_of_party_room_3() {
     }
     assert!(fought);
     let packets = drain(&mut rx);
-    for line in [1801321, 1801322] {
+    for line in [1_801_321, 1_801_322] {
         assert!(says(&packets, line), "{line} {}", packets.len());
     }
 }
@@ -861,7 +861,7 @@ fn party_room_3_cleared() -> (World, i32) {
     world.instances.set_var(id, "ROOM", 2);
     world.instances.set_var(id, "SURVIVOR_COUNT", 2);
     pass_with_sweeps(&mut world, 3);
-    place(&mut world, PLAYER, (-111614, 20300, -10462));
+    place(&mut world, PLAYER, (-111_614, 20300, -10462));
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12020);
     pass_with_sweeps(&mut world, 21);
     place(&mut world, PLAYER, ROOM_3);
@@ -906,7 +906,7 @@ fn the_saved_prisoners_look_for_a_fight() {
     ctx.set_npc_script_value(1);
     ctx.npc_set_targetable(guard, true);
     let troops = alive(&world, id, TROOP);
-    assert!(!troops.is_empty());
+    assert_ne!(troops, [] as [i32; 0]);
     let mut found = false;
     // The watchmen's fear has to wear off first, and may have driven them off.
     for _ in 0..30 {

@@ -112,6 +112,12 @@ impl QuestRegistry {
         index
     }
 
+    /// The same registry with the scripts called `names` left out.
+    pub fn without(&self, names: &[&str]) -> Self {
+        let kept = |script: &&Arc<dyn QuestScript>| !names.contains(&script.name());
+        Self::new(self.scripts.iter().filter(kept).cloned().collect())
+    }
+
     fn scripts_of(&self, indexes: &[usize]) -> Vec<Arc<dyn QuestScript>> {
         let script = |&i: &usize| self.scripts[i].clone();
         indexes.iter().map(script).collect()
@@ -132,7 +138,7 @@ impl QuestRegistry {
         self.scripts_of(&self.ceremony_results)
     }
 
-    /// Scripts subscribed to the GLOBAL_PLAYERS event stream.
+    /// Scripts subscribed to the `GLOBAL_PLAYERS` event stream.
     pub fn global_event_quests(&self) -> Vec<Arc<dyn QuestScript>> {
         self.scripts_of(&self.global_events)
     }

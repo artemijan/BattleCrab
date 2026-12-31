@@ -16,18 +16,18 @@ const DELU_LIZARDMEN: [i32; 3] = [
 
 /// `MONSTERS_MSG` — indices 0/1 carry the attacker's name as `$s1`.
 const MONSTERS_MSG: [i32; 5] = [
-    1000288, // $s1! How dare you interrupt our fight! Hey guys, help!
-    1000388, // $s1! Hey! We're having a duel here!
-    1000389, // The duel is over! Attack!
-    1000390, // Foul! Kill the coward!
-    1000391, // How dare you interrupt a sacred duel! ...
+    1_000_288, // $s1! How dare you interrupt our fight! Hey guys, help!
+    1_000_388, // $s1! Hey! We're having a duel here!
+    1_000_389, // The duel is over! Attack!
+    1_000_390, // Foul! Kill the coward!
+    1_000_391, // How dare you interrupt a sacred duel! ...
 ];
 
 /// `MONSTERS_ASSIST_MSG`.
 const ASSIST_MSG: [i32; 3] = [
-    1000392, // Die, you coward!
-    1000394, // Kill the coward!
-    99702,   // What are you looking at?
+    1_000_392, // Die, you coward!
+    1_000_394, // Kill the coward!
+    99702,     // What are you looking at?
 ];
 
 pub struct PlainsOfDion;
@@ -73,8 +73,7 @@ impl QuestScript for PlainsOfDion {
             .data
             .npc_data
             .get(ctx.npc_id)
-            .map(|t| t.clan_help_range)
-            .unwrap_or(0);
+            .map_or(0, |t| t.clan_help_range);
         let Some(origin) = maybe_position(ctx.world, ctx.npc) else {
             return;
         };
@@ -89,11 +88,11 @@ impl QuestScript for PlainsOfDion {
                 crate::game_loop::npc::npc_id_of(ctx.world, n)
                     .is_some_and(|id| DELU_LIZARDMEN.contains(&id))
                     && !ctx.is_oid_dead(n)
-                    && !ctx
+                    && ctx
                         .world
                         .objects
                         .get_component::<AttackState>(&n)
-                        .is_some_and(|a| a.attack_end_tick > now)
+                        .is_none_or(|a| a.attack_end_tick <= now)
             })
             .collect();
         for helper in helpers {

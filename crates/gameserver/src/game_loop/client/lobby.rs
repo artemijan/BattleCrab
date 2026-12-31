@@ -1,4 +1,4 @@
-//! Lobby / character-management handlers: the AuthLogin → EnterWorld stretch
+//! Lobby / character-management handlers: the `AuthLogin` → `EnterWorld` stretch
 //! (character list, name check, create/delete/restore/select).
 
 use crate::game_loop::session::ClientSession;

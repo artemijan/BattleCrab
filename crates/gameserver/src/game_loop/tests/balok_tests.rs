@@ -74,7 +74,7 @@ fn balok_falls_once_his_wardens_have() {
     }
     let balok = balok(&mut world, id);
     strike(&mut world, balok, 0.86);
-    assert!(alive(&world, id, WARDEN).is_empty());
+    commons::assert_empty!(alive(&world, id, WARDEN));
     strike(&mut world, balok, 0.84);
     let wardens = alive(&world, id, WARDEN);
     assert_eq!(wardens.len(), 8);
@@ -115,7 +115,7 @@ fn balok_falls_once_his_wardens_have() {
         set_position(&mut world, *member, at);
     }
     npc_do_die(&mut world, balok, PLAYER);
-    assert!(alive(&world, id, 29219).is_empty());
+    commons::assert_empty!(alive(&world, id, 29219));
     let back = world.instances.instance_time(PLAYER, 167, now).0;
     assert!(back.is_some(), "F238: not again today");
     for member in &RAID[..7] {
@@ -135,7 +135,7 @@ fn he_feeds_on_a_warden_who_is_let_live() {
     let others = alive(&world, id, WARDEN)
         .into_iter()
         .filter(|&w| w != warden);
-    assert!(others.clone().count() == 7);
+    assert_eq!(others.clone().count(), 7);
     let mut others = others;
     assert!(others.all(|w| invincible(&world, w)), "F238: one at a time");
 }

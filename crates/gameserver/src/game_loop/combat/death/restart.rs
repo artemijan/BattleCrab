@@ -13,7 +13,7 @@ use network::client_packets as cp;
 use network::server_packets;
 
 /// `RequestRestartPoint.portPlayer` case 27: where a jailed corpse gets up.
-const JAIL_RESTART_LOC: (i32, i32, i32) = (-114356, -249645, -2984);
+const JAIL_RESTART_LOC: (i32, i32, i32) = (-114_356, -249_645, -2984);
 
 /// Port of `clientpackets/RequestRestartPoint`: pick the respawn point for the
 /// requested restart type — the clan hall, the siege "to castle"/"to fortress"/
@@ -112,7 +112,7 @@ fn port_player(world: &mut World, client_id: u32, object_id: i32, point_type: i3
             let flying = world
                 .objects
                 .get_component::<Player>(&object_id)
-                .is_some_and(|p| p.is_flying());
+                .is_some_and(data::model::Player::is_flying);
             if flying {
                 town_location(world, object_id, pick)
             } else {
@@ -361,7 +361,7 @@ fn clanhall_restart_location(
 }
 
 /// Java `Player.restoreExp`: when respawning at the clan hall, the hall's
-/// EXP_RESTORE function (if bought) restores that percentage of the exp the
+/// `EXP_RESTORE` function (if bought) restores that percentage of the exp the
 /// death penalty cost. The port pre-computes the lost amount into
 /// `lost_exp_on_death` (as the resurrection path does), so this reads it
 /// directly rather than `_expBeforeDeath - getExp()`.
@@ -590,7 +590,7 @@ pub(crate) fn teleport_player_scattered(
     let flying = world
         .objects
         .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.is_flying());
+        .is_some_and(data::model::Player::is_flying);
     let (x, y, z) = scattered_spot(world, player_oid, (x, y, z), flying);
     teleport_player(world, player_oid, x, y, z);
 }
@@ -606,7 +606,7 @@ pub(crate) fn teleport_player_offset(
     let flying = world
         .objects
         .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.is_flying());
+        .is_some_and(data::model::Player::is_flying);
     let (x, y, z) = scattered_spot_by(world, player_oid, (x, y, z), flying, offset);
     teleport_player(world, player_oid, x, y, z);
 }
@@ -720,7 +720,7 @@ pub(crate) fn teleport_player_headed(
     let flying = world
         .objects
         .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.is_flying());
+        .is_some_and(data::model::Player::is_flying);
     let z = if flying {
         z
     } else {

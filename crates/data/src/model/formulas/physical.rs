@@ -7,10 +7,11 @@ use crate::model::movement::Position;
 /// `Formulas.calcHitMiss`: chance-in-1000 =
 /// `(80 + 2·(accuracy − evasion)) · 10 × conditionBonus`, clamped to
 /// [200, 980]; the hit misses when `roll` (`Rnd.get(1000)`) lands above it.
+#[must_use]
 pub fn calc_hit_miss(accuracy: i32, evasion: i32, condition_bonus: f64, roll: i32) -> bool {
-    let chance = ((80 + (2 * (accuracy - evasion))) * 10) as f64 * condition_bonus;
+    let chance = f64::from((80 + (2 * (accuracy - evasion))) * 10) * condition_bonus;
     let chance = chance.clamp(200.0, 980.0);
-    chance < roll as f64
+    chance < f64::from(roll)
 }
 
 /// `Formulas.calcCriticalPositionBonus`: 10 % from the side, 30 % from the
@@ -24,6 +25,7 @@ pub fn calc_hit_miss(accuracy: i32, evasion: i32, condition_bonus: f64, roll: i3
 /// −30 % front, +30 % side, +60 % back — so a rogue who circles is rewarded and
 /// one who stands in front is punished. Dropping the front term would look like
 /// a pure buff.
+#[must_use]
 pub fn calc_critical_position_bonus(position: Position, position_mul: f64) -> f64 {
     let base = match position {
         Position::Side => 1.1,
@@ -50,6 +52,7 @@ pub fn calc_critical_position_bonus(position: Position, position_mul: f64) -> f6
 /// out a 1.1 crit multiplier on level ground and 1.3 uphill, which is a rate no
 /// Java server grants. Kept as a function rather than folded into the callers
 /// so the sweep in `formula_parity.rs` can pin it against the transcription.
+#[must_use]
 pub fn calc_critical_height_bonus(from_z: i32, to_z: i32) -> f64 {
     f64::from((((((from_z - to_z).clamp(-25, 25) * 4) / 5) + 10) / 100) + 1)
 }
@@ -79,6 +82,7 @@ pub fn calc_critical_height_bonus(from_z: i32, to_z: i32) -> f64 {
 ///
 /// The level term fires when **either** side is 78 or over.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn calc_auto_attack_crit(
     crit_stat: f64,
     // `target.getValue(DEFENCE_CRITICAL_RATE, 1)` — `1 · mul + add`.
@@ -104,13 +108,14 @@ pub fn calc_auto_attack_crit(
     if attacker_level >= 78 || target_level >= 78 {
         rate += f64::from(attacker_level).sqrt() * f64::from(attacker_level - target_level) * 0.125;
     }
-    rate.clamp(30.0, max_rate) > roll as f64
+    rate.clamp(30.0, max_rate) > f64::from(roll)
 }
 
 /// `Creature.getRandomDamageMultiplier`: `1 + Rnd.get(-r, r)/100` — the
 /// caller rolls `Rnd.get(-r, r)` (test-forceable) and passes it in.
+#[must_use]
 pub fn random_damage_multiplier(roll_neg_r_to_r: i32) -> f64 {
-    1.0 + roll_neg_r_to_r as f64 / 100.0
+    1.0 + f64::from(roll_neg_r_to_r) / 100.0
 }
 
 /// `Formulas.calcShldUse` result: no block / normal block (shield def added to
@@ -126,6 +131,7 @@ pub const SHIELD_PERFECT: u8 = 2;
 /// `con_bonus` is that CON bonus (for the perfect-block roll). `from_behind` is
 /// the attacker outside the 120° shield arc (Java's `degreeside` check — a back
 /// attack can't be blocked). `rate_roll`/`perfect_roll` are `Rnd.get(100)`.
+#[must_use]
 pub fn calc_shield_use(
     shield_rate: f64,
     con_bonus: f64,
@@ -143,8 +149,8 @@ pub fn calc_shield_use(
     } else {
         shield_rate
     };
-    if rate > rate_roll as f64 {
-        if (100.0 - (2.0 * con_bonus)) < perfect_roll as f64 {
+    if rate > f64::from(rate_roll) {
+        if (100.0 - (2.0 * con_bonus)) < f64::from(perfect_roll) {
             SHIELD_PERFECT
         } else {
             SHIELD_SUCCEED
@@ -182,6 +188,7 @@ impl Default for CritDamage {
 /// The defender's vulnerability is no longer a plain multiplier: a value of
 /// 1.3 takes 30 % off the *bonus* part, and the bonus never drops below a
 /// fifth. Balance multipliers are 1.0 on this dist.
+#[must_use]
 pub fn crit_damage_mul(critical_damage: f64, defence_critical_damage: f64) -> f64 {
     1.0 + (critical_damage * (2.0 - defence_critical_damage).max(0.2))
 }
@@ -189,6 +196,7 @@ pub fn crit_damage_mul(critical_damage: f64, defence_critical_damage: f64) -> f6
 /// `Formulas.calcCritDamageAdd`: `Math.max(0, criticalDamageAdd −
 /// defenceCriticalDamageAdd)` — the defender's add now *subtracts*, and the
 /// result never goes negative.
+#[must_use]
 pub fn crit_damage_add(critical_damage_add: f64, defence_critical_damage_add: f64) -> f64 {
     (critical_damage_add - defence_critical_damage_add).max(0.0)
 }
@@ -213,6 +221,7 @@ pub fn crit_damage_add(critical_damage_add: f64, defence_critical_damage_add: f6
 /// the caller shortcuts to 1 damage). `auto_attack_bonus` is Java's last
 /// multiplier, the attacker's `getMul(AUTO_ATTACK_DAMAGE_BONUS)`.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn calc_auto_attack_damage(
     p_atk: f64,
     random_mul: f64,
@@ -266,6 +275,7 @@ pub fn calc_auto_attack_damage(
 /// (`PSkillCritRateFinalizer`, which already carries one STR bonus — this
 /// multiplies a second in through `stat_bonus`). Rolled on the 1000 scale and
 /// clamped to `[30, MaxPSkillCritRate]`.
+#[must_use]
 pub fn calc_physical_skill_crit(
     base_rate: f64,
     skill_crit_rate: f64,
@@ -273,7 +283,8 @@ pub fn calc_physical_skill_crit(
     max_rate: f64,
     roll: i32,
 ) -> bool {
-    (((base_rate / 100.0) + 1.0) * skill_crit_rate * stat_bonus).clamp(30.0, max_rate) > roll as f64
+    (((base_rate / 100.0) + 1.0) * skill_crit_rate * stat_bonus).clamp(30.0, max_rate)
+        > f64::from(roll)
 }
 
 /// The soulshot multiplier of the `PhysicalDamage` family (`PhysicalDamage`,
@@ -287,6 +298,7 @@ pub fn calc_physical_skill_crit(
 ///
 /// Only the first arm is reachable: no item on this dist has a handler that
 /// charges `BLESSED_SOULSHOTS`.
+#[must_use]
 pub fn skill_ss_mod(ss: bool, shots_bonus: f64) -> f64 {
     if ss {
         (2.0 + (shots_bonus / 100.0)).max(1.0)
@@ -318,6 +330,7 @@ pub fn skill_ss_mod(ss: bool, shots_bonus: f64) -> f64 {
 /// **Java's `rangedBonus` reads the raw `attack`, not `attack · levelMod`** —
 /// the level modifier applies only to the first term.
 #[allow(clippy::too_many_arguments)]
+#[must_use]
 pub fn calc_physical_skill_damage(
     p_atk: f64,
     p_atk_mod: f64,
@@ -342,8 +355,9 @@ pub fn calc_physical_skill_damage(
 }
 
 /// `Creature.getLevelMod`: `(level + 89) / 100` (transform stances aside).
+#[must_use]
 pub fn level_mod(level: i32) -> f64 {
-    (level as f64 + 89.0) / 100.0
+    (f64::from(level) + 89.0) / 100.0
 }
 
 /// `Formulas.calcBlowDamage` (dagger blows: FatalBlow/Backstab/SoulBlow),
@@ -383,6 +397,7 @@ impl Default for BlowCritDamage {
     }
 }
 
+#[must_use]
 pub fn calc_blow_damage(
     p_atk: f64,
     power: f64,
@@ -416,6 +431,7 @@ pub fn calc_blow_damage(
 /// — default 1.0 for anyone without one of those). `Stat.BLOW_RATE_DEFENCE`
 /// (`FatalBlowRateDefence`) stays identity — nothing in this datapack grants
 /// it. Lands when `roll` (`Rnd.get(100)`) < min(rate, limit).
+#[must_use]
 pub fn calc_blow_success(
     crit_rate: f64,
     position: Position,
@@ -432,7 +448,7 @@ pub fn calc_blow_success(
         * crit_rate
         * ((100.0 + chance_boost) / 100.0)
         * blow_rate_mod;
-    (roll as f64) < rate.min(limit)
+    f64::from(roll) < rate.min(limit)
 }
 
 #[cfg(test)]
@@ -603,7 +619,7 @@ mod tests {
 
     /// Physical skill damage, melee/shotless: pAtk 100, level 40 (levelMod
     /// 1.29), power 50, pDef 60 → 77·((100·1.29)+50)/60 = 229.833…; a crit
-    /// doubles, a soulshot is ×(2 + SHOTS_BONUS/100), randomMod scales
+    /// doubles, a soulshot is ×(2 + `SHOTS_BONUS/100`), randomMod scales
     /// linearly.
     #[test]
     fn physical_skill_damage_matches_java() {
@@ -718,7 +734,7 @@ mod tests {
 
     /// Blow damage: pAtk 100, power 50, pDef 60, front, no shot →
     /// 77·((150·0.666))/60 = 128.205; back adds 20% of (power+pAtk); a soulshot
-    /// is ×(2 + SHOTS_BONUS/100); randomMul scales (and also feeds the
+    /// is ×(2 + `SHOTS_BONUS/100`); randomMul scales (and also feeds the
     /// positional term).
     #[test]
     fn blow_damage_matches_java() {

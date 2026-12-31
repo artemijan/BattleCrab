@@ -302,8 +302,7 @@ pub(crate) fn walker_tick(world: &mut World) {
             let chat = route
                 .nodes
                 .get(state.node)
-                .map(|n| n.chat.clone())
-                .unwrap_or_default();
+                .map_or_default(|n| n.chat.clone());
             // `calculateNextNode` runs on arrival. Stepping past the last node
             // fires `ON_NPC_MOVE_ROUTE_FINISHED` on every pass, repeating or
             // not; a `conveyor` route then teleports back to the spawn point.

@@ -90,7 +90,7 @@ const REAWAKEN_PRICE: [i64; 10] = [
     10_000_000,
 ];
 
-/// `11170000 + classId`: the class's name NpcString.
+/// `11170000 + classId`: the class's name `NpcString`.
 const CLASS_NAME_NPC_STRING: i32 = 11_170_000;
 
 pub struct Raina;
@@ -211,11 +211,11 @@ impl QuestScript for Raina {
                 if !reawaken_ok(ctx) {
                     return Some("reawakenNoDual.html".into());
                 }
-                if !can_pay_reawaken(ctx) {
+                if can_pay_reawaken(ctx) {
+                    send_page(ctx, "reawakenList.html", &[]);
+                } else {
                     let price = reawaken_price(ctx).to_string();
                     send_page(ctx, "reawakenNoFee.html", &[("%price%", price)]);
-                } else {
-                    send_page(ctx, "reawakenList.html", &[]);
                 }
                 None
             }
@@ -517,14 +517,13 @@ fn free_changes(ctx: &QuestCtx) -> Vec<i32> {
         .world
         .objects
         .get_component::<data::model::Player>(&ctx.player)
-        .map(|p| {
+        .map_or_default(|p| {
             p.subclasses
                 .iter()
                 .map(|s| s.class_id)
                 .chain([p.base_class_id])
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     class_names::free_change_classes(ctx.player_class_id())
         .into_iter()
         .filter(|&c| {
@@ -910,7 +909,7 @@ fn slot_rows(ctx: &QuestCtx, ask: i32) -> String {
     ctx.world
         .objects
         .get_component::<data::model::Player>(&ctx.player)
-        .map(|p| {
+        .map_or_default(|p| {
             p.subclasses
                 .iter()
                 .filter(|s| !s.dual)
@@ -923,7 +922,6 @@ fn slot_rows(ctx: &QuestCtx, ask: i32) -> String {
                 })
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// One awakened-look button per dual class, `menu_select?ask=<ask>`.

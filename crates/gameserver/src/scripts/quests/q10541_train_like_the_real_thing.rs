@@ -46,9 +46,9 @@ const GROUP_BUFFS: [(i32, i32); 7] = [
 ];
 
 // NpcStringIds
-const ATTACK_THE_TRAINING_DUMMY: i32 = 1802511;
-const SPEAK_WITH_THE_ADVENTURERS_GUIDE_FOR_TRAINING: i32 = 1803329;
-const DEFEATING_THE_SCARECROW: (i32, bool) = (554107, true);
+const ATTACK_THE_TRAINING_DUMMY: i32 = 1_802_511;
+const SPEAK_WITH_THE_ADVENTURERS_GUIDE_FOR_TRAINING: i32 = 1_803_329;
+const DEFEATING_THE_SCARECROW: (i32, bool) = (554_107, true);
 
 /// Who may take the quest.
 const START: &[StartRule] = &[

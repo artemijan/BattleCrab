@@ -2,6 +2,7 @@
 //! info carry, and the buffs that show no icon at all.
 
 use super::*;
+use network::server_packets::CharInfoState;
 
 /// The `NpcInfo` that `observer`, coming into the world on client 9, gets of
 /// the mob.
@@ -94,7 +95,7 @@ fn char_info_carries_the_visual_list() {
             &v,
             &abnormal::visual_effects(world, VICTIM),
             &[],
-            &Default::default(),
+            &CharInfoState::default(),
         )
     };
 

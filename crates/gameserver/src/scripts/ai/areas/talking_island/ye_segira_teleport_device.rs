@@ -17,16 +17,16 @@ const TELEPORT_DEVICES: [i32; 14] = [
 ];
 
 const LOCATIONS: [(&str, (i32, i32, i32)); 10] = [
-    ("village", (-114413, 252159, -1592)),
-    ("village2", (-112529, 256741, -1456)),
-    ("observatory", (-114675, 230171, -1648)),
-    ("easten_exit", (-109294, 237397, -2928)),
-    ("western_exit", (-122189, 241009, -2328)),
-    ("1_exploration_zone", (-115005, 237383, -3088)),
-    ("2_exploration_zone", (-118350, 233992, -2904)),
-    ("3_exploration_zone", (-116303, 239062, -2736)),
-    ("4_exploration_zone", (-112382, 238710, -2904)),
-    ("5_exploration_zone", (-110980, 233774, -3200)),
+    ("village", (-114_413, 252_159, -1592)),
+    ("village2", (-112_529, 256_741, -1456)),
+    ("observatory", (-114_675, 230_171, -1648)),
+    ("easten_exit", (-109_294, 237_397, -2928)),
+    ("western_exit", (-122_189, 241_009, -2328)),
+    ("1_exploration_zone", (-115_005, 237_383, -3088)),
+    ("2_exploration_zone", (-118_350, 233_992, -2904)),
+    ("3_exploration_zone", (-116_303, 239_062, -2736)),
+    ("4_exploration_zone", (-112_382, 238_710, -2904)),
+    ("5_exploration_zone", (-110_980, 233_774, -3200)),
 ];
 
 const MOVIE_VAR: &str = "TI_YESEGIRA_MOVIE";
@@ -37,6 +37,7 @@ const ERTHEIA: i32 = 6;
 
 /// `onPlayerCreate` (`ON_PLAYER_CREATE`, global): the variables a new
 /// character of `race` starts with.
+#[must_use]
 pub fn on_player_create(race: i32) -> Vec<(String, String)> {
     if race == ERTHEIA {
         Vec::new()

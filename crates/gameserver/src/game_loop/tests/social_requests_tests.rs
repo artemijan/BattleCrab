@@ -121,7 +121,7 @@ fn an_answer_for_another_action_is_ignored() {
     couple(&mut world, 16);
     drain(&mut a_rx);
     answer(&mut world, 17, 0, A);
-    assert!(drain(&mut a_rx).is_empty());
+    commons::assert_empty!(drain(&mut a_rx));
     assert!(world.objects.has_component::<MultiSocial>(&A));
 }
 

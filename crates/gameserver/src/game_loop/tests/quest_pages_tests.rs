@@ -451,7 +451,7 @@ fn q488_adventurer_greets_the_returning_hunter_at_cond_2() {
     assert!(html.contains("The hero returns!"), "{html}");
 }
 
-/// 146: the chooser names The Zero Hour by Java's NpcString block 640, where
+/// 146: the chooser names The Zero Hour by Java's `NpcString` block 640, where
 /// a quest is otherwise named by its own number (109 beside it). Kahman lists
 /// 146, too hard for a level 20 ("01"), and the finished 109 ("03").
 #[test]

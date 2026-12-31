@@ -207,7 +207,7 @@ fn door_commands_are_silent() {
     gm_cmd(&mut world, "open abc");
     gm_cmd(&mut world, "openall");
     gm_cmd(&mut world, "closeall");
-    assert!(texts(&drain(&mut gm)).is_empty());
+    commons::assert_empty!(texts(&drain(&mut gm)));
     gm_cmd(&mut world, "open");
     assert_eq!(
         texts(&drain(&mut gm)),
@@ -241,7 +241,7 @@ fn geo_can_move_and_see_lines() {
     );
     gm_cmd(&mut world, "geo_can_see");
     let out = drain(&mut gm);
-    assert!(texts(&out).is_empty());
+    commons::assert_empty!(texts(&out));
     assert!(has_system_message(&out, sm_ids::CANNOT_SEE_TARGET));
 }
 
@@ -317,7 +317,7 @@ fn buy_and_multisell_failures() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
     gm_cmd(&mut world, "buy 999999");
     let pkts = drain(&mut gm);
-    assert!(texts(&pkts).is_empty());
+    commons::assert_empty!(texts(&pkts));
     assert!(
         pkts.iter()
             .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL)
@@ -343,7 +343,7 @@ fn instance_commands_follow_java() {
     gm_cmd(&mut world, "instanceteleport 999");
     gm_cmd(&mut world, "instanceteleport");
     gm_cmd_confirmed(&mut world, "instancedestroy 999");
-    assert!(texts(&drain(&mut gm)).is_empty());
+    commons::assert_empty!(texts(&drain(&mut gm)));
 }
 
 /// `//instancezone` with a non-player target shows nothing; the clear's
@@ -385,7 +385,7 @@ fn pforge_bare_forms_and_bad_values() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
     gm_cmd(&mut world, "forge_values");
     gm_cmd(&mut world, "forge_send");
-    assert!(drain(&mut gm).is_empty());
+    commons::assert_empty!(drain(&mut gm));
     gm_cmd(&mut world, "forge_send sc 0x2F d nope");
     assert_eq!(
         texts(&drain(&mut gm)),

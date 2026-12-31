@@ -88,7 +88,7 @@ fn stand_in_peace(world: &mut World, oid: i32) {
 }
 
 /// The inbox holds what was sent to the player and not deleted by them, newest
-/// first. An offline sender's name comes from the CharInfoTable equivalent; a
+/// first. An offline sender's name comes from the `CharInfoTable` equivalent; a
 /// system mail shows Java's literal "System".
 #[test]
 fn the_inbox_lists_mail_addressed_to_you_newest_first() {
@@ -102,7 +102,7 @@ fn the_inbox_lists_mail_addressed_to_you_newest_first() {
         5,
         3001,
         "Happy Birthday!".into(),
-        "".into(),
+        String::new(),
         MailType::Birthday,
         NOW,
     ));
@@ -224,7 +224,7 @@ fn mail_off_suppresses_the_listings_entirely() {
         &[],
     );
     send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_SENT_POST_LIST, &[]);
-    assert!(drain(&mut rx).is_empty());
+    commons::assert_empty!(drain(&mut rx));
 }
 
 #[test]
@@ -826,7 +826,7 @@ fn a_delete_batch_aborts_on_a_message_that_still_has_attachments() {
     // Java returns out of the whole loop, so *neither* is deleted.
     assert!(!world.mail.get(77).unwrap().deleted_by_receiver);
     assert!(!world.mail.get(78).unwrap().deleted_by_receiver);
-    assert!(drain(&mut b_rx).is_empty());
+    commons::assert_empty!(drain(&mut b_rx));
 }
 
 // ---------------------------------------------------------------------------
@@ -849,7 +849,7 @@ fn mail_with_item(
         receiver,
         req_adena > 0,
         "parcel".into(),
-        "".into(),
+        String::new(),
         req_adena,
         commons::util::now_millis(),
     );
@@ -1190,7 +1190,7 @@ fn an_expiry_timer_that_fires_early_re_arms_instead_of_deleting() {
     world.tick = timers[0];
     apply_due_tasks(&mut world);
     assert!(world.mail.get(77).is_none(), "the new timer deletes it");
-    assert!(expiry_timers(&world, 77).is_empty());
+    commons::assert_empty!(expiry_timers(&world, 77));
 }
 
 #[test]
@@ -1469,7 +1469,7 @@ fn a_mailed_shadow_item_starts_with_its_mana() {
         .mail
         .attachments
         .values()
-        .flat_map(|inv| inv.items())
+        .flat_map(data::model::inventory::Inventory::items)
         .map(|it| it.mana_left)
         .collect();
     assert_eq!(mana, [600]);

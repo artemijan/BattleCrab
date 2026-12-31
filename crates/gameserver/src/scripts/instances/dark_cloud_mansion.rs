@@ -35,34 +35,34 @@ const BELETH_SAMPLE: [i32; 7] = [18371, 18372, 18373, 18374, 18375, 18376, 18377
 const INCARNATION: (i32, i32) = (5441, 1);
 const CONTAMINATED_CRYSTAL: i32 = 9690;
 
-const START_DOOR: i32 = 24230001;
-const ROOM_A_DOOR: i32 = 24230002;
-const ROOM_B_DOOR: i32 = 24230005;
-const ROOM_C_DOOR: i32 = 24230003;
-const ROOM_D_DOOR: i32 = 24230004;
-const ROOM_E_DOOR: i32 = 24230006;
+const START_DOOR: i32 = 24_230_001;
+const ROOM_A_DOOR: i32 = 24_230_002;
+const ROOM_B_DOOR: i32 = 24_230_005;
+const ROOM_C_DOOR: i32 = 24_230_003;
+const ROOM_D_DOOR: i32 = 24_230_004;
+const ROOM_E_DOOR: i32 = 24_230_006;
 
 const SPAWN_CHAT: [i32; 5] = [
-    1800043, // I'm the real one!
-    1800044, // Pick me!
-    1800045, // Trust me!
-    1800046, // Not that dude, I'm the real one!
-    1800047, // Don't be fooled! Don't be fooled! I'm the real one!!
+    1_800_043, // I'm the real one!
+    1_800_044, // Pick me!
+    1_800_045, // Trust me!
+    1_800_046, // Not that dude, I'm the real one!
+    1_800_047, // Don't be fooled! Don't be fooled! I'm the real one!!
 ];
 const DECAY_CHAT: [i32; 3] = [
-    1800051, // I'm the real one! Phew!!
-    1800052, // Can't you even find out?
-    1800053, // Find me!
+    1_800_051, // I'm the real one! Phew!!
+    1_800_052, // Can't you even find out?
+    1_800_053, // Find me!
 ];
 const SUCCESS_CHAT: [i32; 4] = [
-    1800054, // Huh?! How did you know it was me?
-    1800055, // Excellent choice! Teehee!
-    1800056, // You've done well!
-    1800057, // Oh... very sensible?
+    1_800_054, // Huh?! How did you know it was me?
+    1_800_055, // Excellent choice! Teehee!
+    1_800_056, // You've done well!
+    1_800_057, // Oh... very sensible?
 ];
 const FAIL_CHAT: [i32; 2] = [
-    1800049, // You've been fooled!
-    1800050, // Sorry, but...I'm the fake one.
+    1_800_049, // You've been fooled!
+    1_800_050, // Sorry, but...I'm the fake one.
 ];
 
 /// Room E's monsters in their script value: a real one, and one struck.

@@ -121,7 +121,7 @@ pub struct NpcConfig {
     /// `targetLevel - casterLevel - 2` and clamped to the last entry.
     pub skill_chance_penalty_for_lvl_differences: Vec<f64>,
     /// `MinNPCLevelForDmgPenalty` / `SkillDmgPenaltyForLvLDifferences` — the
-    /// **damage** counterpart, read by `Formulas.calculatePvpPveBonus`'s PvE
+    /// **damage** counterpart, read by `Formulas.calculatePvpPveBonus`'s `PvE`
     /// branch: hitting a non-raid NPC of at least this level that is 2+ levels
     /// above you multiplies the damage by the table entry at
     /// `levelDiff - 1` (clamped to the last).
@@ -259,10 +259,12 @@ impl Default for NpcConfig {
 }
 
 impl NpcConfig {
+    #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
     }
 
+    #[must_use]
     pub fn load_from(root: &str) -> Self {
         let p = PropertiesParser::load_rel(root, NPC_CONFIG_FILE);
         let g = general_ini(root);
@@ -272,6 +274,7 @@ impl NpcConfig {
 
     /// `p` is `NPC.ini`, `g` `General.ini` (the idle animations) and `c` the
     /// character file (the regen multipliers).
+    #[must_use]
     pub fn from_parsers(p: &PropertiesParser, g: &PropertiesParser, c: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
@@ -319,13 +322,13 @@ impl NpcConfig {
             ),
             force_delete_minions: p.get_bool("ForceDeleteMinions", d.force_delete_minions),
             disable_raid_curse: p.get_bool("DisableRaidCurse", false),
-            pet_hp_regen_multiplier: p.get_int("PetHpRegenMultiplier", 100) as f64 / 100.0,
-            pet_mp_regen_multiplier: p.get_int("PetMpRegenMultiplier", 100) as f64 / 100.0,
-            raid_hp_regen_multiplier: p.get_int("RaidHpRegenMultiplier", 100) as f64 / 100.0,
-            raid_mp_regen_multiplier: p.get_int("RaidMpRegenMultiplier", 100) as f64 / 100.0,
-            hp_regen_multiplier: c.get_int("HpRegenMultiplier", 100) as f64 / 100.0,
-            mp_regen_multiplier: c.get_int("MpRegenMultiplier", 100) as f64 / 100.0,
-            cp_regen_multiplier: c.get_int("CpRegenMultiplier", 100) as f64 / 100.0,
+            pet_hp_regen_multiplier: f64::from(p.get_int("PetHpRegenMultiplier", 100)) / 100.0,
+            pet_mp_regen_multiplier: f64::from(p.get_int("PetMpRegenMultiplier", 100)) / 100.0,
+            raid_hp_regen_multiplier: f64::from(p.get_int("RaidHpRegenMultiplier", 100)) / 100.0,
+            raid_mp_regen_multiplier: f64::from(p.get_int("RaidMpRegenMultiplier", 100)) / 100.0,
+            hp_regen_multiplier: f64::from(c.get_int("HpRegenMultiplier", 100)) / 100.0,
+            mp_regen_multiplier: f64::from(c.get_int("MpRegenMultiplier", 100)) / 100.0,
+            cp_regen_multiplier: f64::from(c.get_int("CpRegenMultiplier", 100)) / 100.0,
             min_npc_level_for_magic_penalty: p.get_int(
                 "MinNPCLevelForMagicPenalty",
                 d.min_npc_level_for_magic_penalty,

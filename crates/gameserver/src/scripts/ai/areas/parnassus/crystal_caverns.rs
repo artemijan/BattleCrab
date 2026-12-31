@@ -16,12 +16,12 @@ pub const EMERALD_SQUARE: i32 = 163;
 pub const STEAM_CORRIDOR: i32 = 164;
 pub const CORAL_GARDEN: i32 = 165;
 
-const PRISON_TRIGGERS: [i32; 2] = [24230010, 24230012];
+const PRISON_TRIGGERS: [i32; 2] = [24_230_010, 24_230_012];
 /// Each cavern, its script and its light at the portal.
 const CAVERNS: [(i32, &str, i32); 3] = [
-    (EMERALD_SQUARE, "CrystalCavernsEmeraldSquare", 24230014),
-    (STEAM_CORRIDOR, "CrystalCavernsSteamCorridor", 24230016),
-    (CORAL_GARDEN, "CrystalCavernsCoralGarden", 24230018),
+    (EMERALD_SQUARE, "CrystalCavernsEmeraldSquare", 24_230_014),
+    (STEAM_CORRIDOR, "CrystalCavernsSteamCorridor", 24_230_016),
+    (CORAL_GARDEN, "CrystalCavernsCoralGarden", 24_230_018),
 ];
 
 /// From Monday on, before six in the evening and after.
@@ -35,10 +35,11 @@ const WEEK: [[i32; 2]; 7] = [
     [EMERALD_SQUARE, STEAM_CORRIDOR],
 ];
 
-const ELAPSED_TIME: i32 = 1911119;
+const ELAPSED_TIME: i32 = 1_911_119;
 pub const MIDDLE_CENTER: i32 = 5;
 
 /// `getCurrentInstanceTemplateId()`. The first of January 1970 was a Thursday.
+#[must_use]
 pub fn open_cavern(now_millis: i64) -> i32 {
     let hours = now_millis.div_euclid(3_600_000);
     let day = (hours.div_euclid(24) + 3).rem_euclid(7);
@@ -46,6 +47,7 @@ pub fn open_cavern(now_millis: i64) -> i32 {
 }
 
 /// The boss as it comes: plain, wise, wealthy or armed.
+#[must_use]
 pub fn pick_boss(ctx: &QuestCtx, [plain, wise, wealthy, armed]: [i32; 4]) -> i32 {
     match ctx.roll(100) {
         0..55 => plain,

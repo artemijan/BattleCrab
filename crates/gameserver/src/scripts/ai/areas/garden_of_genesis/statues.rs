@@ -13,9 +13,9 @@ const KEEPERS: [i32; 3] = [23038, 23039, 23040];
 const BUFF_NPC: i32 = 19073; // Genesis Transparent
 const REWARD_BUFF: (i32, i32) = (14200, 1); // Blessing of Garden
 const LOCS: [(i32, i32, i32, i32); 3] = [
-    (210049, 119367, -1352, 0),
-    (217785, 110621, -1344, 0),
-    (217792, 118844, -1760, 0),
+    (210_049, 119_367, -1352, 0),
+    (217_785, 110_621, -1344, 0),
+    (217_792, 118_844, -1760, 0),
 ];
 const FUNCTION_REUSE: &str = "FUNCTION_REUSE";
 const REUSE_MS: u64 = 900_000;

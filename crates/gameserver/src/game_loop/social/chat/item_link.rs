@@ -165,8 +165,7 @@ pub(crate) fn on_player_leave_world(world: &mut World, player_object_id: i32) {
     let (snooped, listeners) = world
         .objects
         .get_component::<Player>(&player_object_id)
-        .map(|p| (p.snooped.clone(), p.snoop_listeners.clone()))
-        .unwrap_or_default();
+        .map_or_default(|p| (p.snooped.clone(), p.snoop_listeners.clone()));
     for target in snooped {
         if let Some(t) = world.objects.get_component_mut::<Player>(&target) {
             t.snoop_listeners.retain(|&oid| oid != player_object_id);

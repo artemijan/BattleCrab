@@ -23,7 +23,7 @@ use network::server_packets;
 const NO_LEVEL_REWARD: &str = "<html><body>You cannot receive quest rewards as your character's level is lower than the minimum required for the quest.</body></html>";
 const QUEST_COMPLETED: &str = "<html><body>This quest has already been completed.</body></html>";
 
-impl<'w> QuestCtx<'w> {
+impl QuestCtx<'_> {
     /// `Attackable.isSpoiled()` — whether a Spoil landed on the involved NPC.
     /// Quest 417 (the Scavenger path) pays out only on spoiled corpses.
     pub fn npc_is_spoiled(&self) -> bool {
@@ -180,7 +180,7 @@ impl<'w> QuestCtx<'w> {
         let pos = |oid: i32| {
             self.world
                 .comp_opt::<data::model::components::space::Position>(oid)
-                .map(|p| (p.x as f64, p.y as f64, p.z as f64))
+                .map(|p| (f64::from(p.x), f64::from(p.y), f64::from(p.z)))
         };
         let (Some(a), Some(b)) = (pos(self.npc), pos(other_oid)) else {
             // A dead or despawned actor is not "in range" — refusing is the
@@ -453,7 +453,7 @@ impl<'w> QuestCtx<'w> {
             ctx.world.objects.add_components(
                 &npc,
                 data::model::components::summons::SummonerRef(summoner),
-            )
+            );
         });
     }
 
@@ -727,12 +727,11 @@ impl<'w> QuestCtx<'w> {
         use data::model::components::summons::SummonedNpcs;
         self.world
             .comp_opt::<SummonedNpcs>(self.npc)
-            .map(|l| {
+            .map_or(0, |l| {
                 l.0.iter()
                     .filter(|oid| self.world.objects.has_component::<Npc>(oid))
                     .count()
             })
-            .unwrap_or(0)
     }
 
     /// `npc.getVariables().getInt(key)` — 0 when unset, as in Java.
@@ -769,8 +768,9 @@ impl<'w> QuestCtx<'w> {
     pub fn equipped_weapon_id(&self) -> i32 {
         self.world
             .comp_opt::<Inventory>(self.player)
-            .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
-            .unwrap_or(0)
+            .map_or(0, |inv| {
+                inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand)
+            })
     }
 
     /// Quest 415's `checkWeapon`: **bare hands or a fist weapon**
@@ -817,7 +817,7 @@ impl<'w> QuestCtx<'w> {
                 data::enums::ChatType::NpcGeneral,
                 npc_string_id,
                 params,
-            )
+            );
         });
     }
 
@@ -825,7 +825,7 @@ impl<'w> QuestCtx<'w> {
     /// `ChatType` client id.
     pub fn npc_say_typed(&mut self, npc: i32, chat_type: i32, npc_string_id: i32) {
         self.act(|ctx| {
-            crate::game_loop::npc::say::npc_say_typed(ctx.world, npc, chat_type, npc_string_id)
+            crate::game_loop::npc::say::npc_say_typed(ctx.world, npc, chat_type, npc_string_id);
         });
     }
 
@@ -926,9 +926,7 @@ impl<'w> QuestCtx<'w> {
     /// `npc.getName()` — the in-context NPC's template name, empty without
     /// one.
     pub fn npc_name(&self) -> String {
-        crate::game_loop::npc::npc_template(self.world, self.npc)
-            .map(|t| t.name.clone())
-            .unwrap_or_default()
+        crate::game_loop::npc::npc_template(self.world, self.npc).map_or_default(|t| t.name.clone())
     }
 
     /// `ItemData.getInstance().getTemplate(id).getName()` — an item's display
@@ -938,8 +936,7 @@ impl<'w> QuestCtx<'w> {
             .data
             .item_data
             .get(item_id)
-            .map(|t| t.name.clone())
-            .unwrap_or_default()
+            .map_or_default(|t| t.name.clone())
     }
 
     /// `Quest.startQuestTimer(name, time, npc, player)` on this event's NPC
@@ -974,7 +971,7 @@ impl<'w> QuestCtx<'w> {
                 npc,
                 player,
                 repeating,
-            )
+            );
         });
     }
 

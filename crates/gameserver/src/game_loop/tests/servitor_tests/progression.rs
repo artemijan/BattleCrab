@@ -109,7 +109,7 @@ fn a_pet_that_levels_grows_stronger_and_is_refilled() {
     let hp_before = world.vitals(pet_oid).max_hp;
     {
         let v = world.vitals_mut(pet_oid);
-        v.cur_hp = v.max_hp as f64 / 2.0;
+        v.cur_hp = f64::from(v.max_hp) / 2.0;
         v.cur_mp = 1.0;
     }
 
@@ -132,8 +132,8 @@ fn a_pet_that_levels_grows_stronger_and_is_refilled() {
         "max HP grew ({hp_before} → {})",
         v.max_hp
     );
-    assert_eq!(v.cur_hp, v.max_hp as f64, "full HP at the new level");
-    assert_eq!(v.cur_mp, v.max_mp as f64, "and full MP");
+    assert_eq!(v.cur_hp, f64::from(v.max_hp), "full HP at the new level");
+    assert_eq!(v.cur_mp, f64::from(v.max_mp), "and full MP");
     assert_eq!(
         enchant_level(&world, OWNER, collar),
         Some(2),
@@ -168,7 +168,11 @@ fn a_level_synced_pet_follows_its_owners_level() {
     let pet = *world.comp::<PetOf>(pet_oid);
     assert_eq!((pet.level, pet.exp, pet.max_fed), (3, 20_000, 340));
     let v = *world.vitals(pet_oid);
-    assert_eq!(v.cur_hp, v.max_hp as f64, "a synced level refills the pet");
+    assert_eq!(
+        v.cur_hp,
+        f64::from(v.max_hp),
+        "a synced level refills the pet"
+    );
 
     // The species has rows up to 4: a higher owner level stops there.
     crate::game_loop::combat::death::add_level(&mut world, OWNER, 3, 40);

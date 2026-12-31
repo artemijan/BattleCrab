@@ -255,8 +255,7 @@ const VAR_POTION: &str = "AUTO_USE_POTION";
 /// it); here the entry is skipped.
 fn int_list(world: &World, player_oid: i32, key: &str) -> Vec<i32> {
     crate::game_loop::helpers::player_var(world, player_oid, key)
-        .map(|v| v.split(',').filter_map(|e| e.parse().ok()).collect())
-        .unwrap_or_default()
+        .map_or_default(|v| v.split(',').filter_map(|e| e.parse().ok()).collect())
 }
 
 /// `StatSet.setIntegerList`: an empty list removes the key.
@@ -490,7 +489,9 @@ fn try_sweep(world: &mut World, player_oid: i32, target: i32) -> bool {
         return false;
     };
     let spoiler = npc.spoiler_object_id;
-    let monster = npc.template(&world.data).is_some_and(|t| t.is_monster());
+    let monster = npc
+        .template(&world.data)
+        .is_some_and(data::npc_data::NpcTemplate::is_monster);
     if !monster
         || !is_dead(world, target)
         || !super::use_items::settings(world, player_oid)
@@ -619,7 +620,7 @@ fn nudge(world: &mut World, player_oid: i32, target: i32, ranged: bool) {
     } else {
         collision_radius(world, player_oid) + collision_radius(world, target)
     } * 2.0;
-    let angle = (t.y as f64 - p.y as f64).atan2(t.x as f64 - p.x as f64);
+    let angle = (f64::from(t.y) - f64::from(p.y)).atan2(f64::from(t.x) - f64::from(p.x));
     let (x1, y1) = (
         (angle.cos() * distance) as i32,
         (angle.sin() * distance) as i32,
@@ -797,15 +798,14 @@ fn leader_target(world: &World, player_oid: i32, leader: i32) -> LeaderAssist {
     ) else {
         return LeaderAssist::OutOfRange;
     };
-    let (dx, dy, dz) = ((p.x - l.x) as f64, (p.y - l.y) as f64, (p.z - l.z) as f64);
-    if (dx * dx + dy * dy + dz * dz).sqrt() >= f64::from(world.cfg.character.alt_party_range * 2) {
+    if p.distance_3d(&l) >= f64::from(world.cfg.character.alt_party_range * 2) {
         return LeaderAssist::OutOfRange;
     }
     let Some(target) = target::current(world, leader) else {
         return LeaderAssist::Follow;
     };
-    let attackable =
-        crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_attackable_class());
+    let attackable = crate::game_loop::npc::npc_template(world, target)
+        .is_some_and(data::npc_data::NpcTemplate::is_attackable_class);
     let outsider = world.objects.has_component::<Player>(&target)
         && !crate::game_loop::party::command_channel::party_id_of(world, target).is_some_and(
             |id| {
@@ -855,7 +855,7 @@ fn mode_allows(world: &World, player_oid: i32, other: i32, mode: i32) -> bool {
         return false;
     }
     let is_npc = template.is_some();
-    let is_monster = template.is_some_and(|t| t.is_monster());
+    let is_monster = template.is_some_and(data::npc_data::NpcTemplate::is_monster);
     let in_peace = || {
         crate::game_loop::space::zones::has_zone_flag(
             world,
@@ -865,7 +865,11 @@ fn mode_allows(world: &World, player_oid: i32, other: i32, mode: i32) -> bool {
     };
     let attackable = || target::attackable::is_auto_attackable(world, player_oid, other);
     match mode {
-        1 => is_monster && !template.is_some_and(|t| t.is_raid()) && attackable(),
+        1 => {
+            is_monster
+                && !template.is_some_and(data::npc_data::NpcTemplate::is_raid)
+                && attackable()
+        }
         2 => is_playable(world, other) && attackable(),
         3 => is_npc && !is_monster && !in_peace(),
         _ => (is_npc && !in_peace()) || (is_playable(world, other) && attackable()),
@@ -902,7 +906,7 @@ fn is_moving(world: &World, oid: i32) -> bool {
 // --- small helpers ---------------------------------------------------------
 
 fn distance_2d(a: &Position, b: &Position) -> f64 {
-    let (dx, dy) = ((a.x - b.x) as f64, (a.y - b.y) as f64);
+    let (dx, dy) = (f64::from(a.x - b.x), f64::from(a.y - b.y));
     (dx * dx + dy * dy).sqrt()
 }
 

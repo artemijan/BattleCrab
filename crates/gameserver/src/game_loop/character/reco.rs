@@ -238,11 +238,11 @@ pub(crate) fn handle_reco_give(world: &mut World, player_object_id: i32, seq: u6
             .get_component_mut::<Player>(&player_object_id)
             .expect("checked");
         // 10 to give out after 2 h logged in, then 1 more every hour.
-        let amount = if !p.reco_two_hours_given {
+        let amount = if p.reco_two_hours_given {
+            1
+        } else {
             p.reco_two_hours_given = true;
             10
-        } else {
-            1
         };
         p.rec_left = clamp_reco(p.rec_left + amount);
         amount
@@ -282,7 +282,7 @@ pub(crate) fn start_reco_give_task(world: &mut World, player_object_id: i32) {
     );
 }
 
-/// Java `DailyTaskManager.resetRecommends`: zero rec_left and decay rec_have for
+/// Java `DailyTaskManager.resetRecommends`: zero `rec_left` and decay `rec_have` for
 /// online players (in memory, plus a packet refresh) and offline characters (via
 /// a DB command). One sub-step of the daily reset (`daily_tasks`).
 pub(crate) fn reset_recommends(world: &mut World) {

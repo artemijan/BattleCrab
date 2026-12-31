@@ -132,7 +132,7 @@ impl QuestScript for Q10791TheManOfMystery {
                 return Some("33993-01.html".to_string());
             }
             "33847-07.html" if ctx.is_started() && ctx.is_cond(3) => {
-                ctx.add_exp_and_sp(46334481, 4072);
+                ctx.add_exp_and_sp(46_334_481, 4072);
                 ctx.give_story_quest_reward();
                 ctx.exit_quest(false, true);
             }

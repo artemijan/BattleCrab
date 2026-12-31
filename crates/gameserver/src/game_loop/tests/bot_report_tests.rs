@@ -39,12 +39,10 @@ pub(super) fn report_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn reports_against(world: &World, bot: i32) -> usize {
-    world
-        .bot_reports
-        .reports
-        .get(&bot)
-        .map(|r| r.report_count())
-        .unwrap_or(0)
+    world.bot_reports.reports.get(&bot).map_or(
+        0,
+        super::super::moderation::bot_report::ReportedCharData::report_count,
+    )
 }
 
 /// The happy path, through the real action button.

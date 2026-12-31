@@ -12,6 +12,7 @@ pub struct UseItem {
 }
 
 impl UseItem {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let object_id = r.read_i32()?;
@@ -35,6 +36,7 @@ pub struct RequestSaveInventoryOrder {
 impl RequestSaveInventoryOrder {
     const LIMIT: usize = 125;
 
+    #[must_use]
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
         let count = (r.read_i32()? as usize).min(Self::LIMIT);
@@ -56,6 +58,7 @@ pub struct RequestDestroyItem {
 }
 
 impl RequestDestroyItem {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let (object_id, count) = read_item_line(&mut PacketReader::new(body_after_opcode))?;
         Some(Self { object_id, count })
@@ -117,6 +120,7 @@ pub struct RefineRequest {
 }
 
 impl RefineRequest {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         Some(Self {
@@ -152,6 +156,7 @@ pub struct MultiSellChoose {
 }
 
 impl MultiSellChoose {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let list_id = r.read_i32()?;
@@ -196,6 +201,7 @@ pub struct RequestDropItem {
 }
 
 impl RequestDropItem {
+    #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let (object_id, count) = read_item_line(&mut r)?;

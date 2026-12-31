@@ -20,7 +20,7 @@ const PROCLAIMERS: [i32; 9] = [
 /// Blessing of Light.
 const XP_BUFF: (i32, i32) = (19036, 1);
 const CHAT_WHISPER: i32 = 2;
-const WHEN_THE_WORLD_PLUNGES_INTO_CHAOS: i32 = 1300172;
+const WHEN_THE_WORLD_PLUNGES_INTO_CHAOS: i32 = 1_300_172;
 
 pub struct Proclaimer;
 

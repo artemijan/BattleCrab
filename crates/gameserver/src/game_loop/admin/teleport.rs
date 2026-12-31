@@ -118,7 +118,7 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
 
 /// `AdminTeleport`'s `//move_to <x> <y> <z>` (the main-menu "Teleport" button,
 /// `admin_move_to $qbox`) — a faithful port of `AdminTeleport`'s `admin_move_to`
-/// + `teleportTo`. Empty coordinates (blank QuickBox) open `teleports.htm`
+/// + `teleportTo`. Empty coordinates (blank `QuickBox`) open `teleports.htm`
 ///   (Java's `StringIndexOutOfBoundsException` branch); a non-numeric token sends
 ///   the usage line and opens `teleports.htm` (`NumberFormatException`); too few
 ///   tokens sends "Wrong or no Coordinates given." (`teleportTo`'s
@@ -138,14 +138,15 @@ pub(super) fn admin_move_to(world: &mut World, client_id: u32, object_id: i32, a
                 return;
             }
             // Non-numeric token → `NumberFormatException` (outer catch).
-            Some(tok) => match tok.parse::<i32>() {
-                Ok(v) => *slot = v,
-                Err(_) => {
+            Some(tok) => {
+                if let Ok(v) = tok.parse::<i32>() {
+                    *slot = v;
+                } else {
                     send_message(world, client_id, "Usage: //move_to <x> <y> <z>");
                     super::menu::show_admin_html(world, client_id, "teleports.htm");
                     return;
                 }
-            },
+            }
         }
     }
     crate::game_loop::space::instances::teleport_out(
@@ -181,7 +182,7 @@ pub(super) fn admin_teleport_coords(
     };
     let z = match args.get(2) {
         None => None,
-        Some(_) => float(2).map(Some).unwrap_or(Some(i32::MIN)),
+        Some(_) => float(2).map_or(Some(i32::MIN), Some),
     };
     let (Some(x), Some(y)) = (float(0), float(1)) else {
         send_message(world, client_id, "Wrong coordinates!");
@@ -549,7 +550,7 @@ pub(super) fn admin_recall_npc(world: &mut World, client_id: u32, object_id: i32
         !world
             .objects
             .has_component::<crate::game_loop::npc::minions::MinionOf>(&t)
-            && !npc::npc_template(world, t).is_some_and(|t| t.type_name == "GrandBoss")
+            && npc::npc_template(world, t).is_none_or(|t| t.type_name != "GrandBoss")
     }) else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
@@ -675,13 +676,14 @@ pub(super) fn admin_superhaste(world: &mut World, client_id: u32, object_id: i32
     }
     let time = match args.get(1) {
         None => 0,
-        Some(t) => match t.parse::<i32>() {
-            Ok(t) => t,
-            Err(_) => {
+        Some(t) => {
+            if let Ok(t) = t.parse::<i32>() {
+                t
+            } else {
                 send_message(world, client_id, usage);
                 return;
             }
-        },
+        }
     };
     let Some(skill) = skill_by_id(world, SUPER_HASTE_ID, level) else {
         return;
@@ -703,25 +705,25 @@ pub(super) fn admin_superhaste(world: &mut World, client_id: u32, object_id: i32
 /// (`jail`, `ateliafortress`); the map keeps the later one, so lookups read
 /// the table from the end.
 const GOTO_LOCATIONS: &[(&str, (i32, i32, i32))] = &[
-    ("gludio", (-14225, 123540, -3121)),
-    ("gludin", (-83063, 150791, -3133)),
-    ("giran", (82698, 148638, -3473)),
-    ("giranharbor", (47938, 186864, -3420)),
-    ("dion", (18748, 145437, -3132)),
-    ("hunter", (116589, 76268, -2734)),
-    ("huntervillage", (116589, 76268, -2734)),
-    ("hunters", (116589, 76268, -2734)),
-    ("huntersvillage", (116589, 76268, -2734)),
+    ("gludio", (-14225, 123_540, -3121)),
+    ("gludin", (-83063, 150_791, -3133)),
+    ("giran", (82698, 148_638, -3473)),
+    ("giranharbor", (47938, 186_864, -3420)),
+    ("dion", (18748, 145_437, -3132)),
+    ("hunter", (116_589, 76268, -2734)),
+    ("huntervillage", (116_589, 76268, -2734)),
+    ("hunters", (116_589, 76268, -2734)),
+    ("huntersvillage", (116_589, 76268, -2734)),
     ("oren", (82321, 55139, -1529)),
-    ("aden", (147450, 27064, -2208)),
-    ("ti", (-114351, 255286, -1520)),
-    ("talkingisland", (-114351, 255286, -1520)),
-    ("dwarf", (116551, -182493, -1525)),
-    ("dwarfvillage", (116551, -182493, -1525)),
-    ("dwarven", (116551, -182493, -1525)),
-    ("dwarvenvillage", (116551, -182493, -1525)),
-    ("orc", (-44211, -113521, -241)),
-    ("orcvillage", (-44211, -113521, -241)),
+    ("aden", (147_450, 27064, -2208)),
+    ("ti", (-114_351, 255_286, -1520)),
+    ("talkingisland", (-114_351, 255_286, -1520)),
+    ("dwarf", (116_551, -182_493, -1525)),
+    ("dwarfvillage", (116_551, -182_493, -1525)),
+    ("dwarven", (116_551, -182_493, -1525)),
+    ("dwarvenvillage", (116_551, -182_493, -1525)),
+    ("orc", (-44211, -113_521, -241)),
+    ("orcvillage", (-44211, -113_521, -241)),
     ("de", (12428, 16551, -4588)),
     ("delf", (12428, 16551, -4588)),
     ("darkelf", (12428, 16551, -4588)),
@@ -732,95 +734,95 @@ const GOTO_LOCATIONS: &[(&str, (i32, i32, i32))] = &[
     ("elfvillage", (45873, 49288, -3064)),
     ("elven", (45873, 49288, -3064)),
     ("elvenvillage", (45873, 49288, -3064)),
-    ("kamael", (-116934, 46616, 368)),
-    ("kamaelvillage", (-116934, 46616, 368)),
-    ("ertheia", (-80353, 247981, -3507)),
-    ("ertheiavillage", (-80353, 247981, -3507)),
-    ("faeron", (-80353, 247981, -3507)),
-    ("faeronvillage", (-80353, 247981, -3507)),
-    ("floran", (17144, 170156, -3502)),
-    ("heine", (111115, 219017, -3547)),
+    ("kamael", (-116_934, 46616, 368)),
+    ("kamaelvillage", (-116_934, 46616, 368)),
+    ("ertheia", (-80353, 247_981, -3507)),
+    ("ertheiavillage", (-80353, 247_981, -3507)),
+    ("faeron", (-80353, 247_981, -3507)),
+    ("faeronvillage", (-80353, 247_981, -3507)),
+    ("floran", (17144, 170_156, -3502)),
+    ("heine", (111_115, 219_017, -3547)),
     ("rune", (44070, -50243, -796)),
     ("runeharbor", (36839, -38435, -3640)),
-    ("goddard", (147725, -56517, -2780)),
-    ("sc", (87358, -141982, -1341)),
-    ("schuttgart", (87358, -141982, -1341)),
-    ("magmeld", (207320, 87617, -1112)),
-    ("arcan", (207320, 87617, -1112)),
-    ("arena", (12312, 182752, -3558)),
-    ("racetrack", (12312, 182752, -3558)),
-    ("racetrackarena", (12312, 182752, -3558)),
-    ("gludioarena", (12312, 182752, -3558)),
-    ("gludinarena", (-86979, 142402, -3643)),
-    ("giranarena", (73890, 142656, -3778)),
-    ("coliseum", (147451, 46728, -3410)),
-    ("coloseum", (147451, 46728, -3410)),
-    ("jail", (-114598, -249431, -2984)),
-    ("gm", (-114542, -251005, -2992)),
-    ("gmroom", (-114542, -251005, -2992)),
-    ("misc", (-113360, -244676, -15536)),
+    ("goddard", (147_725, -56517, -2780)),
+    ("sc", (87358, -141_982, -1341)),
+    ("schuttgart", (87358, -141_982, -1341)),
+    ("magmeld", (207_320, 87617, -1112)),
+    ("arcan", (207_320, 87617, -1112)),
+    ("arena", (12312, 182_752, -3558)),
+    ("racetrack", (12312, 182_752, -3558)),
+    ("racetrackarena", (12312, 182_752, -3558)),
+    ("gludioarena", (12312, 182_752, -3558)),
+    ("gludinarena", (-86979, 142_402, -3643)),
+    ("giranarena", (73890, 142_656, -3778)),
+    ("coliseum", (147_451, 46728, -3410)),
+    ("coloseum", (147_451, 46728, -3410)),
+    ("jail", (-114_598, -249_431, -2984)),
+    ("gm", (-114_542, -251_005, -2992)),
+    ("gmroom", (-114_542, -251_005, -2992)),
+    ("misc", (-113_360, -244_676, -15536)),
     ("jail", (80151, -15445, -1805)),
-    ("fg", (188611, 20588, -3696)),
-    ("forbiddengateway", (188611, 20588, -3696)),
-    ("cemetary", (167047, 20304, -3328)),
-    ("toi1", (121685, 15749, -3852)),
-    ("toi2", (114665, 12697, -3609)),
-    ("toi3", (111249, 16031, -2127)),
-    ("toi4", (114605, 19371, -645)),
-    ("toi5", (117996, 16103, 843)),
-    ("toi6", (114743, 19707, 1947)),
-    ("toi7", (114552, 12354, 2957)),
-    ("toi8", (110963, 16147, 3967)),
-    ("toi9", (117356, 18462, 4977)),
-    ("toi10", (118250, 15858, 5897)),
-    ("toi11", (115824, 17242, 6760)),
-    ("toi12", (113288, 14692, 7997)),
-    ("toi13", (115322, 16756, 9007)),
+    ("fg", (188_611, 20588, -3696)),
+    ("forbiddengateway", (188_611, 20588, -3696)),
+    ("cemetary", (167_047, 20304, -3328)),
+    ("toi1", (121_685, 15749, -3852)),
+    ("toi2", (114_665, 12697, -3609)),
+    ("toi3", (111_249, 16031, -2127)),
+    ("toi4", (114_605, 19371, -645)),
+    ("toi5", (117_996, 16103, 843)),
+    ("toi6", (114_743, 19707, 1947)),
+    ("toi7", (114_552, 12354, 2957)),
+    ("toi8", (110_963, 16147, 3967)),
+    ("toi9", (117_356, 18462, 4977)),
+    ("toi10", (118_250, 15858, 5897)),
+    ("toi11", (115_824, 17242, 6760)),
+    ("toi12", (113_288, 14692, 7997)),
+    ("toi13", (115_322, 16756, 9007)),
     ("valleyofsaints", (65797, -71510, -3744)),
     ("forestofthedead", (52107, -54328, -3158)),
     ("beastfarm", (43805, -88010, -2780)),
-    ("hotsprings", (144880, -113468, -2560)),
-    ("rainbowsprings", (139997, -124860, -1896)),
-    ("ketra", (146990, -67128, -3640)),
-    ("varka", (125740, -40864, -3736)),
-    ("it", (186699, -75915, -2826)),
-    ("imperialtomb", (186699, -75915, -2826)),
+    ("hotsprings", (144_880, -113_468, -2560)),
+    ("rainbowsprings", (139_997, -124_860, -1896)),
+    ("ketra", (146_990, -67128, -3640)),
+    ("varka", (125_740, -40864, -3736)),
+    ("it", (186_699, -75915, -2826)),
+    ("imperialtomb", (186_699, -75915, -2826)),
     ("pagan", (36603, -51202, 712)),
     ("pagantemple", (36603, -51202, 712)),
-    ("denofevil", (68693, -110438, -1946)),
-    ("mithrilmines", (171946, -173352, 3440)),
+    ("denofevil", (68693, -110_438, -1946)),
+    ("mithrilmines", (171_946, -173_352, 3440)),
     ("pi", (10468, -24569, -3650)),
     ("primeval", (10468, -24569, -3650)),
     ("primevalisle", (10468, -24569, -3650)),
     ("primevalisland", (10468, -24569, -3650)),
-    ("gracia", (-186742, 244167, 2670)),
+    ("gracia", (-186_742, 244_167, 2670)),
     ("atelia", (-47803, 60858, -3229)),
     ("ateliafortress", (-47803, 60858, -3229)),
     ("ateliafortress", (-47803, 60858, -3229)),
     ("gardenofspirits", (-50592, 83219, -5134)),
-    ("qa", (-21610, 181594, -5734)),
-    ("queenant", (-21610, 181594, -5734)),
-    ("antqueen", (-21610, 181594, -5734)),
-    ("core", (17723, 108915, -6493)),
+    ("qa", (-21610, 181_594, -5734)),
+    ("queenant", (-21610, 181_594, -5734)),
+    ("antqueen", (-21610, 181_594, -5734)),
+    ("core", (17723, 108_915, -6493)),
     ("orfen", (55024, 17368, -5412)),
-    ("zaken", (55312, 219168, -3223)),
-    ("baium", (115213, 16623, 10080)),
-    ("antharas", (183409, 114824, -8020)),
-    ("valakas", (213896, -115436, -1644)),
-    ("teza", (174238, -88011, -5115)),
-    ("tezza", (174238, -88011, -5115)),
-    ("frintezza", (174238, -88011, -5115)),
-    ("tiat", (-247012, 251804, 4340)),
-    ("freya", (114712, -114811, -11210)),
-    ("tauti", (-147691, 152740, -14059)),
-    ("kimerian", (208112, 87344, -1027)),
-    ("istina", (-178445, 147152, 2131)),
-    ("octavis", (210649, 50508, -8398)),
+    ("zaken", (55312, 219_168, -3223)),
+    ("baium", (115_213, 16623, 10080)),
+    ("antharas", (183_409, 114_824, -8020)),
+    ("valakas", (213_896, -115_436, -1644)),
+    ("teza", (174_238, -88011, -5115)),
+    ("tezza", (174_238, -88011, -5115)),
+    ("frintezza", (174_238, -88011, -5115)),
+    ("tiat", (-247_012, 251_804, 4340)),
+    ("freya", (114_712, -114_811, -11210)),
+    ("tauti", (-147_691, 152_740, -14059)),
+    ("kimerian", (208_112, 87344, -1027)),
+    ("istina", (-178_445, 147_152, 2131)),
+    ("octavis", (210_649, 50508, -8398)),
     ("lindvior", (48450, -30337, -1681)),
-    ("trasken", (79037, -182329, -9897)),
-    ("spezion", (175471, 148183, -11652)),
+    ("trasken", (79037, -182_329, -9897)),
+    ("spezion", (175_471, 148_183, -11652)),
     ("kelbim", (-55059, 52009, -2161)),
-    ("helios", (92771, 161909, 3494)),
+    ("helios", (92771, 161_909, 3494)),
 ];
 
 /// `AdminGoto`'s `//goto <area|player|npc>`: a named area, then an online
@@ -828,7 +830,7 @@ const GOTO_LOCATIONS: &[(&str, (i32, i32, i32))] = &[
 ///
 /// **F161:** Java strips `"admin_goto "` from the command, so a bare
 /// `//goto` keeps the whole word, misses its usage check, and goes looking
-/// for an NPC called "admin_goto". Here no argument is the usage line.
+/// for an NPC called "`admin_goto`". Here no argument is the usage line.
 pub(super) fn admin_goto(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let target_name = args.join(" ").to_lowercase();
     let compact = target_name.replace(' ', "");

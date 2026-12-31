@@ -66,12 +66,12 @@ pub(crate) fn add_quest_exp_and_sp(world: &mut World, player: i32, exp: i64, sp:
         && crate::game_loop::admin::premium::has_premium_status(world, player)
     {
         exp = (exp as f64 * world.cfg.premium.rate_quest_xp) as i64;
-        sp = (sp as f64 * world.cfg.premium.rate_quest_sp) as i32 as i64;
+        sp = i64::from((sp as f64 * world.cfg.premium.rate_quest_sp) as i32);
     }
     // `Stat.EXPSP_RATE` wraps both in Java, but no effect in this datapack
     // modifies it, so its value is the base passed in.
     let exp = (exp as f64 * world.cfg.rates.rate_quest_reward_xp) as i64;
-    let sp = (sp as f64 * world.cfg.rates.rate_quest_reward_sp) as i32 as i64;
+    let sp = i64::from((sp as f64 * world.cfg.rates.rate_quest_reward_sp) as i32);
     // Java routes quest rewards through `Player.addExpAndSp(exp, sp)`, the
     // two-arg overload — `useBonuses = false`, so vitality neither boosts the
     // reward nor is spent on it.
@@ -196,7 +196,7 @@ impl<'w> QuestCtx<'w> {
         if self.probed_anew {
             return state::CREATED;
         }
-        self.qs().map(|qs| qs.state).unwrap_or(state::CREATED)
+        self.qs().map_or(state::CREATED, |qs| qs.state)
     }
 
     pub fn is_created(&self) -> bool {
@@ -212,7 +212,7 @@ impl<'w> QuestCtx<'w> {
     }
 
     pub fn cond(&self) -> i32 {
-        self.qs().map(|qs| qs.cond()).unwrap_or(0)
+        self.qs().map_or(0, data::model::quest::QuestState::cond)
     }
 
     /// The `cond` of a *different* quest for this player (0 if that quest is
@@ -223,8 +223,7 @@ impl<'w> QuestCtx<'w> {
             .objects
             .get_component::<Quests>(&self.player)
             .and_then(|q| q.0.get(quest_name))
-            .map(|qs| qs.cond())
-            .unwrap_or(0)
+            .map_or(0, data::model::quest::QuestState::cond)
     }
 
     /// Whether a *different* quest is COMPLETED for this player. Q641 (Attack
@@ -277,7 +276,7 @@ impl<'w> QuestCtx<'w> {
     }
 
     pub fn get_int(&self, var: &str) -> i32 {
-        self.qs().map(|qs| qs.get_int(var)).unwrap_or(0)
+        self.qs().map_or(0, |qs| qs.get_int(var))
     }
 
     // --- QuestState writes (each mirrors to the DB like Java) -------------

@@ -113,8 +113,8 @@ mod hate_effects {
             "the mob intends to attack"
         );
         let aggro = world.comp::<AggroList>(npc_oid);
-        let caster_hate = aggro.0.get(&3001).map(|i| i.hate).unwrap_or(0.0);
-        let decoy_hate = aggro.0.get(&DECOY).map(|i| i.hate).unwrap_or(0.0);
+        let caster_hate = aggro.0.get(&3001).map_or(0.0, |i| i.hate);
+        let decoy_hate = aggro.0.get(&DECOY).map_or(0.0, |i| i.hate);
         assert!(
             caster_hate > decoy_hate,
             "caster hate ({caster_hate}) must outrank the decoy ({decoy_hate})"
@@ -392,7 +392,7 @@ fn healing_beside_a_fighting_mob_draws_its_hate_onto_the_healer() {
         world
             .objects
             .get_component::<AggroList>(&mob)
-            .and_then(|a| a.most_hated()),
+            .and_then(data::model::npc::AggroList::most_hated),
         Some(3002),
         "the mob is on the tank to begin with"
     );

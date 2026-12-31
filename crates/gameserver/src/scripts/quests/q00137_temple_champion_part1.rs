@@ -97,7 +97,7 @@ impl QuestScript for Q00137TempleChampionPart1 {
                 ctx.take_items(MISSIONARY, -1);
                 ctx.give_adena(69146, true);
                 if ctx.player_level() < MAX_LEVEL {
-                    ctx.add_exp_and_sp(219975, 20);
+                    ctx.add_exp_and_sp(219_975, 20);
                 }
                 ctx.exit_quest(false, true);
             }

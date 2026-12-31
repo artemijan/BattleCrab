@@ -85,8 +85,8 @@ impl QuestScript for Q00124MeetingTheElroki {
                         4 => return Some("32115-07.html".to_string()),
                         5 => return Some("32115-08.html".to_string()),
                         6 if ctx.quest_items_count(MANTARASA_EGG) > 0 => {
-                            ctx.give_adena(100013, true);
-                            ctx.add_exp_and_sp(301922, 30294);
+                            ctx.give_adena(100_013, true);
+                            ctx.add_exp_and_sp(301_922, 30294);
                             ctx.exit_quest(false, true);
                             return Some("32115-09.html".to_string());
                         }

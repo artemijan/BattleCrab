@@ -63,6 +63,7 @@ pub const LOGIN_DATABASE_CONFIG_FILE: &str = "dist/login/config/Database.ini";
 pub const LOGIN_ROOT: &str = "dist/login/";
 
 impl LoginConfig {
+    #[must_use]
     pub fn load() -> Self {
         Self::from_parsers(
             &PropertiesParser::load(LOGIN_CONFIG_FILE),
@@ -72,6 +73,7 @@ impl LoginConfig {
 
     /// Split out from [`load`](Self::load) so a caller (or a test) can supply
     /// the ini bodies directly; every key and default is unchanged.
+    #[must_use]
     pub fn from_parsers(p: &PropertiesParser, db: &PropertiesParser) -> Self {
         Self {
             internal_status_bind_address: p.get_string("InternalStatusBindAddress", "127.0.0.1"),

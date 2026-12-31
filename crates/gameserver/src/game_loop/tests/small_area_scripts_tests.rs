@@ -293,7 +293,7 @@ fn the_wisp_heals_and_fades() {
     stand(&mut world, PLAYER, (SPOT.0 + 9000, SPOT.1, SPOT.2));
     pass(&mut world, 8);
     assert!(pos_of(&world, wisp).is_none());
-    assert!(living_any(&world, &[32915, 32916]).is_empty());
+    commons::assert_empty!(living_any(&world, &[32915, 32916]));
     pass(&mut world, 125);
     assert_eq!(living_any(&world, &[32915, 32916]).len(), 1);
 }

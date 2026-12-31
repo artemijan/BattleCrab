@@ -188,7 +188,8 @@ fn admin_do_cast(
     };
     // "You should not heal/buff monsters without pressing the ctrl button."
     if skill.effect_point > 0
-        && crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_monster())
+        && crate::game_loop::npc::npc_template(world, target)
+            .is_some_and(data::npc_data::NpcTemplate::is_monster)
     {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return false;

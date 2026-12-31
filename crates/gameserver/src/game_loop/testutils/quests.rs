@@ -18,12 +18,12 @@ pub(crate) fn quest_of<'a>(
 
 /// Whether `player` has `quest` marked completed.
 pub(crate) fn quest_completed(world: &World, player: i32, quest: &str) -> bool {
-    quest_of(world, player, quest).is_some_and(|qs| qs.is_completed())
+    quest_of(world, player, quest).is_some_and(data::model::quest::QuestState::is_completed)
 }
 
 /// Whether `player` has `quest` STARTED — Java `QuestState.isStarted`.
 pub(crate) fn quest_started(world: &World, player: i32, quest: &str) -> bool {
-    quest_of(world, player, quest).is_some_and(|qs| qs.is_started())
+    quest_of(world, player, quest).is_some_and(data::model::quest::QuestState::is_started)
 }
 
 /// A quest variable read as an int — `QuestState::get_int`, so a missing quest,
@@ -38,7 +38,7 @@ pub(crate) fn quest_state(world: &World, player: i32, quest: &str) -> Option<u8>
 }
 
 pub(crate) fn quest_cond(world: &World, player: i32, quest: &str) -> Option<i32> {
-    quest_of(world, player, quest).map(|qs| qs.cond())
+    quest_of(world, player, quest).map(data::model::quest::QuestState::cond)
 }
 
 /// Sets `var` of a `quest` the player has.

@@ -1,4 +1,4 @@
-//! ProofOfCourage and ProofOfJustice — ports of
+//! `ProofOfCourage` and `ProofOfJustice` — ports of
 //! `village_master/ProofOfCourage` and `village_master/ProofOfJustice`. Each
 //! master opens a multisell (717, 718) to the classes it serves; the rest
 //! get a refusal page.

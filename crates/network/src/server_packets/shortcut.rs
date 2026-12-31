@@ -83,6 +83,7 @@ pub fn shortcut_register(sc: &Shortcut, item_tail: impl Fn(i32) -> [i32; 3]) -> 
 /// count: the running total for `List` bursts, 1 for `Add`/`Modify`, 0 for
 /// `Delete` (matching the Java call sites). The body is omitted for `Delete`
 /// and for the has-no-macros `List` (macro `None`).
+#[must_use]
 pub fn send_macro_list(
     count: i32,
     macro_: Option<&data::model::shortcut::Macro>,
@@ -96,13 +97,13 @@ pub fn send_macro_list(
         MacroUpdateType::Delete => 0,
     });
     // Modified, created or deleted macro's id; 0 for LIST entries.
-    w.write_i32(if update != MacroUpdateType::List {
-        macro_.map_or(0, |m| m.id)
-    } else {
+    w.write_i32(if update == MacroUpdateType::List {
         0
+    } else {
+        macro_.map_or(0, |m| m.id)
     });
     w.write_u8(count as u8);
-    w.write_u8(macro_.is_some() as u8);
+    w.write_u8(u8::from(macro_.is_some()));
     if let Some(m) = macro_
         && update != MacroUpdateType::Delete
     {
@@ -126,6 +127,7 @@ pub fn send_macro_list(
 /// `MacroList.sendAllMacros` — the enter-world macro burst: one packet per
 /// macro carrying the total count, or a single empty LIST packet when the
 /// player has none.
+#[must_use]
 pub fn send_all_macros(macros: &data::model::components::player::Macros) -> Vec<Vec<u8>> {
     use data::model::shortcut::MacroUpdateType;
     if macros.entries.is_empty() {

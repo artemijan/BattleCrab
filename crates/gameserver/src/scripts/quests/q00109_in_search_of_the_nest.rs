@@ -89,8 +89,8 @@ impl QuestScript for Q00109InSearchOfTheNest {
                 ctx.set_cond(3, true);
             }
             "31554-02.html" if ctx.is_cond(3) => {
-                ctx.give_adena(900990, true);
-                ctx.add_exp_and_sp(8550000, 2052);
+                ctx.give_adena(900_990, true);
+                ctx.add_exp_and_sp(8_550_000, 2052);
                 ctx.exit_quest(false, true);
             }
             _ => return None,
