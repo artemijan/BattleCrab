@@ -41,7 +41,13 @@ async function logAliceOut() {
   // Signed in to begin with, or "no longer signed in" would mean nothing.
   await see(page, "AliceChar");
   await see(page.locator("header"), ALICE.email!);
+  // A slow computer: the move to the home page then takes long enough for the
+  // cleared session to overtake it, unless the code keeps the two in order.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 20 });
   await page.getByRole("button", { name: "Log out" }).click();
+  await page.waitForURL((url) => url.pathname !== "/account");
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   const logIn = page.locator("header").getByRole("link", { name: "Log in" });
   await logIn.waitFor();
   return { page, calls, logIn, release: held.resolve };

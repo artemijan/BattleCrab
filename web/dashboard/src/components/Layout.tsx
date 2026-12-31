@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 
 import markUrl from "../../assets/favicon.svg";
@@ -189,13 +190,12 @@ export function Header({ account }: { account?: Account | null }) {
     onSettled: () => {
       // Leave the guarded page BEFORE clearing the session, in that order.
       //
-      // Both updates flush in one render, and at that point the router has to
-      // already be on "/". Clearing first means RequireAuth re-renders while
-      // still mounted on /account, sees no session and redirects to /login —
-      // so logging out dumps the user on a "please sign in" screen instead of
-      // the home page. Masked until now by the stale-cache bug below, which
-      // left RequireAuth reading a session that was supposedly gone.
-      navigate("/");
+      // `flushSync` finishes the move to "/" first. Otherwise, on a slow
+      // machine, the cleared session can render before it: RequireAuth, still
+      // mounted on /account, sees no session and redirects to /login — so
+      // logging out dumps the user on a "please sign in" screen instead of
+      // the home page.
+      flushSync(() => navigate("/"));
 
       // Write the signed-out session rather than dropping it.
       //

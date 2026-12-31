@@ -174,7 +174,9 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <BrowserRouter>
+        {/* A page change is an ordinary update, not a low-priority one: logging
+            out relies on it being done before the session is cleared. */}
+        <BrowserRouter useTransitions={false}>
           <Shell />
         </BrowserRouter>
       </ThemeProvider>
