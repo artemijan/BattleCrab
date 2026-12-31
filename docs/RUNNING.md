@@ -38,7 +38,16 @@ It is safe to run on a database that already exists; see
 > server would look for `target/release/salvation.db` and create an empty one.
 > You then see "no such table", or a login that accepts nobody.
 
-## 3. Start the servers
+## 3. Make the TLS key
+
+```sh
+./target/release/loginserver --make-tls-key dist/tls.key
+```
+
+It prints the key's fingerprint, which the client needs. Both servers read this
+file and do not start without it. More under [The TLS key](#the-tls-key).
+
+## 4. Start the servers
 
 Each in its own terminal, with `DB` set as above:
 
@@ -70,7 +79,7 @@ The game server finds the datapack at `dist/game`. To keep it elsewhere, set
 If the game server logs `LoginServer not available, trying to reconnect...`,
 check `LoginHost` and `LoginPort` in `dist/game/config/Server.ini`.
 
-## 4. Start the dashboard (optional)
+## 5. Start the dashboard (optional)
 
 ```sh
 # the API
@@ -105,11 +114,38 @@ client is then sent to for the game server comes from
 `dist/game/config/ipconfig.xml`, by the network the client is on. A client on the
 same machine works as it is; for others, put your own addresses there.
 
-The macOS client takes the login server's address on the command line:
+The client takes the login server's address on the command line, and a
+development build also the fingerprint of its key:
 
 ```sh
-open -a BattleCrab --args -L2LoginHost=127.0.0.1
+-L2LoginHost=127.0.0.1 -L2ServerKey=<fingerprint>
 ```
+
+Only our own client works: the original one does not speak TLS.
+
+## The TLS key
+
+Clients talk to both servers over TLS 1.3. They recognise them by the key in
+`dist/tls.key` (`TlsKeyFile` in both `Server.ini`), not by a name or a
+certificate, so nothing expires. The client has two fingerprints built in: the
+main key's and a spare's.
+
+| Command | |
+|---|---|
+| `loginserver --make-tls-key FILE` | makes a key and prints its fingerprint; never replaces a file |
+| `loginserver --tls-fingerprint FILE` | prints the fingerprint again |
+
+- **For a public server**, make two keys on your own machine. Put both
+  fingerprints into the client (`L2ServerKeys.h`), copy the main key to
+  `dist/tls.key` on the server, and keep the spare's file offline.
+- **If the main key leaks or is lost**, put the spare in its place and restart
+  both servers. Every client already trusts it. The next client release then gets
+  a new spare.
+- **Without either key** nobody can connect until players have a new client.
+  That is why a server never makes a key by itself.
+- Whoever has the file can pose as the server. It is in `.gitignore`; keep it
+  readable by the server's user only. With the game server on another machine,
+  both machines need the same file.
 
 ## Ports
 
@@ -165,6 +201,10 @@ the like may be variables; GitHub prints their values with the steps that use th
 **The host key.** The scripts only connect to a host whose SSH key is known:
 `SSH_KNOWN_HOSTS` in `deploy.env`, or `~/.ssh/known_hosts` on a workstation. They
 stop when it is missing or different. `deploy.env.example` says how to get it.
+
+**The TLS key.** `deploy.sh` stops before it changes anything when the host has no
+`dist/tls.key`. It does not make one or copy one there: see
+[The TLS key](#the-tls-key).
 
 **Two users on the host.** `REMOTE_USER` deploys, and needs passwordless `sudo`
 to install services. The services run as `SERVICE_USER` (default `l2`), a system

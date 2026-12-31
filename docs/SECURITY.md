@@ -7,6 +7,24 @@ The website has its own: passwords and sessions in [DASHBOARD.md](DASHBOARD.md)
 have no password; the address they listen on protects them
 ([MONITORING.md](MONITORING.md) §4).
 
+## Players' connections
+
+Login and game traffic goes over TLS 1.3 only (`commons::tls`): X25519, an
+Ed25519 server key, AES-128-GCM or ChaCha20. It takes the place of the
+original's RSA, Blowfish and XOR, which hid nothing from anyone on the way. A client
+without TLS is disconnected, and there is no setting that turns it off.
+
+- **The client knows the server by its key**, not by a certificate authority:
+  [RUNNING.md](RUNNING.md#the-tls-key).
+- **The handshake has 5 seconds.** Until it is through, the game thread does not
+  hear of the connection, but it does count for the limits per address.
+- **No early data and no resumed sessions**, so nothing can be replayed.
+- **What it does not stop**: a player who changes their own client. What a client
+  sends is checked as before.
+
+The link between login and game server still uses the original encryption, and
+stays on loopback or a private network (below).
+
 ## The game server port
 
 A game server registers with the login server on port 9014. It is then sent
@@ -16,7 +34,7 @@ players, and may ban accounts and set their access level, so:
   does not start with anything else in `LoginHostname`.
 - **`AcceptNewGameServer` is off.** Only a server in the `gameservers` table with
   the matching key gets in. A new database needs it on for one start:
-  [RUNNING.md](RUNNING.md#3-start-the-servers).
+  [RUNNING.md](RUNNING.md#4-start-the-servers).
 - **`dist/game/config/hexid.txt` is that key.** Whoever has it and reaches the
   port can register as the game server.
 
@@ -35,7 +53,7 @@ whose SSH key is known, and build in a job without secrets
 - **Account names** are at most 64 characters, without control characters, on
   both servers (`commons::crypt::is_account_name`).
 - **The login server** reads packets up to 1 KB from a client; a login takes
-  about 300 bytes.
+  a few hundred bytes at most.
 - **Html pages** are only read from the datapack's page folders. A path that
   climbs out of them with `..`, starts somewhere else, holds a backslash or is
   no `.htm`/`.html` counts as missing. The check is in `data::htm_cache`, which

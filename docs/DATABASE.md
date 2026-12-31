@@ -48,7 +48,7 @@ That creates all tables and indexes and the starting rows. Some tables belong to
 features this server does not have, and stay empty. Add the one row the login server
 needs to know about a game server — either through the server's own
 registration handshake, which needs `AcceptNewGameServer` on for the first start
-([RUNNING.md](RUNNING.md#3-start-the-servers)), or by hand, with the `HexID` from
+([RUNNING.md](RUNNING.md#4-start-the-servers)), or by hand, with the `HexID` from
 `dist/game/config/hexid.txt`:
 
 ```sql

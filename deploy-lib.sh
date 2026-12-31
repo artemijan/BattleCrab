@@ -250,6 +250,8 @@ deploy_resolve_triple() {
 #   dist/game/data/zones        zones a GM draws (shared: also synced)
 #   dist/game/config/hexid.txt  the game server's key (shared: also synced)
 #
+# dist/tls.key, the key that clients know the servers by, they only read.
+#
 # SQLite creates files next to the database, so REMOTE_PATH itself has to be
 # writable for SERVICE_USER. Its sticky bit keeps the rest of it safe: there, a
 # user can only rename or delete files of their own. The other side of it: Linux
@@ -276,6 +278,21 @@ deploy_service_user() {
             echo "error: $1 has administrator rights; the services must not run as it." >&2
             exit 1
         fi' _ "$SERVICE_USER"
+}
+
+# `deploy_require_tls_key HOST...`: stops the deploy, before it changes anything,
+# when a host has no key file: the servers would not start without it. It is
+# never made or sent from here, because clients trust one certain key.
+deploy_require_tls_key() {
+    local host
+    for host in "$@"; do
+        if ! on "$host" sudo test -s "$REMOTE_PATH/dist/tls.key"; then
+            say "error: no $REMOTE_PATH/dist/tls.key on $host, so the servers would not start." >&2
+            say "       Put the key there that the released client knows: docs/RUNNING.md," >&2
+            say "       \"The TLS key\". Nothing was changed." >&2
+            exit 1
+        fi
+    done
 }
 
 # `deploy_own_synced HOST`: before a sync of dist/game, REMOTE_USER owns the
@@ -317,6 +334,9 @@ deploy_grant_service() {
                 dist/game/config/hexid.txt)
                     chown "$dep:$svc" "$p"
                     chmod 660 "$p" ;;
+                dist/tls.key)
+                    chown "$dep:$svc" "$p"
+                    chmod 640 "$p" ;;
                 *.db | *.db-wal | *.db-shm | *.db.pre-migrate.bak)
                     chown "$svc:$group" "$p"
                     chmod 660 "$p" ;;

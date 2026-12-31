@@ -15,7 +15,8 @@ cargo build --release -p loginserver -p gameserver -p migration -p fake_client
 Without `--login` it starts servers of its own, on free ports and a throwaway
 database, and stops them at the end. A failed run keeps its database and logs;
 the run prints where. To play on a server that is already up:
-`--login 127.0.0.1:2106`, with `--db URL` if a scenario needs a GM.
+`--login 127.0.0.1:2106 --server-key FINGERPRINT` (the server logs it at its
+start), with `--db URL` if a scenario needs a GM.
 
 ## Language
 

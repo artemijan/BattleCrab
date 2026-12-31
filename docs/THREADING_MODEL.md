@@ -297,15 +297,17 @@ pets):
 What grows with the square of the crowd is the number of packets, and that
 benchmark leaves their way to the sockets out. `cargo bench -p gameserver
 --bench send` measures it, with the crowd's packets over loopback TCP
-(16-core Mac, 2026-12-26; CPU of all threads, encryption on):
+(16-core Mac, CPU of all threads; the first row 2026-12-26, before TLS, the others
+2026-12-31 with it):
 
 | 500 clients, 37,500 packets a tick | Cores | In `send` on the game thread |
 |---|---|---|
 | Each written as it comes | 4.1 | 19 ms a tick |
-| Gathered for 10 ms after a write (`connection::OUT_GATHER`) | 1.1 | 3.5 ms a tick |
-| The whole tick's in one go | 0.3 | 8–10 ms a tick |
+| Gathered for 10 ms after a write (`connection::OUT_GATHER`) | 0.9 | 1.6 ms a tick |
+| The whole tick's in one go | 0.3 | 4–6 ms a tick |
 
-The cipher is not the cost: 15 ns a packet, 0.5 ms a tick for all 500. The
+The encryption is not the cost: with TLS the second row took 87.2 ms of CPU a
+tick, with the original's XOR 86.5 ms, on a machine with AES instructions. The
 socket writes and the task wakeups are, so a connection that has just written
 lets packets gather for up to 10 ms. A lone packet still goes out at once.
 

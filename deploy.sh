@@ -53,6 +53,7 @@ if [[ "$GAME_MACHINE" == "$LOGIN_MACHINE" ]]; then
 else
     SERVER_HOSTS=("$LOGIN_HOST" "$GAME_HOST")
 fi
+deploy_require_tls_key "${SERVER_HOSTS[@]}"
 deploy_require_rsync "${SERVER_HOSTS[@]}"
 for host in "${SERVER_HOSTS[@]}"; do
     deploy_service_user "$host"
@@ -219,12 +220,13 @@ on "$LOGIN_HOST" sudo systemctl stop l2-loginserver.service
 grant_login_files() {
     deploy_grant_service "$LOGIN_HOST" \
         salvation.db salvation.db-wal salvation.db-shm salvation.db.pre-migrate.bak \
-        dist/login/log dist/backup
+        dist/login/log dist/backup dist/tls.key
 }
 say "==> Giving $SERVICE_USER the files the services write"
 grant_login_files
 deploy_grant_service "$GAME_HOST" dist/game/log dist/game/saves dist/backup \
-    dist/game/data/spawns dist/game/data/zones dist/game/config/hexid.txt
+    dist/game/data/spawns dist/game/data/zones dist/game/config/hexid.txt \
+    dist/tls.key
 
 if [[ -z "$DB_IS_SQLITE" ]]; then
     # A database server: no file to copy. Back it up with its own tools.
