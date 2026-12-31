@@ -5,6 +5,7 @@
 //! from the file path: `config/Server.ini` → `CONFIG_SERVER_<KEY>`.
 
 use std::collections::HashMap;
+use std::num::IntErrorKind;
 use std::path::Path;
 use std::str::FromStr;
 
@@ -189,6 +190,15 @@ impl PropertiesParser {
         self.get_with(key, default, |v| v.parse().ok())
     }
 
+    /// A port, read with [`parse_port`].
+    ///
+    /// # Panics
+    /// On a number that is not a port, so the server refuses to start.
+    #[must_use]
+    pub fn get_port(&self, key: &str, default: u16) -> u16 {
+        self.get_with(key, default, |v| parse_port(key, v))
+    }
+
     #[must_use]
     pub fn get_long(&self, key: &str, default: i64) -> i64 {
         self.get_with(key, default, |v| v.parse().ok())
@@ -311,9 +321,52 @@ fn parse_properties(content: &str, out: &mut HashMap<String, String>) {
     }
 }
 
+/// The port in the setting `name`; `None` when `value` is not a number.
+///
+/// # Panics
+/// On a number that is not a port (0 to 65535): cut to 16 bits it would open or
+/// call another port than the one written.
+#[must_use]
+pub fn parse_port(name: &str, value: &str) -> Option<u16> {
+    let port = match value.parse::<i64>() {
+        Ok(number) => u16::try_from(number).ok(),
+        Err(e)
+            if matches!(
+                e.kind(),
+                IntErrorKind::PosOverflow | IntErrorKind::NegOverflow
+            ) =>
+        {
+            None
+        }
+        Err(_) => return None,
+    };
+    assert!(
+        port.is_some(),
+        "{name} = {value} is not a port: it must be from 0 to 65535"
+    );
+    port
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_port_is_a_number_up_to_65535() {
+        let port = |value: &str| {
+            PropertiesParser::from_content("test.ini", &format!("Port = {value}\n"))
+                .get_port("Port", 7777)
+        };
+        assert_eq!(port("0"), 0);
+        assert_eq!(port("65535"), 65535);
+        assert_eq!(port("abc"), 7777, "not a number: the default");
+        for value in ["65536", "73313", "-1", "99999999999999999999"] {
+            assert!(
+                std::panic::catch_unwind(|| port(value)).is_err(),
+                "{value} is refused"
+            );
+        }
+    }
 
     #[test]
     fn parses_basic_ini() {

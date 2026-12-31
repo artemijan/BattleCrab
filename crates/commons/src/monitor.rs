@@ -69,10 +69,7 @@ impl MonitorConfig {
     fn from_parser(p: &PropertiesParser, default_port: u16) -> Self {
         Self {
             bind_address: p.get_string("InternalMonitorBindAddress", "127.0.0.1"),
-            port: p
-                .get_int("InternalMonitorPort", i32::from(default_port))
-                .clamp(0, 65535)
-                .to_u32() as u16,
+            port: p.get_port("InternalMonitorPort", default_port),
             sample_seconds: p.get_int("SampleSeconds", 5).max(1).to_u64(),
             // 720 × 5 s = one hour: enough to cover a dashboard deploy.
             ring_samples: p.get_int("RingSamples", 720).max(1).to_usize(),

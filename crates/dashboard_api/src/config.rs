@@ -10,7 +10,7 @@
 
 use std::ops::RangeInclusive;
 
-use commons::config::PropertiesParser;
+use commons::config::{PropertiesParser, parse_port};
 use commons::unsigned::ToUnsigned;
 
 pub const DASHBOARD_CONFIG_FILE: &str = "dist/game/config/Dashboard.ini";
@@ -303,7 +303,7 @@ impl DashboardConfig {
 
         Self {
             bind_address: p.get_string("BindAddress", "0.0.0.0"),
-            port: p.get_int("Port", 8080).cast_unsigned() as u16,
+            port: p.get_port("Port", 8080),
             public_base_url: p.get_string("PublicBaseUrl", "http://localhost:8080"),
             site_base_url: p.get_string("SiteBaseUrl", "https://battlecrab.com"),
             allowed_origins: p.get_string("AllowedOrigins", "battlecrab.com"),
@@ -378,10 +378,11 @@ impl DashboardConfig {
             // would turn a typo into a connection failure against the wrong
             // port, diagnosed nowhere.
             smtp_port: match std::env::var(SMTP_PORT_ENV) {
-                Ok(v) if !v.trim().is_empty() => v.trim().parse().unwrap_or_else(|_| {
-                    tracing::error!("${SMTP_PORT_ENV} is not a port number: {v:?} — using 587");
-                    587
-                }),
+                Ok(v) if !v.trim().is_empty() => parse_port(SMTP_PORT_ENV, v.trim())
+                    .unwrap_or_else(|| {
+                        tracing::error!("${SMTP_PORT_ENV} is not a port number: {v:?} — using 587");
+                        587
+                    }),
                 _ => 587,
             },
             smtp_from: std::env::var(SMTP_FROM_ENV)
