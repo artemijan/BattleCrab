@@ -17,6 +17,8 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use commons::util::lock;
+
 /// Keys one limiter holds. An address or an account takes at most a few hundred
 /// bytes, so a full table stays in the tens of megabytes.
 const MAX_KEYS: usize = 50_000;
@@ -64,7 +66,7 @@ impl RateLimiter {
     }
 
     fn check_at(&self, key: &str, record_new: bool, now: Instant) -> bool {
-        let mut table = self.table.lock().unwrap_or_else(|e| e.into_inner());
+        let mut table = lock(&self.table);
 
         let sweep_every = if table.hits.len() >= self.max_keys {
             FULL_SWEEP_EVERY.min(self.window)
@@ -97,13 +99,13 @@ impl RateLimiter {
 
     /// Clears a key's budget and returns the attempts it had spent.
     pub fn take(&self, key: &str) -> u32 {
-        let mut table = self.table.lock().unwrap_or_else(|e| e.into_inner());
+        let mut table = lock(&self.table);
         table.hits.remove(key).map_or(0, |(_, spent)| spent)
     }
 
     /// Gives a key back `attempts` of those it has spent.
     pub fn refund(&self, key: &str, attempts: u32) {
-        let mut table = self.table.lock().unwrap_or_else(|e| e.into_inner());
+        let mut table = lock(&self.table);
         if let Some((_, spent)) = table.hits.get_mut(key) {
             *spent = spent.saturating_sub(attempts);
         }

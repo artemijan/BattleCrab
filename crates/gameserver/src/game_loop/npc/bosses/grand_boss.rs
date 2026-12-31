@@ -114,12 +114,11 @@ pub(crate) fn set_status(world: &mut World, boss_id: i32, status: i32) {
 /// Use [`find_spawned`] when a dead-but-not-yet-despawned corpse should still
 /// count.
 pub(crate) fn find_alive(world: &World, npc_id: i32) -> Option<i32> {
-    world.npcs_with_id(npc_id).iter().copied().find(|oid| {
-        world
-            .objects
-            .get_component::<data::model::components::stats::Vitals>(oid)
-            .is_some_and(|v| !v.dead)
-    })
+    world
+        .npcs_with_id(npc_id)
+        .iter()
+        .copied()
+        .find(|oid| !crate::game_loop::helpers::is_dead(world, *oid))
 }
 
 /// The object id of an NPC with this template id, **alive or dead** — the

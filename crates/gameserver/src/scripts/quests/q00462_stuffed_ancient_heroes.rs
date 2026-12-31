@@ -4,9 +4,14 @@
 //! worth two Certificates of Hero, more are worth one each. F176 on the start
 //! button.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, DoneToday, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quests::q10317_orbis_witch::QUEST_NAME as ORBIS_WITCH;
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const QUEST_NAME: &str = "Q00462_StuffedAncientHeroes";
@@ -22,6 +27,22 @@ const CHAMPIONS: [i32; 10] = [
 const CERTIFICATE_OF_HERO: i32 = 30386;
 const MIN_LEVEL: i32 = 95;
 const KILL_COUNT: &str = "KillCount";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32892-00.htm"),
+    (Finished(ORBIS_WITCH), "32892-00.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, "32892-00a.html"),
+    (ANY, Created, "32892-01.htm"),
+    (ANY, At(1), "32892-06.html"),
+    (ANY, Started, "32892-07.html"),
+    // Keeps the quest on the list after the daily reset, see `DoneToday`.
+    (ANY, Completed, "32892-07.html"),
+];
 
 pub struct Q00462StuffedAncientHeroes;
 
@@ -45,9 +66,8 @@ impl QuestScript for Q00462StuffedAncientHeroes {
         &CHAMPIONS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed(ORBIS_WITCH))
-            .then(|| "32892-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -58,14 +78,7 @@ impl QuestScript for Q00462StuffedAncientHeroes {
             "32892-02.htm" | "32892-03.htm" | "32892-04.htm" => {}
             "32892-09.html" if ctx.cond() > 1 => {}
             "32892-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32892-08.html" if ctx.cond() > 1 => {
                 let certificates = if ctx.is_cond(2) {
@@ -81,25 +94,8 @@ impl QuestScript for Q00462StuffedAncientHeroes {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("32892-00a.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = if ctx.is_created() {
-            "32892-01.htm"
-        } else if ctx.is_cond(1) {
-            "32892-06.html"
-        } else {
-            "32892-07.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

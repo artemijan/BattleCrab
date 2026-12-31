@@ -16,6 +16,7 @@ regex.workspace = true
 if-addrs.workspace = true
 rustc-hash.workspace = true
 enum-ordinalize.workspace = true
+strum.workspace = true
 # The datapack snapshot cache's encoding (`snapshot`, test fixtures only).
 postcard = { workspace = true, optional = true }
 

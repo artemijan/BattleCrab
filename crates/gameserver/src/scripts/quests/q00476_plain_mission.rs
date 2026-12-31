@@ -4,6 +4,7 @@
 //! grendels in the Garden of Beasts, for Captain Andrei. F176: the start
 //! button checks nothing; the port checks the level band.
 
+use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quests::adventurer_daily_hunt::{self, ADVENTURER};
 use data::model::quest::state;
@@ -31,6 +32,9 @@ fn counter(group: &[i32; 3]) -> String {
     format!("killed_{}", group[0])
 }
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "")];
+
 pub struct Q00476PlainMission;
 
 impl QuestScript for Q00476PlainMission {
@@ -53,8 +57,8 @@ impl QuestScript for Q00476PlainMission {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

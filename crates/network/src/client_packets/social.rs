@@ -127,15 +127,7 @@ pub fn read_bypass_command(body_after_opcode: &[u8]) -> Option<String> {
 /// maps the `url` (`Topic`/`Post`/`Region`/`Notice`) to a `_bbs*` write
 /// command; anything else answers a "not implemented" page.
 pub fn read_bbs_write(body_after_opcode: &[u8]) -> Option<[String; 6]> {
-    let mut r = PacketReader::new(body_after_opcode);
-    Some([
-        r.read_string()?, // url
-        r.read_string()?, // arg1
-        r.read_string()?, // arg2
-        r.read_string()?, // arg3
-        r.read_string()?, // arg4
-        r.read_string()?, // arg5
-    ])
+    PacketReader::new(body_after_opcode).read_string_array()
 }
 
 /// Port of `clientpackets/SendBypassBuildCmd.readImpl` — one command string for
@@ -156,19 +148,17 @@ pub fn read_user_command(body_after_opcode: &[u8]) -> Option<i32> {
 /// the echoed message id, the answer (1 = yes, 0 = no), and the requester id.
 pub struct DlgAnswer {
     pub message_id: i32,
-    pub answer: i32,
+    pub accepted: bool,
     pub requester_id: i32,
 }
 
 impl DlgAnswer {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        let message_id = r.read_i32()?;
-        let answer = r.read_i32()?;
-        let requester_id = r.read_i32()?;
+        let [message_id, answer, requester_id] =
+            PacketReader::new(body_after_opcode).read_i32_array()?;
         Some(Self {
             message_id,
-            answer,
+            accepted: answer == 1,
             requester_id,
         })
     }
@@ -194,9 +184,7 @@ pub struct RequestSendFriendMsg {
 
 impl RequestSendFriendMsg {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        let message = r.read_string()?;
-        let receiver = r.read_string()?;
+        let [message, receiver] = PacketReader::new(body_after_opcode).read_string_array()?;
         Some(Self { message, receiver })
     }
 }

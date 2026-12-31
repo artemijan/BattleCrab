@@ -4,6 +4,11 @@
 //! water and fire, and Adiantum at its end; once, between 49 and 55. F176 on
 //! the start button. F237: the pay was there for any button, at any step.
 
+use crate::game_loop::quests::tables::{
+    Cond::{MaxLevel, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Between, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -43,6 +48,50 @@ const KINSUS_SPOT: (i32, i32, i32, i32) = (-61415, 181418, -4818, 63852);
 const GARGOS_SPOT: (i32, i32, i32, i32) = (-61354, 183624, -4821, 63613);
 const ADIANTUM_SPOT: (i32, i32, i32, i32) = (-53297, 185027, -4617, 1512);
 const ADLER_SPOT: (i32, i32, i32, i32) = (-53297, 185027, -4617, 33486);
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32497-05.htm"),
+    (MaxLevel(MAX_LEVEL), "32497-06.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ADLER1, Created, "32497-01.htm"),
+    (ADLER1, At(1), "32497-01.htm"),
+    (ADLER1, Started, "32497-00.htm"),
+    (ADLER1, Completed, "32497-07.htm"),
+    (SINAI, At(1), "32500-01.htm"),
+    (SINAI, Started, "32500-00.htm"),
+    (INSPECTOR, At(1), "32507-01.htm"),
+    (INSPECTOR, At(2), "32507-02.htm"),
+    (INSPECTOR, At(3), "32507-03.htm"),
+    (INSPECTOR, Between(4, 5), "32507-05.htm"),
+    (INSPECTOR, At(6), "32507-06.htm"),
+    (INSPECTOR, Started, "32507-09.htm"),
+    (ADLER2, At(9), "32510-01.htm"),
+    (ADLER2, Completed, "32510-00.htm"),
+];
+
+const QUEST_ITEMS: &[i32] = &[
+    SWORD,
+    ENH_SWORD1,
+    ENH_SWORD2,
+    BOOK1,
+    BOOK2,
+    BOOK3,
+    BOOK4,
+    BOOK5,
+    BOOK6,
+    BOOK7,
+    WATER_ESSENCE,
+    FIRE_ESSENCE,
+    SHIELD_POTION,
+    HEAL_POTION,
+    FIRE_ENHANCER,
+    WATER_ENHANCER,
+];
+
 pub struct Q00128PailakaSongOfIceAndFire;
 
 impl QuestScript for Q00128PailakaSongOfIceAndFire {
@@ -71,34 +120,11 @@ impl QuestScript for Q00128PailakaSongOfIceAndFire {
     }
 
     fn quest_items(&self) -> &[i32] {
-        &[
-            SWORD,
-            ENH_SWORD1,
-            ENH_SWORD2,
-            BOOK1,
-            BOOK2,
-            BOOK3,
-            BOOK4,
-            BOOK5,
-            BOOK6,
-            BOOK7,
-            WATER_ESSENCE,
-            FIRE_ESSENCE,
-            SHIELD_POTION,
-            HEAL_POTION,
-            FIRE_ENHANCER,
-            WATER_ENHANCER,
-        ]
+        QUEST_ITEMS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("32497-05.htm".to_string())
-        } else if ctx.player_level() > MAX_LEVEL {
-            Some("32497-06.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -157,31 +183,8 @@ impl QuestScript for Q00128PailakaSongOfIceAndFire {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == ADLER1 {
-            return Some("32497-07.htm".to_string());
-        }
-        if ctx.is_completed() && ctx.npc_id == ADLER2 {
-            return Some("32510-00.htm".to_string());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (ADLER1, _) if ctx.is_created() => "32497-01.htm",
-            (ADLER1, 1) if ctx.is_started() => "32497-01.htm",
-            (ADLER1, _) if ctx.is_started() => "32497-00.htm",
-            (SINAI, 1) if ctx.is_started() => "32500-01.htm",
-            (SINAI, _) if ctx.is_started() => "32500-00.htm",
-            (INSPECTOR, 1) if ctx.is_started() => "32507-01.htm",
-            (INSPECTOR, 2) if ctx.is_started() => "32507-02.htm",
-            (INSPECTOR, 3) if ctx.is_started() => "32507-03.htm",
-            (INSPECTOR, 4) if ctx.is_started() => "32507-05.htm",
-            (INSPECTOR, 5) if ctx.is_started() => "32507-05.htm",
-            (INSPECTOR, 6) if ctx.is_started() => "32507-06.htm",
-            (INSPECTOR, _) if ctx.is_started() => "32507-09.htm",
-            (ADLER2, 9) if ctx.is_started() => "32510-01.htm",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

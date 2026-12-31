@@ -81,12 +81,7 @@ impl QuestScript for UnderFoot {
             "Warden-03.html" | "Warden-04.html" | "Warden-05.html" | "Warden-06.html"
             | "Warden-09.html" => {}
             "Warden-02.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "Warden-10.html" if ctx.is_started() => {
                 ctx.exit_quest(true, false);

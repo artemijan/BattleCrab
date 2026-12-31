@@ -60,34 +60,34 @@ pub type GameEventTx = std::sync::mpsc::Sender<GameEvent>;
 /// boundary and sleeps on it (`recv_timeout`) in between.
 pub type GameEventRx = std::sync::mpsc::Receiver<GameEvent>;
 
+/// A service's typed sender.
+type Facade<E> = Arc<dyn Fn(E) -> Result<(), SendError<()>> + Send + Sync>;
+
+/// The facade over `tx` that sends each event as `tag` makes it a [`GameEvent`].
+fn into_game<E: 'static>(tx: GameEventTx, tag: fn(E) -> GameEvent) -> Facade<E> {
+    Arc::new(move |event| tx.send(tag(event)).map_err(|_| SendError(())))
+}
+
 /// The network's facade over `tx`: each [`NetEvent`] goes in as
 /// [`GameEvent::Net`].
 pub fn net_event_tx(tx: GameEventTx) -> NetEventTx {
-    NetEventTx(Arc::new(move |event| {
-        tx.send(GameEvent::Net(event)).map_err(|_| SendError(()))
-    }))
+    NetEventTx(into_game(tx, GameEvent::Net))
 }
 
 /// The login-link's facade over `tx`: each [`LoginLinkEvent`] goes in as
 /// [`GameEvent::Login`].
 pub fn login_event_tx(tx: GameEventTx) -> network::loginlink::EventTx {
-    network::loginlink::EventTx(Arc::new(move |event| {
-        tx.send(GameEvent::Login(event)).map_err(|_| SendError(()))
-    }))
+    network::loginlink::EventTx(into_game(tx, GameEvent::Login))
 }
 
 /// The DB thread's facade over `tx`: each [`DbEvent`] goes in as
 /// [`GameEvent::Db`].
 pub fn db_event_tx(tx: GameEventTx) -> db::EventTx {
-    db::EventTx(Arc::new(move |event| {
-        tx.send(GameEvent::Db(event)).map_err(|_| SendError(()))
-    }))
+    db::EventTx(into_game(tx, GameEvent::Db))
 }
 
 /// The path worker's facade over `tx`: each [`PathEvent`] goes in as
 /// [`GameEvent::Path`].
 pub fn path_event_tx(tx: GameEventTx) -> PathEventTx {
-    PathEventTx(Arc::new(move |event| {
-        tx.send(GameEvent::Path(event)).map_err(|_| SendError(()))
-    }))
+    PathEventTx(into_game(tx, GameEvent::Path))
 }

@@ -4,11 +4,17 @@
 //! Daimon the White-Eyed. F176: the start button checks nothing; the port
 //! checks level, race and 10796.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quests::q10416_in_search_of_the_eye_of_argos::MONSTERS;
-use crate::scripts::quests::q10796_the_eye_that_defied_the_gods::{
-    MIN_LEVEL, ertheia_start_condition_html,
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, Levels, Race},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, NeedLevel, StoryReward},
 };
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
+use crate::scripts::quests::q10416_in_search_of_the_eye_of_argos::MONSTERS;
+use crate::scripts::quests::q10796_the_eye_that_defied_the_gods::{ERTHEIA, MAX_LEVEL, MIN_LEVEL};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10797_CrossingFate";
@@ -17,7 +23,7 @@ pub const QUEST_NAME: &str = "Q10797_CrossingFate";
 const EYE_OF_ARGOS: i32 = 31683;
 const DAIMON_THE_WHITE_EYED: i32 = 27499;
 const KILL_COUNT: &str = "KillCount";
-const DEFEAT_THE_BEASTS_OF_THE_VALLEY_4: i32 = 579711;
+const DEFEAT_THE_BEASTS_OF_THE_VALLEY_4: (i32, bool) = (579711, true);
 /// The valley's beasts and Daimon.
 const KILL_NPCS: [i32; 9] = {
     let mut ids = [DAIMON_THE_WHITE_EYED; 9];
@@ -28,6 +34,35 @@ const KILL_NPCS: [i32; 9] = {
     }
     ids
 };
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("31683-02.htm", Show),
+    ("31683-03.htm", Show),
+    ("31683-04.htm", Accept),
+    (
+        "31683-07.html",
+        Do(
+            3,
+            &[
+                NeedLevel(MIN_LEVEL),
+                ExpSp(306167814, 653),
+                StoryReward,
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "no_level.html"),
+    (Race(ERTHEIA), "noErtheia.html"),
+    (
+        Finished(crate::scripts::quests::q10796_the_eye_that_defied_the_gods::QUEST_NAME),
+        "restriction.html",
+    ),
+];
 
 pub struct Q10797CrossingFate;
 
@@ -51,42 +86,12 @@ impl QuestScript for Q10797CrossingFate {
         &KILL_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ertheia_start_condition_html(ctx).or_else(|| {
-            (!ctx.other_quest_completed(
-                crate::scripts::quests::q10796_the_eye_that_defied_the_gods::QUEST_NAME,
-            ))
-            .then(|| "restriction.html".to_string())
-        })
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "31683-02.htm" | "31683-03.htm" => {}
-            "31683-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "31683-07.html" if ctx.is_started() && ctx.is_cond(3) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.add_exp_and_sp(306167814, 653);
-                ctx.give_story_quest_reward();
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -125,10 +130,6 @@ impl QuestScript for Q10797CrossingFate {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let count = ctx.get_int(KILL_COUNT);
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) || count == 0 {
-            return Vec::new();
-        }
-        vec![(DEFEAT_THE_BEASTS_OF_THE_VALLEY_4, true, count)]
+        kills::log_begun(ctx, 1, DEFEAT_THE_BEASTS_OF_THE_VALLEY_4, KILL_COUNT)
     }
 }

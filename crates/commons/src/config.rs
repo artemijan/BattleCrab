@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::str::FromStr;
 
 use tracing::warn;
 
@@ -13,6 +14,26 @@ pub struct PropertiesParser {
     file_name: String,
     env_path_prefix: String,
     properties: HashMap<String, String>,
+}
+
+/// A set of settings read from one ini file.
+pub trait IniSection: Sized {
+    /// The file, relative to the datapack root.
+    const FILE: &'static str;
+
+    fn from_parser(p: &PropertiesParser) -> Self;
+
+    /// Reads [`Self::FILE`] under `root`, a prefix joined straight onto it: it
+    /// ends in `/`, or is empty for the working directory.
+    fn load_from(root: &str) -> Self {
+        Self::from_parser(&PropertiesParser::load_rel(root, Self::FILE))
+    }
+
+    /// The settings an in-memory ini body gives, for tests and for callers
+    /// that assemble a config without a file on disk.
+    fn from_content(content: &str) -> Self {
+        Self::from_parser(&PropertiesParser::from_content(Self::FILE, content))
+    }
 }
 
 impl PropertiesParser {
@@ -109,6 +130,17 @@ impl PropertiesParser {
         }
     }
 
+    /// The values of a `separator`-separated list; what does not parse is left
+    /// out. `default` is the list's text for an absent key.
+    pub fn get_list<T: FromStr, C: FromIterator<T>>(
+        &self,
+        key: &str,
+        default: &str,
+        separator: char,
+    ) -> C {
+        crate::util::parse_list(&self.get_string(key, default), separator)
+    }
+
     /// `Boolean.parseBoolean`: `true` only for `"true"` in any case, and
     /// **`false` for everything else**, `"True "` included — silently, since
     /// `parseBoolean` never throws and Java never falls back to the default
@@ -124,29 +156,17 @@ impl PropertiesParser {
     }
 
     pub fn get_int(&self, key: &str, default: i32) -> i32 {
-        self.get_parsed(key, default)
+        self.get_with(key, default, |v| v.parse().ok())
     }
 
     pub fn get_long(&self, key: &str, default: i64) -> i64 {
-        self.get_parsed(key, default)
+        self.get_with(key, default, |v| v.parse().ok())
     }
 
     /// `Float.parseFloat` trims surrounding whitespace, unlike the integer
     /// parsers (`"5 "` is a `NumberFormatException` for `getInt`).
     pub fn get_float(&self, key: &str, default: f32) -> f32 {
-        match self.value(key) {
-            Some(v) => match v.trim().parse() {
-                Ok(parsed) => parsed,
-                Err(_) => {
-                    self.warn_invalid(key, &v, default);
-                    default
-                }
-            },
-            None => {
-                self.warn_missing(key, default);
-                default
-            }
-        }
+        self.get_with(key, default, |v| v.trim().parse().ok())
     }
 
     /// Java `PropertiesParser.getDuration` + `TimeUtil.parseDuration`, in
@@ -200,36 +220,30 @@ impl PropertiesParser {
         }
     }
 
-    fn get_parsed<T: std::str::FromStr + std::fmt::Display + Copy>(
+    /// The value under `key` as `parse` reads it; `default`, with a warning, when
+    /// the key is absent or `parse` refuses its value.
+    fn get_with<T: std::fmt::Display>(
         &self,
         key: &str,
         default: T,
+        parse: impl Fn(&str) -> Option<T>,
     ) -> T {
-        match self.value(key) {
-            Some(v) => match v.parse() {
-                Ok(parsed) => parsed,
-                Err(_) => {
-                    self.warn_invalid(key, &v, default);
-                    default
-                }
-            },
-            None => {
-                self.warn_missing(key, default);
-                default
-            }
-        }
+        let Some(value) = self.value(key) else {
+            self.warn_missing(key, &default);
+            return default;
+        };
+        parse(&value).unwrap_or_else(|| {
+            warn!(
+                "[{}] Invalid value specified for key: {key} specified value: {value} using default value: {default}",
+                self.file_name
+            );
+            default
+        })
     }
 
     fn warn_missing(&self, key: &str, default: impl std::fmt::Display) {
         warn!(
             "[{}] missing property for key: {key} using default value: {default}",
-            self.file_name
-        );
-    }
-
-    fn warn_invalid(&self, key: &str, value: &str, default: impl std::fmt::Display) {
-        warn!(
-            "[{}] Invalid value specified for key: {key} specified value: {value} using default value: {default}",
             self.file_name
         );
     }

@@ -54,3 +54,8 @@ pub mod village_masters;
 pub(in crate::scripts) mod warrior_fishing_block;
 pub(in crate::scripts) mod weaver_olf;
 pub mod wyvern_manager;
+
+/// The npc's page for those it serves, and for everyone else.
+pub(in crate::scripts) fn page_by(serves: bool, [page, refusal]: [&str; 2]) -> Option<String> {
+    Some(if serves { page } else { refusal }.to_string())
+}

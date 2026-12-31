@@ -4,6 +4,15 @@
 //! spellbook, once, from 102 for those the Mother Tree Guardians trust. F176
 //! on the start button.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{FactionLevel, MinLevel},
+    Press::{AcceptAs, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
@@ -29,6 +38,57 @@ const HUNT: [(i32, &[i32], i32); 5] = [
 fn killed(ctx: &QuestCtx, kind: i32) -> i32 {
     ctx.get_int(&format!("killed_{kind}"))
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34233-00.htm"),
+    (
+        FactionLevel(Faction::MotherTreeGuardians, 6),
+        "34233-00.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34233-02.htm", Show),
+    ("34233-03.htm", Show),
+    ("34233-04.htm", Show),
+    ("34233-08.html", Show),
+    ("34233-05.htm", AcceptAs("34233-05.html")),
+    (
+        "34233-09.html",
+        Do(
+            2,
+            &[
+                Give(RUNE_STONE, 1),
+                Give(SPELLBOOK_PEGASUS, 1),
+                ExpSp(444_428_559_000, 444_427_200),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "34233-01.htm"),
+    (ANY, At(1), "34233-06.html"),
+    (ANY, At(2), "34233-07.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+const KILL_NPCS: &[i32] = &[
+    23572,
+    23573,
+    23570,
+    23571,
+    23568,
+    23569,
+    23566,
+    23567,
+    NYMPH_SENTINEL,
+];
+
 pub struct Q10852TheMotherTreeRevivalProject;
 
 impl QuestScript for Q10852TheMotherTreeRevivalProject {
@@ -53,64 +113,19 @@ impl QuestScript for Q10852TheMotherTreeRevivalProject {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            23572,
-            23573,
-            23570,
-            23571,
-            23568,
-            23569,
-            23566,
-            23567,
-            NYMPH_SENTINEL,
-        ]
+        KILL_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || ctx.faction_level(Faction::MotherTreeGuardians) < 6)
-            .then(|| "34233-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34233-02.htm" | "34233-03.htm" | "34233-04.htm" | "34233-08.html" => {}
-            "34233-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                return Some("34233-05.html".to_string());
-            }
-            "34233-09.html" if ctx.is_cond(2) => {
-                ctx.give_items(RUNE_STONE, 1);
-                ctx.give_items(SPELLBOOK_PEGASUS, 1);
-                ctx.add_exp_and_sp(444_428_559_000, 444_427_200);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34233-01.htm",
-            (_, 1) if ctx.is_started() => "34233-06.html",
-            (_, 2) if ctx.is_started() => "34233-07.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

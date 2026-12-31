@@ -1,23 +1,31 @@
 //! Quest packets and quest sounds.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, Str, U8},
+    Opcode,
+};
+
+/// `new PlaySound(type, soundFile, bind, objectId, x, y, z)`: `source` is the
+/// object the sound is bound to, and `at` where it plays (all 0: it plays
+/// flat). The last int is Java's own 0.
+fn sound(kind: i32, file: &str, source: Option<i32>, at: (i32, i32, i32)) -> Vec<u8> {
+    opcodes::PLAY_SOUND.packet(&[
+        I32(kind),
+        Str(file),
+        I32(i32::from(source.is_some())),
+        I32(source.unwrap_or(0)),
+        I32(at.0),
+        I32(at.1),
+        I32(at.2),
+        I32(0),
+    ])
+}
 
 /// Port of `serverpackets/PlaySound`'s quest-sound shape (`new
 /// PlaySound(soundFile)`): every non-string field 0.
 pub fn play_sound(sound_file: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PLAY_SOUND);
-    w.write_i32(0); // 0 for quest sounds
-    w.write_string(sound_file);
-    w.write_i32(0); // 1 for ship sounds
-    w.write_i32(0); // ship object id
-    w.write_i32(0); // x
-    w.write_i32(0); // y
-    w.write_i32(0); // z
-    w.write_i32(0);
-    w.into_bytes()
+    sound(0, sound_file, None, (0, 0, 0))
 }
 
 /// `new PlaySound(1, soundFile, 0, 0, 0, 0, 0)` — the **music** shape: type 1
@@ -29,63 +37,27 @@ pub fn play_sound(sound_file: &str) -> Vec<u8> {
 /// form. The client treats the two differently, so a lair theme sent as a
 /// quest sound is not the same packet with a cosmetic difference.
 pub fn play_music(sound_file: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PLAY_SOUND);
-    w.write_i32(1);
-    w.write_string(sound_file);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.into_bytes()
+    sound(1, sound_file, None, (0, 0, 0))
 }
 
 /// `new PlaySound(3, soundFile, 0, 0, 0, 0, 0)`: an NPC's spoken line.
 pub fn play_npc_voice(voice: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PLAY_SOUND);
-    w.write_i32(3);
-    w.write_string(voice);
-    for _ in 0..6 {
-        w.write_i32(0);
-    }
-    w.into_bytes()
+    sound(3, voice, None, (0, 0, 0))
 }
 
 /// Port of the positioned `PlaySound` shape (`new PlaySound(1, soundFile, 1,
 /// objectId, x, y, z)`) — the grand-boss roars are anchored to the boss so the
 /// client attenuates them by distance instead of playing them flat.
 pub fn play_sound_at(sound_file: &str, object_id: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PLAY_SOUND);
-    w.write_i32(1);
-    w.write_string(sound_file);
-    w.write_i32(1);
-    w.write_i32(object_id);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.write_i32(0);
-    w.into_bytes()
+    sound(1, sound_file, Some(object_id), (x, y, z))
 }
 
 /// A ferry's `new PlaySound(0, "itemsound.ship_arrival_departure", 1,
 /// boatId, dockX, dockY, dockZ)`: type 0, bound to the ship, placed at the
 /// harbor.
 pub fn play_ship_sound(boat_object_id: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PLAY_SOUND);
-    w.write_i32(0);
-    w.write_string("itemsound.ship_arrival_departure");
-    w.write_i32(1);
-    w.write_i32(boat_object_id);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.write_i32(0);
-    w.into_bytes()
+    const FILE: &str = "itemsound.ship_arrival_departure";
+    sound(0, FILE, Some(boat_object_id), (x, y, z))
 }
 
 /// The `QuestSound` file names this slice plays.
@@ -120,37 +92,21 @@ pub mod quest_sounds {
 /// 0, x, y, z)` — Java `AbstractScript.playTutorialVoice` anchors the voice
 /// line at the player's own position).
 pub fn play_tutorial_voice(voice: &str, x: i32, y: i32, z: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PLAY_SOUND);
-    w.write_i32(2);
-    w.write_string(voice);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.write_i32(0);
-    w.into_bytes()
+    sound(2, voice, None, (x, y, z))
 }
 
 /// Port of `serverpackets/TutorialShowHtml` (0xA6): the tutorial window.
 /// `type` is 1 (NORMAL_WINDOW).
 pub fn tutorial_show_html(html: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::TUTORIAL_SHOW_HTML);
-    w.write_i32(1); // NORMAL_WINDOW
-    w.write_string(&super::npc::set_html(html));
-    w.into_bytes()
+    const NORMAL_WINDOW: i32 = 1;
+    opcodes::TUTORIAL_SHOW_HTML.packet(&[I32(NORMAL_WINDOW), Str(&super::npc::set_html(html))])
 }
 
 /// `TutorialShowHtml` with `LARGE_WINDOW`: a help page out of the client's
 /// own files (`..\\L2Text\\…`).
 pub fn tutorial_show_client_page(path: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::TUTORIAL_SHOW_HTML);
-    w.write_i32(2); // LARGE_WINDOW
-    w.write_string(path);
-    w.into_bytes()
+    const LARGE_WINDOW: i32 = 2;
+    opcodes::TUTORIAL_SHOW_HTML.packet(&[I32(LARGE_WINDOW), Str(path)])
 }
 
 /// Port of `serverpackets/TutorialShowQuestionMark` (0xA7). This build writes
@@ -158,71 +114,41 @@ pub fn tutorial_show_client_page(path: &str) -> Vec<u8> {
 /// Mobius build keeps; the paired client packet 0x87 reads the same layout) —
 /// The scripts send type 0.
 pub fn tutorial_show_question_mark(mark_id: i32, mark_type: u8) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::TUTORIAL_SHOW_QUESTION_MARK);
-    w.write_u8(mark_type);
-    w.write_i32(mark_id);
-    w.into_bytes()
+    opcodes::TUTORIAL_SHOW_QUESTION_MARK.packet(&[U8(mark_type), I32(mark_id)])
 }
 
 /// Port of `serverpackets/TutorialCloseHtml` (0xA9). No body.
 pub fn tutorial_close_html() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::TUTORIAL_CLOSE_HTML);
-    w.into_bytes()
+    opcodes::TUTORIAL_CLOSE_HTML.packet(&[])
 }
 
 /// Port of `serverpackets/ExTutorialShowId`: the client's built-in tutorial
 /// step `id`.
 pub fn ex_tutorial_show_id(id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_TUTORIAL_SHOW_ID);
-    w.write_i32(id);
-    w.into_bytes()
+    opcodes::EX_TUTORIAL_SHOW_ID.ints(&[id])
 }
 
 /// Port of `serverpackets/ExShowUsm`: the client plays USM video
 /// `video_id` (`ExShowUsm.SECOND_TRANSFER_QUEST` is 4).
 pub fn ex_show_usm(video_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_USM);
-    w.write_i32(video_id);
-    w.into_bytes()
+    opcodes::EX_SHOW_USM.ints(&[video_id])
 }
 
 /// Port of `serverpackets/ExShowChannelingEffect`: the chain between two
 /// creatures.
 pub fn ex_show_channeling_effect(caster: i32, target: i32, state: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_CHANNELING_EFFECT);
-    w.write_i32(caster);
-    w.write_i32(target);
-    w.write_i32(state);
-    w.into_bytes()
+    opcodes::EX_SHOW_CHANNELING_EFFECT.ints(&[caster, target, state])
 }
 
 /// Port of `serverpackets/ExCallToChangeClass`: the call to awaken as
 /// `class_id`. The last number is Java's own "1 it's optional".
 pub fn ex_call_to_change_class(class_id: i32, show_message: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_CALL_TO_CHANGE_CLASS);
-    w.write_i32(class_id);
-    w.write_i32(i32::from(show_message));
-    w.write_i32(1);
-    w.into_bytes()
+    opcodes::EX_CALL_TO_CHANGE_CLASS.ints(&[class_id, i32::from(show_message), 1])
 }
 
 /// Port of `serverpackets/ExChangeToAwakenedClass`.
 pub fn ex_change_to_awakened_class(class_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_CHANGE_TO_AWAKENED_CLASS);
-    w.write_i32(class_id);
-    w.into_bytes()
+    opcodes::EX_CHANGE_TO_AWAKENED_CLASS.ints(&[class_id])
 }
 
 /// Port of `serverpackets/ExSendUIEvent(player, hide, countUp, startTime,
@@ -249,15 +175,7 @@ pub fn ex_send_ui_event(
 /// `ExShowSeedMapInfo`: the seeds and the system message that names the state
 /// of each. The Seed of Infinity has none.
 pub fn ex_show_seed_map_info(sod_state: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_SEED_MAP_INFO);
-    w.write_i32(2);
-    w.write_i32(1);
-    w.write_i32(2770 + sod_state);
-    w.write_i32(2);
-    w.write_i32(2766);
-    w.into_bytes()
+    opcodes::EX_SHOW_SEED_MAP_INFO.ints(&[2, 1, 2770 + sod_state, 2, 2766])
 }
 
 /// `ExSendUIEvent` with its type and its five values as they are: each type
@@ -269,9 +187,7 @@ pub fn ex_send_ui_event_of_type(
     npc_string_id: i32,
     params: &[&str],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SEND_UI_EVENT);
+    let mut w = opcodes::EX_SEND_UI_EVENT.writer();
     w.write_i32(object_id);
     w.write_i32(kind);
     w.write_i32(0);
@@ -290,9 +206,7 @@ pub fn ex_send_ui_event_of_type(
 /// plus 1,000,000, or an `NpcStringId`), whether it is an `NpcStringId`, and
 /// the count.
 pub fn ex_quest_npc_log_list(quest_id: i32, entries: &[(i32, bool, i32)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_QUEST_NPC_LOG_LIST);
+    let mut w = opcodes::EX_QUEST_NPC_LOG_LIST.writer();
     w.write_i32(quest_id);
     w.write_u8(entries.len() as u8);
     for &(id, is_npc_string, count) in entries {
@@ -306,32 +220,22 @@ pub fn ex_quest_npc_log_list(quest_id: i32, entries: &[(i32, bool, i32)]) -> Vec
 /// Port of `serverpackets/ExShowQuestInfo` — opens the client's quest
 /// information window (the Adventure Guildsman's quest list).
 pub fn ex_show_quest_info() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_QUEST_INFO);
-    w.into_bytes()
+    opcodes::EX_SHOW_QUEST_INFO.packet(&[])
 }
 
 /// Port of `serverpackets/ExShowQuestMark` — the on-screen quest marker,
 /// sent after every cond change (Java `QuestState.setCond`).
 pub fn ex_show_quest_mark(quest_id: i32, quest_state: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_QUEST_MARK);
-    w.write_i32(quest_id);
-    w.write_i32(quest_state);
-    w.into_bytes()
+    opcodes::EX_SHOW_QUEST_MARK.ints(&[quest_id, quest_state])
 }
 
 /// Port of `serverpackets/NpcQuestHtmlMessage` — the quest-window variant of
 /// `NpcHtmlMessage`, used for `.htm` results of quests with `0 < id < 20000`
 /// (`Quest.showHtmlFile`'s `questwindow` branch).
 pub fn ex_npc_quest_html_message(npc_object_id: i32, html: &str, quest_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_NPC_QUEST_HTML_MESSAGE);
-    w.write_i32(npc_object_id);
-    w.write_string(&super::npc::set_html(html));
-    w.write_i32(quest_id);
-    w.into_bytes()
+    opcodes::EX_NPC_QUEST_HTML_MESSAGE.packet(&[
+        I32(npc_object_id),
+        Str(&super::npc::set_html(html)),
+        I32(quest_id),
+    ])
 }

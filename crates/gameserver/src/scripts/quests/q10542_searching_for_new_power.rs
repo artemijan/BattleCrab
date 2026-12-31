@@ -12,6 +12,10 @@
 //! F77: Toyron's "Let's search" button (`33004-02.html`) answers with
 //! Shannon's reward page, `32974-08.html`. Here it shows Toyron's own.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MaxLevel, NotRace},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10542_SearchingForNewPower";
@@ -57,6 +61,16 @@ fn skill_hint(class_id: i32) -> Option<i32> {
     }
 }
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "noRace.html"),
+    (MaxLevel(MAX_LEVEL), "noLevel.html"),
+    (
+        Finished(super::q10541_train_like_the_real_thing::QUEST_NAME),
+        "noLevel.html",
+    ),
+];
+
 pub struct Q10542SearchingForNewPower;
 
 impl QuestScript for Q10542SearchingForNewPower {
@@ -79,18 +93,8 @@ impl QuestScript for Q10542SearchingForNewPower {
         &[THE_WAR_OF_GODS_AND_GIANTS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("noRace.html".to_string());
-        }
-        if ctx.player_level() > MAX_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10541_train_like_the_real_thing::QUEST_NAME,
-            )
-        {
-            return Some("noLevel.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

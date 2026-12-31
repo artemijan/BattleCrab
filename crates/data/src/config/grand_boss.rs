@@ -11,9 +11,7 @@
 //! is correctly missing, which is exactly the noise that trains an operator to
 //! ignore the ones that matter.
 
-use commons::config::PropertiesParser;
-
-const GRAND_BOSS_CONFIG_FILE: &str = "config/GrandBoss.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 /// One boss's respawn window, in hours.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -199,13 +197,38 @@ impl Default for GrandBossConfig {
 }
 
 impl GrandBossConfig {
-    pub fn load() -> Self {
-        Self::load_from("")
+    /// The window for a boss NPC id, or `None` for an id with no configured
+    /// window — which is how a non-grand-boss reaches this by mistake.
+    ///
+    /// **The ids here are the ones `grandboss_data` tracks, which are not
+    /// always the obvious ones.** Antharas is **29068** (the "strong" variant
+    /// the script actually uses), not 29019 — that id exists as an NPC
+    /// template but has no boss row, so keying off it meant Antharas's respawn
+    /// window never resolved at all. Verified against both
+    /// `Antharas.java`'s `ANTHARAS = 29068` and the `grandboss_data` rows.
+    pub fn window_for(&self, boss_npc_id: i32) -> Option<RespawnWindow> {
+        Some(match boss_npc_id {
+            29068 => self.antharas,
+            29028 => self.valakas,
+            29020 => self.baium,
+            29006 => self.core,
+            29014 => self.orfen,
+            29001 => self.queen_ant,
+            29118 => self.beleth,
+            29197 => self.trasken,
+            29240 => self.lindvior,
+            29305 => self.helios,
+            26124 => self.kelbim,
+            _ => return None,
+        })
     }
+}
 
-    pub fn load_from(base: &str) -> Self {
+impl IniSection for GrandBossConfig {
+    const FILE: &'static str = "config/GrandBoss.ini";
+
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
-        let p = PropertiesParser::load_rel(base, GRAND_BOSS_CONFIG_FILE);
         let w = |name: &str, def: RespawnWindow| RespawnWindow {
             interval_hours: p.get_int(&format!("IntervalOf{name}Spawn"), def.interval_hours),
             random_hours: p
@@ -259,31 +282,5 @@ impl GrandBossConfig {
             kelbim_min_players: p.get_int("KelbimMinPlayers", d.kelbim_min_players),
             kelbim_max_players: p.get_int("KelbimMaxPlayers", d.kelbim_max_players),
         }
-    }
-
-    /// The window for a boss NPC id, or `None` for an id with no configured
-    /// window — which is how a non-grand-boss reaches this by mistake.
-    ///
-    /// **The ids here are the ones `grandboss_data` tracks, which are not
-    /// always the obvious ones.** Antharas is **29068** (the "strong" variant
-    /// the script actually uses), not 29019 — that id exists as an NPC
-    /// template but has no boss row, so keying off it meant Antharas's respawn
-    /// window never resolved at all. Verified against both
-    /// `Antharas.java`'s `ANTHARAS = 29068` and the `grandboss_data` rows.
-    pub fn window_for(&self, boss_npc_id: i32) -> Option<RespawnWindow> {
-        Some(match boss_npc_id {
-            29068 => self.antharas,
-            29028 => self.valakas,
-            29020 => self.baium,
-            29006 => self.core,
-            29014 => self.orfen,
-            29001 => self.queen_ant,
-            29118 => self.beleth,
-            29197 => self.trasken,
-            29240 => self.lindvior,
-            29305 => self.helios,
-            26124 => self.kelbim,
-            _ => return None,
-        })
     }
 }

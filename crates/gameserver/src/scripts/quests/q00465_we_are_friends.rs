@@ -4,8 +4,12 @@
 //! which are worth a Fairy's Leaf Flute against Kimerian. Nothing in Java
 //! frees a citizen, so it cannot be finished. F217.
 
+use crate::game_loop::quests::tables::{
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Created, DoneToday, MeetsAt},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const QUEST_NAME: &str = "Q00465_WeAreFriends";
@@ -17,6 +21,18 @@ const MARK_OF_FRIENDSHIP: i32 = 17377;
 const FAIRYS_LEAF_FLUTE: i32 = 17378;
 const CERTIFICATE_OF_PROMISE: i32 = 30384;
 const MIN_LEVEL: i32 = 88;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "no_level.htm")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (FAIRY_CITIZEN, DoneToday, "32921-04.html"),
+    (FAIRY_CITIZEN, Created, "32921-01.htm"),
+    (FAIRY_CITIZEN, At(1), "32921-05.html"),
+    (FAIRY_CITIZEN, At(2), "32921-06.html"),
+    (FREED_CITIZEN, MeetsAt(1, is_own_citizen), "32923-01.html"),
+];
 
 pub struct Q00465WeAreFriends;
 
@@ -45,8 +61,8 @@ impl QuestScript for Q00465WeAreFriends {
         &[MARK_OF_FRIENDSHIP]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "no_level.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -57,14 +73,7 @@ impl QuestScript for Q00465WeAreFriends {
             "32921-02.htm" => {}
             "32921-07.html" if ctx.is_cond(2) => {}
             "32921-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32923-02.html" if ctx.is_cond(1) && is_own_citizen(ctx) => {
                 ctx.give_items(MARK_OF_FRIENDSHIP, 1);
@@ -84,24 +93,7 @@ impl QuestScript for Q00465WeAreFriends {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == FAIRY_CITIZEN {
-            if !ctx.is_now_available() {
-                return Some("32921-04.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (FAIRY_CITIZEN, _) if ctx.is_created() => "32921-01.htm",
-            (FAIRY_CITIZEN, 1) => "32921-05.html",
-            (FAIRY_CITIZEN, 2) => "32921-06.html",
-            (_, 1) if is_own_citizen(ctx) => "32923-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

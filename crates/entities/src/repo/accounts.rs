@@ -3,6 +3,7 @@
 //! Ported from `LoginController.java` + `data/sql/sqlite/login/account.sql`.
 
 use sea_orm::ActiveValue::Set;
+use sea_orm::sea_query::Expr;
 use sea_orm::{ActiveModelTrait, ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter};
 
 use crate::entity::accounts::{ActiveModel, Column, Entity, Model};
@@ -87,40 +88,24 @@ pub async fn touch<C: ConnectionTrait>(
     ip: &str,
     now_millis: i64,
 ) -> Result<(), DbErr> {
-    Entity::update_many()
-        .col_expr(Column::Lastactive, now_millis.into())
-        .col_expr(Column::LastIp, ip.into())
-        .filter(Column::Login.eq(login))
-        .exec(db)
-        .await?;
-    Ok(())
+    let columns = [
+        (Column::Lastactive, now_millis.into()),
+        (Column::LastIp, ip.into()),
+    ];
+    set(db, login, columns).await
 }
 
-/// Which game server the account last played on (`RequestServerLogin`).
-pub async fn set_last_server<C: ConnectionTrait>(
+/// Writes `columns` of the account's row.
+pub async fn set<C: ConnectionTrait>(
     db: &C,
     login: &str,
-    server_id: i32,
+    columns: impl IntoIterator<Item = (Column, Expr)>,
 ) -> Result<(), DbErr> {
-    Entity::update_many()
-        .col_expr(Column::LastServer, server_id.into())
-        .filter(Column::Login.eq(login))
-        .exec(db)
-        .await?;
-    Ok(())
-}
-
-/// `ChangeAccessLevel` from the game server (`//ban`, `//unban`, …).
-pub async fn set_access_level<C: ConnectionTrait>(
-    db: &C,
-    login: &str,
-    level: i32,
-) -> Result<(), DbErr> {
-    Entity::update_many()
-        .col_expr(Column::AccessLevel, level.into())
-        .filter(Column::Login.eq(login))
-        .exec(db)
-        .await?;
+    let mut update = Entity::update_many();
+    for (column, value) in columns {
+        update = update.col_expr(column, value);
+    }
+    update.filter(Column::Login.eq(login)).exec(db).await?;
     Ok(())
 }
 
@@ -149,16 +134,14 @@ pub async fn set_tracert<C: ConnectionTrait>(
     pc_ip: &str,
     hops: [&str; 4],
 ) -> Result<(), DbErr> {
-    Entity::update_many()
-        .col_expr(Column::PcIp, pc_ip.into())
-        .col_expr(Column::Hop1, hops[0].into())
-        .col_expr(Column::Hop2, hops[1].into())
-        .col_expr(Column::Hop3, hops[2].into())
-        .col_expr(Column::Hop4, hops[3].into())
-        .filter(Column::Login.eq(login))
-        .exec(db)
-        .await?;
-    Ok(())
+    let columns = [
+        (Column::PcIp, pc_ip.into()),
+        (Column::Hop1, hops[0].into()),
+        (Column::Hop2, hops[1].into()),
+        (Column::Hop3, hops[2].into()),
+        (Column::Hop4, hops[3].into()),
+    ];
+    set(db, login, columns).await
 }
 
 /// `accounts_ipauth` split into (whitelist, blacklist). Rows whose `ip` does

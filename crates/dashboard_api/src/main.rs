@@ -2,6 +2,7 @@
 //! `dist/game/`, then serves the REST API and the built SPA from the library
 //! crate (`dashboard_api::state::App`).
 
+use commons::config::IniSection;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
@@ -28,7 +29,7 @@ async fn main() {
     // NDJSON files — interleaved appends, and worse, two independent retention
     // sweeps deleting each other's rotated files. Overridden here rather than in
     // `Logging.ini` because both services read that same file.
-    let mut audit_config = commons::audit::AuditConfig::load("dist/game/");
+    let mut audit_config = commons::audit::AuditConfig::load_from("dist/game/");
     audit_config.directory = dashboard_api::logsearch::DASHBOARD_AUDIT_DIR.to_string();
     let _audit_guard = commons::audit::init("dist/game/", &audit_config);
 

@@ -5,7 +5,9 @@
 //! is sent at login (Java's `ON_PLAYER_LOGIN` listener), so the tracker shows
 //! it again after a relog.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 const FERGASON: i32 = 33681;
@@ -40,6 +42,9 @@ const KILL_COUNT: i32 = 200;
 const KILLED_COUNT: &str = "KILLED_COUNT";
 const ADENA: i32 = 57;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "maestro_ferguson_q10594_02.htm")];
+
 pub struct Q10594FergasonsScheme;
 
 impl QuestScript for Q10594FergasonsScheme {
@@ -65,8 +70,8 @@ impl QuestScript for Q10594FergasonsScheme {
         true
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "maestro_ferguson_q10594_02.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -76,14 +81,7 @@ impl QuestScript for Q10594FergasonsScheme {
         match event {
             "maestro_ferguson_q10594_03.htm" | "maestro_ferguson_q10594_04.htm" => {}
             "maestro_ferguson_q10594_05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "sofa_sizraku_q10594_02.htm" if ctx.is_cond(1) => ctx.set_cond(2, false),
             "sofa_aku_q10594_02.htm" if ctx.is_cond(3) => ctx.set_cond(4, false),
@@ -153,9 +151,6 @@ impl QuestScript for Q10594FergasonsScheme {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_started() || !ctx.is_cond(4) {
-            return Vec::new();
-        }
-        vec![(SEED_OF_HELLFIRE_MONSTER, false, ctx.get_int(KILLED_COUNT))]
+        kills::log(ctx, 4, (SEED_OF_HELLFIRE_MONSTER, false), KILLED_COUNT)
     }
 }

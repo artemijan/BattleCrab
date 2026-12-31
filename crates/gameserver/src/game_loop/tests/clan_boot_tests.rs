@@ -1,5 +1,5 @@
-//! What boot does with the clans' rows: crests, the recruitment board, clan hall
-//! defaults and leases; and two timers, a duel's status bars and the Olympiad's
+//! What boot does with the clans' rows: crests, the recruitment board and clan
+//! hall leases; and two timers, a duel's status bars and the Olympiad's
 //! half-hour save.
 
 use super::*;
@@ -7,27 +7,6 @@ use super::*;
 use crate::game_loop::combat::duel;
 use data::model::clan::{CREST_TYPE_ALLY, CREST_TYPE_PLEDGE, CREST_TYPE_PLEDGE_LARGE, Crest};
 use data::model::clan_entry::PledgeRecruitInfo;
-
-// ---------------------------------------------------------------------------
-// ClanHallData
-// ---------------------------------------------------------------------------
-
-/// `parseEnum(…, ClanHallType.OTHER)`: a hall with no or an unknown type is
-/// not up for auction.
-#[test]
-fn a_clan_hall_without_a_type_is_other() {
-    use data::model::clan_hall::ClanHallType;
-    assert_eq!(ClanHallType::from_name(""), ClanHallType::Other);
-    assert_eq!(ClanHallType::from_name("PROVISIONAL"), ClanHallType::Other);
-    assert_eq!(
-        ClanHallType::from_name("AUCTIONABLE"),
-        ClanHallType::Auctionable
-    );
-    assert_eq!(
-        ClanHallType::from_name("SIEGEABLE"),
-        ClanHallType::Siegeable
-    );
-}
 
 // ---------------------------------------------------------------------------
 // CrestTable.load

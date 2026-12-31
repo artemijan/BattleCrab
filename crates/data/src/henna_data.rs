@@ -6,31 +6,22 @@
 //! `<duration time>` in minutes, `isPremium` (the dyes the 4th slot takes) and
 //! the `<skill>`s a worn dye grants.
 
+use crate::xml::XmlTable;
 use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
-use tracing::{info, warn};
 
-use crate::model::stats::BaseStat;
+use crate::model::stats::BaseStatValues;
 use crate::xml;
 use crate::xml::attr_str;
-
-const HENNA_FILE: &str = "data/stats/hennaList.xml";
 
 /// Port of `model/item/Henna` — one dye symbol.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Henna {
     pub dye_id: i32,
     pub dye_item_id: i32,
-    /// STR/CON/DEX/INT/MEN/WIT/LUC/CHA bonus (may be negative).
-    pub str_: i32,
-    pub con: i32,
-    pub dex: i32,
-    pub int_: i32,
-    pub men: i32,
-    pub wit: i32,
-    pub luc: i32,
-    pub cha: i32,
+    /// What it adds to each base stat (may be negative).
+    pub stats: HennaStats,
     /// Dyes + adena consumed to draw the symbol.
     pub wear_count: i64,
     pub wear_fee: i64,
@@ -54,125 +45,24 @@ pub struct Henna {
 }
 
 impl Henna {
-    /// `Henna.getBaseStats(stat)`.
-    pub fn base_stat(&self, stat: BaseStat) -> i32 {
-        match stat {
-            BaseStat::Str => self.str_,
-            BaseStat::Con => self.con,
-            BaseStat::Dex => self.dex,
-            BaseStat::Int => self.int_,
-            BaseStat::Men => self.men,
-            BaseStat::Wit => self.wit,
-            BaseStat::Luc => self.luc,
-            BaseStat::Cha => self.cha,
-        }
-    }
-
     /// `Henna.isAllowedClass(classId)`.
     pub fn is_allowed_class(&self, class_id: i32) -> bool {
         self.wear_classes.contains(&class_id)
     }
 }
 
-/// The summed base-stat bonus of a player's worn dyes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct HennaStatSums {
-    pub str_: i32,
-    pub con: i32,
-    pub dex: i32,
-    pub int_: i32,
-    pub men: i32,
-    pub wit: i32,
-    pub luc: i32,
-    pub cha: i32,
-}
-
-impl HennaStatSums {
-    /// Java `Player.getHennaValue(stat)`.
-    pub fn get(&self, stat: BaseStat) -> i32 {
-        match stat {
-            BaseStat::Str => self.str_,
-            BaseStat::Con => self.con,
-            BaseStat::Dex => self.dex,
-            BaseStat::Int => self.int_,
-            BaseStat::Men => self.men,
-            BaseStat::Wit => self.wit,
-            BaseStat::Luc => self.luc,
-            BaseStat::Cha => self.cha,
-        }
-    }
-}
+/// The base-stat bonus of one dye, or summed over a player's worn dyes.
+pub type HennaStats = BaseStatValues<i32>;
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct HennaData {
     hennas: FxHashMap<i32, Henna>,
 }
 
-impl HennaData {
-    pub fn load_from(file_path: &str) -> Self {
-        let mut data = Self::default();
-        let path = format!("{file_path}{HENNA_FILE}");
-        match std::fs::read_to_string(&path) {
-            Ok(content) => data.parse(&content),
-            Err(e) => warn!("HennaData: cannot read {path}: {e}"),
-        }
-        info!("HennaData: Loaded {} henna data.", data.hennas.len());
-        data
-    }
-
-    #[doc(hidden)]
-    pub fn empty() -> Self {
-        Self::default()
-    }
-
-    #[doc(hidden)]
-    pub fn insert_for_test(&mut self, henna: Henna) {
-        self.hennas.insert(henna.dye_id, henna);
-    }
-
-    /// `HennaData.getHenna(id)`.
-    pub fn get(&self, dye_id: i32) -> Option<&Henna> {
-        self.hennas.get(&dye_id)
-    }
-
-    /// `HennaData.getHennaList(classId)` — the dyes a class may draw, dye-id
-    /// order (stable so the equip/remove windows list them consistently).
-    pub fn list_for_class(&self, class_id: i32) -> Vec<&Henna> {
-        let mut list: Vec<&Henna> = self
-            .hennas
-            .values()
-            .filter(|h| h.is_allowed_class(class_id))
-            .collect();
-        list.sort_by_key(|h| h.dye_id);
-        list
-    }
-
-    /// Sum the eight base-stat bonuses of the worn dyes (Java `_hennaBaseStats`,
-    /// rebuilt by `recalcHennaStats`). Unknown dye ids contribute nothing.
-    pub fn stat_sums(&self, slots: &[Option<i32>]) -> HennaStatSums {
-        let mut s = HennaStatSums::default();
-        for dye_id in slots.iter().filter_map(|d| *d) {
-            if let Some(h) = self.get(dye_id) {
-                s.str_ += h.str_;
-                s.con += h.con;
-                s.dex += h.dex;
-                s.int_ += h.int_;
-                s.men += h.men;
-                s.wit += h.wit;
-                s.luc += h.luc;
-                s.cha += h.cha;
-            }
-        }
-        s
-    }
-
-    pub fn len(&self) -> usize {
-        self.hennas.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.hennas.is_empty()
-    }
+impl XmlTable for HennaData {
+    const FILE: &'static str = "data/stats/hennaList.xml";
+    const NAME: &'static str = "HennaData";
+    const ENTRIES: &'static str = "henna data";
 
     fn parse(&mut self, content: &str) {
         let mut cur: Option<Henna> = None;
@@ -192,14 +82,7 @@ impl HennaData {
                             cur = Some(Henna {
                                 dye_id: dye_id as i32,
                                 dye_item_id: dye_item_id as i32,
-                                str_: 0,
-                                con: 0,
-                                dex: 0,
-                                int_: 0,
-                                men: 0,
-                                luc: 0,
-                                cha: 0,
-                                wit: 0,
+                                stats: HennaStats::default(),
                                 wear_count: 0,
                                 wear_fee: 0,
                                 cancel_count: 0,
@@ -214,14 +97,17 @@ impl HennaData {
                         }
                         "stats" => {
                             if let Some(h) = cur.as_mut() {
-                                h.str_ = num("str").unwrap_or(0) as i32;
-                                h.con = num("con").unwrap_or(0) as i32;
-                                h.dex = num("dex").unwrap_or(0) as i32;
-                                h.int_ = num("int").unwrap_or(0) as i32;
-                                h.men = num("men").unwrap_or(0) as i32;
-                                h.wit = num("wit").unwrap_or(0) as i32;
-                                h.luc = num("luc").unwrap_or(0) as i32;
-                                h.cha = num("cha").unwrap_or(0) as i32;
+                                let bonus = |key| num(key).unwrap_or(0) as i32;
+                                h.stats = HennaStats {
+                                    str_: bonus("str"),
+                                    con: bonus("con"),
+                                    dex: bonus("dex"),
+                                    int_: bonus("int"),
+                                    men: bonus("men"),
+                                    wit: bonus("wit"),
+                                    luc: bonus("luc"),
+                                    cha: bonus("cha"),
+                                };
                             }
                         }
                         "wear" => {
@@ -269,6 +155,63 @@ impl HennaData {
             }
         }
     }
+
+    fn entries(&self) -> usize {
+        self.hennas.len()
+    }
+}
+
+impl HennaData {
+    pub fn load_from(root: &str) -> Self {
+        Self::read(root)
+    }
+
+    #[doc(hidden)]
+    pub fn empty() -> Self {
+        Self::default()
+    }
+
+    #[doc(hidden)]
+    pub fn insert_for_test(&mut self, henna: Henna) {
+        self.hennas.insert(henna.dye_id, henna);
+    }
+
+    /// `HennaData.getHenna(id)`.
+    pub fn get(&self, dye_id: i32) -> Option<&Henna> {
+        self.hennas.get(&dye_id)
+    }
+
+    /// `HennaData.getHennaList(classId)` — the dyes a class may draw, dye-id
+    /// order (stable so the equip/remove windows list them consistently).
+    pub fn list_for_class(&self, class_id: i32) -> Vec<&Henna> {
+        let mut list: Vec<&Henna> = self
+            .hennas
+            .values()
+            .filter(|h| h.is_allowed_class(class_id))
+            .collect();
+        list.sort_by_key(|h| h.dye_id);
+        list
+    }
+
+    /// Sum the eight base-stat bonuses of the worn dyes (Java `_hennaBaseStats`,
+    /// rebuilt by `recalcHennaStats`). Unknown dye ids contribute nothing.
+    pub fn stat_sums(&self, slots: &[Option<i32>]) -> HennaStats {
+        let mut s = HennaStats::default();
+        for dye_id in slots.iter().filter_map(|d| *d) {
+            if let Some(h) = self.get(dye_id) {
+                s += h.stats;
+            }
+        }
+        s
+    }
+
+    pub fn len(&self) -> usize {
+        self.hennas.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.hennas.is_empty()
+    }
 }
 
 #[cfg(test)]
@@ -296,8 +239,8 @@ mod tests {
         );
         assert_eq!(data.len(), 2, "a dye needs its item");
         let dye = data.get(5).unwrap();
-        assert_eq!((dye.str_, dye.con, dye.dex), (1, -3, 0));
-        assert_eq!(dye.base_stat(BaseStat::Luc), 2);
+        assert_eq!((dye.stats.str_, dye.stats.con, dye.stats.dex), (1, -3, 0));
+        assert_eq!(dye.stats.luc, 2);
         assert_eq!((dye.wear_count, dye.wear_fee), (10, 37_000));
         assert_eq!((dye.cancel_count, dye.cancel_fee), (5, 7_400));
         assert_eq!(dye.skills, [(70, 1), (71, 2)]);
@@ -328,7 +271,7 @@ mod tests {
             </list>"#,
         );
         let dye = data.get(1).unwrap();
-        assert_eq!((dye.dye_item_id, dye.str_, dye.con), (20, 2, 0));
+        assert_eq!((dye.dye_item_id, dye.stats.str_, dye.stats.con), (20, 2, 0));
         assert_eq!(dye.wear_classes, [12]);
     }
 }

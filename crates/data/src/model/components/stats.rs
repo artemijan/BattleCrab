@@ -1,6 +1,8 @@
 //! The cached stat block a per-tick sweep reads: vitals, speeds, combat
 //! stats, and the modifier set they are finalized from.
 
+use crate::model::movement::Position;
+use crate::model::stats::{BaseStatValues, MoveType, Stat};
 use bevy_ecs::component::Component;
 use rustc_hash::FxHashMap;
 
@@ -300,21 +302,28 @@ impl CombatStats {
 /// on the template until something buffs them). Inputs to the stat finalizers
 /// and the regen bonuses.
 ///
-/// The eight public fields are Java's `getSTR()` … `getCHA()`: the
-/// `BaseStatFinalizer` value. `composed` is what it starts from — template,
-/// hennas and armor sets — and [`BaseStats::refinalize`] folds the `StatUp`
-/// modifiers onto it whenever the modifier maps are rebuilt.
+/// It derefs to Java's `getSTR()` … `getCHA()`: the `BaseStatFinalizer` values.
+/// `composed` is what they start from — template, hennas and armor sets — and
+/// [`BaseStats::refinalize`] folds the `StatUp` modifiers onto it whenever the
+/// modifier maps are rebuilt.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct BaseStats {
-    pub str_: i32,
-    pub dex: i32,
-    pub con: i32,
-    pub int_: i32,
-    pub wit: i32,
-    pub men: i32,
-    pub luc: i32,
-    pub cha: i32,
+    values: BaseStatValues<i32>,
     composed: [i32; 8],
+}
+
+impl std::ops::Deref for BaseStats {
+    type Target = BaseStatValues<i32>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.values
+    }
+}
+
+impl std::ops::DerefMut for BaseStats {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.values
+    }
 }
 
 impl BaseStats {
@@ -329,14 +338,16 @@ impl BaseStats {
     /// Composed `[STR, DEX, CON, INT, WIT, MEN, LUC, CHA]`, with no `StatUp` on top yet.
     pub fn composed(v: [i32; 8]) -> Self {
         Self {
-            str_: v[0],
-            dex: v[1],
-            con: v[2],
-            int_: v[3],
-            wit: v[4],
-            men: v[5],
-            luc: v[6],
-            cha: v[7],
+            values: BaseStatValues {
+                str_: v[0],
+                dex: v[1],
+                con: v[2],
+                int_: v[3],
+                wit: v[4],
+                men: v[5],
+                luc: v[6],
+                cha: v[7],
+            },
             composed: v,
         }
     }
@@ -349,7 +360,6 @@ impl BaseStats {
     /// unclamped — every real template is inside the range, and the tests'
     /// zeroed bases stay zero.
     pub fn refinalize(&mut self, mods: &StatModifiers) {
-        use crate::model::stats::Stat;
         const STATS: [Stat; 8] = [
             Stat::StatStr,
             Stat::StatDex,
@@ -375,34 +385,19 @@ impl BaseStats {
         *self = Self::composed(v);
         self.composed = composed;
     }
-
-    /// The value of one base stat (Java `getSTR()` … `getCHA()`).
-    pub fn get(&self, stat: crate::model::stats::BaseStat) -> i32 {
-        use crate::model::stats::BaseStat;
-        match stat {
-            BaseStat::Str => self.str_,
-            BaseStat::Dex => self.dex,
-            BaseStat::Con => self.con,
-            BaseStat::Int => self.int_,
-            BaseStat::Wit => self.wit,
-            BaseStat::Men => self.men,
-            BaseStat::Cha => self.cha,
-            BaseStat::Luc => self.luc,
-        }
-    }
 }
 
 /// Java `CreatureStat`'s two modifier maps — buffs/gear push entries here;
 /// `recalculate_stats` folds them into `CombatStats`/`Speeds`.
 #[derive(Component, Debug, Clone, Default)]
 pub struct StatModifiers {
-    pub add: FxHashMap<crate::model::stats::Stat, f64>,
-    pub mul: FxHashMap<crate::model::stats::Stat, f64>,
+    pub add: FxHashMap<Stat, f64>,
+    pub mul: FxHashMap<Stat, f64>,
     /// Admin fixed-value overrides (`//setparam` → Java
     /// `CreatureStat.addFixedValue`): when present, the stat's finalizer
     /// returns this value verbatim, ignoring base/buffs. Persists across buff
     /// recomputes (not cleared with `add`/`mul`); cleared by `//unsetparam`.
-    pub fixed: FxHashMap<crate::model::stats::Stat, f64>,
+    pub fixed: FxHashMap<Stat, f64>,
     /// Java `CreatureStat._skillEvasionStat` — a flat % chance to dodge an
     /// incoming skill, keyed by the skill's `magicType` (0 = physical skills,
     /// which is the only bucket this dist's learnable sources use). A separate
@@ -420,14 +415,14 @@ pub struct StatModifiers {
     /// Deliberately *not* folded into `add`: Java reads this at finalize time
     /// against the creature's live move type, so the value swings as the player
     /// stands/walks/runs with no stat recompute anywhere.
-    pub by_move_type: FxHashMap<(crate::model::stats::Stat, crate::model::stats::MoveType), f64>,
+    pub by_move_type: FxHashMap<(Stat, MoveType), f64>,
     /// Java `CreatureStat._positionTypeStats` (`mergePositionTypeValue`):
     /// contributions that only count when the attacker stands in a particular
     /// position relative to the target, from `CriticalDamagePosition`.
     /// **Multiplicative**, identity `1.0` — a different merge and a different
     /// identity from `by_move_type`, which is why Java keeps two maps and so
     /// does this.
-    pub by_position: FxHashMap<(crate::model::stats::Stat, crate::model::movement::Position), f64>,
+    pub by_position: FxHashMap<(Stat, Position), f64>,
     /// The worn gear's attributes, the base of the element stats (Java
     /// `AttributeFinalizer`). Set by `rebuild_modifiers`, before the effects
     /// merge, since `AttackAttributeAdd` reads the element values.
@@ -438,32 +433,30 @@ pub struct StatModifiers {
 }
 
 impl StatModifiers {
+    /// What stands on `stat` additively, 0 for nothing.
+    pub fn add_of(&self, stat: Stat) -> f64 {
+        self.add.get(&stat).copied().unwrap_or(0.0)
+    }
+
+    /// What stands on `stat` multiplicatively, 1 for nothing.
+    pub fn mul_of(&self, stat: Stat) -> f64 {
+        self.mul.get(&stat).copied().unwrap_or(1.0)
+    }
+}
+
+impl StatModifiers {
     /// Java `CreatureStat.getMoveTypeValue(stat, type)` — the flat term for
     /// this stat in the creature's *current* locomotion state (0 when there is
     /// no `StatByMoveType` contribution for that pairing).
-    pub fn move_type_value(
-        &self,
-        stat: crate::model::stats::Stat,
-        move_type: crate::model::stats::MoveType,
-    ) -> f64 {
-        self.by_move_type
-            .get(&(stat, move_type))
-            .copied()
-            .unwrap_or(0.0)
+    pub fn move_type_value(&self, stat: Stat, move_type: MoveType) -> f64 {
+        *self.by_move_type.get(&(stat, move_type)).unwrap_or(&0.0)
     }
 
     /// Java `CreatureStat.getPositionTypeValue(stat, position)` — the
     /// multiplier for this stat at the given attacker position (**1.0**, not
     /// 0.0, when nothing contributes: this map multiplies).
-    pub fn position_value(
-        &self,
-        stat: crate::model::stats::Stat,
-        position: crate::model::movement::Position,
-    ) -> f64 {
-        self.by_position
-            .get(&(stat, position))
-            .copied()
-            .unwrap_or(1.0)
+    pub fn position_value(&self, stat: Stat, position: Position) -> f64 {
+        *self.by_position.get(&(stat, position)).unwrap_or(&1.0)
     }
 }
 
@@ -529,6 +522,13 @@ pub struct DefenceTraits {
 pub struct AttackTraits {
     /// trait → `1.0 + Σ(amount / 100)`.
     pub values: FxHashMap<crate::model::skill::traits::TraitType, f64>,
+}
+
+impl AttackTraits {
+    /// Java `getAttackTrait`: 1 for a trait nothing attacks with.
+    pub fn of(&self, trait_type: crate::model::skill::traits::TraitType) -> f64 {
+        self.values.get(&trait_type).copied().unwrap_or(1.0)
+    }
 }
 
 /// Java `CreatureStat._mpConsumeStat` / `_reuseStat` — the per-`magicType`

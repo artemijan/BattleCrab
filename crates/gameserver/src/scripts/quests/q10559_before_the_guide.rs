@@ -5,11 +5,29 @@
 //! Java, so nobody could begin; the awakening before it (10556 or 10557) is
 //! asked for instead. Herphah's last page was never shown.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Press::AcceptAs,
+    TalkPage,
+    When::{Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const MONK_OF_CHAOS: i32 = 33880;
 const HERPHAH: i32 = 34362;
 const BALTHUS_KNIGHT_BRACLET: i32 = 48277;
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[("quest_accept", AcceptAs("monk_chaos_q10559_04.htm"))];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (MONK_OF_CHAOS, Created, "monk_chaos_q10559_01.htm"),
+    (MONK_OF_CHAOS, Started, "monk_chaos_q10559_05.htm"),
+    (ANY, Created, "herphah_q10559_01.htm"),
+    (ANY, Started, "herphah_q10559_02.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10559BeforeTheGuide;
 
@@ -44,37 +62,12 @@ impl QuestScript for Q10559BeforeTheGuide {
         .then(|| "monk_chaos_q10559_02.htm".to_string())
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "quest_accept" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                Some("monk_chaos_q10559_04.htm".to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (MONK_OF_CHAOS, _) if ctx.is_created() => "monk_chaos_q10559_01.htm",
-            (_, _) if ctx.is_created() => "herphah_q10559_01.htm",
-            (MONK_OF_CHAOS, _) if ctx.is_started() => "monk_chaos_q10559_05.htm",
-            (_, _) if ctx.is_started() => "herphah_q10559_02.htm",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_menu_select(&self, ctx: &mut QuestCtx, ask: i32, reply: i32) {

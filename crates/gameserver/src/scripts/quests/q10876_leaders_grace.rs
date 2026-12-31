@@ -5,6 +5,12 @@
 //! gemstone of the player's was taken, as the quest's own. Nothing gives the
 //! stew, in Java either: its recipe is missing.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, Holds, MinLevel},
+    StartRule, TalkPage,
+    When::{Completed, Created, Meets, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const SANTIAGO: i32 = 34138;
@@ -21,6 +27,22 @@ fn ready(ctx: &QuestCtx) -> bool {
     ctx.quest_items_count(SPECIAL_FISH_STEW) >= STEWS
         && ctx.quest_items_count(R_GRADE_GEMSTONE) >= GEMSTONES
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34138-00.htm"),
+    (Begun("Q10873_ExaltedReachingAnotherLevel"), "34138-00.htm"),
+    (Holds(LIONEL_HUNTERS_LIST_PART_4.0, 1), "34138-00.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "34138-01.htm"),
+    (ANY, Meets(ready), "34138-06.html"),
+    (ANY, Started, "34138-05.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10876LeadersGrace;
 
 impl QuestScript for Q10876LeadersGrace {
@@ -48,11 +70,8 @@ impl QuestScript for Q10876LeadersGrace {
         &[SPECIAL_FISH_STEW]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || ctx.other_quest_cond("Q10873_ExaltedReachingAnotherLevel") == 0
-            || !(ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_4.0) > 0))
-            .then(|| "34138-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -88,17 +107,7 @@ impl QuestScript for Q10876LeadersGrace {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34138-01.htm",
-            (_, _) if ctx.is_started() && ready(ctx) => "34138-06.html",
-            (_, _) if ctx.is_started() => "34138-05.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

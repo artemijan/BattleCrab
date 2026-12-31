@@ -2,6 +2,7 @@
 //! bag, client settings, UI layout, and the GM/admin flags.
 
 use bevy_ecs::component::Component;
+use commons::util::parsed_or;
 use rustc_hash::FxHashMap;
 
 /// The per-character key/value store (Java `PlayerVariables`, table
@@ -43,13 +44,9 @@ impl PlayerVariables {
         self.0.insert(key.to_string(), value.to_string());
     }
 
-    /// Java `AbstractVariables.getInt(key, default)` — a non-numeric or absent
-    /// value yields the default.
+    /// Java `AbstractVariables.getInt(key, default)`.
     pub fn get_int(&self, key: &str, default: i32) -> i32 {
-        self.0
-            .get(key)
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(default)
+        parsed_or(&self.0, key, default)
     }
 
     /// Java `AbstractVariables.set(key, value)`.
@@ -59,10 +56,7 @@ impl PlayerVariables {
 
     /// Java `AbstractVariables.getLong(key, default)`.
     pub fn get_long(&self, key: &str, default: i64) -> i64 {
-        self.0
-            .get(key)
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(default)
+        parsed_or(&self.0, key, default)
     }
 
     /// Java `AbstractVariables.set(key, long)`.

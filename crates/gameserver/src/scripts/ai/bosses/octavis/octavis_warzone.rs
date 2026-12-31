@@ -109,11 +109,7 @@ pub struct OctavisWarzone;
 
 /// 0 in the common arena, 1 in the extreme one.
 fn mode(ctx: &QuestCtx, world: i32) -> Option<usize> {
-    match ctx.instance_template(world) {
-        COMMON => Some(0),
-        EXTREME => Some(1),
-        _ => None,
-    }
+    ctx.is_extreme(world, COMMON, EXTREME).map(usize::from)
 }
 
 fn gladiators(mode: usize, gate: i32) -> String {

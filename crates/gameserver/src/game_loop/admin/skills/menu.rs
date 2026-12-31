@@ -5,6 +5,7 @@ use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::skills::SkillBook;
+use data::model::skill::Skill;
 use network::server_packets::sm_ids;
 
 use crate::game_loop::combat::target;
@@ -200,6 +201,14 @@ fn paged(rows: &[String], page: i32, bypass: &str) -> (String, String) {
     (body, pager)
 }
 
+/// A skill's icon and its name with `number` behind it, linked to `bypass`.
+fn skill_row(skill: &Skill, bypass: &str, number: i32) -> String {
+    format!(
+        "<tr><td height=40 width=40><img src=\"{}\" width=32 height=32></td><td width=190><font color=\"B09878\"><a action=\"bypass {bypass}\">{} ({number})</a></font></td></tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>",
+        skill.icon, skill.name
+    )
+}
+
 /// `adminAddClassSkills`: one row per skill id of the class's complete tree
 /// (Java collects them in a `FxHashSet`, so its order is unspecified; sorted by
 /// id here so the pages read the same twice running).
@@ -218,10 +227,8 @@ fn skill_class_page(world: &World, client_id: u32, class_id: i32, page: i32) {
         .into_iter()
         .filter_map(|id| world.data.skill_data.get(id, 1))
         .map(|skill| {
-            format!(
-                "<tr><td height=40 width=40><img src=\"{}\" width=32 height=32></td><td width=190><font color=\"B09878\"><a action=\"bypass admin_skill_add_list {enum_name} {}\">{} ({})</a></font></td></tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>",
-                skill.icon, skill.id, skill.name, skill.id
-            )
+            let bypass = format!("admin_skill_add_list {enum_name} {}", skill.id);
+            skill_row(skill, &bypass, skill.id)
         })
         .collect();
     let (body, pages) = paged(
@@ -262,10 +269,8 @@ fn skill_add_list_page(world: &World, client_id: u32, class_id: i32, skill_id: i
         .into_iter()
         .filter_map(|lvl| world.data.skill_data.get(skill_id, lvl))
         .map(|skill| {
-            format!(
-                "<tr><td height=40 width=40><img src=\"{}\" width=32 height=32></td><td width=190><font color=\"B09878\"><a action=\"bypass admin_add_skill {} {}\">{} ({})</a></font></td></tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>",
-                skill.icon, skill.id, skill.level, skill.name, skill.level
-            )
+            let bypass = format!("admin_add_skill {} {}", skill.id, skill.level);
+            skill_row(skill, &bypass, skill.level)
         })
         .collect();
     let (body, pages) = paged(

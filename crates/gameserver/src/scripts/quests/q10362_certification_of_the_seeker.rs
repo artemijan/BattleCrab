@@ -8,6 +8,12 @@
 //! counts already full, where no kill can finish it again. Here it moves
 //! only cond 1.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Finished, Levels},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -23,6 +29,25 @@ const CRAWLER: i32 = 22991;
 const GLOVES: i32 = 49;
 const MIN_LEVEL: i32 = 9;
 const MAX_LEVEL: i32 = 20;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33449-05.html"),
+    (
+        Finished(super::q10330_to_the_ruins_of_ye_sagira::QUEST_NAME),
+        "33449-05.html",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (LAKCIS, Created, "32977-01.htm"),
+    (LAKCIS, At(1), "32977-05.html"),
+    (CHESHA, At(1), "33449-01.html"),
+    (CHESHA, At(2), "33449-04.html"),
+    (NAGEL, At(3), "33450-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10362CertificationOfTheSeeker;
 
@@ -46,16 +71,8 @@ impl QuestScript for Q10362CertificationOfTheSeeker {
         &[STALKER, CRAWLER]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33449-05.html") {
-            return Some(html);
-        }
-        if !ctx.other_quest_completed(
-            crate::scripts::quests::q10330_to_the_ruins_of_ye_sagira::QUEST_NAME,
-        ) {
-            return Some("33449-05.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -65,15 +82,7 @@ impl QuestScript for Q10362CertificationOfTheSeeker {
         match event {
             "32977-02.htm" | "32977-03.htm" | "33449-02.html" => Some(event.to_string()),
             "32977-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.set_memo_state_ex(STALKER, 0);
                     ctx.set_memo_state_ex(CRAWLER, 0);
                 }
@@ -124,25 +133,8 @@ impl QuestScript for Q10362CertificationOfTheSeeker {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let mut html = ctx.no_quest_html();
-        if ctx.is_created() {
-            if ctx.npc_id == LAKCIS {
-                html = "32977-01.htm".to_string();
-            }
-        } else if ctx.is_started() {
-            match (ctx.npc_id, ctx.cond()) {
-                (LAKCIS, 1) => html = "32977-05.html".to_string(),
-                (CHESHA, 1) => html = "33449-01.html".to_string(),
-                (CHESHA, 2) => html = "33449-04.html".to_string(),
-                (NAGEL, 3) => html = "33450-01.html".to_string(),
-                _ => {}
-            }
-        } else {
-            html = ctx.already_completed_html();
-        }
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

@@ -4,8 +4,7 @@
 //! Certificates of Life each. F217.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills;
 
 const CERTIFICATE_OF_LIFE: i32 = 30385;
 const MIN_LEVEL: i32 = 90;
@@ -83,12 +82,7 @@ impl QuestScript for GardenDaily {
         match event.strip_prefix(&format!("{}-", self.npc[0]))? {
             "02.htm" => {}
             "03.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "06.html" if ctx.is_cond(2) => {
                 ctx.give_items(CERTIFICATE_OF_LIFE, 2);
@@ -101,14 +95,8 @@ impl QuestScript for GardenDaily {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(self.done_today.to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today(self.done_today) {
+            return Some(answer);
         }
         let page = if ctx.is_created() {
             "01.htm"
@@ -121,23 +109,7 @@ impl QuestScript for GardenDaily {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.retarget_random_party_member(1, 3) {
-            return;
-        }
-        let key = ctx.npc_id.to_string();
-        let kills = ctx.get_int(&key);
-        if kills < self.needed {
-            ctx.set_var(&key, (kills + 1).to_string());
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
-        ctx.send_npc_log_list();
-        if self
-            .monsters
-            .iter()
-            .all(|id| ctx.get_int(&id.to_string()) >= self.needed)
-        {
-            ctx.set_cond(2, true);
-        }
+        kills::advance_by_one_of(ctx, 1, (self.monsters, self.needed), true);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

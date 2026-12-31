@@ -4,9 +4,12 @@
 //! ([`write_item_row`](crate::enter_world::write_item_row)). Only
 //! the personal warehouse (`whType = PRIVATE = 1`) is wired.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, Str},
+    Opcode,
+};
+
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
 
@@ -26,8 +29,7 @@ pub fn warehouse_deposit_list(
     items: &[(&ItemInstance, &ItemTemplate)],
     owner: &crate::enter_world::OwnerRows,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::WAREHOUSE_DEPOSIT_LIST);
+    let mut w = opcodes::WAREHOUSE_DEPOSIT_LIST.writer();
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i32(i32::from(wh_type));
@@ -57,8 +59,7 @@ pub fn warehouse_withdrawal_list(
     items: &[(&ItemInstance, &ItemTemplate)],
     owner: &crate::enter_world::OwnerRows,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::WAREHOUSE_WITHDRAW_LIST);
+    let mut w = opcodes::WAREHOUSE_WITHDRAW_LIST.writer();
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i16(0);
@@ -82,14 +83,7 @@ pub fn warehouse_withdrawal_list(
 /// `serverpackets/PackageToList` — the freight "send to" chooser: every other
 /// character on the account, by object id and name.
 pub fn package_to_list(chars: &[(i32, String)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PACKAGE_TO_LIST);
-    w.write_i32(chars.len() as i32);
-    for (object_id, name) in chars {
-        w.write_i32(*object_id);
-        w.write_string(name);
-    }
-    w.into_bytes()
+    opcodes::PACKAGE_TO_LIST.rows(chars, |(object_id, name)| [I32(*object_id), Str(name)])
 }
 
 /// `serverpackets/PackageSendableList` — the sender's freightable items and
@@ -105,8 +99,7 @@ pub fn package_sendable_list(
     items: &[(&ItemInstance, &ItemTemplate)],
     owner: &crate::enter_world::OwnerRows,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PACKAGE_SENDABLE_LIST);
+    let mut w = opcodes::PACKAGE_SENDABLE_LIST.writer();
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i32(items.len() as i32);

@@ -4,6 +4,12 @@
 //! 99 while Lionel's second test is on. F176 on the start button. The Ceremony
 //! of Chaos counts too.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::exalted::{self, PROOF_OF_BATTLE};
 
@@ -17,6 +23,21 @@ const MIN_LEVEL: i32 = 99;
 
 const NEEDED: i64 = 100;
 const MAIN: &str = "Q10817_ExaltedOneWhoOvercomesTheLimit";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "31688-02.html"),
+    (Begun(MAIN), "31688-03.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "31688-01.htm"),
+    (ANY, At(1), "31688-07.html"),
+    (ANY, At(2), "31688-08.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10819ForHonor;
 
 impl QuestScript for Q10819ForHonor {
@@ -44,14 +65,8 @@ impl QuestScript for Q10819ForHonor {
         &[PROOF_OF_BATTLE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("31688-02.html".to_string())
-        } else if ctx.other_quest_cond(MAIN) == 0 {
-            Some("31688-03.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -61,14 +76,7 @@ impl QuestScript for Q10819ForHonor {
         match event {
             "31688-04.htm" | "31688-05.htm" => {}
             "31688-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "31688-09.html" if ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {
@@ -94,18 +102,8 @@ impl QuestScript for Q10819ForHonor {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "31688-01.htm",
-            (_, 1) if ctx.is_started() => "31688-07.html",
-            (_, 2) if ctx.is_started() => "31688-08.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn handles_olympiad_results(&self) -> bool {

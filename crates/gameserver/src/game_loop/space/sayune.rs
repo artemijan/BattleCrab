@@ -98,10 +98,7 @@ pub(crate) fn fly_move_start_task(world: &mut World, object_id: i32, zone: usize
 
 /// Java `isInsideZone(ZoneId.SAYUNE)`.
 pub(crate) fn in_sayune_zone(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<ZoneFlags>(&object_id)
-        .is_some_and(|f| f.sayune)
+    world.comp_is::<ZoneFlags>(object_id, |f| f.sayune)
 }
 
 /// Java `Player.hasRequests()` — any `AbstractRequest` open. Of Java's request

@@ -2,7 +2,15 @@
 //! `dist/game/data/scripts/quests/Q10395_NotATraitor/`: Leo wants fifty Oel
 //! Mahums (three kills in four count), and Kelios pays.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, Levels, NotRace},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSpFrom, Finish, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10395_NotATraitor";
@@ -20,6 +28,30 @@ const MIN_LEVEL: i32 = 46;
 const MAX_LEVEL: i32 = 52;
 const ERTHEIA: i32 = 6;
 const ELIMINATE_THE_OEL_MAHUM_MONSTERS: i32 = 539511;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "33863-06.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33863-05.htm"),
+    (
+        Finished(super::q10394_mutual_benefit::QUEST_NAME),
+        "33863-05.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33863-02.htm", Show),
+    ("33863-03.htm", Show),
+    ("33863-04.htm", Accept),
+    (
+        "33862-03.html",
+        Do(
+            2,
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 8419210, 907)],
+        ),
+    ),
+];
 
 pub struct Q10395NotATraitor;
 
@@ -43,44 +75,12 @@ impl QuestScript for Q10395NotATraitor {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("33863-06.html".to_string());
-        }
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33863-05.htm") {
-            return Some(html);
-        }
-        (!ctx.other_quest_completed(crate::scripts::quests::q10394_mutual_benefit::QUEST_NAME))
-            .then(|| "33863-05.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33863-02.htm" | "33863-03.htm" => Some(event.to_string()),
-            "33863-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                Some(event.to_string())
-            }
-            "33862-03.html" if ctx.is_cond(2) => {
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(8419210, 907);
-                }
-                Some(event.to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -114,13 +114,11 @@ impl QuestScript for Q10395NotATraitor {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(
-            ELIMINATE_THE_OEL_MAHUM_MONSTERS,
-            true,
-            ctx.get_int("killedMonsters"),
-        )]
+        kills::log(
+            ctx,
+            1,
+            (ELIMINATE_THE_OEL_MAHUM_MONSTERS, true),
+            "killedMonsters",
+        )
     }
 }

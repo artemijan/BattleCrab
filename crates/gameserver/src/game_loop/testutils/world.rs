@@ -1,6 +1,7 @@
 //! Worlds to test in, and the ground they stand on.
 
 use super::*;
+use commons::config::IniSection;
 use commons::config::PropertiesParser;
 use data::config::flood_protector::FloodProtectorsConfig;
 

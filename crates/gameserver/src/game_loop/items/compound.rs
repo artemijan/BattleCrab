@@ -48,11 +48,7 @@ fn item_id(world: &World, player: i32, object_id: i32) -> Option<i32> {
 }
 
 fn is_stackable(world: &World, item_id: i32) -> bool {
-    world
-        .data
-        .item_data
-        .get(item_id)
-        .is_some_and(|t| t.is_stackable)
+    world.item_is(item_id, |t| t.is_stackable)
 }
 
 /// The same item in both slots is allowed only for a stack of two or more.
@@ -81,10 +77,7 @@ fn remove_request(world: &mut World, player: i32) {
 }
 
 fn request(world: &World, player: i32) -> Option<CompoundRequest> {
-    world
-        .objects
-        .get_component::<CompoundRequest>(&player)
-        .copied()
+    world.comp_opt::<CompoundRequest>(player).copied()
 }
 
 /// `RequestNewEnchantPushOne` (ex 0xF4): the first slot, which opens the

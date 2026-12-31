@@ -16,8 +16,12 @@ use tracing::info;
 
 pub const DAILY_MISSION_FILE: &str = "data/DailyMission.xml";
 
-/// The handler a reward names (`DailyMissionMasterHandler`'s registry).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// The handler a reward names, by the `<handler name>` Java registers it under
+/// (`DailyMissionMasterHandler`).
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "lowercase")]
 pub enum MissionHandler {
     /// `LevelDailyMissionHandler`: reach `minLevel`.
     Level,
@@ -41,25 +45,6 @@ pub enum MissionHandler {
     JoinClan,
     /// No handler: none named, or a name Java doesn't register.
     None,
-}
-
-impl MissionHandler {
-    /// The `<handler name>` Java registers each handler under.
-    fn from_name(name: &str) -> Self {
-        match name {
-            "level" => Self::Level,
-            "loginweekend" => Self::LoginWeekend,
-            "loginmonth" => Self::LoginMonth,
-            "quest" => Self::Quest,
-            "olympiad" => Self::Olympiad,
-            "siege" => Self::Siege,
-            "ceremonyofchaos" => Self::CeremonyOfChaos,
-            "boss" => Self::Boss,
-            "fishing" => Self::Fishing,
-            "joinclan" => Self::JoinClan,
-            _ => Self::None,
-        }
-    }
 }
 
 /// Java `DailyMissionDataHolder`.
@@ -142,8 +127,7 @@ impl DailyMissionData {
                     }
                     "handler" => {
                         if let Some(m) = cur.as_mut() {
-                            m.handler = xml::attr_str(&e, "name")
-                                .map_or(MissionHandler::None, |n| MissionHandler::from_name(&n));
+                            m.handler = xml::attr_parse(&e, "name").unwrap_or(MissionHandler::None);
                         }
                     }
                     "param" => text = xml::attr_str(&e, "name").map(Text::Param),

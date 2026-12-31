@@ -5,7 +5,12 @@
 //! button. F237: the officer gave his blessings by a number the client sends,
 //! and the last of them crashed.
 
+use crate::game_loop::quests::tables::{
+    Cond::{MaxLevel, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 const KETRA_ORC_SHAMAN: i32 = 32499;
 const KETRA_ORC_SUPPORTER: i32 = 32502;
@@ -69,6 +74,23 @@ fn bless(ctx: &mut QuestCtx, event: &str) -> Option<&'static str> {
         Some("32509-10.html")
     }
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32499-03.html"),
+    (MaxLevel(MAX_LEVEL), "32499-04.html"),
+];
+
+const QUEST_ITEMS: &[i32] = &[
+    SPEAR_OF_SILENOS,
+    SPEAR_OF_SILENOS_REINFORCED,
+    SPEAR_OF_SILENOS_COMPLETED,
+    WEAPON_UPGRADE_STAGE_1,
+    WEAPON_UPGRADE_STAGE_2,
+    PAILAKA_INSTANT_SHIELD,
+    QUICK_HEALING_POTION,
+];
+
 pub struct Q00144PailakaInjuredDragon;
 
 impl QuestScript for Q00144PailakaInjuredDragon {
@@ -105,25 +127,11 @@ impl QuestScript for Q00144PailakaInjuredDragon {
     }
 
     fn quest_items(&self) -> &[i32] {
-        &[
-            SPEAR_OF_SILENOS,
-            SPEAR_OF_SILENOS_REINFORCED,
-            SPEAR_OF_SILENOS_COMPLETED,
-            WEAPON_UPGRADE_STAGE_1,
-            WEAPON_UPGRADE_STAGE_2,
-            PAILAKA_INSTANT_SHIELD,
-            QUICK_HEALING_POTION,
-        ]
+        QUEST_ITEMS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("32499-03.html".to_string())
-        } else if ctx.player_level() > MAX_LEVEL {
-            Some("32499-04.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -134,14 +142,7 @@ impl QuestScript for Q00144PailakaInjuredDragon {
             "32499-05.html" | "32499-06.html" | "32499-07.html" | "32499-11.html"
             | "32502-02.html" | "32502-03.html" | "32502-04.html" | "32502-07.html" => {}
             "32499-08.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32502-05.html" if ctx.is_cond(2) => {
                 ctx.set_cond(3, true);
@@ -233,12 +234,7 @@ impl QuestScript for Q00144PailakaInjuredDragon {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() {
-            return;
-        }
-        if ctx.is_cond(3) {
-            ctx.set_cond(4, true);
-        }
+        kills::advance(ctx, 3);
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

@@ -137,9 +137,7 @@ pub(crate) fn ids(world: &World, oid: i32) -> Vec<i32> {
 
 /// `Fence.setState`.
 pub(crate) fn set_state(world: &mut World, oid: i32, state: FenceState) {
-    if let Some(fence) = world.objects.get_component_mut::<Fence>(&oid) {
-        fence.state = state;
-    }
+    world.comp_edit(oid, |fence: &mut Fence| fence.state = state);
     apply(world, oid);
 }
 

@@ -4,6 +4,15 @@
 //! F176: the start button checks nothing; the port checks race, level and
 //! class.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Levels, Mage, Race},
+    Press::{Accept, Show, ShowAndDo},
+    StartRule,
+    Step::{ExpSpFrom, Finish, StoryReward},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 
@@ -24,19 +33,39 @@ const MONSTERS: [i32; 11] = [
     21561, // Sacrificed Man
 ];
 pub(in crate::scripts) const MIN_LEVEL: i32 = 65;
-const MAX_LEVEL: i32 = 70;
-const ERTHEIA: i32 = 6;
+pub(in crate::scripts) const MAX_LEVEL: i32 = 70;
+pub(in crate::scripts) const ERTHEIA: i32 = 6;
 const KILL_COUNT: &str = "KillCount";
-const KILL_THE_UNDEAD: i32 = 579311;
+const KILL_THE_UNDEAD: (i32, bool) = (579311, true);
 
-/// Race, level and class — the start conditions 10793 and 10794 share.
-pub(in crate::scripts) fn ertheia_mage_start_condition_html(ctx: &mut QuestCtx) -> Option<String> {
-    if ctx.player_race() != ERTHEIA {
-        return Some("33849-00.htm".to_string());
-    }
-    let refused = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "").is_some() || !ctx.is_mage_class();
-    refused.then(|| "33849-01.htm".to_string())
-}
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33849-03.htm", Show),
+    ("33849-04.htm", Show),
+    ("33849-05.htm", Accept),
+    (
+        "33849-08.html",
+        ShowAndDo(
+            2,
+            &[StoryReward, ExpSpFrom(MIN_LEVEL, 86636593, 226), Finish],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33849-02.htm"),
+    (ANY, At(1), "33849-06.html"),
+    (ANY, Started, "33849-07.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33849-00.htm"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33849-01.htm"),
+    (Mage, "33849-01.htm"),
+];
 
 pub struct Q10793SaveTheSouls;
 
@@ -60,54 +89,16 @@ impl QuestScript for Q10793SaveTheSouls {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ertheia_mage_start_condition_html(ctx)
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33849-03.htm" | "33849-04.htm" => {}
-            "33849-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33849-08.html" => {
-                if ctx.is_started() && ctx.is_cond(2) {
-                    ctx.give_story_quest_reward();
-                    if ctx.player_level() >= MIN_LEVEL {
-                        ctx.add_exp_and_sp(86636593, 226);
-                    }
-                    ctx.exit_quest(false, true);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            "33849-02.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33849-06.html"
-            } else {
-                "33849-07.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        })
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -115,10 +106,6 @@ impl QuestScript for Q10793SaveTheSouls {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let count = ctx.get_int(KILL_COUNT);
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) || count == 0 {
-            return Vec::new();
-        }
-        vec![(KILL_THE_UNDEAD, true, count)]
+        kills::log_begun(ctx, 1, KILL_THE_UNDEAD, KILL_COUNT)
     }
 }

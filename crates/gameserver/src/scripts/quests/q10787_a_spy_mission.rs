@@ -10,6 +10,12 @@
 //! at a box. F176: the start button checks nothing; the port checks race,
 //! level and 10786.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Finished, Levels, Race},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10787_ASpyMission";
@@ -22,6 +28,25 @@ const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 65;
 const ERTHEIA: i32 = 6;
 const ITEMGET_CHANCE: i32 = 30;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33867-00.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33867-01.htm"),
+    (
+        Finished(super::q10786_resident_problem_solver::QUEST_NAME),
+        "33867-01.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (SHUVANN, Created, "33867-02.htm"),
+    (SHUVANN, At(1), "33867-06.html"),
+    (SHUVANN, Started, "33867-07.html"),
+    (SHUVANN, Completed, ALREADY_COMPLETED),
+    (ANY, At(1), "33994-01.html"),
+];
 
 pub struct Q10787ASpyMission;
 
@@ -45,17 +70,8 @@ impl QuestScript for Q10787ASpyMission {
         &[EMBRYO_MISSIVES]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some("33867-00.html".to_string());
-        }
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33867-01.htm") {
-            return Some(html);
-        }
-        (!ctx.other_quest_completed(
-            crate::scripts::quests::q10786_resident_problem_solver::QUEST_NAME,
-        ))
-        .then(|| "33867-01.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -66,14 +82,7 @@ impl QuestScript for Q10787ASpyMission {
         match event {
             "33867-03.htm" | "33867-04.htm" => {}
             "33867-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33994-02.html" => {
                 if ctx.npc_id != SUSPICIOUS_BOX {
@@ -115,25 +124,7 @@ impl QuestScript for Q10787ASpyMission {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.npc_id == SHUVANN {
-            if ctx.is_created() {
-                "33867-02.htm".to_string()
-            } else if ctx.is_started() {
-                if ctx.is_cond(1) {
-                    "33867-06.html"
-                } else {
-                    "33867-07.html"
-                }
-                .to_string()
-            } else {
-                ctx.already_completed_html()
-            }
-        } else if ctx.is_started() && ctx.is_cond(1) {
-            "33994-01.html".to_string()
-        } else {
-            ctx.no_quest_html()
-        })
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

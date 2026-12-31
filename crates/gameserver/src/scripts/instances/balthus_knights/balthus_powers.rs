@@ -168,11 +168,6 @@ impl QuestScript for FaeronVillage {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event == "enterInstance"
-            && ctx.with_other_quest(WINDS_OF_FATE, |q| q.is_started()) == Some(true)
-        {
-            ctx.enter_instance(280);
-        }
-        None
+        super::enter_for_quest(ctx, event, WINDS_OF_FATE, 280)
     }
 }

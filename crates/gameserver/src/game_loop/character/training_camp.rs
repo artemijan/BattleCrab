@@ -239,10 +239,7 @@ pub(crate) fn handle_room_end(world: &mut World, client_id: u32) {
 /// Where the character save puts a character: its return spot while it
 /// trains (Java saves `_lastLoc` when set).
 pub(crate) fn saved_position(world: &World, oid: i32) -> Option<(i32, i32, i32)> {
-    world
-        .objects
-        .get_component::<InTrainingCamp>(&oid)
-        .map(|t| t.return_pos)
+    world.comp_opt::<InTrainingCamp>(oid).map(|t| t.return_pos)
 }
 
 /// `DailyResetManager.resetTrainingCamp`: with the camp on, every account's

@@ -15,6 +15,12 @@
 //! 50-bead deals until a loss or the prize button. F176: the start button checks
 //! nothing; the port checks Wilbert's level 50.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00663_SeductiveWhispers";
@@ -42,6 +48,15 @@ const GAME: &str = "game";
 const PLAYER_CARD: &str = "playerCard";
 const NPC_CARD: &str = "npcCard";
 const WIN_COUNT: &str = "winCount";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30846-lvl.html")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "30846-01.htm"),
+    (ANY, Started, "30846-09.html"),
+];
 
 pub struct Q00663SeductiveWhispers;
 
@@ -232,19 +247,12 @@ impl QuestScript for Q00663SeductiveWhispers {
         &MOBS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "30846-lvl.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            "30846-01.htm".to_string()
-        } else if ctx.is_started() {
-            "30846-09.html".to_string()
-        } else {
-            ctx.no_quest_html()
-        })
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -258,14 +266,7 @@ impl QuestScript for Q00663SeductiveWhispers {
             "30846-02.htm" | "30846-04.htm" | "30846-05.html" | "30846-11.html"
             | "30846-12.html" | "30846-14.html" | "30846-19.html" => {}
             "30846-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30846-10.html" => ctx.exit_quest(true, true),
             "30846-06.html" if started => {

@@ -25,7 +25,7 @@ use crate::db::admin::{
 };
 use crate::db::characters::{self, CharacterSummary};
 use crate::error::{ApiError, ApiResult};
-use crate::routes::{require_admin, validate_password};
+use crate::routes::{audit_admin, require_admin, validate_password};
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -65,12 +65,10 @@ fn assert_outranks(actor: &Account, target_level: i32) -> ApiResult<()> {
 
 /// The GM audit record of a ban or an unban.
 fn audit_access_level(event: &str, actor: &Account, target: &Account, level: i32) {
-    commons::audit::record(
-        commons::audit::Category::GmAudit,
+    audit_admin(
+        event,
+        actor,
         serde_json::json!({
-            "event": event,
-            "source": "dashboard",
-            "admin": actor.subject(),
             "target": target.login.as_deref().unwrap_or_else(|| target.subject()),
             "previous_level": target.access_level,
             "access_level": level,
@@ -270,12 +268,10 @@ async fn create_game_account(
     );
     // GmAudit, not Accounting: one person acting on the game's access levels is
     // the same class of event as a `//` command in-game.
-    commons::audit::record(
-        commons::audit::Category::GmAudit,
+    audit_admin(
+        "create_gm_game_account",
+        &actor,
         serde_json::json!({
-            "event": "create_gm_game_account",
-            "source": "dashboard",
-            "admin": actor.subject(),
             "target": login,
             "access_level": actor.access_level,
         }),
@@ -346,12 +342,10 @@ async fn set_game_account_password(
     );
     // The record that answers "who changed my password" — the single most
     // likely question to reach a support inbox.
-    commons::audit::record(
-        commons::audit::Category::GmAudit,
+    audit_admin(
+        "set_game_account_password",
+        &actor,
         serde_json::json!({
-            "event": "set_game_account_password",
-            "source": "dashboard",
-            "admin": actor.subject(),
             "target": login,
         }),
     );

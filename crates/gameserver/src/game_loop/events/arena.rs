@@ -12,17 +12,13 @@ use network::server_packets::{self, SmParam, sm_ids};
 
 /// `Player.setTeam`: the aura, shown at once.
 pub(super) fn set_team(world: &mut World, player: i32, team: u8) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
-        p.team = team;
-    }
+    world.comp_edit(player, |p: &mut Player| p.team = team);
     crate::game_loop::character::player_info::broadcast_user_info(world, player);
     servitor::broadcast_team_to_summons(world, player);
 }
 
 pub(super) fn set_registered(world: &mut World, player: i32, value: bool) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
-        p.registered_on_event = value;
-    }
+    world.comp_edit(player, |p: &mut Player| p.registered_on_event = value);
 }
 
 /// Signed up for, or fighting in, anything that moves the player about.

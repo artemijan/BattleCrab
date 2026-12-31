@@ -7,9 +7,13 @@
 //! anyone who had talked to Hadel once, the reward page thanked at any step,
 //! and a party's kill could fall to a member who had finished.
 
+use crate::game_loop::quests::tables::{
+    ANY, DONE_FOR_TODAY, TalkPage,
+    When::{At, Created, DoneToday, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q00561_basic_mission_harnak_underground_ruins;
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00580_BeyondTheMemories";
@@ -31,6 +35,14 @@ const KILLS: &str = "AncientGhosts";
 const HARNAK_UNDERGROUND_RUINS: (i32, i32, i32) = (-114700, 147909, -7715);
 /// `NpcStringId.DEFEAT_MONSTERS_IN_THE_UNDERGROUND_RUINS`.
 const DEFEAT_MONSTERS: i32 = 58011;
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, DONE_FOR_TODAY),
+    (ANY, Created, "33344-01.htm"),
+    (ANY, At(1), "33344-04.htm"),
+    (ANY, Started, "33344-05.html"),
+];
 
 pub struct Q00580BeyondTheMemories;
 
@@ -69,14 +81,7 @@ impl QuestScript for Q00580BeyondTheMemories {
         match event {
             "33344-02.htm" | "33344-03.htm" => {}
             "33344-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "gotoharnak" => {
                 if ctx.is_started() {
@@ -95,25 +100,8 @@ impl QuestScript for Q00580BeyondTheMemories {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = if ctx.is_created() {
-            "33344-01.htm"
-        } else if ctx.is_cond(1) {
-            "33344-04.htm"
-        } else {
-            "33344-05.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -130,9 +118,6 @@ impl QuestScript for Q00580BeyondTheMemories {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(DEFEAT_MONSTERS, true, ctx.get_int(KILLS))]
+        kills::log(ctx, 1, (DEFEAT_MONSTERS, true), KILLS)
     }
 }

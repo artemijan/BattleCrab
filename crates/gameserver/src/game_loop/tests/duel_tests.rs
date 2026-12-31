@@ -2,6 +2,7 @@
 //! consequence-free ending.
 
 use super::*;
+use data::model::Player;
 
 use crate::game_loop::combat::duel::{self, DuelResult};
 use data::model::components::social::DuelRef;
@@ -44,10 +45,7 @@ fn challenge(world: &mut World, from_cid: u32, target: i32, party_duel: bool) {
 
 /// Whether a request is waiting on `oid` (Java `_activeRequester`).
 fn has_requester(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::Player>(&oid)
-        .is_some_and(|p| p.active_request.is_some())
+    world.comp_is::<Player>(oid, |p| p.active_request.is_some())
 }
 
 const ACCEPT: i32 = 1;

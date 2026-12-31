@@ -6,7 +6,9 @@
 //! someone in the party went to whoever broke the egg. Round 22: Filaur
 //! takes the fragments only with all twenty in the bag, as Java's talk asks.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::model::quest::state;
 
 const AMER: i32 = 33092;
@@ -16,6 +18,9 @@ const PROOF_OF_FIDELITY: i32 = 19450;
 const TEREDOR_EGG_FRAGMENT: i32 = 17735;
 const FRAGMENTS: i64 = 20;
 const MIN_LEVEL: i32 = 85;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30535-00.html")];
 
 pub struct Q00460PreciousResearchMaterial;
 
@@ -50,8 +55,8 @@ impl QuestScript for Q00460PreciousResearchMaterial {
         &[TEREDOR_EGG_FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "30535-00.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -89,10 +94,6 @@ impl QuestScript for Q00460PreciousResearchMaterial {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.retarget_random_party_member(1, 3)
-            && ctx.give_item_randomly_without_npc(TEREDOR_EGG_FRAGMENT, 1, FRAGMENTS, 0.7, true)
-        {
-            ctx.set_cond(2, true);
-        }
+        kills::collect_by_one(ctx, (1, 3), (TEREDOR_EGG_FRAGMENT, FRAGMENTS, 0.7));
     }
 }

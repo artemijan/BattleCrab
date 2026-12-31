@@ -154,7 +154,7 @@ pub(crate) fn start_casting(
         broadcast::broadcast_including_self(
             world,
             object_id,
-            &network::enter_world::ex_rotation(object_id, heading),
+            &network::server_packets::ex_rotation(object_id, heading),
         );
     }
 
@@ -363,7 +363,7 @@ pub(crate) fn stop_casting(world: &mut World, object_id: i32) {
     // Java `stopChanneling()` runs off the same stop path.
     stop_channelizing(world, object_id);
     run_queued_action(world, object_id, true);
-    crate::game_loop::social::couple_action::on_finish_casting(world, object_id);
+    crate::game_loop::social::couple_action::on_next_action(world, object_id, true);
 }
 
 /// `startCasting`'s fame and clan reputation consumes: the skill's

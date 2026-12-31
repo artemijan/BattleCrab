@@ -113,20 +113,6 @@ pub(crate) async fn load_offline_traders(db: &DatabaseConnection) -> Vec<Offline
     }
     out
 }
-/// `ClanTable`'s boot restore: every `clan_data` row + its member roster
-/// from `characters WHERE clanid=?` (Java `Clan.restore`).
-/// `SELECT * FROM buylists` — the stock counters `BuyListData.load` restores
-/// after parsing the XML. Rows for lists or items the datapack no longer
-/// declares are dropped on the game thread, where the lists are.
-pub(crate) async fn load_buy_list_stock(db: &DatabaseConnection) -> Vec<(i32, i32, i64, i64)> {
-    entity::buylists::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| (r.buylist_id, r.item_id, r.count, r.next_restock_time))
-        .collect()
-}
 
 /// `ItemCommissionManager`'s constructor: every `commission_items` row paired
 /// with its `items` row (`loc = COMMISSION`). A row whose item is gone is

@@ -6,9 +6,19 @@
 //! F237: the reward button paid at any step, and the quest could be done once
 //! only, though its pages treat it as a daily one.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::{FactionLevel, Finished, MinLevel},
+    DONE_FOR_TODAY,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, FactionPoints, FinishDaily, Give},
+    TalkPage,
+    When::{At, Created, DoneToday, Started},
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
-use data::model::quest::state;
 
 const FERIN: i32 = 34054;
 pub(in crate::scripts) const HARPE: i32 = 23561;
@@ -54,6 +64,40 @@ const ESSENCE_OF_EVIL_THOUGHTS: i32 = 48006;
 const WIND_CRYSTAL: i32 = 47259;
 const MIN_LEVEL: i32 = 102;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34054-00.htm"),
+    (Finished("Q10832_EnergyOfSadnessAndAnger"), "34054-00.htm"),
+    (FactionLevel(Faction::UnworldlyVisitors, 4), "34054-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34054-02.htm", Show),
+    ("34054-03.htm", Show),
+    ("34054-04.htm", Accept),
+    (
+        "34054-07.html",
+        Do(
+            2,
+            &[
+                Give(WIND_CRYSTAL, 3),
+                ExpSp(5_555_356_987, 5_555_340),
+                FactionPoints(Faction::UnworldlyVisitors, 100),
+                FinishDaily,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, DONE_FOR_TODAY),
+    (ANY, Created, "34054-01.htm"),
+    (ANY, At(1), "34054-05.html"),
+    (ANY, Started, "34054-06.html"),
+];
+
 pub struct Q00743AtTheAltarOfOblivion;
 
 impl QuestScript for Q00743AtTheAltarOfOblivion {
@@ -92,63 +136,19 @@ impl QuestScript for Q00743AtTheAltarOfOblivion {
     /// Java's `ON_PLAYER_ITEM_ADD` on the essence, for one got any other way
     /// than the kill below (which moves the step itself).
     fn on_item_add(&self, ctx: &mut QuestCtx, _item_id: i32) {
-        if ctx.has_qs() && ctx.is_cond(1) && ctx.quest_items_count(ESSENCE_OF_EVIL_THOUGHTS) > 0 {
-            ctx.set_cond(2, true);
-        }
+        kills::advance_holding(ctx, 1, ESSENCE_OF_EVIL_THOUGHTS, 1);
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed("Q10832_EnergyOfSadnessAndAnger")
-            || ctx.faction_level(Faction::UnworldlyVisitors) < 4)
-            .then(|| "34054-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34054-02.htm" | "34054-03.htm" => {}
-            "34054-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34054-07.html" if ctx.is_cond(2) => {
-                ctx.give_items(WIND_CRYSTAL, 3);
-                ctx.add_exp_and_sp(5_555_356_987, 5_555_340);
-                ctx.add_faction_points(Faction::UnworldlyVisitors, 100);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34054-01.htm",
-            (_, 1) if ctx.is_started() => "34054-05.html",
-            (_, _) if ctx.is_started() => "34054-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

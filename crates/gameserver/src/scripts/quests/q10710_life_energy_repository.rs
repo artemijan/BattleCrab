@@ -9,6 +9,12 @@
 //! it had nothing for. The port uses 33962 and takes "action" only from it.
 //! F176: the start button checks nothing; the port checks level and 10406.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED,
+    Cond::{Finished, Levels},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10710_LifeEnergyRepository";
@@ -27,6 +33,23 @@ const EMBRYO_LOC: [(i32, i32, i32); 5] = [
 const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 65;
 const THE_REPOSITORY_IS_ATTACKED_FIGHT_FIGHT: i32 = 1802496;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33867-08.htm"),
+    (
+        Finished(super::q10406_before_darkness_bears_fruit::QUEST_NAME),
+        "33867-08.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (SHUVANN, Created, "33867-01.htm"),
+    (SHUVANN, At(1), "33867-05.html"),
+    (SHUVANN, Started, "33867-06.html"),
+    (SHUVANN, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10710LifeEnergyRepository;
 
@@ -50,14 +73,8 @@ impl QuestScript for Q10710LifeEnergyRepository {
         &[FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33867-08.htm") {
-            return Some(html);
-        }
-        (!ctx.other_quest_completed(
-            crate::scripts::quests::q10406_before_darkness_bears_fruit::QUEST_NAME,
-        ))
-        .then(|| "33867-08.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -85,14 +102,7 @@ impl QuestScript for Q10710LifeEnergyRepository {
         match event {
             "33867-02.htm" | "33867-03.htm" => {}
             "33867-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33867-07.html" if ctx.is_started() && ctx.is_cond(2) => {
                 ctx.exit_quest(false, true);
@@ -106,22 +116,7 @@ impl QuestScript for Q10710LifeEnergyRepository {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.npc_id != SHUVANN {
-            return Some(ctx.no_quest_html());
-        }
-        Some(if ctx.is_created() {
-            "33867-01.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33867-05.html"
-            } else {
-                "33867-06.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        })
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

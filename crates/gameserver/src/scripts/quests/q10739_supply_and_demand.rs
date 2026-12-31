@@ -3,6 +3,10 @@
 //! box goes to Denya, Pelu and Ceri, each swapping in the next box, and
 //! Sivanthe pays with a set of leather armor and jewelry.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, Levels, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10739_SupplyAndDemand";
@@ -28,6 +32,16 @@ const MAX_LEVEL: i32 = 20;
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1802620;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), ""),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33935-05.htm"),
+    (
+        Finished(super::q10738_an_inner_beauty::QUEST_NAME),
+        "33935-05.htm",
+    ),
+];
 
 pub struct Q10739SupplyAndDemand;
 
@@ -56,17 +70,8 @@ impl QuestScript for Q10739SupplyAndDemand {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some(String::new());
-        }
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33935-05.htm") {
-            return Some(html);
-        }
-        if !ctx.other_quest_completed(crate::scripts::quests::q10738_an_inner_beauty::QUEST_NAME) {
-            return Some("33935-05.htm".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

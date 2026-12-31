@@ -23,7 +23,9 @@
 //! here, so only the two effect-driven terms are folded in.
 
 use crate::game_loop::world::World;
+use data::model::components::player::AdminFlags;
 use data::model::components::skills::Buffs;
+use data::model::skill::active_buff::ActiveBuff;
 use data::model::skill::effect_flag;
 use data::store::ObjectRef;
 
@@ -75,10 +77,28 @@ pub(crate) fn is_buff_blocked(world: &World, object_id: i32) -> bool {
 /// `Creature.hasAbnormalType(type)`: does `object_id` carry a buff of this
 /// abnormal type?
 pub(crate) fn has_abnormal_type(world: &World, object_id: i32, abnormal_type: &str) -> bool {
-    world
-        .objects
-        .get_component::<Buffs>(&object_id)
-        .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == abnormal_type))
+    find_buff(world, object_id, |b| b.abnormal_type == abnormal_type).is_some()
+}
+
+/// `EffectList.hasAbnormalType(type, i -> i.getSkill().getAbnormalLevel() >= level)`.
+pub(crate) fn has_abnormal_at_least(
+    world: &World,
+    object_id: i32,
+    abnormal_type: &str,
+    level: i32,
+) -> bool {
+    let fits = |b: &ActiveBuff| b.abnormal_type == abnormal_type && b.abnormal_level >= level;
+    find_buff(world, object_id, fits).is_some()
+}
+
+/// The first buff on `object_id` that passes `test`.
+pub(crate) fn find_buff(
+    world: &World,
+    object_id: i32,
+    test: impl Fn(&ActiveBuff) -> bool,
+) -> Option<&ActiveBuff> {
+    let buffs = world.comp_opt::<Buffs>(object_id)?;
+    buffs.0.iter().find(|&b| test(b))
 }
 
 /// Java `Creature.getEffectList().isAffectedBySkill(id)` — whether a specific
@@ -88,10 +108,7 @@ pub(crate) fn has_abnormal_type(world: &World, object_id: i32, abnormal_type: &s
 /// this asks about one named skill, which is what the auto-use scan and the
 /// boss self-buff ladders need.
 pub(crate) fn has_buff(world: &World, object_id: i32, skill_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Buffs>(&object_id)
-        .is_some_and(|b| b.0.iter().any(|e| e.skill_id == skill_id))
+    find_buff(world, object_id, |b| b.skill_id == skill_id).is_some()
 }
 
 /// Java `Formulas.calcShldUse`'s `degreeside`: 360° instead of the usual 120°
@@ -205,10 +222,8 @@ pub(crate) fn refresh_visuals(world: &mut World, object_id: i32) {
 /// hears about them again. Scheduling the refresh fixes both halves — the delay
 /// and the missing call.
 pub(crate) fn schedule_visual_refresh(world: &mut World, object_id: i32) {
-    world.scheduler.schedule(
-        world.tick + 1,
-        crate::game_loop::scheduler::ScheduledTask::RefreshVisuals { object_id },
-    );
+    let task = crate::game_loop::scheduler::ScheduledTask::RefreshVisuals { object_id };
+    world.schedule_in(1, task);
 }
 
 /// Java `Creature.isMuted()` — silenced against **magic** skills.
@@ -286,10 +301,7 @@ pub(crate) fn is_hp_blocked(world: &World, object_id: i32) -> bool {
 /// `//para`'s GM paralysis (`AdminFlags.paralyzed`) — a state flag beside the
 /// buff-folded mask, so a GM freeze needs no synthetic buff.
 fn admin_paralyzed(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::player::AdminFlags>(&object_id)
-        .is_some_and(|f| f.paralyzed)
+    world.comp_is::<AdminFlags>(object_id, |f| f.paralyzed)
 }
 
 /// Java `Creature.isAllSkillsDisabled()` — `_allSkillsDisabled ||

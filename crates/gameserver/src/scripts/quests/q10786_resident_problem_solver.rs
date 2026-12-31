@@ -3,9 +3,18 @@
 //! asks an Ertheia at 61–65 to thin out the Fields of Massacre, 150 kills.
 //! F176: the start button checks nothing; the port checks race and level.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Levels, Race},
+    Press::{Accept, Show, ShowAndDo},
+    StartRule,
+    Step::{ExpSpFrom, Finish, StoryReward},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10405_kartias_seed::FIELDS_OF_MASSACRE_MONSTERS;
-use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10786_ResidentProblemSolver";
 
@@ -14,7 +23,35 @@ const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 65;
 const ERTHEIA: i32 = 6;
 const KILL_COUNT_VAR: &str = "KillCount";
-const KILL_MONSTERS_IN_THE_FIELDS_OF_MASSACRE: i32 = 578611;
+const KILL_MONSTERS_IN_THE_FIELDS_OF_MASSACRE: (i32, bool) = (578611, true);
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33867-00.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33867-01.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33867-03.htm", Show),
+    ("33867-04.htm", Show),
+    ("33867-05.htm", Accept),
+    (
+        "33867-08.html",
+        ShowAndDo(
+            2,
+            &[StoryReward, ExpSpFrom(MIN_LEVEL, 38226567, 1500), Finish],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33867-02.htm"),
+    (ANY, At(1), "33867-06.html"),
+    (ANY, Started, "33867-07.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10786ResidentProblemSolver;
 
@@ -38,81 +75,28 @@ impl QuestScript for Q10786ResidentProblemSolver {
         &FIELDS_OF_MASSACRE_MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some("33867-00.html".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33867-01.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33867-03.htm" | "33867-04.htm" => {}
-            "33867-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33867-08.html" => {
-                if ctx.is_started() && ctx.is_cond(2) {
-                    ctx.give_story_quest_reward();
-                    if ctx.player_level() >= MIN_LEVEL {
-                        ctx.add_exp_and_sp(38226567, 1500);
-                    }
-                    ctx.exit_quest(false, true);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            "33867-02.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33867-06.html"
-            } else {
-                "33867-07.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        })
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return;
-        }
-        let count = ctx.get_int(KILL_COUNT_VAR) + 1;
-        ctx.set_var(KILL_COUNT_VAR, count.to_string());
-        if count >= 150 {
-            ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::count_kill_at(ctx, 1, KILL_COUNT_VAR, 150);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        let count = ctx.get_int(KILL_COUNT_VAR);
-        if count > 0 {
-            vec![(KILL_MONSTERS_IN_THE_FIELDS_OF_MASSACRE, true, count)]
-        } else {
-            Vec::new()
-        }
+        kills::log_begun(
+            ctx,
+            1,
+            KILL_MONSTERS_IN_THE_FIELDS_OF_MASSACRE,
+            KILL_COUNT_VAR,
+        )
     }
 }

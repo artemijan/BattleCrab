@@ -2,7 +2,7 @@
 //! then claimed through `RequestExPledgeMissionReward`.
 
 use super::*;
-use crate::game_loop::clans::mission::{self, DAILY_MISSION_COUNT};
+use crate::game_loop::clans::mission::{self, DAILY_MISSION_COUNT, entry};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::daily_mission_data::{DailyMission, MissionHandler};
 use data::model::components::player::{
@@ -64,13 +64,6 @@ fn setup(
     }
     drain_db(&mut db_rx);
     (world, db_rx, a, b)
-}
-
-fn entry(world: &World, oid: i32, id: i32) -> Option<MissionEntry> {
-    world
-        .objects
-        .get_component::<DailyMissionEntries>(&oid)
-        .and_then(|e| e.0.get(&id).copied())
 }
 
 fn entry_status(world: &World, oid: i32, id: i32) -> Option<MissionStatus> {

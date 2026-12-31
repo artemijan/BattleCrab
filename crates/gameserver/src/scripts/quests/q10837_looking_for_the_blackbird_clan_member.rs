@@ -4,7 +4,17 @@
 //! report, once, from 101 with the Blackbird seal in the bag. F176 on the
 //! start button. F237: the last button paid at any step.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Holds, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, Tell},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 const ADOLF: i32 = 34058;
@@ -21,6 +31,41 @@ const HUNT: [(i32, i32); 3] = [
     (FORTRESS_RAIDER, 60),
     (ATELIA_PASSIONATE_SOLDIER, 60),
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34058-00.htm"),
+    (Holds(BLACKBIRD_SEAL, 1), "34058-06.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34058-02.htm", Show),
+    ("34058-03.htm", Show),
+    ("34058-04.htm", Accept),
+    (
+        "34063-02.html",
+        Do(
+            2,
+            &[
+                Give(BLACKBIRD_REPORT_GLENKINCHIE, 1),
+                ExpSp(9_683_068_920, 23_239_200),
+                Finish,
+                Tell("Q10836_DisappearedClanMember", "REPORT"),
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ADOLF, Created, "34058-01.htm"),
+    (ADOLF, Started, "34058-05.html"),
+    (GLENKINCHIE, At(1), "34063-00.html"),
+    (GLENKINCHIE, At(2), "34063-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10837LookingForTheBlackbirdClanMember;
 
 impl QuestScript for Q10837LookingForTheBlackbirdClanMember {
@@ -52,56 +97,16 @@ impl QuestScript for Q10837LookingForTheBlackbirdClanMember {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("34058-00.htm".to_string())
-        } else if !(ctx.quest_items_count(BLACKBIRD_SEAL) > 0) {
-            Some("34058-06.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34058-02.htm" | "34058-03.htm" => {}
-            "34058-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34063-02.html" if ctx.is_cond(2) => {
-                ctx.give_items(BLACKBIRD_REPORT_GLENKINCHIE, 1);
-                ctx.add_exp_and_sp(9_683_068_920, 23_239_200);
-                ctx.exit_quest(false, true);
-                ctx.forward_script_event("Q10836_DisappearedClanMember", "REPORT");
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (ADOLF, _) if ctx.is_created() => "34058-01.htm",
-            (ADOLF, _) if ctx.is_started() => "34058-05.html",
-            (GLENKINCHIE, 1) if ctx.is_started() => "34063-00.html",
-            (GLENKINCHIE, 2) if ctx.is_started() => "34063-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -130,11 +135,6 @@ impl QuestScript for Q10837LookingForTheBlackbirdClanMember {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        HUNT.iter()
-            .map(|&(mob, _)| (mob, false, ctx.get_int(&mob.to_string())))
-            .collect()
+        kills::log_each(ctx, 1, &HUNT.map(|(mob, _)| mob))
     }
 }

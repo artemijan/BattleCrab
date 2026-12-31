@@ -83,11 +83,7 @@ impl QuestScript for HierarchAltarRound {
         }
         if event == "31517-03.htm" {
             // J, fixed: Java's re-press gives the altar items again.
-            if ctx.is_created() {
-                if self.start_condition_html(ctx).is_some() {
-                    return None;
-                }
-                ctx.start_quest();
+            if ctx.accept_quest()? {
                 ctx.give_items(self.item, i64::from(self.altar_count()));
             }
             return Some(event.to_string());

@@ -16,13 +16,13 @@
 //! did. A form that did not die by a
 //! player's hand was followed by nothing.
 
-use crate::game_loop::helpers::{instance_of, is_dead};
+use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::bosses::boss_threat;
 use crate::game_loop::npc::bosses::fight_state::HeliosFight;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};
+use crate::game_loop::space::zones::{broadcast_to_zone, open_world_players_in_zone};
 use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
 use network::server_packets as sp;
@@ -170,9 +170,7 @@ const SCRIPT: &str = "Helios";
 
 /// Everybody at the throne.
 fn raid(world: &World) -> Vec<i32> {
-    let mut players = players_in_zone(world, HELIOS_THRONE);
-    players.retain(|&p| instance_of(world, p) == 0);
-    players
+    open_world_players_in_zone(world, HELIOS_THRONE)
 }
 
 fn message(id: i32) -> Vec<u8> {
@@ -201,16 +199,7 @@ fn begin(ctx: &mut QuestCtx) {
 
 /// What the fight brought goes, and what it had begun ends.
 fn clean(world: &mut World, but: i32) {
-    for task in TASKS {
-        world.script_timers.cancel(SCRIPT, task);
-    }
-    for npc_id in COURT {
-        for oid in world.npcs_with_id(npc_id).to_vec() {
-            if oid != but && instance_of(world, oid) == 0 {
-                crate::game_loop::npc::death::delete_me(world, oid);
-            }
-        }
-    }
+    super::clear_fight(world, SCRIPT, &TASKS, &COURT, but);
 }
 
 /// No fight, whatever there was of one.
@@ -436,21 +425,8 @@ impl QuestScript for Helios {
         None
     }
 
-    /// `refreshAiParams`.
-    fn on_damage_received(
-        &self,
-        ctx: &mut QuestCtx,
-        _attacker: i32,
-        damage: f64,
-        skill: bool,
-    ) -> Option<crate::game_loop::quests::DamageReturn> {
-        let (npc, player) = (ctx.npc, ctx.player);
-        if player != 0 {
-            // A thousandfold of it still has to fit.
-            let damage = damage.min(1_000_000.0) as i32;
-            boss_threat::on_boss_damage(ctx.world, npc, player, damage, !skill);
-        }
-        None
+    fn keeps_threat(&self) -> bool {
+        true
     }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {

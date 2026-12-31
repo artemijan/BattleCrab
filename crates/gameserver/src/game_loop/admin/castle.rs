@@ -159,7 +159,7 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
             client_id,
             "This castle is already taken by another clan!",
         );
-    } else if let Some(side) = rest.first().and_then(|s| CastleSide::from_string(s)) {
+    } else if let Some(side) = rest.first().and_then(|s| s.parse().ok()) {
         crate::game_loop::siege::side::set_side(world, castle_id, side);
         crate::game_loop::siege::capture::set_castle_owner(world, castle_id, target_clan_id);
     } else {

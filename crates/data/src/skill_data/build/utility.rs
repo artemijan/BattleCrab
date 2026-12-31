@@ -5,6 +5,8 @@ use super::super::value_at;
 use super::effect::Cx;
 use super::instance_id_set;
 use crate::model::skill;
+use crate::model::skill::effects::EscapeDest;
+use crate::model::skill::target::TargetType;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx {
@@ -16,21 +18,10 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let param = |key: &str| cx.param(key);
 
     Some(match xml_name.as_str() {
-        "Escape"
-            if matches!(
-                value_at(params, "escapeType", level),
-                Some("TOWN" | "CLANHALL" | "CASTLE" | "FORTRESS")
-            ) =>
-        {
-            vec![skill::effects::SkillEffect::Escape {
-                dest: match value_at(params, "escapeType", level) {
-                    Some("CLANHALL") => skill::effects::EscapeDest::ClanHall,
-                    Some("CASTLE") => skill::effects::EscapeDest::Castle,
-                    Some("FORTRESS") => skill::effects::EscapeDest::Fortress,
-                    _ => skill::effects::EscapeDest::Town,
-                },
-            }]
-        }
+        "Escape" if cx.parsed::<EscapeDest>("escapeType").is_some() => cx
+            .parsed("escapeType")
+            .map(|dest| vec![skill::effects::SkillEffect::Escape { dest }])
+            .unwrap_or_default(),
         // Fixed-destination teleports — the Scrolls of Escape.
         // Coordinates are per *level*: skill 2213 alone carries
         // 22 towns, one per level.
@@ -187,8 +178,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TakeCastleStart" => vec![skill::effects::SkillEffect::TakeCastleStart],
         "TakeFort" => vec![skill::effects::SkillEffect::TakeFort],
         "TakeFortStart" => vec![skill::effects::SkillEffect::TakeFortStart],
-        "TakeCastle" => value_at(params, "side", level)
-            .and_then(crate::model::castle::CastleSide::from_string)
+        "TakeCastle" => cx
+            .parsed("side")
             .map(|side| vec![skill::effects::SkillEffect::TakeCastle { side }])
             .unwrap_or_default(),
         "Flag" => vec![skill::effects::SkillEffect::PvpFlag],
@@ -204,15 +195,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             else {
                 return Some(Vec::new());
             };
+            let Some(target_type) = cx.target_type(TargetType::Target) else {
+                return Some(Vec::new());
+            };
             vec![skill::effects::SkillEffect::TriggerSkill {
                 skill: (skill_id, cx.int_param("skillLevel", 1)),
-                target_type: match value_at(params, "targetType", level) {
-                    None => skill::target::TargetType::Target,
-                    Some(raw) => match super::target_type_from_name(raw) {
-                        Some(t) => t,
-                        None => return Some(Vec::new()),
-                    },
-                },
+                target_type,
                 adjust_level: value_at(params, "adjustLevel", level)
                     .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             }]

@@ -6,6 +6,7 @@ use crate::game_loop::combat::attacker_display_name;
 use crate::game_loop::combat::is_npc_oid;
 use crate::game_loop::combat::refresh_attack_stance;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
 use data::model::components::stats::PlayerVitals;
@@ -188,18 +189,14 @@ pub(super) fn transfer_damage_to_player(
     if transfer <= 0 {
         return damage;
     }
-    let radius = |oid: i32| {
-        world
-            .objects
-            .get_component::<data::model::components::space::Collision>(&oid)
-            .map_or(0.0, |c| c.radius)
-    };
     let members_in_range = crate::game_loop::party::party_members(world, caster)
         .unwrap_or_default()
         .into_iter()
         .filter(|&m| m != caster)
         .filter(|&m| {
-            distance_2d(world, m, caster).is_some_and(|d| d <= 1000.0 + radius(m) + radius(caster))
+            distance_2d(world, m, caster).is_some_and(|d| {
+                d <= 1000.0 + collision_radius(world, m) + collision_radius(world, caster)
+            })
         })
         .count() as i32;
     let mut hp_damage = transfer;

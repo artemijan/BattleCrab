@@ -14,6 +14,7 @@
 //! `on_event`, as Java's `onEvent`; the script has no `onTalk` of its own.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::lookup;
 
 /// Race Track Manager — the NPC on the arena side, who sends players back.
 const RACE_MANAGER: i32 = 30995;
@@ -60,13 +61,6 @@ const TALK_NPCS: &[i32] = &[
     31210,
 ];
 
-fn return_location(npc_id: i32) -> Option<(i32, i32, i32)> {
-    TELEPORTER_LOCATIONS
-        .iter()
-        .find(|(id, _)| *id == npc_id)
-        .map(|(_, loc)| *loc)
-}
-
 pub struct TeleportToRaceTrack;
 
 impl QuestScript for TeleportToRaceTrack {
@@ -103,12 +97,13 @@ impl QuestScript for TeleportToRaceTrack {
             if return_id > 30000 {
                 // Java would NPE on an id outside the map; we fall back to
                 // the default rather than drop the teleport on the floor.
-                let loc = return_location(return_id).unwrap_or_else(|| {
-                    return_location(DEFAULT_RETURN).expect("Trisha is in TELEPORTER_LOCATIONS")
+                let loc = lookup(TELEPORTER_LOCATIONS, return_id).unwrap_or_else(|| {
+                    lookup(TELEPORTER_LOCATIONS, DEFAULT_RETURN)
+                        .expect("Trisha is in TELEPORTER_LOCATIONS")
                 });
                 ctx.teleport_to(loc.0, loc.1, loc.2);
                 ctx.unset_player_var(MONSTER_RETURN);
-            } else if let Some(loc) = return_location(DEFAULT_RETURN) {
+            } else if let Some(loc) = lookup(TELEPORTER_LOCATIONS, DEFAULT_RETURN) {
                 ctx.teleport_to(loc.0, loc.1, loc.2);
             }
         } else {

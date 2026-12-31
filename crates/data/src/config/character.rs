@@ -15,6 +15,7 @@
 //! * `MaxNewbieBuffLevel` — the newbie-buffer ceiling; Java's field is
 //!   unused.
 
+use super::general::general_ini;
 use rustc_hash::FxHashMap;
 
 use crate::config::common::parse_tuples_separated_by_semicolon;
@@ -37,8 +38,6 @@ fn parse_hardin_removed_skills(raw: &str) -> FxHashMap<i32, Vec<i32>> {
 }
 
 pub const CHARACTER_CONFIG_FILE: &str = "config/Player.ini";
-/// `CharacterDataStoreInterval` lives in Java's `General.ini`, not `Player.ini`.
-const GENERAL_CONFIG_FILE: &str = "config/General.ini";
 
 #[derive(Debug, Clone)]
 pub struct CharacterConfig {
@@ -1029,7 +1028,7 @@ impl CharacterConfig {
     )]
     pub fn load_from(root: &str) -> Self {
         let p = PropertiesParser::load_rel(root, CHARACTER_CONFIG_FILE);
-        let general = PropertiesParser::load_rel(root, GENERAL_CONFIG_FILE);
+        let general = general_ini(root);
         let d = Self::default();
         Self {
             delete_days: p.get_int("DeleteCharAfterDays", 1),
@@ -1109,11 +1108,7 @@ impl CharacterConfig {
             party_xp_cutoff_gaps: parse_tuples_separated_by_semicolon(
                 &p.get_string("PartyXpCutoffGaps", "0,9;10,14;15,99"),
             ),
-            party_xp_cutoff_gap_percents: p
-                .get_string("PartyXpCutoffGapPercent", "100;30;0")
-                .split(';')
-                .filter_map(|v| v.trim().parse().ok())
-                .collect(),
+            party_xp_cutoff_gap_percents: p.get_list("PartyXpCutoffGapPercent", "100;30;0", ';'),
             alt_weight_limit: p.get_float("AltWeightLimit", d.alt_weight_limit as f32) as f64,
             inventory_max_no_dwarf: p.get_int("MaximumSlotsForNoDwarf", d.inventory_max_no_dwarf),
             inventory_max_dwarf: p.get_int("MaximumSlotsForDwarf", d.inventory_max_dwarf),
@@ -1345,11 +1340,7 @@ impl CharacterConfig {
                 .filter(|n| !n.is_empty())
                 .collect(),
             auto_loot_herbs: p.get_bool("AutoLootHerbs", d.auto_loot_herbs),
-            auto_loot_item_ids: p
-                .get_string("AutoLootItemIds", "")
-                .split(',')
-                .filter_map(|id| id.trim().parse().ok())
-                .collect(),
+            auto_loot_item_ids: p.get_list("AutoLootItemIds", "", ','),
             auto_loot_slot_limit: p.get_bool("AutoLootSlotLimit", d.auto_loot_slot_limit),
             // `PLAYER_MAXIMUM_LEVEL = getByte("MaximumPlayerLevel", 90);
             // PLAYER_MAXIMUM_LEVEL++;` — the increment is part of the read.

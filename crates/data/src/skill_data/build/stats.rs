@@ -3,8 +3,10 @@
 
 use super::super::{effect_magic_type, value_at};
 use super::effect::Cx;
+use crate::model::movement::Position;
 use crate::model::skill;
-use crate::model::stats::{Stat, StatModifierType};
+use crate::model::stats::{BaseStat, Element, Stat, StatModifierType};
+use commons::util::lookup;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx {
@@ -210,9 +212,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "Lucky" => vec![skill::effects::SkillEffect::Lucky],
         // `params.getEnum("grade", ItemGrade.class)`.
         "Crystallize" => vec![skill::effects::SkillEffect::Crystallize {
-            grade: crate::item_data::kinds::CrystalType::from_name(value_at(
-                params, "grade", level,
-            )),
+            grade: cx.parsed("grade").unwrap_or_default(),
         }],
         "ReduceDropPenalty" => reduce_drop_penalty(cx),
         // Sonic Focus (8), Focus Force (50), Sonic Rage (345), …:
@@ -382,8 +382,7 @@ fn flat_add(cx: &Cx<'_>, stat: Stat, amount: f64) -> skill::effects::SkillEffect
 /// both were passives that did precisely nothing.
 fn stat_by_move_type(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     let stat = value_at(cx.params, "stat", cx.level).and_then(Stat::from_xml);
-    let move_type =
-        value_at(cx.params, "type", cx.level).and_then(crate::model::stats::MoveType::from_xml);
+    let move_type = cx.parsed("type");
     match (stat, move_type, cx.param("value")) {
         (Some(stat), Some(move_type), Some(amount)) => {
             vec![cx.fixed_stat_mod(
@@ -458,14 +457,16 @@ fn enlarge_abnormal_slot(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
 /// without this arm the effect fell through and these
 /// passives did nothing.
 fn enlarge_slot(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
-    let stat = match value_at(cx.params, "type", cx.level) {
-        Some("STORAGE_PRIVATE") => Stat::StoragePrivate,
-        Some("TRADE_SELL") => Stat::TradeSell,
-        Some("TRADE_BUY") => Stat::TradeBuy,
-        Some("RECIPE_DWARVEN") => Stat::RecipeDwarven,
-        Some("RECIPE_COMMON") => Stat::RecipeCommon,
-        _ => Stat::InventoryNormal,
-    };
+    const TYPES: [(&str, Stat); 5] = [
+        ("STORAGE_PRIVATE", Stat::StoragePrivate),
+        ("TRADE_SELL", Stat::TradeSell),
+        ("TRADE_BUY", Stat::TradeBuy),
+        ("RECIPE_DWARVEN", Stat::RecipeDwarven),
+        ("RECIPE_COMMON", Stat::RecipeCommon),
+    ];
+    let stat = value_at(cx.params, "type", cx.level)
+        .and_then(|name| lookup(&TYPES, name))
+        .unwrap_or(Stat::InventoryNormal);
     // `mergeAdd` whatever `<mode>` says.
     cx.param("amount")
         .map(|amount| flat_add(cx, stat, amount))
@@ -480,23 +481,16 @@ fn enlarge_slot(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
 /// `StatBonusSpeed` is the same shape: a Java `BaseStat` ordinal,
 /// DEX by default, merged as a flat add under the armor condition.
 fn stat_bonus_ordinal(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
-    let ordinal = match value_at(cx.params, "stat", cx.level).unwrap_or("DEX") {
-        "STR" => 0.0,
-        "INT" => 1.0,
-        "DEX" => 2.0,
-        "WIT" => 3.0,
-        "CON" => 4.0,
-        "MEN" => 5.0,
-        "CHA" => 6.0,
-        "LUC" => 7.0,
-        _ => return Vec::new(),
+    let name = value_at(cx.params, "stat", cx.level).unwrap_or("DEX");
+    let Some(ordinal) = name.parse().ok().and_then(BaseStat::java_ordinal) else {
+        return Vec::new();
     };
     let stat = if cx.xml_name == "StatBonusSpeed" {
         Stat::StatBonusSpeed
     } else {
         Stat::StatBonusSkillCritical
     };
-    vec![cx.fixed_stat_mod(stat, StatModifierType::Diff, ordinal, None)]
+    vec![cx.fixed_stat_mod(stat, StatModifierType::Diff, ordinal as f64, None)]
 }
 
 /// `SkillMastery` stores the **BaseStat ordinal**, not a
@@ -509,12 +503,8 @@ fn skill_mastery(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
             stat: Stat::SkillMastery,
             mode: StatModifierType::Diff,
             // The **Rust** discriminant, parsed by name — see
-            // `BaseStat::from_name` for why the Java ordinal
-            // must not be copied across.
-            amount: value_at(cx.params, "stat", cx.level)
-                .and_then(crate::model::stats::BaseStat::from_name)
-                .unwrap_or(crate::model::stats::BaseStat::Str)
-                .ordinal() as f64,
+            // `BaseStat` for why the Java ordinal must not be copied across.
+            amount: cx.parsed("stat").unwrap_or(BaseStat::Str).ordinal() as f64,
             armor_condition: 0,
             weapon_condition: 0,
             qualifier: None,
@@ -567,7 +557,7 @@ fn attack_defence_attribute(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     value_at(cx.params, "attribute", cx.level)
         .unwrap_or("FIRE")
         .split(',')
-        .filter_map(|n| crate::model::stats::Element::from_xml(n.trim()))
+        .filter_map(|n| n.trim().parse::<Element>().ok())
         // `mergeAdd` whatever `<mode>` says.
         .map(|el| flat_add(cx, el.attribute_stat(defence), amount))
         .collect()
@@ -576,12 +566,15 @@ fn attack_defence_attribute(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
 /// `DamageByAttack` adds its `amount` to the damage-taken stat its
 /// `type` names; `NONE` (the default) pumps nothing.
 fn damage_by_attack(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
-    let stat = match value_at(cx.params, "type", cx.level) {
-        Some("PK") => Stat::PvpDamageTaken,
-        Some("ENEMY_ALL") => Stat::PveDamageTaken,
-        Some("MOB") => Stat::PveDamageTakenMonster,
-        Some("BOSS") => Stat::PveDamageTakenRaid,
-        _ => return Vec::new(),
+    const TYPES: [(&str, Stat); 4] = [
+        ("PK", Stat::PvpDamageTaken),
+        ("ENEMY_ALL", Stat::PveDamageTaken),
+        ("MOB", Stat::PveDamageTakenMonster),
+        ("BOSS", Stat::PveDamageTakenRaid),
+    ];
+    let name = value_at(cx.params, "type", cx.level);
+    let Some(stat) = name.and_then(|name| lookup(&TYPES, name)) else {
+        return Vec::new();
     };
     cx.param("amount")
         .map(|n| flat_add(cx, stat, n))
@@ -641,12 +634,8 @@ fn position_bonus(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     } else {
         Stat::CriticalDamage
     };
-    let position = match value_at(cx.params, "position", cx.level) {
-        // Java `params.getEnum("position", Position.class, Position.FRONT)`.
-        Some("BACK") => crate::model::movement::Position::Back,
-        Some("SIDE") => crate::model::movement::Position::Side,
-        _ => crate::model::movement::Position::Front,
-    };
+    // Java `params.getEnum("position", Position.class, Position.FRONT)`.
+    let position = cx.parsed("position").unwrap_or(Position::Front);
     cx.param("amount")
         .map(|amount| {
             cx.fixed_stat_mod(
@@ -814,16 +803,11 @@ fn mp_consume_per_level(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
 /// `ReduceDropPenalty`: the exp and death-penalty multipliers for the
 /// `type` of death it covers.
 fn reduce_drop_penalty(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
-    use crate::model::skill::ReduceDropKind;
     vec![skill::effects::SkillEffect::ReduceDropPenalty {
         // Java `mergeMul(stat, amount/100 + 1)`.
         exp_mul: cx.param("exp").unwrap_or(0.0) / 100.0 + 1.0,
         death_penalty_mul: cx.param("deathPenalty").unwrap_or(0.0) / 100.0 + 1.0,
-        kind: match value_at(cx.params, "type", cx.level) {
-            Some("PK") => ReduceDropKind::Pk,
-            Some("RAID") => ReduceDropKind::Raid,
-            _ => ReduceDropKind::Mob,
-        },
+        kind: cx.parsed("type").unwrap_or_default(),
     }]
 }
 

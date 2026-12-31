@@ -5,18 +5,17 @@
 //! F237: the larger missions could be taken by a forged button, or changed for
 //! another once under way.
 
+use crate::game_loop::quests::tables::StartRule;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::faction_daily::{SHUMADRIBA, ShumadribaDaily};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::faction_daily::{
+    Missions, SHUMADRIBA, SHUMADRIBA_START, shumadriba,
+};
+use crate::scripts::quest_kinds::kills;
 
 const MONSTERS: [i32; 4] = [23727, 23728, 23729, 23750];
 const ELIMINATE_THE_GIANT: i32 = 92411;
 
-const DAILY: ShumadribaDaily = ShumadribaDaily {
-    basic_box: 47359,
-    intermediate_box: 47360,
-    advanced_box: 47361,
-};
+const MISSIONS: Missions = shumadriba([47359, 47360, 47361]);
 const KILLED: &str = "AncientGhosts";
 pub struct Q00924GiantOfTheRestorationRoom;
 
@@ -45,41 +44,25 @@ impl QuestScript for Q00924GiantOfTheRestorationRoom {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        DAILY.start_condition_html(ctx)
+    fn start_rules(&self) -> &[StartRule] {
+        SHUMADRIBA_START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        DAILY.on_event(ctx, event)
+        MISSIONS.on_event(ctx, event)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        DAILY.on_talk(self, ctx)
+        MISSIONS.on_talk(ctx)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.retarget_random_party_member(-1, 3) {
-            return;
+        if ctx.retarget_random_party_member(-1, 3) {
+            MISSIONS.count(ctx, KILLED, 100);
         }
-        let cond = ctx.cond();
-        if !(2..=4).contains(&cond) {
-            return;
-        }
-        let killed = ctx.get_int(KILLED) + 1;
-        ctx.set_var(KILLED, killed.to_string());
-        // Java plays the item sound for every one, and the step's on top
-        // at the last.
-        ctx.play_sound(quest_sounds::ITEMGET);
-        if killed >= (cond - 1) * 100 {
-            ctx.set_cond(cond + 3, true);
-        }
-        ctx.send_npc_log_list();
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if ctx.cond() < 2 {
-            return Vec::new();
-        }
-        vec![(ELIMINATE_THE_GIANT, true, ctx.get_int(KILLED))]
+        kills::log_mission(ctx, ELIMINATE_THE_GIANT, KILLED)
     }
 }

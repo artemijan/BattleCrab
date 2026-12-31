@@ -16,7 +16,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 
 use commons::config::PropertiesParser;
 
-use super::general::GENERAL_CONFIG_FILE;
+use super::general::general_ini;
 
 pub const CUSTOM_COMMUNITY_BOARD_CONFIG_FILE: &str = "config/Custom/CommunityBoard.ini";
 
@@ -119,7 +119,7 @@ impl CommunityBoardConfig {
     }
 
     pub fn load_from(root: &str) -> Self {
-        let general = PropertiesParser::load_rel(root, GENERAL_CONFIG_FILE);
+        let general = general_ini(root);
         let cb = PropertiesParser::load_rel(root, CUSTOM_COMMUNITY_BOARD_CONFIG_FILE);
         Self::from_parsers(&general, &cb)
     }
@@ -153,11 +153,7 @@ impl CommunityBoardConfig {
             premium_coin_id: cb.get_int("CommunityPremiumBuyCoinId", d.premium_coin_id),
             premium_price_per_day: cb
                 .get_long("CommunityPremiumPricePerDay", d.premium_price_per_day),
-            available_buffs: cb
-                .get_string("CommunityAvailableBuffs", "")
-                .split(',')
-                .filter_map(|s| s.trim().parse::<i32>().ok())
-                .collect(),
+            available_buffs: cb.get_list("CommunityAvailableBuffs", "", ','),
             available_teleports: parse_teleport_list(&cb.get_string("CommunityTeleportList", "")),
         }
     }

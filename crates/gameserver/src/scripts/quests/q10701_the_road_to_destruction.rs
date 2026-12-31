@@ -3,12 +3,46 @@
 //! introduction carried to Allenos at the Seed of Destruction, once, from 93.
 //! F176 on the start button.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::QuestScript;
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, Button,
+    Cond::MinLevel,
+    Press::{AcceptOnce, Do, Show},
+    StartRule,
+    Step::{Adena, ExpSp, Finish, Give},
+    TalkPage,
+    When::{Completed, Created, Started},
+};
 
 const KEUCEREUS: i32 = 32548;
 const ALLENOS: i32 = 32526;
 const KEUCEREUS_INTRODUCTION_SOD: i32 = 38577;
 const MIN_LEVEL: i32 = 93;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32548-06.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32548-02.htm", Show),
+    ("32548-03.htm", Show),
+    (
+        "32548-04.html",
+        AcceptOnce(&[Give(KEUCEREUS_INTRODUCTION_SOD, 1)]),
+    ),
+    (
+        "32526-02.html",
+        Do(1, &[Adena(17_612), ExpSp(8_173_305, 1_961), Finish]),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (KEUCEREUS, Created, "32548-01.htm"),
+    (KEUCEREUS, Started, "32548-05.html"),
+    (KEUCEREUS, Completed, ALREADY_COMPLETED),
+    (ALLENOS, Started, "32526-01.html"),
+];
 
 pub struct Q10701TheRoadToDestruction;
 
@@ -37,44 +71,15 @@ impl QuestScript for Q10701TheRoadToDestruction {
         &[KEUCEREUS_INTRODUCTION_SOD]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "32548-06.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32548-02.htm" | "32548-03.htm" => {}
-            "32548-04.html" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
-                }
-                ctx.start_quest();
-                ctx.give_items(KEUCEREUS_INTRODUCTION_SOD, 1);
-            }
-            "32526-02.html" if ctx.is_cond(1) => {
-                ctx.give_adena(17_612, true);
-                ctx.add_exp_and_sp(8_173_305, 1_961);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == KEUCEREUS {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (KEUCEREUS, _) if ctx.is_created() => "32548-01.htm",
-            (KEUCEREUS, _) if ctx.is_started() => "32548-05.html",
-            (ALLENOS, _) if ctx.is_started() => "32526-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

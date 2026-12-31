@@ -5,6 +5,10 @@
 //! contract on the shelf; Iason Heine pays. F176: the start button checks
 //! nothing; the port checks level, 194 and state.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00195_SevenSignsSecretRitualOfThePriests";
@@ -25,6 +29,27 @@ const TRANSFORMATION: (i32, i32) = (6204, 1);
 const DISGUISED: i32 = 113;
 const RITUAL: (i32, i32, i32) = (-78240, 205858, -7856);
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "31001-02.html"),
+    (
+        Finished(super::q00194_seven_signs_mammons_contract::QUEST_NAME),
+        "31001-02.html",
+    ),
+];
+
+const TALK_NPCS: &[i32] = &[
+    CLAUDIA_ATHEBALDT,
+    JOHN,
+    RAYMOND,
+    IASON_HEINE,
+    LIGHT_OF_DAWN,
+    DARKNESS_OF_DAWN,
+    IDENTITY_CONFIRM_DEVICE,
+    PASSWORD_ENTRY_DEVICE,
+    SHELF,
+];
+
 pub struct Q00195SevenSignsSecretRitualOfThePriests;
 
 impl QuestScript for Q00195SevenSignsSecretRitualOfThePriests {
@@ -41,17 +66,7 @@ impl QuestScript for Q00195SevenSignsSecretRitualOfThePriests {
         &[CLAUDIA_ATHEBALDT]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            CLAUDIA_ATHEBALDT,
-            JOHN,
-            RAYMOND,
-            IASON_HEINE,
-            LIGHT_OF_DAWN,
-            DARKNESS_OF_DAWN,
-            IDENTITY_CONFIRM_DEVICE,
-            PASSWORD_ENTRY_DEVICE,
-            SHELF,
-        ]
+        TALK_NPCS
     }
     fn first_talk_npcs(&self) -> &[i32] {
         &[
@@ -65,12 +80,8 @@ impl QuestScript for Q00195SevenSignsSecretRitualOfThePriests {
         &[IDENTITY_CARD, SHUNAIMANS_CONTRACT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let refused = ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q00194_seven_signs_mammons_contract::QUEST_NAME,
-            );
-        refused.then(|| "31001-02.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -94,14 +105,7 @@ impl QuestScript for Q00195SevenSignsSecretRitualOfThePriests {
         let shown = match event {
             "31001-03.html" | "31001-04.html" | "31001-05.html" | "32580-03.html" => true,
             "31001-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 true
             }
             "32576-02.html" if cond == 1 => {

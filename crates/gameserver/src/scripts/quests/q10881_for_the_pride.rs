@@ -6,6 +6,12 @@
 //! taken; nobody writes the certificates of that trust, so the trust itself is
 //! looked at too; having two of the three was taken for having none.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, Holds, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, MeetsAt},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 
@@ -39,6 +45,24 @@ fn trusted(ctx: &QuestCtx) -> bool {
     .count()
         >= 2
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34236-00.htm"),
+    (Begun("Q10879_ExaltedGuideToPower"), "34236-00.htm"),
+    (Holds(LIONEL_HUNTERS_LIST_PART_5.0, 1), "noItem.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (DINFORD, Created, "34236-01.htm"),
+    (DINFORD, MeetsAt(1, trusted), "34236-05.html"),
+    (DINFORD, At(1), "34236-04.htm"),
+    (LOGART_VAN_DYKE, At(1), "34235-06.htm"),
+    (LOGART_VAN_DYKE, At(2), "34235-08.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10881ForThePride;
 
 impl QuestScript for Q10881ForThePride {
@@ -62,15 +86,8 @@ impl QuestScript for Q10881ForThePride {
         &[DINFORD, LOGART_VAN_DYKE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL || ctx.other_quest_cond("Q10879_ExaltedGuideToPower") == 0
-        {
-            Some("34236-00.htm".to_string())
-        } else if !(ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_5.0) > 0) {
-            Some("noItem.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -110,19 +127,7 @@ impl QuestScript for Q10881ForThePride {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (DINFORD, _) if ctx.is_created() => "34236-01.htm",
-            (DINFORD, 1) if ctx.is_started() && trusted(ctx) => "34236-05.html",
-            (DINFORD, 1) if ctx.is_started() => "34236-04.htm",
-            (LOGART_VAN_DYKE, 1) if ctx.is_started() => "34235-06.htm",
-            (LOGART_VAN_DYKE, 2) if ctx.is_started() => "34235-08.htm",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

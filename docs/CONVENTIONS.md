@@ -110,8 +110,9 @@ as the rates, are the exception. The website keeps its own copy of the rates in
 **No convenience re-exports.** When something moves, change every caller to
 import it from its new home. Do not leave a `pub use` behind.
 
-**Remove copies, not patterns.** Identical code gets one owner. Code with the
-same shape but different data stays as it is: no macro or abstraction for it.
+**No duplicates.** Identical code gets one owner. The same shape with different
+data becomes rows in a table, a parameter or a shared helper, as long as that
+reads at least as well. `cargo dupes check` finds both.
 
 **Functions stay under 300 lines.** Clippy enforces it. The limits in
 `clippy.toml` only go down.

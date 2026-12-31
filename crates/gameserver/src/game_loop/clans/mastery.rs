@@ -190,19 +190,18 @@ pub(crate) fn sweep(world: &mut World) {
     }
 }
 
-/// The sender's clan id, or `None` when clanless (every handler's first
+/// The sender and their clan id, or `None` when clanless (every handler's first
 /// gate).
 pub(super) fn sender_clan(world: &World, client_id: u32) -> Option<(i32, i32)> {
     let oid = world.player_oid(client_id)?;
-    let clan_id = world.objects.get_component::<Player>(&oid)?.clan_id;
+    let clan_id = world.comp_opt::<Player>(oid)?.clan_id;
     world.clans.contains_key(&clan_id).then_some((oid, clan_id))
 }
 
 fn send_mastery_info(world: &World, client_id: u32, clan_id: i32) {
-    if let Some(clan) = world.clans.get(&clan_id) {
-        let pkt = server_packets::ex_pledge_mastery_info(clan, &world.data.clan_masteries);
-        helpers::send_to_client(world, client_id, pkt);
-    }
+    super::send_about_clan(world, client_id, clan_id, |clan| {
+        server_packets::ex_pledge_mastery_info(clan, &world.data.clan_masteries)
+    });
 }
 
 /// `RequestExPledgeMasteryInfo` (ex 0x144).

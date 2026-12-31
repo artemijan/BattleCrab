@@ -12,6 +12,7 @@ use super::is_recorded_decision;
 use super::ranged_bounds;
 use super::record_dropped_scope;
 use super::recorded_reason;
+use crate::item_data::kinds::{ArmorType, WeaponType};
 use crate::model::skill::effects::RestorationGroup;
 use crate::model::skill::effects::RestorationItem;
 use crate::xml;
@@ -158,7 +159,9 @@ impl SkillParser {
             // No Start/End pair fires for an `Empty`, so the param-less
             // condition has to be pushed here or it is lost — which is
             // most of them (`CanSummon`, `EquipShield`, `OpCanEscape`…).
-            if let (Some(scope), Some(name)) = (CondScope::from_xml(block), attr_str(e, "name")) {
+            if let (Some(scope), Some(name)) =
+                (block.parse::<CondScope>().ok(), attr_str(e, "name"))
+            {
                 self.conditions.push(ParsedCondition {
                     scope,
                     name,
@@ -281,7 +284,7 @@ impl SkillParser {
             // it is decides the scope every effect inside gets.
             if name.ends_with("ffects") {
                 self.in_effects = true;
-                self.cur_scope = EffectScope::from_xml(&name);
+                self.cur_scope = name.parse().unwrap_or(EffectScope::Other);
             } else if name.ends_with("onditions") {
                 // Salvation's legacy `<conditions msgId addName>`
                 // blocks share this name with the skill-condition
@@ -383,12 +386,11 @@ impl SkillParser {
         } else if self.in_effects && self.cur_effect_field == "armorType" && self.path.len() == 5 {
             // `<effect><armorType><item>MAGIC</item>...` — OR each armor
             // kind's bit into the effect's condition mask.
-            self.cur_effect_armor |= crate::item_data::kinds::ArmorType::from_name(text).mask_bit();
+            self.cur_effect_armor |= text.parse::<ArmorType>().unwrap_or_default().mask_bit();
         } else if self.in_effects && self.cur_effect_field == "weaponType" && self.path.len() == 5 {
             // `<effect><weaponType><item>BOW</item>...` — OR each weapon
             // kind's bit into the effect's weapon-condition mask.
-            self.cur_effect_weapon |=
-                crate::item_data::kinds::WeaponType::from_name(text).mask_bit();
+            self.cur_effect_weapon |= text.parse::<WeaponType>().unwrap_or_default().mask_bit();
         } else if self.in_effects {
             match self.path.len() {
                 // Kept in the params as well, as Java's `StatSet` has
@@ -524,7 +526,7 @@ impl SkillParser {
             self.cond_block = None;
         } else if closed == "condition" {
             if let (Some(block), Some(name)) = (&self.cond_block, &self.cur_cond_name)
-                && let Some(scope) = CondScope::from_xml(block)
+                && let Ok(scope) = block.parse::<CondScope>()
             {
                 self.conditions.push(ParsedCondition {
                     scope,

@@ -5,6 +5,12 @@
 //! quest to Merlot (34019), who stands nowhere, though its pages are Kurtiz'
 //! (30870), and it listens for the sieges where nobody calls.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, MinLevel},
+    StartRule, TalkPage,
+    When::{Completed, Created, Holding, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -20,6 +26,21 @@ const MAIN: &str = "Q10823_ExaltedOneWhoShattersTheLimit";
 /// Captain Kurtiz in the Town of Aden.
 const CAPTAIN: i32 = 30870;
 const MARKS: i64 = 10;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "30870-02.html"),
+    (Begun(MAIN), "30870-03.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "30870-01.htm"),
+    (ANY, Holding(MARK_OF_VALOR, MARKS), "30870-08.html"),
+    (ANY, Started, "30870-07.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10825ForVictory;
 
 impl QuestScript for Q10825ForVictory {
@@ -47,14 +68,8 @@ impl QuestScript for Q10825ForVictory {
         &[MARK_OF_VALOR]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("30870-02.html".to_string())
-        } else if ctx.other_quest_cond(MAIN) == 0 {
-            Some("30870-03.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -64,14 +79,7 @@ impl QuestScript for Q10825ForVictory {
         match event {
             "30870-04.htm" | "30870-05.htm" => {}
             "30870-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30870-09.html" if ctx.is_cond(1) && ctx.quest_items_count(MARK_OF_VALOR) >= MARKS => {
                 if ctx.player_level() < MIN_LEVEL {
@@ -92,20 +100,8 @@ impl QuestScript for Q10825ForVictory {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "30870-01.htm",
-            (_, _) if ctx.is_started() && ctx.quest_items_count(MARK_OF_VALOR) >= MARKS => {
-                "30870-08.html"
-            }
-            (_, _) if ctx.is_started() => "30870-07.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_castle_siege_finish(&self, ctx: &mut QuestCtx) {

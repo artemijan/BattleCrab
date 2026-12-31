@@ -2,7 +2,11 @@
 
 use super::super::value_at;
 use super::effect::Cx;
+use super::id_list;
+use crate::item_data::kinds::WeaponType;
 use crate::model::skill;
+use crate::model::skill::effects::AttackerType;
+use crate::model::skill::target::TargetType;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx {
@@ -30,30 +34,26 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             vec![skill::effects::SkillEffect::TriggerSkillByDeathBlow { trigger }]
         }
         "TriggerSkillByMagicType" => {
+            let Some(target_type) = cx.target_type(TargetType::Target) else {
+                return Some(Vec::new());
+            };
             vec![skill::effects::SkillEffect::TriggerSkillByMagicType {
-                magic_types: value_at(params, "magicTypes", level)
-                    .map(|v| v.split(';').filter_map(|t| t.trim().parse().ok()).collect())
-                    .unwrap_or_default(),
+                magic_types: id_list(params, "magicTypes", level),
                 chance: cx.int_param("chance", 100),
                 skill_id: cx.int_param("skillId", 0),
                 // Java's default here is 0, which disables the
                 // effect — unlike the damage twins' 1.
                 skill_level: cx.int_param("skillLevel", 0),
                 skill_level_scale_to: cx.int_param("skillLevelScaleTo", 0),
-                target_type: match value_at(params, "targetType", level) {
-                    None => skill::target::TargetType::Target,
-                    // Java's `getEnum` throws on a name it does not know,
-                    // failing the effect.
-                    Some(raw) => match super::target_type_from_name(raw) {
-                        Some(t) => t,
-                        None => return Some(Vec::new()),
-                    },
-                },
+                target_type,
                 replace: value_at(params, "replace", level)
                     .is_none_or(|v| v.eq_ignore_ascii_case("true")),
             }]
         }
         "TriggerSkillBySkill" => {
+            let Some(target_type) = cx.target_type(TargetType::Target) else {
+                return Some(Vec::new());
+            };
             vec![skill::effects::SkillEffect::TriggerSkillBySkill {
                 cast_skill_id: cx.int_param("castSkillId", 0),
                 cast_skill_level: cx.int_param("castSkillLevel", 0),
@@ -61,13 +61,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 skill_id: cx.int_param("skillId", 0),
                 skill_level: cx.int_param("skillLevel", 0),
                 skill_level_scale_to: cx.int_param("skillLevelScaleTo", 0),
-                target_type: match value_at(params, "targetType", level) {
-                    None => skill::target::TargetType::Target,
-                    Some(raw) => match super::target_type_from_name(raw) {
-                        Some(t) => t,
-                        None => return Some(Vec::new()),
-                    },
-                },
+                target_type,
                 replace: value_at(params, "replace", level)
                     .is_none_or(|v| v.eq_ignore_ascii_case("true")),
             }]
@@ -79,7 +73,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             // This handler's `targetType` default is `TARGET`, and it reads
             // no `triggerSkills`.
             if value_at(params, "targetType", level).is_none() {
-                trigger.target_type = skill::target::TargetType::Target;
+                trigger.target_type = TargetType::Target;
             }
             trigger.trigger_skills.clear();
             vec![skill::effects::SkillEffect::TriggerSkillBySkillDamage {
@@ -99,17 +93,14 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }]
         }
         "TriggerSkillByAvoid" => {
+            let Some(target_type) = cx.target_type(TargetType::Target) else {
+                return Some(Vec::new());
+            };
             vec![skill::effects::SkillEffect::TriggerSkillByAvoid {
                 chance: cx.int_param("chance", 100),
                 skill_id: cx.int_param("skillId", 0),
                 skill_level: cx.int_param("skillLevel", 0),
-                target_type: match value_at(params, "targetType", level) {
-                    None => skill::target::TargetType::Target,
-                    Some(raw) => match super::target_type_from_name(raw) {
-                        Some(t) => t,
-                        None => return Some(Vec::new()),
-                    },
-                },
+                target_type,
                 skill_level_scale_to: cx.int_param("skillLevelScaleTo", 0),
             }]
         }
@@ -124,7 +115,10 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .map(|v| {
                     v.split(',')
                         .map(|w| {
-                            crate::item_data::kinds::WeaponType::from_name(w.trim()).mask_bit()
+                            w.trim()
+                                .parse::<WeaponType>()
+                                .unwrap_or_default()
+                                .mask_bit()
                         })
                         .fold(0u32, |acc, b| acc | b)
                 })
@@ -147,15 +141,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
 
 /// `params.getEnum(key, InstanceType.class, InstanceType.Creature)`; `None`
 /// for a name Java's `valueOf` would throw on.
-fn instance_type(raw: Option<&str>) -> Option<skill::effects::AttackerType> {
-    use skill::effects::AttackerType;
-    Some(match raw {
-        None | Some("Creature") => AttackerType::Creature,
-        Some("Playable") => AttackerType::Playable,
-        Some("Player") => AttackerType::Player,
-        Some("Attackable") => AttackerType::Attackable,
-        Some(_) => return None,
-    })
+fn instance_type(raw: Option<&str>) -> Option<AttackerType> {
+    raw.map_or(Some(AttackerType::Creature), |name| name.parse().ok())
 }
 
 /// The constructor half both damage triggers share. `None` is Java's
@@ -164,10 +151,7 @@ fn instance_type(raw: Option<&str>) -> Option<skill::effects::AttackerType> {
 fn damage_trigger(cx: &Cx<'_>) -> Option<skill::effects::DamageTrigger> {
     let text = |key: &str| value_at(cx.params, key, cx.level);
     let attacker_type = instance_type(text("attackerType"))?;
-    let target_type = match text("targetType") {
-        None => skill::target::TargetType::Self_,
-        Some(raw) => super::target_type_from_name(raw)?,
-    };
+    let target_type = cx.target_type(TargetType::Self_)?;
     // `triggerSkills="id,level;id,level"` — Java `Integer.parseInt`s both
     // halves of every entry.
     let trigger_skills = text("triggerSkills")

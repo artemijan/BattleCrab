@@ -89,26 +89,22 @@ pub(crate) fn npc_bypass(
     }
 }
 
+/// An event an admin can start and stop by name.
+pub(crate) struct Event {
+    pub(crate) name: &'static str,
+    /// `Event.eventStart(eventMaker)`: `false` when the event refused to start
+    /// (already running).
+    pub(crate) start: fn(&mut World) -> bool,
+    /// `Event.eventStop()`: `false` when the event was not running.
+    pub(crate) stop: fn(&mut World) -> bool,
+}
+
 /// The events the engine knows, for the admin panel / listing.
-pub(crate) const EVENT_NAMES: &[&str] = &[tvt::NAME];
-
-/// `Event.eventStart(eventMaker)` for the named event. Returns `false` when the
-/// name is unknown or the event refused to start (already running).
-pub(crate) fn start(world: &mut World, name: &str) -> bool {
-    match name {
-        tvt::NAME => tvt::event_start(world),
-        _ => false,
-    }
-}
-
-/// `Event.eventStop()` for the named event. Returns `false` when the name is
-/// unknown or the event was not running.
-pub(crate) fn stop(world: &mut World, name: &str) -> bool {
-    match name {
-        tvt::NAME => tvt::event_stop(world),
-        _ => false,
-    }
-}
+pub(crate) const EVENTS: &[Event] = &[Event {
+    name: tvt::NAME,
+    start: tvt::event_start,
+    stop: tvt::event_stop,
+}];
 
 /// Java's per-event `loadConfig()`: read each event's `config.xml`, parse its
 /// `<schedule pattern="…">` entries, and arm the first firing of each. Called
@@ -152,6 +148,6 @@ pub(crate) fn arm_schedule(world: &mut World, index: usize, pattern: &str) {
 /// A schedule slot fired: start the event and re-arm for the next occurrence
 /// (Java re-adds the timer with `getDelayToNextFromNow() + 1000`).
 pub(crate) fn on_schedule_fired(world: &mut World, index: usize, pattern: String) {
-    start(world, tvt::NAME);
+    tvt::event_start(world);
     arm_schedule(world, index, &pattern);
 }

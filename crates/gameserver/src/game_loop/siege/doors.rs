@@ -19,9 +19,7 @@ pub(crate) fn despawn_siege_npcs(world: &mut World, castle_id: i32) {
         .get_mut(&castle_id)
         .map(|s| std::mem::take(&mut s.spawned_npcs))
         .unwrap_or_default();
-    for oid in oids {
-        crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
-    }
+    crate::game_loop::npc::death::despawn_npcs(world, oids);
 }
 
 /// The object ids of a castle's doors — the doors standing inside its siege

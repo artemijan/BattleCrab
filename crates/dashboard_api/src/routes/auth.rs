@@ -15,6 +15,7 @@ use std::net::SocketAddr;
 use crate::auth::{cookie, hash_password, token, verify_password};
 use crate::db::accounts;
 use crate::error::{ApiError, ApiResult};
+use crate::mail::LinkMail;
 use crate::routes::{
     MAX_EMAIL_LENGTH, client_ip, current_account, log_safe, validate_email, validate_password,
 };
@@ -97,7 +98,7 @@ async fn send_verification(app: &AppState, email: &str) {
 
     if let Err(e) = app
         .mailer
-        .send_email_verification(email, email, &link)
+        .send(LinkMail::ConfirmEmail, email, email, &link)
         .await
     {
         tracing::error!(
@@ -376,7 +377,7 @@ async fn forgot_password(
         // the caller by design. Log it and move on.
         if let Err(e) = app
             .mailer
-            .send_password_reset(&subject, &subject, &link)
+            .send(LinkMail::ResetPassword, &subject, &subject, &link)
             .await
         {
             tracing::error!("failed to send reset email for {}: {e}", log_safe(&subject));

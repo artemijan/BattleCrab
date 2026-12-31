@@ -102,7 +102,7 @@ impl StatBonus {
 
     /// Generic lookup by `BaseStat` (Java `BaseStat.calcBonus`).
     pub fn bonus(&self, stat: BaseStat, value: i32) -> f64 {
-        self.get(stat.xml_tag(), value)
+        self.get(stat.into_str(), value)
     }
 
     #[doc(hidden)]

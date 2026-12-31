@@ -41,13 +41,23 @@ impl Inventory {
         object_id
     }
 
+    /// Applies `change` to the item `object_id`; `None` when it is gone.
+    fn change<R>(
+        &mut self,
+        object_id: i32,
+        change: impl FnOnce(&mut ItemInstance) -> R,
+    ) -> Option<R> {
+        self.items
+            .iter_mut()
+            .find(|i| i.object_id == object_id)
+            .map(change)
+    }
+
     /// Write back a shadow item's remaining mana (Java `Item._mana` after
     /// `decreaseMana`). No-op if the object id is gone. See
     /// `game_loop::items::item_mana`.
     pub fn set_mana_left(&mut self, object_id: i32, mana_left: i32) {
-        if let Some(it) = self.items.iter_mut().find(|i| i.object_id == object_id) {
-            it.mana_left = mana_left;
-        }
+        self.change(object_id, |it| it.mana_left = mana_left);
     }
 
     /// Stamp a just-created Monster Race ticket's fields (Java `Item
@@ -61,19 +71,20 @@ impl Inventory {
         enchant: i32,
         custom_type2: i32,
     ) {
-        if let Some(it) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+        self.change(object_id, |it| {
             it.custom_type1 = custom_type1;
             it.enchant_level = enchant;
             it.custom_type2 = custom_type2;
-        }
+        });
     }
 
     /// `Item.setCustomType2` on one instance; the changed item for the
     /// `InventoryUpdate`, or `None` if the object id is gone.
     pub fn set_custom_type2(&mut self, object_id: i32, custom_type2: i32) -> Option<ItemChange> {
-        let it = self.items.iter_mut().find(|i| i.object_id == object_id)?;
-        it.custom_type2 = custom_type2;
-        Some(ItemChange::Modified(*it))
+        self.change(object_id, |it| {
+            it.custom_type2 = custom_type2;
+            ItemChange::Modified(*it)
+        })
     }
 
     /// Insert an item preserving its enchant level (warehouse deposit/withdraw
@@ -144,7 +155,7 @@ impl Inventory {
     /// attributes, and its expiry stamp. A stackable carries none of them, so a stack it merged
     /// into is left as it was.
     pub fn carry_extras(&mut self, object_id: i32, src: &ItemInstance) {
-        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+        self.change(object_id, |item| {
             item.enchant_level = src.enchant_level;
             item.time = src.time;
             item.augment_mineral = src.augment_mineral;
@@ -154,7 +165,7 @@ impl Inventory {
             item.ensoul_special_option = src.ensoul_special_option;
             item.appearance = src.appearance;
             item.attributes = src.attributes;
-        }
+        });
     }
 
     /// Put a complete instance back (refund buy-back): merge into an existing
@@ -353,11 +364,11 @@ impl Inventory {
 
     /// Attach a variation to an item (Java `Item.setAugmentation`).
     pub fn set_augmentation(&mut self, object_id: i32, mineral: i32, option1: i32, option2: i32) {
-        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+        self.change(object_id, |item| {
             item.augment_mineral = mineral;
             item.augment_option1 = option1;
             item.augment_option2 = option2;
-        }
+        });
     }
 
     /// An item's elemental attributes, to change (Java `Item.setAttribute`,
@@ -375,18 +386,16 @@ impl Inventory {
     /// Set an item's soul crystal options outright, slot by slot (`0` = empty).
     /// The slot rules of Java `addSpecialAbility` belong to the caller.
     pub fn set_ensoul_options(&mut self, object_id: i32, regular: [i32; 2], special: i32) {
-        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+        self.change(object_id, |item| {
             item.ensoul_options = regular;
             item.ensoul_special_option = special;
-        }
+        });
     }
 
     /// Set an item's appearance outright (`Item.setVisualId` and the two
     /// variables beside it).
     pub fn set_item_appearance(&mut self, object_id: i32, appearance: ItemAppearance) {
-        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
-            item.appearance = appearance;
-        }
+        self.change(object_id, |item| item.appearance = appearance);
     }
 
     /// The life stone id an item was augmented with (for the cancel fee).
@@ -399,11 +408,7 @@ impl Inventory {
 
     /// Remove an item's variation (Java `Item.removeAugmentation`).
     pub fn remove_augmentation(&mut self, object_id: i32) {
-        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
-            item.augment_mineral = 0;
-            item.augment_option1 = 0;
-            item.augment_option2 = 0;
-        }
+        self.set_augmentation(object_id, 0, 0, 0);
     }
 
     /// Stamp an enchant level onto an instance already in the bag (Java
@@ -414,8 +419,6 @@ impl Inventory {
     /// or a ground pickup has to re-apply its level, which Java gets for free
     /// by moving the instance instead of minting one.
     pub fn set_item_enchant(&mut self, object_id: i32, level: i32) {
-        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
-            item.enchant_level = level;
-        }
+        self.change(object_id, |item| item.enchant_level = level);
     }
 }

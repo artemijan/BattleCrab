@@ -5,9 +5,13 @@
 //! trust. F176 on the start button. F237: the larger missions could be taken
 //! by a forged button, or changed for another once under way.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::game_loop::quests::tables::{
+    Cond::{FactionLevel, Finished, MinLevel},
+    StartRule,
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::faction_daily::{Missions, NO_BONUS};
 use data::enums::Faction;
-use data::model::quest::state;
 
 const LOGART_VAN_DYKE: i32 = 34235;
 const MONSTERS: [i32; 10] = [
@@ -19,16 +23,33 @@ const INTERMEDIATE_SUPPLY_BOX: i32 = 47176;
 const ADVANCED_SUPPLY_BOX: i32 = 47177;
 const MIN_LEVEL: i32 = 101;
 
-fn trust(ctx: &QuestCtx) -> i32 {
-    ctx.faction_level(Faction::KingdomRoyalGuards)
-}
-fn missions(ctx: &QuestCtx) -> &'static str {
-    match trust(ctx) {
-        ..5 => "34235-04.htm",
-        5..8 => "34235-04a.htm",
-        _ => "34235-04b.htm",
-    }
-}
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34235-00.htm"),
+    (
+        Finished("Q10844_BloodyBattleSeizingSupplies"),
+        "34235-00.htm",
+    ),
+    (FactionLevel(Faction::KingdomRoyalGuards, 2), "34235-00.htm"),
+];
+
+/// The missions, and what they pay.
+const MISSIONS: Missions = Missions {
+    faction: Faction::KingdomRoyalGuards,
+    npc: LOGART_VAN_DYKE,
+    payer: LOGART_VAN_DYKE,
+    larger_from: &[5, 8],
+    min_level: MIN_LEVEL,
+    boxes: [
+        BASIC_SUPPLY_BOX,
+        INTERMEDIATE_SUPPLY_BOX,
+        ADVANCED_SUPPLY_BOX,
+    ],
+    exp: 18_155_754_360,
+    sp: 18_155_700,
+    bonus: NO_BONUS,
+};
+
 pub struct Q00845SabotageTheEmbryoSupplies;
 
 impl QuestScript for Q00845SabotageTheEmbryoSupplies {
@@ -60,119 +81,19 @@ impl QuestScript for Q00845SabotageTheEmbryoSupplies {
         &[EMBRYO_SUPPLIES]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed("Q10844_BloodyBattleSeizingSupplies")
-            || ctx.faction_level(Faction::KingdomRoyalGuards) < 2)
-            .then(|| "34235-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34235-02.htm" | "34235-03.htm" | "34235-04.htm" | "34235-04a.htm"
-            | "34235-04b.htm" | "34235-06.html" | "34235-06a.html" | "34235-06b.html" => {}
-            "select_mission" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                return Some(missions(ctx).to_string());
-            }
-            "return" => {
-                return Some(missions(ctx).to_string());
-            }
-            "34235-07.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "34235-07a.html" if ctx.is_cond(1) && trust(ctx) >= 5 => {
-                ctx.set_cond(3, true);
-            }
-            "34235-07b.html" if ctx.is_cond(1) && trust(ctx) >= 8 => {
-                ctx.set_cond(4, true);
-            }
-            "34235-10.html" if ctx.cond() > 4 => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                let size = ctx.cond() - 4;
-                let (rare, some, most) = match size {
-                    1 => (
-                        ADVANCED_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                        BASIC_SUPPLY_BOX,
-                    ),
-                    2 => (
-                        ADVANCED_SUPPLY_BOX,
-                        BASIC_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                    ),
-                    _ => (
-                        BASIC_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                        ADVANCED_SUPPLY_BOX,
-                    ),
-                };
-                let prize = match ctx.roll(100) {
-                    ..2 => rare,
-                    2..20 => some,
-                    _ => most,
-                };
-                ctx.give_items(prize, 1);
-                ctx.add_exp_and_sp(
-                    18_155_754_360 * i64::from(size),
-                    18_155_700 * i64::from(size),
-                );
-                ctx.add_faction_points(Faction::KingdomRoyalGuards, 100 * size);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+        MISSIONS.on_event(ctx, event)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34235-01.htm",
-            (_, 1) if ctx.is_started() => missions(ctx),
-            (_, 2) if ctx.is_started() => "34235-08.html",
-            (_, 3) if ctx.is_started() => "34235-08a.html",
-            (_, 4) if ctx.is_started() => "34235-08b.html",
-            (_, _) if ctx.is_started() => "34235-09.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        MISSIONS.on_talk(ctx)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, true) {
-                continue;
-            }
-            ctx.retarget(player);
-            let cond = ctx.cond();
-            if (2..=4).contains(&cond)
-                && ctx.give_item_randomly(EMBRYO_SUPPLIES, 1, i64::from(cond - 1) * 40, 0.5, true)
-            {
-                ctx.set_cond(cond + 3, true);
-            }
-        }
+        MISSIONS.collect(ctx, EMBRYO_SUPPLIES, 40, 0.5);
     }
 }

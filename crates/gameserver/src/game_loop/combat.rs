@@ -254,34 +254,11 @@ pub(crate) fn combatant(world: &World, object_id: i32) -> Option<Combatant> {
     })
 }
 
-/// The defender's `getValue(DEFENCE_CRITICAL_RATE, 1)` and
-/// `getValue(DEFENCE_CRITICAL_RATE_ADD, 0)`, both at Java's identity defaults
-/// when nothing grants them.
-pub(crate) fn defence_crit_rate(world: &World, target_oid: i32) -> (f64, f64) {
-    use data::model::stats::Stat;
-    defence_rate_pair(
-        world,
-        target_oid,
-        Stat::DefenceCriticalRate,
-        Stat::DefenceCriticalRateAdd,
-    )
-}
-
-/// The magic twin of [`defence_crit_rate`]: `getValue(DEFENCE_MAGIC_CRITICAL_RATE,
-/// 1)` and `getValue(DEFENCE_MAGIC_CRITICAL_RATE_ADD, 0)`.
-pub(crate) fn defence_magic_crit_rate(world: &World, target_oid: i32) -> (f64, f64) {
-    use data::model::stats::Stat;
-    defence_rate_pair(
-        world,
-        target_oid,
-        Stat::DefenceMagicCriticalRate,
-        Stat::DefenceMagicCriticalRateAdd,
-    )
-}
-
-/// `(getValue(rate, 1), getValue(add, 0))` — `Stat.defaultValue` is
-/// `base · mul + add`, so the first reads both maps.
-fn defence_rate_pair(
+/// The defender's `(getValue(rate, 1), getValue(add, 0))`, both at Java's
+/// identity defaults when nothing grants them: `DEFENCE_CRITICAL_RATE` with its
+/// `_ADD`, or their magic twins. `Stat.defaultValue` is `base · mul + add`, so
+/// the first reads both maps.
+pub(crate) fn defence_rates(
     world: &World,
     target_oid: i32,
     rate: data::model::stats::Stat,

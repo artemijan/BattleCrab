@@ -17,6 +17,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::{is_alike_dead, send_message, send_to_client};
+use data::model::Player;
 
 use crate::game_loop::combat::death;
 use crate::game_loop::npc::{npc_name_or_empty, npc_template};
@@ -275,10 +276,9 @@ pub(crate) fn is_half_price_window(now_millis: i64) -> bool {
 /// Java `Player.isSubClassActive()` — the character is playing a subclass, not
 /// their base class. Such a character pays the teleport fee at any level.
 fn is_subclass_active(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::Player>(&object_id)
-        .is_some_and(|p| p.class_id != p.base_class_id)
+    world.comp_is(object_id, |p: &data::model::Player| {
+        p.class_id != p.base_class_id
+    })
 }
 
 /// Java `Player.isCombatFlagEquipped()` — carrying a siege ward (item 9819)
@@ -578,10 +578,7 @@ pub(crate) fn send_teleporter_html(world: &World, client_id: u32, npc_object_id:
 
 /// `Player.isNoble()` — nobless gates the `NOBLESS` teleport lists.
 fn is_noble(world: &World, player_object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::Player>(&player_object_id)
-        .is_some_and(|p| p.is_noble)
+    world.comp_is::<Player>(player_object_id, |p| p.is_noble)
 }
 
 /// `CastleManager.getCastle(npc)` for a gatekeeper — the castle whose

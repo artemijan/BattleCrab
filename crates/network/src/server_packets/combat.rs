@@ -1,8 +1,10 @@
 //! Attack, death/revive, combat-stance and social-action packets.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, Str, U8},
+    Opcode, PacketWriter,
+};
 
 /// One rolled hit inside an `Attack` packet (Java `model/Hit`): flag bits
 /// from `enums/AttackType` (miss 0x01 within flags... see `hit_flags`).
@@ -117,22 +119,21 @@ pub struct DieOptions {
 /// `opts.use_feather` is the fixed-resurrection button; the adventurer's-song
 /// flag stays false, as Java writes it.
 pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::DIE);
-    w.write_i32(object_id);
-    w.write_i32(opts.to_village as i32);
-    w.write_i32(opts.to_clan_hall as i32);
-    w.write_i32(opts.to_castle as i32);
-    w.write_i32(opts.to_outpost as i32); // siege HQ / base camp
-    w.write_i32(opts.sweepable as i32);
-    w.write_i32(opts.use_feather as i32);
-    w.write_i32(opts.to_fortress as i32);
-    w.write_i32(0); // disables feather button timer
-    w.write_i32(0); // adventure's song
-    w.write_u8(0); // hide die animation
-    w.write_i32(0); // items enabled
-    w.write_i32(0); // item count
-    w.into_bytes()
+    opcodes::DIE.packet(&[
+        I32(object_id),
+        I32(opts.to_village as i32),
+        I32(opts.to_clan_hall as i32),
+        I32(opts.to_castle as i32),
+        I32(opts.to_outpost as i32), // siege HQ / base camp
+        I32(opts.sweepable as i32),
+        I32(opts.use_feather as i32),
+        I32(opts.to_fortress as i32),
+        I32(0), // disables feather button timer
+        I32(0), // adventure's song
+        U8(0),  // hide die animation
+        I32(0), // items enabled
+        I32(0), // item count
+    ])
 }
 
 /// `ChangeWaitType`'s `newMoveType` constants. Only the fake-death pair is
@@ -148,76 +149,43 @@ pub mod wait_type {
 /// client to drop the character into (or out of) the fake-death pose. Carries
 /// the position so late-arriving observers place the body correctly.
 pub fn change_wait_type(object_id: i32, move_type: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CHANGE_WAIT_TYPE);
-    w.write_i32(object_id);
-    w.write_i32(move_type);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.into_bytes()
+    opcodes::CHANGE_WAIT_TYPE.ints(&[object_id, move_type, x, y, z])
 }
 
 /// Port of `serverpackets/ChairSit` — the player sits on the static object
 /// whose template id (`StaticObject.getId()`, not its object id) is
 /// `static_object_id`.
 pub fn chair_sit(object_id: i32, static_object_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CHAIR_SIT);
-    w.write_i32(object_id);
-    w.write_i32(static_object_id);
-    w.into_bytes()
+    opcodes::CHAIR_SIT.ints(&[object_id, static_object_id])
 }
 
 /// Port of `serverpackets/Revive`.
 pub fn revive(object_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::REVIVE);
-    w.write_i32(object_id);
-    w.into_bytes()
+    opcodes::REVIVE.ints(&[object_id])
 }
 
 /// Port of `serverpackets/AutoAttackStart` — combat stance begins.
 pub fn auto_attack_start(object_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::AUTO_ATTACK_START);
-    w.write_i32(object_id);
-    w.into_bytes()
+    opcodes::AUTO_ATTACK_START.ints(&[object_id])
 }
 
 /// Port of `serverpackets/AutoAttackStop` — combat stance ends (15 s after
 /// the last swing, `AttackStanceTaskManager.COMBAT_TIME`).
 pub fn auto_attack_stop(object_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::AUTO_ATTACK_STOP);
-    w.write_i32(object_id);
-    w.into_bytes()
+    opcodes::AUTO_ATTACK_STOP.ints(&[object_id])
 }
 
 /// Port of `serverpackets/Dice` — the die lands at `(x, y, z)` showing
 /// `number`. Broadcast to the roller and everyone who can see them.
 pub fn dice(object_id: i32, item_id: i32, number: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::DICE);
-    w.write_i32(object_id);
-    w.write_i32(item_id);
-    w.write_i32(number);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.into_bytes()
+    opcodes::DICE.ints(&[object_id, item_id, number, x, y, z])
 }
 
 /// Port of `serverpackets/SocialAction` (also carries the level-up effect,
 /// `SocialAction.LEVEL_UP` = 2122).
 pub const SOCIAL_ACTION_LEVEL_UP: i32 = 2122;
 pub fn social_action(object_id: i32, action_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SOCIAL_ACTION);
-    w.write_i32(object_id);
-    w.write_i32(action_id);
-    w.write_i32(0);
-    w.into_bytes()
+    opcodes::SOCIAL_ACTION.ints(&[object_id, action_id, 0])
 }
 
 /// `ExMagicAttackInfo` types (Java's `ExMagicAttackInfo` constants).
@@ -230,11 +198,7 @@ pub mod magic_attack_info {
 
 /// `ExMagicAttackInfo` — the popup `type` over `target`, as `caster` sees it.
 pub fn ex_magic_attack_info(caster: i32, target: i32, kind: i32) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_MAGIC_ATTACK_INFO);
-    w.write_i32(caster);
-    w.write_i32(target);
-    w.write_i32(kind);
-    w.into_bytes()
+    opcodes::EX_MAGIC_ATTACK_INFO.ints(&[caster, target, kind])
 }
 
 // ---------------------------------------------------------------------------
@@ -243,31 +207,22 @@ pub fn ex_magic_attack_info(caster: i32, target: i32, kind: i32) -> Vec<u8> {
 
 /// `ExDuelAskStart` — "X challenges you to a duel" prompt.
 pub fn ex_duel_ask_start(requestor_name: &str, party_duel: i32) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_DUEL_ASK_START);
-    w.write_string(requestor_name);
-    w.write_i32(party_duel);
-    w.into_bytes()
+    opcodes::EX_DUEL_ASK_START.packet(&[Str(requestor_name), I32(party_duel)])
 }
 
 /// `ExDuelReady` — the countdown finished; the client shows "ready".
 pub fn ex_duel_ready(party_duel: i32) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_DUEL_READY);
-    w.write_i32(party_duel);
-    w.into_bytes()
+    opcodes::EX_DUEL_READY.ints(&[party_duel])
 }
 
 /// `ExDuelStart` — the duel is live.
 pub fn ex_duel_start(party_duel: i32) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_DUEL_START);
-    w.write_i32(party_duel);
-    w.into_bytes()
+    opcodes::EX_DUEL_START.ints(&[party_duel])
 }
 
 /// `ExDuelEnd` — closes the duel UI.
 pub fn ex_duel_end(party_duel: i32) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_DUEL_END);
-    w.write_i32(party_duel);
-    w.into_bytes()
+    opcodes::EX_DUEL_END.ints(&[party_duel])
 }
 
 /// `ExDuelUpdateUserInfo` — the opponent's bars in the duel panel.
@@ -284,36 +239,26 @@ pub fn ex_duel_update_user_info(
     max_cp: i32,
     level: i32,
 ) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_DUEL_UPDATE_USER_INFO);
-    w.write_string(name);
-    w.write_i32(object_id);
-    w.write_i32(class_id);
-    w.write_i32(level);
-    w.write_i32(cur_hp);
-    w.write_i32(max_hp);
-    w.write_i32(cur_mp);
-    w.write_i32(max_mp);
-    w.write_i32(cur_cp);
-    w.write_i32(max_cp);
-    w.into_bytes()
+    opcodes::EX_DUEL_UPDATE_USER_INFO.packet(&[
+        Str(name),
+        I32(object_id),
+        I32(class_id),
+        I32(level),
+        I32(cur_hp),
+        I32(max_hp),
+        I32(cur_mp),
+        I32(max_mp),
+        I32(cur_cp),
+        I32(max_cp),
+    ])
 }
 
 /// `ExAskCoupleAction`: `requester` asks for couple social `action_id`.
 pub fn ex_ask_couple_action(requester: i32, action_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_ASK_COUPLE_ACTION);
-    w.write_i32(action_id);
-    w.write_i32(requester);
-    w.into_bytes()
+    opcodes::EX_ASK_COUPLE_ACTION.ints(&[action_id, requester])
 }
 
 /// `ExRotation`: the character turns to `heading`.
 pub fn ex_rotation(object_id: i32, heading: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_ROTATION);
-    w.write_i32(object_id);
-    w.write_i32(heading);
-    w.into_bytes()
+    opcodes::EX_ROTATION.ints(&[object_id, heading])
 }

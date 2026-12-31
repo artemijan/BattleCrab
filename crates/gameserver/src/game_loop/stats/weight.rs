@@ -286,8 +286,8 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     // Then Java's `if (broadcast) { sendPacket(new EtcStatusUpdate(this));
     // broadcastUserInfo(); }`: the full `UserInfo` to the player and
     // `CharInfo` to onlookers.
-    if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) {
-        crate::game_loop::helpers::send_etc_status_update(world, client_id, object_id);
+    if crate::game_loop::helpers::client_for_player(world, object_id).is_some() {
+        crate::game_loop::helpers::send_etc_status_update(world, object_id);
         crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
     }
     // The weight bar itself rides in `ExUserInfoInvenWeight`, which the

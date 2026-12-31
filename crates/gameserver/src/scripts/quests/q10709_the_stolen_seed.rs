@@ -9,6 +9,12 @@
 //! device. F176: Novian's start button checks nothing; the port checks his
 //! offer.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED,
+    Cond::{Finished, Levels},
+    StartRule, TalkPage,
+    When::{At, Between, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10709_TheStolenSeed";
@@ -37,6 +43,23 @@ const KARTIA_S_SEED_GOT_IT: i32 = 1802499;
 const ARGHH: i32 = 1802504;
 const CURSE_YOU_FOR_ETERNITY: i32 = 1802500;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33866-08.htm"),
+    (
+        Finished(super::q10403_the_guardian_giant::QUEST_NAME),
+        "33866-08.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (NOVIAN, Created, "33866-01.htm"),
+    (NOVIAN, Between(1, 2), "33866-05.html"),
+    (NOVIAN, At(3), "33866-06.html"),
+    (NOVIAN, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10709TheStolenSeed;
 
 impl QuestScript for Q10709TheStolenSeed {
@@ -62,12 +85,8 @@ impl QuestScript for Q10709TheStolenSeed {
         &[FRAGMENT, MEMORY_FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33866-08.htm") {
-            return Some(html);
-        }
-        (!ctx.other_quest_completed(crate::scripts::quests::q10403_the_guardian_giant::QUEST_NAME))
-            .then(|| "33866-08.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -100,15 +119,7 @@ impl QuestScript for Q10709TheStolenSeed {
         match event {
             "33866-02.htm" | "33866-03.htm" => {}
             "33866-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(MEMORY_FRAGMENT, 1);
                 }
             }
@@ -150,22 +161,8 @@ impl QuestScript for Q10709TheStolenSeed {
         ctx.delete_npc_of(akum);
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.npc_id != NOVIAN {
-            None
-        } else if ctx.is_created() {
-            Some("33866-01.htm")
-        } else if ctx.is_started() {
-            match ctx.cond() {
-                1 | 2 => Some("33866-05.html"),
-                3 => Some("33866-06.html"),
-                _ => None,
-            }
-        } else {
-            return Some(ctx.already_completed_html());
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

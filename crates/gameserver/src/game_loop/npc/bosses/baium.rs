@@ -529,12 +529,7 @@ fn archangels(world: &World) -> Vec<i32> {
         .npcs_with_id(ARCHANGEL)
         .iter()
         .copied()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<Vitals>(oid)
-                .is_some_and(|v| !v.dead)
-        })
+        .filter(|oid| !crate::game_loop::helpers::is_dead(world, *oid))
         .collect()
 }
 

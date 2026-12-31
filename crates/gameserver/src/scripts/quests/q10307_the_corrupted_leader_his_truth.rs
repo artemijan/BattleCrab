@@ -3,7 +3,13 @@
 //! Kimerian once more, and what he said is told to Naomi Kasheron and then to
 //! Noeti Mimilead. F216.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, process_script_event};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10306_the_corrupted_leader::QUEST_NAME as CORRUPTED_LEADER;
 
 pub const QUEST_NAME: &str = "Q10307_TheCorruptedLeaderHisTruth";
@@ -14,6 +20,22 @@ const NAOMI_KASHERON: i32 = 32896;
 const KIMERIAN: [i32; 2] = [25745, 25747];
 const ENCHANT_ARMOR_R: i32 = 17527;
 const MIN_LEVEL: i32 = 90;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32896-03.html"),
+    (Finished(CORRUPTED_LEADER), "32896-03.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (NAOMI_KASHERON, Created, "32896-01.htm"),
+    (NAOMI_KASHERON, At(1), "32896-05.htm"),
+    (NAOMI_KASHERON, At(2), "32896-06.html"),
+    (NAOMI_KASHERON, At(3), "32896-08.html"),
+    (NAOMI_KASHERON, Completed, "32896-02.html"),
+    (NOETI_MIMILEAD, At(3), "32895-01.html"),
+];
 
 pub struct Q10307TheCorruptedLeaderHisTruth;
 
@@ -37,9 +59,8 @@ impl QuestScript for Q10307TheCorruptedLeaderHisTruth {
         &KIMERIAN
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed(CORRUPTED_LEADER))
-            .then(|| "32896-03.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -49,14 +70,7 @@ impl QuestScript for Q10307TheCorruptedLeaderHisTruth {
         match event {
             "32895-02.html" | "32895-03.html" => {}
             "32896-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             // Java has no such event, and the button did nothing.
             "enter_instance" if ctx.is_cond(1) => {
@@ -88,23 +102,11 @@ impl QuestScript for Q10307TheCorruptedLeaderHisTruth {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (NAOMI_KASHERON, _) if ctx.is_created() => "32896-01.htm",
-            (NAOMI_KASHERON, _) if ctx.is_completed() => "32896-02.html",
-            (NAOMI_KASHERON, 1) => "32896-05.htm",
-            (NAOMI_KASHERON, 2) => "32896-06.html",
-            (NAOMI_KASHERON, 3) => "32896-08.html",
-            (NOETI_MIMILEAD, 3) => "32895-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.is_cond(1) {
-            ctx.set_cond(2, true);
-        }
+        kills::advance(ctx, 1);
     }
 }

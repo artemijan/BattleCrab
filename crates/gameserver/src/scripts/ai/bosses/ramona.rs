@@ -23,7 +23,7 @@ use crate::game_loop::npc::bosses::fight_state::RamonaFight;
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::space::position::pos_of;
-use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};
+use crate::game_loop::space::zones::{broadcast_to_zone, open_world_players_in_zone};
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
 use data::model::components::combat::Casting;
@@ -117,9 +117,7 @@ const MANAGE_SKILLS: &str = "MANAGE_SKILLS";
 const SCRIPT: &str = "Ramona";
 
 fn raid(world: &World) -> Vec<i32> {
-    let mut players = players_in_zone(world, ROOM);
-    players.retain(|&p| instance_of(world, p) == 0);
-    players
+    open_world_players_in_zone(world, ROOM)
 }
 
 fn light(world: &World, emitter: i32, on: bool) {
@@ -378,21 +376,8 @@ impl QuestScript for Ramona {
         }
     }
 
-    /// `refreshAiParams`.
-    fn on_damage_received(
-        &self,
-        ctx: &mut QuestCtx,
-        _attacker: i32,
-        damage: f64,
-        skill: bool,
-    ) -> Option<crate::game_loop::quests::DamageReturn> {
-        let (queen, player) = (ctx.npc, ctx.player);
-        if player != 0 {
-            // A thousandfold of it still has to fit.
-            let damage = damage.min(1_000_000.0) as i32;
-            boss_threat::on_boss_damage(ctx.world, queen, player, damage, !skill);
-        }
-        None
+    fn keeps_threat(&self) -> bool {
+        true
     }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {

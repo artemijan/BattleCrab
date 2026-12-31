@@ -5,6 +5,7 @@
 //! thread (handed `scripts::install`), the login link and the client listener;
 //! then it waits for shutdown and joins the threads in turn.
 
+use commons::config::IniSection;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -77,7 +78,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     // that any complaint from it is visible.
     let audit_guard = commons::audit::init(
         &datapack_root,
-        &commons::audit::AuditConfig::load(&datapack_root),
+        &commons::audit::AuditConfig::load_from(&datapack_root),
     );
 
     // "How is the server doing" is a counter question, not a log question —

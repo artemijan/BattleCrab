@@ -33,22 +33,13 @@ fn erase(name: &str, x: i32, y: i32) -> Vec<u8> {
 }
 
 fn state_mut(world: &mut World, object_id: i32) -> &mut DebugDraw {
-    if !world.objects.has_component::<DebugDraw>(&object_id) {
-        world
-            .objects
-            .add_components(&object_id, DebugDraw::default());
-    }
-    world
-        .objects
-        .get_component_mut::<DebugDraw>(&object_id)
-        .expect("just inserted")
+    super::gm_state(world, object_id)
 }
 
 pub(crate) fn flags(world: &World, object_id: i32) -> (bool, bool, bool) {
-    world
-        .objects
-        .get_component::<DebugDraw>(&object_id)
-        .map_or((false, false, false), |d| (d.doors, d.geo, d.movement))
+    world.comp_or(object_id, (false, false, false), |d: &DebugDraw| {
+        (d.doors, d.geo, d.movement)
+    })
 }
 
 fn moved_over(a: (i32, i32, i32), b: (i32, i32, i32), dist: i64) -> bool {

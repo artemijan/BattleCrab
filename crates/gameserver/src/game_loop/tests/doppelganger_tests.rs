@@ -138,16 +138,12 @@ fn death_and_teleport_end_them() {
 }
 
 fn hunting(world: &World, clone: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Doppelganger>(&clone)
-        .and_then(|d| d.hunting)
+    world.comp::<Doppelganger>(clone).hunting
 }
 
 fn follows(world: &World, clone: i32) -> Option<i32> {
     world
-        .objects
-        .get_component::<NpcFollow>(&clone)
+        .comp_opt::<NpcFollow>(clone)
         .map(|f| f.target_object_id)
 }
 

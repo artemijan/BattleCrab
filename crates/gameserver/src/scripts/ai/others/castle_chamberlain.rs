@@ -16,6 +16,7 @@ use crate::game_loop::siege::treasury::{
     door_upgrade_ratio, remove_castle_function, set_door_upgrade, set_trap_upgrade,
     trap_upgrade_level, treasury, update_castle_function,
 };
+use crate::scripts::ai::others::page_by;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::castle::{
@@ -69,6 +70,9 @@ const BUFFS: [(i32, i32); 28] = [
     (4360, 1), // Death Whisper
 ];
 
+/// The npc's first page, and the one for a player it does not serve.
+const FIRST_PAGES: [&str; 2] = ["chamberlain-01.html", "chamberlain-04.html"];
+
 pub struct CastleChamberlain;
 
 /// The 18 chamberlain NPC ids (9 castles × Light/Dark), from
@@ -121,14 +125,7 @@ impl QuestScript for CastleChamberlain {
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         // Java `onFirstTalk`: the owner console, or the "not your castle" page.
-        Some(
-            if is_owner(ctx) {
-                "chamberlain-01.html"
-            } else {
-                "chamberlain-04.html"
-            }
-            .to_string(),
-        )
+        page_by(is_owner(ctx), FIRST_PAGES)
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

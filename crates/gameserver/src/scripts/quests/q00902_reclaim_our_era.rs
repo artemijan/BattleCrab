@@ -7,6 +7,7 @@
 //! dearest pay was had from the cheapest pick; the port counts only the
 //! bosses of the route chosen.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, NO_QUEST, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::model::quest::state;
 
@@ -36,6 +37,9 @@ const PAY: [(i32, i64, i64); 3] = [
 ];
 const MIN_LEVEL: i32 = 80;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
+
 pub struct Q00902ReclaimOurEra;
 
 impl QuestScript for Q00902ReclaimOurEra {
@@ -61,8 +65,8 @@ impl QuestScript for Q00902ReclaimOurEra {
         &[SHATTERED_BONES, STAKATO_CLAW, ANAIS_SCROLL]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -72,14 +76,7 @@ impl QuestScript for Q00902ReclaimOurEra {
         let route = match event {
             "31340-04.htm" => return Some(event.to_string()),
             "31340-05.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 return Some(event.to_string());
             }
             "31340-06.html" => 2,

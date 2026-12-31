@@ -6,9 +6,15 @@
 //! the intermediate one's step), and the choice could be changed under way.
 //! Round 6: a player alone is counted within `AltPartyRange`, as in Java.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::SetCond,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::enums::Faction;
-use data::model::quest::state;
 
 const LEONA_BLACKBIRD: i32 = 31595;
 const MONSTERS: [i32; 10] = [
@@ -44,6 +50,26 @@ fn pay(ctx: &mut QuestCtx, size: i32) {
         12_113_460 * i64::from(size),
     );
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "31595-00.htm"),
+    (Finished("Q10455_ElikiasLetter"), "31595-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("31595-02.htm", Show),
+    ("31595-03.htm", Show),
+    ("31595-05.htm", Show),
+    ("31595-06.htm", Show),
+    ("31595-07.htm", Show),
+    ("31595-04.htm", Accept),
+    ("31595-05a.htm", Do(1, &[SetCond(2)])),
+    ("31595-06a.htm", Do(1, &[SetCond(3)])),
+    ("31595-07a.htm", Do(1, &[SetCond(4)])),
+];
+
 pub struct Q00783VestigeOfTheMagicPower;
 
 impl QuestScript for Q00783VestigeOfTheMagicPower {
@@ -75,51 +101,18 @@ impl QuestScript for Q00783VestigeOfTheMagicPower {
         &[HIGH_GRADE_FRAGMENT_OF_CHAOS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed("Q10455_ElikiasLetter"))
-            .then(|| "31595-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "31595-02.htm" | "31595-03.htm" | "31595-05.htm" | "31595-06.htm" | "31595-07.htm" => {}
-            "31595-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "31595-05a.htm" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "31595-06a.htm" if ctx.is_cond(1) => {
-                ctx.set_cond(3, true);
-            }
-            "31595-07a.htm" if ctx.is_cond(1) => {
-                ctx.set_cond(4, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("31595-00a.htm".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today("31595-00a.htm") {
+            return Some(answer);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (_, _) if ctx.is_created() => "31595-01.htm",

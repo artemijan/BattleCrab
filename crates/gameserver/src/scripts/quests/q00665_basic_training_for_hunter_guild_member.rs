@@ -9,9 +9,10 @@
 //! mission could be chosen again at any step; and a party's kill could fall
 //! to a member who had nothing left to hunt.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, DONE_FOR_TODAY, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const QUEST_NAME: &str = "Q00665_BasicTrainingForHunterGuildMember";
@@ -32,6 +33,9 @@ const SECOND_MISSION_LEVEL: i32 = 4;
 const KILLS: &str = "AncientGhosts";
 /// `NpcStringId.COMPLETE_BASIC_TRAINING`.
 const COMPLETE_BASIC_TRAINING: i32 = 66505;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34267-00.htm")];
 
 pub struct Q00665BasicTraining;
 
@@ -68,8 +72,8 @@ impl QuestScript for Q00665BasicTraining {
         &BOSSES
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34267-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -88,14 +92,7 @@ impl QuestScript for Q00665BasicTraining {
                 ));
             }
             "select_mission" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 return Some(missions(ctx));
             }
             "return" if cond == 1 => return Some(missions(ctx)),
@@ -121,14 +118,8 @@ impl QuestScript for Q00665BasicTraining {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today(DONE_FOR_TODAY) {
+            return Some(answer);
         }
         let page = match ctx.cond() {
             _ if ctx.is_created() => "34267-01.htm",
@@ -176,9 +167,6 @@ impl QuestScript for Q00665BasicTraining {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if ctx.cond() < 2 {
-            return Vec::new();
-        }
-        vec![(COMPLETE_BASIC_TRAINING, true, ctx.get_int(KILLS))]
+        kills::log_mission(ctx, COMPLETE_BASIC_TRAINING, KILLS)
     }
 }

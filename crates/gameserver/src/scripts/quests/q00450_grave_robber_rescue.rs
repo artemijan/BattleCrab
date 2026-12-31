@@ -6,6 +6,7 @@
 //! checks level and state.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::talk;
 use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
@@ -23,12 +24,7 @@ const THE_WARRIOR_IS_ATTACKING_YOU: i32 = 1800830;
 const MIDDLE_CENTER: i32 = 5;
 
 fn first_page(ctx: &QuestCtx) -> String {
-    if ctx.player_level() >= MIN_LEVEL {
-        "32650-01.htm"
-    } else {
-        "32650-02.htm"
-    }
-    .to_string()
+    talk::offer_from(ctx, MIN_LEVEL, "32650-01.htm", "32650-02.htm")
 }
 
 pub struct Q00450GraveRobberRescue;

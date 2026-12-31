@@ -2,9 +2,12 @@
 //! character-selection screen, character create/delete acks, and the
 //! select/restart/logout transitions.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, U8},
+    Opcode,
+};
+
 use data::model::inventory::PaperdollSlot;
 
 /// `serverpackets/KeyPacket` — the reply to `ProtocolVersion`. Java's hands the
@@ -12,21 +15,12 @@ use data::model::inventory::PaperdollSlot;
 ///
 /// `result` — 1 = protocol ok, 0 = wrong protocol.
 pub fn key_packet(result: u8, server_id: i32, is_classic: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::VERSION_CHECK);
-    w.write_u8(result);
-    w.write_i32(server_id);
-    w.write_u8(is_classic as u8);
-    w.into_bytes()
+    opcodes::VERSION_CHECK.packet(&[U8(result), I32(server_id), U8(is_classic as u8)])
 }
 
 /// Port of `serverpackets/LoginFail`. `LoginFail.LOGIN_SUCCESS` = `(-1, 0)`.
 pub fn login_fail(success: i32, reason: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::LOGIN_FAIL);
-    w.write_i32(success);
-    w.write_i32(reason);
-    w.into_bytes()
+    opcodes::LOGIN_FAIL.ints(&[success, reason])
 }
 
 /// `LoginFail.LOGIN_SUCCESS`.
@@ -150,8 +144,7 @@ pub fn char_selection_info(
     ctx: &CharSelectCtx<'_>,
 ) -> Vec<u8> {
     let now = commons::util::now_millis();
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CHARACTER_SELECTION_INFO);
+    let mut w = opcodes::CHARACTER_SELECTION_INFO.writer();
     let size = chars.len() as i32;
     w.write_i32(size); // created character count
     w.write_i32(ctx.max_characters);
@@ -306,8 +299,7 @@ pub fn new_character_success(
         &data::player_template::PlayerTemplate,
     )],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::NEW_CHARACTER_SUCCESS);
+    let mut w = opcodes::NEW_CHARACTER_SUCCESS.writer();
     w.write_i32(templates.len() as i32);
     for (class_id, race, t) in templates {
         w.write_i32(race.ordinal());
@@ -336,77 +328,46 @@ pub fn new_character_success(
 
 /// `serverpackets/CharCreateOk`.
 pub fn char_create_ok() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CHAR_CREATE_SUCCESS);
-    w.write_i32(1);
-    w.into_bytes()
+    opcodes::CHAR_CREATE_SUCCESS.ints(&[1])
 }
 
 /// `serverpackets/CharCreateFail` (`CharCreateFail.REASON_*`).
 pub fn char_create_fail(reason: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CHAR_CREATE_FAIL);
-    w.write_i32(reason);
-    w.into_bytes()
+    opcodes::CHAR_CREATE_FAIL.ints(&[reason])
 }
 
 /// `serverpackets/CharDeleteSuccess`.
 pub fn char_delete_success() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CHAR_DELETE_SUCCESS);
-    w.into_bytes()
+    opcodes::CHAR_DELETE_SUCCESS.packet(&[])
 }
 
 /// `serverpackets/CharDeleteFail` (`CharacterDeleteFailType`).
 pub fn char_delete_fail(reason: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CHAR_DELETE_FAIL);
-    w.write_i32(reason);
-    w.into_bytes()
+    opcodes::CHAR_DELETE_FAIL.ints(&[reason])
 }
 
 /// Port of `serverpackets/ExIsCharNameCreatable`. `allowed` = -1 when the name
 /// may be used; 1..5 is a `RequestCharacterNameCreatable` failure reason.
 pub fn ex_is_char_name_creatable(allowed: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_IS_CHAR_NAME_CREATABLE);
-    w.write_i32(allowed);
-    w.into_bytes()
+    opcodes::EX_IS_CHAR_NAME_CREATABLE.ints(&[allowed])
 }
 
 /// `Ex2ndPasswordCheck`: the PIN window — `PASSWORD_NEW` 0, `PASSWORD_PROMPT`
 /// 1, `PASSWORD_OK` 2.
 pub fn ex_2nd_password_check(window_type: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_2ND_PASSWORD_CHECK);
-    w.write_i32(window_type);
-    w.write_i32(0);
-    w.into_bytes()
+    opcodes::EX_2ND_PASSWORD_CHECK.ints(&[window_type, 0])
 }
 
 /// `Ex2ndPasswordVerify`: `PASSWORD_OK` 0, `PASSWORD_WRONG` 1,
 /// `PASSWORD_BAN` 2, and the wrong tries so far.
 pub fn ex_2nd_password_verify(mode: i32, wrong_tentatives: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_2ND_PASSWORD_VERIFY);
-    w.write_i32(mode);
-    w.write_i32(wrong_tentatives);
-    w.into_bytes()
+    opcodes::EX_2ND_PASSWORD_VERIFY.ints(&[mode, wrong_tentatives])
 }
 
 /// `Ex2ndPasswordAck`: the request (`_changePass`) and whether the PIN broke
 /// the pattern (`response == WRONG_PATTERN`, 1).
 pub fn ex_2nd_password_ack(status: u8, wrong_pattern: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_2ND_PASSWORD_ACK);
-    w.write_u8(status);
-    w.write_i32(i32::from(wrong_pattern));
-    w.write_i32(0);
-    w.into_bytes()
+    opcodes::EX_2ND_PASSWORD_ACK.packet(&[U8(status), I32(i32::from(wrong_pattern)), I32(0)])
 }
 
 /// Port of `serverpackets/CharSelected` — the reply to `CharacterSelect` that
@@ -415,8 +376,7 @@ pub fn ex_2nd_password_ack(status: u8, wrong_pattern: bool) -> Vec<u8> {
 /// from it).
 pub fn char_selected(v: &data::model::PlayerView, session_id: i32, game_time: i32) -> Vec<u8> {
     let data::model::PlayerView { p, pos, vitals, .. } = v;
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CHAR_SELECTED);
+    let mut w = opcodes::CHAR_SELECTED.writer();
     w.write_string(&p.name);
     w.write_i32(p.object_id);
     w.write_string(&p.title);
@@ -453,36 +413,26 @@ pub fn char_selected(v: &data::model::PlayerView, session_id: i32, game_time: i3
 /// the `RequestRestart` was accepted — `true` sends the client back to the
 /// character-selection screen (a `CharSelectionInfo` must follow).
 pub fn restart_response(result: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::RESTART_RESPONSE);
-    w.write_i32(result as i32);
-    w.into_bytes()
+    opcodes::RESTART_RESPONSE.ints(&[result as i32])
 }
 
 /// Port of `serverpackets/LeaveWorld` (`LOG_OUT_OK`): the "safe to quit"
 /// acknowledgement for the client's `Logout`; the server closes the connection
 /// right after it.
 pub fn leave_world() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::LOG_OUT_OK);
-    w.into_bytes()
+    opcodes::LOG_OUT_OK.packet(&[])
 }
 
 /// Port of `serverpackets/ServerClose` (`SEVER_CLOSE`): sent before the server
 /// closes a connection it refuses (`CharacterSelect`'s ban gate).
 pub fn server_close() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SEVER_CLOSE);
-    w.into_bytes()
+    opcodes::SEVER_CLOSE.packet(&[])
 }
 
 /// Port of `serverpackets/NetPing` — the answer to the base `RequestNetPing`:
 /// the in-game time (`GameTimeTaskManager.getGameTime`, game-minutes).
 pub fn net_ping(game_time: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::NET_PING);
-    w.write_i32(game_time);
-    w.into_bytes()
+    opcodes::NET_PING.ints(&[game_time])
 }
 
 #[cfg(test)]

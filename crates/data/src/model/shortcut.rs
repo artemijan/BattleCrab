@@ -26,7 +26,18 @@ pub const FIRST_MACRO_ID: i32 = 1000;
 /// `#[repr(i32)]` fixes the ordinal type the client reads; `Ordinalize` derives
 /// both directions from the declaration, so a variant's number lives in exactly
 /// one place.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Ordinalize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    Ordinalize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 #[repr(i32)]
 #[ordinalize(ordinal(pub const fn ordinal, doc = "Java `ordinal()` — the client wire value and the stored `type` column."))]
 #[ordinalize(from_ordinal(const fn checked_from_ordinal, doc = "`values()[ordinal]`, `None` for an ordinal no variant has."))]
@@ -51,7 +62,18 @@ impl ShortcutType {
 
 /// `enums/MacroType` — wire value / `commands` encoding = Java ordinal (see
 /// [`ShortcutType`] for the derive).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Ordinalize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    Ordinalize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 #[repr(i32)]
 #[ordinalize(ordinal(pub const fn ordinal, doc = "Java `ordinal()` — the wire value and the `commands` encoding."))]
 #[ordinalize(from_ordinal(const fn checked_from_ordinal, doc = "`values()[ordinal]`, `None` for an ordinal no variant has."))]
@@ -134,16 +156,6 @@ pub enum MacroUpdateType {
     List,
     Modify,
     Delete,
-}
-
-impl MacroUpdateType {
-    pub const fn id(self) -> u8 {
-        match self {
-            Self::Add | Self::List => 1,
-            Self::Modify => 2,
-            Self::Delete => 0,
-        }
-    }
 }
 
 impl Shortcuts {

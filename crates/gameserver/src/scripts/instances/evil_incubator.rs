@@ -365,7 +365,7 @@ impl EvilIncubator {
     }
 
     /// `showOnScreenMsg(world, id, TOP_CENTER, 5000, true)`.
-    fn screen_message(ctx: &QuestCtx, world: i32, npc_string_id: i32) {
+    fn screen_message(ctx: &mut QuestCtx, world: i32, npc_string_id: i32) {
         ctx.instance_screen_message_npc_string(world, npc_string_id, TOP_CENTER, 5000, true, &[]);
     }
 }

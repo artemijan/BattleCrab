@@ -17,8 +17,19 @@ use enum_ordinalize::Ordinalize;
 /// byte use; `Ordinalize` derives both directions from the declaration, so a
 /// variant's number lives in exactly one place.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, Ordinalize,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Ordinalize,
+    strum::EnumString,
+    strum::IntoStaticStr,
 )]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE", const_into_str)]
 #[repr(i32)]
 #[ordinalize(ordinal(pub const fn ordinal, doc = "Java `ordinal()` — the wire value and the stored `Player.race` byte."))]
 #[ordinalize(from_ordinal(pub const fn from_ordinal, doc = "Inverse of [`Race::ordinal`] — the stored `Player.race` byte back to the enum (`None` on an out-of-range value)."))]
@@ -49,43 +60,6 @@ pub enum Race {
     SiegeWeapon = 23,
     Undead = 24,
     Friend = 25,
-}
-
-impl Race {
-    /// The XML/`Race.valueOf` name (`"DARK_ELF"`, …) → enum, as used by the
-    /// `<race name=…>` attributes in `respawn.xml` and every NPC template's
-    /// `<race>` (`data/npc_data.rs`'s `parse_race`).
-    pub fn from_name(name: &str) -> Option<Race> {
-        Some(match name {
-            "HUMAN" => Race::Human,
-            "ELF" => Race::Elf,
-            "DARK_ELF" => Race::DarkElf,
-            "ORC" => Race::Orc,
-            "DWARF" => Race::Dwarf,
-            "KAMAEL" => Race::Kamael,
-            "ERTHEIA" => Race::Ertheia,
-            "ANIMAL" => Race::Animal,
-            "BEAST" => Race::Beast,
-            "BUG" => Race::Bug,
-            "CASTLE_GUARD" => Race::CastleGuard,
-            "CONSTRUCT" => Race::Construct,
-            "DEMONIC" => Race::Demonic,
-            "DIVINE" => Race::Divine,
-            "DRAGON" => Race::Dragon,
-            "ELEMENTAL" => Race::Elemental,
-            "ETC" => Race::Etc,
-            "FAIRY" => Race::Fairy,
-            "GIANT" => Race::Giant,
-            "HUMANOID" => Race::Humanoid,
-            "MERCENARY" => Race::Mercenary,
-            "NONE" => Race::None_,
-            "PLANT" => Race::Plant,
-            "SIEGE_WEAPON" => Race::SiegeWeapon,
-            "UNDEAD" => Race::Undead,
-            "FRIEND" => Race::Friend,
-            _ => return None,
-        })
-    }
 }
 
 /// Port of `enums/InventorySlot` — the client's 38 equip-slot components, in
@@ -352,13 +326,23 @@ impl NpcInfoType {
 /// slice that introduced them), so the discriminants carry the ids and
 /// `Ordinalize` derives the lookup from them — a hand-written inverse would
 /// have to be re-sorted by hand every time a channel joins the list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Ordinalize)]
+///
+/// The names are Java's constants, which is what `BanChatChannels` spells.
+/// **They must cover every name the shipped ini uses.** Java resolves them with
+/// `Enum.valueOf(ChatType.class, chatId)` under a `catch (NumberFormatException)`
+/// — which does *not* catch the `IllegalArgumentException` a bad name throws —
+/// so upstream an unknown channel aborts config loading outright. Warning and
+/// skipping is the gentler deviation, but it means a name missing here silently
+/// drops a channel from the ban list instead of failing loudly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Ordinalize, strum::EnumString)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 #[repr(i32)]
 #[ordinalize(ordinal(pub const fn client_id, doc = "The `Say2`/`CreatureSay` channel id (Java `ChatType.getClientId()`, which on this chronicle is the ordinal)."))]
 #[ordinalize(from_ordinal(pub const fn from_client_id, doc = "Inverse of [`ChatType::client_id`] — `None` for a channel this port doesn't handle."))]
 pub enum ChatType {
     General = 0,
     Shout = 1,
+    #[strum(serialize = "WHISPER", serialize = "TELL")]
     Whisper = 2,
     Party = 3,
     Clan = 4,
@@ -368,6 +352,7 @@ pub enum ChatType {
     PetitionGm = 7,
     Trade = 8,
     /// `ChatType.PARTYMATCH_ROOM` — chat inside a party matching room (G30).
+    #[strum(serialize = "PARTYMATCH_ROOM")]
     PartyMatchRoom = 14,
     /// `ChatType.PARTYROOM_COMMANDER` — the "Command Channel" chat line only
     /// the CC leader may speak on; every channel member hears it.
@@ -384,16 +369,20 @@ pub enum ChatType {
     Announcement = 10,
     /// `ChatType.CRITICAL_ANNOUNCE` — the critical announcements of
     /// `//announce_crit` and the announcements table, server-sent only.
+    #[strum(disabled)]
     CriticalAnnounce = 18,
     /// Ferry announcements (`CreatureSay(ChatType.BOAT, ...)`) — server-sent only.
     Boat = 11,
     /// `ChatType.BATTLEFIELD` — server-sent only here: `EnterWorld`'s
     /// "\[SERVER\] Next restart is scheduled at …" line.
+    #[strum(disabled)]
     Battlefield = 20,
     /// `ChatType.NPC_GENERAL` — server-sent only: `//targetsay` on an NPC.
+    #[strum(disabled)]
     NpcGeneral = 22,
     /// `ChatType.NPC_SHOUT` — server-sent only: the Kratei's Cube manager's
     /// `CreatureSay` shouts.
+    #[strum(disabled)]
     NpcShout = 23,
     /// `ChatType.WORLD` — the server-wide channel handled by
     /// `handlers/chathandlers/ChatWorld.java`: a minimum level, a daily point
@@ -408,7 +397,10 @@ pub enum ChatType {
 /// Port of `enums/FlyType`, written into `FlyToLocation` as its ordinal. Every
 /// variant is named because the ordinal *is* the wire value and a gap would
 /// silently shift the rest.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 #[repr(i32)]
 pub enum FlyType {
     ThrowUp = 0,
@@ -422,25 +414,6 @@ pub enum FlyType {
     PushDownHorizontal = 7,
     WarpBack = 8,
     WarpForward = 9,
-}
-
-impl FlyType {
-    /// Java `StatSet.getEnum(…, FlyType.class, …)` — the datapack spelling.
-    pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "THROW_UP" => Self::ThrowUp,
-            "THROW_HORIZONTAL" => Self::ThrowHorizontal,
-            "DUMMY" => Self::Dummy,
-            "CHARGE" => Self::Charge,
-            "PUSH_HORIZONTAL" => Self::PushHorizontal,
-            "JUMP_EFFECTED" => Self::JumpEffected,
-            "NOT_USED" => Self::NotUsed,
-            "PUSH_DOWN_HORIZONTAL" => Self::PushDownHorizontal,
-            "WARP_BACK" => Self::WarpBack,
-            "WARP_FORWARD" => Self::WarpForward,
-            _ => return None,
-        })
-    }
 }
 
 /// Port of `enums/AdminTeleportType` — the GM "Additional Movement Options"
@@ -470,8 +443,19 @@ pub enum AdminTeleportType {
 
 /// Java `Faction`: the guilds and clans a player earns amity with. The
 /// point ladder per level and the player variable that keeps the points are
-/// the enum's own data, as in Java.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// the enum's own data, as in Java: the variable carries the enum's name.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE", const_into_str)]
 pub enum Faction {
     BlackbirdClan,
     MotherTreeGuardians,
@@ -515,25 +499,6 @@ impl Faction {
                 &[200, 4000, 9600, 19900, 32500, 47200, 64000]
             }
         }
-    }
-
-    /// The player variable the points are kept in.
-    pub fn variable(self) -> &'static str {
-        match self {
-            Self::BlackbirdClan => "BLACKBIRD_CLAN",
-            Self::MotherTreeGuardians => "MOTHER_TREE_GUARDIANS",
-            Self::GiantTrackers => "GIANT_TRACKERS",
-            Self::UnworldlyVisitors => "UNWORLDLY_VISITORS",
-            Self::KingdomRoyalGuards => "KINGDOM_ROYAL_GUARDS",
-            Self::FishingGuild => "FISHING_GUILD",
-            Self::HuntersGuild => "HUNTERS_GUILD",
-            Self::AdventureGuild => "ADVENTURE_GUILD",
-        }
-    }
-
-    /// `Faction.valueOf`: the variables carry the enum's names.
-    pub(crate) fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|f| f.variable() == name)
     }
 
     pub fn level_at(self, points: i32) -> usize {

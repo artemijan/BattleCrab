@@ -1,6 +1,7 @@
 //! Port of `loginserver/LoginServer.java` — bootstrap in the same order
 //! (GUI dropped by decision; ThreadPool replaced by the tokio runtime).
 
+use commons::config::IniSection;
 use std::sync::Arc;
 
 use commons::tls::ServerKey;
@@ -28,8 +29,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Authentication outcomes are accounting records: who got in, who did not,
     // and from where. Never dropped, kept far longer than diagnostics.
-    let _audit_guard =
-        commons::audit::init(LOGIN_ROOT, &commons::audit::AuditConfig::load(LOGIN_ROOT));
+    let _audit_guard = commons::audit::init(
+        LOGIN_ROOT,
+        &commons::audit::AuditConfig::load_from(LOGIN_ROOT),
+    );
 
     // "How is the server doing" is a counter question, not a log question —
     // the sampler below charts these on the dashboard. Mirrors

@@ -2,6 +2,12 @@
 //! `dist/game/data/scripts/quests/Q10732_AForeignLand/`: Ertheia's first
 //! quest. Navari sends the player to Gereth.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{MaxLevel, Race},
+    StartRule, TalkPage,
+    When::{Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10732_AForeignLand";
@@ -13,6 +19,17 @@ const MAX_LEVEL: i32 = 20;
 const ERTHEIA: i32 = 6;
 /// `ExShowUsm.ERTHEIA_FIRST_QUEST`.
 const ERTHEIA_FIRST_QUEST_USM: i32 = 14;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(Race(ERTHEIA), ""), (MaxLevel(MAX_LEVEL), "33931-00.htm")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (NAVARI, Created, "33931-01.htm"),
+    (NAVARI, Started, "33931-04.html"),
+    (GERETH, Started, "33932-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10732AForeignLand;
 
@@ -33,14 +50,8 @@ impl QuestScript for Q10732AForeignLand {
         &[NAVARI, GERETH]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some(String::new());
-        }
-        if ctx.player_level() > MAX_LEVEL {
-            return Some("33931-00.htm".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -50,15 +61,7 @@ impl QuestScript for Q10732AForeignLand {
         match event {
             "33931-02.htm" => {}
             "33931-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.set_cond(2, false); // arrow hack
                     ctx.set_cond(1, false);
                 }
@@ -76,17 +79,7 @@ impl QuestScript for Q10732AForeignLand {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let html = match ctx.npc_id {
-            NAVARI if ctx.is_created() => "33931-01.htm".to_string(),
-            NAVARI if ctx.is_started() => "33931-04.html".to_string(),
-            GERETH if ctx.is_started() => "33932-01.html".to_string(),
-            _ => ctx.no_quest_html(),
-        };
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

@@ -8,6 +8,12 @@
 //! answers it only at the Enforcer. F176: Bacon's start button checks
 //! nothing; the port checks his offer.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED,
+    Cond::{Finished, Levels},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10708_StrengthenTheBarrier";
@@ -22,6 +28,23 @@ const KEY: i32 = 39509;
 
 const MIN_LEVEL: i32 = 52;
 const MAX_LEVEL: i32 = 57;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33846-07.htm"),
+    (
+        Finished(super::q10399_the_alphabet_of_the_giants::QUEST_NAME),
+        "33846-07.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (BACON, Created, "33846-01.htm"),
+    (BACON, At(1), "33846-04.html"),
+    (BACON, At(2), "33846-05.html"),
+    (BACON, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10708StrengthenTheBarrier;
 
@@ -45,14 +68,8 @@ impl QuestScript for Q10708StrengthenTheBarrier {
         &[KEY]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33846-07.htm") {
-            return Some(html);
-        }
-        (!ctx.other_quest_completed(
-            crate::scripts::quests::q10399_the_alphabet_of_the_giants::QUEST_NAME,
-        ))
-        .then(|| "33846-07.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -79,15 +96,7 @@ impl QuestScript for Q10708StrengthenTheBarrier {
         match event {
             "33846-02.htm" => {}
             "33846-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(KEY, 1);
                 }
             }
@@ -103,21 +112,7 @@ impl QuestScript for Q10708StrengthenTheBarrier {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.npc_id != BACON {
-            None
-        } else if ctx.is_created() {
-            Some("33846-01.htm")
-        } else if ctx.is_started() {
-            match ctx.cond() {
-                1 => Some("33846-04.html"),
-                2 => Some("33846-05.html"),
-                _ => None,
-            }
-        } else {
-            return Some(ctx.already_completed_html());
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

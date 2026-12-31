@@ -11,6 +11,8 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
+use data::model::components::space::Position;
+use data::model::npc::Npc;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets;
 
@@ -19,7 +21,9 @@ use network::server_packets;
 /// so a night boot spawns him right away.
 pub(crate) fn spawn_at_boot(world: &mut World) {
     respawn_mammons(world);
-    (world.script_hooks.spawn_at_boot)(world);
+    for spawn in world.script_hooks.spawn_at_boot {
+        spawn(world);
+    }
     let night = data::model::game_time::is_night_at(commons::util::now_millis());
     // `ai/others/Spawns/DayNightSpawns.onSpawnActivate` — place the half of
     // every day/night template that matches the phase we booted into.
@@ -46,16 +50,10 @@ pub(crate) fn handle_fog_refresh(world: &mut World) {
 }
 
 pub fn find_by_npc_id(world: &mut World, npc_id: i32) -> Option<i32> {
-    let mut found = None;
-    world.objects.for_each_mut::<(
-        &data::model::npc::Npc,
-        &data::model::components::space::Position,
-    )>(|(n, _)| {
-        if n.npc_id == npc_id {
-            found = Some(n.object_id);
-        }
-    });
-    found
+    let mut found = world
+        .objects
+        .filter_map::<(&Npc, &Position), _>(|(n, _)| (n.npc_id == npc_id).then_some(n.object_id));
+    found.pop()
 }
 
 // ---------------------------------------------------------------------------
@@ -169,10 +167,8 @@ const NPC_SHOUT: i32 = 23;
 /// beats in this module. Re-arming is prevented by the caller's `scriptValue` gate,
 /// the same way Java's is.
 pub(crate) fn arm_castle_mass_teleport(world: &mut World, npc_oid: i32, delay_ms: u64) {
-    world.scheduler.schedule(
-        world.tick + ms_to_ticks(delay_ms),
-        ScheduledTask::CastleMassTeleport { npc_oid },
-    );
+    let task = ScheduledTask::CastleMassTeleport { npc_oid };
+    world.schedule_in(ms_to_ticks(delay_ms), task);
 }
 
 /// The `MASS_TELEPORT` event: shout the warning, oust everyone standing in the

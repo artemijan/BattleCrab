@@ -35,15 +35,6 @@ pub(crate) enum Container {
 }
 
 impl Container {
-    /// `items.loc`.
-    fn loc(self) -> &'static str {
-        match self {
-            Container::Bag => "INVENTORY",
-            Container::Warehouse => "WAREHOUSE",
-            Container::Freight => "FREIGHT",
-        }
-    }
-
     fn of(self, character: &mut PlayerData) -> &mut Inventory {
         match self {
             Container::Bag => &mut character.inventory,
@@ -90,9 +81,14 @@ pub(crate) fn store_absent(world: &mut World, owner: i32, to: Container, parcel:
     if parcel.items().is_empty() {
         return;
     }
+    let loc = match to {
+        Container::Bag => "INVENTORY",
+        Container::Warehouse => "WAREHOUSE",
+        Container::Freight => "FREIGHT",
+    };
     let _ = world.db.send(db::DbCommand::StoreOfflineItems {
         owner_id: owner,
-        loc: to.loc(),
+        loc,
         items: parcel.to_rows(),
     });
     outdate_select(world, owner);

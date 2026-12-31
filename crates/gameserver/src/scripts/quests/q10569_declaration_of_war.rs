@@ -7,6 +7,12 @@
 //! Ramona's fight is in `scripts/ai/bosses/ramona.rs`. F237: it asked for faction level 10, where
 //! that faction ends at 6.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{FactionLevel, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
@@ -27,6 +33,35 @@ const TRUST: i32 = 6;
 const KILLED: &str = "AncientGhosts";
 const SOLDIERS: i32 = 1000;
 const HUNTERS: i32 = 20;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34222-00.htm"),
+    (FactionLevel(Faction::GiantTrackers, TRUST), "34222-00.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    // J, fixed: Java's COMPLETED branch is a daily's template that never
+    // has a restart time, so it falls through to CREATED and offers the
+    // quest again; the quest is once, as the rest of the story reads.
+    (KEKROPUS, Created, "34222-01.htm"),
+    (KEKROPUS, At(1), "34222-04.htm"),
+    (KEKROPUS, At(7), "34222-06.html"),
+    (HISTIE, At(1), "34243-01.htm"),
+    (HISTIE, At(2), "34243-03.htm"),
+    (HISTIE, At(3), "34243-04.html"),
+    (HISTIE, At(4), "34243-06.html"),
+    (HISTIE, At(5), "34243-07.html"),
+    (HISTIE, At(6), "34243-09.html"),
+    (HISTIE, At(7), "34243-10.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+const KILL_NPCS: &[i32] = &[
+    23774, 23775, 23776, 23777, 23778, 23779, 23780, 23781, 23782, 23783, RAMONA, 23816, 23817,
+];
+
 pub struct Q10569DeclarationOfWar;
 
 impl QuestScript for Q10569DeclarationOfWar {
@@ -51,15 +86,11 @@ impl QuestScript for Q10569DeclarationOfWar {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            23774, 23775, 23776, 23777, 23778, 23779, 23780, 23781, 23782, 23783, RAMONA, 23816,
-            23817,
-        ]
+        KILL_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || ctx.faction_level(Faction::GiantTrackers) < TRUST)
-            .then(|| "34222-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -70,14 +101,7 @@ impl QuestScript for Q10569DeclarationOfWar {
             "34222-02.htm" | "34222-03.htm" | "34222-05.htm" | "34243-02.htm" | "34243-08.html" => {
             }
             "34222-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "teleport" if ctx.is_started() => {
                 ctx.teleport_to(79827, 152588, 2309);
@@ -103,28 +127,8 @@ impl QuestScript for Q10569DeclarationOfWar {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        // J, fixed: Java's COMPLETED branch is a daily's template that never
-        // has a restart time, so it falls through to CREATED and offers the
-        // quest again; the quest is once, as the rest of the story reads.
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (KEKROPUS, _) if ctx.is_created() => "34222-01.htm",
-            (KEKROPUS, 1) if ctx.is_started() => "34222-04.htm",
-            (KEKROPUS, 7) if ctx.is_started() => "34222-06.html",
-            (HISTIE, 1) if ctx.is_started() => "34243-01.htm",
-            (HISTIE, 2) if ctx.is_started() => "34243-03.htm",
-            (HISTIE, 3) if ctx.is_started() => "34243-04.html",
-            (HISTIE, 4) if ctx.is_started() => "34243-06.html",
-            (HISTIE, 5) if ctx.is_started() => "34243-07.html",
-            (HISTIE, 6) if ctx.is_started() => "34243-09.html",
-            (HISTIE, 7) if ctx.is_started() => "34243-10.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

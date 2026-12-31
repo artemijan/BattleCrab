@@ -10,6 +10,10 @@
 //! player refused by Eris was shown nothing. Round 9: Elcadia's, Hardin's and
 //! Franz's step buttons (Franz's pays) work only at their own NPC.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    NO_QUEST, StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::ssq_library_of_sages::both_to;
 use crate::scripts::instances::ssq_monastery_of_silence::{
@@ -36,6 +40,15 @@ const TO_UNKNOWN: &str = "teleport_to_unknown";
 const SPAWN_ETIS: &str = "spawn_etis";
 const RESPAWN_ELCADIA: &str = "respawn_elcadia";
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), NO_QUEST),
+    (
+        Finished(super::q10295_seven_signs_solinas_tomb::QUEST_NAME),
+        NO_QUEST,
+    ),
+];
+
 pub struct Q10296SevenSignsPowerOfTheSeal;
 
 impl QuestScript for Q10296SevenSignsPowerOfTheSeal {
@@ -58,12 +71,8 @@ impl QuestScript for Q10296SevenSignsPowerOfTheSeal {
         &[ETIS_VAN_ETINA]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10295_seven_signs_solinas_tomb::QUEST_NAME,
-            ))
-        .then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -74,14 +83,7 @@ impl QuestScript for Q10296SevenSignsPowerOfTheSeal {
         match event {
             "32792-02.htm" | "32784-02.html" | "30832-02.html" | "32597-02.html" => {}
             "32792-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "start_video_1" => {
                 if matches!(cond, 1 | 2) && ctx.npc_id == ERIS && monastery_of(ctx).is_some() {

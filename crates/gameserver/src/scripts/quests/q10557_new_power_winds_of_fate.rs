@@ -4,6 +4,12 @@
 //! Antharas". F176 on the start button. F237: Serenia changed anyone, into
 //! either class.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Finished, Race},
+    NO_QUEST, StartRule, TalkPage,
+    When::{Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::balthus_awakening;
 
@@ -26,6 +32,19 @@ fn mine(ctx: &QuestCtx) -> Option<(i32, char, i32, i32, i32)> {
 fn page(ctx: &QuestCtx, number: &str) -> Option<String> {
     mine(ctx).map(|(_, letter, ..)| format!("stig_q10557_{number}{letter}.htm"))
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(6), NO_QUEST),
+    (Finished("Q10555_ChargeAtAntharas"), "stig_q10557_02.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "stig_q10557_01.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10557NewPowerWindsOfFate;
 
 impl QuestScript for Q10557NewPowerWindsOfFate {
@@ -53,14 +72,8 @@ impl QuestScript for Q10557NewPowerWindsOfFate {
         &[STIG, SERENIA]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != 6 {
-            Some(ctx.no_quest_html())
-        } else if !ctx.other_quest_completed("Q10555_ChargeAtAntharas") {
-            Some("stig_q10557_02.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -68,18 +81,7 @@ impl QuestScript for Q10557NewPowerWindsOfFate {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "stig_q10557_01.htm",
-            (_, _) if ctx.is_started() => {
-                return page(ctx, "05");
-            }
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        ctx.talk_or(TALK, |ctx| page(ctx, "05"))
     }
 
     fn on_menu_select(&self, ctx: &mut QuestCtx, ask: i32, reply: i32) {

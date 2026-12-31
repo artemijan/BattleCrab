@@ -3,6 +3,10 @@
 //! the player to Walter, who wants five Dirty Paper Pieces from the Kraphers
 //! and Avians of exploration area 3; Dep pays.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, Levels},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10364_ObligationsOfTheSeeker";
@@ -22,7 +26,34 @@ const MIN_LEVEL: i32 = 13;
 const MAX_LEVEL: i32 = 25;
 const TOP_CENTER: i32 = 2;
 const USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_3: i32 = 536341;
-const USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_4: i32 = 536442;
+const USE_THE_DEVICE_TO_AREA_4: i32 = 536442;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33451-04.html"),
+    (
+        Finished(super::q10363_request_of_the_seeker::QUEST_NAME),
+        "33451-04.html",
+    ),
+];
+
+/// One more of the item from this kill for a quest at `cond`; with the last one
+/// the quest moves on, and the screen says which way. Also For the Searchdog
+/// King (10365).
+pub(in crate::scripts) fn search_ruins(
+    ctx: &mut QuestCtx,
+    cond: i32,
+    (item, limit): (i32, i64),
+    way: i32,
+) {
+    if ctx.is_cond(cond) && ctx.give_item_randomly(item, 1, limit, 0.5, true) {
+        // Through 0, as Java does: the quest log's step flags
+        // (`__compltdStateFlags`) come from that jump.
+        ctx.set_cond(0, false);
+        ctx.set_cond(cond + 1, false);
+        ctx.send_screen_message_npc_string(way, TOP_CENTER, 4500);
+    }
+}
 
 pub struct Q10364ObligationsOfTheSeeker;
 
@@ -49,16 +80,8 @@ impl QuestScript for Q10364ObligationsOfTheSeeker {
         &[DIRTY_PAPER_PIECES]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33451-04.html") {
-            return Some(html);
-        }
-        if !ctx
-            .other_quest_completed(crate::scripts::quests::q10363_request_of_the_seeker::QUEST_NAME)
-        {
-            return Some("33451-04.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -69,14 +92,7 @@ impl QuestScript for Q10364ObligationsOfTheSeeker {
             "33451-02.htm" | "33452-02.html" | "33452-03.html" | "33453-02.html"
             | "33453-03.html" => Some(event.to_string()),
             "33451-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 ctx.send_screen_message_npc_string(
                     USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_3,
                     TOP_CENTER,
@@ -99,20 +115,7 @@ impl QuestScript for Q10364ObligationsOfTheSeeker {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_cond(2)
-            && ctx.give_item_randomly(DIRTY_PAPER_PIECES, 1, 5, 0.5, true)
-        {
-            // Through 0, as Java does: the quest log's step flags
-            // (`__compltdStateFlags`) come from that jump.
-            ctx.set_cond(0, false);
-            ctx.set_cond(3, false);
-            ctx.send_screen_message_npc_string(
-                USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_4,
-                TOP_CENTER,
-                4500,
-            );
-        }
+        search_ruins(ctx, 2, (DIRTY_PAPER_PIECES, 5), USE_THE_DEVICE_TO_AREA_4);
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

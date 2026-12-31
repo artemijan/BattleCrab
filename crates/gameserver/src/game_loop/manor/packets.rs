@@ -556,9 +556,11 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
 
 /// `CropHolder.getRewardId`: the reward item a crop's procure pays in.
 fn reward_id_of(world: &World, crop_id: i32, reward_type: i32) -> Option<i32> {
-    world
-        .data
-        .manor
-        .seed_by_crop(crop_id)
-        .map(|s| s.reward(reward_type))
+    world.data.manor.seed_by_crop(crop_id).map(|s| {
+        if reward_type == 1 {
+            s.reward1
+        } else {
+            s.reward2
+        }
+    })
 }

@@ -7,6 +7,7 @@
 //! Ertheia female list, and Kamael females a list the file never gives them.
 //! The port keeps each race's own.
 
+use crate::enums::Race;
 use crate::xml;
 use crate::xml::{attr_i32, attr_str};
 use rustc_hash::FxHashMap;
@@ -68,9 +69,7 @@ impl BeautyShopData {
         for event in xml::events(content) {
             match event {
                 Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "race" => {
-                    race = attr_str(&e, "type")
-                        .and_then(|n| crate::enums::Race::from_name(&n))
-                        .map(|r| r as i32);
+                    race = xml::attr_parse(&e, "type").map(|race: Race| race.ordinal());
                 }
                 Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "sex" => {
                     key = race.zip(attr_str(&e, "type").map(|s| s == "FEMALE"));

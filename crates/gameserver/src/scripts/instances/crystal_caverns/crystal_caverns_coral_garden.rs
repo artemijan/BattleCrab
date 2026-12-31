@@ -67,10 +67,7 @@ impl QuestScript for CoralGarden {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event == "enterInstance" && ctx.npc_id == ENTRANCE {
-            ctx.enter_instance(caverns::CORAL_GARDEN);
-        }
-        None
+        ctx.enter_by_button(event, ENTRANCE, caverns::CORAL_GARDEN)
     }
 
     fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, _first_enter: bool) {

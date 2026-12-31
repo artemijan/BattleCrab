@@ -4,17 +4,41 @@
 //! by Settlen. The story itself (`StoryOfFreya`), which sets the other steps,
 //! is R17's. F237: the reward button paid at any step.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Press::Do,
+    Step::{ExpSp, FinishRepeatable, Run},
+    TalkPage,
+    When::{At, Completed},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::tavern_tale;
 
 const KANNA: i32 = 34173;
 const SETTLEN: i32 = 34180;
 const MONSTERS: [i32; 2] = [23686, 23687];
 const ICE_CRYSTAL_SHARD: i32 = 46594;
-const FRENZED_TAUTIS_FRAGMENT: i32 = 47884;
-const INSANE_KELBIMS_FRAGMENT: i32 = 47885;
-const SOE_MISTYC_TAVERN: i32 = 46564;
-const MYSTIC_ARMOR_PIACE: i32 = 46587;
 const MOVIE_EPIC_FREYA_SLIDE: i32 = 112;
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, At(5), "34180-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[(
+    "34180-02.html",
+    Do(
+        5,
+        &[
+            Run(|ctx| tavern_tale::give_prize(ctx, 50)),
+            ExpSp(6_362_541_900, 15_270_101),
+            FinishRepeatable,
+        ],
+    ),
+)];
 
 pub struct Q00835PitiableMelisa;
 
@@ -51,61 +75,19 @@ impl QuestScript for Q00835PitiableMelisa {
         &[ICE_CRYSTAL_SHARD]
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34180-02.html" if ctx.is_cond(5) => {
-                let prize = match ctx.roll(100) {
-                    ..=10 => FRENZED_TAUTIS_FRAGMENT,
-                    11..=20 => INSANE_KELBIMS_FRAGMENT,
-                    21..=50 => MYSTIC_ARMOR_PIACE,
-                    _ => SOE_MISTYC_TAVERN,
-                };
-                ctx.give_items(prize, 1);
-                ctx.add_exp_and_sp(6_362_541_900, 15_270_101);
-                ctx.exit_quest(true, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, 5) if ctx.is_started() => "34180-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, true) {
-                continue;
-            }
-            ctx.retarget(player);
-            if ctx.is_cond(2) && ctx.give_item_randomly(ICE_CRYSTAL_SHARD, 1, 10, 1.0, true) {
-                ctx.set_cond(3, true);
-            }
-        }
+        kills::collect_each_near(ctx, 2, (ICE_CRYSTAL_SHARD, 10, 1.0));
     }
 
     fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
-        if ctx.player == 0 {
-            return;
-        }
-        ctx.ensure_qs();
-        if ctx.is_created() {
-            let player = ctx.player;
-            ctx.play_movie(player, MOVIE_EPIC_FREYA_SLIDE);
-            ctx.start_quest();
-        }
+        tavern_tale::begin(ctx, MOVIE_EPIC_FREYA_SLIDE);
     }
 }

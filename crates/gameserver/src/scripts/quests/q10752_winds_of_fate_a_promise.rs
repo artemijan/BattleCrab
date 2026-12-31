@@ -17,9 +17,13 @@
 //! tombstone's last button, whatever the cond; here only on the steps that
 //! need it, and not while the one called before still stands.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Category, Race},
+    StartRule, Step,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::{
-    self as q10751, ERTHEIA, TOP_CENTER, is_child_of_current, tutorial_bypass,
+    self as q10751, ERTHEIA, TOP_CENTER, transfer, tutorial_bypass,
 };
 
 pub const QUEST_NAME: &str = "Q10752_WindsOfFateAPromise";
@@ -64,26 +68,41 @@ const TIME_TO_MOVE_ONTO_THE_NEXT_PLACE: i32 = 1802509;
 pub(in crate::scripts) const MAGISTER_AYANTHE_HAS_SENT_A_LETTER: i32 = 1802611;
 pub(in crate::scripts) const MASTER_KATALIN_HAS_SENT_A_LETTER: i32 = 1802610;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), ""),
+    (Category("ERTHEIA_SECOND_CLASS_GROUP"), ""),
+];
+
+const TALK_NPCS: &[i32] = &[
+    KATALIN,
+    AYANTHE,
+    KARLA,
+    SIEGMUND,
+    LOMBERT,
+    MYSTERIOUS_WIZARD,
+    GHOST_OF_VON_HELLMAN,
+    TOMBSTONE,
+    BROKEN_BOOKSHELF,
+];
+
+const PAYOUT: &[Step] = &[
+    Step::AdenaExact(1_599_120),
+    Step::Give(SOULSHOT, 8000),
+    Step::Give(SPIRITSHOT, 8000),
+    Step::Give(BLESSED_SCROLL_OF_RESURRECTION, 3),
+    Step::Give(PAULINAS_EQUIPMENT_SET, 1),
+    Step::ExpSp(42_000_000, 0),
+    Step::Finish,
+];
+
 pub struct Q10752WindsOfFateAPromise;
 
 impl Q10752WindsOfFateAPromise {
     /// The Stratomancer / Ripper transfer and its payout; whether it was
     /// made.
     fn change_class(ctx: &mut QuestCtx, cond: i32, new_class: i32) -> bool {
-        if !ctx.is_cond(cond) || !is_child_of_current(ctx, new_class) {
-            return false;
-        }
-        ctx.set_class_id(new_class);
-        ctx.send_skill_list();
-        ctx.social_action(24);
-        ctx.give_adena(1_599_120, false);
-        ctx.give_items(SOULSHOT, 8000);
-        ctx.give_items(SPIRITSHOT, 8000);
-        ctx.give_items(BLESSED_SCROLL_OF_RESURRECTION, 3);
-        ctx.give_items(PAULINAS_EQUIPMENT_SET, 1);
-        ctx.add_exp_and_sp(42_000_000, 0);
-        ctx.exit_quest(false, true);
-        true
+        transfer(ctx, cond, new_class, (24, PAYOUT))
     }
 
     /// A step event: `from` → `from + 1`; whether the step was taken.
@@ -125,20 +144,20 @@ pub(in crate::scripts) fn show_side_letter(ctx: &mut QuestCtx, quest_id: i32) {
     ctx.tutorial_show_question_mark(quest_id, 1);
 }
 
-/// The question-mark popup of Q10752 and Q10753: the side's voice line,
-/// then `popup1.html` (mage) or `popup2.html` (fighter).
-pub(in crate::scripts) fn show_side_popup(
-    ctx: &mut QuestCtx,
-    mage_voice: &str,
-    fighter_voice: &str,
-) {
-    if ctx.is_mage_class() {
-        ctx.play_voice(mage_voice);
-        ctx.tutorial_show_html_file("popup1.html");
-    } else {
-        ctx.play_voice(fighter_voice);
-        ctx.tutorial_show_html_file("popup2.html");
+/// The click on the question mark of `quest`, for a player who has not begun
+/// it: the side's voice line, then `popup1.html` (mage) or `popup2.html`
+/// (fighter). `part` numbers the voice lines. Also Choices (10753).
+pub(in crate::scripts) fn popup_by_mark(ctx: &mut QuestCtx, quest: i32, mark_id: i32, part: i32) {
+    if mark_id != quest || ctx.has_qs() {
+        return;
     }
+    let (voice, page) = if ctx.is_mage_class() {
+        ("aris", "popup1.html")
+    } else {
+        ("katrina", "popup2.html")
+    };
+    ctx.play_voice(&format!("Npcdialog1.{voice}_quest_{part}"));
+    ctx.tutorial_show_html_file(page);
 }
 
 impl QuestScript for Q10752WindsOfFateAPromise {
@@ -155,17 +174,7 @@ impl QuestScript for Q10752WindsOfFateAPromise {
         &[KATALIN, AYANTHE]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            KATALIN,
-            AYANTHE,
-            KARLA,
-            SIEGMUND,
-            LOMBERT,
-            MYSTERIOUS_WIZARD,
-            GHOST_OF_VON_HELLMAN,
-            TOMBSTONE,
-            BROKEN_BOOKSHELF,
-        ]
+        TALK_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[
@@ -180,11 +189,8 @@ impl QuestScript for Q10752WindsOfFateAPromise {
 
     /// `addCondRace(ERTHEIA, "")` and
     /// `addCondInCategory(ERTHEIA_SECOND_CLASS_GROUP, "")`.
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA || !ctx.is_in_category("ERTHEIA_SECOND_CLASS_GROUP") {
-            return Some(String::new());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -325,9 +331,7 @@ impl QuestScript for Q10752WindsOfFateAPromise {
     }
 
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
-        if mark_id == self.id() && !ctx.has_qs() {
-            show_side_popup(ctx, "Npcdialog1.aris_quest_1", "Npcdialog1.katrina_quest_1");
-        }
+        popup_by_mark(ctx, self.id(), mark_id, 1);
     }
 
     fn on_player_bypass(&self, ctx: &mut QuestCtx, command: &str) {

@@ -1,6 +1,7 @@
 //! Embryo's avengers: every monster a player on the quest kills calls up one
 //! of Embryo's creatures to avenge it, and the quest counts those.
 
+use super::kills;
 use super::kills::count_kill;
 use crate::game_loop::quests::QuestCtx;
 use network::server_packets::quest_sounds;
@@ -40,10 +41,7 @@ impl EmbryoHunt {
     }
 
     pub(in crate::scripts) fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(self.embryo, false, ctx.get_int(KILL_COUNT))]
+        kills::log(ctx, 1, (self.embryo, false), KILL_COUNT)
     }
 }
 
@@ -103,12 +101,7 @@ impl DarkSecret {
     }
 
     pub(in crate::scripts) fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        [self.backup_shooter, self.backup_wizard]
-            .iter()
-            .map(|&e| (e, false, ctx.get_int(&killed(e))))
-            .collect()
+        let monsters = [self.backup_shooter, self.backup_wizard];
+        kills::log_counted(ctx, 1, "killed_", &monsters)
     }
 }

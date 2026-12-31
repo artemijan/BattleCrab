@@ -1,49 +1,42 @@
 //! The ex_show_* packet entry builders for seeds and crops.
 
 use crate::game_loop::world::World;
-/// `ExShowSeedSetting`'s list — every seed the castle can farm, with its
-/// catalogue limits/prices and the owner's current/next-period settings.
-use network::server_packets;
+use data::manor_data::Seed;
+use network::server_packets::{self, CropSetting, ManorSettingEntry, SeedSetting};
+
+/// `ExShowSeedSetting`'s list — every seed the castle can farm.
 pub(super) fn seed_setting_entries(
     world: &World,
     castle_id: i32,
-) -> Vec<server_packets::SeedSettingEntry> {
-    let rate = world.cfg.rates.rate_drop_manor;
-    world
-        .data
-        .manor
-        .seeds_for_castle(castle_id)
-        .iter()
-        .map(|seed| {
-            let price = reference_price(world, seed.seed_id);
-            server_packets::SeedSettingEntry {
-                seed_id: seed.seed_id,
-                level: seed.level,
-                reward1_item_id: seed.reward1,
-                reward2_item_id: seed.reward2,
-                seed_limit: seed.limit_seeds * rate,
-                seed_reference_price: price,
-                seed_min_price: (price as f64 * 0.6) as i32,
-                seed_max_price: price * 10,
-                current: world
-                    .manor
-                    .seed_product(castle_id, seed.seed_id, false)
-                    .map(|sp| (sp.start_amount, sp.price)),
-                next: world
-                    .manor
-                    .seed_product(castle_id, seed.seed_id, true)
-                    .map(|sp| (sp.start_amount, sp.price)),
-            }
-        })
-        .collect()
+) -> Vec<ManorSettingEntry<SeedSetting>> {
+    let of_seed = |seed: &Seed| (seed.seed_id, seed.limit_seeds);
+    setting_entries(world, castle_id, of_seed, |id, next| {
+        let set = world.manor.seed_product(castle_id, id, next)?;
+        Some((set.start_amount, set.price))
+    })
 }
 
-/// `ExShowCropSetting`'s list — every crop the castle can buy, with its
-/// catalogue limits/prices and the owner's current/next-period settings.
+/// `ExShowCropSetting`'s list — every crop the castle can buy.
 pub(super) fn crop_setting_entries(
     world: &World,
     castle_id: i32,
-) -> Vec<server_packets::CropSettingEntry> {
+) -> Vec<ManorSettingEntry<CropSetting>> {
+    let of_crop = |seed: &Seed| (seed.crop_id, seed.limit_crops);
+    setting_entries(world, castle_id, of_crop, |id, next| {
+        let set = world.manor.crop_procure_for(castle_id, id, next)?;
+        Some((set.start_amount, set.price, set.reward_type as u8))
+    })
+}
+
+/// A line for each of the castle's seeds: the item and limit `item` picks from
+/// it, their catalogue values and prices, and what the owner `set` for the
+/// current and the next period.
+fn setting_entries<T>(
+    world: &World,
+    castle_id: i32,
+    item: impl Fn(&Seed) -> (i32, i32),
+    set: impl Fn(i32, bool) -> Option<T>,
+) -> Vec<ManorSettingEntry<T>> {
     let rate = world.cfg.rates.rate_drop_manor;
     world
         .data
@@ -51,24 +44,19 @@ pub(super) fn crop_setting_entries(
         .seeds_for_castle(castle_id)
         .iter()
         .map(|seed| {
-            let price = reference_price(world, seed.crop_id);
-            server_packets::CropSettingEntry {
-                crop_id: seed.crop_id,
+            let (item_id, limit) = item(seed);
+            let price = reference_price(world, item_id);
+            ManorSettingEntry {
+                item_id,
                 level: seed.level,
                 reward1_item_id: seed.reward1,
                 reward2_item_id: seed.reward2,
-                crop_limit: seed.limit_crops * rate,
-                crop_default_price: price,
-                crop_min_price: (price as f64 * 0.6) as i32,
-                crop_max_price: price * 10,
-                current: world
-                    .manor
-                    .crop_procure_for(castle_id, seed.crop_id, false)
-                    .map(|cp| (cp.start_amount, cp.price, cp.reward_type as u8)),
-                next: world
-                    .manor
-                    .crop_procure_for(castle_id, seed.crop_id, true)
-                    .map(|cp| (cp.start_amount, cp.price, cp.reward_type as u8)),
+                limit: limit * rate,
+                reference_price: price,
+                min_price: (price as f64 * 0.6) as i32,
+                max_price: price * 10,
+                current: set(item_id, false),
+                next: set(item_id, true),
             }
         })
         .collect()

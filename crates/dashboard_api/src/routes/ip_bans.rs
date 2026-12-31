@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::db::ip_bans::{self, BanFields, IpBan};
 use crate::error::{ApiError, ApiResult};
-use crate::routes::require_admin;
+use crate::routes::{audit_admin, require_admin};
 use crate::state::AppState;
 
 /// The column's width.
@@ -108,18 +108,6 @@ struct CreateResponse {
     disconnect_errors: Vec<String>,
 }
 
-fn audit(event: &str, admin: &str, details: serde_json::Value) {
-    let mut record = serde_json::json!({
-        "event": event,
-        "source": "dashboard",
-        "admin": admin,
-    });
-    if let (Some(record), serde_json::Value::Object(details)) = (record.as_object_mut(), details) {
-        record.extend(details);
-    }
-    commons::audit::record(commons::audit::Category::GmAudit, record);
-}
-
 async fn create(
     State(app): State<AppState>,
     headers: HeaderMap,
@@ -149,9 +137,9 @@ async fn create(
         disconnected = disconnected.len(),
         "admin: banned an IP address"
     );
-    audit(
+    audit_admin(
         "ip_ban",
-        actor.subject(),
+        &actor,
         serde_json::json!({
             "ip": ban.ip,
             "expires_at": ban.expires_at,
@@ -188,9 +176,9 @@ async fn update(
     let fields = fields(&body, now)?;
     let ban = ip_bans::update(&app.db, &ip, &fields, actor.subject(), now).await?;
     tracing::info!(admin = %actor.subject(), ip = %ip, "admin: edited an IP ban");
-    audit(
+    audit_admin(
         "ip_ban_edit",
-        actor.subject(),
+        &actor,
         serde_json::json!({
             "ip": ip,
             "new_ip": ban.ip,
@@ -209,7 +197,7 @@ async fn remove(
     let actor = require_admin(&app, &headers).await?;
     ip_bans::delete(&app.db, &ip).await?;
     tracing::info!(admin = %actor.subject(), ip = %ip, "admin: lifted an IP ban");
-    audit("ip_unban", actor.subject(), serde_json::json!({ "ip": ip }));
+    audit_admin("ip_unban", &actor, serde_json::json!({ "ip": ip }));
     Ok(StatusCode::NO_CONTENT)
 }
 

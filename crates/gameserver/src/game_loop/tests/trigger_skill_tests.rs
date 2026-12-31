@@ -446,7 +446,7 @@ fn a_passive_carrier_off_its_conditions_does_not_fire() {
     let (mut world, _db, _l) = armed(a_trigger(100, false));
     let mut carrier = world.data.skill_data.get(CARRIER, 1).cloned().unwrap();
     carrier.passive_conditions = vec![data::model::skill::condition::SkillCondition::EquipWeapon {
-        mask: data::item_data::kinds::WeaponType::from_name("DAGGER").mask_bit(),
+        mask: data::item_data::kinds::WeaponType::Dagger.mask_bit(),
     }];
     world.data.skill_data.insert_for_test(carrier);
 

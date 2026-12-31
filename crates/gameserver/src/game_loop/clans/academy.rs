@@ -42,10 +42,7 @@ const ACADEMY_CIRCLET: i32 = 8181;
 /// **not** "sits in the academy sub-pledge": the field is what the checks read,
 /// and it outlives a sub-pledge move.
 pub(crate) fn is_academy_member(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.lvl_joined_academy > 0)
+    world.comp_is::<Player>(object_id, |p| p.lvl_joined_academy > 0)
 }
 
 /// Whether the clan member (online or not) is an academy member, for the checks

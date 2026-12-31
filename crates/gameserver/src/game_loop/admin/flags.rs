@@ -98,7 +98,7 @@ pub(super) fn admin_hide(world: &mut World, client_id: u32, object_id: i32, args
         f.invul = hide;
     });
     // `setSilenceMode` redraws the chat-block icon.
-    helpers::send_etc_status_update(world, client_id, object_id);
+    helpers::send_etc_status_update(world, object_id);
     set_hidden(world, client_id, object_id, hide);
 }
 
@@ -205,7 +205,7 @@ pub(super) fn admin_silence(world: &mut World, client_id: u32, object_id: i32) {
         },
     );
     // Java `setSilenceMode` → `EtcStatusUpdate`: redraw the chat-block icon.
-    helpers::send_etc_status_update(world, client_id, object_id);
+    helpers::send_etc_status_update(world, object_id);
     // Java re-shows the GM menu after toggling.
     super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
@@ -280,7 +280,7 @@ pub(crate) fn apply_gm_startup(world: &mut World, client_id: u32, object_id: i32
     }
     if flags.silence {
         // Redraw the chat-block icon for a GM that logs in silenced.
-        helpers::send_etc_status_update(world, client_id, object_id);
+        helpers::send_etc_status_update(world, object_id);
     }
     // `Player.onPlayerEnter`: `if (isGM() && !GM_STARTUP_BUILDER_HIDE)`, a
     // line for each mode the GM came in with.

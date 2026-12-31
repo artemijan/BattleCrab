@@ -4,6 +4,10 @@
 //! the weathered rock. F237: see 142, the other request, for how Natools
 //! offers them. The angel is remembered by the rock, not by the server.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, NotTaken},
+    NO_QUEST, StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const TOBIAS: i32 = 30297;
@@ -17,6 +21,12 @@ const EMPTY_SOUND_CRYSTAL: i32 = 10356;
 const ANGEL_MEDICINE: i32 = 10357;
 const ANGELS_MESSAGE: i32 = 10358;
 const MAX_REWARD_LEVEL: i32 = 43;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Finished("Q00141_ShadowFoxPart3"), NO_QUEST),
+    (NotTaken("Q00142_FallenAngelRequestOfDawn"), NO_QUEST),
+];
 
 pub struct Q00143FallenAngelRequestOfDusk;
 
@@ -51,10 +61,8 @@ impl QuestScript for Q00143FallenAngelRequestOfDusk {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (!ctx.other_quest_completed("Q00141_ShadowFoxPart3")
-            || ctx.has_other_quest_state("Q00142_FallenAngelRequestOfDawn"))
-        .then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -66,12 +74,7 @@ impl QuestScript for Q00143FallenAngelRequestOfDusk {
             | "30612-08.html" | "32369-04.html" | "32369-05.html" | "32369-07.html"
             | "32369-08.html" | "32369-09.html" | "32369-10.html" => {}
             "30894-02.html" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30894-03.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);

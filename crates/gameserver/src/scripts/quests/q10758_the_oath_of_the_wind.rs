@@ -6,6 +6,12 @@
 //! on every press, so a player could farm as many as they liked. Here a
 //! press while the player's last Windima is still alive does nothing.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Finished, MinLevel, Race},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 
@@ -22,6 +28,24 @@ const WINDIMA_SPAWN: (i32, i32, i32, i32) = (-93427, 89595, -3216, 0);
 const WINDIMA_VAR: &str = "windima";
 const ARGHH: i32 = 1802504;
 const I_AM_LOYAL_TO_YOU_MASTER_OF_THE_WINDS: i32 = 1802621;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33963-00.htm"),
+    (MinLevel(MIN_LEVEL), "33963-00.htm"),
+    (
+        Finished(super::q10757_quieting_the_storm::QUEST_NAME),
+        "33963-00.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33963-01.htm"),
+    (ANY, At(1), "33963-04.html"),
+    (ANY, Started, "33963-05.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10758TheOathOfTheWind;
 
@@ -48,16 +72,8 @@ impl QuestScript for Q10758TheOathOfTheWind {
         &[WINDIMA]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA
-            || ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10757_quieting_the_storm::QUEST_NAME,
-            )
-        {
-            return Some("33963-00.htm".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     /// As in Java, the reward page shows even when its cond is not met.
@@ -68,14 +84,7 @@ impl QuestScript for Q10758TheOathOfTheWind {
         match event {
             "33963-01.htm" | "33963-02.htm" => {}
             "33963-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "SPAWN" => {
                 if ctx.is_cond(1) && !self.windima_alive(ctx) {
@@ -111,21 +120,8 @@ impl QuestScript for Q10758TheOathOfTheWind {
         ctx.npc_say(I_AM_LOYAL_TO_YOU_MASTER_OF_THE_WINDS);
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let html = if ctx.is_created() {
-            "33963-01.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33963-04.html"
-            } else {
-                "33963-05.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        };
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }
 

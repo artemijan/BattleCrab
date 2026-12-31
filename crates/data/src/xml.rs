@@ -19,6 +19,7 @@
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 /// Every event in `content`, stopping at `Eof` **and at the first parse error**.
 ///
@@ -55,6 +56,43 @@ fn events_with(content: &str, trim_text: bool) -> impl Iterator<Item = Event<'_>
         Ok(Event::Eof) | Err(_) => None,
         Ok(event) => Some(event),
     })
+}
+
+/// The text of a file the server can run without: empty, with a warning that
+/// names `what` was being loaded, when it cannot be read.
+pub(crate) fn read_or_warn(what: &str, root: &str, file: &str) -> String {
+    let path = format!("{root}{file}");
+    std::fs::read_to_string(&path).unwrap_or_else(|e| {
+        tracing::warn!("{what}: cannot read {path}: {e}");
+        String::new()
+    })
+}
+
+/// A table read from one datapack file. The server can run without the file:
+/// the table is then empty, and a warning says so.
+pub(crate) trait XmlTable: Default {
+    /// Under the datapack root.
+    const FILE: &'static str;
+    /// What the log calls the table, and what it counts in it.
+    const NAME: &'static str;
+    const ENTRIES: &'static str;
+
+    fn parse(&mut self, content: &str);
+    fn entries(&self) -> usize;
+
+    /// Reads [`Self::FILE`] under `root`, a prefix joined straight onto it.
+    fn read(root: &str) -> Self {
+        let mut table = Self::default();
+        table.parse(&read_or_warn(Self::NAME, root, Self::FILE));
+        let (name, count, entries) = (Self::NAME, table.entries(), Self::ENTRIES);
+        tracing::info!("{name}: Loaded {count} {entries}.");
+        table
+    }
+}
+
+/// The text of a file that need not exist: empty when it cannot be read.
+pub(crate) fn read_or_empty(root: &str, file: &str) -> String {
+    std::fs::read_to_string(format!("{root}{file}")).unwrap_or_default()
 }
 
 /// The text of a datapack file the server cannot run without; panics with
@@ -138,10 +176,16 @@ pub(crate) fn attr_str_ci(e: &BytesStart, key: &str) -> Option<String> {
         .map(|a| a.value.into_owned())
 }
 
-/// Attribute `key` parsed as `i32` — `None` if absent *or* unparseable, which
-/// every caller treats the same way: fall back to a default, or skip the entry.
+/// Attribute `key` parsed as a number or as an enum's datapack name — `None` if
+/// absent *or* unparseable, which every caller treats the same way: fall back
+/// to a default, or skip the entry.
+pub(crate) fn attr_parse<T: FromStr>(e: &BytesStart, key: &str) -> Option<T> {
+    attr_str(e, key)?.parse().ok()
+}
+
+/// [`attr_parse`] for the type most attributes have.
 pub fn attr_i32(e: &BytesStart, key: &str) -> Option<i32> {
-    attr_str(e, key).and_then(|v| v.parse().ok())
+    attr_parse(e, key)
 }
 
 /// Attribute `key` parsed as `i32` after trimming. Kept apart from
@@ -156,12 +200,12 @@ pub(crate) fn attr_i32_trimmed(e: &BytesStart, key: &str) -> Option<i32> {
 /// Attribute `key` parsed as `i64` — the [`attr_i32`] counterpart for counts and
 /// timestamps that outgrow 32 bits.
 pub(crate) fn attr_i64(e: &BytesStart, key: &str) -> Option<i64> {
-    attr_str(e, key).and_then(|v| v.parse().ok())
+    attr_parse(e, key)
 }
 
 /// Attribute `key` parsed as `f64` — chances, multipliers and stat values.
 pub(crate) fn attr_f64(e: &BytesStart, key: &str) -> Option<f64> {
-    attr_str(e, key).and_then(|v| v.parse().ok())
+    attr_parse(e, key)
 }
 
 /// The table a loader's own `parse` makes of `content` alone.

@@ -46,6 +46,7 @@ use crate::game_loop::world::World;
 use data::item_cond::{Cond, CondMessage};
 use data::item_data::template::ItemTemplate;
 use data::model::Player;
+use data::model::boat::InVehicle;
 use data::model::castle::CastleSide;
 use network::server_packets::{SmParam, sm_ids};
 
@@ -576,9 +577,7 @@ fn side_of(world: &World, who: &Effector) -> CastleSide {
 }
 
 fn in_vehicle(world: &World, player_oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<data::model::boat::InVehicle>(&player_oid)
+    world.has::<InVehicle>(player_oid)
 }
 
 fn in_any_zone(world: &World, object_id: i32, zone_ids: &[i32]) -> bool {

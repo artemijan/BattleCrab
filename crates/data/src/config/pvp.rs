@@ -15,7 +15,7 @@
 //! and so turning the flag on is a code change in one place rather than a
 //! hunt; the manager itself is not ported.
 
-use commons::config::PropertiesParser;
+use commons::config::{IniSection, PropertiesParser};
 
 pub const PVP_CONFIG_FILE: &str = "config/PVP.ini";
 
@@ -63,9 +63,21 @@ impl Default for PvpConfig {
 }
 
 impl PvpConfig {
-    pub fn load_from(root: &str) -> Self {
+    /// The flag duration in 100 ms ticks, which is what the PvP flag task
+    /// counts in.
+    pub fn normal_ticks(&self) -> u64 {
+        crate::model::ticks::ms_to_ticks(self.pvp_normal_time_ms)
+    }
+    pub fn pvp_ticks(&self) -> u64 {
+        crate::model::ticks::ms_to_ticks(self.pvp_pvp_time_ms)
+    }
+}
+
+impl IniSection for PvpConfig {
+    const FILE: &'static str = PVP_CONFIG_FILE;
+
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
-        let p = PropertiesParser::load_rel(root, PVP_CONFIG_FILE);
         Self {
             pvp_normal_time_ms: p.get_int("PvPVsNormalTime", d.pvp_normal_time_ms),
             pvp_pvp_time_ms: p.get_int("PvPVsPvPTime", d.pvp_pvp_time_ms),
@@ -80,14 +92,5 @@ impl PvpConfig {
             ),
             antifeed_interval_ms: p.get_int("AntiFeedInterval", d.antifeed_interval_ms),
         }
-    }
-
-    /// The flag duration in 100 ms ticks, which is what the PvP flag task
-    /// counts in.
-    pub fn normal_ticks(&self) -> u64 {
-        crate::model::ticks::ms_to_ticks(self.pvp_normal_time_ms)
-    }
-    pub fn pvp_ticks(&self) -> u64 {
-        crate::model::ticks::ms_to_ticks(self.pvp_pvp_time_ms)
     }
 }

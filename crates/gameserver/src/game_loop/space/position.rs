@@ -7,6 +7,8 @@
 
 use crate::game_loop::helpers;
 use data::model::components;
+use data::model::components::space::{PathWait, Position, RegionCell};
+use data::model::region::RegionKey;
 
 use data::model::Player;
 
@@ -148,9 +150,7 @@ const CHARGE_SKILL_ID: i32 = 30012;
 const CHARGE_SKILL_LEVEL: i32 = 10;
 
 fn set_tele_mode(world: &mut World, object_id: i32, mode: data::enums::AdminTeleportType) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
-        p.tele_mode = mode;
-    }
+    world.comp_edit(object_id, |p: &mut Player| p.tele_mode = mode);
 }
 
 /// The point `reach` away from `origin` along `Math.PI + heading + course` —
@@ -321,12 +321,7 @@ pub(crate) fn stop_movement(world: &mut World, object_id: i32) {
 /// (`PathWait`) stands for a move Java would already have started, since its
 /// search runs synchronously inside `moveToLocation`.
 pub(crate) fn is_moving(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .has_component::<components::space::Movement>(&object_id)
-        || world
-            .objects
-            .has_component::<components::space::PathWait>(&object_id)
+    world.has::<components::space::Movement>(object_id) || world.has::<PathWait>(object_id)
 }
 
 /// Java `Creature.stopMove(loc)`: the walk ends, the keyboard flag with it,
@@ -397,14 +392,8 @@ pub(crate) fn client_stopped_moving(world: &mut World, object_id: i32) {
 ///
 /// Distinct from [`data::model::region::region_of`], which derives a region from raw
 /// coordinates; this reads the cell the object is actually registered in.
-pub(crate) fn region_cell_of(
-    world: &World,
-    object_id: i32,
-) -> Option<data::model::region::RegionKey> {
-    world
-        .objects
-        .get_component::<components::space::RegionCell>(&object_id)
-        .map(|r| r.0)
+pub(crate) fn region_cell_of(world: &World, object_id: i32) -> Option<RegionKey> {
+    world.comp_opt::<RegionCell>(object_id).map(|r| r.0)
 }
 
 /// The full [`Position`] component of an object — coordinates *and* heading —
@@ -412,11 +401,8 @@ pub(crate) fn region_cell_of(
 ///
 /// [`pos_of`] is the same read narrowed to `(x, y, z)`; take this one where the
 /// heading matters or the whole struct gets passed on.
-pub(crate) fn maybe_position(world: &World, object_id: i32) -> Option<components::space::Position> {
-    world
-        .objects
-        .get_component::<components::space::Position>(&object_id)
-        .copied()
+pub(crate) fn maybe_position(world: &World, object_id: i32) -> Option<Position> {
+    world.comp_opt::<Position>(object_id).copied()
 }
 
 /// Java `GeoEngine.canSeeTarget(WorldObject, WorldObject)`, the viewer

@@ -73,7 +73,7 @@ const PROTECT_SEED_OF_DESTRUCTION: i32 = 1800297;
 
 pub struct SeedOfDestruction;
 
-fn shout(ctx: &QuestCtx, world: i32, line: i32) {
+fn shout(ctx: &mut QuestCtx, world: i32, line: i32) {
     ctx.instance_screen_message_npc_string(world, line, MIDDLE_CENTER, 1000, false, &[]);
 }
 

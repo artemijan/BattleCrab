@@ -6,8 +6,11 @@
 //! hundred was under another NPC's button, and the next day it could not be
 //! taken.
 
+use crate::game_loop::quests::tables::{
+    Cond::{MaxLevel, MinLevel},
+    DONE_FOR_TODAY, StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 
 const HARP_ZU_HESTUI: i32 = 34014;
 const MONSTERS: [i32; 18] = [
@@ -18,6 +21,12 @@ const MAGMA_ORE: i32 = 45449;
 const HARPS_REWARD_BOX: i32 = 45451;
 const MIN_LEVEL: i32 = 97;
 const MAX_LEVEL: i32 = 99;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "harpe_zu_hestui_q0789_02.htm"),
+    (MaxLevel(MAX_LEVEL), "harpe_zu_hestui_q0789_02.htm"),
+];
 
 pub struct Q00789WaitingForPaagrio;
 
@@ -50,9 +59,8 @@ impl QuestScript for Q00789WaitingForPaagrio {
         &[MAGMA_ORE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || ctx.player_level() > MAX_LEVEL)
-            .then(|| "harpe_zu_hestui_q0789_02.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -65,14 +73,7 @@ impl QuestScript for Q00789WaitingForPaagrio {
             | "harpe_zu_hestui_q0789_05.htm"
             | "harpe_zu_hestui_q0789_13.htm" => {}
             "quest_accept" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 return Some("harpe_zu_hestui_q0789_06.htm".to_string());
             }
             "continue" => {
@@ -99,14 +100,8 @@ impl QuestScript for Q00789WaitingForPaagrio {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today(DONE_FOR_TODAY) {
+            return Some(answer);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (_, _) if ctx.is_created() => "harpe_zu_hestui_q0789_01.htm",

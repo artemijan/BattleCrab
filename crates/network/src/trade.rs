@@ -2,13 +2,12 @@
 //! — Java writes both under the same extended opcode (FE:0xB8), typed by the
 //! leading int (0 = the buy tab, 1 = the sell tab).
 
-use commons::network::PacketWriter;
+use commons::network::Opcode;
 
 use data::GameData;
 use data::buy_list_data::{BuyList, Product};
 use data::model::inventory::{Inventory, ItemInstance};
 
-const EX: u8 = 0xFE;
 pub const EX_BUY_SELL_LIST: i16 = 0xB8;
 
 /// Port of `serverpackets/BuyList` — the buy tab. Product entries reuse the
@@ -34,9 +33,7 @@ pub fn buy_list(
     siege_guards_price_rate: f64,
     stock: impl Fn(&Product) -> i64,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(EX);
-    w.write_i16(EX_BUY_SELL_LIST);
+    let mut w = EX_BUY_SELL_LIST.writer();
     w.write_i32(0); // type BUY
     w.write_i64(inventory.adena());
     w.write_i32(list.list_id);
@@ -96,8 +93,7 @@ pub fn shop_preview_list(
         .filter_map(|p| data.item_data.get(p.item_id))
         .filter(|t| t.crystal_type.level() <= expertise_level && t.is_equipable())
         .collect();
-    let mut w = PacketWriter::new();
-    w.write_u8(crate::server_packets::opcodes::SHOP_PREVIEW_LIST);
+    let mut w = crate::server_packets::opcodes::SHOP_PREVIEW_LIST.writer();
     w.write_i32(5056);
     w.write_i64(money);
     w.write_i32(list.list_id);
@@ -143,9 +139,7 @@ pub fn ex_buy_sell_list_sell(
     active_pet_collar: Option<i32>,
     owner: &crate::enter_world::OwnerRows,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(EX);
-    w.write_i16(EX_BUY_SELL_LIST);
+    let mut w = EX_BUY_SELL_LIST.writer();
     w.write_i32(1); // type SELL
     w.write_i32(inventory.non_quest_size(&data.item_data) as i32);
     let sellable: Vec<_> = inventory

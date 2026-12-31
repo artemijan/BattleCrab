@@ -315,7 +315,9 @@ fn on_world_data_loaded(world: &mut World, event: DbEvent) {
         DbEvent::GlobalVariablesLoaded { entries } => {
             info!("GameLoop: loaded {} global variables.", entries.len());
             world.global_vars = entries.into_iter().collect();
-            (world.script_hooks.on_global_vars_loaded)(world);
+            for start in world.script_hooks.on_global_vars_loaded {
+                start(world);
+            }
             crate::game_loop::events::underground_coliseum::start(world);
             // Re-derive upgraded castle-door HP now that the ratios are known
             // (the doors spawned before this table landed) — Java's
@@ -496,13 +498,17 @@ fn on_clan_data_loaded(world: &mut World, event: DbEvent) {
         DbEvent::ClanHallBiddersLoaded { rows } => {
             use data::model::clan_hall::ClanHallBid;
             for row in &rows {
-                world.clan_hall_bids.entry(row.hall_id).or_default().insert(
-                    row.clan_id,
-                    ClanHallBid {
-                        amount: row.bid,
-                        bid_time: row.bid_time,
-                    },
-                );
+                world
+                    .clan_hall_bids
+                    .entry(row.clan_hall_id)
+                    .or_default()
+                    .insert(
+                        row.clan_id,
+                        ClanHallBid {
+                            amount: row.bid,
+                            bid_time: row.bid_time,
+                        },
+                    );
             }
             info!("GameLoop: loaded {} clan-hall auction bids.", rows.len());
             // Arm the weekly auction close now that the bids exist.
@@ -633,34 +639,22 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
             let mut proc: rustc_hash::FxHashMap<(i32, bool), Vec<CropProcure>> =
                 rustc_hash::FxHashMap::default();
             let mut skipped = 0;
-            for r in &production {
-                if world.data.manor.seed_by_id(r.seed_id).is_none() {
+            let (seed_rows, crop_rows) = (production.len(), procure.len());
+            for r in production {
+                if world.data.manor.seed_by_id(r.line.seed_id).is_none() {
                     skipped += 1;
                     continue;
                 }
-                prod.entry((r.castle_id, r.next_period))
-                    .or_default()
-                    .push(SeedProduction {
-                        seed_id: r.seed_id,
-                        amount: r.amount,
-                        price: r.price,
-                        start_amount: r.start_amount,
-                    });
+                let period = prod.entry((r.castle_id, r.next_period)).or_default();
+                period.push(r.line);
             }
-            for r in &procure {
-                if world.data.manor.seed_by_crop(r.crop_id).is_none() {
+            for r in procure {
+                if world.data.manor.seed_by_crop(r.line.crop_id).is_none() {
                     skipped += 1;
                     continue;
                 }
-                proc.entry((r.castle_id, r.next_period))
-                    .or_default()
-                    .push(CropProcure {
-                        crop_id: r.crop_id,
-                        amount: r.amount,
-                        price: r.price,
-                        start_amount: r.start_amount,
-                        reward_type: r.reward_type,
-                    });
+                let period = proc.entry((r.castle_id, r.next_period)).or_default();
+                period.push(r.line);
             }
             for ((castle_id, next), list) in prod {
                 manor.set_seed_production(castle_id, next, list);
@@ -669,9 +663,7 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
                 manor.set_crop_procure(castle_id, next, list);
             }
             info!(
-                "GameLoop: loaded manor state ({} production, {} procure rows, {skipped} unknown skipped).",
-                production.len(),
-                procure.len()
+                "GameLoop: loaded manor state ({seed_rows} production, {crop_rows} procure rows, {skipped} unknown skipped)."
             );
             world.manor = manor;
             // Set the initial period mode from the wall clock and arm the

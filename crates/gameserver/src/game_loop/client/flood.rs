@@ -368,7 +368,7 @@ fn log_who(world: &World, client_id: u32) -> String {
         }
         Some(ClientSession::Authenticated(s)) => format!("{} ", s.account()),
         Some(ClientSession::InLobby(s)) => format!("{} ", s.account()),
-        Some(ClientSession::Connecting(s)) => s.addr.ip().to_string(),
+        Some(ClientSession::Connecting(s)) => s.conn.addr.ip().to_string(),
         None => String::new(),
     }
 }
@@ -474,7 +474,6 @@ const UNMAPPED_ACTIONS: [FloodAction; 8] = [
 #[cfg(test)]
 mod tests {
     use super::*;
-    use data::config::flood_protector::ALL_FLOOD_ACTIONS;
 
     fn cfg(interval: i32) -> FloodProtectorConfig {
         FloodProtectorConfig {
@@ -618,7 +617,7 @@ mod tests {
             .filter_map(action_for_opcode)
             .chain((0u16..=0x200).filter_map(action_for_ex_opcode))
             .collect();
-        for action in ALL_FLOOD_ACTIONS {
+        for action in FloodAction::ALL {
             let is_unmapped = UNMAPPED_ACTIONS.contains(&action);
             assert_eq!(
                 mapped.contains(&action),

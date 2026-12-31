@@ -52,6 +52,28 @@ fn the_quest_list_is_ordered_by_id_and_deduplicated() {
     );
 }
 
+/// A script that registers a talk npc answers there: with its rows or its own
+/// `on_talk`. One with neither fails the assertion in the default `on_talk`.
+#[test]
+fn every_script_with_a_talk_npc_has_something_to_say() {
+    use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
+    let (mut world, _rx) = ti_world(85);
+    let registry = crate::scripts::build_registry();
+    let scripts = registry
+        .names()
+        .into_iter()
+        .filter_map(|name| registry.by_name(name));
+    for script in scripts {
+        if let Some(&npc_id) = script.talk_npcs().first() {
+            let npc = npc_here(&mut world, npc_id);
+            crate::game_loop::quests::dispatch::talk_shows_no_quest(
+                &mut world, 1, PLAYER, npc, &script,
+            );
+            crate::game_loop::npc::death::delete_me(&mut world, npc);
+        }
+    }
+}
+
 /// A `character_quests` row naming a quest this server does not have is dropped
 /// from the **live state** whatever the key says — Java's `q == null` branch
 /// `continue`s either way, and `AutoDeleteInvalidQuestData` only decides

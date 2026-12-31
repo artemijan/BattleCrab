@@ -656,10 +656,7 @@ fn destroy_stray_cursed_items(world: &mut World, client_id: u32, object_id: i32)
 /// Java `isCursedWeaponEquipped()` — the curse bars trading, augmenting and
 /// anything else that would let the wielder launder the weapon or its profits.
 pub(crate) fn is_cursed(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
+    world.comp_is::<Player>(object_id, |p| p.cursed_weapon_equipped_id != 0)
 }
 
 /// `CursedWeaponsManager.isCursed(itemId)` — is this item id a cursed weapon

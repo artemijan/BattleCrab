@@ -121,11 +121,7 @@ pub struct IstinaCavern;
 
 /// `Some(true)` in the extreme cavern, `None` in no cavern.
 fn extreme(ctx: &QuestCtx, world: i32) -> Option<bool> {
-    match ctx.instance_template(world) {
-        COMMON => Some(false),
-        EXTREME => Some(true),
-        _ => None,
-    }
+    ctx.is_extreme(world, COMMON, EXTREME)
 }
 
 fn charged_percent(score: i64, extreme: bool) -> i32 {
@@ -133,7 +129,7 @@ fn charged_percent(score: i64, extreme: bool) -> i32 {
     (score * 100 / full).min(100) as i32
 }
 
-fn banner(ctx: &QuestCtx, world: i32, text: i32, position: i32, time: i32, params: &[&str]) {
+fn banner(ctx: &mut QuestCtx, world: i32, text: i32, position: i32, time: i32, params: &[&str]) {
     ctx.instance_screen_message_npc_string(world, text, position, time, false, params);
 }
 

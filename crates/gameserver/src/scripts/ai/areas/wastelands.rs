@@ -132,6 +132,15 @@ fn engage(ctx: &mut QuestCtx, commando: i32) {
     start_attack(ctx, commando);
 }
 
+const SPAWN_NPCS: &[i32] = &[
+    COMMANDER,
+    GUARD,
+    DECO_GUARD,
+    REGENERATED_KANILOV,
+    REGENERATED_POSLOF,
+    SAKUM,
+];
+
 pub struct Wastelands;
 
 impl QuestScript for Wastelands {
@@ -160,14 +169,7 @@ impl QuestScript for Wastelands {
     }
 
     fn spawn_npcs(&self) -> &[i32] {
-        &[
-            COMMANDER,
-            GUARD,
-            DECO_GUARD,
-            REGENERATED_KANILOV,
-            REGENERATED_POSLOF,
-            SAKUM,
-        ]
+        SPAWN_NPCS
     }
 
     fn creature_see_npcs(&self) -> &[i32] {

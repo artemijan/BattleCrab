@@ -14,15 +14,13 @@ use network::server_packets;
 /// Mark the running cast as a potion/elixir drink — see
 /// [`data::model::CastState::item_potion`].
 pub(crate) fn set_cast_item_potion(world: &mut World, object_id: i32) {
-    if let Some(cast) = world.objects.get_component_mut::<Casting>(&object_id) {
-        cast.0.item_potion = true;
-    }
+    world.comp_edit(object_id, |cast: &mut Casting| cast.0.item_potion = true);
 }
 
 pub(crate) fn set_cast_trigger_item(world: &mut World, object_id: i32, item_object_id: i32) {
-    if let Some(cast) = world.objects.get_component_mut::<Casting>(&object_id) {
-        cast.0.trigger_item_object_id = item_object_id;
-    }
+    world.comp_edit(object_id, |cast: &mut Casting| {
+        cast.0.trigger_item_object_id = item_object_id
+    });
 }
 
 /// Port of `Creature.abortCast` → `stopCasting(aborted == true)`: only casts

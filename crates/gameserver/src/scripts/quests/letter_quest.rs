@@ -160,3 +160,23 @@ impl Letter {
         ctx.send_sm(sm_ids::THIS_QUEST_CANNOT_BE_DELETED);
     }
 }
+
+/// `onTalk` of the two people a letter leads to: the `first` answers with his
+/// `offer` until the player has the way on from him, the `second` after that.
+pub(in crate::scripts) fn talk_on_the_way(
+    ctx: &QuestCtx,
+    [first, second]: [i32; 2],
+    offer: &str,
+) -> Option<String> {
+    if !ctx.is_started() {
+        return Some(ctx.no_quest_html());
+    }
+    Some(if ctx.npc_id == first {
+        let page = if ctx.is_cond(2) { offer } else { "04.html" };
+        format!("{first}-{page}")
+    } else if ctx.is_cond(3) {
+        format!("{second}-01.html")
+    } else {
+        ctx.no_quest_html()
+    })
+}

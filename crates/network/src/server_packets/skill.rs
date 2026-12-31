@@ -1,9 +1,12 @@
 //! Skill-cast packets: magic-skill use/launch/cancel, the cast gauge, and the
 //! reuse cooldown list.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I16, I32, I64},
+    Opcode,
+};
+
 use data::model::Player;
 
 /// Port of `serverpackets/MagicSkillUse` (no `RequestActionUse` action id
@@ -30,8 +33,7 @@ pub fn magic_skill_use(
     reuse_group: i32,
     reuse_delay: i32,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::MAGIC_SKILL_USE);
+    let mut w = opcodes::MAGIC_SKILL_USE.writer();
     w.write_i32(0); // casting bar: NORMAL
     w.write_i32(caster.object_id);
     w.write_i32(target.0);
@@ -69,8 +71,7 @@ pub fn magic_skill_launched(
     skill_level: i32,
     targets: &[i32],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::MAGIC_SKILL_LAUNCHED);
+    let mut w = opcodes::MAGIC_SKILL_LAUNCHED.writer();
     w.write_i32(0); // casting bar: NORMAL
     w.write_i32(caster_object_id);
     w.write_i32(skill_id);
@@ -86,10 +87,7 @@ pub fn magic_skill_launched(
 /// client-side. Broadcast (self included) by `stopCasting(aborted == true)`;
 /// never sent on a quiet stop (finish-phase failures, natural end).
 pub fn magic_skill_canceld(object_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::MAGIC_SKILL_CANCELED);
-    w.write_i32(object_id);
-    w.into_bytes()
+    opcodes::MAGIC_SKILL_CANCELED.ints(&[object_id])
 }
 
 /// Port of `serverpackets/SetupGauge` (the cast-bar packet). `color`: 0 = blue.
@@ -100,13 +98,7 @@ pub fn setup_gauge(object_id: i32, color: i32, time_ms: i32) -> Vec<u8> {
 /// `SetupGauge(objectId, color, currentTime, maxTime)` — the four-argument form,
 /// for a bar that starts part-full (the mount's feed gauge, `color` 3 = green).
 pub fn setup_gauge_range(object_id: i32, color: i32, current_ms: i32, max_ms: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SETUP_GAUGE);
-    w.write_i32(object_id);
-    w.write_i32(color);
-    w.write_i32(current_ms);
-    w.write_i32(max_ms);
-    w.into_bytes()
+    opcodes::SETUP_GAUGE.ints(&[object_id, color, current_ms, max_ms])
 }
 
 /// Port of `serverpackets/SkillCoolTime`: every skill still on reuse
@@ -151,8 +143,7 @@ pub fn skill_cool_time(
         .collect();
     // A stable order for the same map (Java's is its own map's).
     entries.sort_unstable_by_key(|e| e.0);
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SKILL_COOL_TIME);
+    let mut w = opcodes::SKILL_COOL_TIME.writer();
     w.write_i32(entries.len() as i32);
     for (skill_id, level, total_secs, remaining_secs) in entries {
         w.write_i32(skill_id);
@@ -165,9 +156,7 @@ pub fn skill_cool_time(
 
 /// Port of `serverpackets/AcquireSkillDone` — no body.
 pub fn acquire_skill_done() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::ACQUIRE_SKILL_DONE);
-    w.into_bytes()
+    opcodes::ACQUIRE_SKILL_DONE.packet(&[])
 }
 
 /// Port of `serverpackets/ExAcquirableSkillListByClass` — the learnable-skill
@@ -179,9 +168,7 @@ pub fn ex_acquirable_skill_list_by_class(
     type_id: i16,
     skills: &[(i32, i32, i32, i64, u8)],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_ACQUIRABLE_SKILL_LIST_BY_CLASS);
+    let mut w = opcodes::EX_ACQUIRABLE_SKILL_LIST_BY_CLASS.writer();
     w.write_i16(type_id);
     w.write_i16(skills.len() as i16);
     for &(id, level, get_level, sp, items) in skills {
@@ -206,19 +193,11 @@ pub fn acquire_skill_info(
     type_id: i32,
     items: &[(i32, i64)],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::ACQUIRE_SKILL_INFO);
-    w.write_i32(skill_id);
-    w.write_i32(skill_level);
-    w.write_i64(sp_cost);
-    w.write_i32(type_id);
-    w.write_i32(items.len() as i32);
-    for &(item_id, count) in items {
-        w.write_i32(99);
-        w.write_i32(item_id);
-        w.write_i64(count);
-        w.write_i32(50);
-    }
+    let mut w = opcodes::ACQUIRE_SKILL_INFO.writer();
+    w.write_fields(&[I32(skill_id), I32(skill_level), I64(sp_cost), I32(type_id)]);
+    w.write_rows(items, |&(item_id, count)| {
+        [I32(99), I32(item_id), I64(count), I32(50)]
+    });
     w.into_bytes()
 }
 
@@ -234,9 +213,7 @@ pub fn ex_acquire_skill_info(
     items: &[(i32, i64)],
     removed: &[(i32, i32)],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_ACQUIRE_SKILL_INFO);
+    let mut w = opcodes::EX_ACQUIRE_SKILL_INFO.writer();
     w.write_i32(skill_id);
     w.write_i32(skill_level);
     w.write_i64(sp_cost);
@@ -259,9 +236,7 @@ pub fn ex_acquire_skill_info(
 /// the Alchemy Cube (17943), the one entry flagged invisible.
 pub fn ex_alchemy_skill_list(known: &[(i32, i32)]) -> Vec<u8> {
     const ALCHEMY_CUBE: i32 = 17943;
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_ALCHEMY_SKILL_LIST);
+    let mut w = opcodes::EX_ALCHEMY_SKILL_LIST.writer();
     w.write_i32(known.len() as i32 + 1);
     for &(id, level) in known.iter().chain(std::iter::once(&(ALCHEMY_CUBE, 1))) {
         w.write_i32(id);
@@ -282,9 +257,7 @@ pub fn ex_acquire_ap_skill_list(
     used: i32,
     skills: &[(i32, i32)],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_ACQUIRE_AP_SKILL_LIST);
+    let mut w = opcodes::EX_ACQUIRE_AP_SKILL_LIST.writer();
     w.write_i32(enable as i32);
     w.write_i64(reset_sp);
     w.write_i32(points);
@@ -299,8 +272,7 @@ pub fn ex_acquire_ap_skill_list(
 
 /// `ExShowAPListWnd` / `ExCloseAPListWnd`: open or close the ability window.
 pub fn ex_ap_list_wnd(open: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
+    let mut w = opcodes::EX.writer();
     w.write_i16(if open {
         opcodes::EX_SHOW_AP_LIST_WND
     } else {
@@ -312,25 +284,13 @@ pub fn ex_ap_list_wnd(open: bool) -> Vec<u8> {
 /// Port of `serverpackets/ExSpawnEmitter` — the soul flying from `npc_oid` to
 /// `player_oid` when `SoulEating` absorbs one.
 pub fn ex_spawn_emitter(npc_oid: i32, player_oid: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SPAWN_EMITTER);
-    w.write_i32(npc_oid);
-    w.write_i32(player_oid);
-    w.write_i32(0);
-    w.into_bytes()
+    opcodes::EX_SPAWN_EMITTER.ints(&[npc_oid, player_oid, 0])
 }
 
 /// Port of `serverpackets/ExAlterSkillRequest`: next skill, current skill,
 /// alter time in seconds.
 pub fn ex_alter_skill_request(current_skill: i32, next_skill: i32, alter_time: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_ALTER_SKILL_REQUEST);
-    w.write_i32(next_skill);
-    w.write_i32(current_skill);
-    w.write_i32(alter_time);
-    w.into_bytes()
+    opcodes::EX_ALTER_SKILL_REQUEST.ints(&[next_skill, current_skill, alter_time])
 }
 
 /// `ExUseSharedGroupItem`: grey out a shared reuse group's items for
@@ -341,12 +301,12 @@ pub fn ex_use_shared_group_item(
     remaining_ms: i64,
     total_ms: i32,
 ) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_USE_SHARED_GROUP_ITEM);
-    w.write_i32(item_id);
-    w.write_i32(group);
-    w.write_i32((remaining_ms / 1000) as i32);
-    w.write_i32(total_ms / 1000);
-    w.into_bytes()
+    opcodes::EX_USE_SHARED_GROUP_ITEM.ints(&[
+        item_id,
+        group,
+        (remaining_ms / 1000) as i32,
+        total_ms / 1000,
+    ])
 }
 
 /// `ShortBuffStatusUpdate` (0xFA): the healing potion in the short-buff slot,
@@ -357,11 +317,10 @@ pub fn short_buff_status_update(
     skill_sub_level: i32,
     duration: i32,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SHORT_BUFF_STATUS_UPDATE);
-    w.write_i32(skill_id);
-    w.write_i16(skill_level as i16);
-    w.write_i16(skill_sub_level as i16);
-    w.write_i32(duration);
-    w.into_bytes()
+    opcodes::SHORT_BUFF_STATUS_UPDATE.packet(&[
+        I32(skill_id),
+        I16(skill_level as i16),
+        I16(skill_sub_level as i16),
+        I32(duration),
+    ])
 }

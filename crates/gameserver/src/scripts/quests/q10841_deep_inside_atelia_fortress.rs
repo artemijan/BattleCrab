@@ -4,6 +4,15 @@
 //! start button. F237: the last button paid at any step. Kelbim's
 //! own fight is in `scripts/ai/bosses/kelbim.rs`.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ELIKIA: i32 = 34057;
@@ -13,6 +22,39 @@ const KELBIM_ARMOR_PIECE: i32 = 46144;
 const SPIRIT_STONE_HAIR_ACCESSORY: i32 = 45937;
 const SUPERIOR_GIANTS_CODEX: i32 = 46151;
 const MIN_LEVEL: i32 = 101;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34057-00.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34057-02.htm", Show),
+    ("34057-03.htm", Show),
+    ("34057-04.htm", Show),
+    ("34057-05.htm", Accept),
+    (
+        "34051-02.html",
+        Do(
+            2,
+            &[
+                Give(SPIRIT_STONE_HAIR_ACCESSORY, 1),
+                Give(SUPERIOR_GIANTS_CODEX, 1),
+                ExpSp(7_262_301_690, 17_429_400),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ELIKIA, Created, "34057-01.htm"),
+    (ELIKIA, At(1), "34057-06.html"),
+    (ELIKIA, At(2), "34057-07.html"),
+    (KAYSIA, At(1), "34051-00.html"),
+    (KAYSIA, At(2), "34051-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10841DeepInsideAteliaFortress;
 
@@ -45,51 +87,16 @@ impl QuestScript for Q10841DeepInsideAteliaFortress {
         &[KELBIM_ARMOR_PIECE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34057-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34057-02.htm" | "34057-03.htm" | "34057-04.htm" => {}
-            "34057-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34051-02.html" if ctx.is_cond(2) => {
-                ctx.give_items(SPIRIT_STONE_HAIR_ACCESSORY, 1);
-                ctx.give_items(SUPERIOR_GIANTS_CODEX, 1);
-                ctx.add_exp_and_sp(7_262_301_690, 17_429_400);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (ELIKIA, _) if ctx.is_created() => "34057-01.htm",
-            (ELIKIA, 1) if ctx.is_started() => "34057-06.html",
-            (ELIKIA, 2) if ctx.is_started() => "34057-07.html",
-            (KAYSIA, 1) if ctx.is_started() => "34051-00.html",
-            (KAYSIA, 2) if ctx.is_started() => "34051-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

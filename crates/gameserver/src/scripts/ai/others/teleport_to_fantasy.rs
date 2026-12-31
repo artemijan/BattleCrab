@@ -4,6 +4,7 @@
 //! player arrived some other way.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::lookup;
 
 const PADDIES: i32 = 32378;
 const RUNE_TELEPORTER: i32 = 31320;
@@ -37,13 +38,6 @@ const FANTASY_RETURN: &str = "FANTASY_RETURN";
 const CHAT_GENERAL: i32 = 0;
 const IF_YOUR_MEANS_OF_ARRIVAL_WAS_A_BIT_UNCONVENTIONAL: i32 = 1600019;
 
-fn teleporter_location(npc_id: i32) -> Option<(i32, i32, i32)> {
-    TELEPORTERS
-        .iter()
-        .find(|(id, _)| *id == npc_id)
-        .map(|(_, loc)| *loc)
-}
-
 pub struct TeleportToFantasy;
 
 impl QuestScript for TeleportToFantasy {
@@ -73,7 +67,7 @@ impl QuestScript for TeleportToFantasy {
         }
         if ctx.npc_id == PADDIES {
             let return_id = ctx.player_var_int(FANTASY_RETURN, -1);
-            match teleporter_location(return_id).filter(|_| return_id > 30000) {
+            match lookup(&TELEPORTERS, return_id).filter(|_| return_id > 30000) {
                 Some((x, y, z)) => {
                     ctx.teleport_to(x, y, z);
                     ctx.unset_player_var(FANTASY_RETURN);
@@ -85,7 +79,7 @@ impl QuestScript for TeleportToFantasy {
                         CHAT_GENERAL,
                         IF_YOUR_MEANS_OF_ARRIVAL_WAS_A_BIT_UNCONVENTIONAL,
                     );
-                    let (x, y, z) = teleporter_location(RUNE_TELEPORTER).unwrap();
+                    let (x, y, z) = lookup(&TELEPORTERS, RUNE_TELEPORTER).unwrap();
                     ctx.teleport_to(x, y, z);
                 }
             }

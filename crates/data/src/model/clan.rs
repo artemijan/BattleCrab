@@ -5,6 +5,7 @@
 //! ClansLoaded`), mutated only by `game_loop/clans.rs`.
 
 use enum_ordinalize::Ordinalize;
+use std::str::FromStr;
 
 /// One `clan_members`-equivalent row — Java reads members from `characters
 /// WHERE clanid=?`; this snapshot carries what the pledge packets show.
@@ -181,18 +182,21 @@ impl ClanVariables {
             .is_some_and(|v| v.eq_ignore_ascii_case("true"))
     }
 
-    /// `getInt(var, 0)`.
-    pub fn get_int(&self, var: &str) -> i32 {
+    /// The value of `var` as a number; 0 when it is unset or none.
+    fn number<T: FromStr + Default>(&self, var: &str) -> T {
         self.get(var)
             .and_then(|v| v.trim().parse().ok())
-            .unwrap_or(0)
+            .unwrap_or_default()
+    }
+
+    /// `getInt(var, 0)`.
+    pub fn get_int(&self, var: &str) -> i32 {
+        self.number(var)
     }
 
     /// `getLong(var, 0)`.
     pub fn get_long(&self, var: &str) -> i64 {
-        self.get(var)
-            .and_then(|v| v.trim().parse().ok())
-            .unwrap_or(0)
+        self.number(var)
     }
 
     pub fn set(&mut self, var: &str, val: String) {
@@ -566,6 +570,12 @@ pub struct ClanWar {
 pub const WAR_TIMEOUT_MS: i64 = 7 * 86_400_000;
 
 impl ClanWar {
+    /// Whether the two clans are its sides, in either order.
+    pub fn is_between(&self, a: i32, b: i32) -> bool {
+        let sides = (self.attacker_id, self.attacked_id);
+        sides == (a, b) || sides == (b, a)
+    }
+
     /// A war as it starts: no kills scored, no winner, no end date. Only the
     /// two sides, the opening state and when it began differ between callers.
     pub fn new(attacker_id: i32, attacked_id: i32, state: ClanWarState, start_time: i64) -> Self {

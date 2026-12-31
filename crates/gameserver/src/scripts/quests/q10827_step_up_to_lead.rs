@@ -5,6 +5,12 @@
 //! alone made the player one of the Exalted, which is what Lionel's own test
 //! is for.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const GUSTAV: i32 = 30760;
@@ -17,6 +23,21 @@ const MIN_LEVEL: i32 = 100;
 
 const MAIN: &str = "Q10823_ExaltedOneWhoShattersTheLimit";
 const NEEDED: i32 = 30;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "30760-02.html"),
+    (Begun(MAIN), "30760-03.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "30760-01.htm"),
+    (ANY, At(1), "30760-07.html"),
+    (ANY, Started, "30760-08.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10827StepUpToLead;
 
 impl QuestScript for Q10827StepUpToLead {
@@ -40,14 +61,8 @@ impl QuestScript for Q10827StepUpToLead {
         &[GUSTAV]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("30760-02.html".to_string())
-        } else if ctx.other_quest_cond(MAIN) == 0 {
-            Some("30760-03.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -57,14 +72,7 @@ impl QuestScript for Q10827StepUpToLead {
         match event {
             "30760-04.htm" | "30760-05.htm" => {}
             "30760-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30760-09.html" if ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {
@@ -85,18 +93,8 @@ impl QuestScript for Q10827StepUpToLead {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "30760-01.htm",
-            (_, 1) if ctx.is_started() => "30760-07.html",
-            (_, _) if ctx.is_started() => "30760-08.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_monster_kill(&self, ctx: &mut QuestCtx) {

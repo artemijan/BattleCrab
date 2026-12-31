@@ -5,9 +5,15 @@
 //! fifth test is on. F176 on the start button. F237: proofs went on falling
 //! after the hunt, and the step with them.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, Holds, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
-use network::server_packets::quest_sounds;
 
 const CYPHONA: i32 = 34055;
 const FERIN: i32 = 34054;
@@ -23,7 +29,7 @@ const MONSTERS: [i32; 53] = [
 ];
 const MIN_LEVEL: i32 = 104;
 const FP: i32 = 4500;
-const PROOF_OF_STRENGTH_NEEDED: i32 = 10000;
+const PROOF_OF_STRENGTH_NEEDED: i64 = 10000;
 
 /// Every proof is there: the certificate, and the trust of `faction`.
 fn pay(ctx: &mut QuestCtx, faction: Faction) {
@@ -32,6 +38,22 @@ fn pay(ctx: &mut QuestCtx, faction: Faction) {
     ctx.add_faction_points(faction, FP);
     ctx.exit_quest(false, true);
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34055-00.htm"),
+    (Begun("Q10879_ExaltedGuideToPower"), "34055-00.htm"),
+    (Holds(LIONEL_HUNTERS_LIST_PART_5.0, 1), "noItem.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (CYPHONA, Created, "34055-01.htm"),
+    (CYPHONA, At(1), "34055-05.html"),
+    (FERIN, At(2), "34054-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10880TheLastOneStanding;
 
 impl QuestScript for Q10880TheLastOneStanding {
@@ -63,15 +85,8 @@ impl QuestScript for Q10880TheLastOneStanding {
         &[PROOF_OF_STRENGTH]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL || ctx.other_quest_cond("Q10879_ExaltedGuideToPower") == 0
-        {
-            Some("34055-00.htm".to_string())
-        } else if !(ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_5.0) > 0) {
-            Some("noItem.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -110,37 +125,11 @@ impl QuestScript for Q10880TheLastOneStanding {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (CYPHONA, _) if ctx.is_created() => "34055-01.htm",
-            (CYPHONA, 1) if ctx.is_started() => "34055-05.html",
-            (FERIN, 2) if ctx.is_started() => "34054-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, true) {
-                continue;
-            }
-            ctx.retarget(player);
-            if !ctx.is_cond(1) {
-                continue;
-            }
-            ctx.give_items(PROOF_OF_STRENGTH, 1);
-            // Java plays the item sound for every one, and the step's on top
-            // at the last.
-            ctx.play_sound(quest_sounds::ITEMGET);
-            if ctx.quest_items_count(PROOF_OF_STRENGTH) >= i64::from(PROOF_OF_STRENGTH_NEEDED) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::each_near_finds(ctx, 1, PROOF_OF_STRENGTH, PROOF_OF_STRENGTH_NEEDED);
     }
 }

@@ -93,9 +93,8 @@ impl QuestScript for IceQueensCastle {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        let freya = ctx.npc;
-        ctx.add_timer("TIMER_MOVING", 60_000, freya, 0);
-        ctx.add_timer("TIMER_BLIZZARD", 180_000, freya, 0);
+        let timers = [("TIMER_MOVING", 60_000), ("TIMER_BLIZZARD", 180_000)];
+        ctx.add_npc_timers(ctx.npc, &timers);
     }
 
     fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {

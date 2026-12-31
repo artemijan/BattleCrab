@@ -42,13 +42,7 @@ fn strip_hero_items(world: &mut World, hero: i32) {
         .map(|inv| {
             inv.items()
                 .iter()
-                .filter(|it| {
-                    world
-                        .data
-                        .item_data
-                        .get(it.item_id)
-                        .is_some_and(|t| t.is_hero_item())
-                })
+                .filter(|it| world.item_is(it.item_id, |t| t.is_hero_item()))
                 .map(|it| (it.object_id, it.count))
                 .collect()
         })

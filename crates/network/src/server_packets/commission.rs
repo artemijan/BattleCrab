@@ -1,9 +1,9 @@
 //! The auction house's server packets (Java `serverpackets/commission`). The
 //! flow is in `game_loop::commerce::commission`.
 
-use super::ex;
 use super::opcodes;
 use crate::enter_world::write_item_entry;
+use commons::network::Opcode;
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
 
@@ -25,14 +25,12 @@ pub struct CommissionLine<'a> {
 
 /// `ExShowCommission`: opens the auction house window.
 pub fn ex_show_commission() -> Vec<u8> {
-    let mut w = ex(opcodes::EX_SHOW_COMMISSION);
-    w.write_i32(1);
-    w.into_bytes()
+    opcodes::EX_SHOW_COMMISSION.ints(&[1])
 }
 
 /// `ExCloseCommission`: closes it.
 pub fn ex_close_commission() -> Vec<u8> {
-    ex(opcodes::EX_CLOSE_COMMISSION).into_bytes()
+    opcodes::EX_CLOSE_COMMISSION.packet(&[])
 }
 
 /// `ExResponseCommissionItemList`: the items the player could register. Send
@@ -45,7 +43,7 @@ pub fn ex_response_commission_item_list(
     items: &[(&ItemInstance, &ItemTemplate)],
     owner: &crate::enter_world::OwnerRows,
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RESPONSE_COMMISSION_ITEM_LIST);
+    let mut w = opcodes::EX_RESPONSE_COMMISSION_ITEM_LIST.writer();
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i32(items.len() as i32);
@@ -63,7 +61,7 @@ pub fn ex_response_commission_item_list(
 /// `ExResponseCommissionInfo`: the registration form's preset, `None` for the
 /// empty one.
 pub fn ex_response_commission_info(preset: Option<(i32, i64, i64, i32)>) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RESPONSE_COMMISSION_INFO);
+    let mut w = opcodes::EX_RESPONSE_COMMISSION_INFO.writer();
     let (result, (item_id, price, amount, duration_type)) = match preset {
         Some(p) => (1, p),
         None => (0, (0, 0, 0, -1)),
@@ -78,16 +76,12 @@ pub fn ex_response_commission_info(preset: Option<(i32, i64, i64, i32)>) -> Vec<
 
 /// `ExResponseCommissionRegister`: 1 on success, 0 on failure.
 pub fn ex_response_commission_register(result: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RESPONSE_COMMISSION_REGISTER);
-    w.write_i32(result);
-    w.into_bytes()
+    opcodes::EX_RESPONSE_COMMISSION_REGISTER.ints(&[result])
 }
 
 /// `ExResponseCommissionDelete`: 1 on success, 0 on failure.
 pub fn ex_response_commission_delete(result: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RESPONSE_COMMISSION_DELETE);
-    w.write_i32(result);
-    w.into_bytes()
+    opcodes::EX_RESPONSE_COMMISSION_DELETE.ints(&[result])
 }
 
 /// `ExResponseCommissionList`: one chunk of listings, from `start` for at most
@@ -99,7 +93,7 @@ pub fn ex_response_commission_list(
     lines: &[CommissionLine<'_>],
     start: usize,
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RESPONSE_COMMISSION_LIST);
+    let mut w = opcodes::EX_RESPONSE_COMMISSION_LIST.writer();
     w.write_i32(reply_type);
     if reply_type == COMMISSION_LIST_PLAYER_AUCTIONS || reply_type == COMMISSION_LIST_AUCTIONS {
         w.write_i32(now_seconds);
@@ -125,7 +119,7 @@ pub fn ex_response_commission_list(
 /// `ExResponseCommissionBuyInfo`: the listing about to be bought, `None` for
 /// the failure.
 pub fn ex_response_commission_buy_info(line: Option<&CommissionLine<'_>>) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RESPONSE_COMMISSION_BUY_INFO);
+    let mut w = opcodes::EX_RESPONSE_COMMISSION_BUY_INFO.writer();
     w.write_i32(line.is_some() as i32);
     if let Some(line) = line {
         w.write_i64(line.price_per_unit);
@@ -139,7 +133,7 @@ pub fn ex_response_commission_buy_info(line: Option<&CommissionLine<'_>>) -> Vec
 /// `ExResponseCommissionBuyItem`: the item bought, as `(enchant, item id,
 /// count)`, or `None` for the failure.
 pub fn ex_response_commission_buy_item(bought: Option<(i32, i32, i64)>) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RESPONSE_COMMISSION_BUY_ITEM);
+    let mut w = opcodes::EX_RESPONSE_COMMISSION_BUY_ITEM.writer();
     w.write_i32(bought.is_some() as i32);
     if let Some((enchant, item_id, count)) = bought {
         w.write_i32(enchant);

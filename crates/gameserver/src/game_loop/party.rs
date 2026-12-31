@@ -173,12 +173,7 @@ pub(crate) fn handle_position_broadcast(world: &mut World, party_id: u32, seq: u
     let locations: Vec<(i32, i32, i32, i32)> = party
         .members
         .iter()
-        .filter_map(|&m| {
-            world
-                .objects
-                .get_component::<Position>(&m)
-                .map(|p| (m, p.x, p.y, p.z))
-        })
+        .filter_map(|&m| world.comp_opt::<Position>(m).map(|p| (m, p.x, p.y, p.z)))
         .collect();
     let pkt = server_packets::party_member_position(&locations);
     broadcast_to_party(world, party_id, &pkt, None);
@@ -386,13 +381,7 @@ pub(crate) fn leader_and_members(world: &World, object_id: i32) -> Option<(i32, 
 /// the party-membership test, minus the online/proximity filtering the caller
 /// doesn't need for the spoil-owner check).
 pub(crate) fn same_party(world: &World, a: i32, b: i32) -> bool {
-    match (
-        world.objects.get_component::<PartyRef>(&a).map(|r| r.0),
-        world.objects.get_component::<PartyRef>(&b).map(|r| r.0),
-    ) {
-        (Some(pa), Some(pb)) => pa == pb,
-        _ => false,
-    }
+    world.comp_shared::<PartyRef>(a, b)
 }
 
 /// `Party.getActualLooter(sweeper, itemId, spoil=true, corpse)` — who receives

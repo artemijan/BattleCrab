@@ -4,8 +4,13 @@
 //! Crossroads for Bruener, daily, from 97 after "An Impending Threat". F176 on
 //! the start button.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Created, DoneToday},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const BRUENER: i32 = 33840;
@@ -21,6 +26,20 @@ const ELIXIR_OF_LIFE: i32 = 30357;
 const ELMORE_NOBLE_BOX: i32 = 37022;
 const ENERGY_OF_DESTRUCTION: i32 = 35562;
 const MIN_LEVEL: i32 = 97;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33840-00.htm"),
+    (Finished("Q10445_AnImpendingThreat"), "33840-00.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, "Complete.html"),
+    (ANY, Created, "33840-01.htm"),
+    (ANY, At(1), "33840-04.html"),
+    (ANY, At(2), "33840-05.html"),
+];
 
 pub struct Q00778OperationRoaringFlame;
 
@@ -53,9 +72,8 @@ impl QuestScript for Q00778OperationRoaringFlame {
         &[TURAKANS_SECRET_LETTER, BROKEN_WEAPON_FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed("Q10445_AnImpendingThreat"))
-            .then(|| "33840-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -65,14 +83,7 @@ impl QuestScript for Q00778OperationRoaringFlame {
         match event {
             "33840-02.htm" => {}
             "33840-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33840-06.html" if ctx.is_cond(2) => {
                 ctx.add_exp_and_sp(3_470_807_368, 28_945_440);
@@ -89,24 +100,8 @@ impl QuestScript for Q00778OperationRoaringFlame {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("Complete.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33840-01.htm",
-            (_, 1) if ctx.is_started() => "33840-04.html",
-            (_, 2) if ctx.is_started() => "33840-05.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

@@ -13,10 +13,7 @@ use data::model::components::stats::Speeds;
 use network::server_packets::sm_ids;
 
 fn running(world: &World, npc: i32) -> bool {
-    world
-        .objects
-        .get_component::<Speeds>(&npc)
-        .is_some_and(|s| s.running)
+    world.comp_is::<Speeds>(npc, |s| s.running)
 }
 
 /// Whether `npc` stands `(dx, dy)` from `from`.

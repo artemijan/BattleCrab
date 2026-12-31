@@ -3,7 +3,14 @@
 //! Husk Distribution Reports from the Crawlers and Kraphers of exploration
 //! area 2; Celin pays.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Finished, Levels},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10363_RequestOfTheSeeker";
 
@@ -21,6 +28,23 @@ const MIN_LEVEL: i32 = 11;
 const MAX_LEVEL: i32 = 20;
 const TOP_CENTER: i32 = 2;
 const USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_2: i32 = 536233;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33450-07.html"),
+    (
+        Finished(super::q10362_certification_of_the_seeker::QUEST_NAME),
+        "33450-07.html",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (NAGEL, Created, "33450-01.htm"),
+    (NAGEL, Started, "33450-04.html"),
+    (CELIN, At(2), "33451-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10363RequestOfTheSeeker;
 
@@ -47,16 +71,8 @@ impl QuestScript for Q10363RequestOfTheSeeker {
         &[HUSK_DISTRIBUTION_REPORT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33450-07.html") {
-            return Some(html);
-        }
-        if !ctx.other_quest_completed(
-            crate::scripts::quests::q10362_certification_of_the_seeker::QUEST_NAME,
-        ) {
-            return Some("33450-07.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -66,14 +82,7 @@ impl QuestScript for Q10363RequestOfTheSeeker {
         match event {
             "33450-02.htm" | "33450-02a.htm" => Some(event.to_string()),
             "33450-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 ctx.send_screen_message_npc_string(
                     USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_2,
                     TOP_CENTER,
@@ -91,31 +100,11 @@ impl QuestScript for Q10363RequestOfTheSeeker {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let mut html = ctx.no_quest_html();
-        if ctx.is_created() {
-            if ctx.npc_id == NAGEL {
-                html = "33450-01.htm".to_string();
-            }
-        } else if ctx.is_started() {
-            if ctx.npc_id == NAGEL {
-                html = "33450-04.html".to_string();
-            } else if ctx.npc_id == CELIN && ctx.is_cond(2) {
-                html = "33451-01.html".to_string();
-            }
-        } else {
-            html = ctx.already_completed_html();
-        }
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_cond(1)
-            && ctx.give_item_randomly(HUSK_DISTRIBUTION_REPORT, 1, 15, 0.8, true)
-        {
-            ctx.set_cond(2, true);
-        }
+        kills::collect(ctx, 1, (HUSK_DISTRIBUTION_REPORT, 15, 0.8), true);
     }
 }

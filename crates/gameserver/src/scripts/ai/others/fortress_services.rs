@@ -7,6 +7,7 @@ use crate::game_loop::clans;
 use crate::game_loop::fort::{self, Registration};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::others::castle_services::court_talisman;
+use crate::scripts::ai::others::page_by;
 use data::model::clan::{CL_MEMBER_FAME, CS_MANAGE_SIEGE};
 use data::model::fort::{Fort, STATE_CONTRACTED, STATE_INDEPENDENT, STATE_UNDECIDED};
 use network::server_packets::{SmParam, sm_ids};
@@ -180,6 +181,12 @@ impl QuestScript for FortressSiegeManager {
 // FortressArcherCaptain
 // ---------------------------------------------------------------------------
 
+/// The npc's first page, and the one for a player it does not serve.
+const ARCHER_CAPTAIN_PAGES: [&str; 2] = [
+    "FortressArcherCaptain.html",
+    "FortressArcherCaptain-01.html",
+];
+
 pub struct FortressArcherCaptain;
 
 const ARCHER_CAPTAINS: [i32; 21] = [
@@ -210,20 +217,16 @@ impl QuestScript for FortressArcherCaptain {
         None
     }
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        Some(
-            if owns_fort_of_npc(ctx) {
-                "FortressArcherCaptain.html"
-            } else {
-                "FortressArcherCaptain-01.html"
-            }
-            .to_string(),
-        )
+        page_by(owns_fort_of_npc(ctx), ARCHER_CAPTAIN_PAGES)
     }
 }
 
 // ---------------------------------------------------------------------------
 // SupportUnitCaptain
 // ---------------------------------------------------------------------------
+
+/// The npc's first page, and the one for a player it does not serve.
+const UNIT_CAPTAIN_PAGES: [&str; 2] = ["unitcaptain.html", "unitcaptain-04.html"];
 
 /// Talismans for Knight's Epaulettes, from the court magicians' table. Squad
 /// skills end as there: Salvation ships no sub-pledge tree.
@@ -259,14 +262,7 @@ impl QuestScript for SupportUnitCaptain {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        Some(
-            if owns_fort_of_npc(ctx) {
-                "unitcaptain.html"
-            } else {
-                "unitcaptain-04.html"
-            }
-            .to_string(),
-        )
+        page_by(owns_fort_of_npc(ctx), UNIT_CAPTAIN_PAGES)
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

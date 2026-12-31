@@ -413,11 +413,6 @@ fn jail(world: &mut World, player_oid: i32) {
 
 /// Two seconds after a doubling sentence.
 pub(crate) fn on_jail_warning(world: &mut World, player_oid: i32) {
-    if let Some(client_id) = helpers::client_for_player(world, player_oid) {
-        helpers::send_message(
-            world,
-            client_id,
-            "Warning: Your next jail time will be increased.",
-        );
-    }
+    let warning = "Warning: Your next jail time will be increased.";
+    helpers::send_text(world, player_oid, warning);
 }

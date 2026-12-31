@@ -6,6 +6,12 @@
 //! whoever held the quest's meat, started or not; the port pays only on
 //! the quest.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED,
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00019_GoToThePastureland";
@@ -15,6 +21,17 @@ const TUNATUN: i32 = 31537;
 const VEAL: i32 = 15532;
 const YOUNG_WILD_BEAST_MEAT: i32 = 7547;
 const MIN_LEVEL: i32 = 82;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31302-03.html")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (VLADIMIR, Created, "31302-01.html"),
+    (VLADIMIR, Started, "31302-04.html"),
+    (VLADIMIR, Completed, ALREADY_COMPLETED),
+    (TUNATUN, At(1), "31537-01.html"),
+];
 
 pub struct Q00019GoToThePastureland;
 
@@ -38,8 +55,8 @@ impl QuestScript for Q00019GoToThePastureland {
         &[VEAL, YOUNG_WILD_BEAST_MEAT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "31302-03.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -48,11 +65,7 @@ impl QuestScript for Q00019GoToThePastureland {
         }
         if event.eq_ignore_ascii_case("31302-02.htm") {
             // J, fixed: Java's re-press gives another veal.
-            if ctx.is_created() {
-                if self.start_condition_html(ctx).is_some() {
-                    return None;
-                }
-                ctx.start_quest();
+            if ctx.accept_quest()? {
                 ctx.give_items(VEAL, 1);
             }
         } else if event.eq_ignore_ascii_case("31537-02.htm") {
@@ -74,21 +87,7 @@ impl QuestScript for Q00019GoToThePastureland {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.npc_id == VLADIMIR {
-            let page = if ctx.is_created() {
-                "31302-01.html"
-            } else if ctx.is_started() {
-                "31302-04.html"
-            } else {
-                return Some(ctx.already_completed_html());
-            };
-            return Some(page.to_string());
-        }
-        if ctx.is_started() && ctx.is_cond(1) {
-            return Some("31537-01.html".to_string());
-        }
-        Some(ctx.no_quest_html())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

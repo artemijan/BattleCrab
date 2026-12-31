@@ -117,9 +117,7 @@ pub(crate) fn on_day_night_change(world: &mut World, night: bool) {
         // holder of a night-gated passive pays for the re-pump.
         let passive_moved =
             crate::game_loop::stats::passive_skills::holds_passive_where(world, oid, |s| {
-                s.effects
-                    .iter()
-                    .any(|e| matches!(e, SkillEffect::NightStatModify { .. }))
+                s.has_effect(|e| matches!(e, SkillEffect::NightStatModify { .. }))
             }) && crate::game_loop::stats::passive_skills::recompute_conditioned_passives(
                 world, oid,
             );

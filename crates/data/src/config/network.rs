@@ -6,9 +6,7 @@
 //! shared-writer scheduler; each connection has its own task in this port) and
 //! `AutoReading` (its read-scheduling switch).
 
-use commons::config::PropertiesParser;
-
-pub const NETWORK_CONFIG_FILE: &str = "config/Network.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone)]
 pub struct NetworkConfig {
@@ -30,12 +28,10 @@ impl Default for NetworkConfig {
     }
 }
 
-impl NetworkConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, NETWORK_CONFIG_FILE))
-    }
+impl IniSection for NetworkConfig {
+    const FILE: &'static str = "config/Network.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             drop_packets: p.get_bool("DropPackets", d.drop_packets),

@@ -2,9 +2,9 @@
 //! `HennaEquipList`, `HennaRemoveList`, `HennaItemDrawInfo`,
 //! `HennaItemRemoveInfo`. The runtime flow lives in `game_loop/character/henna.rs`.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::Opcode;
+
 use data::model::stats::BaseStat;
 
 /// One dye line for the equip window: `(dye_id, dye_item_id, wear count, wear
@@ -40,8 +40,7 @@ pub fn henna_info(
     dyes: &[(i32, bool)],
     premium: Option<(i32, i32, bool)>,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::HENNA_INFO);
+    let mut w = opcodes::HENNA_INFO.writer();
     for v in sums {
         w.write_i16(v);
     }
@@ -62,8 +61,7 @@ pub fn henna_info(
 /// class may wear but writes only the held ones; the count here is of the
 /// lines written, so the client does not misread the list.
 pub fn henna_equip_list(adena: i64, lines: &[HennaLine]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::HENNA_EQUIP_LIST);
+    let mut w = opcodes::HENNA_EQUIP_LIST.writer();
     w.write_i64(adena);
     w.write_i32(3); // available equip slots
     w.write_i32(lines.len() as i32);
@@ -81,8 +79,7 @@ pub fn henna_equip_list(adena: i64, lines: &[HennaLine]) -> Vec<u8> {
 /// Port of `serverpackets/HennaRemoveList` — the remove window: the worn dyes,
 /// all four slots, under Java's "max size" and "slots used" counts.
 pub fn henna_remove_list(adena: i64, max: i32, used: i32, lines: &[HennaRemoveLine]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::HENNA_UNEQUIP_LIST);
+    let mut w = opcodes::HENNA_UNEQUIP_LIST.writer();
     w.write_i64(adena);
     w.write_i32(max);
     w.write_i32(used);
@@ -109,8 +106,7 @@ pub fn henna_item_draw_info(
     adena: i64,
     stats: &StatPreview,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::HENNA_ITEM_INFO);
+    let mut w = opcodes::HENNA_ITEM_INFO.writer();
     w.write_i32(dye.dye_id);
     w.write_i32(dye.dye_item_id);
     w.write_i64(dye.wear_count);
@@ -135,8 +131,7 @@ pub fn henna_item_remove_info(
     adena: i64,
     stats: &StatPreview,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::HENNA_UNEQUIP_INFO);
+    let mut w = opcodes::HENNA_UNEQUIP_INFO.writer();
     w.write_i32(dye_id);
     w.write_i32(item_id);
     w.write_i64(count);

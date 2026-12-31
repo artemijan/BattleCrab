@@ -29,7 +29,11 @@ use crate::xml::{attr_i32, attr_str};
 pub const ZONE_SHIFT: i32 = 15;
 
 /// The zone families this slice loads (3 of Java's 35 `ZoneType` classes).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+///
+/// [`kind_from_type`] knows each by the variant's name.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
 pub enum ZoneKind {
     Peace,
     Water,
@@ -39,6 +43,7 @@ pub enum ZoneKind {
     NoLanding,
     /// Java `ArenaZone` → `ZoneId.PVP`: free-for-all areas where players are
     /// auto-attackable and hostile actions don't raise a flag.
+    #[strum(serialize = "Arena")]
     Pvp,
     /// Java `SiegeZone` → `ZoneId.SIEGE`: a castle's battlefield. Only "active"
     /// (auto-attackable) while that castle's siege is in progress; the
@@ -53,7 +58,9 @@ pub enum ZoneKind {
     Damage,
     /// Java `SwampZone`: multiplies a playable's move speed while inside.
     Swamp,
-    /// Java `ScriptZone` — a named region a script addresses by id.
+    /// Java `ScriptZone` — a named region without behaviour of its own, looked
+    /// up **by id** from a script (`ZoneManager.getZoneById`). The grand-boss
+    /// scripts use it for `isInsideZone` and `movePlayersTo`; 133 ship here.
     Script,
     /// Java `FishingZone` → `ZoneId.FISHING`: where a rod may be cast. Queried
     /// by geometry (`zones_at`), never by membership mask, so it claims no bit.
@@ -138,6 +145,7 @@ pub enum ZoneKind {
     /// like a peace zone but without a peace zone's other rules. The datapack
     /// ships none (the type is in `zones.xsd`). Queried by geometry
     /// (`space::zones::in_no_pvp`), no membership bit (mask full).
+    #[strum(serialize = "NoPvP")]
     NoPvp,
 }
 
@@ -568,34 +576,44 @@ impl ZoneData {
             .fold(0, |m, zn| m | zn.kind.bit())
     }
 
+    /// The zones of one kind that cover the point.
+    fn of_kind_at(&self, kind: ZoneKind, x: i32, y: i32, z: i32) -> impl Iterator<Item = &Zone> {
+        self.zones_at(x, y, z).filter(move |zn| zn.kind == kind)
+    }
+
+    /// Whether a zone of this kind covers the point.
+    fn in_kind(&self, kind: ZoneKind, x: i32, y: i32, z: i32) -> bool {
+        self.of_kind_at(kind, x, y, z).next().is_some()
+    }
+
+    /// The castles and fortresses whose zone of this kind covers the point.
+    fn residences_at(&self, kind: ZoneKind, x: i32, y: i32, z: i32) -> impl Iterator<Item = i32> {
+        self.of_kind_at(kind, x, y, z)
+            .map(|zn| zn.castle_id)
+            .filter(|&id| id > 0)
+    }
+
     /// The castle id of the `SiegeZone` covering the point, if any (Java
     /// `getZone(x, y, z, SiegeZone.class).getSiege().getCastle()`).
     pub fn siege_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::Siege && zn.castle_id > 0 && !is_fort(zn.castle_id))
-            .map(|zn| zn.castle_id)
+        self.siege_residences_at(x, y, z).find(|&id| !is_fort(id))
     }
 
     /// Java `FortManager.getFort(x, y, z)`: the fortress whose `SiegeZone`
     /// covers the point.
     pub fn siege_fort_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::Siege && is_fort(zn.castle_id))
-            .map(|zn| zn.castle_id)
+        self.siege_residences_at(x, y, z).find(|&id| is_fort(id))
     }
 
     /// Every castle and fortress whose `SiegeZone` covers the point.
     pub fn siege_residences_at(&self, x: i32, y: i32, z: i32) -> impl Iterator<Item = i32> {
-        self.zones_at(x, y, z)
-            .filter(|zn| zn.kind == ZoneKind::Siege && zn.castle_id > 0)
-            .map(|zn| zn.castle_id)
+        self.residences_at(ZoneKind::Siege, x, y, z)
     }
 
     /// The fortress whose grounds (`FortZone`) cover the point.
     pub fn fort_zone_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::Fort)
-            .map(|zn| zn.castle_id)
+        let fort = self.of_kind_at(ZoneKind::Fort, x, y, z).next()?;
+        Some(fort.castle_id)
     }
 
     /// Java `FortManager.findNearestFort(obj)` — `Npc.getFort()`.
@@ -660,9 +678,8 @@ impl ZoneData {
     /// The clan hall whose interior contains `(x, y, z)` (Java
     /// `ClanHallZone.getResidenceId` via `ZoneManager`), if any.
     pub fn clan_hall_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::ClanHall)
-            .map(|zn| zn.clan_hall_id)
+        let hall = self.of_kind_at(ZoneKind::ClanHall, x, y, z).next()?;
+        Some(hall.clan_hall_id)
     }
 
     /// Whether `(x, y, z)` is inside a `CastleZone` (Java
@@ -671,29 +688,26 @@ impl ZoneData {
     /// castle's moat still slows you down (that's the plain WATER bit) but
     /// keeps geodata and pathfinding on.
     pub fn in_castle_zone(&self, x: i32, y: i32, z: i32) -> bool {
-        self.zones_at(x, y, z).any(|zn| zn.kind == ZoneKind::Castle)
+        self.in_kind(ZoneKind::Castle, x, y, z)
     }
 
     /// The castle whose residence `CastleZone` contains `(x, y, z)`, if any
     /// (Java `ZoneManager.getZone(player, CastleZone.class).getResidenceId()`).
     pub fn castle_zone_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::Castle && zn.castle_id > 0)
-            .map(|zn| zn.castle_id)
+        self.residences_at(ZoneKind::Castle, x, y, z).next()
     }
 
     /// Whether `(x, y, z)` is inside a `NoLandingZone` (Java
     /// `isInsideZone(ZoneId.NO_LANDING)`) — a wyvern rider cannot dismount
     /// here.
     pub fn in_no_landing_zone(&self, x: i32, y: i32, z: i32) -> bool {
-        self.zones_at(x, y, z)
-            .any(|zn| zn.kind == ZoneKind::NoLanding)
+        self.in_kind(ZoneKind::NoLanding, x, y, z)
     }
 
     /// Whether `(x, y, z)` is inside a `JailZone` (Java `isInsideZone(ZoneId
     /// .JAIL)`) — the confinement check for jailed players (G31).
     pub fn in_jail_zone(&self, x: i32, y: i32, z: i32) -> bool {
-        self.zones_at(x, y, z).any(|zn| zn.kind == ZoneKind::Jail)
+        self.in_kind(ZoneKind::Jail, x, y, z)
     }
 
     /// Which TvT headquarters peace zone covers `(x, y, z)` — `1` for
@@ -714,9 +728,8 @@ impl ZoneData {
     /// via the zone the NPC stands in. `None` outside every tax zone, which is
     /// where most of the map is (only the nine castle territories are covered).
     pub fn tax_castle_at(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        self.zones_at(x, y, z)
-            .find(|zn| zn.kind == ZoneKind::Tax)
-            .map(|zn| zn.castle_id)
+        let tax = self.of_kind_at(ZoneKind::Tax, x, y, z).next()?;
+        Some(tax.castle_id)
     }
 
     /// Java `isInsideZone(ZoneId.NO_SUMMON_FRIEND)` from the zones that always
@@ -741,15 +754,14 @@ impl ZoneData {
 
     /// Java `isInsideZone(ZoneId.LANDING)`.
     pub fn in_landing_zone(&self, x: i32, y: i32, z: i32) -> bool {
-        self.zones_at(x, y, z)
-            .any(|zn| zn.kind == ZoneKind::Landing)
+        self.in_kind(ZoneKind::Landing, x, y, z)
     }
 
     /// Java `isInsideZone(ZoneId.HQ)` — any headquarters area covers this
     /// point (`BuildCampSkillCondition`'s last gate). Java never asks which
     /// residence the area belongs to.
     pub fn in_hq_zone(&self, x: i32, y: i32, z: i32) -> bool {
-        self.zones_at(x, y, z).any(|zn| zn.kind == ZoneKind::Hq)
+        self.in_kind(ZoneKind::Hq, x, y, z)
     }
 
     /// Java `isInsideZone(ZoneId.NO_BOOKMARK)` — a `ConditionZone` declaring
@@ -781,40 +793,7 @@ fn is_castleless_siege(zone: &Zone) -> bool {
 /// Map a `type="…"` attribute to a [`ZoneKind`]. `None` for kinds not ported
 /// yet, so mixed files can be read without pulling in unported behaviour.
 fn kind_from_type(ty: &str) -> Option<ZoneKind> {
-    Some(match ty {
-        "PeaceZone" => ZoneKind::Peace,
-        "NoLandingZone" => ZoneKind::NoLanding,
-        "WaterZone" => ZoneKind::Water,
-        "FishingZone" => ZoneKind::Fishing,
-        "NoRestartZone" => ZoneKind::NoRestart,
-        "ArenaZone" => ZoneKind::Pvp,
-        "SiegeZone" => ZoneKind::Siege,
-        "EffectZone" => ZoneKind::Effect,
-        "DamageZone" => ZoneKind::Damage,
-        "SwampZone" => ZoneKind::Swamp,
-        // `ScriptZone` carries no behaviour of its own — it exists to be looked
-        // up **by id** from a script (`ZoneManager.getZoneById`). The grand-boss
-        // scripts use it for `isInsideZone` and `movePlayersTo`; 133 ship here.
-        "ScriptZone" => ZoneKind::Script,
-        "ClanHallZone" => ZoneKind::ClanHall,
-        "DerbyTrackZone" => ZoneKind::DerbyTrack,
-        "JailZone" => ZoneKind::Jail,
-        "ResidenceTeleportZone" => ZoneKind::ResidenceTeleport,
-        "CastleZone" => ZoneKind::Castle,
-        "FortZone" => ZoneKind::Fort,
-        "TaxZone" => ZoneKind::Tax,
-        "HqZone" => ZoneKind::Hq,
-        "ConditionZone" => ZoneKind::Condition,
-        "MotherTreeZone" => ZoneKind::MotherTree,
-        "NoStoreZone" => ZoneKind::NoStore,
-        "NoSummonFriendZone" => ZoneKind::NoSummonFriend,
-        "LandingZone" => ZoneKind::Landing,
-        "SayuneZone" => ZoneKind::Sayune,
-        "TeleportZone" => ZoneKind::Teleport,
-        "BalthusKnightZone" => ZoneKind::BalthusKnight,
-        "NoPvPZone" => ZoneKind::NoPvp,
-        _ => return None,
-    })
+    ty.strip_suffix("Zone")?.parse().ok()
 }
 
 /// Whether the kind's own `setParameter` takes the `<stat>` — one it does not

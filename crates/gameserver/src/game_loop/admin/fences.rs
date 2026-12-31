@@ -85,7 +85,7 @@ pub(super) fn admin_fence(
                     let text = format!(
                         "Fence {}'s state has been changed to {}",
                         label(world, fence),
-                        state.name()
+                        state.into_str()
                     );
                     send_message(world, client_id, &text);
                 }

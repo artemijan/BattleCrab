@@ -3,12 +3,42 @@
 //! Sergeant Allenos, between 93 and 97, daily. F176 on the start button. F235:
 //! only the killer's party counted, though Tiat takes a command channel.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::LevelIn,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{FinishDaily, Give},
+    TalkPage,
+    When::{At, Created, DoneToday, Started},
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::bosses::tiat::seed_of_destruction::{ALLENOS, TIAT};
-use data::model::quest::state;
+use crate::scripts::quest_kinds::kills;
 
 pub(crate) const LEVELS: std::ops::RangeInclusive<i32> = 93..=97;
 pub(crate) const TIATS_CHARM: i32 = 38575;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(LevelIn(LEVELS), "32526-00.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32526-02.htm", Show),
+    ("32526-03.htm", Accept),
+    (
+        "32526-06.html",
+        Do(2, &[Give(TIATS_CHARM, 100), FinishDaily]),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, "Complete.html"),
+    (ANY, Created, "32526-01.htm"),
+    (ANY, At(1), "32526-04.html"),
+    (ANY, Started, "32526-05.html"),
+];
 
 pub struct Q00777SlayDarkLordTiat;
 
@@ -32,63 +62,19 @@ impl QuestScript for Q00777SlayDarkLordTiat {
         &[TIAT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (!LEVELS.contains(&ctx.player_level())).then(|| "32526-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32526-02.htm" => {}
-            "32526-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "32526-06.html" if ctx.is_cond(2) => {
-                ctx.give_items(TIATS_CHARM, 100);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("Complete.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match ctx.cond() {
-            _ if ctx.is_created() => "32526-01.htm",
-            1 => "32526-04.html",
-            _ => "32526-05.html",
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, true) {
-            if ctx.in_range_of_npc(player, range, true) {
-                ctx.retarget(player);
-                if ctx.is_cond(1) {
-                    ctx.set_cond(2, true);
-                }
-            }
-        }
+        kills::advance_party_near_npc(ctx, true);
     }
 }

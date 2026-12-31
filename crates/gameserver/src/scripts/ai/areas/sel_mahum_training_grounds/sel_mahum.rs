@@ -214,6 +214,10 @@ fn squad(ctx: &QuestCtx) -> Vec<i32> {
     squad
 }
 
+const SPAWN_NPCS: &[i32] = &[
+    22775, 22776, 22778, 22780, 22782, 22783, 22784, 22785, 22786, 22787, 22788, CAMPFIRE,
+];
+
 pub struct SelMahum;
 
 impl QuestScript for SelMahum {
@@ -238,9 +242,7 @@ impl QuestScript for SelMahum {
     }
 
     fn spawn_npcs(&self) -> &[i32] {
-        &[
-            22775, 22776, 22778, 22780, 22782, 22783, 22784, 22785, 22786, 22787, 22788, CAMPFIRE,
-        ]
+        SPAWN_NPCS
     }
 
     fn attack_npcs(&self) -> &[i32] {

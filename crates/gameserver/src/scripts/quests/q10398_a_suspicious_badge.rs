@@ -4,7 +4,17 @@
 //!
 //! F176: Andy's start button checks nothing; the port checks his offer.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Levels, NotRace},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSpFrom, Finish, StoryReward},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10398_ASuspiciousBadge";
 
@@ -23,6 +33,34 @@ const BADGE: i32 = 36666;
 const MIN_LEVEL: i32 = 52;
 const MAX_LEVEL: i32 = 58;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "33845-05.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33845-04.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33845-02.htm", Show),
+    ("33845-03.html", Accept),
+    (
+        "33846-03.html",
+        Do(
+            2,
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 6135787, 914)],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANDY, Created, "33845-01.htm"),
+    (ANDY, At(1), "33845-03.html"),
+    (ANDY, Completed, ALREADY_COMPLETED),
+    (BACON, At(2), "33846-02.html"),
+    (ANY, At(1), "33846-01.html"),
+];
 
 pub struct Q10398ASuspiciousBadge;
 
@@ -49,70 +87,19 @@ impl QuestScript for Q10398ASuspiciousBadge {
         &[BADGE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("33845-05.html".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33845-04.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33845-02.htm" => {}
-            "33845-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33846-03.html" if ctx.is_cond(2) => {
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(6135787, 914);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            (ctx.npc_id == ANDY).then_some("33845-01.htm")
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                Some(if ctx.npc_id == ANDY {
-                    "33845-03.html"
-                } else {
-                    "33846-01.html"
-                })
-            } else {
-                (ctx.is_cond(2) && ctx.npc_id == BACON).then_some("33846-02.html")
-            }
-        } else if ctx.npc_id == ANDY {
-            return Some(ctx.already_completed_html());
-        } else {
-            None
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_started()
-            && ctx.is_cond(1)
-            && ctx.give_item_randomly(BADGE, 1, 50, 0.75, true)
-        {
-            ctx.set_cond(2, false);
-        }
+        kills::collect(ctx, 1, (BADGE, 50, 0.75), false);
     }
 }

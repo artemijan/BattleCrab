@@ -128,13 +128,17 @@ pub struct RestorationItem {
 /// `item_data::template::CapsuledItem::chance`.
 /// `Escape.java`'s `escapeType`, i.e. the `TeleportWhereType` it hands to
 /// `teleToLocation` — see [`SkillEffect::Escape`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum EscapeDest {
     /// `TOWN` — the enclosing map region's respawn point. 38 skills.
     Town,
     /// `CLANHALL` — `ClanHallData.getClanHallByClan(clan).getOwnerLocation()`,
     /// i.e. the hall's `<ownerRestartPoint>`. Scroll of Escape: Clan Hall
     /// (2040) and its blessed twin (2177).
+    #[strum(serialize = "CLANHALL")]
     ClanHall,
     /// `CASTLE` — the owned castle's `getResidenceZone().getSpawnLoc()`, or its
     /// `getChaoticSpawnLoc()` when the player's reputation is negative. Java
@@ -173,7 +177,10 @@ pub struct FlyTiming {
 }
 
 /// `ModifyVital`'s `<type>`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum VitalModify {
     Diff,
     Set,
@@ -2065,7 +2072,9 @@ pub struct DamageTrigger {
 /// Java `InstanceType`, as `attackerType` and `victimType` use it — `isType`
 /// walks the class hierarchy, so each name stands for its whole subtree. The
 /// dist names only these four.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
 pub enum AttackerType {
     Creature,
     Playable,
@@ -2075,7 +2084,10 @@ pub enum AttackerType {
 
 /// Java `DispelSlotType` (`<effect name="DispelByCategory"><slot>…`) — which
 /// pool [`SkillEffect::DispelByCategory`] steals from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum DispelSlot {
     Buff,
     Debuff,

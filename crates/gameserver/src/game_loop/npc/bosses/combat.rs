@@ -23,9 +23,7 @@ pub struct BossCombat {
 /// `_lastAttack = now` — a valid hit resets the inactivity clock.
 pub(crate) fn touch(world: &mut World, boss_oid: i32) {
     let now = world.tick;
-    if let Some(c) = world.objects.get_component_mut::<BossCombat>(&boss_oid) {
-        c.last_attack_tick = now;
-    }
+    world.comp_edit(boss_oid, |c: &mut BossCombat| c.last_attack_tick = now);
 }
 
 /// Ticks since the boss was last struck — `0` for a boss with no combat

@@ -3,6 +3,12 @@
 //! Balok's death for Fioren of Parnassus, once, from 97.
 //! F176 on the start button. F237: the reward button paid at any step.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -13,6 +19,17 @@ const EAR: i32 = 17527;
 const EWR: i32 = 17526;
 const POUCH: i32 = 34861;
 const MIN_LEVEL: i32 = 97;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33044-02.html")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33044-01.htm"),
+    (ANY, At(1), "33044-07.html"),
+    (ANY, At(2), "33044-08.html"),
+    (ANY, Completed, "33044-03.html"),
+];
 
 pub struct Q00181DevilsStrikeBackAdventOfBalok;
 
@@ -45,8 +62,8 @@ impl QuestScript for Q00181DevilsStrikeBackAdventOfBalok {
         &[CONTRACT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "33044-02.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -56,14 +73,7 @@ impl QuestScript for Q00181DevilsStrikeBackAdventOfBalok {
         match event {
             "33044-04.htm" | "33044-05.htm" => {}
             "33044-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "reward" if ctx.is_cond(2) => {
                 ctx.add_exp_and_sp(886_750_000, 414_855_000);
@@ -83,18 +93,8 @@ impl QuestScript for Q00181DevilsStrikeBackAdventOfBalok {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some("33044-03.html".to_string());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33044-01.htm",
-            (_, 1) if ctx.is_started() => "33044-07.html",
-            (_, 2) if ctx.is_started() => "33044-08.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

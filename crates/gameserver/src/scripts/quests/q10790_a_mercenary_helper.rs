@@ -6,6 +6,10 @@
 //! button paid out at the last step and showed its page at any other; the port
 //! pays only on the reward button.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Class, Levels, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 use crate::scripts::quest_kinds::talk;
@@ -33,18 +37,14 @@ pub(in crate::scripts) const ERTHEIA: i32 = 6;
 /// `PlayerClass.MARAUDER`.
 pub(in crate::scripts) const MARAUDER: i32 = 184;
 const KILL_COUNT: &str = "KillCounts";
-const KILL_STAKATOS: i32 = 579011;
+const KILL_STAKATOS: (i32, bool) = (579011, true);
 
-/// Level, race and class — the start conditions 10790 and 10791 share.
-pub(in crate::scripts) fn marauder_start_condition_html(ctx: &mut QuestCtx) -> Option<String> {
-    if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "no_level.html") {
-        return Some(html);
-    }
-    if ctx.player_race() != ERTHEIA {
-        return Some("noErtheia.html".to_string());
-    }
-    (ctx.player_class_id() != MARAUDER).then(|| "no_quest.html".to_string())
-}
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "no_level.html"),
+    (Race(ERTHEIA), "noErtheia.html"),
+    (Class(MARAUDER), "no_quest.html"),
+];
 
 pub struct Q10790AMercenaryHelper;
 
@@ -68,8 +68,8 @@ impl QuestScript for Q10790AMercenaryHelper {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        marauder_start_condition_html(ctx)
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -79,14 +79,7 @@ impl QuestScript for Q10790AMercenaryHelper {
         match event {
             "33847-02.htm" | "33847-03.htm" => {}
             "33847-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33847-07.html"
                 if ctx.is_started() && ctx.is_cond(2) && ctx.player_level() >= MIN_LEVEL =>
@@ -109,10 +102,6 @@ impl QuestScript for Q10790AMercenaryHelper {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let count = ctx.get_int(KILL_COUNT);
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) || count == 0 {
-            return Vec::new();
-        }
-        vec![(KILL_STAKATOS, true, count)]
+        kills::log_begun(ctx, 1, KILL_STAKATOS, KILL_COUNT)
     }
 }

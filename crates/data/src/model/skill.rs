@@ -19,7 +19,18 @@ use target::{AffectObject, AffectScope, OperateType, TargetType};
 use traits::TraitType;
 
 /// Java `NextActionType` — what `SkillCaster.finishSkill` queues after a cast.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum NextAction {
     #[default]
     None,
@@ -28,7 +39,18 @@ pub enum NextAction {
 }
 
 /// `ReduceDropType` — which of `ReduceDropPenalty`'s three stat pairs to grant.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum ReduceDropKind {
     #[default]
     Mob,
@@ -399,7 +421,18 @@ pub struct Skill {
 ///    (`ABNORMAL_RESIST_PHYSICAL` / `_MAGICAL`), subtracted inside `baseMod`.
 /// 2. `Formulas.getBasicPropertyResistBonus` — the **accrual chain**, a
 ///    multiplier applied *after* the min/max clamp.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum BasicProperty {
     #[default]
     None,
@@ -407,20 +440,13 @@ pub enum BasicProperty {
     Magic,
 }
 
-impl BasicProperty {
-    pub fn from_xml(name: &str) -> Self {
-        match name {
-            "PHYSICAL" => Self::Physical,
-            "MAGIC" => Self::Magic,
-            _ => Self::None,
-        }
-    }
-}
-
 /// Java `SkillConditionPercentType` — the comparison a `Remain*Per` condition
 /// makes. `MORE` is `current >= amount`, `LESS` is `current <= amount`; both
 /// are inclusive, which matters for the skills that gate on exactly 100 %.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum PercentType {
     More,
     Less,
@@ -433,13 +459,6 @@ impl PercentType {
             Self::Less => current <= amount,
         }
     }
-
-    pub fn from_xml(name: &str) -> Self {
-        match name {
-            "LESS" => Self::Less,
-            _ => Self::More,
-        }
-    }
 }
 
 /// Java `SkillConditionAffectType` — whose state a condition reads. Java's
@@ -447,22 +466,23 @@ impl PercentType {
 /// condition handlers covers `CASTER` and `TARGET` and falls through to
 /// `return false` otherwise, so a `BOTH` condition refuses the cast outright.
 /// Ported as written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum AffectType {
     Both,
     #[default]
     Caster,
     Target,
-}
-
-impl AffectType {
-    pub fn from_xml(name: &str) -> Self {
-        match name {
-            "TARGET" => Self::Target,
-            "BOTH" => Self::Both,
-            _ => Self::Caster,
-        }
-    }
 }
 
 /// Which vital a `Remain*Per` condition reads.
@@ -609,6 +629,11 @@ pub enum BuffSlot {
 }
 
 impl Skill {
+    /// Whether one of the skill's general effects is what `pred` looks for.
+    pub fn has_effect(&self, pred: impl Fn(&effects::SkillEffect) -> bool) -> bool {
+        self.effects.iter().any(pred)
+    }
+
     /// `SystemMessage.addSkillName(Skill)`: a skill shown under another id
     /// (`getId() != getDisplayId()`) is named by its text; any other by its
     /// id, level and sub-level.
@@ -625,43 +650,34 @@ impl Skill {
         }
     }
 
-    /// Java `Skill.hasEffectType(EffectType.TELEPORT)`: a `Teleport` or
-    /// `Escape` effect in any scope.
+    /// Java `Skill.hasEffectType(..)`: [`Self::has_effect`] over every scope.
+    fn has_effect_in_any_scope(&self, pred: impl Fn(&effects::SkillEffect) -> bool) -> bool {
+        [
+            &self.effects,
+            &self.self_effects,
+            &self.pve_effects,
+            &self.pvp_effects,
+            &self.channeling_effects,
+            &self.end_effects,
+            &self.start_effects,
+        ]
+        .into_iter()
+        .flatten()
+        .any(pred)
+    }
+
     /// `hasEffectType(EffectType.EXTRACT_ITEM)`: a `Restoration` or
     /// `RestorationRandom` in any scope.
     pub fn has_extract_item_effect(&self) -> bool {
-        [
-            &self.effects,
-            &self.self_effects,
-            &self.pve_effects,
-            &self.pvp_effects,
-            &self.channeling_effects,
-            &self.end_effects,
-            &self.start_effects,
-        ]
-        .into_iter()
-        .flatten()
-        .any(|e| {
-            matches!(
-                e,
-                SkillEffect::GiveItem { .. } | SkillEffect::GiveItemRandom { .. }
-            )
-        })
+        use SkillEffect::{GiveItem, GiveItemRandom};
+        self.has_effect_in_any_scope(|e| matches!(e, GiveItem { .. } | GiveItemRandom { .. }))
     }
 
+    /// `hasEffectType(EffectType.TELEPORT)`: a `Teleport` or `Escape` effect in
+    /// any scope.
     pub fn has_teleport_effect(&self) -> bool {
-        [
-            &self.effects,
-            &self.self_effects,
-            &self.pve_effects,
-            &self.pvp_effects,
-            &self.channeling_effects,
-            &self.end_effects,
-            &self.start_effects,
-        ]
-        .into_iter()
-        .flatten()
-        .any(|e| matches!(e, SkillEffect::Teleport { .. } | SkillEffect::Escape { .. }))
+        use SkillEffect::{Escape, Teleport};
+        self.has_effect_in_any_scope(|e| matches!(e, Teleport { .. } | Escape { .. }))
     }
 
     /// Java `Skill.isBad()`: `effectPoint < 0` (aggro/debuff/damage skills).

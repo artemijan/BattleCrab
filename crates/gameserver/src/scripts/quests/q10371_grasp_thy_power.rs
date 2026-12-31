@@ -8,6 +8,10 @@
 //! `no_level.html`, not in the folder; the port shows `no_level.htm`.
 //! Round 7b: the count's sound goes to the killer, as Java's `playSound`.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, Levels},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -25,6 +29,15 @@ const TARGETS: [(i32, i32); 5] = [
 const MONSTERS: [i32; 5] = [23181, 23182, 23183, 23184, 23185];
 const MIN_LEVEL: i32 = 76;
 const MAX_LEVEL: i32 = 81;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "no_level.htm"),
+    (
+        Finished(super::q10370_menacing_times::QUEST_NAME),
+        "restriction.html",
+    ),
+];
 
 pub struct Q10371GraspThyPower;
 
@@ -48,12 +61,8 @@ impl QuestScript for Q10371GraspThyPower {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(page) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "no_level.htm") {
-            return Some(page);
-        }
-        (!ctx.other_quest_completed(crate::scripts::quests::q10370_menacing_times::QUEST_NAME))
-            .then(|| "restriction.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

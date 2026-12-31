@@ -1,6 +1,6 @@
 //! Buff commands: give, list, view, cancel, remove reuse and stop.
 
-use crate::game_loop::admin::guard::{self, Guard, OrReject};
+use crate::game_loop::admin::guard::{Guard, OrReject};
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
@@ -87,27 +87,6 @@ pub(in crate::game_loop::admin) fn admin_buff(
     crate::game_loop::skills::effects::apply_skill_effects(world, object_id, target, &skill);
 }
 
-/// `AdminBuffs`'s `//getbuffs` — the target's active buffs (Java
-/// `showBuffs`).
-pub(in crate::game_loop::admin) fn admin_getbuffs(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-) {
-    show_buffs(world, client_id, object_id, args, false);
-}
-
-/// `AdminBuffs`'s `//getbuffs_ps` — the passive page of the same window.
-pub(in crate::game_loop::admin) fn admin_getbuffs_ps(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-) {
-    show_buffs(world, client_id, object_id, args, true);
-}
-
 /// Java `AdminBuffs.PAGE_LIMIT`.
 const BUFF_PAGE_SIZE: usize = 7;
 
@@ -135,7 +114,13 @@ fn pager_html(bypass: &str, current: i32, pages: i32) -> String {
 /// Java `AdminBuffs.showBuffs`: the target's buffs (or passives) **grouped
 /// by skill**, seven to a page, each linking to `//viewskilleffects` and
 /// carrying an `X` cancel button, in `getbuff_skills.htm`.
-fn show_buffs(world: &mut World, client_id: u32, object_id: i32, args: &[&str], passive: bool) {
+pub(in crate::game_loop::admin) fn show_buffs(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    args: &[&str],
+    passive: bool,
+) {
     // `//getbuffs <playername> [page]` wins over the target; otherwise any
     // Creature target (the shift-click NPC window's `Buffs` button).
     let target = match args.first() {
@@ -409,12 +394,7 @@ pub(in crate::game_loop::admin) fn admin_removereuse(
     client_id: u32,
     object_id: i32,
     args: &[&str],
-) {
-    let result = removereuse(world, client_id, object_id, args);
-    guard::finish(world, client_id, result);
-}
-
-fn removereuse(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) -> Guard<()> {
+) -> Guard<()> {
     // The two lookups refuse differently: a named player who is offline gets
     // free text, an unresolved selection gets THAT_IS_AN_INCORRECT_TARGET.
     let target = match args.first() {

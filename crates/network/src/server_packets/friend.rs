@@ -1,9 +1,10 @@
 //! Friend packets (G10) and the block list that shares their table.
 
-use commons::network::PacketWriter;
-
-use super::ex;
 use super::opcodes;
+use commons::network::{
+    Field::{self, I16, I32, Str, U8},
+    Opcode,
+};
 
 /// Port of `serverpackets/BlockListPacket` — the ignore list, one entry per
 /// blocked character.
@@ -13,14 +14,7 @@ use super::opcodes;
 /// (`character_friends.memo`) but nothing upstream writes it through this
 /// packet, so the empty string is the faithful field rather than a stub.
 pub fn block_list(names: &[String]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::BLOCK_LIST);
-    w.write_i32(names.len() as i32);
-    for name in names {
-        w.write_string(name);
-        w.write_string("");
-    }
-    w.into_bytes()
+    opcodes::BLOCK_LIST.rows(names, |name| [Str(name), Str("")])
 }
 
 /// One friend entry + live online flag, assembled by `game_loop/social/friends.rs`.
@@ -32,55 +26,47 @@ pub struct FriendEntry {
     pub online: bool,
 }
 
+impl FriendEntry {
+    fn fields(&self) -> [Field<'_>; 7] {
+        [
+            I32(self.char_id),
+            Str(&self.name),
+            I32(self.online as i32),
+            I32(self.online_id()),
+            I32(self.level),
+            I32(self.class_id),
+            I16(0), // "Always 0 on retail"
+        ]
+    }
+
+    /// The object id a client can address; an offline friend has none.
+    fn online_id(&self) -> i32 {
+        if self.online { self.char_id } else { 0 }
+    }
+}
+
 /// `serverpackets/friend/L2FriendList` — the enter-world friend roster.
 pub fn l2_friend_list(entries: &[FriendEntry]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::L2_FRIEND_LIST);
-    w.write_i32(entries.len() as i32);
-    for e in entries {
-        w.write_i32(e.char_id);
-        w.write_string(&e.name);
-        w.write_i32(e.online as i32);
-        w.write_i32(if e.online { e.char_id } else { 0 });
-        w.write_i32(e.level);
-        w.write_i32(e.class_id);
-        w.write_i16(0);
-    }
-    w.into_bytes()
+    opcodes::L2_FRIEND_LIST.rows(entries, FriendEntry::fields)
 }
 
 /// `serverpackets/friend/FriendAddRequest` — the invite popup.
 pub fn friend_add_request(requestor_name: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::FRIEND_ADD_REQUEST);
-    w.write_u8(0);
-    w.write_string(requestor_name);
-    w.into_bytes()
+    opcodes::FRIEND_ADD_REQUEST.packet(&[U8(0), Str(requestor_name)])
 }
 
 /// `serverpackets/friend/FriendAddRequestResult` — pushes the new friend into
 /// the client-side list (result 1 = accepted).
 pub fn friend_add_request_result(result: i32, e: &FriendEntry) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::FRIEND_ADD_REQUEST_RESULT);
+    let mut w = opcodes::FRIEND_ADD_REQUEST_RESULT.writer();
     w.write_i32(result);
-    w.write_i32(e.char_id);
-    w.write_string(&e.name);
-    w.write_i32(e.online as i32);
-    w.write_i32(if e.online { e.char_id } else { 0 });
-    w.write_i32(e.level);
-    w.write_i32(e.class_id);
-    w.write_i16(0); // "Always 0 on retail"
+    w.write_fields(&e.fields());
     w.into_bytes()
 }
 
 /// `serverpackets/friend/FriendRemove`.
 pub fn friend_remove(name: &str, response: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::FRIEND_REMOVE);
-    w.write_i32(response);
-    w.write_string(name);
-    w.into_bytes()
+    opcodes::FRIEND_REMOVE.packet(&[I32(response), Str(name)])
 }
 
 /// `FriendStatus` modes.
@@ -94,8 +80,7 @@ pub mod friend_status_mode {
 /// `serverpackets/friend/FriendStatus` — login/logout/level/class pings to
 /// everyone who has this player friended.
 pub fn friend_status(mode: i32, name: &str, extra: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::FRIEND_STATUS);
+    let mut w = opcodes::FRIEND_STATUS.writer();
     w.write_i32(mode);
     w.write_string(name);
     match mode {
@@ -109,31 +94,23 @@ pub fn friend_status(mode: i32, name: &str, extra: i32) -> Vec<u8> {
 
 /// `serverpackets/friend/L2FriendSay` — a `RequestSendFriendMsg` delivery.
 pub fn l2_friend_say(sender: &str, receiver: &str, message: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::L2_FRIEND_SAY);
-    w.write_i32(0);
-    w.write_string(receiver);
-    w.write_string(sender);
-    w.write_string(message);
-    w.into_bytes()
+    opcodes::L2_FRIEND_SAY.packet(&[I32(0), Str(receiver), Str(sender), Str(message)])
 }
 
 /// `serverpackets/friend/FriendList` (0x58) — the friend list
-/// `RequestExFriendListExtended` asks for. `L2FriendList` without its trailing
-/// short.
+/// `RequestExFriendListExtended` asks for. Unlike `L2FriendList` it names the
+/// class before the level, and has no trailing short.
 pub fn friend_list(entries: &[FriendEntry]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::FRIEND_LIST);
-    w.write_i32(entries.len() as i32);
-    for e in entries {
-        w.write_i32(e.char_id);
-        w.write_string(&e.name);
-        w.write_i32(e.online as i32);
-        w.write_i32(if e.online { e.char_id } else { 0 });
-        w.write_i32(e.class_id);
-        w.write_i32(e.level);
-    }
-    w.into_bytes()
+    opcodes::FRIEND_LIST.rows(entries, |e| {
+        [
+            I32(e.char_id),
+            Str(&e.name),
+            I32(e.online as i32),
+            I32(e.online_id()),
+            I32(e.class_id),
+            I32(e.level),
+        ]
+    })
 }
 
 /// The fields of `ExFriendDetailInfo` / `ExBlockDetailInfo` (one wire shape,
@@ -158,34 +135,29 @@ pub struct FriendDetail {
 }
 
 pub fn ex_friend_detail_info(d: &FriendDetail) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_FRIEND_DETAIL_INFO);
-    w.write_i32(d.owner_id);
-    w.write_string(&d.name);
-    w.write_i32(d.online as i32);
-    w.write_i32(d.char_id);
-    w.write_i16(d.level as i16);
-    w.write_i16(d.class_id as i16);
-    w.write_i32(d.clan_id);
-    w.write_i32(d.clan_crest_id);
-    w.write_string(&d.clan_name);
-    w.write_i32(d.ally_id);
-    w.write_i32(d.ally_crest_id);
-    w.write_string(&d.ally_name);
-    w.write_u8(d.create_month);
-    w.write_u8(d.create_day);
-    w.write_i32(d.last_access_delay);
-    w.write_string(&d.memo);
-    w.into_bytes()
+    opcodes::EX_FRIEND_DETAIL_INFO.packet(&[
+        I32(d.owner_id),
+        Str(&d.name),
+        I32(d.online as i32),
+        I32(d.char_id),
+        I16(d.level as i16),
+        I16(d.class_id as i16),
+        I32(d.clan_id),
+        I32(d.clan_crest_id),
+        Str(&d.clan_name),
+        I32(d.ally_id),
+        I32(d.ally_crest_id),
+        Str(&d.ally_name),
+        U8(d.create_month),
+        U8(d.create_day),
+        I32(d.last_access_delay),
+        Str(&d.memo),
+    ])
 }
 
 /// `serverpackets/ExShowContactList` — the mail contact names.
 pub fn ex_show_contact_list(names: &[String]) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RECEIVE_SHOW_POST_FRIEND);
-    w.write_i32(names.len() as i32);
-    for n in names {
-        w.write_string(n);
-    }
-    w.into_bytes()
+    opcodes::EX_RECEIVE_SHOW_POST_FRIEND.rows(names, |n| [Str(n)])
 }
 
 /// `serverpackets/ExConfirmAddingContact` — whether a contact was added.
@@ -195,8 +167,5 @@ pub fn ex_show_contact_list(names: &[String]) -> Vec<u8> {
 /// command and the contact confirmation is `EX_CONFIRM_ADDING_POST_FRIEND`
 /// (FE:0xD3), as `ExShowContactList` moved from 0xD3 to 0xD4.
 pub fn ex_confirm_adding_contact(name: &str, added: bool) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_CONFIRM_ADDING_POST_FRIEND);
-    w.write_string(name);
-    w.write_i32(added as i32);
-    w.into_bytes()
+    opcodes::EX_CONFIRM_ADDING_POST_FRIEND.packet(&[Str(name), I32(added as i32)])
 }

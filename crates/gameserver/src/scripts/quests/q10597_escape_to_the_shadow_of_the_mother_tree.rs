@@ -5,6 +5,15 @@
 //! once, from 103. F176 on the start button. F237: the last likeness had to be
 //! killed once more than asked.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, SetCond},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -23,6 +32,65 @@ const ELIMINATE_THE_GIANT: i32 = 92411;
 const KILLED: &str = "AncientGhosts";
 const GIANTS: i32 = 200;
 const LIKENESSES: i32 = 10;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34411-00.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34411-02.htm", Show),
+    ("34411-03.htm", Show),
+    ("34412-02.html", Show),
+    ("34412-03.html", Show),
+    ("34412-07.html", Show),
+    ("34411-04.htm", Accept),
+    ("34412-04.html", Do(1, &[SetCond(2)])),
+    ("34412-08.html", Do(3, &[SetCond(4)])),
+    (
+        "34412-10.html",
+        Do(
+            5,
+            &[
+                ExpSp(81_574_874_280, 81_574_830),
+                Give(SUPPLY_BOX, 1),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ASTERIOS, Created, "34411-01.htm"),
+    (ASTERIOS, At(1), "34411-04.htm"),
+    (ASTERIOS, Started, "34411-05.html"),
+    (NERUPA, At(1), "34412-01.html"),
+    (NERUPA, At(2), "34412-05.html"),
+    (NERUPA, At(3), "34412-06.html"),
+    (NERUPA, At(4), "34412-08.html"),
+    (NERUPA, At(5), "34412-09.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+const KILL_NPCS: &[i32] = &[
+    24117,
+    24118,
+    24119,
+    24120,
+    24121,
+    24122,
+    24123,
+    24124,
+    24125,
+    24126,
+    24139,
+    24140,
+    24141,
+    24142,
+    LITHRA_APRIAS,
+    NERUPA_APRIAS,
+];
+
 pub struct Q10597EscapeToTheShadowOfTheMotherTree;
 
 impl QuestScript for Q10597EscapeToTheShadowOfTheMotherTree {
@@ -47,80 +115,19 @@ impl QuestScript for Q10597EscapeToTheShadowOfTheMotherTree {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            24117,
-            24118,
-            24119,
-            24120,
-            24121,
-            24122,
-            24123,
-            24124,
-            24125,
-            24126,
-            24139,
-            24140,
-            24141,
-            24142,
-            LITHRA_APRIAS,
-            NERUPA_APRIAS,
-        ]
+        KILL_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34411-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34411-02.htm" | "34411-03.htm" | "34412-02.html" | "34412-03.html"
-            | "34412-07.html" => {}
-            "34411-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34412-04.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "34412-08.html" if ctx.is_cond(3) => {
-                ctx.set_cond(4, true);
-            }
-            "34412-10.html" if ctx.is_cond(5) => {
-                ctx.add_exp_and_sp(81_574_874_280, 81_574_830);
-                ctx.give_items(SUPPLY_BOX, 1);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (ASTERIOS, _) if ctx.is_created() => "34411-01.htm",
-            (ASTERIOS, 1) if ctx.is_started() => "34411-04.htm",
-            (ASTERIOS, _) if ctx.is_started() => "34411-05.html",
-            (NERUPA, 1) if ctx.is_started() => "34412-01.html",
-            (NERUPA, 2) if ctx.is_started() => "34412-05.html",
-            (NERUPA, 3) if ctx.is_started() => "34412-06.html",
-            (NERUPA, 4) if ctx.is_started() => "34412-08.html",
-            (NERUPA, 5) if ctx.is_started() => "34412-09.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

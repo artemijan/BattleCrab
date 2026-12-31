@@ -5,6 +5,10 @@
 //! the start button. F237: the step was looked at whatever the quest's own
 //! state, and the mission list could be had again and again.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const LIONEL: i32 = 33907;
@@ -37,6 +41,16 @@ fn look(ctx: &mut QuestCtx) {
         ctx.set_cond(3, true);
     }
 }
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33383-01.htm"),
+    (ANY, At(1), "33383-02.html"),
+    (ANY, At(2), "33383-06.html"),
+    (ANY, At(3), "33383-08.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10811ExaltedOneWhoFacesTheLimit;
 
 impl QuestScript for Q10811ExaltedOneWhoFacesTheLimit {
@@ -106,19 +120,8 @@ impl QuestScript for Q10811ExaltedOneWhoFacesTheLimit {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33383-01.htm",
-            (_, 1) if ctx.is_started() => "33383-02.html",
-            (_, 2) if ctx.is_started() => "33383-06.html",
-            (_, 3) if ctx.is_started() => "33383-08.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_ability_points_changed(&self, ctx: &mut QuestCtx) {

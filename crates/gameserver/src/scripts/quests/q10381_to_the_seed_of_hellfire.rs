@@ -4,6 +4,11 @@
 //! Sizrak's first buttons did nothing, so the quest could not go on, and two
 //! pages were never shown.
 
+use crate::game_loop::quests::tables::{
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10381_ToTheSeedOfHellfire";
@@ -17,6 +22,19 @@ const MIN_LEVEL: i32 = 97;
 const HURRY_AND_GO_FIND_COMMANDER_KBALDIR: i32 = 538150;
 const YOU_CAN_REACH_THE_SEED_OF_HELLFIRE: i32 = 538151;
 const I_WILL_LOOK_FORWARD_TO_YOUR_ACTIVITY: i32 = 538152;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32548-06.htm")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (KEUCEREUS, Created, "32548-01.htm"),
+    (KEUCEREUS, At(1), "32548-04.html"),
+    (KEUCEREUS, Completed, "32548-05.html"),
+    (KBALDIR, At(1), "32733-01.html"),
+    (KBALDIR, At(2), "32733-04.html"),
+    (SIZRAK, At(2), "33669-01.html"),
+];
 
 pub struct Q10381ToTheSeedOfHellfire;
 
@@ -40,8 +58,8 @@ impl QuestScript for Q10381ToTheSeedOfHellfire {
         &[KBALDIR_LETTER]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "32548-06.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -73,18 +91,7 @@ impl QuestScript for Q10381ToTheSeedOfHellfire {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (KEUCEREUS, _) if ctx.is_created() => "32548-01.htm",
-            (KEUCEREUS, _) if ctx.is_completed() => "32548-05.html",
-            _ if !ctx.is_started() => return Some(ctx.no_quest_html()),
-            (KEUCEREUS, 1) => "32548-04.html",
-            (KBALDIR, 1) => "32733-01.html",
-            (KBALDIR, 2) => "32733-04.html",
-            (SIZRAK, 2) => "33669-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

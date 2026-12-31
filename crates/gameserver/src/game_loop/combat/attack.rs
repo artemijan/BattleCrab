@@ -1,18 +1,18 @@
-use super::apply_attack_damage;
 use super::apply_door_damage;
 use super::combatant;
 use super::crit_damage_auto;
 use super::crit_rate_position_mul;
-use super::defence_crit_rate;
 use super::is_npc_oid;
 use super::refresh_attack_stance;
 use super::shots_bonus_of;
 use super::vitals_of;
 use super::wields_two_handed;
+use super::{apply_attack_damage, defence_rates};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
+use data::model::stats::Stat;
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
@@ -665,29 +665,13 @@ fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool 
 }
 
 fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: i32) -> Vec<i32> {
-    let max_targets = helpers::stat_add(
-        world,
-        attacker_oid,
-        data::model::stats::Stat::AttackCountMax,
-    ) as i32
-        + 1; // the base 1 target
+    let max_targets = helpers::stat_add(world, attacker_oid, Stat::AttackCountMax) as i32 + 1; // the base 1 target
     if max_targets <= 1 {
         return Vec::new();
     }
     // Focus Attack: give up the sweep entirely.
-    if world
-        .objects
-        .get_component::<data::model::components::stats::StatModifiers>(&attacker_oid)
-        .map(|m| {
-            data::model::stat_finalize::finalize(
-                m,
-                data::model::stats::Stat::PhysicalPolearmTargetSingle,
-                0.0,
-            )
-        })
-        .unwrap_or(0.0)
-        > 0.0
-    {
+    let single = Stat::PhysicalPolearmTargetSingle;
+    if helpers::stat_value(world, attacker_oid, single, 0.0) > 0.0 {
         return Vec::new();
     }
     let (radius, angle) = sweep_radius_angle(world, attacker_oid, weapon_id);
@@ -1040,7 +1024,12 @@ pub(crate) fn roll_landed_hit(
     // `DEFENCE_CRITICAL_RATE`/`_ADD` are read off the **defender** — Light
     // Armor Mastery 233 makes its wearer harder to crit, it does not make
     // its wearer crit less.
-    let (def_crit_rate, def_crit_add) = defence_crit_rate(world, target_oid);
+    let (def_crit_rate, def_crit_add) = defence_rates(
+        world,
+        target_oid,
+        Stat::DefenceCriticalRate,
+        Stat::DefenceCriticalRateAdd,
+    );
     let crit = formulas::physical::calc_auto_attack_crit(
         attacker.crit_stat,
         def_crit_rate,
@@ -1105,11 +1094,7 @@ pub(crate) fn roll_landed_hit(
             // skill** — so an auto-attack reads the PHYSICAL_ATTACK pair,
             // never either skill pair.
             crate::game_loop::skills::effects::pvp_pve_bonus(world, attacker_oid, target_oid, None),
-            helpers::stat_mul(
-                world,
-                attacker_oid,
-                data::model::stats::Stat::AutoAttackDamageBonus,
-            ),
+            helpers::stat_mul(world, attacker_oid, Stat::AutoAttackDamageBonus),
         )
     };
     (crit, dmg, shield)

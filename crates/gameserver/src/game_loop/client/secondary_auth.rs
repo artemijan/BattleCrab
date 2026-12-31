@@ -92,7 +92,9 @@ fn validate(world: &World, password: &str) -> bool {
 
 fn account_of(world: &World, client_id: u32) -> Option<(String, String)> {
     match world.clients.get(&client_id) {
-        Some(ClientSession::InLobby(s)) => Some((s.account().to_string(), s.addr.ip().to_string())),
+        Some(ClientSession::InLobby(s)) => {
+            Some((s.account().to_string(), s.conn.addr.ip().to_string()))
+        }
         _ => None,
     }
 }

@@ -2,6 +2,10 @@
 //! `dist/game/data/scripts/quests/Q10391_ASuspiciousHelper/`: Eli's forged
 //! card goes to Chel, and Chel's experimental material to Iason.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Levels, NotRace},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10391_ASuspiciousHelper";
@@ -17,6 +21,12 @@ const EXP_MATERIAL: i32 = 36708; // Experimental Material
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33858-06.htm"),
+    (NotRace(ERTHEIA), "33858-07.htm"),
+];
 
 pub struct Q10391ASuspiciousHelper;
 
@@ -40,11 +50,8 @@ impl QuestScript for Q10391ASuspiciousHelper {
         &[CARD, EXP_MATERIAL]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33858-06.htm") {
-            return Some(html);
-        }
-        (ctx.player_race() == ERTHEIA).then(|| "33858-07.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

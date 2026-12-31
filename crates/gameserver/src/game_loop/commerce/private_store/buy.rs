@@ -5,9 +5,9 @@
 //! re-checks because the owner can spend elsewhere while the store stands).
 
 use super::{
-    buy_store_limit, can_open_private_store, in_no_store_zone, instance, is_alike_dead,
+    buy_store_limit, can_open_private_store, close_store, in_no_store_zone, instance, is_dead,
     refuse_without_transactions, send_cannot_open_here, send_purchase_messages, set_store_type,
-    store_request_opening, store_sold_out, store_type, update_sell_items,
+    store_request_opening, store_type, update_sell_items,
 };
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
@@ -29,7 +29,7 @@ pub(crate) fn open_manage_buy(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    if is_alike_dead(world, owner) || world.olympiad.is_in_mode(owner) {
+    if is_dead(world, owner) || world.olympiad.is_in_mode(owner) {
         return;
     }
     if !can_open_private_store(world, client_id, owner) {
@@ -325,14 +325,12 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
         .get_component::<PrivateBuyStore>(&owner)
         .is_none_or(|s| s.items.is_empty())
     {
-        store_sold_out(world, owner);
+        close_store(world, owner);
     }
 }
 
 fn lock_buy_store(world: &mut World, owner: i32) {
-    if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner) {
-        store.locked = true;
-    }
+    world.comp_edit(owner, |store: &mut PrivateBuyStore| store.locked = true);
 }
 
 /// Java `TradeList.privateStoreSell`: true once at least one line moved.

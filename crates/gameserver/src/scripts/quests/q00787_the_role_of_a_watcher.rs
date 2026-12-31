@@ -82,14 +82,7 @@ impl QuestScript for Q00787TheRoleOfAWatcher {
         match event {
             "33973-02.htm" | "33973-03.htm" | "33973-07.html" | "33973-08.html" => {}
             "33973-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33973-09.html" => {
                 if ctx.quest_items_count(DRAGON_BONE_DUST) < DUST_COUNT {

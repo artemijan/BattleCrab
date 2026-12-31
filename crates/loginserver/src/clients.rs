@@ -10,9 +10,10 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 use commons::monitor::clients::{ClientRecord, ConnectionStats};
+use commons::util::lock;
 use serde_json::{Map, json};
 
 static REGISTRY: Mutex<BTreeMap<u64, Arc<Entry>>> = Mutex::new(BTreeMap::new());
@@ -43,13 +44,6 @@ struct Info {
     last_server: i32,
     /// The game server the client was sent to, once it picked one.
     server_id: Option<i32>,
-}
-
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    match m.lock() {
-        Ok(g) => g,
-        Err(poisoned) => poisoned.into_inner(),
-    }
 }
 
 /// One connection's row in the registry, removed when this drops. Held by

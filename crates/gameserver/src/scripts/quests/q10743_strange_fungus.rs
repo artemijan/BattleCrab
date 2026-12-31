@@ -3,6 +3,12 @@
 //! Growler a player kills brings out an Evolved Growler; ten Peculiar
 //! Mushroom Spores from those, for Milone's leather shoes.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED,
+    Cond::{Levels, Race},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10743_StrangeFungus";
@@ -23,6 +29,22 @@ const EVOLVED_SPAWN_VAR: &str = "EvolvedSpawn";
 const KILL_COUNT_VAR: &str = "KillCount";
 const TOP_CENTER: i32 = 2;
 const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1802620;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), ""),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33952-00.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (LEIRA, Created, "33952-01.htm"),
+    (LEIRA, At(1), "33952-04.html"),
+    (LEIRA, Started, "33952-05.html"),
+    (LEIRA, Completed, ALREADY_COMPLETED),
+    (MILONE, At(1), "33953-04.html"),
+    (MILONE, At(2), "33953-01.html"),
+];
 
 pub struct Q10743StrangeFungus;
 
@@ -49,11 +71,8 @@ impl QuestScript for Q10743StrangeFungus {
         &[PECULIAR_MUSHROOM_SPORE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some(String::new());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33952-00.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -63,14 +82,7 @@ impl QuestScript for Q10743StrangeFungus {
         match event {
             "33952-02.htm" | "33953-02.html" | "33953-04.html" => {}
             "33952-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33953-03.html" => {
                 if ctx.is_cond(2) {
@@ -89,22 +101,8 @@ impl QuestScript for Q10743StrangeFungus {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let html = match ctx.npc_id {
-            LEIRA if ctx.is_created() => "33952-01.htm".to_string(),
-            LEIRA if ctx.is_started() => if ctx.is_cond(1) {
-                "33952-04.html"
-            } else {
-                "33952-05.html"
-            }
-            .to_string(),
-            LEIRA if ctx.is_completed() => ctx.already_completed_html(),
-            MILONE if ctx.is_started() && ctx.is_cond(1) => "33953-04.html".to_string(),
-            MILONE if ctx.is_started() && ctx.is_cond(2) => "33953-01.html".to_string(),
-            _ => ctx.no_quest_html(),
-        };
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

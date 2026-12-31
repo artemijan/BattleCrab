@@ -7,6 +7,7 @@
 //! that only the list applies. The port answers only what the list offers.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::ai::others::page_by;
 use network::server_packets::sm_ids;
 
 /// Minion → the NpcString of the place it stands (0: Nornil's Cave, on no
@@ -48,6 +49,9 @@ const TELEPORTS_90: [(i32, (i32, i32, i32)); 8] = [
 
 const FEE: i64 = 150_000;
 const ADENA: i32 = 57;
+
+/// The npc's first page, and the one for a player it does not serve.
+const FIRST_PAGES: [&str; 2] = ["HermuncusMinion.html", "HermuncusMinion-no.html"];
 
 pub struct HermuncusMinion;
 
@@ -100,14 +104,7 @@ impl QuestScript for HermuncusMinion {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        Some(
-            if awakened(ctx) {
-                "HermuncusMinion.html"
-            } else {
-                "HermuncusMinion-no.html"
-            }
-            .to_string(),
-        )
+        page_by(awakened(ctx), FIRST_PAGES)
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

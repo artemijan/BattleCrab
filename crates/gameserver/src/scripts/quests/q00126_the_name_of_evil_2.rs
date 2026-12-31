@@ -67,6 +67,16 @@ fn finish_melody(
     if solved { ok_html } else { fail_html }.to_string()
 }
 
+const TALK_NPCS: &[i32] = &[
+    ASAMAH,
+    ULU_KAIMU,
+    BALU_KAIMU,
+    CHUTA_KAIMU,
+    WARRIORS_GRAVE,
+    SHILENS_STONE_STATUE,
+    MUSHIKA,
+];
+
 pub struct Q00126TheNameOfEvil2;
 
 impl QuestScript for Q00126TheNameOfEvil2 {
@@ -83,15 +93,7 @@ impl QuestScript for Q00126TheNameOfEvil2 {
         &[ASAMAH]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            ASAMAH,
-            ULU_KAIMU,
-            BALU_KAIMU,
-            CHUTA_KAIMU,
-            WARRIORS_GRAVE,
-            SHILENS_STONE_STATUE,
-            MUSHIKA,
-        ]
+        TALK_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[GAZKH_FRAGMENT, BONE_POWDER]

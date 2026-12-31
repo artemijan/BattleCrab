@@ -27,6 +27,7 @@
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::world::World;
 use data::model::components::social::PartyRef;
+use data::model::stats::Stat;
 use data::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
 use network::server_packets::sm_ids;
 
@@ -62,11 +63,8 @@ pub(crate) fn vitality_points(world: &World, object_id: i32) -> i32 {
 /// `getMul(VITALITY_EXP_RATE, 1) × rate`.
 pub(crate) fn vitality_exp_bonus(world: &World, object_id: i32) -> f64 {
     if vitality_points(world, object_id) > 0 {
-        crate::game_loop::helpers::stat_mul(
-            world,
-            object_id,
-            data::model::stats::Stat::VitalityExpRate,
-        ) * world.cfg.rates.rate_vitality_exp_multiplier
+        crate::game_loop::helpers::stat_mul(world, object_id, Stat::VitalityExpRate)
+            * world.cfg.rates.rate_vitality_exp_multiplier
     } else {
         1.0
     }
@@ -76,31 +74,18 @@ pub(crate) fn vitality_exp_bonus(world: &World, object_id: i32) -> f64 {
 /// and `BONUS_EXP`'s excess over 1, floor at 1, and clamp to `MaxExpBonus`
 /// when that is positive.
 pub(crate) fn exp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
-    bonus_multiplier(
-        world,
-        object_id,
-        data::model::stats::Stat::BonusExp,
-        world.cfg.character.max_bonus_exp,
-    )
+    let max = world.cfg.character.max_bonus_exp;
+    bonus_multiplier(world, object_id, Stat::BonusExp, max)
 }
 
 /// `PlayerStat.getSpBonusMultiplier`, the same shape over `BONUS_SP` and
 /// `MaxSpBonus`.
 pub(crate) fn sp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
-    bonus_multiplier(
-        world,
-        object_id,
-        data::model::stats::Stat::BonusSp,
-        world.cfg.character.max_bonus_sp,
-    )
+    let max = world.cfg.character.max_bonus_sp;
+    bonus_multiplier(world, object_id, Stat::BonusSp, max)
 }
 
-fn bonus_multiplier(
-    world: &World,
-    object_id: i32,
-    stat: data::model::stats::Stat,
-    max: f64,
-) -> f64 {
+fn bonus_multiplier(world: &World, object_id: i32, stat: Stat, max: f64) -> f64 {
     let vitality = vitality_exp_bonus(world, object_id);
     let skills = 1.0 + crate::game_loop::helpers::stat_value(world, object_id, stat, 0.0) / 100.0;
     let mut bonus = 1.0;
@@ -343,14 +328,6 @@ pub(crate) fn reset_vitality(world: &mut World, weekly: bool) {
 /// `getMul(Stat.VITALITY_CONSUME_RATE, 1)` — the multiplier on vitality
 /// **loss**, 1.0 for a character with no such buff up.
 fn consume_rate(world: &World, object_id: i32) -> f64 {
-    world
-        .objects
-        .get_component::<data::model::components::stats::StatModifiers>(&object_id)
-        .map_or(1.0, |mods| {
-            data::model::stat_finalize::finalize(
-                mods,
-                data::model::stats::Stat::VitalityConsumeRate,
-                1.0,
-            )
-        })
+    let stat = Stat::VitalityConsumeRate;
+    crate::game_loop::helpers::stat_value(world, object_id, stat, 1.0)
 }

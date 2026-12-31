@@ -3,7 +3,15 @@
 //! the succubi counted for Zenya, with the party, after a word with Agnes,
 //! once, from 80 on the third class. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::SetCond,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 const ANDREI: i32 = 31292;
@@ -27,6 +35,20 @@ const HUNT: [(i32, i32); 5] = [
     (PHANTOM_SHAMAN, 5),
     (PHANTOM_MARTYR, 5),
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "noLevel.html")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("31292-02.htm", Show),
+    ("31292-04.html", Show),
+    ("31588-03.html", Show),
+    ("31292-03.htm", Accept),
+    ("31588-02.html", Do(1, &[SetCond(2)])),
+    ("32140-02.html", Do(2, &[SetCond(3)])),
+];
+
 pub struct Q10374ThatPlaceSuccubus;
 
 impl QuestScript for Q10374ThatPlaceSuccubus {
@@ -60,35 +82,12 @@ impl QuestScript for Q10374ThatPlaceSuccubus {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "noLevel.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "31292-02.htm" | "31292-04.html" | "31588-03.html" => {}
-            "31292-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "31588-02.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "32140-02.html" if ctx.is_cond(2) => {
-                ctx.set_cond(3, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -148,11 +147,6 @@ impl QuestScript for Q10374ThatPlaceSuccubus {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(3) {
-            return Vec::new();
-        }
-        HUNT.iter()
-            .map(|&(mob, _)| (mob, false, ctx.get_int(&mob.to_string())))
-            .collect()
+        kills::log_each(ctx, 3, &HUNT.map(|(mob, _)| mob))
     }
 }

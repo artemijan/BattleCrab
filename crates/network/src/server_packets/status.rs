@@ -1,8 +1,10 @@
 //! Status-bar and relation packets.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{F64, I32, U8},
+    Opcode, PacketWriter,
+};
 
 /// Java `StatusUpdateType` client ids used so far (grow as more stats need to
 /// be pushed — regen, level-up, gear/buff changes, …).
@@ -20,14 +22,7 @@ pub mod status_update_type {
 /// `ExRegenMax(time, tickInterval, amountPerTick)` — the HP-recover potion
 /// bar that `HealOverTime.onStart` shows its drinker.
 pub fn ex_regen_max(time: i32, tick_interval: i32, amount_per_tick: f64) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_REGEN_MAX);
-    w.write_i32(1);
-    w.write_i32(time);
-    w.write_i32(tick_interval);
-    w.write_f64(amount_per_tick);
-    w.into_bytes()
+    opcodes::EX_REGEN_MAX.packet(&[I32(1), I32(time), I32(tick_interval), F64(amount_per_tick)])
 }
 
 /// Port of `serverpackets/StatusUpdate`. `updates` is a list of
@@ -50,8 +45,7 @@ pub fn status_update(
         && updates
             .iter()
             .any(|&(kind, _)| matches!(kind, CUR_HP | CUR_MP | CUR_CP));
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::STATUS_UPDATE);
+    let mut w = opcodes::STATUS_UPDATE.writer();
     w.write_i32(object_id);
     w.write_i32(if visible { caster } else { 0 });
     w.write_u8(u8::from(visible));
@@ -86,8 +80,7 @@ fn write_relation(w: &mut PacketWriter, r: &Relation) {
 /// for a player and its summons in one packet. The caller leaves out an
 /// invisible playable (`addRelation`'s `isInvisible()` skip).
 pub fn relation_changed_multi(relations: &[Relation]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::RELATION_CHANGED);
+    let mut w = opcodes::RELATION_CHANGED.writer();
     w.write_u8(0x04); // SEND_MULTI
     w.write_i16(relations.len() as i16);
     for r in relations {
@@ -109,8 +102,7 @@ pub fn relation_changed(
     reputation: i32,
     pvp_flag: u8,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::RELATION_CHANGED);
+    let mut w = opcodes::RELATION_CHANGED.writer();
     w.write_u8(0x02); // SEND_ONE
     write_relation(
         &mut w,
@@ -127,10 +119,7 @@ pub fn relation_changed(
 
 /// Port of `serverpackets/ExBrPremiumState` — a player's premium flag.
 pub fn ex_br_premium_state(object_id: i32, premium: bool) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_BR_PREMIUM_STATE);
-    w.write_i32(object_id);
-    w.write_u8(u8::from(premium));
-    w.into_bytes()
+    opcodes::EX_BR_PREMIUM_STATE.packet(&[I32(object_id), U8(u8::from(premium))])
 }
 
 #[cfg(test)]

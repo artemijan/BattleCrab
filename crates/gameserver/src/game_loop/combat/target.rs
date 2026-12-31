@@ -8,6 +8,7 @@ use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
+use data::model::components::combat::TargetRef;
 use data::model::{components, npc};
 
 use crate::game_loop::npc::{npc_template, view};
@@ -905,10 +906,7 @@ pub(crate) fn release_target_holders_around(
 
 /// The object id this creature currently has selected, if any.
 pub(crate) fn current(world: &World, object_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<components::combat::TargetRef>(&object_id)
-        .and_then(|t| t.0)
+    world.comp_opt::<TargetRef>(object_id).and_then(|t| t.0)
 }
 
 /// Raw `TargetRef` write with no client notification — Java's bare

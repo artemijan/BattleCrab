@@ -28,14 +28,15 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::net::TcpListener;
+use tokio::net::tcp::OwnedReadHalf;
 use tokio::sync::Semaphore;
-use tracing::warn;
 
 use super::Ring;
 use super::clients::{ClientRecord, ProviderSlot};
 use crate::logsearch::{self, SearchRequest, Source};
+use crate::network::answer_connections;
 
 /// The longest request is `logs search` with its JSON: a pattern of at most
 /// `logsearch::MAX_QUERY_LEN` bytes, which JSON escaping can grow several
@@ -96,31 +97,16 @@ impl Channel {
     }
 }
 
-/// Serve the channel until the process exits. Errors are logged and dropped:
-/// a monitoring endpoint must never be able to take its server down with it.
+/// Serve the channel until the process exits.
 pub(crate) async fn accept_loop(listener: TcpListener, channel: Arc<Channel>) {
-    loop {
-        let (stream, peer) = match listener.accept().await {
-            Ok(pair) => pair,
-            Err(e) => {
-                warn!("monitor channel: accept failed: {e}");
-                continue;
-            }
-        };
-        let channel = channel.clone();
-        tokio::spawn(async move {
-            let (read, mut write) = stream.into_split();
-            let response = match tokio::time::timeout(REQUEST_TIMEOUT, read_request(read)).await {
-                Ok(Some(line)) => respond(&line, &channel).await,
-                Ok(None) => error_line("unreadable request"),
-                Err(_) => error_line("timed out waiting for a request line"),
-            };
-            if let Err(e) = write.write_all(response.as_bytes()).await {
-                // A poller that hangs up mid-response is routine.
-                warn!("monitor channel: write to {peer} failed: {e}");
-            }
-            let _ = write.shutdown().await;
-        });
+    answer_connections(listener, "monitor channel", channel, answer).await;
+}
+
+async fn answer(channel: Arc<Channel>, read: OwnedReadHalf) -> String {
+    match tokio::time::timeout(REQUEST_TIMEOUT, read_request(read)).await {
+        Ok(Some(line)) => respond(&line, &channel).await,
+        Ok(None) => error_line("unreadable request"),
+        Err(_) => error_line("timed out waiting for a request line"),
     }
 }
 
@@ -274,6 +260,7 @@ fn error_line(msg: &str) -> String {
 mod tests {
     use super::super::tests::sample;
     use super::*;
+    use tokio::io::AsyncWriteExt;
     use tokio::net::TcpStream;
 
     #[test]

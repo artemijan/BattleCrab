@@ -261,7 +261,7 @@ fn set_block_all(world: &mut World, client_id: u32, owner_oid: i32, on: bool) {
         .unwrap_or_default();
     flags.message_refusal = on;
     world.objects.add_components(&owner_oid, flags);
-    crate::game_loop::helpers::send_etc_status_update(world, client_id, owner_oid);
+    crate::game_loop::helpers::send_etc_status_update(world, owner_oid);
 }
 
 // ---------------------------------------------------------------------------

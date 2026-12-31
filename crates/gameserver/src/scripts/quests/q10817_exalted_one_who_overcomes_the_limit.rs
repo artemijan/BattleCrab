@@ -4,6 +4,14 @@
 //! the certificates of four who test in their turn (10818-10821). F176 on the
 //! start button.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, MinLevel},
+    Press::{AcceptWith, DoWhen, Show},
+    StartRule,
+    Step::{Finish, Give},
+    When::Meets,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::exalted;
 
@@ -28,6 +36,37 @@ const CERTIFICATES: [i32; 4] = [
 fn passed(ctx: &QuestCtx) -> bool {
     exalted::passed(ctx, MIN_COMPLETE_LEVEL, &CERTIFICATES)
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33907-07.html"),
+    (
+        Finished("Q10811_ExaltedOneWhoFacesTheLimit"),
+        "33907-02.html",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33907-03.htm", Show),
+    ("33907-04.htm", Show),
+    (
+        "33907-05.html",
+        AcceptWith(&[Give(LIONEL_MISSION_LIST_2, 1)]),
+    ),
+    (
+        "33907-09.html",
+        DoWhen(
+            Meets(passed),
+            &[
+                Give(SPELLBOOK_DIGNITY_OF_THE_EXALTED, 1),
+                Give(SPELLBOOK_BELIEF_OF_THE_EXALTED, 1),
+                Finish,
+            ],
+        ),
+    ),
+];
+
 pub struct Q10817ExaltedOneWhoOvercomesTheLimit;
 
 impl QuestScript for Q10817ExaltedOneWhoOvercomesTheLimit {
@@ -61,43 +100,12 @@ impl QuestScript for Q10817ExaltedOneWhoOvercomesTheLimit {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("33907-07.html".to_string())
-        } else if !ctx.other_quest_completed("Q10811_ExaltedOneWhoFacesTheLimit") {
-            Some("33907-02.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33907-03.htm" | "33907-04.htm" => {}
-            "33907-05.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                    ctx.give_items(LIONEL_MISSION_LIST_2, 1);
-                }
-            }
-            "33907-09.html" if ctx.is_started() && passed(ctx) => {
-                ctx.give_items(SPELLBOOK_DIGNITY_OF_THE_EXALTED, 1);
-                ctx.give_items(SPELLBOOK_BELIEF_OF_THE_EXALTED, 1);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

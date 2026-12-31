@@ -58,9 +58,7 @@ pub(crate) fn requester_for(world: &mut World, oid: i32, kind: TransactionKind) 
 
 /// Java `Player.setActiveRequester(null)`.
 pub(crate) fn clear_active_request(world: &mut World, oid: i32) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-        p.active_request = None;
-    }
+    world.comp_edit(oid, |p: &mut Player| p.active_request = None);
 }
 
 fn pending_own_request(world: &World, oid: i32) -> bool {
@@ -108,7 +106,5 @@ pub(crate) fn on_transaction_request(
 
 /// Java `Player.onTransactionResponse()`.
 pub(crate) fn on_transaction_response(world: &mut World, oid: i32) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-        p.request_expire_tick = 0;
-    }
+    world.comp_edit(oid, |p: &mut Player| p.request_expire_tick = 0);
 }

@@ -8,6 +8,8 @@
 //! Engine code: uses the rest of `game_loop` and the lower crates; never
 //! names `crate::scripts`.
 
+use data::model::inventory::Inventory;
+
 pub(crate) mod agathion;
 pub(crate) mod alchemy;
 pub(crate) mod appearance;
@@ -67,8 +69,5 @@ pub(crate) fn item_is_equipped(
     owner: i32,
     item_object_id: i32,
 ) -> bool {
-    world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&owner)
-        .is_some_and(|inv| inv.paperdoll_slot_of(item_object_id).is_some())
+    world.comp_is::<Inventory>(owner, |inv| inv.paperdoll_slot_of(item_object_id).is_some())
 }

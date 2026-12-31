@@ -4,6 +4,7 @@
 //! round the four Forgotten Monuments in order. F176: the start button checks
 //! nothing; the port checks level 66.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00031_SecretBuriedInTheSwamp";
@@ -23,6 +24,9 @@ fn monument_cond(npc_id: i32) -> Option<i32> {
     let index = MONUMENTS.iter().position(|&m| m == npc_id)?;
     Some(index as i32 + 3)
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31555-03.htm")];
 
 pub struct Q00031SecretBuriedInTheSwamp;
 
@@ -46,8 +50,8 @@ impl QuestScript for Q00031SecretBuriedInTheSwamp {
         &[KRORINS_JOURNAL]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "31555-03.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -56,14 +60,7 @@ impl QuestScript for Q00031SecretBuriedInTheSwamp {
         }
         match event {
             "31555-02.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "31665-02.html" if ctx.is_started() && ctx.is_cond(1) => {
                 ctx.set_cond(2, true);

@@ -12,7 +12,7 @@ use data::enums::Faction;
 use network::server_packets::{self, SmParam, sm_ids};
 
 fn points(world: &World, player: i32, faction: Faction) -> i32 {
-    player_var_int(world, player, faction.variable(), 0)
+    player_var_int(world, player, faction.into_str(), 0)
 }
 
 /// `Player.getFactionLevel`.
@@ -36,7 +36,7 @@ pub(crate) fn add_points(world: &mut World, player: i32, faction: Faction, count
     let old_level = level(world, player, faction);
     let points = points(world, player, faction) + count;
     let most = faction.points()[faction.points().len() - 1];
-    set_player_var_int(world, player, faction.variable(), points.min(most));
+    set_player_var_int(world, player, faction.into_str(), points.min(most));
     let name = SmParam::FactionName(faction.id());
     if points < most {
         send_sm_to_player(

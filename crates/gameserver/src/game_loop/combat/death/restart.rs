@@ -450,8 +450,7 @@ fn attacks_castle_here(world: &World, player_oid: i32) -> bool {
     let clan_id = clan_of(world, player_oid).unwrap_or(0);
     maybe_position(world, player_oid)
         .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
-        .and_then(|id| world.sieges.get(&id))
-        .is_some_and(|s| s.in_progress && s.is_attacker(clan_id))
+        .is_some_and(|id| crate::game_loop::siege::is_attacking(world, id, clan_id))
 }
 
 /// `getTeleToLocation(player, CASTLE)`: the clan's own castle, or the one

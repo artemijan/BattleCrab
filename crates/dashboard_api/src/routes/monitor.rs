@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{ApiError, ApiResult};
 use crate::monitor::store::{self, Buckets, Column};
 use crate::monitor::{self, Monitor, TargetStatus};
-use crate::routes::require_admin;
+use crate::routes::{audit_admin, require_admin};
 use crate::state::AppState;
 
 /// Default window when `from` is omitted.
@@ -273,12 +273,10 @@ async fn disconnect(
         id = body.id,
         "admin: disconnected a client"
     );
-    commons::audit::record(
-        commons::audit::Category::GmAudit,
+    audit_admin(
+        "disconnect_client",
+        &actor,
         serde_json::json!({
-            "event": "disconnect_client",
-            "source": "dashboard",
-            "admin": actor.subject(),
             "service": body.service,
             "client_id": body.id,
             "ip": body.ip,

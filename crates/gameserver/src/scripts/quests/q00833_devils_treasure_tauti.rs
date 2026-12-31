@@ -4,7 +4,15 @@
 //! is paid by Settlen. The story itself (`StoryOfTauti`), which sets the steps
 //! between the kills, is R17's. F237: the reward button paid at any step.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Press::Do,
+    Step::{ExpSp, FinishRepeatable, Run},
+    TalkPage,
+    When::{At, Completed, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::tavern_tale;
 use network::server_packets::quest_sounds;
 
 const DETON: i32 = 34170;
@@ -13,14 +21,31 @@ const FLAME_SCORPION: i32 = 23682;
 const FLAME_GOLEM: i32 = 23680;
 const FLAME_SCARAB: i32 = 23709;
 const SEAL_TOMBSTONE: i32 = 19607;
-const FRENZED_TAUTIS_FRAGMENT: i32 = 47884;
-const INSANE_KELBIMS_FRAGMENT: i32 = 47885;
-const SOE_MISTYC_TAVERN: i32 = 46564;
-const MYSTIC_ARMOR_PIACE: i32 = 46587;
 const FLAME_FLOWER: i32 = 46554;
 const MOVIE_EPIC_TAUTI_SLIDE: i32 = 114;
 
 const OF_EACH: i32 = 5;
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, At(8), "34180-01.html"),
+    (ANY, Started, "34180-03.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[(
+    "34180-02.html",
+    Do(
+        8,
+        &[
+            Run(|ctx| tavern_tale::give_prize(ctx, 40)),
+            ExpSp(6_362_541_900, 15_270_101),
+            FinishRepeatable,
+        ],
+    ),
+)];
+
 pub struct Q00833DevilsTreasureTauti;
 
 impl QuestScript for Q00833DevilsTreasureTauti {
@@ -56,38 +81,12 @@ impl QuestScript for Q00833DevilsTreasureTauti {
         &[FLAME_FLOWER]
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34180-02.html" if ctx.is_cond(8) => {
-                let prize = match ctx.roll(100) {
-                    ..=10 => FRENZED_TAUTIS_FRAGMENT,
-                    11..=20 => INSANE_KELBIMS_FRAGMENT,
-                    21..=40 => MYSTIC_ARMOR_PIACE,
-                    _ => SOE_MISTYC_TAVERN,
-                };
-                ctx.give_items(prize, 1);
-                ctx.add_exp_and_sp(6_362_541_900, 15_270_101);
-                ctx.exit_quest(true, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, 8) if ctx.is_started() => "34180-01.html",
-            (_, _) if ctx.is_started() => "34180-03.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -143,14 +142,6 @@ impl QuestScript for Q00833DevilsTreasureTauti {
     }
 
     fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
-        if ctx.player == 0 {
-            return;
-        }
-        ctx.ensure_qs();
-        if ctx.is_created() {
-            let player = ctx.player;
-            ctx.play_movie(player, MOVIE_EPIC_TAUTI_SLIDE);
-            ctx.start_quest();
-        }
+        tavern_tale::begin(ctx, MOVIE_EPIC_TAUTI_SLIDE);
     }
 }

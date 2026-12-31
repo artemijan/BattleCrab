@@ -8,6 +8,12 @@
 //! window closed at the wrong moment ended the quest; and the guide had no
 //! buff for a Sword Muse or a Spectral Dancer.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::LevelIn,
+    StartRule, TalkPage,
+    When::{At, Between, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 
@@ -32,6 +38,25 @@ const ELEMENTARY_SEED_BRACELET: i32 = 48072;
 /// The levels of 10560 to 10562.
 pub const LEVELS: std::ops::RangeInclusive<i32> = 85..=97;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(LevelIn(LEVELS), "noLevel.html")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (HERPHAH, Created, "34362-01.htm"),
+    (HERPHAH, At(1), "34362-04.htm"),
+    (HERPHAH, At(2), "34362-08.html"),
+    (HERPHAH, At(3), "34362-09.html"),
+    (HERPHAH, At(4), "34362-10.html"),
+    (HERPHAH, At(5), "34362-12.html"),
+    (HERPHAH, Between(6, 7), "34362-13.html"),
+    (ADVENTURERS_GUIDE, At(2), "32327-01.html"),
+    (PENNY, At(5), "34413-01.html"),
+    (PENNY, At(6), "34413-03.html"),
+    (PENNY, At(7), "34413-04.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10560WayOfWanderingKnight;
 
 impl QuestScript for Q10560WayOfWanderingKnight {
@@ -51,8 +76,8 @@ impl QuestScript for Q10560WayOfWanderingKnight {
         &[HERPHAH, PENNY, ADVENTURERS_GUIDE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (!LEVELS.contains(&ctx.player_level())).then(|| "noLevel.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -62,14 +87,7 @@ impl QuestScript for Q10560WayOfWanderingKnight {
         match (event, ctx.cond()) {
             ("34362-02.htm" | "34362-03.htm", _) | ("34362-11.html", 4) | ("32327-02.html", 2) => {}
             ("34362-04.htm", _) => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             // The client's help on joining a clan, and on creating one.
             ("34362-05.html", 1) => ctx.tutorial_show_id(46),
@@ -127,25 +145,7 @@ impl QuestScript for Q10560WayOfWanderingKnight {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (HERPHAH, _) if ctx.is_created() => "34362-01.htm",
-            (HERPHAH, 1) => "34362-04.htm",
-            (HERPHAH, 2) => "34362-08.html",
-            (HERPHAH, 3) => "34362-09.html",
-            (HERPHAH, 4) => "34362-10.html",
-            (HERPHAH, 5) => "34362-12.html",
-            (HERPHAH, 6 | 7) => "34362-13.html",
-            (ADVENTURERS_GUIDE, 2) => "32327-01.html",
-            (PENNY, 5) => "34413-01.html",
-            (PENNY, 6) => "34413-03.html",
-            (PENNY, 7) => "34413-04.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

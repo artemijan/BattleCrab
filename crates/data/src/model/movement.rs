@@ -85,7 +85,10 @@ pub fn calculate_heading(dx: f64, dy: f64) -> i32 {
 /// Port of `enums/Position` — where the attacker stands relative to the
 /// target's facing (drives positional crit/hit bonuses and the proximity
 /// damage bonus).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum Position {
     Front,
     Side,

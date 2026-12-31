@@ -99,7 +99,7 @@ fn show_quest_window_all(world: &mut World, client_id: u32, player: i32, npc_oid
 /// A script returning `None` is kept, matching Java: `equals(null)` is false.
 ///
 /// [simulated]: QuestCtx::new_simulated
-fn talk_shows_no_quest(
+pub(crate) fn talk_shows_no_quest(
     world: &mut World,
     client_id: u32,
     player: i32,
@@ -438,6 +438,52 @@ fn is_event_over(world: &World, script: &str) -> bool {
         && !world.long_time_events.is_event_period(script)
 }
 
+/// Runs one hook of every script in `scripts`, each with its own context for
+/// `who`: the client, the player and the NPC, 0 where there is none.
+fn tell(
+    world: &mut World,
+    scripts: Vec<Arc<dyn QuestScript>>,
+    (client_id, player, npc): (u32, i32, i32),
+    hook: impl Fn(&dyn QuestScript, &mut QuestCtx),
+) {
+    for script in scripts {
+        let mut ctx = QuestCtx::new(world, client_id, player, npc, script.clone());
+        hook(script.as_ref(), &mut ctx);
+    }
+}
+
+/// [`tell`], of something no player is involved in.
+fn tell_of_npc(
+    world: &mut World,
+    scripts: Vec<Arc<dyn QuestScript>>,
+    npc: i32,
+    hook: impl Fn(&dyn QuestScript, &mut QuestCtx),
+) {
+    tell(world, scripts, (0, 0, npc), hook);
+}
+
+/// [`tell`], to every script that hears the global events.
+fn tell_everyone(
+    world: &mut World,
+    who: (u32, i32, i32),
+    hook: impl Fn(&dyn QuestScript, &mut QuestCtx),
+) {
+    let scripts = world.quests.global_event_quests();
+    tell(world, scripts, who, hook);
+}
+
+/// [`tell_everyone`] about a `player`, if they have a client.
+fn tell_player(
+    world: &mut World,
+    player: i32,
+    npc: i32,
+    hook: impl Fn(&dyn QuestScript, &mut QuestCtx),
+) {
+    if let Some(client_id) = helpers::client_for_player(world, player) {
+        tell_everyone(world, (client_id, player, npc), hook);
+    }
+}
+
 /// `Quest.notifyEvent` → `onEvent`. Also the engine's own notifications
 /// (`ScriptManager.getScript(name).notifyEvent(event, npc, null)`), with no
 /// client and no player.
@@ -464,11 +510,8 @@ pub(crate) fn process_quest_event(
 /// `ON_PLAYER_BYPASS`: every global-events script sees the raw
 /// `RequestBypassToServer` command before it is routed.
 pub(crate) fn notify_player_bypass(world: &mut World, client_id: u32, player: i32, command: &str) {
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_player_bypass(&mut ctx, command);
-    }
+    let who = (client_id, player, 0);
+    tell_everyone(world, who, |s, ctx| s.on_player_bypass(ctx, command));
 }
 
 /// `NpcAction`'s first-talk branch: if a script owns this NPC's chat
@@ -696,11 +739,10 @@ pub(crate) fn notify_olympiad_match_result(world: &mut World, player: i32, won: 
     let Some(client_id) = helpers::client_for_player(world, player) else {
         return;
     };
-    let registry = world.quests.clone();
-    for script in registry.olympiad_result_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_olympiad_match_result(&mut ctx, won);
-    }
+    let scripts = world.quests.olympiad_result_quests();
+    tell(world, scripts, (client_id, player, 0), |script, ctx| {
+        script.on_olympiad_match_result(ctx, won)
+    });
 }
 
 /// The `ON_CEREMONY_OF_CHAOS_MATCH_RESULT` notification to one challenger.
@@ -708,62 +750,49 @@ pub(crate) fn notify_ceremony_match_result(world: &mut World, player: i32) {
     let Some(client_id) = helpers::client_for_player(world, player) else {
         return;
     };
-    let registry = world.quests.clone();
-    for script in registry.ceremony_result_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_ceremony_match_result(&mut ctx);
-    }
+    let scripts = world.quests.ceremony_result_quests();
+    tell(world, scripts, (client_id, player, 0), |script, ctx| {
+        script.on_ceremony_match_result(ctx)
+    });
 }
 
 /// The `ON_PLAYER_LOGIN` notification (Java `Player.onPlayerEnter` →
 /// `EventDispatcher`): fired at the end of the enter-world burst for every
 /// global-event script. `npc` is 0.
 pub(crate) fn notify_login(world: &mut World, client_id: u32, player: i32) {
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_login(&mut ctx);
-    }
+    tell_everyone(world, (client_id, player, 0), |script, ctx| {
+        script.on_login(ctx)
+    });
 }
 
 /// The `ON_PLAYER_PRESS_TUTORIAL_MARK` notification
 /// (`RequestTutorialQuestionMark` 0x87).
 pub(crate) fn notify_tutorial_mark(world: &mut World, client_id: u32, player: i32, mark_id: i32) {
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_tutorial_mark(&mut ctx, mark_id);
-    }
+    let who = (client_id, player, 0);
+    tell_everyone(world, who, |s, ctx| s.on_tutorial_mark(ctx, mark_id));
 }
 
 /// The `ON_PLAYER_ITEM_PICKUP` notification (fired from
 /// `ground_items::pickup_ground_item` after the give).
 pub(crate) fn notify_item_pickup(world: &mut World, client_id: u32, player: i32, item_id: i32) {
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_item_pickup(&mut ctx, item_id);
-    }
+    let who = (client_id, player, 0);
+    tell_everyone(world, who, |s, ctx| s.on_item_pickup(ctx, item_id));
 }
 
 /// The player has enchanted, augmented, ensouled or given an attribute to an
 /// `item_id` of theirs.
 pub(crate) fn notify_item_improved(world: &mut World, client_id: u32, player: i32, item_id: i32) {
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_item_improved(&mut ctx, item_id);
-    }
+    let who = (client_id, player, 0);
+    tell_everyone(world, who, |s, ctx| s.on_item_improved(ctx, item_id));
 }
 
 /// The `ON_ITEM_CREATE` notification: the player has made `item_id` (Java
 /// `ItemManager.createItem` → the template's listeners).
 pub(crate) fn notify_item_create(world: &mut World, client_id: u32, player: i32, item_id: i32) {
-    let registry = world.quests.clone();
-    for script in registry.item_create_quests(item_id) {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_item_create(&mut ctx, item_id);
-    }
+    let scripts = world.quests.item_create_quests(item_id);
+    tell(world, scripts, (client_id, player, 0), |script, ctx| {
+        script.on_item_create(ctx, item_id)
+    });
 }
 
 /// Runs the item listeners queued this tick in
@@ -794,87 +823,42 @@ pub(crate) fn drain_item_events(world: &mut World) {
 
 /// The `ON_PLAYER_FISHING` notification, for a player with a client.
 pub(crate) fn notify_fishing(world: &mut World, player: i32, win: bool) {
-    let Some(client_id) = helpers::client_for_player(world, player) else {
-        return;
-    };
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_fishing(&mut ctx, win);
-    }
+    tell_player(world, player, 0, |script, ctx| script.on_fishing(ctx, win));
 }
 
 /// `ON_ATTACKABLE_KILL` on `GLOBAL_MONSTERS`: `killer` has killed a monster,
 /// whichever it is.
 pub(crate) fn notify_monster_kill(world: &mut World, killer: i32, npc: i32) {
-    let Some(client_id) = helpers::client_for_player(world, killer) else {
-        return;
-    };
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, killer, npc, script.clone());
-        script.on_monster_kill(&mut ctx);
-    }
+    tell_player(world, killer, npc, |s, ctx| s.on_monster_kill(ctx));
 }
 
 /// `ON_PLAYER_SUMMON_AGATHION` and `ON_PLAYER_UNSUMMON_AGATHION`.
 pub(crate) fn notify_agathion(world: &mut World, player: i32, agathion_id: i32, summoned: bool) {
-    let Some(client_id) = helpers::client_for_player(world, player) else {
-        return;
-    };
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_agathion(&mut ctx, agathion_id, summoned);
-    }
+    tell_player(world, player, 0, |script, ctx| {
+        script.on_agathion(ctx, agathion_id, summoned)
+    });
 }
 
 /// `ON_PLAYER_CHAT` for a line on the world channel.
 pub(crate) fn notify_world_chat(world: &mut World, player: i32) {
-    let Some(client_id) = helpers::client_for_player(world, player) else {
-        return;
-    };
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_world_chat(&mut ctx);
-    }
+    tell_player(world, player, 0, |script, ctx| script.on_world_chat(ctx));
 }
 
 /// `ON_PLAYER_SOCIAL_ACTION`.
 pub(crate) fn notify_social_action(world: &mut World, player: i32, action_id: i32) {
-    let Some(client_id) = helpers::client_for_player(world, player) else {
-        return;
-    };
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_social_action(&mut ctx, action_id);
-    }
+    tell_player(world, player, 0, |s, ctx| {
+        s.on_social_action(ctx, action_id)
+    });
 }
 
 /// `ON_PLAYER_ABILITY_POINTS_CHANGED`.
 pub(crate) fn notify_ability_points_changed(world: &mut World, player: i32) {
-    let Some(client_id) = helpers::client_for_player(world, player) else {
-        return;
-    };
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_ability_points_changed(&mut ctx);
-    }
+    tell_player(world, player, 0, |s, ctx| s.on_ability_points_changed(ctx));
 }
 
 /// `ON_CASTLE_SIEGE_FINISH`, for one `player` on the battlefield.
 pub(crate) fn notify_castle_siege_finish(world: &mut World, player: i32) {
-    let Some(client_id) = helpers::client_for_player(world, player) else {
-        return;
-    };
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_castle_siege_finish(&mut ctx);
-    }
+    tell_player(world, player, 0, |s, ctx| s.on_castle_siege_finish(ctx));
 }
 
 /// `Item.onBypassFeedback` without an event (`item_<objectId>_Script <Name>`):
@@ -1085,41 +1069,29 @@ pub(crate) fn notify_trap_triggered(world: &mut World, trap_oid: i32) {
     let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, trap_oid) else {
         return;
     };
-    let registry = world.quests.clone();
-    for script in registry.trap_quests(npc_id) {
-        let mut ctx = QuestCtx::new(world, 0, 0, trap_oid, script.clone());
-        script.on_trap_triggered(&mut ctx);
-    }
+    let scripts = world.quests.trap_quests(npc_id);
+    tell_of_npc(world, scripts, trap_oid, |s, ctx| s.on_trap_triggered(ctx));
 }
 
 /// `ON_NPC_MOVE_FINISHED` (`CreatureAI.onActionArrived`): a registered NPC
 /// reached its move-to destination. No player is involved.
 pub(crate) fn notify_move_finished(world: &mut World, npc_oid: i32, npc_id: i32) {
-    let registry = world.quests.clone();
-    for script in registry.move_finished_quests(npc_id) {
-        let mut ctx = QuestCtx::new(world, 0, 0, npc_oid, script.clone());
-        script.on_move_finished(&mut ctx);
-    }
+    let scripts = world.quests.move_finished_quests(npc_id);
+    tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_move_finished(ctx));
 }
 
 /// `ON_NPC_MOVE_NODE_ARRIVED` (`WalkingManager.onArrived`). No player is
 /// involved.
 pub(crate) fn notify_node_arrived(world: &mut World, npc_oid: i32, npc_id: i32) {
-    let registry = world.quests.clone();
-    for script in registry.node_arrived_quests(npc_id) {
-        let mut ctx = QuestCtx::new(world, 0, 0, npc_oid, script.clone());
-        script.on_node_arrived(&mut ctx);
-    }
+    let scripts = world.quests.node_arrived_quests(npc_id);
+    tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_node_arrived(ctx));
 }
 
 /// `ON_NPC_MOVE_ROUTE_FINISHED` (`WalkingManager.onArrived` at the last node
 /// of a non-repeating route). No player is involved.
 pub(crate) fn notify_route_finished(world: &mut World, npc_oid: i32, npc_id: i32) {
-    let registry = world.quests.clone();
-    for script in registry.route_finished_quests(npc_id) {
-        let mut ctx = QuestCtx::new(world, 0, 0, npc_oid, script.clone());
-        script.on_route_finished(&mut ctx);
-    }
+    let scripts = world.quests.route_finished_quests(npc_id);
+    tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_route_finished(ctx));
 }
 
 /// `RequestBypassToServer`'s `menu_select` branch: the last folk NPC, if the
@@ -1315,11 +1287,9 @@ pub(crate) fn notify_creature_death(world: &mut World, npc_oid: i32, npc_id: i32
 /// `ON_PLAYER_LEVEL_CHANGED` (`PlayerStat.addLevel`, either direction).
 pub(crate) fn notify_level_changed(world: &mut World, player: i32, old_level: i32, new_level: i32) {
     let client_id = helpers::client_for_player(world, player).unwrap_or(0);
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_level_changed(&mut ctx, old_level, new_level);
-    }
+    tell_everyone(world, (client_id, player, 0), |script, ctx| {
+        script.on_level_changed(ctx, old_level, new_level)
+    });
 }
 
 /// `RequestCallToChangeClass`: the player answers the call to awaken.
@@ -1358,11 +1328,9 @@ pub(crate) fn handle_request_change_to_awakened_class(
         helpers::send_action_failed(world, client_id);
         return;
     }
-    let registry = world.quests.clone();
-    for script in registry.global_event_quests() {
-        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
-        script.on_change_to_awakened_class(&mut ctx);
-    }
+    tell_everyone(world, (client_id, player, 0), |script, ctx| {
+        script.on_change_to_awakened_class(ctx)
+    });
 }
 
 /// `ScheduledTask::QuestTimer` firing (`QuestTimer.ScheduleTimerTask.run`):

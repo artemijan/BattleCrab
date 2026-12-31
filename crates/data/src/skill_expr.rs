@@ -9,6 +9,8 @@
 //! expression the dist ships) evaluates to `None` and the row is dropped,
 //! like Java's exception path skipping the value.
 
+use commons::util::lookup;
+
 /// Variables available to a skill-value expression.
 #[derive(Debug, Clone, Copy)]
 pub struct ExprVars {
@@ -62,37 +64,28 @@ impl Parser<'_> {
     }
 
     fn expr(&mut self) -> Option<f64> {
-        let mut v = self.term()?;
-        loop {
-            match self.peek() {
-                Some(b'+') => {
-                    self.pos += 1;
-                    v += self.term()?;
-                }
-                Some(b'-') => {
-                    self.pos += 1;
-                    v -= self.term()?;
-                }
-                _ => return Some(v),
-            }
-        }
+        self.joined(Self::term, [(b'+', |a, b| a + b), (b'-', |a, b| a - b)])
     }
 
     fn term(&mut self) -> Option<f64> {
-        let mut v = self.factor()?;
-        loop {
-            match self.peek() {
-                Some(b'*') => {
-                    self.pos += 1;
-                    v *= self.factor()?;
-                }
-                Some(b'/') => {
-                    self.pos += 1;
-                    v /= self.factor()?;
-                }
-                _ => return Some(v),
-            }
+        self.joined(Self::factor, [(b'*', |a, b| a * b), (b'/', |a, b| a / b)])
+    }
+
+    /// One or more `operand`s with `operators` between them, applied from the
+    /// left.
+    fn joined(
+        &mut self,
+        operand: fn(&mut Self) -> Option<f64>,
+        operators: [(u8, fn(f64, f64) -> f64); 2],
+    ) -> Option<f64> {
+        let mut v = operand(self)?;
+        while let Some(symbol) = self.peek()
+            && let Some(apply) = lookup(&operators, symbol)
+        {
+            self.pos += 1;
+            v = apply(v, operand(self)?);
         }
+        Some(v)
     }
 
     fn factor(&mut self) -> Option<f64> {

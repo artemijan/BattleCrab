@@ -32,7 +32,7 @@
 
 use crate::game_loop::character::inventory::send_inventory_update;
 use crate::game_loop::space::distance::{dist3d_xyz, distance_2d_xy};
-use crate::game_loop::space::position::{maybe_position, set_position};
+use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position};
 use data::enums::ChatType;
 use data::model::boat;
 
@@ -473,19 +473,26 @@ fn place_new_boat(world: &mut World, route: boat::RouteId, heading: i32) -> i32 
     oid
 }
 
-/// The ferries a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: data::model::region::RegionKey) -> Vec<i32> {
-    world
-        .boats
+/// The ferries, airships or lifts among `vehicles` a player in `region` sees.
+pub(crate) fn seen_from(
+    world: &World,
+    vehicles: &[i32],
+    region: data::model::region::RegionKey,
+) -> Vec<i32> {
+    vehicles
         .iter()
         .copied()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<RegionCell>(oid)
-                .is_some_and(|c| data::model::region::regions_adjacent(c.0, region))
+        .filter(|&oid| {
+            region_cell_of(world, oid)
+                .is_some_and(|cell| data::model::region::regions_adjacent(cell, region))
         })
         .collect()
+}
+
+/// The vehicle a player rides (`Player.getVehicle`).
+pub(crate) fn vehicle_of(world: &World, player: i32) -> Option<i32> {
+    let ride = world.comp_opt::<boat::InVehicle>(player)?;
+    Some(ride.boat_object_id)
 }
 
 /// `Boat.sendInfo` + `BoatAI.describeStateToPlayer`: the ferry's
@@ -502,14 +509,7 @@ pub(crate) fn description(world: &World, boat_oid: i32) -> Vec<Vec<u8>> {
     if b.moving
         && let Some(t) = target_of(world, boat_oid)
     {
-        out.push(sp::vehicle_departure(
-            boat_oid,
-            t.move_speed,
-            t.rotation_speed,
-            t.x,
-            t.y,
-            t.z,
-        ));
+        out.push(sp::vehicle_departure(boat_oid, &t));
     }
     out
 }
@@ -724,7 +724,7 @@ fn pay_for_ride(world: &mut World, boat_oid: i32, fare: boat::Fare) {
     if fare.ticket_item_id == 0 {
         return;
     }
-    let riders: Vec<i32> = collect_riders(world, boat_oid);
+    let riders: Vec<i32> = riders(world, boat_oid);
     for player in riders {
         let changes = world
             .objects
@@ -745,8 +745,8 @@ fn pay_for_ride(world: &mut World, boat_oid: i32, fare: boat::Fare) {
     }
 }
 
-/// Every player currently riding `boat_oid`.
-fn collect_riders(world: &mut World, boat_oid: i32) -> Vec<i32> {
+/// Every player riding a boat, an airship or a lift (`getPassengers()`).
+pub(crate) fn riders(world: &mut World, boat_oid: i32) -> Vec<i32> {
     let mut riders = Vec::new();
     world
         .objects
@@ -762,7 +762,7 @@ fn collect_riders(world: &mut World, boat_oid: i32) -> Vec<i32> {
 /// the harbor `oust` location.
 fn oust_rider(world: &mut World, player: i32, boat_oid: i32, fare: boat::Fare) {
     world.objects.remove_component::<boat::InVehicle>(&player);
-    let off = sp::get_off_vehicle(player, boat_oid, fare.oust_x, fare.oust_y, fare.oust_z);
+    let off = sp::get_off_vehicle(player, boat_oid, (fare.oust_x, fare.oust_y, fare.oust_z));
     broadcast::broadcast_including_self(world, player, &off);
     crate::game_loop::death::teleport_player(world, player, fare.oust_x, fare.oust_y, fare.oust_z);
 }
@@ -810,14 +810,7 @@ fn move_to_next(world: &mut World, boat_oid: i32) {
             &sp::vehicle_started(boat_oid, 1),
         );
     }
-    let departure = sp::vehicle_departure(
-        boat_oid,
-        target.move_speed,
-        target.rotation_speed,
-        target.x,
-        target.y,
-        target.z,
-    );
+    let departure = sp::vehicle_departure(boat_oid, &target);
     broadcast::broadcast_near_region(world, region_of(cur.x, cur.y, cur.z), &departure);
 
     world.scheduler.schedule(
@@ -882,7 +875,7 @@ fn place_boat(world: &mut World, boat_oid: i32, at: (i32, i32, i32)) {
         .get_component_mut::<RegionCell>(&boat_oid)
         .map(|cell| std::mem::replace(&mut cell.0, new));
     if let Some(old) = old.filter(|&old| old != new) {
-        let aboard = collect_riders(world, boat_oid);
+        let aboard = riders(world, boat_oid);
         let packets = description(world, boat_oid);
         crate::game_loop::space::visibility::vehicle_changed_region(
             world,
@@ -1033,7 +1026,7 @@ fn ship_sound(world: &World, boat_oid: i32) {
 /// clients are told (`CharInfo`, `GetOnVehicle`); it is not added to the
 /// world position.
 fn move_passengers(world: &mut World, boat_oid: i32, bx: i32, by: i32, bz: i32) {
-    for player_oid in collect_riders(world, boat_oid) {
+    for player_oid in riders(world, boat_oid) {
         set_position(world, player_oid, (bx, by, bz));
         crate::game_loop::space::visibility::update_region(world, player_oid);
         crate::game_loop::space::zones::revalidate_zone(world, player_oid, false);
@@ -1077,7 +1070,7 @@ pub(crate) fn board(world: &mut World, player: i32, boat_oid: i32, seat: (i32, i
             seat_z: seat.2,
         },
     );
-    let pkt = sp::get_on_vehicle(player, boat_oid, seat.0, seat.1, seat.2);
+    let pkt = sp::get_on_vehicle(player, boat_oid, seat);
     broadcast::broadcast_including_self(world, player, &pkt);
     set_position(world, player, (bx, by, bz));
     crate::game_loop::space::visibility::update_region(world, player);
@@ -1108,11 +1101,11 @@ pub(crate) fn disembark(world: &mut World, player: i32, boat_oid: i32, exit: (i3
         return;
     };
     let heading = maybe_position(world, player).map_or(0, |p| p.heading);
-    let stop = sp::stop_move_in_vehicle(player, boat_oid, iv.seat_x, iv.seat_y, iv.seat_z, heading);
+    let stop = sp::stop_move_in_vehicle(player, boat_oid, iv.seat(), heading);
     broadcast::broadcast_including_self(world, player, &stop);
     world.objects.remove_component::<boat::InVehicle>(&player);
     send_to_player(world, player, sp::action_failed());
-    let pkt = sp::get_off_vehicle(player, boat_oid, exit.0, exit.1, exit.2);
+    let pkt = sp::get_off_vehicle(player, boat_oid, exit);
     broadcast::broadcast_including_self(world, player, &pkt);
     set_position(world, player, (exit.0, exit.1, exit.2));
     crate::game_loop::space::visibility::update_region(world, player);
@@ -1167,8 +1160,7 @@ pub(crate) fn move_in_vehicle(
     };
     if dest == origin {
         let heading = maybe_position(world, player).map_or(0, |p| p.heading);
-        let stop =
-            sp::stop_move_in_vehicle(player, boat_oid, iv.seat_x, iv.seat_y, iv.seat_z, heading);
+        let stop = sp::stop_move_in_vehicle(player, boat_oid, iv.seat(), heading);
         send_to_player(world, player, stop);
         return;
     }

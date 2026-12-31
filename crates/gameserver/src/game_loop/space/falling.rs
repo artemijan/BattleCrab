@@ -191,18 +191,18 @@ pub(crate) fn is_falling(world: &mut World, object_id: i32, client_z: i32) -> bo
 
 /// Java `Player.setFalling()` — arm the validation window for 1 s.
 pub(crate) fn set_falling(world: &mut World, object_id: i32) {
-    let now = world.tick;
-    if let Some(player) = world.objects.get_component_mut::<Player>(&object_id) {
-        player.falling_until_tick = now + FALLING_VALIDATION_DELAY_TICKS;
-    }
+    let until = world.tick + FALLING_VALIDATION_DELAY_TICKS;
+    set_falling_until(world, object_id, until);
+}
+
+fn set_falling_until(world: &mut World, object_id: i32, tick: u64) {
+    world.comp_edit(object_id, |p: &mut Player| p.falling_until_tick = tick);
 }
 
 /// `_fallingTimestamp = 0` — the two early returns in `isFalling` that decide
 /// the player is *not* falling after all.
 fn clear_falling(world: &mut World, object_id: i32) {
-    if let Some(player) = world.objects.get_component_mut::<Player>(&object_id) {
-        player.falling_until_tick = 0;
-    }
+    set_falling_until(world, object_id, 0);
 }
 
 /// `_fallingDamageTask.run()` for everyone whose 1.5 s is up.
@@ -217,13 +217,10 @@ fn clear_falling(world: &mut World, object_id: i32) {
 /// asymmetry and is ported as written.
 pub(crate) fn falling_damage_tick(world: &mut World) {
     let now = world.tick;
-    let mut due: Vec<(i32, i32)> = Vec::new();
-    world
+    let due = world
         .objects
-        .for_each_mut::<(&Player, &components::space::FallingDamage)>(|(p, fall)| {
-            if fall.due_tick <= now {
-                due.push((p.object_id, fall.damage));
-            }
+        .filter_map::<(&Player, &components::space::FallingDamage), _>(|(p, fall)| {
+            (fall.due_tick <= now).then_some((p.object_id, fall.damage))
         });
 
     for (oid, damage) in due {

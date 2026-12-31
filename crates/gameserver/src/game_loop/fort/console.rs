@@ -696,10 +696,7 @@ fn apply(world: &mut World, talk: Talk, facility: &Facility, level: i32) {
 }
 
 fn mana(world: &World, npc_oid: i32) -> f64 {
-    world
-        .objects
-        .get_component::<Vitals>(&npc_oid)
-        .map_or(0.0, |v| v.cur_mp)
+    world.comp_or(npc_oid, 0.0, |v: &Vitals| v.cur_mp)
 }
 
 fn support_page(world: &World, talk: Talk) {

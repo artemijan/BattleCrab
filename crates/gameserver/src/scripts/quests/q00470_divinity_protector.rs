@@ -4,7 +4,9 @@
 //! Valley of Saints for Agripel, twenty Remnant Ashes. F176: the start
 //! button checks nothing; the port checks the level band.
 
+use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::adventurer_daily_hunt::{self, ADVENTURER};
 use data::model::quest::state;
 
@@ -35,6 +37,9 @@ const ASH: i32 = 19489;
 const MIN_LEVEL: i32 = 60;
 const MAX_LEVEL: i32 = 64;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "")];
+
 pub struct Q00470DivinityProtector;
 
 impl QuestScript for Q00470DivinityProtector {
@@ -60,8 +65,8 @@ impl QuestScript for Q00470DivinityProtector {
         &[ASH]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -100,12 +105,6 @@ impl QuestScript for Q00470DivinityProtector {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_started()
-            && ctx.is_cond(1)
-            && ctx.give_item_randomly_without_npc(ASH, 1, 20, 0.20, true)
-        {
-            ctx.set_cond(2, false);
-        }
+        kills::collect_without_npc(ctx, 1, (ASH, 20, 0.20), false);
     }
 }

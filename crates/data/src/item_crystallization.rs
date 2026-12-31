@@ -50,8 +50,7 @@ impl ItemCrystallizationData {
             match event {
                 Event::Start(e) | Event::Empty(e) => match e.name().as_ref() {
                     "crystallizable_template" => {
-                        let grade =
-                            CrystalType::from_name(xml::attr_str(&e, "crystalType").as_deref());
+                        let grade = xml::attr_parse(&e, "crystalType").unwrap_or_default();
                         let weapon =
                             xml::attr_str(&e, "crystallizationType").as_deref() == Some("WEAPON");
                         cur = Cur::Template(grade, weapon);

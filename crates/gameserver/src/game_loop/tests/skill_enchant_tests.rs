@@ -6,8 +6,8 @@
 
 use super::*;
 
+use crate::game_loop::skills::enchant_sub_level;
 use data::enchant_skill_groups::EnchantSkillCost;
-use data::model::components::skills::SkillEnchants;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{OperateType, TargetType};
@@ -97,14 +97,6 @@ fn enchant_body(ty: i32, skill_id: i32, level: i16, sub: i16) -> Vec<u8> {
     packet_body(&[&ty, &skill_id, &level, &sub])
 }
 
-fn sub_of(world: &World, oid: i32, skill: i32) -> i32 {
-    world
-        .objects
-        .get_component::<SkillEnchants>(&oid)
-        .and_then(|e| e.0.get(&skill).copied())
-        .unwrap_or(0)
-}
-
 fn enchant(world: &mut World, ty: i32, sub: i16, roll: i32) {
     world.clear_forced_rolls();
     world.force_roll(roll);
@@ -138,7 +130,7 @@ fn a_successful_enchant_applies_and_casts_stronger() {
     let base_damage = hp0 - world.vitals(mob).cur_hp;
 
     enchant(&mut world, 0, 1001, 0); // NORMAL, roll 0 ≤ 90 → success
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "+1 landed");
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1001, "+1 landed");
     assert_eq!(
         count_of_item(&world, CASTER, CODEX),
         9,
@@ -177,7 +169,7 @@ fn every_step_takes_the_codex_and_the_adena() {
     drain(&mut out);
 
     enchant(&mut world, 0, 1002, 0);
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1002);
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1002);
     assert_eq!(
         count_of_item(&world, CASTER, CODEX),
         8,
@@ -216,7 +208,7 @@ fn a_missing_item_refuses_a_later_step() {
     drain(&mut out);
 
     enchant(&mut world, 0, 1002, 0);
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "still +1");
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1001, "still +1");
     assert_eq!(
         count_of_item(&world, CASTER, ADENA),
         adena_before,
@@ -286,7 +278,7 @@ fn the_refreshed_detail_stops_at_the_last_step() {
     for step in 0..5 {
         enchant(&mut world, 0, 1001 + step, 0);
     }
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1005);
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1005);
     let pkts = drain(&mut out);
     let detail = pkts.iter().rev().find(|p| is_ex(p, 0x5F)).unwrap();
     assert_eq!(i16::from_le_bytes([detail[13], detail[14]]), 1005);
@@ -344,7 +336,11 @@ fn an_immortal_failure_has_no_message() {
 
     // No IMMORTAL chance row → 100; only a roll above it fails.
     enchant(&mut world, 4, 1002, 101);
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "the step is kept");
+    assert_eq!(
+        enchant_sub_level(&world, CASTER, SKILL),
+        1001,
+        "the step is kept"
+    );
     let pkts = drain(&mut out);
     assert!(pkts.iter().any(|p| is_ex(p, 0xA8)), "the result is sent");
     assert!(!has_sm(
@@ -366,23 +362,27 @@ fn failure_modes_normal_resets_blessed_keeps() {
     for step in 0..4 {
         enchant(&mut world, 0, 1001 + step, 0);
     }
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1004, "worked up to +4");
+    assert_eq!(
+        enchant_sub_level(&world, CASTER, SKILL),
+        1004,
+        "worked up to +4"
+    );
 
     // Roll 99, over the 90 % chance: failure. NORMAL: back to the route's
     // step 3 (`enchantFailLevel`).
     enchant(&mut world, 0, 1005, 99);
     assert_eq!(
-        sub_of(&world, CASTER, SKILL),
+        enchant_sub_level(&world, CASTER, SKILL),
         1003,
         "NORMAL fail drops to the fail step"
     );
 
     // Back to +4, then fail a BLESSED: the step must survive.
     enchant(&mut world, 0, 1004, 0);
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1004);
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1004);
     enchant(&mut world, 1, 1005, 99);
     assert_eq!(
-        sub_of(&world, CASTER, SKILL),
+        enchant_sub_level(&world, CASTER, SKILL),
         1004,
         "BLESSED fail keeps the step"
     );
@@ -405,7 +405,11 @@ fn only_the_next_step_of_a_route_is_accepted() {
         ("+1 to +4", NORMAL, 1004, 1001, 9),
     ] {
         enchant(&mut world, ty, target, 0);
-        assert_eq!(sub_of(&world, CASTER, SKILL), step, "{label}: the step");
+        assert_eq!(
+            enchant_sub_level(&world, CASTER, SKILL),
+            step,
+            "{label}: the step"
+        );
         let left = count_of_item(&world, CASTER, CODEX);
         assert_eq!(left, codices, "{label}: the codices left");
     }
@@ -419,7 +423,7 @@ fn sp_is_checked_before_the_items_are_taken() {
     let mut out = enchanter(&mut world);
     world.player_mut(CASTER).sp = 10; // below the 1000 cost
     enchant(&mut world, 0, 1001, 0);
-    assert_eq!(sub_of(&world, CASTER, SKILL), 0, "no enchant");
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 0, "no enchant");
     assert!(has_sm(
         &drain(&mut out),
         server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_TO_ENCHANT_THAT_SKILL
@@ -444,9 +448,13 @@ fn a_roll_at_the_chance_fails() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = enchanter(&mut world);
     enchant(&mut world, 0, 1001, 90); // chance 90
-    assert_eq!(sub_of(&world, CASTER, SKILL), 0, "90 is not below 90");
+    assert_eq!(
+        enchant_sub_level(&world, CASTER, SKILL),
+        0,
+        "90 is not below 90"
+    );
     enchant(&mut world, 0, 1001, 89);
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1001);
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1001);
 }
 
 /// A failed route change resets like a NORMAL failure, to the route's fail
@@ -478,12 +486,12 @@ fn a_failed_route_change_drops_to_the_fail_step() {
     for step in 0..4 {
         enchant(&mut world, 0, 1001 + step, 0);
     }
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1004);
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1004);
     drain(&mut out);
 
     enchant(&mut world, 3, 2004, 50); // CHANGE, roll 50 of 50: failure
     assert_eq!(
-        sub_of(&world, CASTER, SKILL),
+        enchant_sub_level(&world, CASTER, SKILL),
         1003,
         "route base + fail level"
     );
@@ -492,7 +500,11 @@ fn a_failed_route_change_drops_to_the_fail_step() {
         server_packets::sm_ids::SKILL_ENCHANT_FAILED_THE_SKILL_WILL_BE_INITIALIZED
     ));
     enchant(&mut world, 3, 2003, 0);
-    assert_eq!(sub_of(&world, CASTER, SKILL), 2003, "a change still works");
+    assert_eq!(
+        enchant_sub_level(&world, CASTER, SKILL),
+        2003,
+        "a change still works"
+    );
 }
 
 /// Only an awakened class may enchant: a third-class player
@@ -502,7 +514,7 @@ fn the_class_gate_refuses_lower_classes() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = enchanter_of(&mut world, "FOURTH_CLASS_GROUP");
     enchant(&mut world, 0, 1001, 0);
-    assert_eq!(sub_of(&world, CASTER, SKILL), 0);
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 0);
     assert_eq!(count_of_item(&world, CASTER, CODEX), 10, "nothing consumed");
 }
 
@@ -550,7 +562,11 @@ fn enchant_refused_while_busy() {
 
     world.player_mut(CASTER).selling_buffs = true;
     enchant(&mut world, 0, 1001, 0); // the roll would succeed if it got that far
-    assert_eq!(sub_of(&world, CASTER, SKILL), 0, "sell-buff store refusal");
+    assert_eq!(
+        enchant_sub_level(&world, CASTER, SKILL),
+        0,
+        "sell-buff store refusal"
+    );
     assert_eq!(count_of_item(&world, CASTER, CODEX), 10, "nothing consumed");
 
     {
@@ -559,12 +575,16 @@ fn enchant_refused_while_busy() {
         p.transform_id = 101;
     }
     enchant(&mut world, 0, 1001, 0);
-    assert_eq!(sub_of(&world, CASTER, SKILL), 0, "transformed refusal");
+    assert_eq!(
+        enchant_sub_level(&world, CASTER, SKILL),
+        0,
+        "transformed refusal"
+    );
 
     world.player_mut(CASTER).transform_id = 0;
     enchant(&mut world, 0, 1001, 0);
     assert_eq!(
-        sub_of(&world, CASTER, SKILL),
+        enchant_sub_level(&world, CASTER, SKILL),
         1001,
         "goes through once idle"
     );
@@ -606,12 +626,12 @@ fn enchant_carries_the_running_cooldown() {
 
     arm_reuse(&mut world);
     enchant(&mut world, 0, 1001, 0); // NORMAL success: 0 → 1001
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1001);
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1001);
     assert_eq!(reuse(&world), carried, "success carries the cooldown");
 
     arm_reuse(&mut world);
     enchant(&mut world, 1, 1002, 95); // BLESSED failure: stays at 1001
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1001);
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1001);
     assert_eq!(
         reuse(&world),
         Some((until, 600_000)),
@@ -619,7 +639,7 @@ fn enchant_carries_the_running_cooldown() {
     );
 
     enchant(&mut world, 0, 1002, 95); // NORMAL failure: 1001 → fail level 1003
-    assert_eq!(sub_of(&world, CASTER, SKILL), 1003);
+    assert_eq!(enchant_sub_level(&world, CASTER, SKILL), 1003);
     assert_eq!(
         reuse(&world),
         carried,

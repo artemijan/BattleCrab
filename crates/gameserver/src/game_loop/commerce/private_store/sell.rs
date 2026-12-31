@@ -2,14 +2,14 @@
 //! list, and a customer buying from it.
 
 use super::{
-    STORE_TYPE_PACKAGE_SELL, STORE_TYPE_SELL, in_no_store_zone, is_alike_dead, is_sell_store,
-    offered, refuse_without_transactions, sell_store_limit, send_cannot_open_here,
-    send_purchase_messages, set_store_type, store_request_opening, store_sold_out,
-    update_sell_items,
+    STORE_TYPE_PACKAGE_SELL, STORE_TYPE_SELL, close_store, in_no_store_zone, is_dead,
+    is_sell_store, offered, refuse_without_transactions, sell_store_limit, send_cannot_open_here,
+    send_purchase_messages, set_store_type, store_request_opening, update_sell_items,
 };
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
+use crate::game_loop::items::item_lock;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
 use data::item_data::ADENA_ID;
@@ -84,7 +84,7 @@ pub(crate) fn handle_manage_sell(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    if is_alike_dead(world, owner) || world.olympiad.is_in_mode(owner) {
+    if is_dead(world, owner) || world.olympiad.is_in_mode(owner) {
         send_to_client(world, client_id, sp::action_failed());
     }
 }
@@ -334,14 +334,12 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
         .get_component::<PrivateStore>(&seller)
         .is_none_or(|s| s.items.is_empty())
     {
-        store_sold_out(world, seller);
+        close_store(world, seller);
     }
 }
 
 fn lock_sell_store(world: &mut World, owner: i32) {
-    if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner) {
-        store.locked = true;
-    }
+    world.comp_edit(owner, |store: &mut PrivateStore| store.locked = true);
 }
 
 /// Java `TradeList.privateStoreBuy`: 0 on success, 1 refused, 2 an invalid
@@ -359,15 +357,10 @@ fn private_store_buy(
         return 1;
     }
     // `validate()`: every store line still manipulable and held.
-    let valid = store.items.iter().all(|line| {
-        crate::game_loop::items::item_lock::check_item_manipulation(
-            world,
-            owner,
-            line.object_id,
-            line.count,
-        )
-        .is_some_and(|it| it.count >= 1)
-    });
+    let valid = store
+        .items
+        .iter()
+        .all(|line| item_lock::is_still_offered(world, owner, line));
     if !valid {
         lock_sell_store(world, owner);
         return 1;

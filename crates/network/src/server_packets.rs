@@ -180,8 +180,8 @@ pub use mail::{
     ex_show_received_post_list, ex_show_sent_post_list, ex_unread_mail_count,
 };
 pub use manor::{
-    CropInfoEntry, CropSettingEntry, ManorDefaultEntry, SeedForSale, SeedInfoEntry,
-    SeedSettingEntry, SellCropEntry, buy_list_seed, compass_zone, ex_auto_soul_shot,
+    CropInfoEntry, CropSetting, ManorDefaultEntry, ManorSettingEntry, SeedForSale, SeedInfoEntry,
+    SeedSetting, SellCropEntry, buy_list_seed, compass_zone, ex_auto_soul_shot,
     ex_pccafe_point_info, ex_pccafe_point_info_empty, ex_send_manor_list, ex_set_compass_zone_code,
     ex_show_crop_info, ex_show_crop_setting, ex_show_manor_default_info,
     ex_show_procure_crop_detail, ex_show_seed_info, ex_show_seed_setting, ex_show_sell_crop_list,
@@ -199,8 +199,8 @@ pub use movement::{
 };
 pub use multisell::{NO_ATTRIBUTES, ex_multi_sell_result, multi_sell_list};
 pub use npc::{
-    PetStatusView, ex_party_pet_window_add, ex_party_pet_window_delete, ex_party_pet_window_update,
-    pet_delete, pet_status_show, pet_status_update,
+    PetStatusView, ex_party_pet_window, ex_party_pet_window_delete, pet_delete, pet_status_show,
+    pet_status_update,
 };
 pub use npc::{
     SummonInfoView, ex_change_nickname_ncolor, ex_get_crystalizing_estimation,
@@ -342,13 +342,3 @@ pub const PAPERDOLL_ORDER: [data::model::inventory::PaperdollSlot; 38] = {
         PaperdollSlot::BroochJewel6,
     ]
 };
-
-/// An extended packet's header: the `0xFE` opcode plus its sub-opcode, ready
-/// for the builder to append its own body. Every `Ex…` builder starts here, so
-/// it lives beside the submodules rather than being redefined in each of them.
-fn ex(sub: i16) -> commons::network::PacketWriter {
-    let mut w = commons::network::PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(sub);
-    w
-}

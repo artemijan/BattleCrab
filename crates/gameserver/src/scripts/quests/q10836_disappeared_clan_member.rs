@@ -6,6 +6,12 @@
 //! never given, so nobody could take their quests; the last button paid at any
 //! step.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ELIKIA: i32 = 34057;
@@ -25,6 +31,18 @@ const REPORTS: [i32; 4] = [
     BLACKBIRD_REPORT_LAFFIAN,
     BLACKBIRD_REPORT_SHERRY,
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34057-00.htm")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "34057-01.htm"),
+    (ANY, At(1), "34057-05.html"),
+    (ANY, Started, "34057-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10836DisappearedClanMember;
 
 impl QuestScript for Q10836DisappearedClanMember {
@@ -72,8 +90,8 @@ impl QuestScript for Q10836DisappearedClanMember {
         }
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34057-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -83,13 +101,7 @@ impl QuestScript for Q10836DisappearedClanMember {
         match event {
             "34057-02.htm" | "34057-03.htm" | "34057-07.html" => {}
             "34057-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(BLACKBIRD_SEAL, 1);
                 }
             }
@@ -111,17 +123,7 @@ impl QuestScript for Q10836DisappearedClanMember {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34057-01.htm",
-            (_, 1) if ctx.is_started() => "34057-05.html",
-            (_, _) if ctx.is_started() => "34057-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

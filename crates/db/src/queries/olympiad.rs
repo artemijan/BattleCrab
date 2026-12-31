@@ -4,6 +4,7 @@ use super::super::DbEvent;
 use super::super::HeroRow;
 use super::super::OlympiadNobleRow;
 use super::character_load::characters_by_id;
+use super::load_or_empty;
 use data::model::olympiad::FightRecord;
 use data::model::rows::OlympiadEomRow;
 use entities::entity;
@@ -142,14 +143,12 @@ pub(crate) async fn load_heroes(db: &DatabaseConnection) -> (Vec<HeroRow>, Vec<(
 /// Every hero-diary entry (Java `Hero.loadDiary` per hero, batched here into one
 /// query), oldest first: `(charId, time, action, param)`.
 pub(crate) async fn load_hero_diary(db: &DatabaseConnection) -> Vec<(i32, i64, i8, i32)> {
-    entity::heroes_diary::Entity::find()
-        .order_by_asc(entity::heroes_diary::Column::Time)
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| (r.char_id, r.time, r.action as i8, r.param))
-        .collect()
+    load_or_empty(
+        db,
+        entity::heroes_diary::Entity::find().order_by_asc(entity::heroes_diary::Column::Time),
+        |r| (r.char_id, r.time, r.action as i8, r.param),
+    )
+    .await
 }
 
 /// `Hero.loadFights`: every bout of each of these characters, oldest first. A

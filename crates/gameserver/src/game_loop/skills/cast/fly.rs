@@ -2,6 +2,7 @@
 //! (`SkillOperateType.isFlyType()`): as the cast launches, the caster is slid
 //! to where the skill puts it.
 
+use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
@@ -54,17 +55,11 @@ pub(super) fn handle_skill_fly(
             } else {
                 90f64.to_radians()
             };
-            let radius = |oid: i32| {
-                world
-                    .objects
-                    .get_component::<components::space::Collision>(&oid)
-                    .map_or(0.0, |c| c.radius)
-            };
             offset(
                 &to,
                 to.heading,
                 course,
-                radius(caster_oid) + radius(target_oid),
+                collision_radius(world, caster_oid) + collision_radius(world, target_oid),
             )
         }
     };

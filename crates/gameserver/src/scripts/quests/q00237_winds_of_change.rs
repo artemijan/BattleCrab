@@ -10,6 +10,7 @@
 //! (its name starts with that NPC's id) and is answered only there; Java
 //! moved the quest and paid at whichever NPC the player stood by.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00237_WindsOfChange";
@@ -26,6 +27,9 @@ const ATHENIA_LETTER: i32 = 14864;
 pub const VICINITY_OF_FOS: i32 = 14865;
 pub const SUPPORT_CERTIFICATE: i32 = 14866;
 const MIN_LEVEL: i32 = 82;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30899-00.html")];
 
 pub struct Q00237WindsOfChange;
 
@@ -49,8 +53,8 @@ impl QuestScript for Q00237WindsOfChange {
         &[FLAUENS_LETTER, DOSKOZER_LETTER, ATHENIA_LETTER]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "30899-00.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -71,15 +75,7 @@ impl QuestScript for Q00237WindsOfChange {
             | "30969-08a.html" | "30969-08b.html" | "30969-08c.html" | "30897-02.html"
             | "30925-02.html" => true,
             "30899-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(FLAUENS_LETTER, 1);
                 }
                 true

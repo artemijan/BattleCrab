@@ -28,7 +28,7 @@
 
 use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
-use data::model::components::stats::{StatModifiers, Vitals};
+use data::model::components::stats::Vitals;
 use data::model::punishment::{PunishmentAffect, PunishmentType};
 use data::model::skill::Skill;
 use data::model::skill::active_buff::ActiveBuff;
@@ -199,19 +199,6 @@ pub(crate) fn potion_bonus(
     } else {
         0.0
     }
-}
-
-pub(crate) fn max_recoverable(
-    world: &World,
-    object_id: i32,
-    stat: data::model::stats::Stat,
-    base: f64,
-) -> f64 {
-    world
-        .objects
-        .get_component::<StatModifiers>(&object_id)
-        .map(|m| data::model::stat_finalize::finalize(m, stat, base))
-        .unwrap_or(base)
 }
 
 /// Whether magic that drains `oid`'s life gives its caster no HP: Earth Skin's

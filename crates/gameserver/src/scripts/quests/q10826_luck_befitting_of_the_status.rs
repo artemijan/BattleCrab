@@ -5,6 +5,10 @@
 //! button. F237: a new knife was had for the asking with the old one still in
 //! the bag.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Begun, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const BLACKSMITH_OF_MAMMON: i32 = 31126;
@@ -34,6 +38,13 @@ const WEAPONS: [(&str, i32); 14] = [
     ("reward_dualdagger", 17428),
     ("reward_dualblunt", 17429),
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "31126-02.html"),
+    (Begun(MAIN), "31126-03.html"),
+];
+
 pub struct Q10826LuckBefittingOfTheStatus;
 
 impl QuestScript for Q10826LuckBefittingOfTheStatus {
@@ -61,14 +72,8 @@ impl QuestScript for Q10826LuckBefittingOfTheStatus {
         &[LADY_KNIFE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("31126-02.html".to_string())
-        } else if ctx.other_quest_cond(MAIN) == 0 {
-            Some("31126-03.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -78,15 +83,7 @@ impl QuestScript for Q10826LuckBefittingOfTheStatus {
         match event {
             "31126-04.htm" | "31126-05.htm" => {}
             "31126-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(LADY_KNIFE, 1);
                 }
             }

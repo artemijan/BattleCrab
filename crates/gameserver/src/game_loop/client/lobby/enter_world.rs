@@ -223,7 +223,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     {
         session.send(ew::quest_list(quests, |name| world.quests.quest_id(name)));
     }
-    session.send(ew::ex_rotation(object_id, view.pos.heading));
+    session.send(server_packets::ex_rotation(object_id, view.pos.heading));
     // `L2FriendList` — the real roster (Java sends it at this spot).
     if let Some(friends) =
         objects.get_component::<data::model::components::social::Friends>(&object_id)
@@ -372,7 +372,7 @@ fn send_burst_tail(
     // where it refuses to open the world map.
     session.send(ew::move_to_location(object_id, view.pos));
     for kind in 0..4 {
-        session.send(ew::ex_auto_soul_shot(0, true, kind));
+        session.send(server_packets::ex_auto_soul_shot(0, true, kind));
     }
     session.send(ew::abnormal_status_update(
         &data::model::components::skills::Buffs::default(),

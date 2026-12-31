@@ -2,8 +2,17 @@
 //! `dist/game/data/scripts/quests/Q00828_EvasBlessing/`: Twenty captives of
 //! Gludin freed for Adonius, daily, from 100. F176 on the start button.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, FinishDaily, GiveRated},
+    TalkPage,
+    When::{Completed, Created, DoneToday, Started},
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 const ADONIUS: i32 = 34097;
 const ADONIUS_FINISH: i32 = 34152;
@@ -14,7 +23,8 @@ const CAPTIVES: [i32; 32] = [
 ];
 const GLUDIN_HERO_REWARD: i32 = 46375;
 const MIN_LEVEL: i32 = 100;
-const RESCUING_CAPTIVES: i32 = 82811;
+/// The NpcString of the counter in the quest log.
+const LOG: (i32, bool) = (82811, true);
 const WHAT_WHO_ARE_YOU: i32 = 1802979;
 const WE_MUST_ALERT_THE_COMMANDER_ABOUT_THESE_INTRUDERS: i32 = 1802980;
 const ALERT_EVERYONE: i32 = 1802981;
@@ -24,6 +34,41 @@ const CAPTIVES_TEXT: [i32; 3] = [
     WE_MUST_ALERT_THE_COMMANDER_ABOUT_THESE_INTRUDERS,
     ALERT_EVERYONE,
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34097-00.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34097-02.htm", Show),
+    ("34097-03.htm", Show),
+    ("34097-04.html", Accept),
+    (
+        "34152-02.html",
+        Do(
+            2,
+            &[
+                GiveRated(GLUDIN_HERO_REWARD, 1),
+                ExpSp(2422697985, 5814450),
+                FinishDaily,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    // Java: the finished-for-today page at either NPC, the new day's
+    // offer only at the start NPC.
+    // Java: the field NPC asks for the report at any step; its button
+    // pays at cond 2 only.
+    (ADONIUS, DoneToday, "34097-06.html"),
+    (ADONIUS, Created, "34097-01.htm"),
+    (ADONIUS, Started, "34097-05.html"),
+    (ADONIUS_FINISH, Started, "34152-01.html"),
+    (ADONIUS_FINISH, Completed, "34097-06.html"),
+];
+
 pub struct Q00828EvasBlessing;
 
 impl QuestScript for Q00828EvasBlessing {
@@ -51,65 +96,20 @@ impl QuestScript for Q00828EvasBlessing {
         &CAPTIVES
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34097-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34097-02.htm" | "34097-03.htm" => {}
-            "34097-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34152-02.html" if ctx.is_cond(2) => {
-                ctx.reward_items(GLUDIN_HERO_REWARD, 1);
-                ctx.add_exp_and_sp(2422697985, 5814450);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            // Java: the finished-for-today page at either NPC, the new day's
-            // offer only at the start NPC.
-            if ctx.npc_id != ADONIUS || !ctx.is_now_available() {
-                return Some("34097-06.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        // Java: the field NPC asks for the report at any step; its button
-        // pays at cond 2 only.
-        let page = match ctx.npc_id {
-            ADONIUS if ctx.is_created() => "34097-01.htm",
-            ADONIUS if ctx.is_started() => "34097-05.html",
-            ADONIUS_FINISH if ctx.is_started() => "34152-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(RESCUING_CAPTIVES, true, ctx.memo_state())]
+        kills::log(ctx, 1, LOG, "memoState")
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

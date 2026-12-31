@@ -9,6 +9,8 @@
 //! `StoreRecipeShopList = False`, so manufacture stores are not persisted.
 
 use crate::game_loop::character::inventory::{self, send_disappeared};
+use crate::game_loop::commerce::private_store;
+use crate::game_loop::commerce::private_store::store_type;
 use crate::game_loop::helpers::{
     is_alike_dead, player_name_or_empty, player_of, send_message, send_sm_to_client,
     send_sm_to_player, send_to_client, send_to_player,
@@ -16,7 +18,9 @@ use crate::game_loop::helpers::{
 use crate::game_loop::moderation::punishment;
 use crate::game_loop::net::broadcast;
 use data::item_data::ADENA_ID;
-use data::model::components;
+use data::model::components::combat::Casting;
+use data::model::components::commerce::{ManufactureStore, RecipeBook};
+use data::model::{Player, components};
 use data::recipe_data::{RecipeHolder, RecipeProduct};
 
 use crate::game_loop::world::World;
@@ -50,18 +54,8 @@ fn craft_skill_level(world: &World, oid: i32, is_dwarven: bool) -> i32 {
         .unwrap_or(0)
 }
 
-fn store_type(world: &World, oid: i32) -> u8 {
-    world
-        .objects
-        .get_component::<data::model::Player>(&oid)
-        .map(|p| p.store_type)
-        .unwrap_or(0)
-}
-
 fn set_store_type(world: &mut World, oid: i32, ty: u8) {
-    if let Some(p) = world.objects.get_component_mut::<data::model::Player>(&oid) {
-        p.store_type = ty;
-    }
+    world.comp_edit(oid, |p: &mut Player| p.store_type = ty);
 }
 
 // --- recipe book -----------------------------------------------------------
@@ -342,7 +336,7 @@ pub(crate) fn open_manage(world: &mut World, client_id: u32) {
     }
     // `isInStoreMode()`: whatever store was up closes, and the owner stands.
     if store_type(world, oid) != 0 {
-        close_store(world, oid);
+        private_store::close_store(world, oid);
         if crate::game_loop::character::sit_stand::is_sitting(world, oid) {
             crate::game_loop::character::sit_stand::stand_up(world, oid);
         }
@@ -363,7 +357,7 @@ pub(crate) fn open_general_manufacture(world: &mut World, client_id: u32) {
         return;
     }
     if store_type(world, oid) != 0 {
-        close_store(world, oid);
+        private_store::close_store(world, oid);
     }
     if crate::game_loop::character::sit_stand::is_sitting(world, oid) {
         crate::game_loop::character::sit_stand::stand_up(world, oid);
@@ -417,13 +411,6 @@ fn workshop_allowed(world: &World, client_id: u32, oid: i32) -> bool {
     false
 }
 
-/// `setPrivateStoreType(NONE)` + `broadcastUserInfo()`.
-fn close_store(world: &mut World, oid: i32) {
-    set_store_type(world, oid, 0);
-    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
-    crate::game_loop::commerce::offline_trade::on_store_type_cleared(world, oid);
-}
-
 /// `RequestRecipeShopMessageSet` — set the store title (Java `setStoreName`,
 /// stored on the player across store types; here on the `ManufactureStore`).
 pub(crate) fn handle_message_set(world: &mut World, client_id: u32, name: String) {
@@ -475,7 +462,7 @@ pub(crate) fn handle_list_set(
             sm_ids::ITEMS_ARE_NOT_AVAILABLE_FOR_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP,
             &[],
         );
-        close_store(world, oid);
+        private_store::close_store(world, oid);
         return;
     };
     if !workshop_allowed(world, client_id, oid) {
@@ -567,7 +554,7 @@ pub(crate) fn handle_manage_quit(world: &mut World, client_id: u32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
-    close_store(world, oid);
+    private_store::close_store(world, oid);
     crate::game_loop::character::sit_stand::stand_up(world, oid);
 }
 
@@ -1189,12 +1176,7 @@ fn roll_craft(
 
 /// `getStat().getValue(stat)` for a stat with no base.
 fn stat_value(world: &World, oid: i32, stat: Stat) -> f64 {
-    world
-        .objects
-        .get_component::<components::stats::StatModifiers>(&oid)
-        .map_or(0.0, |mods| {
-            data::model::stat_finalize::finalize(mods, stat, 0.0)
-        })
+    crate::game_loop::helpers::stat_value(world, oid, stat, 0.0)
 }
 
 /// `player.transferItem(TRANSFER, adena, price, manufacturer.getInventory())`:
@@ -1229,17 +1211,12 @@ fn pay_manufacturer(world: &mut World, player: i32, manufacturer: i32, price: i6
 
 /// Java `Player.isCastingNow()`.
 fn is_casting(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<components::combat::Casting>(&oid)
+    world.has::<Casting>(oid)
 }
 
 /// `Player.hasRecipeList(id)`.
 fn knows_recipe(world: &World, oid: i32, recipe_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<components::commerce::RecipeBook>(&oid)
-        .is_some_and(|b| b.contains(recipe_id))
+    world.comp_is::<RecipeBook>(oid, |b| b.contains(recipe_id))
 }
 
 /// `getManufactureItems().get(recipeId)`: the price the manufacturer set.
@@ -1282,11 +1259,7 @@ fn active_store_items(world: &World, oid: i32, is_dwarven: bool) -> Vec<(i32, i6
 
 /// The seller's full active manufacture list (buyer view — no book-side filter).
 fn current_store_items(world: &World, oid: i32) -> Vec<(i32, i64)> {
-    world
-        .objects
-        .get_component::<components::commerce::ManufactureStore>(&oid)
-        .map(|s| s.items.clone())
-        .unwrap_or_default()
+    world.comp_or(oid, Vec::new(), |s: &ManufactureStore| s.items.clone())
 }
 
 /// Whether the object is running a manufacture store (for `Action` routing).

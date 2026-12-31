@@ -47,7 +47,7 @@ impl MonsterBook {
                 |key: &str| -> i64 { attr_str(&e, key).and_then(|v| v.parse().ok()).unwrap_or(0) };
             match e.name().as_ref() {
                 "card" => {
-                    let faction = attr_str(&e, "faction").and_then(|f| Faction::from_name(&f));
+                    let faction = attr_str(&e, "faction").and_then(|f| f.parse().ok());
                     if let Some(faction) = faction {
                         cards.push(Card {
                             id: int("id"),

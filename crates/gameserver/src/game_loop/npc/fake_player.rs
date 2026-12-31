@@ -29,6 +29,7 @@ use crate::game_loop::world::World;
 use data::enums::ChatType;
 use data::fake_player_data::{ChatSearch, FakePlayerInfo};
 use data::model::components::space::{Collision, Position};
+use data::model::npc::Npc;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self as sp, SmParam, sm_ids};
 
@@ -240,10 +241,7 @@ pub(crate) fn spares(world: &World, a: i32, b: i32) -> bool {
 /// The fake player's `getScriptValue()` — 0 unflagged, 1 in combat, 2
 /// blinking (`PvpFlaggingStopTask`), drawn as its pvp flag.
 fn script_value(world: &World, npc: i32) -> i32 {
-    world
-        .objects
-        .get_component::<data::model::npc::Npc>(&npc)
-        .map_or(0, |n| n.script_value)
+    world.comp_or(npc, 0, |n: &Npc| n.script_value)
 }
 
 /// `Player.doAutoAttack`, `Summon.doAttack` and `SkillCaster.callSkill`:

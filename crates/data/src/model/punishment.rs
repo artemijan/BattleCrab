@@ -10,8 +10,10 @@
 //! four `hasPunishment` lookups).
 
 /// What kind of restriction a punishment imposes (Java `PunishmentType`; the
-/// enum name — `"JAIL"`, `"BAN"` … — is what persists in `punishments.type`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// enum name — `"JAIL"`, `"BAN"` … — is what persists in `punishments.type`; a
+/// row with an unknown one is skipped, like Java's `type != null` guard).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::EnumString, strum::IntoStaticStr)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE", const_into_str)]
 pub enum PunishmentType {
     Ban,
     ChatBan,
@@ -19,97 +21,43 @@ pub enum PunishmentType {
     Jail,
 }
 
-impl PunishmentType {
-    /// The stored/`toString` name (Java `PunishmentType.name()`).
-    pub fn as_str(self) -> &'static str {
-        match self {
-            PunishmentType::Ban => "BAN",
-            PunishmentType::ChatBan => "CHAT_BAN",
-            PunishmentType::PartyBan => "PARTY_BAN",
-            PunishmentType::Jail => "JAIL",
-        }
-    }
-
-    /// Java `PunishmentType.getByName` — `None` for an unknown name (the load
-    /// skips such a row, like Java's `type != null` guard).
-    pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "BAN" => PunishmentType::Ban,
-            "CHAT_BAN" => PunishmentType::ChatBan,
-            "PARTY_BAN" => PunishmentType::PartyBan,
-            "JAIL" => PunishmentType::Jail,
-            _ => return None,
-        })
-    }
-}
-
 /// What happens to a player caught by a packet-validation guard (Java
 /// `IllegalActionPunishmentType`). `Broadcast` informs online GMs, `Kick`
 /// disconnects, `KickBan` disconnects + bans the character (and drops the
 /// account's access level), `Jail` confines to the GM prison. `None` still
 /// writes the audit record — it is "log only", not "ignore".
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, strum::EnumString, strum::IntoStaticStr)]
+#[strum(
+    serialize_all = "SCREAMING_SNAKE_CASE",
+    const_into_str,
+    ascii_case_insensitive
+)]
 pub enum IllegalActionPunishment {
     None,
     Broadcast,
     #[default]
     Kick,
+    #[strum(serialize = "KICKBAN")]
     KickBan,
     Jail,
 }
 
 impl IllegalActionPunishment {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            IllegalActionPunishment::None => "NONE",
-            IllegalActionPunishment::Broadcast => "BROADCAST",
-            IllegalActionPunishment::Kick => "KICK",
-            IllegalActionPunishment::KickBan => "KICKBAN",
-            IllegalActionPunishment::Jail => "JAIL",
-        }
-    }
-
     /// Java `IllegalActionPunishmentType.findByName` — case-insensitive, and an
     /// unknown name falls back to `NONE` (not to the config default).
     pub fn find_by_name(name: &str) -> Self {
-        match name.to_ascii_uppercase().as_str() {
-            "BROADCAST" => IllegalActionPunishment::Broadcast,
-            "KICK" => IllegalActionPunishment::Kick,
-            "KICKBAN" => IllegalActionPunishment::KickBan,
-            "JAIL" => IllegalActionPunishment::Jail,
-            _ => IllegalActionPunishment::None,
-        }
+        name.parse().unwrap_or(Self::None)
     }
 }
 
 /// What a punishment's `key` names (Java `PunishmentAffect`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::EnumString, strum::IntoStaticStr)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE", const_into_str)]
 pub enum PunishmentAffect {
     Account,
     Character,
     Ip,
     Hwid,
-}
-
-impl PunishmentAffect {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            PunishmentAffect::Account => "ACCOUNT",
-            PunishmentAffect::Character => "CHARACTER",
-            PunishmentAffect::Ip => "IP",
-            PunishmentAffect::Hwid => "HWID",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "ACCOUNT" => PunishmentAffect::Account,
-            "CHARACTER" => PunishmentAffect::Character,
-            "IP" => PunishmentAffect::Ip,
-            "HWID" => PunishmentAffect::Hwid,
-            _ => return None,
-        })
-    }
 }
 
 /// One active punishment (Java `PunishmentTask`). `expiration` is absolute unix
@@ -256,7 +204,7 @@ mod tests {
             PunishmentType::PartyBan,
             PunishmentType::Jail,
         ] {
-            assert_eq!(PunishmentType::from_name(t.as_str()), Some(t));
+            assert_eq!(t.into_str().parse(), Ok(t));
         }
         for a in [
             PunishmentAffect::Account,
@@ -264,10 +212,10 @@ mod tests {
             PunishmentAffect::Ip,
             PunishmentAffect::Hwid,
         ] {
-            assert_eq!(PunishmentAffect::from_name(a.as_str()), Some(a));
+            assert_eq!(a.into_str().parse(), Ok(a));
         }
-        assert_eq!(PunishmentType::from_name("NOPE"), None);
-        assert_eq!(PunishmentAffect::from_name("NOPE"), None);
+        assert!("NOPE".parse::<PunishmentType>().is_err());
+        assert!("NOPE".parse::<PunishmentAffect>().is_err());
     }
 
     #[test]

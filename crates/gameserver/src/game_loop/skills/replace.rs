@@ -15,11 +15,9 @@ use data::model::skill::effects::SkillEffect;
 /// Follow the replacement → original map back, or the id itself — what the
 /// save writes for a book entry.
 pub(crate) fn original_skill(world: &World, object_id: i32, skill_id: i32) -> i32 {
-    world
-        .objects
-        .get_component::<ReplacedSkills>(&object_id)
-        .and_then(|r| r.original.get(&skill_id).copied())
-        .unwrap_or(skill_id)
+    world.comp_or(object_id, skill_id, |r: &ReplacedSkills| {
+        r.original_of(skill_id)
+    })
 }
 
 /// `ReplaceSkillBySkill.onStart`, past `canStart`: a player, not

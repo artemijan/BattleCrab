@@ -39,17 +39,11 @@ const PVP_BLINK_TICKS: u64 = 200;
 
 /// Java `Player.reputation < 0` ⇒ the player is a PK (red name).
 pub(crate) fn is_pk(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .is_some_and(|p| p.reputation < 0)
+    world.comp_is::<Player>(oid, |p| p.reputation < 0)
 }
 
 pub(crate) fn flag_of(world: &World, oid: i32) -> u8 {
-    world
-        .objects
-        .get_component::<PvpState>(&oid)
-        .map_or(0, |s| s.flag)
+    world.comp_or(oid, 0, |s: &PvpState| s.flag)
 }
 
 /// `isInsideZone(PEACE) || isInsideZone(NO_PVP)`: a peace zone, or a
@@ -270,12 +264,7 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
         return crate::game_loop::olympiad::matches::is_fighting(world, target_oid)
             && crate::game_loop::olympiad::matches::same_match(world, attacker_oid, target_oid);
     }
-    let team = |oid: i32| {
-        world
-            .objects
-            .get_component::<Player>(&oid)
-            .map_or(0, |p| p.team)
-    };
+    let team = |oid: i32| world.comp_or(oid, 0, |p: &Player| p.team);
     if crate::game_loop::events::tvt::is_on_event(world, target_oid) {
         let solo = world
             .objects
@@ -342,12 +331,7 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
         if attacker_is_player && target_clan != 0 && target_clan == attacker_clan {
             return false;
         }
-        let ally = |oid: i32| {
-            world
-                .objects
-                .get_component::<Player>(&oid)
-                .map_or(0, |p| p.ally_id)
-        };
+        let ally = |oid: i32| world.comp_or(oid, 0, |p: &Player| p.ally_id);
         if attacker_is_player && ally(target_oid) != 0 && ally(target_oid) == ally(attacker_oid) {
             return false;
         }
@@ -571,11 +555,7 @@ fn siege_relation_bits(world: &World, subject_oid: i32, other_oid: i32) -> i32 {
 
 /// Java `Player.getSiegeState()`.
 fn siege_state_of(world: &World, object_id: i32) -> u8 {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| p.siege_state)
-        .unwrap_or(0)
+    world.comp_or(object_id, 0, |p: &Player| p.siege_state)
 }
 
 /// Java `Player.isSiegeFriend(target)`: both carry the same siege state for

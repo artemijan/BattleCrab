@@ -7,6 +7,7 @@
 //! May use `commons` and the plain types elsewhere in `data` (`enums`,
 //! `model`, item ids, the `xml` readers); never a higher crate.
 
+use commons::config::IniSection;
 pub mod attribute_system;
 pub mod auto_play;
 pub mod auto_potions;

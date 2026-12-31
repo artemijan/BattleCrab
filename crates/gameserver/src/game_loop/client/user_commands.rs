@@ -678,12 +678,8 @@ fn olympiad_stat(world: &World, client_id: u32, object_id: i32) {
         return;
     }
     // `!target.isPlayer() || (getNobleLevel() == 0)`: the target must be a noble.
-    let target = crate::game_loop::combat::target::current(world, object_id).filter(|oid| {
-        world
-            .objects
-            .get_component::<data::model::Player>(oid)
-            .is_some_and(|p| p.is_noble)
-    });
+    let target = crate::game_loop::combat::target::current(world, object_id)
+        .filter(|oid| world.comp_is::<data::model::Player>(*oid, |p| p.is_noble));
     let Some(target) = target else {
         send_sm(
             world,

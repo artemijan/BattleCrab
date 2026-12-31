@@ -1,7 +1,50 @@
 //! Port of `commons/util/Rnd.java` and small helpers.
 
+use std::collections::HashMap;
+use std::str::FromStr;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use num_bigint_dig::BigInt;
 use rand::RngExt;
+
+/// The value `table` pairs with `key`: the shape of the port's small constant
+/// maps, which are read too rarely to be worth a hash.
+pub fn lookup<K: PartialEq, V: Copy>(table: &[(K, V)], key: K) -> Option<V> {
+    table.iter().find(|(k, _)| *k == key).map(|&(_, v)| v)
+}
+
+/// The number (or other parsed value) `texts` holds under `key`; `default` when
+/// it is absent or does not parse.
+pub fn parsed_or<T: FromStr, S: std::hash::BuildHasher>(
+    texts: &HashMap<String, String, S>,
+    key: &str,
+    default: T,
+) -> T {
+    texts
+        .get(key)
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(default)
+}
+
+/// The values of a `separator`-separated list; what does not parse is left out.
+pub fn parse_list<T: FromStr, C: FromIterator<T>>(text: &str, separator: char) -> C {
+    text.split(separator)
+        .filter_map(|value| value.trim().parse().ok())
+        .collect()
+}
+
+/// Adds `value` to a list that holds each value once, in the order they came.
+pub fn push_unique<T: PartialEq>(list: &mut Vec<T>, value: T) {
+    if !list.contains(&value) {
+        list.push(value);
+    }
+}
+
+/// Locks `mutex`, a panic in an earlier holder notwithstanding: for bookkeeping,
+/// which must not take the server down.
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// Parse a (possibly signed) base-16 hexid string into Java `BigInteger(s,16)
 /// .toByteArray()` bytes (two's-complement, big-endian).

@@ -313,12 +313,8 @@ pub(crate) fn run_auto_task(world: &mut World, castle_id: i32, now: i64) {
 /// pick the siege hour, stamped `now + 1 day` when the previous siege ended
 /// (`castle.regTimeEnd`).
 fn time_registration_end_millis(world: &World, castle_id: i32) -> i64 {
-    world
-        .castles
-        .iter()
-        .find(|c| c.id == castle_id)
-        .map(|c| c.siege_time_registration_end)
-        .unwrap_or(0)
+    let castle = world.castle(castle_id);
+    castle.map_or(0, |c| c.siege_time_registration_end)
 }
 
 /// Java `Siege.clearSiegeWaitingClan()` — drop every defender still awaiting the

@@ -19,7 +19,18 @@ const CUBICS_DIR: &str = "data/stats/cubics";
 
 /// Java `CubicTargetType`. `MASTER` exists in the enum but no template on this
 /// dist uses it at the template level (only nested skills do).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum CubicTargetType {
     /// Whatever the owner currently has targeted — the attack cubics.
     #[default]
@@ -30,17 +41,6 @@ pub enum CubicTargetType {
     Heal,
     /// The owner themselves.
     Master,
-}
-
-impl CubicTargetType {
-    fn parse(s: &str) -> Self {
-        match s {
-            "BY_SKILL" => Self::BySkill,
-            "HEAL" => Self::Heal,
-            "MASTER" => Self::Master,
-            _ => Self::Target,
-        }
-    }
 }
 
 /// One `<skill>` a cubic can cast.
@@ -191,7 +191,7 @@ impl CubicData {
                                     .unwrap_or(0),
                                 power: attr("power").and_then(|v| v.parse().ok()).unwrap_or(0.0),
                                 target_type: attr("targetType")
-                                    .map(|v| CubicTargetType::parse(&v))
+                                    .and_then(|v| v.parse().ok())
                                     .unwrap_or_default(),
                                 ..Default::default()
                             };
@@ -221,7 +221,8 @@ impl CubicData {
                                     can_use_on_static_objects: attr("canUseOnStaticObjects")
                                         .map(|v| v == "true")
                                         .unwrap_or(false),
-                                    target_type: attr("target").map(|v| CubicTargetType::parse(&v)),
+                                    target_type: attr("target")
+                                        .map(|v| v.parse().unwrap_or_default()),
                                     target_debuff: attr("targetDebuff")
                                         .is_some_and(|v| v.eq_ignore_ascii_case("true")),
                                     ..Default::default()

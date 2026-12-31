@@ -25,15 +25,11 @@ use network::server_packets::sm_ids;
 
 /// The war between two clans, either direction (Java `Clan.getWarWith`).
 pub(crate) fn war_between(world: &World, a: i32, b: i32) -> Option<&ClanWar> {
-    world.clan_wars.iter().find(|w| {
-        (w.attacker_id == a && w.attacked_id == b) || (w.attacker_id == b && w.attacked_id == a)
-    })
+    world.clan_wars.iter().find(|w| w.is_between(a, b))
 }
 
 fn war_between_mut(world: &mut World, a: i32, b: i32) -> Option<&mut ClanWar> {
-    world.clan_wars.iter_mut().find(|w| {
-        (w.attacker_id == a && w.attacked_id == b) || (w.attacker_id == b && w.attacked_id == a)
-    })
+    world.clan_wars.iter_mut().find(|w| w.is_between(a, b))
 }
 
 /// Whether a **mutual** war runs between the two clans — the state that makes

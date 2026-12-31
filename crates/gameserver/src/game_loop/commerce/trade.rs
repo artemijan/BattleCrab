@@ -7,6 +7,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::requests;
 use crate::game_loop::helpers::{self, player_name_or_empty, player_of, send_to_player as send};
+use crate::game_loop::items::item_lock;
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use data::model::components::commerce::{StoreItem, Trade};
@@ -28,10 +29,7 @@ fn send_sm(world: &World, oid: i32, id: i16, params: &[SmParam]) {
 
 /// The partner of `oid`'s open trade.
 fn trade_partner(world: &World, oid: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Trade>(&oid)
-        .map(|t| t.partner)
+    world.comp_opt::<Trade>(oid).map(|t| t.partner)
 }
 
 /// Whether `partner`'s open trade is the one with `me`.
@@ -333,33 +331,16 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
             .objects
             .get_component::<data::model::Player>(&viewer)
             .is_some_and(|p| p.is_gm(&world.data));
-    let items: Vec<(ItemInstance, &data::item_data::template::ItemTemplate)> = world
-        .objects
-        .get_component::<Inventory>(&viewer)
-        .map(|inv| {
-            inv.unequipped_with_templates(&world.data.item_data)
-                // `Item.isAvailable(viewer, true, lists_bound_items)`: an
-                // exempt viewer sees untradeables, and `addItem` still decides.
-                .filter(|(it, t)| {
-                    crate::game_loop::items::item_lock::in_available_items(
-                        world,
-                        viewer,
-                        it,
-                        t,
-                        true,
-                        lists_bound_items,
-                    )
-                })
-                // `ItemInfo(Item)`: the look the viewer's race answers.
-                .map(|(it, t)| {
-                    (
-                        crate::game_loop::items::conditions::with_owner_visual(world, viewer, *it),
-                        t,
-                    )
-                })
-                .collect()
+    // `Item.isAvailable(viewer, true, lists_bound_items)`: an exempt viewer sees
+    // untradeables, and `addItem` still decides. `ItemInfo(Item)`: the look the
+    // viewer's race answers.
+    let items: Vec<_> = item_lock::available_items(world, viewer, lists_bound_items)
+        .into_iter()
+        .map(|(it, t)| {
+            let look = crate::game_loop::items::conditions::with_owner_visual(world, viewer, *it);
+            (look, t)
         })
-        .unwrap_or_default();
+        .collect();
     // `isAvailable()` per row; the visual ids are already the viewer's.
     let owner = network::enter_world::OwnerRows {
         unavailable: crate::game_loop::items::conditions::unavailable_items(
@@ -629,24 +610,14 @@ fn validate(world: &World, owner: i32) -> bool {
         .objects
         .get_component::<Trade>(&owner)
         .is_some_and(|t| {
-            t.items.iter().all(|line| {
-                crate::game_loop::items::item_lock::check_item_manipulation(
-                    world,
-                    owner,
-                    line.object_id,
-                    line.count,
-                )
-                .is_some_and(|it| it.count >= 1)
-            })
+            t.items
+                .iter()
+                .all(|line| item_lock::is_still_offered(world, owner, line))
         })
 }
 
 fn offered(world: &World, owner: i32) -> Vec<StoreItem> {
-    world
-        .objects
-        .get_component::<Trade>(&owner)
-        .map(|t| t.items.clone())
-        .unwrap_or_default()
+    world.comp_or(owner, Vec::new(), |t: &Trade| t.items.clone())
 }
 
 /// Java `TradeList.calcItemsWeight()`, capped at `i32::MAX`.

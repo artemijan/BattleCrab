@@ -472,6 +472,13 @@ pub(crate) fn despawn_npc_by_oid(world: &mut World, npc_oid: i32) {
     }
 }
 
+/// [`despawn_npc_by_oid`] for each of `npcs`.
+pub(crate) fn despawn_npcs(world: &mut World, npcs: impl IntoIterator<Item = i32>) {
+    for npc in npcs {
+        despawn_npc_by_oid(world, npc);
+    }
+}
+
 /// `RespawnTaskManager` firing → `Spawn.respawnNpc(oldNpc)`: re-run the spawn
 /// line under the decayed NPC's `object_id` (see [`spawn_line_npc`]) and
 /// introduce it to nearby players.

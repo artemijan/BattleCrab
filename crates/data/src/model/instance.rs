@@ -95,9 +95,7 @@ impl InstanceManager {
 
     /// An empty-destroy check was scheduled for instance `id`.
     pub fn empty_check_armed(&mut self, id: i32) {
-        if let Some(inst) = self.live.get_mut(&id) {
-            inst.empty_checks_pending += 1;
-        }
+        self.change(id, |inst| inst.empty_checks_pending += 1);
     }
 
     /// An empty-destroy check of instance `id` fired: `true` when it is the
@@ -113,10 +111,8 @@ impl InstanceManager {
     /// `InstanceManager.setReenterPenalty`: memory only; the caller writes
     /// the row.
     pub fn set_reenter_penalty(&mut self, player: i32, template_id: i32, time: i64) {
-        self.reenter
-            .entry(player)
-            .or_default()
-            .insert(template_id, time);
+        let times = self.reenter.entry(player).or_default();
+        times.insert(template_id, time);
     }
 
     /// The penalty end for `template_id`, `None` when there is none or it
@@ -196,26 +192,27 @@ impl InstanceManager {
         self.live.get_mut(&id)
     }
 
+    /// Applies `change` to instance `id`; `None` when it is gone.
+    fn change<R>(&mut self, id: i32, change: impl FnOnce(&mut Instance) -> R) -> Option<R> {
+        self.live.get_mut(&id).map(change)
+    }
+
     /// Record an NPC spawned into the instance (for teardown).
     pub fn record_npc(&mut self, id: i32, npc_oid: i32) {
-        if let Some(inst) = self.live.get_mut(&id) {
-            inst.npcs.push(npc_oid);
-        }
+        self.change(id, |inst| inst.npcs.push(npc_oid));
     }
 
     /// Record a private door copy spawned into the instance (for teardown).
     pub fn record_door(&mut self, id: i32, door_oid: i32) {
-        if let Some(inst) = self.live.get_mut(&id) {
-            inst.doors.push(door_oid);
-        }
+        self.change(id, |inst| inst.doors.push(door_oid));
     }
 
     /// Add a member, remembering where to return them on an ORIGIN exit.
     pub fn add_member(&mut self, id: i32, player: i32, return_to: (i32, i32, i32)) {
-        if let Some(inst) = self.live.get_mut(&id) {
+        self.change(id, |inst| {
             inst.members.insert(player, return_to);
             inst.empty_since = None;
-        }
+        });
     }
 
     /// Remove a member; returns their stored return location. Stamps
@@ -236,9 +233,7 @@ impl InstanceManager {
 
     /// Java `Instance.addAllowed`.
     pub fn add_allowed(&mut self, id: i32, player: i32) {
-        if let Some(inst) = self.live.get_mut(&id) {
-            inst.allowed.insert(player);
-        }
+        self.change(id, |inst| inst.allowed.insert(player));
     }
 
     /// `InstanceManager.getPlayerInstance(player, false)`: the instance that
@@ -261,9 +256,7 @@ impl InstanceManager {
 
     /// Java `Instance.setStatus`.
     pub fn set_status(&mut self, id: i32, value: i32) {
-        if let Some(inst) = self.live.get_mut(&id) {
-            inst.status = value;
-        }
+        self.change(id, |inst| inst.status = value);
     }
 
     /// A scratch integer parameter, 0 when unset (Java `getInt`).
@@ -277,9 +270,7 @@ impl InstanceManager {
 
     /// Java `Instance.setParameter` (integer parameters).
     pub fn set_var(&mut self, id: i32, key: &str, value: i64) {
-        if let Some(inst) = self.live.get_mut(&id) {
-            inst.vars.insert(key.to_string(), value);
-        }
+        self.change(id, |inst| inst.vars.insert(key.to_string(), value));
     }
 
     /// Every live instance as `(id, &Instance)` — the GM panel lists these.

@@ -1,10 +1,11 @@
 //! `serverpackets/monsterbook`.
 
-use super::{ex, opcodes};
+use super::opcodes;
+use commons::network::{Field::U8, Opcode};
 
 /// `ExMonsterBook`: `(card, rewards taken, kills)` of each card begun.
 pub fn ex_monster_book(cards: &[(i32, i32, i32)]) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_MONSTER_BOOK);
+    let mut w = opcodes::EX_MONSTER_BOOK.writer();
     w.write_i16(cards.len() as i16);
     for &(card, taken, kills) in cards {
         w.write_i16(card as i16);
@@ -16,7 +17,5 @@ pub fn ex_monster_book(cards: &[(i32, i32, i32)]) -> Vec<u8> {
 
 /// `ExMonsterBookOpenResult`.
 pub fn ex_monster_book_open_result(open: bool) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_MONSTER_BOOK_OPEN_RESULT);
-    w.write_u8(u8::from(open));
-    w.into_bytes()
+    opcodes::EX_MONSTER_BOOK_OPEN_RESULT.packet(&[U8(u8::from(open))])
 }

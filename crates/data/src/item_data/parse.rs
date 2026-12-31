@@ -2,7 +2,8 @@
 //! of Java's `DocumentItem`.
 
 use super::kinds::{
-    ActionType, ArmorType, CrystalType, EtcItemType, ItemHandler, ItemKind, WeaponType,
+    ActionType, ArmorType, COMMISSION_ITEM_TYPES, COMMISSION_OTHER_ITEM, ItemHandler, ItemKind,
+    WeaponType,
 };
 use super::template::{
     CapsuledItem, ItemSkill, ItemSkillType, ItemStats, ItemTemplate, TradeFlags,
@@ -15,11 +16,13 @@ use super::{
     slot_mask,
 };
 use crate::item_cond::{self, CondBuilder, ItemCondition};
-use crate::model::stats::Stat;
+use crate::model::stats::{Element, Stat};
 use crate::xml;
-use crate::xml::{attr_f64, attr_i32, attr_i64, attr_pairs, attr_str};
+use crate::xml::{attr_f64, attr_i32, attr_i64, attr_pairs, attr_parse, attr_str};
+use commons::util::lookup;
 use quick_xml::events::Event;
 use rustc_hash::FxHashMap;
+use std::str::FromStr;
 
 /// `damage_range` is `a;b;radius;angle`; Java only reads it when all four parts
 /// parse, otherwise falling back to 40/0.
@@ -46,11 +49,14 @@ fn flag(attrs: &FxHashMap<String, String>, key: &str, default: bool) -> bool {
 /// `StatSet.getInt`/`getLong(key, default)`. Java throws on a value that is
 /// not a number, losing the item; every value on this dist parses, and the
 /// port takes the default instead.
-fn number<T: std::str::FromStr>(attrs: &FxHashMap<String, String>, key: &str, default: T) -> T {
-    attrs
-        .get(key)
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(default)
+fn number<T: FromStr>(attrs: &FxHashMap<String, String>, key: &str, default: T) -> T {
+    parsed(attrs, key).unwrap_or(default)
+}
+
+/// A set value as a number or as an enum's name; `None` when it is absent or
+/// not one.
+fn parsed<T: FromStr>(attrs: &FxHashMap<String, String>, key: &str) -> Option<T> {
+    attrs.get(key)?.parse().ok()
 }
 
 /// `Weapon`'s `reduced_soulshot` / `reduced_mp_consume`, both "chance,count":
@@ -95,11 +101,7 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
             Event::Start(e) if e.name().as_ref() == "item" => {
                 cur_id = attr_i32(&e, "id");
                 cur_name = attr_str(&e, "name").unwrap_or_default();
-                cur_kind = match attr_str(&e, "type").as_deref() {
-                    Some("Weapon") => ItemKind::Weapon,
-                    Some("Armor") => ItemKind::Armor,
-                    _ => ItemKind::Etc,
-                };
+                cur_kind = attr_parse(&e, "type").unwrap_or_default();
                 attrs.clear();
                 cur_capsules.clear();
                 cur_item_skills.clear();
@@ -127,13 +129,10 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                         "randomDamage" => cur_stats.random_damage = Some(val as i32),
                         "sDef" => cur_stats.shield_def = Some(val as i32),
                         "rShld" => cur_stats.shield_rate = Some(val as i32),
-                        _ if attribute_from_xml(ty).is_some() => {
-                            if let Some(element) = attribute_from_xml(ty) {
-                                cur_attributes.set(element, val as i32);
-                            }
-                        }
                         _ => {
-                            if let Some(stat) = stat_from_xml(ty) {
+                            if let Some(element) = lookup(&ATTRIBUTE_STATS, ty) {
+                                cur_attributes.set(element, val as i32);
+                            } else if let Some(stat) = lookup(&ITEM_STATS, ty) {
                                 cur_stats.bonuses.push((stat, val));
                             }
                         }
@@ -184,7 +183,7 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                         skill_id: id,
                         level,
                         sub_level: attr_i32(&e, "subLevel").unwrap_or(0),
-                        kind: ItemSkillType::from_name(attr_str(&e, "type").as_deref()),
+                        kind: attr_parse(&e, "type").unwrap_or(ItemSkillType::Normal),
                         chance: attr_i32(&e, "type_chance").unwrap_or(100),
                         value: attr_i32(&e, "type_value").unwrap_or(0),
                     });
@@ -250,16 +249,16 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                     // `Armor.set`: a non-accessory left-hand armor with no
                     // `armor_type` is a SHIELD. No item on this dist declares
                     // SHIELD, so this is where every shield gets its type.
-                    let declared = attrs.get("armor_type").map(|s| ArmorType::from_name(s));
+                    let declared = parsed(&attrs, "armor_type").unwrap_or_default();
                     let armor_type = match declared {
-                        None | Some(ArmorType::None)
+                        ArmorType::None
                             if cur_kind == ItemKind::Armor
                                 && template.type2 == TYPE2_SHIELD_ARMOR
                                 && template.body_part == SLOT_L_HAND =>
                         {
                             ArmorType::Shield
                         }
-                        other => other.unwrap_or(ArmorType::None),
+                        other => other,
                     };
                     if armor_type != ArmorType::None {
                         data.armor_types.insert(item_id, armor_type);
@@ -274,7 +273,7 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                     {
                         data.stat_bonuses.insert(item_id, stats);
                     }
-                    if let Some(wt) = attrs.get("weapon_type").map(|s| WeaponType::from_name(s))
+                    if let Some(wt) = parsed::<WeaponType>(&attrs, "weapon_type")
                         && wt != WeaponType::None
                     {
                         data.weapon_types.insert(item_id, wt);
@@ -345,42 +344,10 @@ fn make_template(
 
     // `EtcItem` alone reads `handler` (`ItemHandler.getHandler(EtcItem)`), so
     // the 33 hair accessories that also declare `ItemSkills` have none.
-    let handler = match attrs
-        .get("handler")
-        .filter(|_| kind == ItemKind::Etc)
-        .map(|s| s.as_str())
-    {
-        Some("ExtractableItems") => ItemHandler::ExtractableItems,
-        Some("ItemSkills") => ItemHandler::ItemSkills,
-        Some("ItemSkillsTemplate") => ItemHandler::ItemSkillsTemplate,
-        Some("Seed") => ItemHandler::Seed,
-        Some("SoulShots") => ItemHandler::SoulShots,
-        Some("SpiritShot") => ItemHandler::SpiritShot,
-        Some("BlessedSpiritShot") => ItemHandler::BlessedSpiritShot,
-        Some("EnchantScrolls") => ItemHandler::EnchantScrolls,
-        Some("Appearance") => ItemHandler::Appearance,
-        Some("EnchantAttribute") => ItemHandler::EnchantAttribute,
-        Some("ChangeAttributeCrystal") => ItemHandler::ChangeAttributeCrystal,
-        Some("Recipes") => ItemHandler::Recipes,
-        Some("BeastSoulShot") => ItemHandler::BeastSoulShot,
-        Some("BeastSpiritShot") => ItemHandler::BeastSpiritShot,
-        Some("FishShots") => ItemHandler::FishShots,
-        Some("SummonItems") => ItemHandler::SummonItems,
-        Some("Book") => ItemHandler::Book,
-        Some("RollingDice") => ItemHandler::RollingDice,
-        Some("PetFood") => ItemHandler::PetFood,
-        Some("NicknameColor") => ItemHandler::NicknameColor,
-        Some("Bypass") => ItemHandler::Bypass,
-        Some("MercTicket") => ItemHandler::MercTicket,
-        Some("Elixir") => ItemHandler::Elixir,
-        Some("CharmOfCourage") => ItemHandler::CharmOfCourage,
-        Some("FatedSupportBox") => ItemHandler::FatedSupportBox,
-        Some("PaulinasSupportBox") => ItemHandler::PaulinasSupportBox,
-        Some("Harvester") => ItemHandler::Harvester,
-        Some("Maps") => ItemHandler::Maps,
-        Some("Calculator") => ItemHandler::Calculator,
-        Some("SpecialXMas") => ItemHandler::SpecialXMas,
-        _ => ItemHandler::None,
+    let handler = if kind == ItemKind::Etc {
+        parsed(attrs, "handler").unwrap_or_default()
+    } else {
+        ItemHandler::None
     };
 
     // The `Weapon.set` keys below are read for weapons only, as in Java.
@@ -398,7 +365,7 @@ fn make_template(
     let reuse_delay = match number(attrs, "reuse_delay", 0i32) {
         0 if is_weapon
             && matches!(
-                attrs.get("weapon_type").map(|s| WeaponType::from_name(s)),
+                parsed(attrs, "weapon_type"),
                 Some(WeaponType::Bow | WeaponType::Crossbow | WeaponType::TwoHandCrossbow)
             ) =>
         {
@@ -410,7 +377,7 @@ fn make_template(
         item_id,
         name,
         kind,
-        crystal_type: CrystalType::from_name(attrs.get("crystal_type").map(|s| s.as_str())),
+        crystal_type: parsed(attrs, "crystal_type").unwrap_or_default(),
         blessed: flag(attrs, "blessed", false),
         is_dragon_weapon: is_weapon && flag(attrs, "is_dragon_weapon", false),
         attack_radius: damage_range_part(damage_range, 2, 40),
@@ -465,22 +432,24 @@ fn make_template(
         shared_reuse_group: number(attrs, "shared_reuse_group", 0),
         enchant_options: Default::default(),
         is_appearanceable: flag(attrs, "isAppearanceable", false),
-        etc_item_type: EtcItemType::from_name(attrs.get("etcitem_type").map(|s| s.as_str())),
+        etc_item_type: parsed(attrs, "etcitem_type").unwrap_or_default(),
         enchant_enabled: flag(attrs, "enchant_enabled", false),
         enchant_limit: number(attrs, "enchant_limit", 0),
         is_magic_weapon: is_weapon && flag(attrs, "is_magic_weapon", false),
         is_force_equip: is_weapon && flag(attrs, "isForceEquip", false),
         immediate_effect: flag(attrs, "immediate_effect", false),
         ex_immediate_effect: flag(attrs, "ex_immediate_effect", false),
-        default_action: ActionType::from_name(attrs.get("default_action").map(|s| s.as_str())),
+        default_action: attrs
+            .get("default_action")
+            .map_or(ActionType::None, |v| v.parse().unwrap_or(ActionType::Other)),
         pre_conditions,
         is_oly_restricted: flag(attrs, "is_oly_restricted", false),
         is_event_restricted: flag(attrs, "is_event_restricted", false),
         // `set.getEnum("commissionItemType", …, OTHER_ITEM)`.
         commission_item_type: attrs
             .get("commissionItemType")
-            .and_then(|v| super::kinds::commission_item_type_id(v))
-            .unwrap_or(super::kinds::COMMISSION_OTHER_ITEM),
+            .and_then(|v| lookup(&COMMISSION_ITEM_TYPES, v.as_str()))
+            .unwrap_or(COMMISSION_OTHER_ITEM),
         for_npc: flag(attrs, "for_npc", false),
         change_weapon_id: if is_weapon {
             number(attrs, "change_weaponId", 0)
@@ -496,40 +465,38 @@ fn make_template(
 
 /// `ItemTemplate.addFunctionTemplate`: a `<stat>` of an element's power or
 /// resistance also sets the template's attribute of that element.
-fn attribute_from_xml(name: &str) -> Option<crate::model::stats::Element> {
-    use crate::model::stats::Element;
-    Some(match name {
-        "firePower" | "fireRes" => Element::Fire,
-        "waterPower" | "waterRes" => Element::Water,
-        "windPower" | "windRes" => Element::Wind,
-        "earthPower" | "earthRes" => Element::Earth,
-        "holyPower" | "holyRes" => Element::Holy,
-        "darkPower" | "darkRes" => Element::Dark,
-        _ => return None,
-    })
-}
+const ATTRIBUTE_STATS: [(&str, Element); 12] = [
+    ("firePower", Element::Fire),
+    ("fireRes", Element::Fire),
+    ("waterPower", Element::Water),
+    ("waterRes", Element::Water),
+    ("windPower", Element::Wind),
+    ("windRes", Element::Wind),
+    ("earthPower", Element::Earth),
+    ("earthRes", Element::Earth),
+    ("holyPower", Element::Holy),
+    ("holyRes", Element::Holy),
+    ("darkPower", Element::Dark),
+    ("darkRes", Element::Dark),
+];
 
-/// Map an item `<stat type="..">` name to the engine [`Stat`] it feeds.
-/// Returns `None` for stat kinds the finalizers don't compute yet (elemental
-/// power/resistance, shield defence, `sDef`, `moveSpeed`, …); those are dropped
+/// The engine [`Stat`] each item `<stat type="..">` feeds. Not here are the
+/// kinds the finalizers don't compute yet (`moveSpeed`, …): those are dropped
 /// rather than silently miscredited to a related stat. `pAtkRange`/
-/// `randomDamage` are handled by the caller (they aren't `Stat`s).
-fn stat_from_xml(name: &str) -> Option<Stat> {
-    Some(match name {
-        "pAtk" => Stat::PhysicalAttack,
-        "mAtk" => Stat::MagicalAttack,
-        "pDef" => Stat::PhysicalDefence,
-        "mDef" => Stat::MagicalDefence,
-        "pAtkSpd" => Stat::PhysicalAttackSpeed,
-        "mAtkSpd" => Stat::MagicAttackSpeed,
-        "critRate" => Stat::CriticalRate,
-        "mCritRate" => Stat::MagicCriticalRate,
-        "accCombat" => Stat::AccuracyCombat,
-        "accMagic" => Stat::AccuracyMagic,
-        "rEvas" => Stat::EvasionRate,
-        "mEvas" => Stat::MagicEvasionRate,
-        "maxHp" => Stat::MaxHp,
-        "maxMp" => Stat::MaxMp,
-        _ => return None,
-    })
-}
+/// `randomDamage` are handled by the parser (they aren't `Stat`s).
+const ITEM_STATS: [(&str, Stat); 14] = [
+    ("pAtk", Stat::PhysicalAttack),
+    ("mAtk", Stat::MagicalAttack),
+    ("pDef", Stat::PhysicalDefence),
+    ("mDef", Stat::MagicalDefence),
+    ("pAtkSpd", Stat::PhysicalAttackSpeed),
+    ("mAtkSpd", Stat::MagicAttackSpeed),
+    ("critRate", Stat::CriticalRate),
+    ("mCritRate", Stat::MagicCriticalRate),
+    ("accCombat", Stat::AccuracyCombat),
+    ("accMagic", Stat::AccuracyMagic),
+    ("rEvas", Stat::EvasionRate),
+    ("mEvas", Stat::MagicEvasionRate),
+    ("maxHp", Stat::MaxHp),
+    ("maxMp", Stat::MaxMp),
+];

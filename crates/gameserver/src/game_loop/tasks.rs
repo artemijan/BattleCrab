@@ -473,11 +473,9 @@ fn run_skill_task(world: &mut World, task: ScheduledTask) {
         } => {
             skills::effects::handle_get_momentum_tick(world, target, skill_id, skill_level, chain);
         }
-        ScheduledTask::ResetCharges { player_oid, seq } => {
-            skills::effects::charges::reset_charges(world, player_oid, seq);
-        }
-        ScheduledTask::ResetSouls { player_oid, seq } => {
-            skills::effects::souls::reset_souls(world, player_oid, seq);
+        ScheduledTask::ResetCharges { player_oid, seq }
+        | ScheduledTask::ResetSouls { player_oid, seq } => {
+            skills::effects::charges::run_decay(world, player_oid, seq);
         }
         _ => unreachable!("`apply_due_tasks` routed another task to `run_skill_task`"),
     }

@@ -5,6 +5,7 @@ use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
 use data::model;
 use data::model::Player;
+use data::model::components::space::InstanceId;
 use data::model::npc::Npc;
 /// The client id of the in-game session linked to a `Player`, or `None` if
 /// they've disconnected since the task was scheduled (dead-id ⇒ no-op, per
@@ -14,6 +15,13 @@ use data::model::npc::Npc;
 /// reverse index. This used to scan every connected session.
 pub(crate) fn client_for_player(world: &World, player_object_id: i32) -> Option<u32> {
     world.clients.client_of_player(player_object_id)
+}
+
+/// `Player.getIPAddress`: the address of the player's client, `None` when they
+/// have none.
+pub(crate) fn player_ip(world: &World, object_id: i32) -> Option<String> {
+    let session = world.clients.session_of_player(object_id);
+    session.map(|s| s.addr().ip().to_string())
 }
 
 pub(crate) fn maybe_object_name(world: &World, oid: i32) -> Option<String> {
@@ -96,11 +104,7 @@ pub(crate) fn update_admin_flags(
     object_id: i32,
     edit: impl FnOnce(&mut model::components::player::AdminFlags),
 ) {
-    let mut flags = world
-        .objects
-        .get_component::<model::components::player::AdminFlags>(&object_id)
-        .copied()
-        .unwrap_or_default();
+    let mut flags = world.comp_or_default(object_id);
     edit(&mut flags);
     world.objects.add_components(&object_id, flags);
 }
@@ -120,18 +124,7 @@ pub(crate) fn reuses_mut(
     world: &mut World,
     object_id: i32,
 ) -> Option<&mut model::components::skills::Reuses> {
-    if world
-        .objects
-        .get_component::<model::components::skills::Reuses>(&object_id)
-        .is_none()
-    {
-        world
-            .objects
-            .add_components(&object_id, model::components::skills::Reuses::default());
-    }
-    world
-        .objects
-        .get_component_mut::<model::components::skills::Reuses>(&object_id)
+    world.comp_or_insert(object_id)
 }
 
 /// One entry of a character's [`PlayerVariables`](model::components::player::PlayerVariables)
@@ -276,10 +269,7 @@ pub(crate) fn player_or_npc_name(world: &World, object_id: i32) -> Option<String
 
 /// Java `Player.isTeleporting()`.
 pub(crate) fn is_teleporting(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.teleporting)
+    world.comp_is::<Player>(object_id, |p| p.teleporting)
 }
 
 pub(crate) fn is_playable(world: &World, object_id: i32) -> bool {
@@ -306,10 +296,7 @@ pub(crate) fn is_npc(world: &World, oid: i32) -> bool {
 /// player; reach for [`player_name_or_empty`] only where Java would have
 /// formatted a `null` name into the message anyway.
 pub(crate) fn player_name(world: &World, object_id: i32) -> Option<String> {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| p.name.clone())
+    world.comp_opt::<Player>(object_id).map(|p| p.name.clone())
 }
 
 /// A player's character name, empty when the object has left the world.
@@ -387,10 +374,7 @@ pub(crate) fn get_others_in_matching_room(
 /// The instance (world partition) an object is in (Java
 /// `WorldObject.getInstanceId()`) — 0, the overworld, when uninstanced.
 pub(crate) fn instance_of(world: &World, object_id: i32) -> i32 {
-    world
-        .objects
-        .get_component::<model::components::space::InstanceId>(&object_id)
-        .map_or(0, |i| i.0)
+    world.comp_or(object_id, 0, |i: &InstanceId| i.0)
 }
 
 /// Java `Player.hasItemRequest()`: an enchant, attribute, shape-shifting or
@@ -411,10 +395,9 @@ pub(crate) fn has_item_request(world: &World, object_id: i32) -> bool {
 /// level and the four GM levels `AccessLevels.xml` marks
 /// `allowTransaction="false"`.
 pub(crate) fn allows_transaction(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::Player>(&object_id)
-        .is_some_and(|p| p.access_level_def(&world.data).allow_transaction)
+    world.comp_is::<Player>(object_id, |p| {
+        p.access_level_def(&world.data).allow_transaction
+    })
 }
 
 #[cfg(test)]

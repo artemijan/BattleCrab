@@ -2,6 +2,13 @@
 //! `dist/game/data/scripts/quests/Q10454_FinalEmbryoApostle/`: Camille's death
 //! for Erda, for the whole party, once, from 102. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 use crate::scripts::quest_kinds::talk;
@@ -11,6 +18,29 @@ const CAMILLE: i32 = 26236;
 const SCROLL_ENCHANT_R_GRADE_WEAPON: i32 = 19447;
 const SCROLL_ENCHANT_R_GRADE_ARMOR: i32 = 19448;
 const MIN_LEVEL: i32 = 102;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34319-00.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34319-02.htm", Show),
+    ("34319-03.htm", Show),
+    ("34319-07.html", Show),
+    ("34319-04.htm", Accept),
+    (
+        "34319-08.html",
+        Do(
+            2,
+            &[
+                Give(SCROLL_ENCHANT_R_GRADE_WEAPON, 1),
+                Give(SCROLL_ENCHANT_R_GRADE_ARMOR, 1),
+                ExpSp(36_255_499_714, 87_013_199),
+                Finish,
+            ],
+        ),
+    ),
+];
 
 pub struct Q10454FinalEmbryoApostle;
 
@@ -39,35 +69,12 @@ impl QuestScript for Q10454FinalEmbryoApostle {
         &[CAMILLE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34319-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34319-02.htm" | "34319-03.htm" | "34319-07.html" => {}
-            "34319-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34319-08.html" if ctx.is_cond(2) => {
-                ctx.give_items(SCROLL_ENCHANT_R_GRADE_WEAPON, 1);
-                ctx.give_items(SCROLL_ENCHANT_R_GRADE_ARMOR, 1);
-                ctx.add_exp_and_sp(36_255_499_714, 87_013_199);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

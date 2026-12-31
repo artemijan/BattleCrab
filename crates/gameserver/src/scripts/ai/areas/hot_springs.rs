@@ -20,6 +20,15 @@ const MALARIA: i32 = 4554;
 
 const DISEASE_CHANCE: i32 = 10;
 
+const ATTACK_NPCS: &[i32] = &[
+    BANDERSNATCHLING,
+    FLAVA,
+    ATROXSPAWN,
+    NEPENTHES,
+    ATROX,
+    BANDERSNATCH,
+];
+
 pub struct HotSprings;
 
 /// Java `tryToInfect`: the next level is the victim's current level + 1
@@ -54,14 +63,7 @@ impl QuestScript for HotSprings {
         &[]
     }
     fn attack_npcs(&self) -> &[i32] {
-        &[
-            BANDERSNATCHLING,
-            FLAVA,
-            ATROXSPAWN,
-            NEPENTHES,
-            ATROX,
-            BANDERSNATCH,
-        ]
+        ATTACK_NPCS
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {

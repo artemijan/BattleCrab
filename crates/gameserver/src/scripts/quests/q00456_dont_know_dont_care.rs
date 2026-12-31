@@ -4,8 +4,13 @@
 //! 80; a command channel of eighteen has to bring each down, and all who
 //! fought may take from the corpse. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{AcceptOnce, Show},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const SEPARATED_SOUL: [i32; 8] = [32864, 32865, 32866, 32867, 32868, 32869, 32870, 32891];
@@ -72,6 +77,32 @@ fn reward(ctx: &mut QuestCtx) {
         &[&player, &name],
     );
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32864-03.html")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32864-04.htm", Show),
+    ("32864-05.htm", Show),
+    ("32864-06.htm", Show),
+    ("32864-07.htm", AcceptOnce(&[])),
+];
+
+const TALK_NPCS: &[i32] = &[
+    32864,
+    32865,
+    32866,
+    32867,
+    32868,
+    32869,
+    32870,
+    32891,
+    DRAKE_LORD_CORPSE,
+    BEHEMOTH_LEADER_CORPSE,
+    DRAGON_BEAST_CORPSE,
+];
+
 pub struct Q00456DontKnowDontCare;
 
 impl QuestScript for Q00456DontKnowDontCare {
@@ -92,19 +123,7 @@ impl QuestScript for Q00456DontKnowDontCare {
     }
 
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            32864,
-            32865,
-            32866,
-            32867,
-            32868,
-            32869,
-            32870,
-            32891,
-            DRAKE_LORD_CORPSE,
-            BEHEMOTH_LEADER_CORPSE,
-            DRAGON_BEAST_CORPSE,
-        ]
+        TALK_NPCS
     }
 
     fn kill_npcs(&self) -> &[i32] {
@@ -123,37 +142,18 @@ impl QuestScript for Q00456DontKnowDontCare {
         &ESSENCES
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "32864-03.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32864-04.htm" | "32864-05.htm" | "32864-06.htm" => {}
-            "32864-07.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
-                }
-                ctx.start_quest();
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("32864-02.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today("32864-02.html") {
+            return Some(answer);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (_, _) if ctx.is_created() => "32864-01.htm",

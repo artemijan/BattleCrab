@@ -3,7 +3,17 @@
 //! player to Vent at Windmill Hill, who wants seven Lizardmen, five Vaku Orcs
 //! and five badges off the spiders; Schunain pays.
 
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::{Levels, NotRace},
+    Press::{AcceptWith, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, SetCond, SetCondQuietly},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10333_DisappearedSakum";
@@ -25,6 +35,41 @@ const BADGE: i32 = 17583;
 const MIN_LEVEL: i32 = 18;
 const MAX_LEVEL: i32 = 40;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "30332-09.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "30332-10.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("30332-02.htm", Show),
+    ("30332-03.htm", Show),
+    ("30332-04.htm", Show),
+    ("33176-02.html", Show),
+    ("33508-02.html", Show),
+    // arrow hack
+    (
+        "30332-05.html",
+        AcceptWith(&[SetCondQuietly(2), SetCondQuietly(1)]),
+    ),
+    ("33176-03.html", Do(1, &[SetCond(2)])),
+    ("33508-03.html", Do(3, &[ExpSp(180000, 43), Finish])),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (BATHIS, Created, "30332-01.htm"),
+    (BATHIS, Started, "30332-07.html"),
+    (BATHIS, Completed, "30332-08.html"),
+    (VENT, At(1), "33176-01.html"),
+    (VENT, At(2), "33176-04.html"),
+    (VENT, At(3), "33176-05.html"),
+    (VENT, Completed, "33176-06.html"),
+    (SCHUNAIN, At(3), "33508-01.html"),
+    (ANY, Completed, "33508-04.html"),
+];
 
 pub struct Q10333DisappearedSakum;
 
@@ -55,46 +100,12 @@ impl QuestScript for Q10333DisappearedSakum {
         &[BADGE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("30332-09.html".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "30332-10.html")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "30332-02.htm" | "30332-03.htm" | "30332-04.htm" | "33176-02.html"
-            | "33508-02.html" => Some(event.to_string()),
-            "30332-05.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                    ctx.set_cond(2, false); // arrow hack
-                    ctx.set_cond(1, false);
-                }
-                Some(event.to_string())
-            }
-            "33176-03.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-                Some(event.to_string())
-            }
-            "33508-03.html" if ctx.is_cond(3) => {
-                ctx.add_exp_and_sp(180000, 43);
-                ctx.exit_quest(false, true);
-                Some(event.to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -130,44 +141,11 @@ impl QuestScript for Q10333DisappearedSakum {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let mut html = ctx.no_quest_html();
-        if ctx.is_created() {
-            if ctx.npc_id == BATHIS {
-                html = "30332-01.htm".to_string();
-            }
-        } else if ctx.is_started() {
-            let page = match (ctx.npc_id, ctx.cond()) {
-                (BATHIS, 0) => Some("30332-06.html"),
-                (BATHIS, _) => Some("30332-07.html"),
-                (VENT, 1) => Some("33176-01.html"),
-                (VENT, 2) => Some("33176-04.html"),
-                (VENT, 3) => Some("33176-05.html"),
-                (SCHUNAIN, 3) => Some("33508-01.html"),
-                _ => None,
-            };
-            if let Some(page) = page {
-                html = page.to_string();
-            }
-        } else {
-            html = match ctx.npc_id {
-                BATHIS => "30332-08.html",
-                VENT => "33176-06.html",
-                _ => "33508-04.html",
-            }
-            .to_string();
-        }
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if ctx.is_started() && ctx.is_cond(2) {
-            return vec![
-                (LIZARDMEN, false, ctx.get_int(&killed(LIZARDMEN))),
-                (VAKU_ORC, false, ctx.get_int(&killed(VAKU_ORC))),
-            ];
-        }
-        Vec::new()
+        kills::log_counted(ctx, 2, "killed_", &[LIZARDMEN, VAKU_ORC])
     }
 }

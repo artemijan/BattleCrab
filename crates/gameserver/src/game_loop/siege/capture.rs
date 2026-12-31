@@ -53,12 +53,7 @@ const HERO_ACTION_CASTLE_TAKEN: i32 = 3;
 pub(super) fn record_castle_taken_for_nobles(world: &mut World, clan_id: i32, castle_id: i32) {
     let nobles: Vec<i32> = crate::game_loop::clans::online_members(world, clan_id)
         .into_iter()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<Player>(oid)
-                .is_some_and(|p| p.is_noble)
-        })
+        .filter(|oid| world.comp_is::<Player>(*oid, |p| p.is_noble))
         .collect();
     for char_id in nobles {
         crate::game_loop::olympiad::record_hero_diary(
@@ -134,7 +129,7 @@ pub(crate) fn set_castle_owner(world: &mut World, castle_id: i32, new_clan_id: i
             castle_id: 0,
         });
         // Strip the castle's residential skills from its online members.
-        crate::game_loop::clans::strip_residential_skills_from_clan(world, old, castle_id);
+        crate::game_loop::clans::set_residential_skills_of_clan(world, old, castle_id, false);
     }
     // `updateOwnerInDB(clan)`: the captor holds the castle, and its members
     // hear about it — the refreshed pledge window and the victory fanfare.
@@ -165,7 +160,7 @@ pub(crate) fn set_castle_owner(world: &mut World, castle_id: i32, new_clan_id: i
     }
 
     // …and grant the captor's members the castle's residential skills.
-    crate::game_loop::clans::grant_residential_skills_to_clan(world, new_clan_id, castle_id);
+    crate::game_loop::clans::set_residential_skills_of_clan(world, new_clan_id, castle_id, true);
 }
 
 /// Java `Castle.removeOwner(clan)` (`//castlemanage takeCastle`): the clan
@@ -178,7 +173,7 @@ pub(crate) fn set_castle_owner(world: &mut World, castle_id: i32, new_clan_id: i
 /// called).
 pub(crate) fn remove_castle_owner(world: &mut World, castle_id: i32, clan_id: i32) {
     super::treasury::remove_circlets_from_clan(world, clan_id, castle_id);
-    crate::game_loop::clans::strip_residential_skills_from_clan(world, clan_id, castle_id);
+    crate::game_loop::clans::set_residential_skills_of_clan(world, clan_id, castle_id, false);
     if let Some(c) = world.clans.get_mut(&clan_id) {
         c.castle_id = 0;
     }

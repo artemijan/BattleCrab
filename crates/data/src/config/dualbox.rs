@@ -10,7 +10,7 @@
 
 use rustc_hash::FxHashMap;
 
-use commons::config::PropertiesParser;
+use commons::config::{IniSection, PropertiesParser};
 
 pub const DUALBOX_CHECK_CONFIG_FILE: &str = "config/Custom/DualboxCheck.ini";
 
@@ -37,11 +37,17 @@ pub struct DualboxConfig {
 }
 
 impl DualboxConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, DUALBOX_CHECK_CONFIG_FILE))
+    /// The event cap for one address: the global limit plus the whitelist's
+    /// extra allowance (Java `max + DUALBOX_CHECK_WHITELIST.getOrDefault(…, 0)`).
+    pub fn event_limit_for(&self, ip: &str) -> i32 {
+        self.max_event_participants_per_ip + self.whitelist.get(ip).copied().unwrap_or(0)
     }
+}
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+impl IniSection for DualboxConfig {
+    const FILE: &'static str = DUALBOX_CHECK_CONFIG_FILE;
+
+    fn from_parser(p: &PropertiesParser) -> Self {
         let whitelist = parse_whitelist(&p.get_string("DualboxCheckWhitelist", ""));
         Self {
             max_players_per_ip: p.get_int("DualboxCheckMaxPlayersPerIP", 0),
@@ -51,12 +57,6 @@ impl DualboxConfig {
             count_offline_traders: p.get_bool("DualboxCountOfflineTraders", false),
             whitelist,
         }
-    }
-
-    /// The event cap for one address: the global limit plus the whitelist's
-    /// extra allowance (Java `max + DUALBOX_CHECK_WHITELIST.getOrDefault(…, 0)`).
-    pub fn event_limit_for(&self, ip: &str) -> i32 {
-        self.max_event_participants_per_ip + self.whitelist.get(ip).copied().unwrap_or(0)
     }
 }
 

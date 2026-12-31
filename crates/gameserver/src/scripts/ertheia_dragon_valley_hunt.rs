@@ -5,14 +5,26 @@
 //!
 //! Each quest is a `const` of [`ErtheiaDragonValleyHunt`] in its own file.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills;
 
 const NAMO: i32 = 33973;
 /// The stones `33973-07.html` offers.
 const STONES: [i32; 6] = [9546, 9547, 9548, 9549, 9550, 9551];
 const ERTHEIA: i32 = 6;
 const KILLS: i32 = 200;
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33973-01.htm"),
+    (ANY, At(1), "33973-05.html"),
+    (ANY, Started, "33973-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 /// What differs between the northern hunt and the southern one.
 pub(super) struct ErtheiaDragonValleyHunt {
@@ -112,42 +124,15 @@ impl QuestScript for ErtheiaDragonValleyHunt {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        } else if ctx.is_created() {
-            "33973-01.htm"
-        } else if ctx.is_cond(1) {
-            "33973-05.html"
-        } else {
-            "33973-06.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return;
-        }
-        let count = ctx.get_int(self.count_var) + 1;
-        ctx.set_var(self.count_var, count.to_string());
-        if count >= KILLS {
-            ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::count_kill_at(ctx, 1, self.count_var, KILLS);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        let count = ctx.get_int(self.count_var);
-        if count > 0 {
-            vec![(self.subjugation, true, count)]
-        } else {
-            Vec::new()
-        }
+        kills::log_begun(ctx, 1, (self.subjugation, true), self.count_var)
     }
 }

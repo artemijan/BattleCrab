@@ -9,6 +9,7 @@ use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::items::item_is_equipped;
 use crate::game_loop::world::World;
+use data::model::components::summons::PetOf;
 use data::model::inventory::Inventory;
 use network::client_packets as cp;
 use network::server_packets;
@@ -525,12 +526,9 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     // `isPetItem()`: the collar of a pet that is out, or of the mount being
     // ridden, is refused; any other collar takes its pet row with it.
     if pet_item {
-        let out = crate::game_loop::servitor::pet_of(world, object_id).and_then(|pet| {
-            world
-                .objects
-                .get_component::<data::model::components::summons::PetOf>(&pet)
-                .map(|p| p.collar_object_id)
-        }) == Some(pkt.object_id);
+        let out = crate::game_loop::servitor::pet_of(world, object_id)
+            .and_then(|pet| world.comp_opt::<PetOf>(pet).map(|p| p.collar_object_id))
+            == Some(pkt.object_id);
         let ridden = world
             .objects
             .get_component::<data::model::Player>(&object_id)

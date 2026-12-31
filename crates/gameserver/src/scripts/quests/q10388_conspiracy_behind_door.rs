@@ -3,6 +3,12 @@
 //! passed from Elia to Kargos, Hichen and Razden of the Pagans, once, from 97.
 //! F176 on the start button. F237: any of the buttons paid at any step.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::MinLevel,
+    NO_QUEST, StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ELIA: i32 = 31329;
@@ -11,6 +17,23 @@ const HICHEN: i32 = 33820;
 const RAZDEN: i32 = 33803;
 const VISITORS_BADGE: i32 = 8064;
 const MIN_LEVEL: i32 = 97;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    // `addCondMinLevel(MIN_LEVEL, getNoQuestMsg(null))`: the no-quest page
+    // answers first, so the talk's own `nolvl.html` never shows.
+    (MinLevel(MIN_LEVEL), NO_QUEST),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ELIA, Created, "start.htm"),
+    (ELIA, At(1), "go.html"),
+    (KARGOS, At(1), "cond1.html"),
+    (HICHEN, At(2), "cond2.html"),
+    (RAZDEN, At(3), "cond3.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10388ConspiracyBehindDoor;
 
@@ -35,10 +58,8 @@ impl QuestScript for Q10388ConspiracyBehindDoor {
         &[ELIA, KARGOS, HICHEN, RAZDEN]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        // `addCondMinLevel(MIN_LEVEL, getNoQuestMsg(null))`: the no-quest page
-        // answers first, so the talk's own `nolvl.html` never shows.
-        (ctx.player_level() < MIN_LEVEL).then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -47,14 +68,7 @@ impl QuestScript for Q10388ConspiracyBehindDoor {
         }
         match event {
             "go.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "toCond2.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);
@@ -72,19 +86,7 @@ impl QuestScript for Q10388ConspiracyBehindDoor {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (ELIA, _) if ctx.is_created() => "start.htm",
-            (ELIA, 1) if ctx.is_started() => "go.html",
-            (KARGOS, 1) if ctx.is_started() => "cond1.html",
-            (HICHEN, 2) if ctx.is_started() => "cond2.html",
-            (RAZDEN, 3) if ctx.is_started() => "cond3.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

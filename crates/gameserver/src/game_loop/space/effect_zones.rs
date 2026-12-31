@@ -17,6 +17,7 @@
 
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
+use data::model::skill::active_buff::ActiveBuff;
 
 use crate::game_loop::helpers::spend_mp;
 use crate::game_loop::helpers::stat_add;
@@ -174,13 +175,8 @@ fn zone_occupants(world: &mut World, kind: ZoneKind) -> Vec<(usize, Vec<i32>)> {
 
 /// `Creature.getAffectedSkillLevel(skillId) >= level`.
 fn already_affected_at_least(world: &World, oid: i32, skill_id: i32, level: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::skills::Buffs>(&oid)
-        .is_some_and(|b| {
-            b.0.iter()
-                .any(|e| e.skill_id == skill_id && e.skill_level >= level)
-        })
+    let fits = |b: &ActiveBuff| b.skill_id == skill_id && b.skill_level >= level;
+    crate::game_loop::skills::abnormal::find_buff(world, oid, fits).is_some()
 }
 
 /// Per-zone cadence, shared by the effect and damage sweeps. Schedules the

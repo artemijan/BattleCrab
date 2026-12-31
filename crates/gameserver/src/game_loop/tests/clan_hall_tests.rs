@@ -458,7 +458,7 @@ fn bids_are_restored_at_boot() {
         &mut world,
         DbEvent::ClanHallBiddersLoaded {
             rows: vec![db::ClanHallBidRow {
-                hall_id: ONYX,
+                clan_hall_id: ONYX,
                 clan_id: 10,
                 bid: 100_000_000,
                 bid_time: 7,

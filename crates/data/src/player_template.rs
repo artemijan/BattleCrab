@@ -9,6 +9,8 @@
 //! remaining levels extrapolated, exactly as Java's "Generate missing stats
 //! automatically" loop does.
 
+use crate::model::inventory::PaperdollSlot;
+use commons::util::lookup;
 use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
@@ -186,27 +188,27 @@ impl PlayerTemplate {
     }
 }
 
-/// `<basePDef>`/`<baseMDef>` child tag → the `PaperdollSlot as usize` its base
-/// defense belongs to (Java's per-slot `_baseSlotDef` keys). Tags with no
-/// paperdoll slot (none here) are ignored.
+/// `<basePDef>`/`<baseMDef>` child tag → the slot its base defense belongs to
+/// (Java's per-slot `_baseSlotDef` keys).
+const DEF_SLOTS: [(&str, PaperdollSlot); 13] = [
+    ("chest", PaperdollSlot::Chest),
+    ("legs", PaperdollSlot::Legs),
+    ("head", PaperdollSlot::Head),
+    ("feet", PaperdollSlot::Feet),
+    ("gloves", PaperdollSlot::Gloves),
+    ("underwear", PaperdollSlot::Under),
+    ("cloak", PaperdollSlot::Cloak),
+    ("hair", PaperdollSlot::Hair),
+    ("rear", PaperdollSlot::REar),
+    ("lear", PaperdollSlot::LEar),
+    ("rfinger", PaperdollSlot::RFinger),
+    ("lfinger", PaperdollSlot::LFinger),
+    ("neck", PaperdollSlot::Neck),
+];
+
+/// The index of [`DEF_SLOTS`]' slot; `None` for a tag with no paperdoll slot.
 pub(crate) fn def_slot_index(tag: &str) -> Option<usize> {
-    use crate::model::inventory::PaperdollSlot;
-    Some(match tag {
-        "chest" => PaperdollSlot::Chest,
-        "legs" => PaperdollSlot::Legs,
-        "head" => PaperdollSlot::Head,
-        "feet" => PaperdollSlot::Feet,
-        "gloves" => PaperdollSlot::Gloves,
-        "underwear" => PaperdollSlot::Under,
-        "cloak" => PaperdollSlot::Cloak,
-        "hair" => PaperdollSlot::Hair,
-        "rear" => PaperdollSlot::REar,
-        "lear" => PaperdollSlot::LEar,
-        "rfinger" => PaperdollSlot::RFinger,
-        "lfinger" => PaperdollSlot::LFinger,
-        "neck" => PaperdollSlot::Neck,
-        _ => return None,
-    } as usize)
+    lookup(&DEF_SLOTS, tag).map(|slot| slot as usize)
 }
 
 fn table_get(table: &[f64], level: i32) -> f64 {

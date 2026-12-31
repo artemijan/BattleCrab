@@ -6,8 +6,8 @@
 use std::collections::BTreeMap;
 
 use commons::logsearch::StreamInfo;
-use commons::monitor::clients::ClientRecord;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 /// One sample line. Fields the sampler always writes are required, so a line
 /// from something that is not a monitor channel fails to parse instead of
@@ -25,10 +25,11 @@ pub struct WireSample {
     pub metrics: BTreeMap<String, i64>,
 }
 
-/// What one poll's response body held.
-#[derive(Debug, Default)]
-pub struct Parsed {
-    pub samples: Vec<WireSample>,
+/// What a poll's (`T` a [`WireSample`]) or a `clients` request's (§10, a
+/// [`ClientRecord`](commons::monitor::clients::ClientRecord)) response body held.
+#[derive(Debug)]
+pub struct Parsed<T> {
+    pub rows: Vec<T>,
     /// The channel's own `{"error":…}` line, if it sent one.
     pub error: Option<String>,
     /// Lines that were neither — counted, not fatal: one bad line must not
@@ -36,33 +37,15 @@ pub struct Parsed {
     pub malformed: usize,
 }
 
-pub fn parse_body(body: &str) -> Parsed {
-    let mut out = Parsed::default();
+pub fn parse_body<T: DeserializeOwned>(body: &str) -> Parsed<T> {
+    let mut out = Parsed {
+        rows: Vec::new(),
+        error: None,
+        malformed: 0,
+    };
     for line in body.lines().filter(|l| !l.trim().is_empty()) {
-        match serde_json::from_str::<WireSample>(line) {
-            Ok(s) => out.samples.push(s),
-            Err(_) => match error_of(line) {
-                Some(e) => out.error = Some(e),
-                None => out.malformed += 1,
-            },
-        }
-    }
-    out
-}
-
-/// What a `clients` response body held (§10).
-#[derive(Debug, Default)]
-pub struct ParsedClients {
-    pub clients: Vec<ClientRecord>,
-    pub error: Option<String>,
-    pub malformed: usize,
-}
-
-pub fn parse_clients(body: &str) -> ParsedClients {
-    let mut out = ParsedClients::default();
-    for line in body.lines().filter(|l| !l.trim().is_empty()) {
-        match serde_json::from_str::<ClientRecord>(line) {
-            Ok(c) => out.clients.push(c),
+        match serde_json::from_str(line) {
+            Ok(row) => out.rows.push(row),
             Err(_) => match error_of(line) {
                 Some(e) => out.error = Some(e),
                 None => out.malformed += 1,
@@ -141,9 +124,9 @@ mod tests {
         }
         .to_json_line("game_server");
 
-        let parsed = parse_body(&line);
+        let parsed = parse_body::<WireSample>(&line);
         assert_eq!(parsed.malformed, 0);
-        let s = &parsed.samples[0];
+        let s = &parsed.rows[0];
         assert_eq!(s.service, "game_server");
         assert_eq!(s.ts, 1_759_000_005_000);
         assert_eq!(s.started, 1_758_990_000_000);
@@ -158,8 +141,8 @@ mod tests {
         let body = format!(
             "{good}\nnot json\n{{\"ts\":1}}\n{good}\n{{\"error\":\"expected `since <epoch_ms>`\"}}\n"
         );
-        let parsed = parse_body(&body);
-        assert_eq!(parsed.samples.len(), 2);
+        let parsed = parse_body::<WireSample>(&body);
+        assert_eq!(parsed.rows.len(), 2);
         assert_eq!(parsed.malformed, 2);
         assert_eq!(parsed.error.as_deref(), Some("expected `since <epoch_ms>`"));
     }

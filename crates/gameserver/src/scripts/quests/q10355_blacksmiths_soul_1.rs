@@ -8,6 +8,9 @@
 //! Valley spawns (J, fixed: Java's list leaves half of them out), and the two
 //! leaders' kills too, as in Java.
 
+use crate::game_loop::quests::tables::{
+    Button, Cond::MinLevel, NO_QUEST, Press::Accept, StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -53,6 +56,13 @@ const KILL_NPCS: [i32; 18] = [
 ];
 const LEADERS: i32 = 5;
 const MONSTERS: i32 = 3000;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[("34095-01.htm", Accept)];
+
 pub struct Q10355BlacksmithsSoul1;
 
 impl QuestScript for Q10355BlacksmithsSoul1 {
@@ -84,28 +94,12 @@ impl QuestScript for Q10355BlacksmithsSoul1 {
         &[SHADOW_INGOT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34095-01.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

@@ -1,11 +1,8 @@
 use crate::game_loop::world::World;
-use data::model::components::space::Position;
+use data::model::components::space::{Collision, Position};
 
 pub fn position_of(world: &World, oid: i32) -> Option<(i32, i32, i32)> {
-    world
-        .objects
-        .get_component::<Position>(&oid)
-        .map(|p| (p.x, p.y, p.z))
+    world.comp_opt::<Position>(oid).map(|p| (p.x, p.y, p.z))
 }
 pub fn distance_2d(world: &World, a: i32, b: i32) -> Option<f64> {
     let (ax, ay, _) = position_of(world, a)?;
@@ -76,14 +73,11 @@ pub fn distance_2d_xy(tx: i32, ty: i32, cx: i32, cy: i32) -> f64 {
 /// target.collisionRadius`). A plain [`within_3d`] under-reaches for fat
 /// NPCs.
 pub fn within_3d_collision(world: &World, a: i32, b: i32, range: f64) -> bool {
-    use data::model::components::space::Collision;
-    let radius = |oid: &i32| {
-        world
-            .objects
-            .get_component::<Collision>(oid)
-            .map(|c| c.radius)
-            .unwrap_or(0.0)
-    };
-    let reach = range + radius(&a) + radius(&b);
+    let reach = range + collision_radius(world, a) + collision_radius(world, b);
     distance_3d(world, a, b).is_some_and(|d| d <= reach)
+}
+
+/// `getCollisionRadius()`; 0 for an object without a body.
+pub(crate) fn collision_radius(world: &World, oid: i32) -> f64 {
+    world.comp_or(oid, 0.0, |c: &Collision| c.radius)
 }

@@ -2,6 +2,7 @@
 //! passing player, and the spawn hook.
 
 use super::*;
+use data::model::components::combat::AttackState;
 
 /// An idle monster with random walk enabled wanders: with no target and
 /// inside its drift radius, the 1-in-30 roll fires and it moves to a random
@@ -240,10 +241,7 @@ fn mob_on_player(world: &mut World, oid: i32, x: i32, y: i32) {
 }
 
 fn is_swinging(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::combat::AttackState>(&oid)
-        .is_some_and(|st| st.attack_end_tick > world.tick)
+    world.comp_is::<AttackState>(oid, |st| st.attack_end_tick > world.tick)
 }
 
 /// `thinkAttack`: `if (npc.isMoving()) range *= 2;` — a mob still on the move

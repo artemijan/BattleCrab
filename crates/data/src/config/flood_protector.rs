@@ -21,15 +21,21 @@
 //! `ChatShout`/`ChatTrade` consult it only under `GlobalChatAllowed = global`,
 //! and this dist ships `on`. `Chat` is what limits shout and trade there.
 
-use commons::config::PropertiesParser;
+use enum_ordinalize::Ordinalize;
 
-pub const FLOOD_PROTECTOR_CONFIG_FILE: &str = "config/FloodProtector.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 /// The protector slots. The discriminant doubles as the index into
 /// `FloodProtectorsConfig::by_action` and into the per-client runtime state,
 /// so the two arrays cannot drift out of step with this list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///
+/// The variant's name is the ini key stem: `FloodProtector<stem>Interval` and
+/// friends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Ordinalize, strum::IntoStaticStr)]
+#[strum(const_into_str)]
 #[repr(usize)]
+#[ordinalize(variants(pub const ALL, doc = "Every slot, in discriminant order."))]
+#[ordinalize(variant_count(pub const COUNT, doc = "How many slots there are."))]
 pub enum FloodAction {
     UseItem = 0,
     RollDice,
@@ -52,126 +58,55 @@ pub enum FloodAction {
     ClanSearch,
 }
 
-/// Every slot, in discriminant order — the loader and the runtime state both
-/// walk this rather than repeating the list.
-pub const ALL_FLOOD_ACTIONS: [FloodAction; FloodAction::COUNT] = [
-    FloodAction::UseItem,
-    FloodAction::RollDice,
-    FloodAction::ItemPetSummon,
-    FloodAction::HeroVoice,
-    FloodAction::GlobalChat,
-    FloodAction::Subclass,
-    FloodAction::DropItem,
-    FloodAction::ServerBypass,
-    FloodAction::MultiSell,
-    FloodAction::Transaction,
-    FloodAction::Manufacture,
-    FloodAction::SendMail,
-    FloodAction::CharacterSelect,
-    FloodAction::ItemAuction,
-    FloodAction::PlayerAction,
-    FloodAction::Chat,
-    FloodAction::ClanSearch,
+/// Every slot with its default interval and burst, used when the key is absent,
+/// in discriminant order.
+///
+/// Java's slots have Java's **code** defaults, which are not always what the
+/// shipped ini says (`ServerBypass` defaults to 1 here but ships 5,
+/// `PlayerAction` defaults to 3 but ships 1): a missing key must land on the
+/// Java default, not on the dist value. Their burst is 1, Java's behaviour, and
+/// has no key. Of the two Java lacks, a chat macro sends its twelve lines at
+/// once, and the clan entry window asks for several lists as it opens.
+const DEFAULTS: [(FloodAction, i32, i32); FloodAction::COUNT] = [
+    (FloodAction::UseItem, 4, 1),
+    (FloodAction::RollDice, 42, 1),
+    (FloodAction::ItemPetSummon, 16, 1),
+    (FloodAction::HeroVoice, 100, 1),
+    (FloodAction::GlobalChat, 5, 1),
+    (FloodAction::Subclass, 20, 1),
+    (FloodAction::DropItem, 10, 1),
+    (FloodAction::ServerBypass, 1, 1),
+    (FloodAction::MultiSell, 1, 1),
+    (FloodAction::Transaction, 10, 1),
+    (FloodAction::Manufacture, 3, 1),
+    (FloodAction::SendMail, 100, 1),
+    (FloodAction::CharacterSelect, 30, 1),
+    (FloodAction::ItemAuction, 9, 1),
+    (FloodAction::PlayerAction, 3, 1),
+    (FloodAction::Chat, 5, 12),
+    (FloodAction::ClanSearch, 5, 10),
 ];
 
 impl FloodAction {
-    pub const COUNT: usize = 17;
-
     pub fn index(self) -> usize {
         self as usize
     }
 
-    /// The ini key stem: `FloodProtector<stem>Interval` and friends.
-    pub fn key_stem(self) -> &'static str {
-        match self {
-            FloodAction::UseItem => "UseItem",
-            FloodAction::RollDice => "RollDice",
-            FloodAction::ItemPetSummon => "ItemPetSummon",
-            FloodAction::HeroVoice => "HeroVoice",
-            FloodAction::GlobalChat => "GlobalChat",
-            FloodAction::Subclass => "Subclass",
-            FloodAction::DropItem => "DropItem",
-            FloodAction::ServerBypass => "ServerBypass",
-            FloodAction::MultiSell => "MultiSell",
-            FloodAction::Transaction => "Transaction",
-            FloodAction::Manufacture => "Manufacture",
-            FloodAction::SendMail => "SendMail",
-            FloodAction::CharacterSelect => "CharacterSelect",
-            FloodAction::ItemAuction => "ItemAuction",
-            FloodAction::PlayerAction => "PlayerAction",
-            FloodAction::Chat => "Chat",
-            FloodAction::ClanSearch => "ClanSearch",
-        }
-    }
-
     /// Java `FloodProtectorConfig.FLOOD_PROTECTOR_TYPE` — the name that leads
     /// every log line, kept verbatim so operator-facing output matches.
-    pub fn type_name(self) -> &'static str {
-        match self {
-            FloodAction::UseItem => "UseItemFloodProtector",
-            FloodAction::RollDice => "RollDiceFloodProtector",
-            FloodAction::ItemPetSummon => "ItemPetSummonFloodProtector",
-            FloodAction::HeroVoice => "HeroVoiceFloodProtector",
-            FloodAction::GlobalChat => "GlobalChatFloodProtector",
-            FloodAction::Subclass => "SubclassFloodProtector",
-            FloodAction::DropItem => "DropItemFloodProtector",
-            FloodAction::ServerBypass => "ServerBypassFloodProtector",
-            FloodAction::MultiSell => "MultiSellFloodProtector",
-            FloodAction::Transaction => "TransactionFloodProtector",
-            FloodAction::Manufacture => "ManufactureFloodProtector",
-            FloodAction::SendMail => "SendMailFloodProtector",
-            FloodAction::CharacterSelect => "CharacterSelectFloodProtector",
-            FloodAction::ItemAuction => "ItemAuctionFloodProtector",
-            FloodAction::PlayerAction => "PlayerActionFloodProtector",
-            FloodAction::Chat => "ChatFloodProtector",
-            FloodAction::ClanSearch => "ClanSearchFloodProtector",
-        }
-    }
-
-    /// Java's **code** default interval, used when the key is absent. These are
-    /// not always what the shipped ini says (`ServerBypass` defaults to 1 here
-    /// but ships 5, `PlayerAction` defaults to 3 but ships 1) — a missing key
-    /// must land on the Java default, not on the dist value.
-    fn default_interval(self) -> i32 {
-        match self {
-            FloodAction::UseItem => 4,
-            FloodAction::RollDice => 42,
-            FloodAction::ItemPetSummon => 16,
-            FloodAction::HeroVoice => 100,
-            FloodAction::GlobalChat => 5,
-            FloodAction::Subclass => 20,
-            FloodAction::DropItem => 10,
-            FloodAction::ServerBypass => 1,
-            FloodAction::MultiSell => 1,
-            FloodAction::Transaction => 10,
-            FloodAction::Manufacture => 3,
-            FloodAction::SendMail => 100,
-            FloodAction::CharacterSelect => 30,
-            FloodAction::ItemAuction => 9,
-            FloodAction::PlayerAction => 3,
-            FloodAction::Chat => 5,
-            FloodAction::ClanSearch => 5,
-        }
-    }
-
-    /// 1, Java's behaviour, for Java's slots, which have no `Burst` key. For the
-    /// two Java lacks, what is used when the key is absent. A chat macro sends its twelve lines at once,
-    /// and the clan entry window asks for several lists as it opens.
-    fn default_burst(self) -> i32 {
-        match self {
-            FloodAction::Chat => 12,
-            FloodAction::ClanSearch => 10,
-            _ => 1,
-        }
+    pub fn type_name(self) -> String {
+        format!("{}FloodProtector", self.into_str())
     }
 }
 
 /// `FloodProtector<X>PunishmentType` — Java compares the raw string against
 /// `"kick"`, `"ban"` and `"jail"`, so anything else (including the shipped
 /// `none`) applies no punishment at all.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, strum::EnumString)]
+#[strum(serialize_all = "lowercase")]
 pub enum FloodPunishment {
     #[default]
+    #[strum(serialize = "none", serialize = "")]
     None,
     /// Close the connection (Java `Disconnection.of(client).defaultSequence`).
     Kick,
@@ -183,20 +118,14 @@ pub enum FloodPunishment {
 
 impl FloodPunishment {
     fn parse(raw: &str) -> Self {
-        match raw {
-            "kick" => FloodPunishment::Kick,
-            "ban" => FloodPunishment::Ban,
-            "jail" => FloodPunishment::Jail,
-            "none" | "" => FloodPunishment::None,
-            other => {
-                // Java falls through its if/else chain silently; the warning is
-                // ours, so a typo'd punishment type is not mistaken for "off".
-                tracing::warn!(
-                    "FloodProtector: unknown PunishmentType '{other}' — no punishment applied."
-                );
-                FloodPunishment::None
-            }
-        }
+        raw.parse().unwrap_or_else(|_| {
+            // Java falls through its if/else chain silently; the warning is
+            // ours, so a typo'd punishment type is not mistaken for "off".
+            tracing::warn!(
+                "FloodProtector: unknown PunishmentType '{raw}' — no punishment applied."
+            );
+            FloodPunishment::None
+        })
     }
 }
 
@@ -244,10 +173,10 @@ impl Default for FloodProtectorsConfig {
     /// every interval and burst at its built-in value, no logging, no punishment.
     fn default() -> Self {
         let mut by_action = [FloodProtectorConfig::default(); FloodAction::COUNT];
-        for action in ALL_FLOOD_ACTIONS {
+        for (action, interval, burst) in DEFAULTS {
             by_action[action.index()] = FloodProtectorConfig {
-                interval: action.default_interval(),
-                burst: action.default_burst(),
+                interval,
+                burst,
                 ..Default::default()
             };
         }
@@ -256,42 +185,6 @@ impl Default for FloodProtectorsConfig {
 }
 
 impl FloodProtectorsConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(
-            root,
-            FLOOD_PROTECTOR_CONFIG_FILE,
-        ))
-    }
-
-    pub fn from_parser(p: &PropertiesParser) -> Self {
-        let mut by_action = [FloodProtectorConfig::default(); FloodAction::COUNT];
-        for action in ALL_FLOOD_ACTIONS {
-            let stem = action.key_stem();
-            by_action[action.index()] = FloodProtectorConfig {
-                interval: p.get_int(
-                    &format!("FloodProtector{stem}Interval"),
-                    action.default_interval(),
-                ),
-                // Only the slots Java lacks have the key.
-                burst: match action.default_burst() {
-                    1 => 1,
-                    burst => p.get_int(&format!("FloodProtector{stem}Burst"), burst),
-                },
-                log_flooding: p.get_bool(&format!("FloodProtector{stem}LogFlooding"), false),
-                punishment_limit: p.get_int(&format!("FloodProtector{stem}PunishmentLimit"), 0),
-                punishment_type: FloodPunishment::parse(
-                    p.get_string(&format!("FloodProtector{stem}PunishmentType"), "none")
-                        .trim(),
-                ),
-                // Java: `getInt(...) * 60000L` — the ini is in minutes.
-                punishment_time_millis: p.get_int(&format!("FloodProtector{stem}PunishmentTime"), 0)
-                    as i64
-                    * 60_000,
-            };
-        }
-        Self { by_action }
-    }
-
     pub fn get(&self, action: FloodAction) -> &FloodProtectorConfig {
         &self.by_action[action.index()]
     }
@@ -323,6 +216,36 @@ impl FloodProtectorsConfig {
     /// [`disabled`]: Self::disabled
     pub fn disable(&mut self, action: FloodAction) {
         self.by_action[action.index()].interval = 0;
+    }
+}
+
+impl IniSection for FloodProtectorsConfig {
+    const FILE: &'static str = "config/FloodProtector.ini";
+
+    fn from_parser(p: &PropertiesParser) -> Self {
+        let mut by_action = [FloodProtectorConfig::default(); FloodAction::COUNT];
+        for (action, interval, burst) in DEFAULTS {
+            let stem = action.into_str();
+            by_action[action.index()] = FloodProtectorConfig {
+                interval: p.get_int(&format!("FloodProtector{stem}Interval"), interval),
+                // Only the slots Java lacks have the key.
+                burst: match burst {
+                    1 => 1,
+                    burst => p.get_int(&format!("FloodProtector{stem}Burst"), burst),
+                },
+                log_flooding: p.get_bool(&format!("FloodProtector{stem}LogFlooding"), false),
+                punishment_limit: p.get_int(&format!("FloodProtector{stem}PunishmentLimit"), 0),
+                punishment_type: FloodPunishment::parse(
+                    p.get_string(&format!("FloodProtector{stem}PunishmentType"), "none")
+                        .trim(),
+                ),
+                // Java: `getInt(...) * 60000L` — the ini is in minutes.
+                punishment_time_millis: p.get_int(&format!("FloodProtector{stem}PunishmentTime"), 0)
+                    as i64
+                    * 60_000,
+            };
+        }
+        Self { by_action }
     }
 }
 
@@ -412,9 +335,8 @@ mod tests {
     /// through its own discriminant, or two protectors share one counter.
     #[test]
     fn every_action_indexes_its_own_slot() {
-        for (i, action) in ALL_FLOOD_ACTIONS.iter().enumerate() {
+        for (i, (action, ..)) in DEFAULTS.iter().enumerate() {
             assert_eq!(action.index(), i, "{} is misplaced", action.type_name());
         }
-        assert_eq!(ALL_FLOOD_ACTIONS.len(), FloodAction::COUNT);
     }
 }

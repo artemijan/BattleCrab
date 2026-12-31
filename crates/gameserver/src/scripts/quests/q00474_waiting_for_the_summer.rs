@@ -4,6 +4,7 @@
 //! the Frozen Labyrinth for Vishotsky. F176: the start button checks
 //! nothing; the port checks the level band.
 
+use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quests::adventurer_daily_hunt::{self, ADVENTURER};
 use data::model::quest::state;
@@ -21,6 +22,18 @@ const YETI_MEAT: i32 = 19492;
 const MIN_LEVEL: i32 = 60;
 const MAX_LEVEL: i32 = 64;
 const DROP_CHANCE: f64 = 0.16;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "")];
+
+const KILL_NPCS: &[i32] = &[
+    LOST_BUFFALO,
+    FROST_BUFFALO,
+    URSUS_CUB,
+    URSUS,
+    LOST_YETI,
+    FROST_YETI,
+];
 
 pub struct Q00474WaitingForTheSummer;
 
@@ -41,21 +54,14 @@ impl QuestScript for Q00474WaitingForTheSummer {
         &[ADVENTURER, VISHOTSKY]
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            LOST_BUFFALO,
-            FROST_BUFFALO,
-            URSUS_CUB,
-            URSUS,
-            LOST_YETI,
-            FROST_YETI,
-        ]
+        KILL_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[BUFFALO_MEAT, URSUS_MEAT, YETI_MEAT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

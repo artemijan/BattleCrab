@@ -2,19 +2,13 @@
 
 use std::time::Duration;
 
+use axum::Json;
 use axum::extract::State;
-use axum::{Json, Router};
 use serde::Serialize;
 use tokio::io::AsyncReadExt;
 
 use crate::error::ApiResult;
 use crate::state::AppState;
-
-pub fn router() -> Router<AppState> {
-    Router::new()
-        .route("/server/status", axum::routing::get(status))
-        .route("/health", axum::routing::get(health))
-}
 
 /// How long to wait on the status channel. It is a loopback read of one short
 /// line, so anything approaching this means the login server is wedged — which
@@ -55,7 +49,8 @@ pub struct GameServerStatus {
     pub max_players: i64,
 }
 
-async fn status(State(app): State<AppState>) -> ApiResult<Json<ServerStatus>> {
+/// `/server/status`.
+pub async fn status(State(app): State<AppState>) -> ApiResult<Json<ServerStatus>> {
     let servers = probe(&app.config.status_channel_address).await;
     // `online` requires a *game* server, not merely a reachable login server:
     // with login up and nothing linked, the client shows a server list nobody
@@ -126,7 +121,7 @@ pub(crate) fn parse_servers(body: &serde_json::Value) -> Vec<GameServerStatus> {
 }
 
 /// Liveness for the container orchestrator — does not touch the DB.
-async fn health() -> &'static str {
+pub async fn health() -> &'static str {
     "ok"
 }
 

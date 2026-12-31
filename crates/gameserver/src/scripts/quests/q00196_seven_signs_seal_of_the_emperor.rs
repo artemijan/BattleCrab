@@ -12,6 +12,10 @@
 //! gives one staff at a time. Java's script-wide busy flag is Iason's: he
 //! is busy while the merchant he summoned stands.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::sm_ids;
 
@@ -45,6 +49,15 @@ fn einhasad_lines(ctx: &QuestCtx) {
         sm_ids::BY_USING_THE_HOLY_WATER_OF_EINHASAD_OPEN_THE_DOOR_POSSESSED_BY_THE_CURSE_OF_FLAMES,
     );
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "30969-08.html"),
+    (
+        Finished(super::q00195_seven_signs_secret_ritual_of_the_priests::QUEST_NAME),
+        "30969-08.html",
+    ),
+];
 
 pub struct Q00196SevenSignsSealOfTheEmperor;
 
@@ -82,12 +95,8 @@ impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let refused = ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q00195_seven_signs_secret_ritual_of_the_priests::QUEST_NAME,
-            );
-        refused.then(|| "30969-08.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
@@ -117,14 +126,7 @@ impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
         let shown = match event {
             "30969-02.htm" | "30969-03.htm" | "30969-04.htm" => true,
             "30969-05.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 true
             }
             "ssq_mammon" if cond == 1 && ctx.npc_id == IASON_HEINE => {

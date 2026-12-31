@@ -95,6 +95,11 @@ pub struct Whisperers(pub rustc_hash::FxHashSet<i32>);
 pub struct FriendMemos(pub rustc_hash::FxHashMap<i32, String>);
 
 impl FriendMemos {
+    /// The memo on `other`, empty for none.
+    pub fn of(&self, other: i32) -> String {
+        self.0.get(&other).cloned().unwrap_or_default()
+    }
+
     /// Java `CharInfoTable.setFriendMemo`'s filter: a memo naming both
     /// "action" and "bypass" is dropped, and every `<...>` tag is cut out
     /// (`replaceAll("<.*?>", "")`; `.` stops at a line break).
@@ -127,7 +132,7 @@ pub struct Contacts(pub Vec<String>);
 
 /// The duel this player is currently in (`Player._isInDuel` → the duel id).
 /// Present from the countdown until the duel ends.
-#[derive(Component, Debug, Clone, Copy, Default)]
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DuelRef(pub u32);
 
 /// Quest progress (Java `Player._quests`), keyed by quest name — the same

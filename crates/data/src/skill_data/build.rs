@@ -14,16 +14,22 @@ mod utility;
 
 use super::CondScope;
 use super::EffectScope;
+use super::GapMap;
 use super::LeveledValues;
 use super::ParsedCondition;
 use super::ParsedEffect;
 use super::SkillGaps;
 use super::conditions::build_condition;
+use super::parsed_at;
 use super::record_unported_condition;
 use super::value_at;
 use crate::model::skill;
+use crate::model::skill::target::{AffectObject, AffectScope, TargetType};
+use commons::util::parse_list;
 
 use std::cell::RefCell;
+use std::str::FromStr;
+
 pub(crate) fn build_skill(
     id: i32,
     name: &str,
@@ -79,15 +85,14 @@ pub(crate) fn build_skill(
             value_at(values, "operateType", level),
             Some("A2" | "A3" | "A4" | "A5" | "A6" | "DA2" | "DA4" | "DA5")
         );
-        let target_type = match value_at(values, "targetType", level) {
-            Some(raw) => target_type_from_name(raw).unwrap_or_else(|| {
-                SkillGaps::record(&mut gaps.borrow_mut().target_types, raw, id);
-                skill::target::TargetType::Other
-            }),
-            // Java `set.getEnum("targetType", TargetType.class, SELF)`: 3,385
-            // active skills on this dist (item skills mostly) declare none.
-            None => skill::target::TargetType::Self_,
-        };
+        // Java `set.getEnum("targetType", TargetType.class, SELF)`: 3,385
+        // active skills on this dist (item skills mostly) declare none.
+        let target_type = parse_or_gap(
+            value_at(values, "targetType", level),
+            (TargetType::Self_, TargetType::Other),
+            &mut gaps.borrow_mut().target_types,
+            id,
+        );
         // `<abnormalVisualEffect>` is a `;`-separated list of enum names.
         let abnormal_visuals: Vec<i16> = value_at(values, "abnormalVisualEffect", level)
             .unwrap_or("")
@@ -115,8 +120,19 @@ pub(crate) fn build_skill(
         let trait_type = value_at(values, "trait", level)
             .map(crate::model::skill::traits::TraitType::from_xml)
             .unwrap_or_default();
-        let affect_scope = affect_scope_of(values, level, id, gaps);
-        let affect_object = affect_object_of(values, level, id, gaps);
+        // Absent, the scope is SINGLE and the object ALL (Java's `Skill` ctor).
+        let affect_scope = parse_or_gap(
+            value_at(values, "affectScope", level),
+            (AffectScope::Single, AffectScope::Other),
+            &mut gaps.borrow_mut().affect_scopes,
+            id,
+        );
+        let affect_object = parse_or_gap(
+            value_at(values, "affectObject", level),
+            (AffectObject::All, AffectObject::Other),
+            &mut gaps.borrow_mut().affect_objects,
+            id,
+        );
         let affect_range = get_i("affectRange", 0);
         // `<affectLimit>min-max</affectLimit>`; a bare value sets min only.
         let affect_limit = value_at(values, "affectLimit", level)
@@ -226,11 +242,7 @@ pub(crate) fn build_skill(
             cast_range: get_i("castRange", -1),
             effect_range: get_i("effectRange", -1),
             hit_time: get_i("hitTime", 0),
-            next_action: match value_at(values, "nextAction", level) {
-                Some("ATTACK") => crate::model::skill::NextAction::Attack,
-                Some("CAST") => crate::model::skill::NextAction::Cast,
-                _ => crate::model::skill::NextAction::None,
-            },
+            next_action: parsed_at(values, "nextAction", level).unwrap_or_default(),
             // `;`-separated abnormal type names, kept as strings because that
             // is how `abnormal_type` itself is stored — the comparison is a
             // name match, not an enum one.
@@ -343,9 +355,7 @@ pub(crate) fn build_skill(
             channeling_effects,
             start_effects,
             end_effects,
-            basic_property: value_at(values, "basicProperty", level)
-                .map(skill::BasicProperty::from_xml)
-                .unwrap_or_default(),
+            basic_property: parsed_at(values, "basicProperty", level).unwrap_or_default(),
             conditions: cond_scope(CondScope::General),
             target_conditions: cond_scope(CondScope::Target),
             passive_conditions: cond_scope(CondScope::Passive),
@@ -358,8 +368,7 @@ pub(crate) fn build_skill(
             channeling_start_ms: (get_f("channelingStart", 0.0) * 1000.0) as i32,
             // `<attributeType>FIRE</attributeType>` + `<attributeValue>20` — the skill's element for `calcAttributeBonus`. `NONE` and
             // unknown names read as no element, like Java's enum default.
-            attribute_type: value_at(values, "attributeType", level)
-                .and_then(crate::model::stats::Element::from_xml),
+            attribute_type: parsed_at(values, "attributeType", level),
             attribute_value: get_i("attributeValue", 0),
         }
     }
@@ -413,98 +422,18 @@ fn operate_type_of(
     }
 }
 
-/// `affectScope` defaults to SINGLE when absent (Java's Skill ctor). An
-/// unmapped name is recorded as a gap.
-fn affect_scope_of(
-    values: &LeveledValues,
-    level: i32,
+/// `raw` as one of `T`'s names. Absent, it reads as `absent`; an unmapped name
+/// is recorded as a gap and reads as `other`.
+fn parse_or_gap<T: FromStr>(
+    raw: Option<&str>,
+    (absent, other): (T, T),
+    unported: &mut GapMap,
     id: i32,
-    gaps: &RefCell<SkillGaps>,
-) -> skill::target::AffectScope {
-    match value_at(values, "affectScope", level) {
-        Some("RANGE") => skill::target::AffectScope::Range,
-        Some("POINT_BLANK") => skill::target::AffectScope::PointBlank,
-        Some("PARTY") => skill::target::AffectScope::Party,
-        Some("PLEDGE") => skill::target::AffectScope::Pledge,
-        Some("DEAD_PLEDGE") => skill::target::AffectScope::DeadPledge,
-        Some("DEAD_PARTY") => skill::target::AffectScope::DeadParty,
-        Some("DEAD_UNION") => skill::target::AffectScope::DeadUnion,
-        Some("FAN") => skill::target::AffectScope::Fan,
-        Some("FAN_PB") => skill::target::AffectScope::FanPointBlank,
-        Some("SQUARE") => skill::target::AffectScope::Square,
-        Some("SQUARE_PB") => skill::target::AffectScope::SquarePointBlank,
-        Some("RING_RANGE") => skill::target::AffectScope::RingRange,
-        Some("PARTY_PLEDGE") => skill::target::AffectScope::PartyPledge,
-        Some("DEAD_PARTY_PLEDGE") => skill::target::AffectScope::DeadPartyPledge,
-        Some("RANGE_SORT_BY_HP") => skill::target::AffectScope::RangeSortByHp,
-        Some("SUMMON_EXCEPT_MASTER") => skill::target::AffectScope::SummonExceptMaster,
-        Some("STATIC_OBJECT_SCOPE") => skill::target::AffectScope::StaticObject,
-        Some("VALAKAS_SCOPE") => skill::target::AffectScope::Valakas,
-        Some("WYVERN_SCOPE") => skill::target::AffectScope::Wyvern,
-        Some("SINGLE") | Some("NONE") | None => skill::target::AffectScope::Single,
-        other => {
-            if let Some(raw) = other {
-                SkillGaps::record(&mut gaps.borrow_mut().affect_scopes, raw, id);
-            }
-            skill::target::AffectScope::Other
-        }
-    }
-}
-
-/// `affectObject` defaults to ALL. An unmapped name is recorded as a gap.
-fn affect_object_of(
-    values: &LeveledValues,
-    level: i32,
-    id: i32,
-    gaps: &RefCell<SkillGaps>,
-) -> skill::target::AffectObject {
-    match value_at(values, "affectObject", level) {
-        Some("NOT_FRIEND") => skill::target::AffectObject::NotFriend,
-        Some("NOT_FRIEND_PC") => skill::target::AffectObject::NotFriendPc,
-        Some("FRIEND") => skill::target::AffectObject::Friend,
-        Some("FRIEND_PC") => skill::target::AffectObject::FriendPc,
-        Some("CLAN") => skill::target::AffectObject::Clan,
-        Some("UNDEAD_REAL_ENEMY") => skill::target::AffectObject::UndeadRealEnemy,
-        Some("INVISIBLE") => skill::target::AffectObject::Invisible,
-        Some("OBJECT_DEAD_NPC_BODY") => skill::target::AffectObject::DeadNpcBody,
-        Some("HIDDEN_PLACE") => skill::target::AffectObject::HiddenPlace,
-        Some("WYVERN_OBJECT") => skill::target::AffectObject::WyvernObject,
-        Some("ALL") | None => skill::target::AffectObject::All,
-        other => {
-            if let Some(raw) = other {
-                SkillGaps::record(&mut gaps.borrow_mut().affect_objects, raw, id);
-            }
-            skill::target::AffectObject::Other
-        }
-    }
-}
-
-/// Java's `TargetType` enum by name — a skill's `<targetType>` and the
-/// triggers' `targetType` param both read it.
-pub(super) fn target_type_from_name(raw: &str) -> Option<skill::target::TargetType> {
-    Some(match raw {
-        "SELF" => skill::target::TargetType::Self_,
-        "MY_PARTY" => skill::target::TargetType::MyParty,
-        "TARGET" => skill::target::TargetType::Target,
-        "ENEMY" => skill::target::TargetType::Enemy,
-        "ENEMY_ONLY" => skill::target::TargetType::EnemyOnly,
-        "ENEMY_NOT" => skill::target::TargetType::EnemyNot,
-        "NPC_BODY" => skill::target::TargetType::NpcBody,
-        "DOOR_TREASURE" => skill::target::TargetType::DoorTreasure,
-        "OTHERS" => skill::target::TargetType::Others,
-        "SUMMON" => skill::target::TargetType::Summon,
-        "OWNER_PET" => skill::target::TargetType::OwnerPet,
-        "HOLYTHING" => skill::target::TargetType::HolyThing,
-        "ARTILLERY" => skill::target::TargetType::Artillery,
-        "ADVANCE_BASE" => skill::target::TargetType::AdvanceBase,
-        "FORTRESS_FLAGPOLE" => skill::target::TargetType::FortressFlagpole,
-        "ITEM" => skill::target::TargetType::Item,
-        "MY_MENTOR" => skill::target::TargetType::MyMentor,
-        "WYVERN_TARGET" => skill::target::TargetType::WyvernTarget,
-        "PC_BODY" => skill::target::TargetType::PcBody,
-        "GROUND" => skill::target::TargetType::Ground,
-        "NONE" => skill::target::TargetType::None_,
-        _ => return None,
+) -> T {
+    let Some(raw) = raw else { return absent };
+    raw.parse().unwrap_or_else(|_| {
+        SkillGaps::record(unported, raw, id);
+        other
     })
 }
 
@@ -522,16 +451,15 @@ pub(super) fn semicolon_list(values: &LeveledValues, key: &str, level: i32) -> V
         .unwrap_or_default()
 }
 
+/// A param's `;` list of ids; empty when the param is absent.
+pub(super) fn id_list(values: &LeveledValues, key: &str, level: i32) -> Vec<i32> {
+    parse_list(value_at(values, key, level).unwrap_or_default(), ';')
+}
+
 /// The `instanceId` param: a `;` list that Java keeps in a set, so here it
 /// comes back sorted with duplicates dropped.
 pub(super) fn instance_id_set(params: &LeveledValues, level: i32) -> Vec<i32> {
-    let mut instance_ids: Vec<i32> = value_at(params, "instanceId", level)
-        .map(|v| {
-            v.split(';')
-                .filter_map(|id| id.trim().parse().ok())
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut instance_ids = id_list(params, "instanceId", level);
     instance_ids.sort_unstable();
     instance_ids.dedup();
     instance_ids

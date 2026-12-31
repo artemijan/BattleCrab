@@ -12,7 +12,7 @@
 //! and took what there was. The port checks for 180 and 360.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills::{self, PartyDrop};
 
 // NPC
 const FERRIS: i32 = 30847;
@@ -29,9 +29,16 @@ const IRON_COUNT: i64 = 5;
 const IRON_ORE_COUNT: i64 = 180;
 const COKES_COUNT: i64 = 360;
 
-fn has_materials(ctx: &QuestCtx) -> bool {
-    ctx.quest_items_count(IRON_ORE) >= IRON_ORE_COUNT && ctx.quest_items_count(COKES) >= COKES_COUNT
-}
+/// A coin flip decides.
+const DROPS: &[PartyDrop] = &[PartyDrop {
+    from: &[REINFORCED_IRON_GOLEM],
+    cond: 1,
+    item: REINFORCED_IRON,
+    needed: IRON_COUNT,
+    odds: Some((1, 2)),
+}];
+
+const MATERIALS: [(i32, i64); 2] = [(IRON_ORE, IRON_ORE_COUNT), (COKES, COKES_COUNT)];
 
 pub struct Q00036MakeASewingKit;
 
@@ -72,7 +79,7 @@ impl QuestScript for Q00036MakeASewingKit {
             match ctx.cond() {
                 1 => "30847-04.html".to_string(),
                 2 => "30847-05.html".to_string(),
-                3 if has_materials(ctx) => "30847-07.html".to_string(),
+                3 if ctx.holds_each(&MATERIALS) => "30847-07.html".to_string(),
                 3 => "30847-08.html".to_string(),
                 _ => ctx.no_quest_html(),
             }
@@ -103,7 +110,7 @@ impl QuestScript for Q00036MakeASewingKit {
                 ctx.set_cond(3, true);
             }
             "30847-09.html" => {
-                if !has_materials(ctx) {
+                if !ctx.holds_each(&MATERIALS) {
                     return Some("30847-10.html".to_string());
                 }
                 ctx.take_items(IRON_ORE, IRON_ORE_COUNT);
@@ -117,15 +124,6 @@ impl QuestScript for Q00036MakeASewingKit {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 1)`, then a coin flip.
-        if !ctx.retarget_random_party_member_on_cond(1) || ctx.roll(2) != 0 {
-            return;
-        }
-        ctx.give_items(REINFORCED_IRON, 1);
-        if ctx.quest_items_count(REINFORCED_IRON) >= IRON_COUNT {
-            ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::collect_for_one(ctx, DROPS);
     }
 }

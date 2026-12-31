@@ -8,10 +8,16 @@
 //! that call it.
 
 pub(super) mod balthus_awakening;
+pub(super) mod borrowed_pages;
+pub(super) mod dragon_slayer;
 pub(super) mod embryo_avengers;
 pub(super) mod exalted;
 pub(super) mod faction_daily;
 pub(super) mod istina;
 pub(super) mod kills;
+pub(super) mod mercenary_daily;
+pub(super) mod olympiad_daily;
 pub(super) mod residence_dungeon;
+pub(super) mod supply_missions;
 pub(super) mod talk;
+pub(super) mod tavern_tale;

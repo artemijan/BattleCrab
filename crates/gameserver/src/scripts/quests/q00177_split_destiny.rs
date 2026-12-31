@@ -111,15 +111,7 @@ impl QuestScript for Q00177SplitDestiny {
         match event {
             "33344-13.htm" | "33344-18.htm" | "32615-02.htm" | "33344-26.htm" => {}
             "33344-14.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     let index = classes(ctx).0;
                     ctx.set_var(VAR_SUB_INDEX, index.to_string());
                 }

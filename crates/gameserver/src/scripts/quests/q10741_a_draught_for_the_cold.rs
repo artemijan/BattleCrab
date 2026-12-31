@@ -3,6 +3,12 @@
 //! honey from the Honey Bees (each fills an empty jar) and ten cuts of meat
 //! from the Kikus, for Leira.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED,
+    Cond::{Levels, Race},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -21,6 +27,20 @@ const MIN_LEVEL: i32 = 10;
 const MAX_LEVEL: i32 = 20;
 /// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), ""),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33951-00.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (SIVANTHE, Created, "33951-01.htm"),
+    (SIVANTHE, At(1), "33951-04.html"),
+    (SIVANTHE, Completed, ALREADY_COMPLETED),
+    (LEIRA, At(2), "33952-01.html"),
+];
 
 pub struct Q10741ADraughtForTheCold;
 
@@ -47,11 +67,8 @@ impl QuestScript for Q10741ADraughtForTheCold {
         &[EMPTY_HONEY_JAR, SWEET_HONEY, NUTRITIOUS_MEAT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some(String::new());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33951-00.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -78,16 +95,8 @@ impl QuestScript for Q10741ADraughtForTheCold {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let html = match ctx.npc_id {
-            SIVANTHE if ctx.is_created() => "33951-01.htm".to_string(),
-            SIVANTHE if ctx.is_started() && ctx.is_cond(1) => "33951-04.html".to_string(),
-            SIVANTHE if ctx.is_completed() => ctx.already_completed_html(),
-            LEIRA if ctx.is_cond(2) => "33952-01.html".to_string(),
-            _ => ctx.no_quest_html(),
-        };
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

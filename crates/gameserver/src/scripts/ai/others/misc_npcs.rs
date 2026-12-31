@@ -82,7 +82,7 @@ impl QuestScript for ArenaManager {
                     HP_COST
                 };
                 if ctx.quest_items_count(ADENA_ID) < cost {
-                    send_no_adena(ctx);
+                    ctx.send_sm(network::server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
                     return None;
                 }
                 ctx.take_items(ADENA_ID, cost);
@@ -91,7 +91,7 @@ impl QuestScript for ArenaManager {
             }
             "Buff" => {
                 if ctx.quest_items_count(ADENA_ID) < BUFF_COST {
-                    send_no_adena(ctx);
+                    ctx.send_sm(network::server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
                     return None;
                 }
                 ctx.take_items(ADENA_ID, BUFF_COST);
@@ -122,15 +122,6 @@ impl QuestScript for ArenaManager {
             _ => None,
         }
     }
-}
-
-/// `SystemMessageId.YOU_DO_NOT_HAVE_ENOUGH_ADENA`.
-fn send_no_adena(ctx: &QuestCtx) {
-    crate::game_loop::helpers::send_sm_bare_to_client(
-        ctx.world,
-        ctx.client_id,
-        network::server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA,
-    );
 }
 
 /// `player.isInsideZone(ZoneId.PVP)`.

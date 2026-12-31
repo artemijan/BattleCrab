@@ -3,7 +3,9 @@
 
 use super::super::{FEAR_TICKS, value_at};
 use super::effect::Cx;
+use super::id_list;
 use crate::model::skill;
+use commons::util::parse_list;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx {
@@ -27,25 +29,16 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "BlockAction" => {
             // `<blockedActions>-2</blockedActions>` — Java
             // splits on ',' and parses each as an int.
-            let blocked_actions = value_at(params, "blockedActions", level)
-                .map(|v| {
-                    v.split(',')
-                        .filter_map(|a| a.trim().parse::<i32>().ok())
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default();
+            let blocked_actions = parse_list(
+                value_at(params, "blockedActions", level).unwrap_or_default(),
+                ',',
+            );
             vec![skill::effects::SkillEffect::BlockAction { blocked_actions }]
         }
         "BlockActions" => {
             // Java: a non-empty `allowedSkills` whitelist makes this
             // CONDITIONAL_BLOCK_ACTIONS instead.
-            let allowed_skills = value_at(params, "allowedSkills", level)
-                .map(|v| {
-                    v.split(';')
-                        .filter_map(|id| id.trim().parse::<i32>().ok())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let allowed_skills = id_list(params, "allowedSkills", level);
             vec![skill::effects::SkillEffect::BlockActions { allowed_skills }]
         }
         "Root" => vec![skill::effects::SkillEffect::Root],
@@ -107,12 +100,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             percent_to: cx.int_param("percentTo", 100),
         }],
         "BlockSkill" => {
-            let ints = |key: &str| -> Vec<i32> {
-                value_at(params, key, level)
-                    .map(|v| v.split(';').filter_map(|t| t.trim().parse().ok()).collect())
-                    .unwrap_or_default()
-            };
-            let (magic_types, skill_ids) = (ints("magicTypes"), ints("skillIds"));
+            let magic_types = id_list(params, "magicTypes", level);
+            let skill_ids = id_list(params, "skillIds", level);
             if magic_types.is_empty() && skill_ids.is_empty() {
                 Vec::new()
             } else {
@@ -125,7 +114,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `getString("disable")` has no default: no `disable`, no effect.
         "DisableSkill" => match value_at(params, "disable", level) {
             Some(v) => vec![skill::effects::SkillEffect::DisableSkill {
-                skill_ids: v.split(';').filter_map(|t| t.trim().parse().ok()).collect(),
+                skill_ids: parse_list(v, ';'),
             }],
             None => Vec::new(),
         },
@@ -205,13 +194,11 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     delay: cx.int_param("delay", 0),
                     animation_speed: cx.int_param("animationSpeed", 0),
                 },
-                fly_type: value_at(params, "type", level)
-                    .and_then(FlyType::from_name)
-                    .unwrap_or(if knock_down {
-                        FlyType::PushDownHorizontal
-                    } else {
-                        FlyType::PushHorizontal
-                    }),
+                fly_type: cx.parsed("type").unwrap_or(if knock_down {
+                    FlyType::PushDownHorizontal
+                } else {
+                    FlyType::PushHorizontal
+                }),
             }]
         }
         // `PullBack.java` — `delay` defaults to `speed`, `type` to
@@ -219,8 +206,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "PullBack" => {
             let speed = cx.int_param("speed", 0);
             vec![skill::effects::SkillEffect::PullBack {
-                fly_type: value_at(params, "type", level)
-                    .and_then(crate::enums::FlyType::from_name)
+                fly_type: cx
+                    .parsed("type")
                     .unwrap_or(crate::enums::FlyType::WarpForward),
                 timing: skill::effects::FlyTiming {
                     speed,
@@ -233,9 +220,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "Blink" => vec![skill::effects::SkillEffect::Blink {
             angle: cx.int_param("angle", 0),
             range: cx.int_param("range", 0),
-            fly_type: value_at(params, "flyType", level)
-                .and_then(crate::enums::FlyType::from_name)
-                .unwrap_or(crate::enums::FlyType::Dummy),
+            fly_type: cx.parsed("flyType").unwrap_or(crate::enums::FlyType::Dummy),
             timing: skill::effects::FlyTiming {
                 speed: cx.int_param("speed", 0),
                 delay: cx.int_param("delay", 0),

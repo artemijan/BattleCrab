@@ -1,5 +1,6 @@
 //! Mail, block lists and the moderation-row reads.
 
+use super::{load, load_or_empty};
 use commons::util::now_millis;
 use data::model::char_data::ItemRow;
 use entities::entity;
@@ -19,12 +20,10 @@ pub(crate) async fn load_mail(
 
     // The flag columns are enum('true','false') text; older rows may carry '1'.
     let truthy = |v: &str| v.eq_ignore_ascii_case("true") || v == "1";
-    let messages = entity::messages::Entity::find()
-        .order_by_asc(entity::messages::Column::Expiration)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|r| Message {
+    let messages = load(
+        db,
+        entity::messages::Entity::find().order_by_asc(entity::messages::Column::Expiration),
+        |r| Message {
             id: r.message_id,
             sender_id: r.sender_id,
             receiver_id: r.receiver_id,
@@ -41,8 +40,9 @@ pub(crate) async fn load_mail(
             item_id: r.item_id,
             enchant_lvl: r.enchant_lvl,
             elementals: parse_elementals(r.elementals.as_deref()),
-        })
-        .collect();
+        },
+    )
+    .await?;
 
     let mut by_message: rustc_hash::FxHashMap<i32, Vec<ItemRow>> = rustc_hash::FxHashMap::default();
     let rows = entity::items::Entity::find()
@@ -59,21 +59,10 @@ pub(crate) async fn load_mail(
 /// have already expired (Java skips them, counting them as "expired"). Returns
 /// `(next_id, rows)` — `next_id` seeds the game-thread id allocator. Fail-open
 /// (empty) if the table is absent, like a minimal test schema.
-/// Java `BotReportTable.loadReportedCharData` — every stored report row.
-/// Fail-open (empty) if the table is absent, like the other boot loaders.
-pub(crate) async fn load_bot_reports(db: &DatabaseConnection) -> Vec<(i32, i32, i64)> {
-    entity::bot_reported_char_data::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| (r.bot_id, r.reporter_id, r.report_date))
-        .collect()
-}
 pub(crate) async fn load_punishments(
     db: &DatabaseConnection,
 ) -> (i32, Vec<data::model::punishment::Punishment>) {
-    use data::model::punishment::{Punishment, PunishmentAffect, PunishmentType};
+    use data::model::punishment::Punishment;
 
     let now = now_millis();
     let all = entity::punishments::Entity::find()
@@ -83,8 +72,8 @@ pub(crate) async fn load_punishments(
     let rows: Vec<Punishment> = all
         .iter()
         .filter_map(|row| {
-            let affect = PunishmentAffect::from_name(&row.affect)?;
-            let ptype = PunishmentType::from_name(&row.r#type)?;
+            let affect = row.affect.parse().ok()?;
+            let ptype = row.r#type.parse().ok()?;
             // Java's `load` skips already-expired rows.
             if row.expiration > 0 && now > row.expiration {
                 return None;
@@ -141,25 +130,21 @@ pub(crate) async fn load_all_block_lists(
 pub(crate) async fn load_mentees(
     db: &DatabaseConnection,
 ) -> (Vec<(i32, i32)>, Vec<(i32, String, i32, i32)>) {
-    let pairs: Vec<(i32, i32)> = entity::character_mentees::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| (r.mentor_id, r.char_id))
-        .collect();
+    let pairs: Vec<(i32, i32)> =
+        load_or_empty(db, entity::character_mentees::Entity::find(), |r| {
+            (r.mentor_id, r.char_id)
+        })
+        .await;
     let ids: std::collections::BTreeSet<i32> = pairs.iter().flat_map(|&(a, b)| [a, b]).collect();
     if ids.is_empty() {
         return (pairs, Vec::new());
     }
-    let infos = entity::characters::Entity::find()
-        .filter(entity::characters::Column::CharId.is_in(ids))
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|c| (c.char_id, c.char_name, c.base_class, c.level.unwrap_or(1)))
-        .collect();
+    let infos = load_or_empty(
+        db,
+        entity::characters::Entity::find().filter(entity::characters::Column::CharId.is_in(ids)),
+        |c| (c.char_id, c.char_name, c.base_class, c.level.unwrap_or(1)),
+    )
+    .await;
     (pairs, infos)
 }
 
@@ -184,15 +169,14 @@ fn parse_elementals(text: Option<&str>) -> [i32; 6] {
 /// new rooms at the end, so the order flipped on every restart and the
 /// overflow dropped the newest restored room; this returns them oldest first.
 pub(crate) async fn load_party_matching_history(db: &DatabaseConnection) -> Vec<(String, String)> {
-    let mut rows: Vec<(String, String)> = entity::party_matching_history::Entity::find()
-        .order_by_desc(entity::party_matching_history::Column::Id)
-        .limit(data::model::matching_room::HISTORY_SIZE as u64)
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| (r.title.unwrap_or_default(), r.leader.unwrap_or_default()))
-        .collect();
+    let mut rows: Vec<(String, String)> = load_or_empty(
+        db,
+        entity::party_matching_history::Entity::find()
+            .order_by_desc(entity::party_matching_history::Column::Id)
+            .limit(data::model::matching_room::HISTORY_SIZE as u64),
+        |r| (r.title.unwrap_or_default(), r.leader.unwrap_or_default()),
+    )
+    .await;
     rows.reverse();
     rows
 }

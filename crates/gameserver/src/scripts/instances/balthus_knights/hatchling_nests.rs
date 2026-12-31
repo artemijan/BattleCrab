@@ -33,7 +33,7 @@ const ATTACK_A_HATCHLING: i32 = 1_803_473;
 const OPEN_THE_SKILL_WINDOW: i32 = 1_803_435;
 const USE_A_SKILL: i32 = 1_803_461;
 
-fn attack_a_hatchling(ctx: &QuestCtx, world: i32) {
+fn attack_a_hatchling(ctx: &mut QuestCtx, world: i32) {
     ctx.instance_screen_message_npc_string(
         world,
         ATTACK_A_HATCHLING,
@@ -159,12 +159,7 @@ impl QuestScript for HatchlingCage {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event == "enterInstance"
-            && ctx.with_other_quest(CAGE_QUEST, |q| q.is_started()) == Some(true)
-        {
-            ctx.enter_instance(CAGE);
-        }
-        None
+        super::enter_for_quest(ctx, event, CAGE_QUEST, CAGE)
     }
 
     fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, _first_enter: bool) {

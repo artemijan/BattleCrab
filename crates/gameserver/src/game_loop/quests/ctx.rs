@@ -140,6 +140,13 @@ impl<'w> QuestCtx<'w> {
         }
     }
 
+    /// Does something others can see, unless this is a probe.
+    pub(super) fn act<R>(&mut self, act: impl FnOnce(&mut Self) -> R) {
+        if !self.simulated {
+            act(self);
+        }
+    }
+
     /// `onAttack` context: the skill that struck (Java's `Skill skill`) — `None`
     /// for a melee swing. Meaningful only inside [`QuestScript::on_attack`].
     pub fn attack_skill_id(&self) -> Option<i32> {

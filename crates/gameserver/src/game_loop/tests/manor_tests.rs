@@ -500,44 +500,52 @@ fn manor_state_loads_at_boot() {
         DbEvent::ManorLoaded {
             production: vec![
                 // Known seed, current period.
-                db::ManorProductionRow {
+                db::ManorRow {
                     castle_id: 1,
-                    seed_id: 5016,
-                    amount: 500,
-                    start_amount: 500,
-                    price: 3,
                     next_period: false,
+                    line: SeedProduction {
+                        seed_id: 5016,
+                        amount: 500,
+                        start_amount: 500,
+                        price: 3,
+                    },
                 },
                 // Unknown seed → dropped.
-                db::ManorProductionRow {
+                db::ManorRow {
                     castle_id: 1,
-                    seed_id: 999_999,
-                    amount: 1,
-                    start_amount: 1,
-                    price: 1,
                     next_period: false,
+                    line: SeedProduction {
+                        seed_id: 999_999,
+                        amount: 1,
+                        start_amount: 1,
+                        price: 1,
+                    },
                 },
             ],
             procure: vec![
                 // Known crop, next period.
-                db::ManorProcureRow {
+                db::ManorRow {
                     castle_id: 1,
-                    crop_id: 5073,
-                    amount: 20,
-                    start_amount: 20,
-                    price: 9,
-                    reward_type: 1,
                     next_period: true,
+                    line: CropProcure {
+                        crop_id: 5073,
+                        amount: 20,
+                        start_amount: 20,
+                        price: 9,
+                        reward_type: 1,
+                    },
                 },
                 // Unknown crop → dropped.
-                db::ManorProcureRow {
+                db::ManorRow {
                     castle_id: 1,
-                    crop_id: 999_998,
-                    amount: 1,
-                    start_amount: 1,
-                    price: 1,
-                    reward_type: 0,
                     next_period: true,
+                    line: CropProcure {
+                        crop_id: 999_998,
+                        amount: 1,
+                        start_amount: 1,
+                        price: 1,
+                        reward_type: 0,
+                    },
                 },
             ],
         },
@@ -1196,7 +1204,7 @@ fn the_manor_autosave_writes_every_castle_and_re_arms() {
                 castle_id,
                 production
                     .iter()
-                    .map(|row| (row.seed_id, row.next_period))
+                    .map(|row| (row.line.seed_id, row.next_period))
                     .collect(),
             )),
             _ => None,

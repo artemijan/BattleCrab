@@ -44,7 +44,10 @@ pub enum SkillFly {
 /// Java `TargetType`, scoped to the single-target types the cast pipeline
 /// resolves (see `resolve_cast_target`) plus a catch-all so unhandled skills
 /// still load instead of failing to parse.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum TargetType {
     /// `SELF`: always the caster.
     Self_,
@@ -124,6 +127,7 @@ pub enum TargetType {
     /// a castle's Holy Artifact (`isArtefact()`). What the clan leader's
     /// Imprint of Light / Darkness (19034 / 19035) and Seal of Ruler (246) are
     /// cast on to take a castle.
+    #[strum(serialize = "HOLYTHING")]
     HolyThing,
     /// `ARTILLERY` (`targethandlers/Artillery.java`): the selection, if it is
     /// a standing door the caster may attack and that belongs to a residence
@@ -147,6 +151,7 @@ pub enum TargetType {
     /// `WYVERN_TARGET` (`targethandlers/WyvernTarget.java`): `return null`.
     WyvernTarget,
     /// A name with no Java handler. Nothing on this dist reads as this.
+    #[strum(disabled)]
     Other,
 }
 
@@ -167,9 +172,13 @@ impl TargetType {
 /// `FAN`/`FAN_PB` (163+16, 5 learnable), `SQUARE`/`SQUARE_PB` (35+17),
 /// `RING_RANGE` (18) and the `DEAD_*` family — and the seven narrow ones
 /// below, none of which has a learnable carrier on this dist.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum AffectScope {
     /// `SINGLE` (and the `NONE`/absent default): only the primary target.
+    #[strum(serialize = "SINGLE", serialize = "NONE")]
     Single,
     /// `RANGE`: everything within `affect_range` of the **target**.
     Range,
@@ -185,11 +194,13 @@ pub enum AffectScope {
     Fan,
     /// `FAN_PB`: FAN minus the corpse-target exemption and the primary
     /// target's affect-object bypass ("without taking target into account").
+    #[strum(serialize = "FAN_PB")]
     FanPointBlank,
     /// `SQUARE`: a `fan_range[2]` × `fan_range[3]` rectangle extending from
     /// the caster along their heading.
     Square,
     /// `SQUARE_PB`: SQUARE, related as FAN_PB is to FAN.
+    #[strum(serialize = "SQUARE_PB")]
     SquarePointBlank,
     /// `RING_RANGE`: an annulus around the **target** — inside `affect_range`
     /// but outside `fan_range[2]`. The epicenter target itself is never
@@ -216,20 +227,27 @@ pub enum AffectScope {
     /// owner's servitors, never the owner.
     SummonExceptMaster,
     /// `STATIC_OBJECT_SCOPE` (Nornil's Power 2353): doors in range.
+    #[strum(serialize = "STATIC_OBJECT_SCOPE")]
     StaticObject,
     /// `VALAKAS_SCOPE` (Valakas Meteor Storm 4690) / `WYVERN_SCOPE` (Wyvern
     /// Breath 4289): both Java handlers are an empty body under a "TODO
     /// Unknown affect scope", so the cast affects **nobody**.
+    #[strum(serialize = "VALAKAS_SCOPE")]
     Valakas,
+    #[strum(serialize = "WYVERN_SCOPE")]
     Wyvern,
     /// A name with no Java handler — treated as [`AffectScope::Single`].
     /// Nothing on this dist reads as this.
+    #[strum(disabled)]
     Other,
 }
 
 /// Java `AffectObject` (`handlers/targethandlers/affectobject/*`) — the
 /// friend/foe filter applied to each candidate an [`AffectScope`] sweeps up.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum AffectObject {
     /// `ALL`: no filtering.
     All,
@@ -260,6 +278,7 @@ pub enum AffectObject {
     /// `OBJECT_DEAD_NPC_BODY` (Sweeper Festival 444) — not yourself,
     /// `isNpc() && isDead()`. The one filter `PointBlank.java` exempts from
     /// its dead-candidate drop.
+    #[strum(serialize = "OBJECT_DEAD_NPC_BODY")]
     DeadNpcBody,
     /// `HIDDEN_PLACE` (Nornil's Power 2353) — Java's handler is a bare
     /// `return false` under a "What is this?" TODO, so nothing ever passes.
@@ -269,5 +288,6 @@ pub enum AffectObject {
     WyvernObject,
     /// A name with no Java handler — no filtering, like Java's null-handler
     /// path. Nothing on this dist reads as this.
+    #[strum(disabled)]
     Other,
 }

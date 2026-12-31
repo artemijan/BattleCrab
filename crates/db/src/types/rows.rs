@@ -41,27 +41,16 @@ pub struct MailRow {
     pub elementals: [i32; 6],
 }
 
-/// One `castle_manor_production` row — a seed the manor sells.
+/// One row of `castle_manor_production` (`L` a [`SeedProduction`]) or of
+/// `castle_manor_procure` (a [`CropProcure`]).
+///
+/// [`SeedProduction`]: data::model::manor::SeedProduction
+/// [`CropProcure`]: data::model::manor::CropProcure
 #[derive(Debug, Clone)]
-pub struct ManorProductionRow {
+pub struct ManorRow<L> {
     pub castle_id: i32,
-    pub seed_id: i32,
-    pub amount: i64,
-    pub start_amount: i64,
-    pub price: i64,
     pub next_period: bool,
-}
-
-/// One `castle_manor_procure` row — a crop the manor buys back.
-#[derive(Debug, Clone)]
-pub struct ManorProcureRow {
-    pub castle_id: i32,
-    pub crop_id: i32,
-    pub amount: i64,
-    pub start_amount: i64,
-    pub price: i64,
-    pub reward_type: i32,
-    pub next_period: bool,
+    pub line: L,
 }
 
 /// One `siege_clans` row — a clan registered for a castle's siege.
@@ -85,21 +74,13 @@ pub struct FortRow {
 }
 
 /// One `clanhall` row — a hall's persisted ownership.
-#[derive(Debug, Clone)]
-pub struct ClanHallRow {
-    pub id: i32,
-    pub owner_id: i32,
-    pub paid_until: i64,
-}
+pub type ClanHallRow = entities::entity::clanhall::Model;
 
 /// One `clanhall_auctions_bidders` row — a clan's standing bid.
-#[derive(Debug, Clone)]
-pub struct ClanHallBidRow {
-    pub hall_id: i32,
-    pub clan_id: i32,
-    pub bid: i64,
-    pub bid_time: i64,
-}
+pub type ClanHallBidRow = entities::entity::clanhall_auctions_bidders::Model;
+
+/// One `announcements` row.
+pub type AnnouncementRow = entities::entity::announcements::Model;
 
 /// One `residence_functions` row — an active hall function upgrade.
 #[derive(Debug, Clone)]
@@ -146,18 +127,10 @@ pub struct BirthdayMatch {
 }
 
 /// One pending `custom_mail` row — the table an operator writes into to hand a
-/// character mail from outside the game.
-#[derive(Debug, Clone)]
-pub struct CustomMailRow {
-    /// The timestamp column, half of the composite key. Kept as the string the
-    /// DB returns so the delete matches byte-for-byte.
-    pub date: String,
-    pub receiver: i32,
-    pub subject: String,
-    pub message: String,
-    /// `itemId count enchant;itemId count;itemId…` — see `parse_item_list`.
-    pub items: String,
-}
+/// character mail from outside the game. `date` is half of the key, kept as
+/// the string the DB returns so the delete matches byte for byte; `items` is
+/// `itemId count enchant;itemId count;itemId…`, see `parse_item_list`.
+pub type CustomMailRow = entities::entity::custom_mail::Model;
 
 /// One `heroes` row (`played = 1`) — a currently-crowned hero.
 #[derive(Debug, Clone)]

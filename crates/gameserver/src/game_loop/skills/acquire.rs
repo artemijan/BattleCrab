@@ -37,11 +37,7 @@ const ERTHEIA: i32 = 6;
 const REVELATION_MIN_LEVEL: i32 = 85;
 
 pub(super) fn known(world: &World, oid: i32) -> FxHashMap<i32, i32> {
-    world
-        .objects
-        .get_component::<SkillBook>(&oid)
-        .map(|b| b.0.clone())
-        .unwrap_or_default()
+    world.comp_or(oid, Default::default(), |b: &SkillBook| b.0.clone())
 }
 
 fn player(world: &World, oid: i32) -> Option<&data::model::Player> {
@@ -77,17 +73,8 @@ pub(crate) fn send_list(world: &World, oid: i32, kind: AcquireSkillType, skills:
     );
 }
 
-/// The list, or `THERE_ARE_NO_OTHER_SKILLS_TO_LEARN`.
-fn send_list_or_none(world: &World, oid: i32, kind: AcquireSkillType, skills: &[&SkillLearn]) {
-    if skills.is_empty() {
-        sm(world, oid, sm_ids::THERE_ARE_NO_OTHER_SKILLS_TO_LEARN);
-    } else {
-        send_list(world, oid, kind, skills);
-    }
-}
-
-/// The list, or "come back at level N" when a later entry exists, or "no
-/// other skills".
+/// The list, or "come back at level N" when a later entry exists (`min_level`
+/// above 0), or "no other skills".
 fn send_list_or_come_back(
     world: &World,
     oid: i32,
@@ -109,70 +96,34 @@ fn send_list_or_come_back(
     }
 }
 
-/// `RequestAcquireSkill.showSubSkillList`.
-pub(crate) fn show_sub_skill_list(world: &World, oid: i32) {
-    let known = known(world, oid);
-    let skills = world.data.skill_trees.available_sub_class(&known);
-    send_list_or_none(world, oid, AcquireSkillType::Subclass, &skills);
-}
-
-/// `RequestAcquireSkill.showDualSkillList`.
-pub(crate) fn show_dual_skill_list(world: &World, oid: i32) {
-    let known = known(world, oid);
-    let skills = world.data.skill_trees.available_dual_class(&known);
-    send_list_or_none(world, oid, AcquireSkillType::Dualclass, &skills);
-}
-
-/// `Fisherman.showFishSkillList`.
-pub(crate) fn show_fish_skill_list(world: &World, oid: i32) {
-    let Some(p) = player(world, oid) else {
-        return;
-    };
+/// What a trainer of `kind` still has to teach: `RequestAcquireSkill`'s
+/// `showSubSkillList` and `showDualSkillList`, `Fisherman.showFishSkillList`,
+/// `AvantGarde.showTransformSkillList`, the Monk of Chaos's revelations, the
+/// alchemists' list and the healers' transfer list.
+pub(crate) fn show_list_of(world: &World, oid: i32, kind: AcquireSkillType) {
     let known = known(world, oid);
     let trees = &world.data.skill_trees;
-    let skills = trees.available_fishing(&known, p.level, p.race);
-    let min = trees.min_level_for_new(true, p.level);
-    send_list_or_come_back(world, oid, AcquireSkillType::Fishing, &skills, min);
-}
-
-/// `AvantGarde.showTransformSkillList`.
-pub(crate) fn show_transform_skill_list(world: &World, oid: i32) {
-    let Some(p) = player(world, oid) else {
-        return;
+    let (level, class_id, race) =
+        player(world, oid).map_or((0, -1, -1), |p| (p.level, p.class_id, p.race));
+    // Only the fishing and the transform list name the level to come back at.
+    let (skills, min_level) = match kind {
+        AcquireSkillType::Fishing => (
+            trees.available_fishing(&known, level, race),
+            trees.min_level_for_new(true, level),
+        ),
+        AcquireSkillType::Transform => (
+            trees.available_transform(&known, level, race),
+            trees.min_level_for_new(false, level),
+        ),
+        AcquireSkillType::Subclass => (trees.available_sub_class(&known), 0),
+        AcquireSkillType::Dualclass => (trees.available_dual_class(&known), 0),
+        AcquireSkillType::Revelation => (trees.available_revelation(&known, false), 0),
+        AcquireSkillType::RevelationDualclass => (trees.available_revelation(&known, true), 0),
+        AcquireSkillType::Alchemy => (trees.available_alchemy(&known, level), 0),
+        AcquireSkillType::Transfer => (trees.available_transfer(&known, class_id), 0),
+        _ => return,
     };
-    let known = known(world, oid);
-    let trees = &world.data.skill_trees;
-    let skills = trees.available_transform(&known, p.level, p.race);
-    let min = trees.min_level_for_new(false, p.level);
-    send_list_or_come_back(world, oid, AcquireSkillType::Transform, &skills, min);
-}
-
-/// The Monk of Chaos's revelation list for the base or dual class.
-pub(crate) fn show_revelation_skill_list(world: &World, oid: i32, dual: bool) {
-    let known = known(world, oid);
-    let skills = world.data.skill_trees.available_revelation(&known, dual);
-    let kind = if dual {
-        AcquireSkillType::RevelationDualclass
-    } else {
-        AcquireSkillType::Revelation
-    };
-    send_list_or_none(world, oid, kind, &skills);
-}
-
-/// The alchemists' list (`getAvailableAlchemySkills`).
-pub(crate) fn show_alchemy_skill_list(world: &World, oid: i32) {
-    let level = player(world, oid).map_or(0, |p| p.level);
-    let known = known(world, oid);
-    let skills = world.data.skill_trees.available_alchemy(&known, level);
-    send_list_or_none(world, oid, AcquireSkillType::Alchemy, &skills);
-}
-
-/// The healers' transfer list (`getAvailableTransferSkills`).
-pub(crate) fn show_transfer_skill_list(world: &World, oid: i32) {
-    let class_id = player(world, oid).map_or(-1, |p| p.class_id);
-    let known = known(world, oid);
-    let skills = world.data.skill_trees.available_transfer(&known, class_id);
-    send_list_or_none(world, oid, AcquireSkillType::Transfer, &skills);
+    send_list_or_come_back(world, oid, kind, &skills, min_level);
 }
 
 /// `Folk.showSkillList`: Tolonis (32611) teaches the collect tree, everyone
@@ -282,9 +233,12 @@ impl Learn {
     /// `showSkillList(trainer, player)` after a failed check or a learn.
     fn show_skill_list(&self, world: &World) {
         match self.kind {
-            AcquireSkillType::Subclass => show_sub_skill_list(world, self.oid),
-            AcquireSkillType::Dualclass => show_dual_skill_list(world, self.oid),
-            _ if is_fisherman(world, self.trainer) => show_fish_skill_list(world, self.oid),
+            AcquireSkillType::Subclass | AcquireSkillType::Dualclass => {
+                show_list_of(world, self.oid, self.kind)
+            }
+            _ if is_fisherman(world, self.trainer) => {
+                show_list_of(world, self.oid, AcquireSkillType::Fishing)
+            }
             _ => {}
         }
     }
@@ -472,7 +426,7 @@ impl Learn {
                 .and_then(|n| world.objects.get_component::<data::model::npc::Npc>(&n))
                 .is_some_and(|n| n.npc_id == AVANT_GARDE)
         {
-            show_transform_skill_list(world, oid);
+            show_list_of(world, oid, AcquireSkillType::Transform);
         }
     }
 
@@ -514,7 +468,7 @@ impl Learn {
             // `recalculateStats` + `broadcastUserInfo`, 100 ms later in Java.
             crate::game_loop::character::player_info::broadcast_user_info(world, oid);
         }
-        show_revelation_skill_list(world, oid, dual);
+        show_list_of(world, oid, self.kind);
     }
 
     /// SUBCLASS / DUALCLASS: on the base class only; the skill goes on its
@@ -647,7 +601,7 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
             if learn.check(world, &s) {
                 learn.give(world, true);
             }
-            show_transfer_skill_list(world, oid);
+            show_list_of(world, oid, kind);
         }
         AcquireSkillType::Subclass | AcquireSkillType::Dualclass => {
             if sub_active {
@@ -674,7 +628,7 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
                 learn.give(world, true);
                 send_to_player(world, oid, server_packets::acquire_skill_done());
                 send_alchemy_skill_list(world, oid);
-                show_alchemy_skill_list(world, oid);
+                show_list_of(world, oid, kind);
             }
         }
         AcquireSkillType::Revelation | AcquireSkillType::RevelationDualclass => {

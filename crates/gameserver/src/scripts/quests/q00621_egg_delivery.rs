@@ -5,6 +5,7 @@
 //! start button checks nothing; the port checks level 68.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::lookup;
 
 pub const QUEST_NAME: &str = "Q00621_EggDelivery";
 
@@ -13,7 +14,6 @@ const JEREMY: i32 = 31521;
 const PULIN: i32 = 31543;
 const VALENTINE: i32 = 31584;
 /// Naff, Crocus, Kuber and Boelin: the n-th takes an egg at cond n + 2.
-const TALKERS: [i32; 4] = [31544, 31545, 31546, 31547];
 const TALK_NPCS: [i32; 7] = [JEREMY, PULIN, VALENTINE, 31544, 31545, 31546, 31547];
 // Items
 const BOILED_EGG: i32 = 7195;
@@ -26,10 +26,7 @@ const SEALED_SANDDRAGONS_EARING: i32 = 6847;
 const SEALED_DRAGON_NECKLACE: i32 = 6851;
 
 /// The cond at which `npc_id` is the talker due an egg.
-fn talker_cond(npc_id: i32) -> Option<i32> {
-    let index = TALKERS.iter().position(|&t| t == npc_id)?;
-    Some(index as i32 + 2)
-}
+const TALKER_CONDS: [(i32, i32); 4] = [(31544, 2), (31545, 3), (31546, 4), (31547, 5)];
 
 pub struct Q00621EggDelivery;
 
@@ -88,7 +85,7 @@ impl QuestScript for Q00621EggDelivery {
             }
             "31544-02.html" | "31545-02.html" | "31546-02.html" | "31547-02.html"
                 if ctx.is_started()
-                    && talker_cond(ctx.npc_id).is_some_and(|cond| ctx.is_cond(cond)) =>
+                    && lookup(&TALKER_CONDS, ctx.npc_id).is_some_and(|cond| ctx.is_cond(cond)) =>
             {
                 let missing = format!("{}-03.html", ctx.npc_id);
                 return Self::deliver(ctx, event, missing);
@@ -135,7 +132,7 @@ impl QuestScript for Q00621EggDelivery {
             VALENTINE if started && ctx.is_cond(7) => Some("31584-01.html"),
             talker if started => {
                 return Some(
-                    talker_cond(talker)
+                    lookup(&TALKER_CONDS, talker)
                         .and_then(|cond| {
                             if ctx.is_cond(cond) && ctx.quest_items_count(EGG_PRICE) > 0 {
                                 Some(format!("{talker}-01.html"))

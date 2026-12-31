@@ -7,6 +7,7 @@ use crate::game_loop::space::instances;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::space::InstanceId;
+use data::model::door::Door;
 use data::model::olympiad::{CompetitionType, MatchState, OlympiadMatch};
 use network::server_packets as sp;
 use network::server_packets::sm_ids;
@@ -114,9 +115,7 @@ fn players_inside(world: &World, stadium: usize) -> Vec<i32> {
 
 /// `OlympiadStadium.broadcastPacket`.
 pub(super) fn broadcast(world: &World, stadium: usize, packet: &[u8]) {
-    for oid in players_inside(world, stadium) {
-        helpers::send_to_player(world, oid, packet.to_vec());
-    }
+    helpers::send_to_each(world, players_inside(world, stadium), packet);
 }
 
 /// `openDoors` / `closeDoors`.
@@ -128,12 +127,7 @@ pub(super) fn set_doors(world: &mut World, stadium: usize, open: bool) {
         .map(|i| i.doors.clone())
         .unwrap_or_default()
         .iter()
-        .filter_map(|oid| {
-            world
-                .objects
-                .get_component::<data::model::door::Door>(oid)
-                .map(|d| d.door_id)
-        })
+        .filter_map(|oid| world.comp_opt::<Door>(*oid).map(|d| d.door_id))
         .collect();
     for door in doors {
         instances::open_close_door(world, instance, door, open);
@@ -174,9 +168,7 @@ pub(super) fn delete_buffers(world: &mut World, stadium: usize) {
         .into_iter()
         .filter(|&oid| crate::game_loop::npc::npc_id_of(world, oid) == Some(OLYMPIAD_BUFFER))
         .collect();
-    for oid in buffers {
-        crate::game_loop::npc::death::despawn_npc_by_oid(world, oid);
-    }
+    crate::game_loop::npc::death::despawn_npcs(world, buffers);
 }
 
 /// `OlympiadStadium.updateZoneStatusForCharactersInside`: the arena becomes a

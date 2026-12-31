@@ -3,8 +3,17 @@
 //! of the revolutionaries' elite soldiers for Yeniche, daily, from 100. F176
 //! on the start button.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, FinishDaily, GiveRated},
+    TalkPage,
+    When::{Completed, Created, DoneToday, Started},
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 const YENICHE: i32 = 34099;
 const YENICHE_FINISH: i32 = 34154;
@@ -15,7 +24,42 @@ const UNIT_ELITE_SOLDIER: [i32; 32] = [
 ];
 const GLUDIN_HERO_REWARD: i32 = 46375;
 const MIN_LEVEL: i32 = 100;
-const DEFEAT_THE_ELITE_SOLDIERS_OF_THE_REVOLUTIONARIES: i32 = 83011;
+/// The NpcString of the counter in the quest log.
+const LOG: (i32, bool) = (83011, true);
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34099-00.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34099-02.htm", Show),
+    ("34099-03.htm", Show),
+    ("34099-04.html", Accept),
+    (
+        "34154-02.html",
+        Do(
+            2,
+            &[
+                GiveRated(GLUDIN_HERO_REWARD, 1),
+                ExpSp(2422697985, 5814450),
+                FinishDaily,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    // Java: the finished-for-today page at either NPC, the new day's
+    // offer only at the start NPC.
+    // Java: the field NPC asks for the report at any step; its button
+    // pays at cond 2 only.
+    (YENICHE, DoneToday, "34099-06.html"),
+    (YENICHE, Created, "34099-01.htm"),
+    (YENICHE, Started, "34099-05.html"),
+    (YENICHE_FINISH, Started, "34154-01.html"),
+    (YENICHE_FINISH, Completed, "34099-06.html"),
+];
 
 pub struct Q00830TheWayOfTheGiantsPawn;
 
@@ -44,58 +88,16 @@ impl QuestScript for Q00830TheWayOfTheGiantsPawn {
         &UNIT_ELITE_SOLDIER
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34099-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34099-02.htm" | "34099-03.htm" => {}
-            "34099-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34154-02.html" if ctx.is_cond(2) => {
-                ctx.reward_items(GLUDIN_HERO_REWARD, 1);
-                ctx.add_exp_and_sp(2422697985, 5814450);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            // Java: the finished-for-today page at either NPC, the new day's
-            // offer only at the start NPC.
-            if ctx.npc_id != YENICHE || !ctx.is_now_available() {
-                return Some("34099-06.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        // Java: the field NPC asks for the report at any step; its button
-        // pays at cond 2 only.
-        let page = match ctx.npc_id {
-            YENICHE if ctx.is_created() => "34099-01.htm",
-            YENICHE if ctx.is_started() => "34099-05.html",
-            YENICHE_FINISH if ctx.is_started() => "34154-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -118,13 +120,6 @@ impl QuestScript for Q00830TheWayOfTheGiantsPawn {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(
-            DEFEAT_THE_ELITE_SOLDIERS_OF_THE_REVOLUTIONARIES,
-            true,
-            ctx.memo_state(),
-        )]
+        kills::log(ctx, 1, LOG, "memoState")
     }
 }

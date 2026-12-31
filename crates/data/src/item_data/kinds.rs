@@ -2,7 +2,17 @@
 //! (`ArmorType`/`WeaponType`/`EtcItemType`), the crystal grade, and the
 //! `handler`/`<action>` tags that decide what using the item does.
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
 pub enum ItemKind {
     Weapon,
     Armor,
@@ -17,7 +27,18 @@ pub enum ItemKind {
 /// `<set name="armor_type" val="..."/>`; absent → `None`. `mask_bit` gives each
 /// type its own bit so a `ConditionUsingItemType` mask (the OR of an effect's
 /// `<armorType>` list) can be intersected against the worn chest/legs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "UPPERCASE", ascii_case_insensitive)]
 pub enum ArmorType {
     #[default]
     None,
@@ -32,27 +53,7 @@ impl ArmorType {
     /// The single-type mask bit (Java `ArmorType.mask()`, reduced to a `u8`
     /// since only these six kinds are ever masked here).
     pub const fn mask_bit(self) -> u8 {
-        match self {
-            ArmorType::None => 1,
-            ArmorType::Light => 2,
-            ArmorType::Heavy => 4,
-            ArmorType::Magic => 8,
-            ArmorType::Sigil => 16,
-            ArmorType::Shield => 32,
-        }
-    }
-
-    /// `<set name="armor_type"/>` / `<armorType><item>..</item>` value → variant
-    /// (Java `set.getEnum("armor_type", ArmorType.class, NONE)`). Unknown → `None`.
-    pub fn from_name(name: &str) -> Self {
-        match name.to_ascii_uppercase().as_str() {
-            "LIGHT" => ArmorType::Light,
-            "HEAVY" => ArmorType::Heavy,
-            "MAGIC" => ArmorType::Magic,
-            "SIGIL" => ArmorType::Sigil,
-            "SHIELD" => ArmorType::Shield,
-            _ => ArmorType::None,
-        }
+        1 << self as u8
     }
 }
 
@@ -61,7 +62,18 @@ impl ArmorType {
 /// `<weaponType>` list (an OR of these bits) can be intersected against the
 /// currently equipped weapon — the weapon-gated counterpart of [`ArmorType`],
 /// e.g. Weapon Mastery 249's `-30% MagicalAttackSpeed` for BOW/POLE only.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "UPPERCASE", ascii_case_insensitive)]
 pub enum WeaponType {
     /// No weapon / not a real combat type (fists count as unarmed, `Etc`, …) —
     /// never matches a `<weaponType>` condition (bit 0).
@@ -90,49 +102,7 @@ impl WeaponType {
     /// The single-type mask bit; `None` is 0 so it never intersects any
     /// `<weaponType>` condition mask (a bare hand can't satisfy "BOW or POLE").
     pub const fn mask_bit(self) -> u32 {
-        match self {
-            WeaponType::None => 0,
-            WeaponType::Sword => 1 << 0,
-            WeaponType::Blunt => 1 << 1,
-            WeaponType::Dagger => 1 << 2,
-            WeaponType::Bow => 1 << 3,
-            WeaponType::Crossbow => 1 << 4,
-            WeaponType::Pole => 1 << 5,
-            WeaponType::Fist => 1 << 6,
-            WeaponType::Dual => 1 << 7,
-            WeaponType::DualBlunt => 1 << 8,
-            WeaponType::DualDagger => 1 << 9,
-            WeaponType::DualFist => 1 << 10,
-            WeaponType::Rapier => 1 << 11,
-            WeaponType::AncientSword => 1 << 12,
-            WeaponType::TwoHandCrossbow => 1 << 13,
-            WeaponType::FishingRod => 1 << 14,
-            WeaponType::Etc => 1 << 15,
-        }
-    }
-
-    /// `<set name="weapon_type"/>` / `<weaponType><item>..</item>` value →
-    /// variant (Java `WeaponType.valueOf`). Unknown → `None`.
-    pub fn from_name(name: &str) -> Self {
-        match name.to_ascii_uppercase().as_str() {
-            "SWORD" => WeaponType::Sword,
-            "BLUNT" => WeaponType::Blunt,
-            "DAGGER" => WeaponType::Dagger,
-            "BOW" => WeaponType::Bow,
-            "CROSSBOW" => WeaponType::Crossbow,
-            "POLE" => WeaponType::Pole,
-            "FIST" => WeaponType::Fist,
-            "DUAL" => WeaponType::Dual,
-            "DUALBLUNT" => WeaponType::DualBlunt,
-            "DUALDAGGER" => WeaponType::DualDagger,
-            "DUALFIST" => WeaponType::DualFist,
-            "RAPIER" => WeaponType::Rapier,
-            "ANCIENTSWORD" => WeaponType::AncientSword,
-            "TWOHANDCROSSBOW" => WeaponType::TwoHandCrossbow,
-            "FISHINGROD" => WeaponType::FishingRod,
-            "ETC" => WeaponType::Etc,
-            _ => WeaponType::None,
-        }
+        (1 << self as u32) >> 1
     }
 }
 
@@ -142,9 +112,18 @@ impl WeaponType {
 /// (`Inventory`/`Player.refreshExpertisePenalty`). Parsed from
 /// `<set name="crystal_type" val="D"/>`; absent → `None` (level 0, no penalty).
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
 )]
-
+#[strum(serialize_all = "UPPERCASE", ascii_case_insensitive)]
 pub enum CrystalType {
     #[default]
     None,
@@ -175,20 +154,7 @@ impl CrystalType {
 
     /// Java `CrystalType.getLevel()` (the first enum-constructor arg).
     pub fn level(self) -> i32 {
-        match self {
-            CrystalType::None => 0,
-            CrystalType::D => 1,
-            CrystalType::C => 2,
-            CrystalType::B => 3,
-            CrystalType::A => 4,
-            CrystalType::S => 5,
-            CrystalType::S80 => 6,
-            CrystalType::S84 => 7,
-            CrystalType::R => 8,
-            CrystalType::R95 => 9,
-            CrystalType::R99 => 10,
-            CrystalType::Event => 11,
-        }
+        self as i32
     }
 
     /// `CrystalType.getCrystalItemId()` — the crystal item the grade yields on
@@ -235,25 +201,6 @@ impl CrystalType {
         };
         if weapon { weapon_bonus } else { armor }
     }
-
-    /// `<set name="crystal_type" val="..."/>` → variant (Java
-    /// `CrystalType.valueOf(name.toUpperCase())`). Unknown/absent → `None`.
-    pub(crate) fn from_name(name: Option<&str>) -> Self {
-        match name.map(|s| s.to_ascii_uppercase()).as_deref() {
-            Some("D") => CrystalType::D,
-            Some("C") => CrystalType::C,
-            Some("B") => CrystalType::B,
-            Some("A") => CrystalType::A,
-            Some("S") => CrystalType::S,
-            Some("S80") => CrystalType::S80,
-            Some("S84") => CrystalType::S84,
-            Some("R") => CrystalType::R,
-            Some("R95") => CrystalType::R95,
-            Some("R99") => CrystalType::R99,
-            Some("EVENT") => CrystalType::Event,
-            _ => CrystalType::None,
-        }
-    }
 }
 
 /// `<set name="handler">` (Java `EtcItem._handlerName`, dispatched at use time
@@ -264,7 +211,17 @@ impl CrystalType {
 /// more handlers get ported; unrecognized/absent names fall back to `None`
 /// and the item is consumed as a no-op, same as Java's "Unmanaged Item
 /// handler" branch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
 pub enum ItemHandler {
     #[default]
     None,
@@ -391,7 +348,18 @@ impl ItemHandler {
 /// (like [`ActionType::None`])
 /// takes `checkConsume`'s fallthrough (`return hasConsumeSkill`) exactly like
 /// Java's unlisted cases.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum ActionType {
     /// Java `ActionType.NONE`: no `default_action`, or `NONE` named. `UseItem`
     /// lets a quest item through only with this one.
@@ -414,22 +382,18 @@ pub enum ActionType {
     StartQuest,
 }
 
-impl ActionType {
-    pub fn from_name(name: Option<&str>) -> Self {
-        match name {
-            Some("CAPSULE") => ActionType::Capsule,
-            Some("SKILL_REDUCE") => ActionType::SkillReduce,
-            Some("SKILL_REDUCE_ON_SKILL_SUCCESS") => ActionType::SkillReduceOnSkillSuccess,
-            Some("SUMMON_SOULSHOT") => ActionType::SummonSoulshot,
-            Some("SUMMON_SPIRITSHOT") => ActionType::SummonSpiritshot,
-            Some("START_QUEST") => ActionType::StartQuest,
-            None | Some("NONE") => ActionType::None,
-            _ => ActionType::Other,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum EtcItemType {
     #[default]
     Other,
@@ -483,157 +447,65 @@ pub enum EtcItemType {
     Soulshot,
 }
 
+/// What an enchant scroll's or a support item's type says about it: the
+/// `_isWeapon`, `_isBlessed`, .. fields of Java's `EnchantScroll` and
+/// `EnchantSupportItem`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct EnchantTraits {
+    /// For weapons; for armor otherwise.
+    pub weapon: bool,
+    /// The item survives a failure, its enchant resets to 0.
+    pub blessed: bool,
+    /// The item survives a failure, its enchant drops by 1.
+    pub blessed_down: bool,
+    pub giant: bool,
+    /// The enchant level is retained on failure.
+    pub safe: bool,
+}
+
 impl EtcItemType {
-    pub(super) fn from_name(name: Option<&str>) -> Self {
-        match name {
-            Some("ARROW") => EtcItemType::Arrow,
-            Some("POTION") => EtcItemType::Potion,
-            Some("ELIXIR") => EtcItemType::Elixir,
-            Some("SCROLL") => EtcItemType::Scroll,
-            Some("ENCHT_ATTR_RUNE") => EtcItemType::EnchtAttrRune,
-            Some("RECIPE") => EtcItemType::Recipe,
-            Some("MATERIAL") => EtcItemType::Material,
-            Some("SOULSHOT") => EtcItemType::Soulshot,
-            Some("BOLT") => EtcItemType::Bolt,
-            Some("LURE") => EtcItemType::Lure,
-            Some("CASTLE_GUARD") => EtcItemType::CastleGuard,
-            Some("ENCHT_WP") => EtcItemType::EnchtWp,
-            Some("ENCHT_AM") => EtcItemType::EnchtAm,
-            Some("BLESS_ENCHT_WP") => EtcItemType::BlessEnchtWp,
-            Some("BLESS_ENCHT_AM") => EtcItemType::BlessEnchtAm,
-            Some("BLESS_ENCHT_AM_DOWN") => EtcItemType::BlessEnchtAmDown,
-            Some("GIANT_ENCHT_WP") => EtcItemType::GiantEnchtWp,
-            Some("GIANT_ENCHT_AM") => EtcItemType::GiantEnchtAm,
-            Some("ENCHT_ATTR_CRYSTAL_ENCHANT_WP") => EtcItemType::EnchtAttrCrystalEnchantWp,
-            Some("ENCHT_ATTR_CRYSTAL_ENCHANT_AM") => EtcItemType::EnchtAttrCrystalEnchantAm,
-            Some("ENCHT_ATTR_ANCIENT_CRYSTAL_ENCHANT_WP") => {
-                EtcItemType::EnchtAttrAncientCrystalEnchantWp
-            }
-            Some("ENCHT_ATTR_ANCIENT_CRYSTAL_ENCHANT_AM") => {
-                EtcItemType::EnchtAttrAncientCrystalEnchantAm
-            }
-            Some("ENCHT_ATTR_INC_PROP_ENCHT_WP") => EtcItemType::EnchtAttrIncPropEnchtWp,
-            Some("ENCHT_ATTR_INC_PROP_ENCHT_AM") => EtcItemType::EnchtAttrIncPropEnchtAm,
-            Some("BLESSED_ENCHT_ATTR_INC_PROP_ENCHT_WP") => {
-                EtcItemType::BlessedEnchtAttrIncPropEnchtWp
-            }
-            Some("BLESSED_ENCHT_ATTR_INC_PROP_ENCHT_AM") => {
-                EtcItemType::BlessedEnchtAttrIncPropEnchtAm
-            }
-            Some("GIANT_ENCHT_ATTR_INC_PROP_ENCHT_WP") => EtcItemType::GiantEnchtAttrIncPropEnchtWp,
-            Some("GIANT_ENCHT_ATTR_INC_PROP_ENCHT_AM") => EtcItemType::GiantEnchtAttrIncPropEnchtAm,
-            Some("BLESSED_GIANT_ENCHT_ATTR_INC_PROP_ENCHT_WP") => {
-                EtcItemType::BlessedGiantEnchtAttrIncPropEnchtWp
-            }
-            Some("BLESSED_GIANT_ENCHT_ATTR_INC_PROP_ENCHT_AM") => {
-                EtcItemType::BlessedGiantEnchtAttrIncPropEnchtAm
-            }
-            _ => EtcItemType::Other,
+    /// See [`EnchantTraits`]; all false for a type that is neither an enchant
+    /// scroll nor a support item.
+    pub fn enchant_traits(self) -> EnchantTraits {
+        EnchantTraits {
+            weapon: matches!(
+                self,
+                EtcItemType::EnchtWp
+                    | EtcItemType::BlessEnchtWp
+                    | EtcItemType::GiantEnchtWp
+                    | EtcItemType::EnchtAttrAncientCrystalEnchantWp
+                    | EtcItemType::EnchtAttrIncPropEnchtWp
+                    | EtcItemType::BlessedEnchtAttrIncPropEnchtWp
+                    | EtcItemType::GiantEnchtAttrIncPropEnchtWp
+                    | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtWp
+            ),
+            blessed: matches!(
+                self,
+                EtcItemType::BlessEnchtWp
+                    | EtcItemType::BlessEnchtAm
+                    | EtcItemType::BlessedEnchtAttrIncPropEnchtWp
+                    | EtcItemType::BlessedEnchtAttrIncPropEnchtAm
+                    | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtWp
+                    | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtAm
+            ),
+            blessed_down: self == EtcItemType::BlessEnchtAmDown,
+            giant: matches!(
+                self,
+                EtcItemType::GiantEnchtWp
+                    | EtcItemType::GiantEnchtAm
+                    | EtcItemType::GiantEnchtAttrIncPropEnchtWp
+                    | EtcItemType::GiantEnchtAttrIncPropEnchtAm
+                    | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtWp
+                    | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtAm
+            ),
+            safe: matches!(
+                self,
+                EtcItemType::EnchtAttrCrystalEnchantWp
+                    | EtcItemType::EnchtAttrCrystalEnchantAm
+                    | EtcItemType::EnchtAttrAncientCrystalEnchantWp
+                    | EtcItemType::EnchtAttrAncientCrystalEnchantAm
+            ),
         }
-    }
-
-    /// Any of the enchant-scroll kinds (Java `AbstractEnchantItem.isEnchantScroll`,
-    /// narrowed to the scroll — not the support — types).
-    pub fn is_enchant_scroll(self) -> bool {
-        matches!(
-            self,
-            EtcItemType::EnchtWp
-                | EtcItemType::EnchtAm
-                | EtcItemType::BlessEnchtWp
-                | EtcItemType::BlessEnchtAm
-                | EtcItemType::BlessEnchtAmDown
-                | EtcItemType::GiantEnchtWp
-                | EtcItemType::GiantEnchtAm
-                | EtcItemType::EnchtAttrCrystalEnchantWp
-                | EtcItemType::EnchtAttrCrystalEnchantAm
-                | EtcItemType::EnchtAttrAncientCrystalEnchantWp
-                | EtcItemType::EnchtAttrAncientCrystalEnchantAm
-        )
-    }
-
-    /// An `EnchantSupportItem` type (the `INC_PROP` family).
-    pub fn is_enchant_support(self) -> bool {
-        matches!(
-            self,
-            EtcItemType::EnchtAttrIncPropEnchtWp
-                | EtcItemType::EnchtAttrIncPropEnchtAm
-                | EtcItemType::BlessedEnchtAttrIncPropEnchtWp
-                | EtcItemType::BlessedEnchtAttrIncPropEnchtAm
-                | EtcItemType::GiantEnchtAttrIncPropEnchtWp
-                | EtcItemType::GiantEnchtAttrIncPropEnchtAm
-                | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtWp
-                | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtAm
-        )
-    }
-
-    /// `EnchantSupportItem._isWeapon`.
-    pub fn support_is_weapon(self) -> bool {
-        matches!(
-            self,
-            EtcItemType::EnchtAttrIncPropEnchtWp
-                | EtcItemType::BlessedEnchtAttrIncPropEnchtWp
-                | EtcItemType::GiantEnchtAttrIncPropEnchtWp
-                | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtWp
-        )
-    }
-
-    /// `EnchantSupportItem._isBlessed`.
-    pub fn support_is_blessed(self) -> bool {
-        matches!(
-            self,
-            EtcItemType::BlessedEnchtAttrIncPropEnchtWp
-                | EtcItemType::BlessedEnchtAttrIncPropEnchtAm
-                | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtWp
-                | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtAm
-        )
-    }
-
-    /// `EnchantSupportItem._isGiant`.
-    pub fn support_is_giant(self) -> bool {
-        matches!(
-            self,
-            EtcItemType::GiantEnchtAttrIncPropEnchtWp
-                | EtcItemType::GiantEnchtAttrIncPropEnchtAm
-                | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtWp
-                | EtcItemType::BlessedGiantEnchtAttrIncPropEnchtAm
-        )
-    }
-
-    /// `EnchantScroll._isWeapon`.
-    pub fn is_enchant_weapon(self) -> bool {
-        matches!(
-            self,
-            EtcItemType::EnchtWp
-                | EtcItemType::BlessEnchtWp
-                | EtcItemType::GiantEnchtWp
-                | EtcItemType::EnchtAttrAncientCrystalEnchantWp
-        )
-    }
-
-    /// `EnchantScroll._isBlessed` — item survives a failure, enchant resets to 0.
-    pub fn is_blessed(self) -> bool {
-        matches!(self, EtcItemType::BlessEnchtWp | EtcItemType::BlessEnchtAm)
-    }
-
-    /// `EnchantScroll._isBlessedDown` — item survives, enchant drops by 1.
-    pub fn is_blessed_down(self) -> bool {
-        self == EtcItemType::BlessEnchtAmDown
-    }
-
-    /// `EnchantScroll._isGiant`.
-    pub fn is_giant(self) -> bool {
-        matches!(self, EtcItemType::GiantEnchtWp | EtcItemType::GiantEnchtAm)
-    }
-
-    /// `EnchantScroll._isSafe` — enchant level is retained on failure.
-    pub fn is_safe(self) -> bool {
-        matches!(
-            self,
-            EtcItemType::EnchtAttrCrystalEnchantWp
-                | EtcItemType::EnchtAttrCrystalEnchantAm
-                | EtcItemType::EnchtAttrAncientCrystalEnchantWp
-                | EtcItemType::EnchtAttrAncientCrystalEnchantAm
-        )
     }
 }
 
@@ -641,69 +513,65 @@ impl EtcItemType {
 /// `commissionItemType` set gets.
 pub const COMMISSION_OTHER_ITEM: i32 = 59;
 
-/// Java `CommissionItemType` by name (`<set name="commissionItemType"/>`) to
+/// Java `CommissionItemType` by name (`<set name="commissionItemType"/>`) with
 /// its client id, the number the auction house's category tree filters on.
-/// `None` for a name the enum does not have.
-pub fn commission_item_type_id(name: &str) -> Option<i32> {
-    Some(match name {
-        "ONE_HAND_SWORD" => 1,
-        "ONE_HAND_MAGIC_SWORD" => 2,
-        "DAGGER" => 3,
-        "RAPIER" => 4,
-        "TWO_HAND_SWORD" => 5,
-        "ANCIENT_SWORD" => 6,
-        "DUALSWORD" => 7,
-        "DUAL_DAGGER" => 8,
-        "BLUNT_WEAPON" => 9,
-        "ONE_HAND_MAGIC_BLUNT_WEAPON" => 10,
-        "TWO_HAND_BLUNT_WEAPON" => 11,
-        "TWO_HAND_MAGIC_BLUNT_WEAPON" => 12,
-        "DUAL_BLUNT_WEAPON" => 13,
-        "BOW" => 14,
-        "CROSSBOW" => 15,
-        "FIST_WEAPON" => 16,
-        "SPEAR" => 17,
-        "OTHER_WEAPON" => 18,
-        "HELMET" => 19,
-        "ARMOR_TOP" => 20,
-        "ARMOR_PANTS" => 21,
-        "FULL_BODY" => 22,
-        "GLOVES" => 23,
-        "FEET" => 24,
-        "SHIELD" => 25,
-        "SIGIL" => 26,
-        "UNDERWEAR" => 27,
-        "CLOAK" => 28,
-        "RING" => 29,
-        "EARRING" => 30,
-        "NECKLACE" => 31,
-        "BELT" => 32,
-        "BRACELET" => 33,
-        "HAIR_ACCESSORY" => 34,
-        "POTION" => 35,
-        "SCROLL_ENCHANT_WEAPON" => 36,
-        "SCROLL_ENCHANT_ARMOR" => 37,
-        "SCROLL_OTHER" => 38,
-        "SOULSHOT" => 39,
-        "SPIRITSHOT" => 40,
-        "PET_EQUIPMENT" => 42,
-        "PET_SUPPLIES" => 43,
-        "CRYSTAL" => 44,
-        "RECIPE" => 45,
-        "MAJOR_CRAFTING_INGREDIENTS" => 46,
-        "LIFE_STONE" => 47,
-        "SOUL_CRYSTAL" => 48,
-        "ATTRIBUTE_STONE" => 49,
-        "WEAPON_ENCHANT_STONE" => 50,
-        "ARMOR_ENCHANT_STONE" => 51,
-        "SPELLBOOK" => 52,
-        "GEMSTONE" => 53,
-        "POUCH" => 54,
-        "PIN" => 55,
-        "MAGIC_RUNE_CLIP" => 56,
-        "MAGIC_ORNAMENT" => 57,
-        "DYES" => 58,
-        "OTHER_ITEM" => 59,
-        _ => return None,
-    })
-}
+pub const COMMISSION_ITEM_TYPES: [(&str, i32); 58] = [
+    ("ONE_HAND_SWORD", 1),
+    ("ONE_HAND_MAGIC_SWORD", 2),
+    ("DAGGER", 3),
+    ("RAPIER", 4),
+    ("TWO_HAND_SWORD", 5),
+    ("ANCIENT_SWORD", 6),
+    ("DUALSWORD", 7),
+    ("DUAL_DAGGER", 8),
+    ("BLUNT_WEAPON", 9),
+    ("ONE_HAND_MAGIC_BLUNT_WEAPON", 10),
+    ("TWO_HAND_BLUNT_WEAPON", 11),
+    ("TWO_HAND_MAGIC_BLUNT_WEAPON", 12),
+    ("DUAL_BLUNT_WEAPON", 13),
+    ("BOW", 14),
+    ("CROSSBOW", 15),
+    ("FIST_WEAPON", 16),
+    ("SPEAR", 17),
+    ("OTHER_WEAPON", 18),
+    ("HELMET", 19),
+    ("ARMOR_TOP", 20),
+    ("ARMOR_PANTS", 21),
+    ("FULL_BODY", 22),
+    ("GLOVES", 23),
+    ("FEET", 24),
+    ("SHIELD", 25),
+    ("SIGIL", 26),
+    ("UNDERWEAR", 27),
+    ("CLOAK", 28),
+    ("RING", 29),
+    ("EARRING", 30),
+    ("NECKLACE", 31),
+    ("BELT", 32),
+    ("BRACELET", 33),
+    ("HAIR_ACCESSORY", 34),
+    ("POTION", 35),
+    ("SCROLL_ENCHANT_WEAPON", 36),
+    ("SCROLL_ENCHANT_ARMOR", 37),
+    ("SCROLL_OTHER", 38),
+    ("SOULSHOT", 39),
+    ("SPIRITSHOT", 40),
+    ("PET_EQUIPMENT", 42),
+    ("PET_SUPPLIES", 43),
+    ("CRYSTAL", 44),
+    ("RECIPE", 45),
+    ("MAJOR_CRAFTING_INGREDIENTS", 46),
+    ("LIFE_STONE", 47),
+    ("SOUL_CRYSTAL", 48),
+    ("ATTRIBUTE_STONE", 49),
+    ("WEAPON_ENCHANT_STONE", 50),
+    ("ARMOR_ENCHANT_STONE", 51),
+    ("SPELLBOOK", 52),
+    ("GEMSTONE", 53),
+    ("POUCH", 54),
+    ("PIN", 55),
+    ("MAGIC_RUNE_CLIP", 56),
+    ("MAGIC_ORNAMENT", 57),
+    ("DYES", 58),
+    ("OTHER_ITEM", 59),
+];

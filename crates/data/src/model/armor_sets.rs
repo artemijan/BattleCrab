@@ -167,7 +167,7 @@ pub fn set_stat_sums_for(data: &ArmorSetData, inv: &Inventory) -> ArmorSetStats 
             let Some(set) = data.get(set_id) else {
                 continue;
             };
-            if set.stats.is_zero() {
+            if set.stats == ArmorSetStats::default() {
                 continue;
             }
             if pieces_count(inv, &set.required_items) >= set.minimum_pieces {

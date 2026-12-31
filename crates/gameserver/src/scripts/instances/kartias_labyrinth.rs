@@ -154,7 +154,7 @@ fn door(ctx: &mut QuestCtx, world: i32, key: &str, open: bool) {
     ctx.open_close_instance_door(world, id, open);
 }
 
-fn banner(ctx: &QuestCtx, world: i32, npc_string: i32, params: &[&str]) {
+fn banner(ctx: &mut QuestCtx, world: i32, npc_string: i32, params: &[&str]) {
     ctx.instance_screen_message_npc_string(world, npc_string, TOP_CENTER, 5000, true, params);
 }
 

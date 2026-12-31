@@ -134,9 +134,8 @@ impl QuestScript for EntrancePortalToCrystalCaverns {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        let npc = ctx.npc;
-        ctx.npc_set_display_effect(npc, 1);
-        ctx.add_repeating_timer("LOOP_TIMER", 10_000, npc, 0);
+        ctx.npc_set_display_effect(ctx.npc, 1);
+        ctx.add_repeating_timer("LOOP_TIMER", 10_000, ctx.npc, 0);
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {

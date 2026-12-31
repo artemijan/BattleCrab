@@ -21,6 +21,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use commons::logsearch::{SearchRequest, StreamInfo};
 use commons::monitor::clients::ClientRecord;
+use commons::util::lock;
 
 use crate::alerts::{Rules, Webhook};
 use crate::config::DashboardConfig;
@@ -166,7 +167,7 @@ impl Monitor {
     /// Ask the alert rules about one poll, and send what they say.
     fn alert(&self, ask: impl FnOnce(&mut Rules) -> Vec<String>) {
         if let Some((webhook, rules)) = &self.alerts {
-            let messages = ask(&mut rules.lock().unwrap_or_else(|e| e.into_inner()));
+            let messages = ask(&mut lock(rules));
             for text in messages {
                 webhook.send(text);
             }
@@ -177,16 +178,9 @@ impl Monitor {
         self.targets.iter().any(|t| t.service == service)
     }
 
-    fn lock_status(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, TargetStatus>> {
-        match self.status.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        }
-    }
-
     /// Every target's status, in `MonitorTargets` order.
     pub fn statuses(&self) -> Vec<TargetStatus> {
-        let status = self.lock_status();
+        let status = lock(&self.status);
         self.targets
             .iter()
             .filter_map(|t| status.get(&t.service).cloned())
@@ -203,7 +197,7 @@ impl Monitor {
             Ok(samples) => rules.poll_ok(service, now, samples),
             Err(e) => rules.poll_failed(service, now, e).into_iter().collect(),
         });
-        let mut status = self.lock_status();
+        let mut status = lock(&self.status);
         let st = status.entry(target.service.clone()).or_default();
         let was_failing = st.last_error.is_some();
         st.last_poll_ms = Some(now);
@@ -242,7 +236,7 @@ impl Monitor {
             .unwrap_or(0);
         let line = format!("since {since}");
         let body = request(target, &line, MAX_POLL_BYTES, POLL_TIMEOUT).await?;
-        let parsed = wire::parse_body(&body);
+        let parsed = wire::parse_body::<WireSample>(&body);
         if let Some(e) = parsed.error {
             return Err(format!("channel refused the request: {e}"));
         }
@@ -256,17 +250,17 @@ impl Monitor {
         // A target answering as some other service is almost always two ports
         // swapped in MonitorTargets. Storing its samples under the configured
         // name would put game traffic on the login server's charts.
-        if let Some(other) = parsed.samples.iter().find(|s| s.service != target.service) {
+        if let Some(other) = parsed.rows.iter().find(|s| s.service != target.service) {
             return Err(format!(
                 "answered as service {:?}, expected {:?} — check MonitorTargets",
                 other.service, target.service
             ));
         }
         self.db
-            .insert_samples(&parsed.samples)
+            .insert_samples(&parsed.rows)
             .await
             .map_err(|e| format!("metrics db: {e}"))?;
-        Ok(parsed.samples)
+        Ok(parsed.rows)
     }
 
     /// Asks every target at once. A target that can't answer is reported in
@@ -429,7 +423,7 @@ async fn request(
 /// refused for the same reason [`Monitor::poll`] refuses its samples.
 async fn client_list(target: &Target) -> Result<Vec<ClientRecord>, String> {
     let body = request(target, "clients", MAX_POLL_BYTES, POLL_TIMEOUT).await?;
-    let parsed = wire::parse_clients(&body);
+    let parsed = wire::parse_body::<ClientRecord>(&body);
     if let Some(e) = parsed.error {
         return Err(format!("channel refused the request: {e}"));
     }
@@ -440,13 +434,13 @@ async fn client_list(target: &Target) -> Result<Vec<ClientRecord>, String> {
             parsed.malformed
         );
     }
-    if let Some(other) = parsed.clients.iter().find(|c| c.service != target.service) {
+    if let Some(other) = parsed.rows.iter().find(|c| c.service != target.service) {
         return Err(format!(
             "answered as service {:?}, expected {:?} — check MonitorTargets",
             other.service, target.service
         ));
     }
-    Ok(parsed.clients)
+    Ok(parsed.rows)
 }
 
 async fn kick(target: &Target, id: u64, connected_ms: u64) -> Result<bool, String> {

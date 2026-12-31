@@ -1,36 +1,49 @@
-//! The logic of 10421 Assassination of the Varka Silenos Commander and
-//! 10426 Assassination of the Ketra Orc Commander, which differ only in
-//! their data.
+//! The logic of the four attribute stone assassinations, which differ only in
+//! their data: the Varka Silenos Commander (10421) and Chief (10422), the Ketra
+//! Orc Commander (10426) and Chief (10427).
 //!
-//! The NPC sends a non-Ertheia of one class group, who has finished the
-//! camp's supporters quest, after the commander, and pays fifteen of the
-//! attribute stone of the player's choice.
+//! The npc sends a non-Ertheia of one class group, who has finished the camp's
+//! quest before this one, after the target, and pays fifteen of the attribute
+//! stone of the player's choice. When a chief falls, Kampf, Sakum's clone,
+//! shows up for a minute.
 //!
 //! The pages are named `<npc id>-<page>`.
 
 use super::embryo_supporters::{talk, wrong_level};
+use super::quest_kinds::kills;
 use super::quests::q10421_assassination_of_the_varka_silenos_commander::reward_stone;
 use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-/// What differs between the two quests.
-pub(super) struct CommanderAssassination {
+const KAMPF: i32 = 27516;
+
+/// What differs between the four quests.
+pub(super) struct CampAssassination {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
     /// The start and talk NPC; its id also prefixes every page.
     pub npc: i32,
-    /// The commander to kill.
-    pub commander: i32,
+    /// The commander or chief to kill.
+    pub target: i32,
+    /// Where Kampf shows up as the target falls.
+    pub kampf_at: Option<(i32, i32, i32, i32)>,
+    /// The pages of the story, and the one that accepts it.
+    pub story: [&'static str; 2],
+    pub accept: &'static str,
+    /// What the npc says once all is done.
+    pub finished: &'static str,
+    pub reward_exp: i64,
     /// The category the player's class must be in.
     pub class_group: &'static str,
-    /// The level cap of the start and of the exp; the Varka quest has none.
+    /// The level cap of the start and of the exp; the Varka
+    /// commander's has none.
     pub max_level: Option<i32>,
     /// The name of the quest that must be finished first.
     pub previous: &'static str,
 }
 
-impl CommanderAssassination {
+impl CampAssassination {
     fn page(&self, page: &str) -> String {
         format!("{}-{page}", self.npc)
     }
@@ -40,7 +53,7 @@ impl CommanderAssassination {
     }
 }
 
-impl QuestScript for CommanderAssassination {
+impl QuestScript for CampAssassination {
     fn id(&self) -> i32 {
         self.id
     }
@@ -57,7 +70,7 @@ impl QuestScript for CommanderAssassination {
         std::slice::from_ref(&self.npc)
     }
     fn kill_npcs(&self) -> &[i32] {
-        std::slice::from_ref(&self.commander)
+        std::slice::from_ref(&self.target)
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -75,16 +88,9 @@ impl QuestScript for CommanderAssassination {
             return None;
         }
         match event.strip_prefix(&self.page("")) {
-            Some("02.htm" | "03.htm") => {}
-            Some("04.htm") => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+            Some(page) if self.story.contains(&page) => {}
+            Some(page) if page == self.accept => {
+                ctx.accept_quest()?;
             }
             _ => {
                 let stone = reward_stone(event)?;
@@ -95,7 +101,7 @@ impl QuestScript for CommanderAssassination {
                 ctx.give_items(stone, 15);
                 ctx.give_story_quest_reward();
                 if !self.wrong_level(ctx) {
-                    ctx.add_exp_and_sp(327446943, 1839);
+                    ctx.add_exp_and_sp(self.reward_exp, 1839);
                 }
                 return Some(self.page("07.html"));
             }
@@ -104,12 +110,22 @@ impl QuestScript for CommanderAssassination {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
+        ctx.ensure_qs();
+        if ctx.is_completed() {
+            return Some(ctx.page(self.finished));
+        }
         talk(ctx, self.npc)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs() && ctx.is_started() && ctx.is_cond(1) {
-            ctx.set_cond(2, true);
+        if !ctx.is_started() {
+            return;
+        }
+        kills::advance(ctx, 1);
+        if ctx.is_cond(2)
+            && let Some(at) = self.kampf_at
+        {
+            ctx.add_spawn(KAMPF, at, true, 60_000, 0);
         }
     }
 }

@@ -5,6 +5,13 @@
 //! of trust in the bag. F176 on the start button. F237: the last button paid
 //! at any step.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, Holds, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::talk;
 
@@ -23,6 +30,44 @@ const MARK_OF_TRUST_LOW_GRADE: i32 = 45840;
 const SPIRIT_EVIL_TOUGHT_PIACE: i32 = 46130;
 const SOE: i32 = 46158;
 const MIN_LEVEL: i32 = 100;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34056-00.htm"),
+    (Finished("Q10830_TheLostGardenOfSpirits"), "34056-00.htm"),
+    (Holds(MARK_OF_TRUST_LOW_GRADE, 1), "noItem.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34056-02.htm", Show),
+    ("34056-03.htm", Show),
+    ("34056-04.htm", Accept),
+    (
+        "34056-07.html",
+        Do(
+            2,
+            &[
+                Give(SOE, 1),
+                Give(SPIRIT_EVIL_TOUGHT_PIACE, 1),
+                ExpSp(1_637_472_704, 14_237_820),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+const KILL_NPCS: &[i32] = &[
+    EL_FLOATO,
+    KERBEROS_LAGER,
+    KERBEROS_FORT,
+    KERBEROS_NERO,
+    FURY_SYLPH_BARRENA,
+    FURY_SYLPH_TEMPTRESS,
+    FURY_SYLPH_PURKA,
+    FURY_KERBEROS_LEGER,
+    FURY_KERBEROS_NERO,
+];
 
 pub struct Q10831UnbelievableSight;
 
@@ -48,60 +93,19 @@ impl QuestScript for Q10831UnbelievableSight {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            EL_FLOATO,
-            KERBEROS_LAGER,
-            KERBEROS_FORT,
-            KERBEROS_NERO,
-            FURY_SYLPH_BARRENA,
-            FURY_SYLPH_TEMPTRESS,
-            FURY_SYLPH_PURKA,
-            FURY_KERBEROS_LEGER,
-            FURY_KERBEROS_NERO,
-        ]
+        KILL_NPCS
     }
 
     fn quest_items(&self) -> &[i32] {
         &[UNBALANCED_ENERGY]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed("Q10830_TheLostGardenOfSpirits")
-        {
-            Some("34056-00.htm".to_string())
-        } else if !(ctx.quest_items_count(MARK_OF_TRUST_LOW_GRADE) > 0) {
-            Some("noItem.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34056-02.htm" | "34056-03.htm" => {}
-            "34056-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34056-07.html" if ctx.is_cond(2) => {
-                ctx.give_items(SOE, 1);
-                ctx.give_items(SPIRIT_EVIL_TOUGHT_PIACE, 1);
-                ctx.add_exp_and_sp(1_637_472_704, 14_237_820);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

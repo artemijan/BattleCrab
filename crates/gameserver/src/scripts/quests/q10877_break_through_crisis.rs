@@ -4,6 +4,10 @@
 //! while Lionel's fourth test is on. F176 on the start button. F237: who had
 //! too few pages got no answer.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Begun, Holds, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ARCTURUS: i32 = 34267;
@@ -22,6 +26,14 @@ fn ready(ctx: &QuestCtx) -> bool {
         .count()
         >= BESTIARY_PAGES_NEEDED as usize
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34267-00.html"),
+    (Begun("Q10873_ExaltedReachingAnotherLevel"), "34267-00.html"),
+    (Holds(LIONEL_HUNTERS_LIST_PART_4.0, 1), "34267-00.html"),
+];
+
 pub struct Q10877BreakThroughCrisis;
 
 impl QuestScript for Q10877BreakThroughCrisis {
@@ -45,11 +57,8 @@ impl QuestScript for Q10877BreakThroughCrisis {
         &[ARCTURUS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || ctx.other_quest_cond("Q10873_ExaltedReachingAnotherLevel") == 0
-            || !(ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_4.0) > 0))
-            .then(|| "34267-00.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

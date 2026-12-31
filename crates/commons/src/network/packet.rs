@@ -74,6 +74,14 @@ impl<'a> PacketReader<'a> {
         Some(String::from_utf16_lossy(&units))
     }
 
+    pub fn read_string_array<const N: usize>(&mut self) -> Option<[String; N]> {
+        let mut out = [const { String::new() }; N];
+        for slot in &mut out {
+            *slot = self.read_string()?;
+        }
+        Some(out)
+    }
+
     /// `readSizedString`: a 2-byte char count, then that many UTF-16LE units.
     pub fn read_sized_string(&mut self) -> Option<String> {
         let len = usize::try_from(self.read_i16()?).ok()?;
@@ -150,6 +158,37 @@ impl PacketWriter {
         self.data.extend_from_slice(v);
     }
 
+    pub fn write_i32s(&mut self, values: &[i32]) {
+        for &v in values {
+            self.write_i32(v);
+        }
+    }
+
+    pub fn write_fields(&mut self, fields: &[Field]) {
+        for field in fields {
+            match *field {
+                Field::U8(v) => self.write_u8(v),
+                Field::I16(v) => self.write_i16(v),
+                Field::I32(v) => self.write_i32(v),
+                Field::I64(v) => self.write_i64(v),
+                Field::F64(v) => self.write_f64(v),
+                Field::Str(v) => self.write_string(v),
+            }
+        }
+    }
+
+    /// An `i32` count, then the `fields` of each row.
+    pub fn write_rows<'a, T, const N: usize>(
+        &mut self,
+        rows: &'a [T],
+        fields: impl Fn(&'a T) -> [Field<'a>; N],
+    ) {
+        self.write_i32(rows.len() as i32);
+        for row in rows {
+            self.write_fields(&fields(row));
+        }
+    }
+
     /// Null-terminated UTF-16LE string (`writeString`).
     pub fn write_string(&mut self, s: &str) {
         for unit in s.encode_utf16() {
@@ -170,6 +209,68 @@ impl PacketWriter {
 
     pub fn into_bytes(self) -> Vec<u8> {
         self.data
+    }
+}
+
+/// One field of a packet; the variant is its type on the wire.
+#[derive(Clone, Copy)]
+pub enum Field<'a> {
+    U8(u8),
+    I16(i16),
+    I32(i32),
+    I64(i64),
+    F64(f64),
+    /// Null-terminated UTF-16LE.
+    Str(&'a str),
+}
+
+/// The first bytes of a packet, and the packets that need no more than a list
+/// of values behind them.
+pub trait Opcode: Sized {
+    /// A packet with only its opcode written.
+    fn writer(self) -> PacketWriter;
+
+    /// The whole packet: `fields` in order.
+    fn packet(self, fields: &[Field]) -> Vec<u8> {
+        let mut w = self.writer();
+        w.write_fields(fields);
+        w.into_bytes()
+    }
+
+    /// [`Opcode::packet`] when every field is an `i32`.
+    fn ints(self, fields: &[i32]) -> Vec<u8> {
+        let mut w = self.writer();
+        w.write_i32s(fields);
+        w.into_bytes()
+    }
+
+    /// The whole packet: one counted list ([`PacketWriter::write_rows`]).
+    fn rows<'a, T, const N: usize>(
+        self,
+        rows: &'a [T],
+        fields: impl Fn(&'a T) -> [Field<'a>; N],
+    ) -> Vec<u8> {
+        let mut w = self.writer();
+        w.write_rows(rows, fields);
+        w.into_bytes()
+    }
+}
+
+/// A plain packet: its one byte.
+impl Opcode for u8 {
+    fn writer(self) -> PacketWriter {
+        let mut w = PacketWriter::new();
+        w.write_u8(self);
+        w
+    }
+}
+
+/// The sub-opcode of an extended packet, which goes behind `0xFE`.
+impl Opcode for i16 {
+    fn writer(self) -> PacketWriter {
+        let mut w = 0xFE_u8.writer();
+        w.write_i16(self);
+        w
     }
 }
 
@@ -203,5 +304,27 @@ mod tests {
                 assert_eq!(PacketReader::new(sized).read_sized_string(), None);
             }
         }
+    }
+
+    /// Every field takes its own width, little-endian, after the opcode.
+    #[test]
+    fn a_packet_is_its_opcode_and_its_fields() {
+        use Field::*;
+        let fields = [U8(1), I16(2), I32(3), I64(4), F64(1.0), Str("a")];
+        let expected = [
+            &[0x31, 1][..],
+            &[2, 0],
+            &[3, 0, 0, 0],
+            &[4, 0, 0, 0, 0, 0, 0, 0],
+            &1f64.to_le_bytes(),
+            &[b'a', 0, 0, 0],
+        ];
+        assert_eq!(0x31_u8.packet(&fields), expected.concat());
+        assert_eq!(0x31_i16.packet(&[]), [0xFE, 0x31, 0]);
+        assert_eq!(0x31_u8.ints(&[-1, 5]), 0x31_u8.packet(&[I32(-1), I32(5)]));
+
+        let rows = 0x31_u8.rows(&[(7, 1), (8, 0)], |&(id, state)| [I32(id), U8(state)]);
+        let fields = [I32(2), I32(7), U8(1), I32(8), U8(0)];
+        assert_eq!(rows, 0x31_u8.packet(&fields));
     }
 }

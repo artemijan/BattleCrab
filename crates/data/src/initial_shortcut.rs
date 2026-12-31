@@ -11,7 +11,7 @@ use quick_xml::events::Event;
 use tracing::info;
 
 use crate::model::shortcut::{Macro, MacroCmd, MacroType, ShortcutType};
-use crate::xml::{attr_i32, attr_str};
+use crate::xml::{attr_i32, attr_parse, attr_str};
 
 pub const INITIAL_SHORTCUTS_FILE: &str = "data/stats/players/initialShortcuts.xml";
 
@@ -76,15 +76,13 @@ impl InitialShortcutData {
                         "page" => cur_page = attr_i32(e, "pageId").unwrap_or(0),
                         "slot" => {
                             let Some(scope) = &cur_class else { continue };
-                            let Some(kind) =
-                                attr_str(e, "shortcutType").map(|s| shortcut_type_of(&s))
-                            else {
+                            let Some(kind) = attr_str(e, "shortcutType") else {
                                 continue;
                             };
                             let sc = InitialShortcut {
                                 slot: attr_i32(e, "slotId").unwrap_or(0),
                                 page: cur_page,
-                                kind,
+                                kind: kind.parse().unwrap_or(ShortcutType::None),
                                 id: attr_i32(e, "shortcutId").unwrap_or(0),
                                 level: attr_i32(e, "shortcutLevel").unwrap_or(0),
                                 character_type: attr_i32(e, "characterType").unwrap_or(0),
@@ -114,9 +112,7 @@ impl InitialShortcutData {
                             let Some((m, _)) = &mut cur_macro else {
                                 continue;
                             };
-                            let kind = attr_str(e, "type")
-                                .map(|s| macro_type_of(&s))
-                                .unwrap_or(MacroType::None);
+                            let kind = attr_parse(e, "type").unwrap_or(MacroType::None);
                             // The Java `parseMacros` d1/d2 switch.
                             let (d1, d2) = match kind {
                                 MacroType::Skill => (
@@ -183,10 +179,7 @@ impl InitialShortcutData {
     }
 
     pub fn for_class(&self, class_id: i32) -> &[InitialShortcut] {
-        self.by_class
-            .get(&class_id)
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
+        self.by_class.get(&class_id).map_or(&[], Vec::as_slice)
     }
 
     pub fn macro_preset(&self, macro_id: i32) -> Option<&Macro> {
@@ -196,30 +189,6 @@ impl InitialShortcutData {
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self::default()
-    }
-}
-
-fn shortcut_type_of(s: &str) -> ShortcutType {
-    match s {
-        "ITEM" => ShortcutType::Item,
-        "SKILL" => ShortcutType::Skill,
-        "ACTION" => ShortcutType::Action,
-        "MACRO" => ShortcutType::Macro,
-        "RECIPE" => ShortcutType::Recipe,
-        "BOOKMARK" => ShortcutType::Bookmark,
-        _ => ShortcutType::None,
-    }
-}
-
-fn macro_type_of(s: &str) -> MacroType {
-    match s {
-        "SKILL" => MacroType::Skill,
-        "ACTION" => MacroType::Action,
-        "TEXT" => MacroType::Text,
-        "SHORTCUT" => MacroType::Shortcut,
-        "ITEM" => MacroType::Item,
-        "DELAY" => MacroType::Delay,
-        _ => MacroType::None,
     }
 }
 

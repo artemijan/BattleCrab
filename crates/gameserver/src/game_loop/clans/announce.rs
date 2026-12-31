@@ -2,10 +2,10 @@
 //! and `RequestExPledgeAnnounceSet` (ex 0x14C), over the same
 //! `clan_notices` row the community board's clan notice edits.
 
+use super::mastery::sender_clan;
 use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
-use data::model::Player;
 use db::DbCommand;
 use network::server_packets::{self, sm_ids};
 
@@ -57,22 +57,15 @@ pub(crate) fn truncated_notice(notice: String) -> String {
     notice
 }
 
-fn sender_clan(world: &World, client_id: u32) -> Option<i32> {
-    let oid = world.player_oid(client_id)?;
-    let clan_id = world.objects.get_component::<Player>(&oid)?.clan_id;
-    world.clans.contains_key(&clan_id).then_some(clan_id)
-}
-
 fn send_show_info_update(world: &World, client_id: u32, clan_id: i32) {
-    if let Some(clan) = world.clans.get(&clan_id) {
-        let pkt = server_packets::ex_pledge_show_info_update(clan, &world.data.clan_levels);
-        send_to_client(world, client_id, pkt);
-    }
+    super::send_about_clan(world, client_id, clan_id, |clan| {
+        server_packets::ex_pledge_show_info_update(clan, &world.data.clan_levels)
+    });
 }
 
 /// `RequestExPledgeAnnounce`: `ExPledgeShowInfoUpdate`, then the notice.
 pub(crate) fn handle_announce(world: &mut World, client_id: u32) {
-    let Some(clan_id) = sender_clan(world, client_id) else {
+    let Some((_, clan_id)) = sender_clan(world, client_id) else {
         return;
     };
     send_show_info_update(world, client_id, clan_id);
@@ -99,7 +92,7 @@ pub(crate) fn handle_announce_set(world: &mut World, client_id: u32, body: &[u8]
     let (Some(notice), Some(show)) = (r.read_sized_string(), r.read_u8()) else {
         return;
     };
-    let Some(clan_id) = sender_clan(world, client_id) else {
+    let Some((_, clan_id)) = sender_clan(world, client_id) else {
         return;
     };
     let is_leader = world

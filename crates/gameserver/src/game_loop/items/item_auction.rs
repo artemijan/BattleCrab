@@ -9,6 +9,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::time::MILLIS_PER_MINUTE;
 use data::item_data::ADENA_ID;
+use data::model::npc::Npc;
 use tracing::{error, info};
 
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client as send_sm};
@@ -400,20 +401,16 @@ fn state_of(world: &World, auction_id: i32) -> AuctionState {
         .map_or(AuctionState::Finished, |a| a.state)
 }
 
+fn auction(world: &World, auction_id: i32) -> Option<&ItemAuction> {
+    world.item_auctions.auctions.get(&auction_id)
+}
+
 fn start_of(world: &World, auction_id: i32) -> i64 {
-    world
-        .item_auctions
-        .auctions
-        .get(&auction_id)
-        .map_or(0, |a| a.starting_time)
+    auction(world, auction_id).map_or(0, |a| a.starting_time)
 }
 
 fn end_of(world: &World, auction_id: i32) -> i64 {
-    world
-        .item_auctions
-        .auctions
-        .get(&auction_id)
-        .map_or(0, |a| a.ending_time)
+    auction(world, auction_id).map_or(0, |a| a.ending_time)
 }
 
 fn set_state(world: &mut World, auction_id: i32, state: AuctionState) {
@@ -942,12 +939,10 @@ pub(crate) fn handle_request_item_auction_status(world: &mut World, client_id: u
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
-    let spawn = world.npcs_with_id(AUCTION_MANAGER).first().and_then(|oid| {
-        world
-            .objects
-            .get_component::<data::model::npc::Npc>(oid)
-            .map(|npc| npc.spawn_loc)
-    });
+    let spawn = world
+        .npcs_with_id(AUCTION_MANAGER)
+        .first()
+        .and_then(|oid| world.comp_opt::<Npc>(*oid).map(|npc| npc.spawn_loc));
     let (pos, running) = match spawn {
         Some(pos) => (
             pos,

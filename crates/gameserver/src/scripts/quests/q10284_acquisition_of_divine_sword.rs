@@ -7,6 +7,10 @@
 //! outside. F176 on the start button. Round 9: Jinia's story and farewell
 //! buttons work only at Jinia.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10284_AcquisitionOfDivineSword";
@@ -21,6 +25,15 @@ const MIN_LEVEL: i32 = 82;
 
 /// Jinia's three stories; each is 1 once told.
 const STORIES: [&str; 3] = ["ex1", "ex2", "ex3"];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32020-04.html"),
+    (
+        Finished(super::q10283_request_of_ice_merchant::QUEST_NAME),
+        "32020-04.html",
+    ),
+];
 
 pub struct Q10284AcquisitionOfDivineSword;
 
@@ -66,12 +79,8 @@ impl QuestScript for Q10284AcquisitionOfDivineSword {
         &[COLD_RESISTANCE_POTION]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10283_request_of_ice_merchant::QUEST_NAME,
-            ))
-        .then(|| "32020-04.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -80,15 +89,7 @@ impl QuestScript for Q10284AcquisitionOfDivineSword {
         }
         match event {
             "32020-02.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.set_memo_state(1);
                 }
             }

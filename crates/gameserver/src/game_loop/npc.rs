@@ -296,9 +296,7 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
 pub(crate) fn set_npc_title(world: &mut World, npc_oid: i32, name: String) {
     // `npc.setTitle(npcTemplate.getName())` — a plain summon wears its own
     // name as its title (the name itself already defaults to the template's).
-    if let Some(npc) = world.objects.get_component_mut::<Npc>(&npc_oid) {
-        npc.title_override = Some(name);
-    }
+    world.comp_edit(npc_oid, |npc: &mut Npc| npc.title_override = Some(name));
 }
 
 /// The datapack template behind an NPC object — Java `Npc.getTemplate()`.
@@ -374,11 +372,7 @@ pub(crate) fn npc_template_name(world: &World, npc_id: i32) -> String {
 }
 
 pub(crate) fn lvl_of_npc(world: &World, object_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Npc>(&object_id)
-        .and_then(|n| world.data.npc_data.get(n.npc_id))
-        .map(|t| t.level)
+    npc_template(world, object_id).map(|t| t.level)
 }
 
 /// The template id behind an object id, or `None` when there is no [`Npc`]
@@ -386,19 +380,12 @@ pub(crate) fn lvl_of_npc(world: &World, object_id: i32) -> Option<i32> {
 /// despawned. Callers that want a sentinel spell it themselves (`.unwrap_or(0)`,
 /// `map_or`), since 0 is a legitimate template id in some tables.
 pub(crate) fn npc_id_of(world: &World, object_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Npc>(&object_id)
-        .map(|npc| npc.npc_id)
+    world.comp_opt::<Npc>(object_id).map(|npc| npc.npc_id)
 }
 
 /// Whether an object id is a treasure chest — Java's `instanceof Chest`, which
 /// the port reads off the template's `type_name`. `false` for anything that
 /// isn't an NPC at all.
 pub(crate) fn is_chest(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Npc>(&object_id)
-        .and_then(|n| world.data.npc_data.get(n.npc_id))
-        .is_some_and(|tpl| tpl.type_name == "Chest")
+    npc_template(world, object_id).is_some_and(|t| t.type_name == "Chest")
 }

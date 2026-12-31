@@ -44,10 +44,11 @@ pub struct AgathionData {
 impl AgathionData {
     pub fn load_from(file_path: &str, items: &ItemData, skills: &SkillData) -> Self {
         let mut data = Self::default();
-        match std::fs::read_to_string(format!("{file_path}{FILE}")) {
-            Ok(content) => data.parse(&content, items, skills),
-            Err(e) => tracing::warn!("AgathionData: cannot read {FILE}: {e}"),
-        }
+        data.parse(
+            &xml::read_or_warn("AgathionData", file_path, FILE),
+            items,
+            skills,
+        );
         info!("AgathionData: Loaded {} agathion data.", data.skills.len());
         data
     }

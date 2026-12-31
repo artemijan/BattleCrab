@@ -5,6 +5,13 @@
 //! any level through its button, and the last adventurer paid before Lematan
 //! was dead.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{MaxLevel, MinLevel},
+    Press::{AcceptOnce, Do, Show},
+    StartRule,
+    Step::{Give, SetCond},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -33,6 +40,38 @@ const MAX_LEVEL: i32 = 67;
 
 /// `Instance.finishInstance()`: the configured time to leave.
 const FINISH_MIN: i32 = 5;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32498-11.htm"),
+    (MaxLevel(MAX_LEVEL), "32498-12.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32498-02.htm", Show),
+    ("32498-03.htm", Show),
+    ("32498-04.htm", Show),
+    ("32501-02.htm", Show),
+    ("32501-04.htm", Show),
+    ("32498-05.htm", AcceptOnce(&[])),
+    ("32501-03.htm", Do(2, &[Give(SWORD, 1), SetCond(3)])),
+];
+
+const QUEST_ITEMS: &[i32] = &[
+    SWORD,
+    ENH_SWORD1,
+    ENH_SWORD2,
+    SCROLL_1,
+    SCROLL_2,
+    SHIELD,
+    HEALING_POTION,
+    ANTIDOTE_POTION,
+    DIVINE_POTION,
+    DEFENCE_POTION,
+    PAILAKA_KEY,
+];
+
 pub struct Q00129PailakaDevilsLegacy;
 
 impl QuestScript for Q00129PailakaDevilsLegacy {
@@ -65,50 +104,15 @@ impl QuestScript for Q00129PailakaDevilsLegacy {
     }
 
     fn quest_items(&self) -> &[i32] {
-        &[
-            SWORD,
-            ENH_SWORD1,
-            ENH_SWORD2,
-            SCROLL_1,
-            SCROLL_2,
-            SHIELD,
-            HEALING_POTION,
-            ANTIDOTE_POTION,
-            DIVINE_POTION,
-            DEFENCE_POTION,
-            PAILAKA_KEY,
-        ]
+        QUEST_ITEMS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("32498-11.htm".to_string())
-        } else if ctx.player_level() > MAX_LEVEL {
-            Some("32498-12.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32498-02.htm" | "32498-03.htm" | "32498-04.htm" | "32501-02.htm" | "32501-04.htm" => {}
-            "32498-05.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
-                }
-                ctx.start_quest();
-            }
-            "32501-03.htm" if ctx.is_cond(2) => {
-                ctx.give_items(SWORD, 1);
-                ctx.set_cond(3, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

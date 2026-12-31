@@ -5,6 +5,10 @@
 //! F237: Java's two lists of monsters end where they say, its step numbers are
 //! kept.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    NO_QUEST, StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -21,6 +25,17 @@ const MAIN_LEVEL: i32 = 99;
 
 const NEEDED: i64 = 500;
 const KILL_RANGE: i32 = 1000;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Finished("Q10356_BlacksmithsSoul2"), NO_QUEST),
+    (MinLevel(MAIN_LEVEL), NO_QUEST),
+];
+
+const KILL_NPCS: &[i32] = &[
+    23386, 23387, 23388, 23384, 23385, 23399, 23398, 23397, 23395, 23396, 23727, 23728, 23729,
+];
+
 pub struct Q10535BlacksmithsSoul3;
 
 impl QuestScript for Q10535BlacksmithsSoul3 {
@@ -45,19 +60,15 @@ impl QuestScript for Q10535BlacksmithsSoul3 {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            23386, 23387, 23388, 23384, 23385, 23399, 23398, 23397, 23395, 23396, 23727, 23728,
-            23729,
-        ]
+        KILL_NPCS
     }
 
     fn quest_items(&self) -> &[i32] {
         &[OREWITH_GIANTS_ENERGY, CRYSTAL_WITH_MAGOCAL_POWER]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (!ctx.other_quest_completed("Q10356_BlacksmithsSoul2") || ctx.player_level() < MAIN_LEVEL)
-            .then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

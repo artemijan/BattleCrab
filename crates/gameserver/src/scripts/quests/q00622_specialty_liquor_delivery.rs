@@ -9,6 +9,7 @@
 //! arguments swapped (item -1, count 7198), so the five payment slips are
 //! never taken and ride along until the quest exits. Here Jeremy takes them.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::lookup;
 
 const JEREMY: i32 = 31521;
 const PULIN: i32 = 31543;
@@ -28,15 +29,7 @@ const MIN_LEVEL: i32 = 68;
 
 /// `TALKERS.indexOf(npcId) + 2` — the cond at which each bartender accepts a
 /// drink (they are visited in this order after Boelin).
-fn talker_cond(npc_id: i32) -> Option<i32> {
-    match npc_id {
-        KUBER => Some(2),
-        CROCUS => Some(3),
-        NAFF => Some(4),
-        PULIN => Some(5),
-        _ => None,
-    }
-}
+const TALKER_CONDS: [(i32, i32); 4] = [(KUBER, 2), (CROCUS, 3), (NAFF, 4), (PULIN, 5)];
 
 pub struct Q00622SpecialtyLiquorDelivery;
 
@@ -110,7 +103,7 @@ impl QuestScript for Q00622SpecialtyLiquorDelivery {
             }
             KUBER | CROCUS | NAFF | PULIN => {
                 if ctx.is_started() {
-                    let cond = talker_cond(ctx.npc_id).unwrap();
+                    let cond = lookup(&TALKER_CONDS, ctx.npc_id).unwrap();
                     if ctx.is_cond(cond) && ctx.quest_items_count(SPECIAL_DRINK_PRICE) > 0 {
                         return Some(format!("{}-01.html", ctx.npc_id));
                     } else if ctx.is_cond(cond + 1) {
@@ -169,7 +162,7 @@ impl QuestScript for Q00622SpecialtyLiquorDelivery {
                 }
             }
             "31543-02.html" | "31544-02.html" | "31545-02.html" | "31546-02.html" => {
-                let cond = talker_cond(ctx.npc_id)?;
+                let cond = lookup(&TALKER_CONDS, ctx.npc_id)?;
                 if !ctx.is_cond(cond) {
                     return None;
                 }

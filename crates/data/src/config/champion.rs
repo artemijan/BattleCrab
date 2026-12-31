@@ -16,9 +16,7 @@
 //! always 0 on the spawn paths that exist today, so it only ever reads as
 //! "allowed" — kept so the gate is already right when instanced spawns land.
 
-use commons::config::PropertiesParser;
-
-pub const CHAMPION_MONSTERS_CONFIG_FILE: &str = "config/Custom/ChampionMonsters.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 /// The `(item id, count)` pairs of `ChampionRewardItems`.
 pub type ItemHolder = (i32, i64);
@@ -113,16 +111,42 @@ impl Default for ChampionConfig {
 }
 
 impl ChampionConfig {
-    pub fn load() -> Self {
-        Self::load_from("")
+    /// Java `Attackable.useVitalityRate()`: `!_champion || CHAMPION_ENABLE_VITALITY`.
+    pub fn uses_vitality_rate(&self, champion: bool) -> bool {
+        !champion || self.enable_vitality
     }
 
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(
-            root,
-            CHAMPION_MONSTERS_CONFIG_FILE,
-        ))
+    /// The champion-extra-drop gate of `NpcTemplate.calculateDrops`, ported
+    /// **behaviour-first** because the behaviour contradicts the key names.
+    ///
+    /// Java reads:
+    /// ```text
+    /// if (victim.level < killer.level && Rnd.get(100) < LOWER)  return drops; // no reward item
+    /// if (victim.level > killer.level && Rnd.get(100) < HIGHER) return drops; // no reward item
+    /// drops.addAll(CHAMPION_REWARD_ITEMS);
+    /// ```
+    /// Both arms **skip** the reward, so each key is a *suppression* chance
+    /// even though the ini documents it as a "% Chance to obtain". On this
+    /// dist that inverts the intent exactly: `LOWER = 0` means a champion
+    /// *below* your level always pays out, and `HIGHER = 100` means one
+    /// *above* your level never does. Equal levels always pay.
+    ///
+    /// `roll` is the caller's `Rnd.get(100)` so the RNG stays on the world's
+    /// stream; it is only consumed on the arm whose level test matched, as in
+    /// Java (`&&` short-circuits).
+    pub fn suppresses_reward_items(&self, victim_level: i32, killer_level: i32, roll: i32) -> bool {
+        if victim_level < killer_level {
+            return roll < self.reward_lower_level_item_chance;
+        }
+        if victim_level > killer_level {
+            return roll < self.reward_higher_level_item_chance;
+        }
+        false
     }
+}
+
+impl IniSection for ChampionConfig {
+    const FILE: &'static str = "config/Custom/ChampionMonsters.ini";
 
     fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
@@ -161,39 +185,6 @@ impl ChampionConfig {
             enable_vitality: p.get_bool("ChampionEnableVitality", d.enable_vitality),
             enable_in_instances: p.get_bool("ChampionEnableInInstances", d.enable_in_instances),
         }
-    }
-
-    /// Java `Attackable.useVitalityRate()`: `!_champion || CHAMPION_ENABLE_VITALITY`.
-    pub fn uses_vitality_rate(&self, champion: bool) -> bool {
-        !champion || self.enable_vitality
-    }
-
-    /// The champion-extra-drop gate of `NpcTemplate.calculateDrops`, ported
-    /// **behaviour-first** because the behaviour contradicts the key names.
-    ///
-    /// Java reads:
-    /// ```text
-    /// if (victim.level < killer.level && Rnd.get(100) < LOWER)  return drops; // no reward item
-    /// if (victim.level > killer.level && Rnd.get(100) < HIGHER) return drops; // no reward item
-    /// drops.addAll(CHAMPION_REWARD_ITEMS);
-    /// ```
-    /// Both arms **skip** the reward, so each key is a *suppression* chance
-    /// even though the ini documents it as a "% Chance to obtain". On this
-    /// dist that inverts the intent exactly: `LOWER = 0` means a champion
-    /// *below* your level always pays out, and `HIGHER = 100` means one
-    /// *above* your level never does. Equal levels always pay.
-    ///
-    /// `roll` is the caller's `Rnd.get(100)` so the RNG stays on the world's
-    /// stream; it is only consumed on the arm whose level test matched, as in
-    /// Java (`&&` short-circuits).
-    pub fn suppresses_reward_items(&self, victim_level: i32, killer_level: i32, roll: i32) -> bool {
-        if victim_level < killer_level {
-            return roll < self.reward_lower_level_item_chance;
-        }
-        if victim_level > killer_level {
-            return roll < self.reward_higher_level_item_chance;
-        }
-        false
     }
 }
 

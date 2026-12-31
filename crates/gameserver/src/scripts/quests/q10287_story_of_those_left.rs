@@ -8,6 +8,10 @@
 //! its "Go out" button had no Jinia left to answer it. Round 9: the
 //! hideout's step buttons work only at the NPC whose page carries them.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10287_StoryOfThoseLeft";
@@ -22,6 +26,15 @@ const SCROLLS: [i32; 6] = [10549, 10550, 10551, 10552, 10553, 14219];
 /// Jinia, then Kegor, has been heard.
 const JINIA_TOLD: &str = "ex1";
 const KEGOR_TOLD: &str = "ex2";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32020-03.htm"),
+    (
+        Finished(super::q10286_reunion_with_sirra::QUEST_NAME),
+        "32020-03.htm",
+    ),
+];
 
 pub struct Q10287StoryOfThoseLeft;
 
@@ -48,12 +61,8 @@ impl QuestScript for Q10287StoryOfThoseLeft {
         &[RAFFORTY, JINIA, KEGOR]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10286_reunion_with_sirra::QUEST_NAME,
-            ))
-        .then(|| "32020-03.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -63,15 +72,7 @@ impl QuestScript for Q10287StoryOfThoseLeft {
         let told = told(ctx);
         match event {
             "32020-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.set_memo_state(1);
                 }
             }

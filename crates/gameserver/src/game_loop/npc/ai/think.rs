@@ -24,6 +24,7 @@ use super::target_reconsider;
 use crate::game_loop;
 use crate::game_loop::{helpers, npc};
 use data::model::components;
+use data::model::components::combat::CoreAiDisabled;
 use data::npc_data::AiType;
 
 use crate::game_loop::combat::ATTACK_TIMEOUT_TICKS;
@@ -167,9 +168,7 @@ fn think_summon(world: &mut World, npc_oid: i32) {
 
 /// `isCoreAIDisabled()`.
 fn core_ai_disabled(world: &World, npc_oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<components::combat::CoreAiDisabled>(&npc_oid)
+    world.has::<CoreAiDisabled>(npc_oid)
 }
 
 /// Make the mob attack `target`: seed dominant hate and enter the attack loop

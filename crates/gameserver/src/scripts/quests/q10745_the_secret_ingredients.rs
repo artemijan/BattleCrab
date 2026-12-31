@@ -11,6 +11,10 @@
 //! F88: the kill counter is stored only below 3, so it stays at 2 and every
 //! kill after the third spawns another Dolkin. The port spawns him once.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Levels, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10745_TheSecretIngredients";
@@ -33,6 +37,12 @@ const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1802620;
 const TALK_TO_DOLKIN_AND_LEAVE_THE_KARAPHON_HABITAT: i32 = 1802645;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), ""),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33954-00.htm"),
+];
 
 pub struct Q10745TheSecretIngredients;
 
@@ -59,11 +69,8 @@ impl QuestScript for Q10745TheSecretIngredients {
         &[SECRET_INGREDIENTS, DOLKIN_REPORT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some(String::new());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33954-00.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -73,14 +80,7 @@ impl QuestScript for Q10745TheSecretIngredients {
         match event {
             // F176: the button checks the offer, which Java's does not.
             "33954-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33954-05.html" => {
                 if ctx.is_cond(2) {

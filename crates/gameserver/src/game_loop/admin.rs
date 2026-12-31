@@ -11,6 +11,7 @@
 //! implemented" path rather than crashing.
 
 use crate::game_loop::helpers::{send_message, send_to_client};
+use bevy_ecs::component::{Component, Mutable};
 use commons::audit;
 use serde_json::json;
 use tracing::warn;
@@ -110,6 +111,11 @@ use world_cmds::*;
 use crate::game_loop::combat::{death, target};
 use crate::game_loop::space::visibility;
 use crate::game_loop::{clans, helpers, party};
+/// The state a command keeps on its GM, made on first use.
+fn gm_state<T: Component<Mutability = Mutable> + Default>(world: &mut World, gm: i32) -> &mut T {
+    world.comp_or_insert(gm).expect("the GM is in the world")
+}
+
 /// Java `AdminCommandHandler.useAdminCommand`. `full` is the whole command
 /// string *including* the `admin_` prefix, e.g. `"admin_heal 100"`.
 ///
@@ -314,7 +320,7 @@ pub(crate) fn handle_dlg_answer(
         _ => return,
     };
     let Some(command) = pending else { return };
-    if answer.answer == 1 {
+    if answer.accepted {
         use_admin_command(world, client_id, &command, false);
     }
 }
@@ -490,7 +496,7 @@ fn dispatch_panels_players(
         "admin_kick" => admin_kick(world, client_id, args),
         // Add/remove exp/sp to the targeted player (Java requires a target).
         "admin_add_exp_sp" => admin_add_exp_sp(world, client_id, object_id, args),
-        "admin_remove_exp_sp" => admin_remove_exp_sp(world, client_id, object_id, args),
+        "admin_remove_exp_sp" => guard::run(world, client_id, object_id, args, admin_remove_exp_sp),
         "admin_add_exp_sp_to_character" => admin_add_exp_sp_menu(world, client_id, object_id),
         // Add N levels to / set the level of the targeted player (or self).
         "admin_add_level" => admin_change_level(world, client_id, object_id, args, false),
@@ -763,13 +769,13 @@ fn dispatch_spawns_skills(
         // Apply a skill's effects (buff) to the target.
         "admin_buff" => admin_buff(world, client_id, object_id, args),
         // List the target's active buffs.
-        "admin_getbuffs" => admin_getbuffs(world, client_id, object_id, args),
-        "admin_getbuffs_ps" => admin_getbuffs_ps(world, client_id, object_id, args),
+        "admin_getbuffs" => show_buffs(world, client_id, object_id, args, false),
+        "admin_getbuffs_ps" => show_buffs(world, client_id, object_id, args, true),
         "admin_viewskilleffects" => admin_viewskilleffects(world, client_id, args, false),
         "admin_viewskilleffects_ps" => admin_viewskilleffects(world, client_id, args, true),
         // Clear buffs in a radius / clear a player's skill reuse timers.
         "admin_areacancel" => admin_areacancel(world, client_id, object_id, args),
-        "admin_removereuse" => admin_removereuse(world, client_id, object_id, args),
+        "admin_removereuse" => guard::run(world, client_id, object_id, args, admin_removereuse),
         // Remove one / all buffs from the target.
         "admin_stopbuff" => admin_stopbuff(world, client_id, args),
         "admin_stopallbuffs" => admin_stopallbuffs(world, client_id, args),
@@ -1205,7 +1211,9 @@ fn dispatch_effects_server(
         "admin_respawnall" => admin_respawnall(world),
         "admin_spawn_reload" => admin_spawn_reload(world),
         "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, args),
-        "admin_add_clan_skill" => admin_add_clan_skill(world, client_id, object_id, args),
+        "admin_add_clan_skill" => {
+            guard::run(world, client_id, object_id, args, admin_add_clan_skill)
+        }
         "admin_play_sounds" => admin_play_sounds(world, client_id, args),
         "admin_bbs" => admin_bbs(world, client_id, object_id),
         "admin_viewblockedeffects" => admin_viewblockedeffects(world, client_id, args),

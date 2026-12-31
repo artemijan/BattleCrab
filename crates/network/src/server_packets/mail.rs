@@ -1,9 +1,8 @@
 //! Mail / post packets (G30), with the auction house letters' blocks (R9).
 
-use commons::network::PacketWriter;
-
-use super::ex;
 use super::opcodes;
+use commons::network::{Opcode, PacketWriter};
+
 use super::sm_ids;
 use crate::enter_world::write_item_entry;
 use data::item_data::template::ItemTemplate;
@@ -32,7 +31,7 @@ pub struct MailListView {
 
 /// `ExShowReceivedPostList` (0xFE 0xAB) — the inbox.
 pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_SHOW_RECEIVED_POST_LIST);
+    let mut w = opcodes::EX_SHOW_RECEIVED_POST_LIST.writer();
     w.write_i32(now_seconds);
     w.write_i32(mails.len() as i32);
     for m in mails {
@@ -67,7 +66,7 @@ pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> V
 
 /// `ExShowSentPostList` (0xFE 0xAD) — the outbox.
 pub fn ex_show_sent_post_list(now_seconds: i32, mails: &[MailListView]) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_SHOW_SENT_POST_LIST);
+    let mut w = opcodes::EX_SHOW_SENT_POST_LIST.writer();
     w.write_i32(now_seconds);
     w.write_i32(mails.len() as i32);
     for m in mails {
@@ -100,7 +99,7 @@ pub fn ex_reply_received_post(
     sender_name: &str,
     items: &[(&ItemInstance, &ItemTemplate)],
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_SHOW_RECEIVED_POST);
+    let mut w = opcodes::EX_SHOW_RECEIVED_POST.writer();
     w.write_i32(message.mail_type.id());
     match message.mail_type {
         MailType::CommissionItemReturned => {
@@ -158,7 +157,7 @@ pub fn ex_reply_sent_post(
     has_attachments: bool,
     returned: bool,
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_SHOW_SENT_POST);
+    let mut w = opcodes::EX_SHOW_SENT_POST.writer();
     w.write_i32(0); // `Sentbysystem`: a player's own mail is always `Regular`
     w.write_i32(message_id);
     w.write_i32(locked as i32);
@@ -182,7 +181,7 @@ pub fn ex_reply_post_item_list(
     items: &[(&ItemInstance, &ItemTemplate)],
     owner: &crate::enter_world::OwnerRows,
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_REPLY_POST_ITEM_LIST);
+    let mut w = opcodes::EX_REPLY_POST_ITEM_LIST.writer();
     w.write_u8(send_type);
     w.write_i32(items.len() as i32);
     if send_type == 2 {
@@ -197,7 +196,7 @@ pub fn ex_reply_post_item_list(
 /// `ExChangePostState` (0xFE 0xB4) — tell the client a message changed state.
 /// `received_board` picks the inbox (true) or outbox (false) list.
 pub fn ex_change_post_state(received_board: bool, message_ids: &[i32], change_id: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_CHANGE_POST_STATE);
+    let mut w = opcodes::EX_CHANGE_POST_STATE.writer();
     w.write_i32(received_board as i32);
     w.write_i32(message_ids.len() as i32);
     for id in message_ids {
@@ -209,22 +208,16 @@ pub fn ex_change_post_state(received_board: bool, message_ids: &[i32], change_id
 
 /// `ExNoticePostArrived` (0xFE 0xAA) — the "you have mail" chime.
 pub fn ex_notice_post_arrived(play_animation: bool) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_NOTICE_POST_ARRIVED);
-    w.write_i32(play_animation as i32);
-    w.into_bytes()
+    opcodes::EX_NOTICE_POST_ARRIVED.ints(&[play_animation as i32])
 }
 
 /// `ExNoticePostSent` (0xFE 0xB5) — sent confirmation. Java writes the
 /// `EX_REPLY_WRITE_POST` opcode for this packet; kept verbatim.
 pub fn ex_notice_post_sent(play_animation: bool) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_REPLY_WRITE_POST);
-    w.write_i32(play_animation as i32);
-    w.into_bytes()
+    opcodes::EX_REPLY_WRITE_POST.ints(&[play_animation as i32])
 }
 
 /// `ExUnReadMailCount` (0xFE 0x13C) — the unread badge.
 pub fn ex_unread_mail_count(count: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_UN_READ_MAIL_COUNT);
-    w.write_i32(count);
-    w.into_bytes()
+    opcodes::EX_UN_READ_MAIL_COUNT.ints(&[count])
 }

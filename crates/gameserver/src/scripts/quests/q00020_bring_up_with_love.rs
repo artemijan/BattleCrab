@@ -6,6 +6,7 @@
 //! `super::beast_farm`), and Tunatun trades it for a Water Crystal.
 //! F176: the start button checked nothing; the port checks level and state.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00020_BringUpWithLove";
@@ -14,6 +15,9 @@ const TUNATUN: i32 = 31537;
 const WATER_CRYSTAL: i32 = 9553;
 const INNOCENCE_JEWEL: i32 = 15533;
 const MIN_LEVEL: i32 = 82;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31537-13.html")];
 
 pub struct Q00020BringUpWithLove;
 
@@ -49,8 +53,8 @@ impl QuestScript for Q00020BringUpWithLove {
         &[TUNATUN]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "31537-13.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -62,14 +66,7 @@ impl QuestScript for Q00020BringUpWithLove {
             | "31537-07.htm" | "31537-08.htm" | "31537-09.htm" | "31537-10.htm"
             | "31537-12.htm" => {}
             "31537-11.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "31537-16.html" => {
                 if !ctx.is_cond(2) || ctx.quest_items_count(INNOCENCE_JEWEL) == 0 {

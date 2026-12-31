@@ -169,13 +169,8 @@ pub(crate) fn handle_attack_request(world: &mut World, client_id: u32, body: &[u
 /// again, so a shift-click walks the target down exactly like a plain one.
 /// (`Action` case 1 doesn't reach here at all — it routes to `onActionShift`.)
 /// The cast path's `dontMove` is real and lives in the target handlers.
-pub(crate) fn start_attack_intent(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    target_object_id: i32,
-) {
-    attack_intent(world, client_id, object_id, target_object_id, false);
+pub(crate) fn start_attack_intent(world: &mut World, client_id: u32, object_id: i32, target: i32) {
+    attack_intent(world, client_id, object_id, target, false);
 }
 
 /// [`start_attack_intent`] with `forced` set for `AttackRequest` — Java's

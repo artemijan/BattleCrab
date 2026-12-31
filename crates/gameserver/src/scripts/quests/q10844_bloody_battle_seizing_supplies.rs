@@ -4,6 +4,10 @@
 //! once, from 101 for those the Royal Guards trust. F176 on the start button.
 //! F237: the step was passed by its link alone.
 
+use crate::game_loop::quests::tables::{
+    Cond::{FactionLevel, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
@@ -18,6 +22,13 @@ const MIN_LEVEL: i32 = 101;
 
 const NEEDED: i64 = 20;
 const GUARDS: [i32; 3] = [FORTRESS_GUARDIAN_CAPTAIN, FORTRESS_RAIDER, FORTRESS_RAIDER];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34057-00.htm"),
+    (FactionLevel(Faction::KingdomRoyalGuards, 2), "34057-00.htm"),
+];
+
 pub struct Q10844BloodyBattleSeizingSupplies;
 
 impl QuestScript for Q10844BloodyBattleSeizingSupplies {
@@ -49,9 +60,8 @@ impl QuestScript for Q10844BloodyBattleSeizingSupplies {
         &[EMBRYO_SUPPLIES]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || ctx.faction_level(Faction::KingdomRoyalGuards) < 2)
-            .then(|| "34057-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -61,14 +71,7 @@ impl QuestScript for Q10844BloodyBattleSeizingSupplies {
         match event {
             "34057-02.htm" | "34057-03.htm" | "34057-04.htm" | "34063-02.html" => {}
             "34057-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "34063-03.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);

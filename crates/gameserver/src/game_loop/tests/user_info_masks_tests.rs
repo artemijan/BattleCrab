@@ -31,10 +31,7 @@ fn mask_of(blocks: &[UserInfoType]) -> [u8; 3] {
 }
 
 fn char_info_pending(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .is_some_and(|p| p.char_info_pending)
+    world.comp_is::<Player>(oid, |p| p.char_info_pending)
 }
 
 /// A passive skill pumping `stat` by 20 %.

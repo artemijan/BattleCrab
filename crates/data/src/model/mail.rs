@@ -160,6 +160,16 @@ impl Message {
         }
     }
 
+    /// Whether `object_id` finds it in their inbox.
+    fn is_in_inbox_of(&self, object_id: i32) -> bool {
+        self.receiver_id == object_id && !self.deleted_by_receiver
+    }
+
+    /// Whether `object_id` finds it in their outbox.
+    fn is_in_outbox_of(&self, object_id: i32) -> bool {
+        self.sender_id == object_id && !self.deleted_by_sender
+    }
+
     /// Java `isLocked()` — a COD mail cannot be opened without paying.
     pub fn is_locked(&self) -> bool {
         self.req_adena > 0
@@ -196,42 +206,30 @@ impl MailManager {
         self.messages.get_mut(&id)
     }
 
+    fn newest_first(&self, wanted: impl Fn(&Message) -> bool) -> Vec<&Message> {
+        let mut v: Vec<&Message> = self.messages.values().filter(|m| wanted(m)).collect();
+        v.sort_by_key(|m| std::cmp::Reverse(m.id));
+        v
+    }
+
     /// Java `getInbox` — everything addressed to a player that they have not
     /// deleted, newest first (Java loads `ORDER BY expiration` and the client
     /// shows them in list order).
     pub fn inbox(&self, object_id: i32) -> Vec<&Message> {
-        let mut v: Vec<&Message> = self
-            .messages
-            .values()
-            .filter(|m| m.receiver_id == object_id && !m.deleted_by_receiver)
-            .collect();
-        v.sort_by_key(|m| std::cmp::Reverse(m.id));
-        v
+        self.newest_first(|m| m.is_in_inbox_of(object_id))
     }
 
     /// Java `getOutbox`.
     pub fn outbox(&self, object_id: i32) -> Vec<&Message> {
-        let mut v: Vec<&Message> = self
-            .messages
-            .values()
-            .filter(|m| m.sender_id == object_id && !m.deleted_by_sender)
-            .collect();
-        v.sort_by_key(|m| std::cmp::Reverse(m.id));
-        v
+        self.newest_first(|m| m.is_in_outbox_of(object_id))
     }
 
     pub fn inbox_size(&self, object_id: i32) -> usize {
-        self.messages
-            .values()
-            .filter(|m| m.receiver_id == object_id && !m.deleted_by_receiver)
-            .count()
+        self.inbox(object_id).len()
     }
 
     pub fn outbox_size(&self, object_id: i32) -> usize {
-        self.messages
-            .values()
-            .filter(|m| m.sender_id == object_id && !m.deleted_by_sender)
-            .count()
+        self.outbox(object_id).len()
     }
 
     /// Java `getUnreadCount`. Note Java's sibling `hasUnreadPost()` ignores

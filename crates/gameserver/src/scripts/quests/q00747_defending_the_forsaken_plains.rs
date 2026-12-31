@@ -10,6 +10,10 @@
 //! Paterson's offer. Round 22: Eblune's and Paterson's buttons answer at
 //! their own NPC.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Levels, MainClass},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quests::q10402_nowhere_to_turn::FORSAKEN_PLAINS_MONSTERS;
 use crate::scripts::quests::q10403_the_guardian_giant::PLATEAU_MONSTERS;
@@ -39,6 +43,12 @@ const PAULINAS_EQUIPMENT_SET_A: i32 = 46851;
 const MIN_LEVEL: i32 = 56;
 const MAX_LEVEL: i32 = 60;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "petterzan_q0747_02.htm"),
+    (MainClass, "petterzan_q0747_03.htm"),
+];
+
 pub struct Q00747DefendingTheForsakenPlains;
 
 impl QuestScript for Q00747DefendingTheForsakenPlains {
@@ -64,12 +74,8 @@ impl QuestScript for Q00747DefendingTheForsakenPlains {
         &[MARK_OF_THE_PLAINS, MARK_OF_THE_PLATEAU]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "petterzan_q0747_02.htm") {
-            return Some(html);
-        }
-        ctx.is_subclass_active()
-            .then(|| "petterzan_q0747_03.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

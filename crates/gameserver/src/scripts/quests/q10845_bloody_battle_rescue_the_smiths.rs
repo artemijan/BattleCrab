@@ -6,6 +6,13 @@
 //! and three have no page at all; who has the quest now gets one. A captive
 //! was freed by anyone, at any step.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{FactionLevel, Finished, MinLevel},
+    Press::AcceptAs,
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
@@ -34,6 +41,41 @@ const CAPTIVES: [(i32, i32, i32); 5] = [
 ];
 /// Bronk, whom nobody asks for.
 const FREED_BRONK: i32 = 34147;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "blackbird_hurak_q10845_02.htm"),
+    (
+        FactionLevel(Faction::KingdomRoyalGuards, 3),
+        "blackbird_hurak_q10845_02.htm",
+    ),
+    (
+        Finished("Q10844_BloodyBattleSeizingSupplies"),
+        "blackbird_hurak_q10845_02.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[("quest_accept", AcceptAs("blackbird_hurak_q10845_05.htm"))];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "blackbird_hurak_q10845_01.htm"),
+    (ANY, At(1), "blackbird_hurak_q10845_06.htm"),
+    (ANY, At(2), "blackbird_hurak_q10845_07.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+const MENU_SELECT_NPCS: &[i32] = &[
+    HURAK,
+    CAPTIVE_BLACKSMITH_KARROD,
+    CAPTIVE_BLACKSMITH_AIOS,
+    CAPTIVE_BLACKSMITH_BRONK,
+    CAPTIVE_BLACKSMITH_BRUNON,
+    CAPTIVE_BLACKSMITH_SUMARI,
+    CAPTIVE_BLACKSMITH_TRAINEE_LANSIA,
+];
+
 pub struct Q10845BloodyBattleRescueTheSmiths;
 
 impl QuestScript for Q10845BloodyBattleRescueTheSmiths {
@@ -68,54 +110,19 @@ impl QuestScript for Q10845BloodyBattleRescueTheSmiths {
     }
 
     fn menu_select_npcs(&self) -> &[i32] {
-        &[
-            HURAK,
-            CAPTIVE_BLACKSMITH_KARROD,
-            CAPTIVE_BLACKSMITH_AIOS,
-            CAPTIVE_BLACKSMITH_BRONK,
-            CAPTIVE_BLACKSMITH_BRUNON,
-            CAPTIVE_BLACKSMITH_SUMARI,
-            CAPTIVE_BLACKSMITH_TRAINEE_LANSIA,
-        ]
+        MENU_SELECT_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || ctx.faction_level(Faction::KingdomRoyalGuards) < 3
-            || !ctx.other_quest_completed("Q10844_BloodyBattleSeizingSupplies"))
-        .then(|| "blackbird_hurak_q10845_02.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "quest_accept" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                Some("blackbird_hurak_q10845_05.htm".to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "blackbird_hurak_q10845_01.htm",
-            (_, 1) if ctx.is_started() => "blackbird_hurak_q10845_06.htm",
-            (_, 2) if ctx.is_started() => "blackbird_hurak_q10845_07.htm",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

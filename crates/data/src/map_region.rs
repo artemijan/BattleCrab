@@ -410,7 +410,7 @@ fn parse_str(
             "banned" => {
                 if let Some(r) = cur.as_ref()
                     && let (Some(race), Some(point)) = (attr("race"), attr("point"))
-                    && let Some(race) = Race::from_name(&race)
+                    && let Ok(race) = race.parse()
                 {
                     banned_races
                         .entry(r.name.clone())
@@ -512,7 +512,7 @@ fn parse_respawn_zones(content: &str) -> Vec<RespawnZone> {
             "race" => {
                 if let Some(p) = cur.as_mut()
                     && let (Some(name), Some(point)) = (attr("name"), attr("point"))
-                    && let Some(race) = Race::from_name(&name)
+                    && let Ok(race) = name.parse()
                 {
                     p.race_points.insert(race, point);
                 }

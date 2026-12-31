@@ -55,7 +55,10 @@ pub const ARMOR_VALUES: [i32; 14] = [
 ];
 
 /// Java `ElementalItemType`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum ElementalItemType {
     Stone,
     StoneSuper,
@@ -66,18 +69,6 @@ pub enum ElementalItemType {
 }
 
 impl ElementalItemType {
-    fn from_xml(name: &str) -> Option<Self> {
-        Some(match name {
-            "STONE" => Self::Stone,
-            "STONE_SUPER" => Self::StoneSuper,
-            "CRYSTAL" => Self::Crystal,
-            "CRYSTAL_SUPER" => Self::CrystalSuper,
-            "JEWEL" => Self::Jewel,
-            "ENERGY" => Self::Energy,
-            _ => return None,
-        })
-    }
-
     /// `getMaxLevel`.
     pub fn max_level(self) -> i32 {
         match self {
@@ -144,10 +135,8 @@ impl ElementalAttributeData {
             };
             let (Some(id), Some(element), Some(kind)) = (
                 attr("id").and_then(|v| v.parse::<i32>().ok()),
-                attr("elemental").as_deref().and_then(Element::from_xml),
-                attr("type")
-                    .as_deref()
-                    .and_then(ElementalItemType::from_xml),
+                attr("elemental").and_then(|v| v.parse::<Element>().ok()),
+                attr("type").and_then(|v| v.parse::<ElementalItemType>().ok()),
             ) else {
                 continue;
             };

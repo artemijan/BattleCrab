@@ -13,6 +13,10 @@
 //! popup's `Q10751_teleport` link goes through `tutorial_teleport`, which
 //! Q10752 and Q10753 share.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Category, MinLevel, Race},
+    StartRule, Step,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -149,24 +153,56 @@ pub(in crate::scripts) fn mark_as_summoned_by(ctx: &mut QuestCtx, npc: i32, play
     ctx.npc_broadcast_info(npc);
 }
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), ""),
+    (Category("FIRST_CLASS_GROUP"), ""),
+    (MinLevel(MIN_LEVEL), "33931-00.htm"),
+];
+
+const TALK_NPCS: &[i32] = &[
+    NAVARI,
+    AYANTHE,
+    KATALIN,
+    RAYMOND,
+    TELESHA,
+    MYSTERIOUS_WIZARD,
+];
+
+const PAYOUT: &[Step] = &[
+    Step::Adena(461_880),
+    Step::Give(MAJOR_HEALING_POTION, 50),
+    Step::Give(SOULSHOT, 3000),
+    Step::Give(SPIRITSHOT, 3000),
+    Step::Give(PAULINA_EQUIPMENT_SET, 1),
+    Step::ExpSp(2_700_000, 648),
+    Step::Finish,
+];
+
+/// The class transfer a quest at `cond` ends in, with its social action and
+/// payout; whether it was made. Also A Promise (10752).
+pub(in crate::scripts) fn transfer(
+    ctx: &mut QuestCtx,
+    cond: i32,
+    new_class: i32,
+    (social, payout): (i32, &[Step]),
+) -> bool {
+    if !ctx.is_cond(cond) || !is_child_of_current(ctx, new_class) {
+        return false;
+    }
+    ctx.set_class_id(new_class);
+    ctx.send_skill_list();
+    ctx.social_action(social);
+    ctx.run(payout);
+    true
+}
+
 pub struct Q10751WindsOfFateEncounters;
 
 impl Q10751WindsOfFateEncounters {
     /// The Marauder / Cloud Breaker transfer and its payout.
     fn change_class(ctx: &mut QuestCtx, cond: i32, new_class: i32) {
-        if !ctx.is_cond(cond) || !is_child_of_current(ctx, new_class) {
-            return;
-        }
-        ctx.set_class_id(new_class);
-        ctx.send_skill_list();
-        ctx.social_action(23);
-        ctx.give_adena(461_880, true);
-        ctx.give_items(MAJOR_HEALING_POTION, 50);
-        ctx.give_items(SOULSHOT, 3000);
-        ctx.give_items(SPIRITSHOT, 3000);
-        ctx.give_items(PAULINA_EQUIPMENT_SET, 1);
-        ctx.add_exp_and_sp(2_700_000, 648);
-        ctx.exit_quest(false, true);
+        transfer(ctx, cond, new_class, (23, PAYOUT));
     }
 
     /// The login and level-up letter: the screen message and the mark.
@@ -197,14 +233,7 @@ impl QuestScript for Q10751WindsOfFateEncounters {
         &[TELESHA]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            NAVARI,
-            AYANTHE,
-            KATALIN,
-            RAYMOND,
-            TELESHA,
-            MYSTERIOUS_WIZARD,
-        ]
+        TALK_NPCS
     }
     fn kill_npcs(&self) -> &[i32] {
         &MONSTERS
@@ -218,14 +247,8 @@ impl QuestScript for Q10751WindsOfFateEncounters {
 
     /// `addCondRace(ERTHEIA, "")`, `addCondInCategory(FIRST_CLASS_GROUP, "")`
     /// and `addCondMinLevel(38, "33931-00.htm")`, in order.
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA || !ctx.is_in_category("FIRST_CLASS_GROUP") {
-            return Some(String::new());
-        }
-        if ctx.player_level() < MIN_LEVEL {
-            return Some("33931-00.htm".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -242,11 +265,7 @@ impl QuestScript for Q10751WindsOfFateEncounters {
                 // still shows; the rest of the start runs again there (a reset
                 // step) and a failed offer is refused (J, fixed: once, from
                 // CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     if ctx.is_mage_class() {
                         ctx.set_cond(0, false);
                         ctx.set_cond(3, true);

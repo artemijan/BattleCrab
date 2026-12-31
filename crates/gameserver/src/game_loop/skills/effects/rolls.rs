@@ -7,6 +7,7 @@ use crate::game_loop::world::World;
 use data::model::components::stats::{BaseStats, CombatStats, StatModifiers};
 use data::model::formulas;
 use data::model::skill::Skill;
+use data::model::stats::Stat;
 use network::server_packets;
 
 /// Java's `damage *= getValue(Stat.PHYSICAL_SKILL_POWER, 1)` /
@@ -16,7 +17,6 @@ use network::server_packets;
 /// inside `calcMagicDam`; both land at the same point in the arithmetic, so
 /// they share this reader (G34 S4).
 pub(crate) fn skill_power_mul(world: &World, caster_oid: i32, magic: bool) -> f64 {
-    use data::model::stats::Stat;
     let stat = if magic {
         Stat::MagicalSkillPower
     } else {
@@ -35,12 +35,8 @@ pub(crate) fn skill_power_mul(world: &World, caster_oid: i32, magic: bool) -> f6
 /// `getStat().getValue(Stat.SKILL_POWER_ADD, 0)` — flat power the damage
 /// formulas add to a skill's own.
 pub(crate) fn skill_power_add(world: &World, caster_oid: i32) -> f64 {
-    world
-        .objects
-        .get_component::<StatModifiers>(&caster_oid)
-        .map_or(0.0, |m| {
-            data::model::stat_finalize::finalize(m, data::model::stats::Stat::SkillPowerAdd, 0.0)
-        })
+    let stat = Stat::SkillPowerAdd;
+    crate::game_loop::helpers::stat_value(world, caster_oid, stat, 0.0)
 }
 
 /// `Formulas.calcSkillEvasion` — a flat per-`magicType` dodge chance
@@ -143,8 +139,12 @@ pub(in crate::game_loop::skills) fn roll_magic_crit(
     let crit_roll = world.roll(1000);
     // `DEFENCE_MAGIC_CRITICAL_RATE`/`_ADD` are the **target's**, read only when
     // the skill has a negative effect.
-    let (def_m_crit_rate, def_m_crit_add) =
-        crate::game_loop::combat::defence_magic_crit_rate(world, target_oid);
+    let (def_m_crit_rate, def_m_crit_add) = crate::game_loop::combat::defence_rates(
+        world,
+        target_oid,
+        Stat::DefenceMagicCriticalRate,
+        Stat::DefenceMagicCriticalRateAdd,
+    );
     formulas::magic::calc_magic_crit(
         m_crit_rate,
         skill.is_bad(),

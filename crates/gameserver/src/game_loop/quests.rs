@@ -10,10 +10,6 @@
 //! then build a `QuestCtx` around `&mut World` and hand that to the
 //! script. Scripts are stateless; all state flows through the ctx.
 
-/// One compiled-in script (Java: a `Quest` subclass). Implementations are
-/// stateless — everything they touch goes through the `QuestCtx`. `id() >
-/// 0` = a real quest (QuestList/quest window/DB rows); `id() <= 0` = a
-/// utility script (dialog-only, e.g. `ClanMaster`).
 /// Java `DamageReturn`, as an `ON_CREATURE_DAMAGE_RECEIVED` listener answers
 /// `Creature.reduceCurrentHp`: `terminate` drops the hit before the cap, the
 /// HP cut and the damage message; `override` replaces the amount.
@@ -23,6 +19,10 @@ pub enum DamageReturn {
     Override(f64),
 }
 
+/// One compiled-in script (Java: a `Quest` subclass). Implementations are
+/// stateless — everything they touch goes through the `QuestCtx`. `id() >
+/// 0` = a real quest (QuestList/quest window/DB rows); `id() <= 0` = a
+/// utility script (dialog-only, e.g. `ClanMaster`).
 pub trait QuestScript: Send + Sync {
     fn id(&self) -> i32;
     /// Registry/DB/bypass key (Java: the class simple name).
@@ -108,10 +108,30 @@ pub trait QuestScript: Send + Sync {
     /// `on_talk` while the player can't take the quest, `None` when
     /// eligible (Java `getStartConditionHtml`).
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let _ = ctx;
-        None
+        ctx.refusal(self.start_rules())
     }
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String>;
+    /// The start conditions as rows, for the default `start_condition_html`.
+    fn start_rules(&self) -> &[StartRule] {
+        &[]
+    }
+    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
+        // Left out, both the hook and the rows, the npc would only ever say that
+        // there is no quest.
+        debug_assert!(
+            !self.talk_pages().is_empty(),
+            "{}: nothing to say",
+            self.name()
+        );
+        ctx.talk_and_do(self.talk_pages(), self.talk_steps())
+    }
+    /// The answers of the quest's NPCs as rows, for the default `on_talk`.
+    fn talk_pages(&self) -> &[TalkPage] {
+        &[]
+    }
+    /// What the default `on_talk` does as it shows some of them.
+    fn talk_steps(&self) -> &[TalkSteps] {
+        &[]
+    }
     /// `onFirstTalk` — the whole chat window for a [`first_talk_npcs`] NPC.
     /// Returning `None` sends nothing (Java's null return, used by scripts
     /// that already pushed their own packet).
@@ -125,8 +145,11 @@ pub trait QuestScript: Send + Sync {
     /// names (Java routes both through `onEvent`; timers arrive via
     /// [`QuestScript::on_timer`] here for the trait's clarity).
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        let _ = (ctx, event);
-        None
+        ctx.press(self.buttons(), event)
+    }
+    /// The buttons as rows, for the default `on_event`.
+    fn buttons(&self) -> &[Button] {
+        &[]
     }
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
@@ -250,8 +273,19 @@ pub trait QuestScript: Send + Sync {
         damage: f64,
         skill: bool,
     ) -> Option<DamageReturn> {
-        let _ = (ctx, attacker, damage, skill);
+        let _ = attacker;
+        let (npc, player) = (ctx.npc, ctx.player);
+        if self.keeps_threat() && player != 0 {
+            // A thousandfold of it still has to fit.
+            let damage = damage.min(1_000_000.0) as i32;
+            boss_threat::on_boss_damage(ctx.world, npc, player, damage, !skill);
+        }
         None
+    }
+    /// The boss picks its victims by the threat table: the default
+    /// `on_damage_received` writes every player's hit in it.
+    fn keeps_threat(&self) -> bool {
+        false
     }
     /// `InstanceScript.onEnter(player, instance, firstEnter)` for the instance
     /// templates of [`Self::instance_templates`]. `ctx.player` is the player
@@ -516,8 +550,10 @@ pub(crate) mod dispatch;
 mod listener_order;
 mod registry;
 mod render;
+pub(crate) mod tables;
 pub(crate) mod timers;
 
+use crate::game_loop::npc::bosses::boss_threat;
 pub(crate) use ctx::{QuestCtx, add_quest_exp_and_sp};
 pub(crate) use dispatch::{
     drain_item_events, handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,
@@ -531,3 +567,4 @@ pub(crate) use dispatch::{
 };
 pub(crate) use registry::QuestRegistry;
 use render::{load_quest_html, no_quest_html, send_no_quest_html, show_result};
+use tables::{Button, StartRule, TalkPage, TalkSteps};

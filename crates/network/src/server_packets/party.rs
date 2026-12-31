@@ -1,8 +1,10 @@
 //! Party packets (G10).
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, I64, Str, U8},
+    Opcode, PacketWriter,
+};
 
 /// The per-member fields the party-window packets write, gathered from the
 /// member's components by `game_loop/party.rs`.
@@ -62,23 +64,14 @@ fn write_summons(w: &mut PacketWriter, summons: &[PartySummonView]) {
 /// answer: our client shows them as a bar; a client that does not know the
 /// field ignores it.
 pub fn ask_join_party(requestor_name: &str, loot_rule_id: i32, timeout_secs: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::ASK_JOIN_PARTY);
-    w.write_string(requestor_name);
-    w.write_i32(loot_rule_id);
-    w.write_i32(timeout_secs);
-    w.into_bytes()
+    opcodes::ASK_JOIN_PARTY.packet(&[Str(requestor_name), I32(loot_rule_id), I32(timeout_secs)])
 }
 
 /// `serverpackets/JoinParty` — the answer echoed to the requestor. The
 /// trailing int is a field Java labels "Find me!" and does not identify;
 /// written 0 there too.
 pub fn join_party(response: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::JOIN_PARTY);
-    w.write_i32(response);
-    w.write_i32(0);
-    w.into_bytes()
+    opcodes::JOIN_PARTY.ints(&[response, 0])
 }
 
 fn write_party_member(w: &mut PacketWriter, m: &PartyMemberView) {
@@ -102,8 +95,7 @@ pub fn party_small_window_all(
     loot_rule_id: i32,
     others: &[PartyMemberView],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PARTY_SMALL_WINDOW_ALL);
+    let mut w = opcodes::PARTY_SMALL_WINDOW_ALL.writer();
     w.write_i32(leader_object_id);
     w.write_u8(loot_rule_id as u8);
     w.write_u8(others.len() as u8);
@@ -123,8 +115,7 @@ pub fn party_small_window_add(
     loot_rule_id: i32,
     member: &PartyMemberView,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PARTY_SMALL_WINDOW_ADD);
+    let mut w = opcodes::PARTY_SMALL_WINDOW_ADD.writer();
     w.write_i32(leader_object_id);
     w.write_i32(loot_rule_id);
     write_party_member(&mut w, member);
@@ -135,11 +126,7 @@ pub fn party_small_window_add(
 
 /// `serverpackets/PartySmallWindowDelete`.
 pub fn party_small_window_delete(object_id: i32, name: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PARTY_SMALL_WINDOW_DELETE);
-    w.write_i32(object_id);
-    w.write_string(name);
-    w.into_bytes()
+    opcodes::PARTY_SMALL_WINDOW_DELETE.packet(&[I32(object_id), Str(name)])
 }
 
 /// `serverpackets/PartySmallWindowDeleteAll`.
@@ -170,8 +157,7 @@ pub mod party_window_flags {
 /// the other members' windows.
 pub fn party_small_window_update(m: &PartyMemberView, flags: u16) -> Vec<u8> {
     use party_window_flags as f;
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PARTY_SMALL_WINDOW_UPDATE);
+    let mut w = opcodes::PARTY_SMALL_WINDOW_UPDATE.writer();
     w.write_i32(m.object_id);
     w.write_i16(flags as i16);
     for (flag, value) in [
@@ -203,48 +189,26 @@ pub fn party_small_window_update(m: &PartyMemberView, flags: u16) -> Vec<u8> {
 
 /// `serverpackets/PartyMemberPosition` — the 12 s member-location refresh.
 pub fn party_member_position(locations: &[(i32, i32, i32, i32)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PARTY_MEMBER_POSITION);
-    w.write_i32(locations.len() as i32);
-    for &(object_id, x, y, z) in locations {
-        w.write_i32(object_id);
-        w.write_i32(x);
-        w.write_i32(y);
-        w.write_i32(z);
-    }
-    w.into_bytes()
+    opcodes::PARTY_MEMBER_POSITION.rows(locations, |&(object_id, x, y, z)| {
+        [I32(object_id), I32(x), I32(y), I32(z)]
+    })
 }
 
 /// `serverpackets/ExAskModifyPartyLooting` — the leader wants a new loot rule.
 pub fn ex_ask_modify_party_looting(leader_name: &str, loot_rule_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_ASK_MODIFY_PARTY_LOOTING);
-    w.write_string(leader_name);
-    w.write_i32(loot_rule_id);
-    w.into_bytes()
+    opcodes::EX_ASK_MODIFY_PARTY_LOOTING.packet(&[Str(leader_name), I32(loot_rule_id)])
 }
 
 /// `serverpackets/ExSetPartyLooting` — the loot-rule change verdict.
 pub fn ex_set_party_looting(result: i32, loot_rule_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SET_PARTY_LOOTING);
-    w.write_i32(result);
-    w.write_i32(loot_rule_id);
-    w.into_bytes()
+    opcodes::EX_SET_PARTY_LOOTING.ints(&[result, loot_rule_id])
 }
 
 /// `serverpackets/ExTacticalSign` — put token `token_id` over `target`'s head,
 /// or clear whatever token it wears with `token_id = 0`. There is no "clear
 /// everything" form: each sign is removed by naming its target again.
 pub fn ex_tactical_sign(target: i32, token_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_TACTICAL_SIGN);
-    w.write_i32(target);
-    w.write_i32(token_id);
-    w.into_bytes()
+    opcodes::EX_TACTICAL_SIGN.ints(&[target, token_id])
 }
 
 /// `ExInzoneWaiting` — the `/instancezone` re-enter window: the template id of
@@ -253,9 +217,7 @@ pub fn ex_tactical_sign(target: i32, token_id: i32) -> Vec<u8> {
 /// leading byte is `!hide`: the user command always passes `hide = false`,
 /// `RequestInzoneWaitingTime` passes what the client asked.
 pub fn ex_inzone_waiting(show: bool, current_template_id: i32, reuse: &[(i32, i32)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_INZONE_WAITING_INFO);
+    let mut w = opcodes::EX_INZONE_WAITING_INFO.writer();
     w.write_u8(show as u8); // !hide
     w.write_i32(current_template_id);
     w.write_i32(reuse.len() as i32);
@@ -268,32 +230,17 @@ pub fn ex_inzone_waiting(show: bool, current_template_id: i32, reuse: &[(i32, i3
 
 /// `ExRequestPartyMatchingHistory`: `(title, leader)` of the last rooms.
 pub fn ex_party_matching_room_history(rows: &[(String, String)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PARTY_MATCHING_ROOM_HISTORY);
-    w.write_i32(rows.len() as i32);
-    for (title, leader) in rows {
-        w.write_string(title);
-        w.write_string(leader);
-    }
-    w.into_bytes()
+    opcodes::EX_PARTY_MATCHING_ROOM_HISTORY.rows(rows, |(title, leader)| [Str(title), Str(leader)])
 }
 
 /// `ExDivideAdenaStart`: open the distributor's split window.
 pub fn ex_divide_adena_start() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_DIVIDE_ADENA_START);
-    w.into_bytes()
+    opcodes::EX_DIVIDE_ADENA_START.packet(&[])
 }
 
 /// `ExDivideAdenaCancel`: close the split window.
 pub fn ex_divide_adena_cancel() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_DIVIDE_ADENA_CANCEL);
-    w.write_u8(0);
-    w.into_bytes()
+    opcodes::EX_DIVIDE_ADENA_CANCEL.packet(&[U8(0)])
 }
 
 /// `ExDivideAdenaDone`: the split's result, as one member sees it.
@@ -305,16 +252,14 @@ pub fn ex_divide_adena_done(
     member_count: i32,
     distributor: &str,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_DIVIDE_ADENA_DONE);
-    w.write_u8(u8::from(is_party_leader));
-    w.write_u8(u8::from(is_cc_leader));
-    w.write_i32(member_count);
-    w.write_i64(share);
-    w.write_i64(adena_count);
-    w.write_string(distributor);
-    w.into_bytes()
+    opcodes::EX_DIVIDE_ADENA_DONE.packet(&[
+        U8(u8::from(is_party_leader)),
+        U8(u8::from(is_cc_leader)),
+        I32(member_count),
+        I64(share),
+        I64(adena_count),
+        Str(distributor),
+    ])
 }
 
 /// `PartySpelled` (0xF4): the buff icons of a party member, or of a summon
@@ -328,8 +273,7 @@ pub fn party_spelled(
     buffs: &[&data::model::skill::active_buff::ActiveBuff],
     now_tick: u64,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PARTY_SPELLED);
+    let mut w = opcodes::PARTY_SPELLED.writer();
     w.write_i32(kind);
     w.write_i32(object_id);
     w.write_i32(buffs.len() as i32);

@@ -597,10 +597,7 @@ pub(crate) fn same_team(world: &World, a: i32, b: i32) -> bool {
 }
 
 fn team_of(world: &World, player: i32) -> u8 {
-    world
-        .objects
-        .get_component::<Player>(&player)
-        .map_or(TEAM_NONE, |p| p.team)
+    world.comp_or(player, TEAM_NONE, |p: &Player| p.team)
 }
 
 /// Java `broadcastScoreMessage()` — the running "Blue: X - Red: Y" tally in the
@@ -1150,15 +1147,11 @@ fn group_team(world: &mut World, team: &[i32]) {
 // ---------------------------------------------------------------------------
 
 fn set_on_event(world: &mut World, player: i32, value: bool) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
-        p.on_event = value;
-    }
+    world.comp_edit(player, |p: &mut Player| p.on_event = value);
 }
 
 fn set_team(world: &mut World, player: i32, team: u8) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
-        p.team = team;
-    }
+    world.comp_edit(player, |p: &mut Player| p.team = team);
     crate::game_loop::servitor::broadcast_team_to_summons(world, player);
 }
 
@@ -1260,10 +1253,7 @@ fn broadcast_screen(world: &World, instance_id: i32, text: &str, secs: i32, effe
 }
 
 pub(crate) fn is_on_event(world: &World, player: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&player)
-        .is_some_and(|p| p.on_event)
+    world.comp_is::<Player>(player, |p| p.on_event)
 }
 
 /// Drop the registration flag on every current registrant (Java's
@@ -1332,7 +1322,7 @@ fn ip_slot_available(world: &World, player: i32) -> bool {
     if max <= 0 {
         return true;
     }
-    let Some(ip) = player_ip(world, player) else {
+    let Some(ip) = helpers::player_ip(world, player) else {
         // Java: `tryAddClient` returns false with no client — no IP, no entry.
         return false;
     };
@@ -1341,14 +1331,7 @@ fn ip_slot_available(world: &World, player: i32) -> bool {
         .tvt
         .player_list
         .iter()
-        .filter(|&&p| player_ip(world, p).as_deref() == Some(ip.as_str()))
+        .filter(|&&p| helpers::player_ip(world, p).as_deref() == Some(ip.as_str()))
         .count();
     (taken as i32) < world.cfg.dualbox.event_limit_for(&ip)
-}
-
-/// A registered player's live client IP, or `None` if they have no session.
-fn player_ip(world: &World, player: i32) -> Option<String> {
-    helpers::client_for_player(world, player)
-        .and_then(|cid| world.clients.get(&cid))
-        .map(|cs| cs.addr().ip().to_string())
 }

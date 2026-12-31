@@ -7,6 +7,15 @@
 //! cond 3, and counts a Poslof as a Veelan at cond 1. Here only Poslof
 //! finishes cond 3, and only the two hunts count at cond 1.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, Levels},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, SetCondQuietly},
+    TalkPage, TalkSteps,
+    When::{At, Between, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -23,6 +32,40 @@ const SAKUM_SKETCH: i32 = 17585;
 
 const MIN_LEVEL: i32 = 33;
 const MAX_LEVEL: i32 = 40;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (
+        Finished(super::q10337_sakums_impact::QUEST_NAME),
+        "33510-09.html",
+    ),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33510-09.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33510-02.htm", Show),
+    ("31795-04.html", Show),
+    ("33510-03.html", Accept),
+    ("31795-05.html", Do(4, &[ExpSp(750000, 180), Finish])),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (LEF, Created, "33510-01.htm"),
+    (LEF, At(1), "33510-04.html"),
+    (LEF, At(2), "33510-05.html"),
+    (LEF, At(3), "33510-06.html"),
+    (LEF, At(4), "33510-07.html"),
+    (LEF, Completed, "33510-08.html"),
+    (ADVENTURER_GUIDE, Created, "31795-02.html"),
+    (ADVENTURER_GUIDE, Between(1, 3), "31795-01.html"),
+    (ADVENTURER_GUIDE, At(4), "31795-03.html"),
+    (ADVENTURER_GUIDE, Completed, "31795-06.html"),
+];
+
+/// What else happens as a page of the talk is shown.
+const TALK_STEPS: &[TalkSteps] = &[("33510-05.html", &[SetCondQuietly(3), Give(SAKUM_SKETCH, 1)])];
 
 pub struct Q10358DividedSakumPoslof;
 
@@ -53,37 +96,12 @@ impl QuestScript for Q10358DividedSakumPoslof {
         &[SAKUM_SKETCH]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if !ctx.other_quest_completed(crate::scripts::quests::q10337_sakums_impact::QUEST_NAME) {
-            return Some("33510-09.html".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33510-09.html")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33510-02.htm" | "31795-04.html" => Some(event.to_string()),
-            "33510-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                Some(event.to_string())
-            }
-            "31795-05.html" if ctx.is_cond(4) => {
-                ctx.add_exp_and_sp(750000, 180);
-                ctx.exit_quest(false, true);
-                Some(event.to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -110,49 +128,11 @@ impl QuestScript for Q10358DividedSakumPoslof {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let lef = ctx.npc_id == LEF;
-        let mut html = ctx.no_quest_html();
-        if ctx.is_created() {
-            html = if lef { "33510-01.htm" } else { "31795-02.html" }.to_string();
-        } else if ctx.is_started() {
-            let page = match ctx.cond() {
-                1 => Some(if lef {
-                    "33510-04.html"
-                } else {
-                    "31795-01.html"
-                }),
-                2 if lef => {
-                    ctx.set_cond(3, false);
-                    ctx.give_items(SAKUM_SKETCH, 1);
-                    Some("33510-05.html")
-                }
-                2 => Some("31795-01.html"),
-                3 => Some(if lef {
-                    "33510-06.html"
-                } else {
-                    "31795-01.html"
-                }),
-                4 => Some(if lef {
-                    "33510-07.html"
-                } else {
-                    "31795-03.html"
-                }),
-                _ => None,
-            };
-            if let Some(page) = page {
-                html = page.to_string();
-            }
-        } else {
-            html = if lef {
-                "33510-08.html"
-            } else {
-                "31795-06.html"
-            }
-            .to_string();
-        }
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
+    }
+    fn talk_steps(&self) -> &[TalkSteps] {
+        TALK_STEPS
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

@@ -10,7 +10,12 @@
 //! `no_level.html`, not in the folder; the port shows `no_level.htm`.
 //! Round 7b: the report step goes through cond 0, as Java's does.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, Levels},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10372_PurgatoryVolvere";
 
@@ -23,6 +28,15 @@ const GERKENSHTEINS_REPORT: i32 = 34767;
 const STONES: [i32; 6] = [9552, 9553, 9554, 9555, 9556, 9557];
 const MIN_LEVEL: i32 = 76;
 const MAX_LEVEL: i32 = 81;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "no_level.htm"),
+    (
+        Finished(super::q10371_grasp_thy_power::QUEST_NAME),
+        "restriction.html",
+    ),
+];
 
 pub struct Q10372PurgatoryVolvere;
 
@@ -49,12 +63,8 @@ impl QuestScript for Q10372PurgatoryVolvere {
         &[SUCCUBUS_ESSENCE, GERKENSHTEINS_REPORT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(page) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "no_level.htm") {
-            return Some(page);
-        }
-        (!ctx.other_quest_completed(crate::scripts::quests::q10371_grasp_thy_power::QUEST_NAME))
-            .then(|| "restriction.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -126,12 +136,6 @@ impl QuestScript for Q10372PurgatoryVolvere {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_started()
-            && ctx.is_cond(1)
-            && ctx.give_item_randomly(SUCCUBUS_ESSENCE, 1, 10, 0.2, true)
-        {
-            ctx.set_cond(2, true);
-        }
+        kills::collect(ctx, 1, (SUCCUBUS_ESSENCE, 10, 0.2), true);
     }
 }

@@ -8,6 +8,10 @@
 //! F176 on the start button. F210: the reward button paid at any cond.
 //! Round 9: the step buttons work only at the NPC whose page carries them.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10293_SevenSignsForbiddenBookOfTheElmoreAdenKingdom";
@@ -21,6 +25,15 @@ const SOPHIA2: i32 = 32861;
 const SOPHIA3: i32 = 32863;
 const SOLINAS_BIOGRAPHY: i32 = 17213;
 const MIN_LEVEL: i32 = 81;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32784-11.htm"),
+    (
+        Finished(super::q10292_seven_signs_girl_of_doubt::QUEST_NAME),
+        "32784-11.htm",
+    ),
+];
 
 pub struct Q10293SevenSignsForbiddenBook;
 
@@ -58,12 +71,8 @@ impl QuestScript for Q10293SevenSignsForbiddenBook {
         &[SOLINAS_BIOGRAPHY]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10292_seven_signs_girl_of_doubt::QUEST_NAME,
-            ))
-        .then(|| "32784-11.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -78,14 +87,7 @@ impl QuestScript for Q10293SevenSignsForbiddenBook {
             "32784-03.htm" | "32784-05.html" | "32861-13.html" | "32863-02.html"
             | "32863-03.html" => {}
             "32784-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32784-07.html" | "32784-08.html" if cond == 8 => {}
             "REWARD" if cond == 8 && ctx.npc_id == ELCADIA => {

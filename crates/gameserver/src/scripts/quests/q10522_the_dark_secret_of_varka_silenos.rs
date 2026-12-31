@@ -7,6 +7,15 @@
 //! is full. F176: the start button checks nothing; the port checks race,
 //! class group and level.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Category, Levels, Race},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, NeedLevel},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::embryo_avengers::DarkSecret;
 
@@ -53,6 +62,32 @@ const SECRET: DarkSecret = DarkSecret {
     casters: &CASTERS,
 };
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33853-00a.html"),
+    (Category("FIGHTER_GROUP"), "33853-00a.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33853-00.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33853-02.htm", Show),
+    ("33853-03.htm", Show),
+    ("33853-04.htm", Accept),
+    (
+        "33853-07.html",
+        Do(2, &[NeedLevel(MIN_LEVEL), ExpSp(492760460, 5519), Finish]),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33853-01.htm"),
+    (ANY, At(1), "33853-05.html"),
+    (ANY, At(2), "33853-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10522TheDarkSecretOfVarkaSilenos;
 
 impl QuestScript for Q10522TheDarkSecretOfVarkaSilenos {
@@ -75,55 +110,16 @@ impl QuestScript for Q10522TheDarkSecretOfVarkaSilenos {
         &KILL_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA || !ctx.is_in_category("FIGHTER_GROUP") {
-            return Some("33853-00a.html".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33853-00.html")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33853-02.htm" | "33853-03.htm" => {}
-            "33853-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33853-07.html" if ctx.is_started() && ctx.is_cond(2) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.add_exp_and_sp(492760460, 5519);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            Some("33853-01.htm")
-        } else if ctx.is_started() {
-            match ctx.cond() {
-                1 => Some("33853-05.html"),
-                2 => Some("33853-06.html"),
-                _ => None,
-            }
-        } else {
-            return Some(ctx.already_completed_html());
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

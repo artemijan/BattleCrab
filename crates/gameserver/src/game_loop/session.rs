@@ -18,7 +18,7 @@ use network::OutboundTx;
 use network::loginlink::SessionKey;
 
 /// Common per-connection data, present in every state.
-pub struct Session<S> {
+pub struct Connection {
     pub client_id: u32,
     pub out: OutboundTx,
     pub addr: SocketAddr,
@@ -31,6 +31,11 @@ pub struct Session<S> {
     /// logged for. On the connection for the same reason `flood` is: the cap
     /// must survive a bounce to character select and back, or it is not a cap.
     pub probes: ProbeLog,
+}
+
+/// A connection in the state `S` of its lifecycle.
+pub struct Session<S> {
+    pub conn: Connection,
     pub state: S,
 }
 
@@ -45,7 +50,7 @@ impl<S> Session<S> {
         let body = body.into();
         tracing::trace!(
             "client {} ← opcode 0x{:02x}{} ({} B)",
-            self.client_id,
+            self.conn.client_id,
             body.first().copied().unwrap_or(0),
             if body.first() == Some(&0xFE) && body.len() >= 3 {
                 format!(":0x{:04x}", u16::from_le_bytes([body[1], body[2]]))
@@ -54,7 +59,7 @@ impl<S> Session<S> {
             },
             body.len()
         );
-        self.out.send(body);
+        self.conn.out.send(body);
     }
 }
 
@@ -105,11 +110,13 @@ impl Session<Connecting> {
     /// passes the connection task's policy-carrying `OutboundTx` through.
     pub fn new(client_id: u32, out: impl Into<OutboundTx>, addr: SocketAddr) -> Self {
         Self {
-            client_id,
-            out: out.into(),
-            addr,
-            flood: FloodProtectors::new(),
-            probes: ProbeLog::default(),
+            conn: Connection {
+                client_id,
+                out: out.into(),
+                addr,
+                flood: FloodProtectors::new(),
+                probes: ProbeLog::default(),
+            },
             state: Connecting,
         }
     }
@@ -121,11 +128,7 @@ impl Session<Connecting> {
         session_key: SessionKey,
     ) -> Session<Authenticated> {
         Session {
-            client_id: self.client_id,
-            out: self.out,
-            addr: self.addr,
-            flood: self.flood,
-            probes: self.probes,
+            conn: self.conn,
             state: Authenticated {
                 account,
                 session_key,
@@ -142,11 +145,7 @@ impl Session<Authenticated> {
     /// Character list loaded → move to the selection screen.
     pub fn into_lobby(self, chars: Vec<CharData>) -> Session<InLobby> {
         Session {
-            client_id: self.client_id,
-            out: self.out,
-            addr: self.addr,
-            flood: self.flood,
-            probes: self.probes,
+            conn: self.conn,
             state: InLobby {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -195,11 +194,7 @@ impl Session<InLobby> {
             .map(|c| (c.object_id, c.name.clone()))
             .collect();
         Session {
-            client_id: self.client_id,
-            out: self.out,
-            addr: self.addr,
-            flood: self.flood,
-            probes: self.probes,
+            conn: self.conn,
             state: Entering {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -257,11 +252,7 @@ impl Session<Entering> {
     pub fn into_ingame(self) -> (Session<InGame>, data::model::PlayerData) {
         let object_id = self.state.player.player.object_id;
         let session = Session {
-            client_id: self.client_id,
-            out: self.out,
-            addr: self.addr,
-            flood: self.flood,
-            probes: self.probes,
+            conn: self.conn,
             state: InGame {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -305,11 +296,7 @@ impl Session<InGame> {
     /// path, same as after login.
     pub fn into_authenticated(self) -> Session<Authenticated> {
         Session {
-            client_id: self.client_id,
-            out: self.out,
-            addr: self.addr,
-            flood: self.flood,
-            probes: self.probes,
+            conn: self.conn,
             state: Authenticated {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -335,62 +322,52 @@ pub enum ClientSession {
 }
 
 impl ClientSession {
-    pub fn client_id(&self) -> u32 {
+    fn conn(&self) -> &Connection {
         match self {
-            ClientSession::Connecting(s) => s.client_id,
-            ClientSession::Authenticated(s) => s.client_id,
-            ClientSession::InLobby(s) => s.client_id,
-            ClientSession::Entering(s) => s.client_id,
-            ClientSession::InGame(s) => s.client_id,
+            ClientSession::Connecting(s) => &s.conn,
+            ClientSession::Authenticated(s) => &s.conn,
+            ClientSession::InLobby(s) => &s.conn,
+            ClientSession::Entering(s) => &s.conn,
+            ClientSession::InGame(s) => &s.conn,
         }
     }
 
-    pub fn addr(&self) -> SocketAddr {
+    fn conn_mut(&mut self) -> &mut Connection {
         match self {
-            ClientSession::Connecting(s) => s.addr,
-            ClientSession::Authenticated(s) => s.addr,
-            ClientSession::InLobby(s) => s.addr,
-            ClientSession::Entering(s) => s.addr,
-            ClientSession::InGame(s) => s.addr,
+            ClientSession::Connecting(s) => &mut s.conn,
+            ClientSession::Authenticated(s) => &mut s.conn,
+            ClientSession::InLobby(s) => &mut s.conn,
+            ClientSession::Entering(s) => &mut s.conn,
+            ClientSession::InGame(s) => &mut s.conn,
         }
+    }
+
+    pub fn client_id(&self) -> u32 {
+        self.conn().client_id
+    }
+
+    pub fn addr(&self) -> SocketAddr {
+        self.conn().addr
     }
 
     /// The connection's outbound handle, which also carries its traffic
     /// counters.
     pub fn out(&self) -> &OutboundTx {
-        match self {
-            ClientSession::Connecting(s) => &s.out,
-            ClientSession::Authenticated(s) => &s.out,
-            ClientSession::InLobby(s) => &s.out,
-            ClientSession::Entering(s) => &s.out,
-            ClientSession::InGame(s) => &s.out,
-        }
+        &self.conn().out
     }
 
     /// The connection's flood protectors (Java `GameClient.getFloodProtectors`),
     /// available in every state — `CharacterSelect` is rate-limited from the
     /// lobby, long before a player exists.
     pub fn flood_mut(&mut self) -> &mut FloodProtectors {
-        match self {
-            ClientSession::Connecting(s) => &mut s.flood,
-            ClientSession::Authenticated(s) => &mut s.flood,
-            ClientSession::InLobby(s) => &mut s.flood,
-            ClientSession::Entering(s) => &mut s.flood,
-            ClientSession::InGame(s) => &mut s.flood,
-        }
+        &mut self.conn_mut().flood
     }
 
     /// The connection's unknown-input log (see
     /// `game_loop::client::probes`), available in every state — an
     /// unrecognised opcode can arrive before a player exists, and does.
     pub fn probes_mut(&mut self) -> &mut ProbeLog {
-        match self {
-            ClientSession::Connecting(s) => &mut s.probes,
-            ClientSession::Authenticated(s) => &mut s.probes,
-            ClientSession::InLobby(s) => &mut s.probes,
-            ClientSession::Entering(s) => &mut s.probes,
-            ClientSession::InGame(s) => &mut s.probes,
-        }
+        &mut self.conn_mut().probes
     }
 
     /// The player's html action registry (Java `Player._htmlActionCaches`);
@@ -432,13 +409,7 @@ impl ClientSession {
     /// queue is unbounded and its receiver lives in the connection task, so a
     /// disconnect just drops the sends.
     pub fn outbound(&self) -> OutboundTx {
-        match self {
-            ClientSession::Connecting(s) => s.out.clone(),
-            ClientSession::Authenticated(s) => s.out.clone(),
-            ClientSession::InLobby(s) => s.out.clone(),
-            ClientSession::Entering(s) => s.out.clone(),
-            ClientSession::InGame(s) => s.out.clone(),
-        }
+        self.out().clone()
     }
 }
 
@@ -589,11 +560,13 @@ mod client_table_tests {
     fn in_game(client_id: u32, player_object_id: i32) -> ClientSession {
         let (out, _rx) = tokio::sync::mpsc::unbounded_channel();
         ClientSession::InGame(Session {
-            client_id,
-            out: out.into(),
-            addr: "127.0.0.1:0".parse().unwrap(),
-            flood: FloodProtectors::new(),
-            probes: ProbeLog::default(),
+            conn: Connection {
+                client_id,
+                out: out.into(),
+                addr: "127.0.0.1:0".parse().unwrap(),
+                flood: FloodProtectors::new(),
+                probes: ProbeLog::default(),
+            },
             state: InGame {
                 account: String::new(),
                 session_key: SessionKey::new(0, 0, 0, 0),

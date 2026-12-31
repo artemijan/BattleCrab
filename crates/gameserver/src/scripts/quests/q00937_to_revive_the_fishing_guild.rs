@@ -3,7 +3,9 @@
 //! fish landed for the fishing guild, again and again, from 85. F176 on the
 //! start button.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quest_kinds::talk;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
@@ -36,9 +38,13 @@ const BASIC_SUPPLY_BOX: i32 = 47571;
 const INTERMEDIATE_SUPPLY_BOX: i32 = 47572;
 const MIN_LEVEL: i32 = 85;
 const COUNT_VAR: &str = "FishWinCount";
-const FISHING: i32 = 93705;
+const FISHING: (i32, bool) = (93705, true);
 
 const FISH: i32 = 100;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "noLevel.htm")];
+
 pub struct Q00937ToReviveTheFishingGuild;
 
 impl QuestScript for Q00937ToReviveTheFishingGuild {
@@ -62,8 +68,8 @@ impl QuestScript for Q00937ToReviveTheFishingGuild {
         &FISHERMEN
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "noLevel.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -73,14 +79,7 @@ impl QuestScript for Q00937ToReviveTheFishingGuild {
         match event {
             "Guild-02.htm" | "Guild-03.htm" => {}
             "Guild-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "Guild-07.html" if ctx.is_cond(2) => {
                 let supply = if ctx.faction_level(Faction::FishingGuild) <= 2 {
@@ -102,11 +101,7 @@ impl QuestScript for Q00937ToReviveTheFishingGuild {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let landed = ctx.get_int(COUNT_VAR);
-        if !ctx.is_cond(1) || landed == 0 {
-            return Vec::new();
-        }
-        vec![(FISHING, true, landed)]
+        kills::log_begun(ctx, 1, FISHING, COUNT_VAR)
     }
 
     fn on_fishing(&self, ctx: &mut QuestCtx, win: bool) {

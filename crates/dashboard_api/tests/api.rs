@@ -5,6 +5,7 @@
 //! partial unique index that is the only thing stopping two master accounts
 //! from sharing an address.
 
+use commons::config::IniSection;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
@@ -2913,7 +2914,7 @@ async fn every_ban_is_attributed_in_gmaudit() {
     let audit_root = ScratchRoot::new("bans-gmaudit");
     let guard = commons::audit::init(
         &audit_root.slash(),
-        &commons::audit::AuditConfig::load(&audit_root.slash()),
+        &commons::audit::AuditConfig::load_from(&audit_root.slash()),
     );
     let (app, pool) = test_app().await;
     let admin = admin_master(&pool, &app, "admin@example.com").await;
@@ -2968,7 +2969,7 @@ async fn every_search_is_attributed_in_gmaudit() {
     let audit_root = ScratchRoot::new("logs-gmaudit");
     let guard = commons::audit::init(
         &audit_root.slash(),
-        &commons::audit::AuditConfig::load(&audit_root.slash()),
+        &commons::audit::AuditConfig::load_from(&audit_root.slash()),
     );
     let root = ScratchRoot::new("logs-gmaudit-data");
     write_game_log(&root);

@@ -7,12 +7,24 @@
 //! (`32113-04/05.html`), and Anton's in-progress talk names
 //! `32113-06.html`, a page the quest doesn't ship. Here the accept and
 //! reward pages show, and Anton answers with his own `31338-06.html`.
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ANTON: i32 = 31338;
 const MARQUEZ: i32 = 32113;
 const ANCIENT_BOOK: i32 = 8777;
 const MIN_LEVEL: i32 = 75;
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANTON, Created, "31338-01.htm"),
+    (ANTON, At(1), "31338-06.html"),
+    (MARQUEZ, At(1), "32113-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q00110ToThePrimevalIsle;
 
@@ -42,27 +54,8 @@ impl QuestScript for Q00110ToThePrimevalIsle {
         (ctx.player_level() < MIN_LEVEL).then(String::new)
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_created() {
-            if ctx.npc_id == ANTON {
-                return Some("31338-01.htm".to_string());
-            }
-            return Some(ctx.no_quest_html());
-        }
-        if ctx.is_started() {
-            if ctx.npc_id == ANTON && ctx.is_cond(1) {
-                return Some("31338-06.html".to_string());
-            }
-            if ctx.npc_id == MARQUEZ && ctx.is_cond(1) {
-                return Some("32113-01.html".to_string());
-            }
-            return Some(ctx.no_quest_html());
-        }
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        Some(ctx.no_quest_html())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

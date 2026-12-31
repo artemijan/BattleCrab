@@ -5,6 +5,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
+use data::skill_tree::AcquireSkillType;
 use network::server_packets::sm_ids;
 
 const HEALER_TRAINERS: [i32; 45] = [
@@ -77,7 +78,7 @@ impl QuestScript for HealerTrainer {
                 if !can_learn(ctx) {
                     return Some("learn-lowlevel.html".into());
                 }
-                acquire::show_transfer_skill_list(ctx.world, ctx.player);
+                acquire::show_list_of(ctx.world, ctx.player, AcquireSkillType::Transfer);
                 None
             }
             "SkillTransferCleanse" => {

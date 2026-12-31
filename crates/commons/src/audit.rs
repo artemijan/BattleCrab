@@ -48,12 +48,13 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use tracing_appender::rolling::{RollingFileAppender, Rotation};
 
-use crate::config::PropertiesParser;
+use crate::config::{IniSection, PropertiesParser};
 use crate::logging::{LineFormat, escape_line};
 
 /// The audit categories, one file each. Names match the Java logger names so
 /// an operator moving from the Java server finds the same filenames.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase")]
 pub enum Category {
     /// Connect, disconnect, login, logout, character create/delete/restore.
     Accounting,
@@ -72,6 +73,7 @@ pub enum Category {
     /// (`game_loop::moderation::punishment::on_illegal_action_punish`, the port of Java's
     /// `IllegalPlayerActionTask`) 5 seconds after a packet-validation guard
     /// trips, alongside the configured `DefaultPunish` kick/ban/jail.
+    #[strum(serialize = "audit")]
     Illegal,
     /// GM command usage (Java: `GMAudit.auditGMAction`), and every ban or
     /// punishment placed or lifted, whoever did it.
@@ -91,15 +93,7 @@ impl Category {
 
     /// Filename stem, matching the Java logger/handler names.
     pub fn file_stem(self) -> &'static str {
-        match self {
-            Self::Accounting => "accounting",
-            Self::Chat => "chat",
-            Self::Item => "item",
-            Self::Enchant => "enchant",
-            Self::Olympiad => "olympiad",
-            Self::Illegal => "audit",
-            Self::GmAudit => "gmaudit",
-        }
+        self.into()
     }
 }
 
@@ -128,17 +122,12 @@ impl Default for AuditConfig {
     }
 }
 
-impl AuditConfig {
-    /// Reads the `Audit*` keys out of the same `Logging.ini` the diagnostic
-    /// pipeline uses — one file for the whole logging story.
-    pub fn load(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(
-            root,
-            crate::logging::LOGGING_CONFIG_FILE,
-        ))
-    }
+impl IniSection for AuditConfig {
+    /// The same `Logging.ini` the diagnostic pipeline reads: one file for the
+    /// whole logging story, its `Audit*` keys here.
+    const FILE: &'static str = crate::logging::LOGGING_CONFIG_FILE;
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             enable: p.get_bool("AuditEnable", d.enable),

@@ -5,23 +5,20 @@ use super::super::NpcRespawnRow;
 use super::super::OfflineTraderRow;
 use super::CreateResult;
 use super::rows::{
-    BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow, GroundItemRow,
-    HeroRow, ManorProcureRow, ManorProductionRow, OlympiadNobleRow, ResidenceFunctionRow,
-    SiegeClanRow,
+    AnnouncementRow, BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow,
+    GroundItemRow, HeroRow, ManorRow, OlympiadNobleRow, ResidenceFunctionRow, SiegeClanRow,
 };
 use data::model::char_data::CharData;
 use data::model::char_data::ItemRow;
+use data::model::manor::{CropProcure, SeedProduction};
 use data::model::rows::OlympiadEomRow;
 
 /// DB thread → game thread (drained in tick step 2).
 pub enum DbEvent {
     /// `GlobalVariablesManager.restoreMe()` — the whole table, at boot.
     GlobalVariablesLoaded { entries: Vec<(String, String)> },
-    /// `AnnouncementsTable.load()`: id, type, initial, delay, repeat, author,
-    /// content.
-    AnnouncementsLoaded {
-        rows: Vec<(i32, i32, i64, i64, i32, String, String)>,
-    },
+    /// `AnnouncementsTable.load()`.
+    AnnouncementsLoaded { rows: Vec<AnnouncementRow> },
     /// `AirShipManager.load()` — every `airships` row, owner and fuel.
     AirShipLicensesLoaded { entries: Vec<(i32, i32)> },
     /// `UndergroundColiseumManager.restoreBestTeams`: arena, leader, wins.
@@ -274,7 +271,7 @@ pub enum DbEvent {
     /// `CastleManorManager.loadDb`), pushed unprompted at boot. Filtered to
     /// known seeds/crops and grouped by castle/period on the game thread.
     ManorLoaded {
-        production: Vec<ManorProductionRow>,
-        procure: Vec<ManorProcureRow>,
+        production: Vec<ManorRow<SeedProduction>>,
+        procure: Vec<ManorRow<CropProcure>>,
     },
 }

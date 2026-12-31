@@ -14,6 +14,7 @@
 //! are 562's), so the host takes a player who has skipped the rest of it.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quests::kartia_missions::guild_refusal;
 use crate::scripts::{quests::fairy_settlement_dailies, quests::swampland_dailies};
 use data::enums::Faction;
 use data::model::quest::state;
@@ -124,15 +125,7 @@ impl QuestScript for GuidedMission {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let level = ctx.player_level();
-        let page = if level < self.levels.0 || level > self.levels.1 {
-            "nolevel.html"
-        } else if ctx.faction_level(Faction::AdventureGuild) < self.amity {
-            "34413-11.html"
-        } else {
-            return None;
-        };
-        Some(page.to_string())
+        guild_refusal(ctx, self.levels, self.amity, "34413-11.html")
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -151,14 +144,7 @@ impl QuestScript for GuidedMission {
             }
             "34413-02.htm" | "34413-03.htm" => {}
             "34413-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "34413-05.html" if ctx.is_cond(1) => ctx.set_cond(5, true),
             "34413-09.html" if ctx.is_cond(1) => ctx.set_cond(2, true),

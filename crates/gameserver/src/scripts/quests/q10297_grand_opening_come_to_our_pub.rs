@@ -3,7 +3,16 @@
 //! through the Mystic Tavern, from Settlen to each of its people, once, from
 //! 99. F176 on the start button.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::QuestScript;
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{Finish, Give, SetCond},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 
 const SETTLEN: i32 = 34180;
 const LOLLIA: i32 = 34182;
@@ -14,6 +23,52 @@ const LUPIA: i32 = 34185;
 const LAILLY: i32 = 34181;
 const SCROLL_OF_ESCAPE_MYSTIC_TAVERN: i32 = 46564;
 const MIN_LEVEL: i32 = 99;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34180-05.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34180-02.htm", Show),
+    ("34182-02.html", Show),
+    ("34182-03.html", Show),
+    ("34183-02.html", Show),
+    ("34183-03.html", Show),
+    ("34184-02.html", Show),
+    ("34184-03.html", Show),
+    ("34185-02.html", Show),
+    ("34185-03.html", Show),
+    ("34186-02.html", Show),
+    ("34186-03.html", Show),
+    ("34180-03.htm", Accept),
+    ("34182-04.html", Do(1, &[SetCond(2)])),
+    ("34183-04.html", Do(2, &[SetCond(3)])),
+    ("34186-04.html", Do(3, &[SetCond(4)])),
+    ("34184-04.html", Do(4, &[SetCond(5)])),
+    ("34185-04.html", Do(5, &[SetCond(6)])),
+    (
+        "34181-02.html",
+        Do(6, &[Give(SCROLL_OF_ESCAPE_MYSTIC_TAVERN, 5), Finish]),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (SETTLEN, Created, "34180-01.htm"),
+    (SETTLEN, At(1), "34180-04.html"),
+    (SETTLEN, Completed, ALREADY_COMPLETED),
+    (LOLLIA, At(1), "34182-01.html"),
+    (LOLLIA, At(2), "34182-05.html"),
+    (HANNA, At(2), "34183-01.html"),
+    (HANNA, At(3), "34183-05.html"),
+    (MEI, At(3), "34186-01.html"),
+    (MEI, At(4), "34186-05.html"),
+    (BRODIEN, At(4), "34184-01.html"),
+    (BRODIEN, At(5), "34184-05.html"),
+    (LUPIA, At(5), "34185-01.html"),
+    (LUPIA, At(6), "34185-05.html"),
+    (LAILLY, At(6), "34181-01.html"),
+];
 
 pub struct Q10297GrandOpeningComeToOurPub;
 
@@ -38,73 +93,15 @@ impl QuestScript for Q10297GrandOpeningComeToOurPub {
         &[SETTLEN, LOLLIA, HANNA, MEI, BRODIEN, LUPIA, LAILLY]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34180-05.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34180-02.htm" | "34182-02.html" | "34182-03.html" | "34183-02.html"
-            | "34183-03.html" | "34184-02.html" | "34184-03.html" | "34185-02.html"
-            | "34185-03.html" | "34186-02.html" | "34186-03.html" => {}
-            "34180-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34182-04.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "34183-04.html" if ctx.is_cond(2) => {
-                ctx.set_cond(3, true);
-            }
-            "34186-04.html" if ctx.is_cond(3) => {
-                ctx.set_cond(4, true);
-            }
-            "34184-04.html" if ctx.is_cond(4) => {
-                ctx.set_cond(5, true);
-            }
-            "34185-04.html" if ctx.is_cond(5) => {
-                ctx.set_cond(6, true);
-            }
-            "34181-02.html" if ctx.is_cond(6) => {
-                ctx.give_items(SCROLL_OF_ESCAPE_MYSTIC_TAVERN, 5);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == SETTLEN {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (SETTLEN, _) if ctx.is_created() => "34180-01.htm",
-            (SETTLEN, 1) if ctx.is_started() => "34180-04.html",
-            (LOLLIA, 1) if ctx.is_started() => "34182-01.html",
-            (LOLLIA, 2) if ctx.is_started() => "34182-05.html",
-            (HANNA, 2) if ctx.is_started() => "34183-01.html",
-            (HANNA, 3) if ctx.is_started() => "34183-05.html",
-            (MEI, 3) if ctx.is_started() => "34186-01.html",
-            (MEI, 4) if ctx.is_started() => "34186-05.html",
-            (BRODIEN, 4) if ctx.is_started() => "34184-01.html",
-            (BRODIEN, 5) if ctx.is_started() => "34184-05.html",
-            (LUPIA, 5) if ctx.is_started() => "34185-01.html",
-            (LUPIA, 6) if ctx.is_started() => "34185-05.html",
-            (LAILLY, 6) if ctx.is_started() => "34181-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

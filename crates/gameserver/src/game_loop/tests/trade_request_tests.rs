@@ -183,10 +183,7 @@ fn cancelling_closes_both_windows() {
 }
 
 fn partner_of(world: &World, oid: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Trade>(&oid)
-        .map(|t| t.partner)
+    world.comp_opt::<Trade>(oid).map(|t| t.partner)
 }
 
 /// A trade request that ran out leaves no mark on the next request from the

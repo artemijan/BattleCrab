@@ -4,6 +4,12 @@
 //!
 //! F176 on the start button. F222: it paid at any step.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::MinLevel,
+    NO_QUEST, StartRule, TalkPage,
+    When::{At, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -17,6 +23,16 @@ const NEEDED: i64 = 5;
 const MIN_LEVEL: i32 = 95;
 const PLEASE_HELP_US: i32 = 537851;
 const IT_WILL_HELP_THE_RESEARCH: i32 = 537852;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33697-01.htm"),
+    (ANY, At(1), "33697-03.html"),
+    (ANY, At(2), "33697-04.html"),
+];
 
 pub struct Q10378WeedingWork;
 
@@ -43,8 +59,8 @@ impl QuestScript for Q10378WeedingWork {
         &[MANDRAGORA_ROOT, MANDRAGORA_STEM]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -54,14 +70,7 @@ impl QuestScript for Q10378WeedingWork {
         match event {
             "33697-01a.htm" | "33697-01b.htm" => {}
             "33697-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 let npc = ctx.npc;
                 ctx.npc_say_known_of(npc, PLEASE_HELP_US);
             }
@@ -78,15 +87,8 @@ impl QuestScript for Q10378WeedingWork {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match ctx.cond() {
-            _ if ctx.is_created() => "33697-01.htm",
-            1 => "33697-03.html",
-            2 => "33697-04.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

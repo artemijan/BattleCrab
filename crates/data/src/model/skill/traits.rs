@@ -15,8 +15,18 @@
 ///   this dist (nothing gives a monster the paired `DefenceTrait`).
 /// - **1** (weapon types) and **0** (`NONE`) — never resisted this way.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
 )]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum TraitType {
     #[default]
     None,
@@ -51,19 +61,26 @@ pub enum TraitType {
     Zone,
     Psychic,
     /// Group 2 — the creature-category weaknesses (attacker-gated).
+    #[strum(disabled)]
     Weakness(WeaknessTrait),
     /// Group 1 — the weapon types (and `ETC`). Distinct values so a bearer's
     /// SWORD and DAGGER resistances can't fold into one bucket, which
     /// `calcWeaponTraitBonus` reads to soften hits from that weapon type
     /// (Deflect Arrow's BOW, Provoke's negative POLE).
+    #[strum(disabled)]
     Weapon(WeaponTrait),
     /// Anything unrecognised — treated as group 1, i.e. never resisted.
+    #[strum(disabled)]
     Other,
 }
 
 /// The `*_WEAKNESS` members of `TraitType`, kept as one variant so the enum
-/// stays small; they all share group 2 and the same attacker-gated rule.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+/// stays small; they all share group 2 and the same attacker-gated rule. The
+/// two whose name lacks the suffix are read by [`TraitType::from_xml`].
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum WeaknessTrait {
     Bug,
     Animal,
@@ -72,7 +89,9 @@ pub enum WeaknessTrait {
     Dragon,
     Giant,
     Construct,
+    #[strum(disabled)]
     Valakas,
+    #[strum(disabled)]
     Anesthesia,
     Demonic,
     Divine,
@@ -87,7 +106,10 @@ pub enum WeaknessTrait {
 
 /// Java's group-1 `TraitType` members: the weapon types a `DefenceTrait` can
 /// name, plus `ETC` (which 61 skills declare as their `<trait>`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "UPPERCASE")]
 pub enum WeaponTrait {
     Sword,
     Blunt,
@@ -177,73 +199,17 @@ impl TraitType {
     /// to [`TraitType::Other`] (group 1) rather than being dropped, so a later
     /// chronicle's trait can't silently read as `None` and skip the gate.
     pub fn from_xml(name: &str) -> Self {
-        use WeaknessTrait as W;
-        use WeaponTrait as P;
+        let weakness = name.strip_suffix("_WEAKNESS").and_then(|n| n.parse().ok());
+        if let Some(weakness) = weakness {
+            return Self::Weakness(weakness);
+        }
         match name {
-            "NONE" => Self::None,
-            "POISON" => Self::Poison,
-            "HOLD" => Self::Hold,
-            "BLEED" => Self::Bleed,
-            "SLEEP" => Self::Sleep,
-            "SHOCK" => Self::Shock,
-            "DERANGEMENT" => Self::Derangement,
-            "PARALYZE" => Self::Paralyze,
-            "DEATH" => Self::Death,
-            "BOSS" => Self::Boss,
-            "CRITICAL_POISON" => Self::CriticalPoison,
-            "ROOT_PHYSICALLY" => Self::RootPhysically,
-            "ROOT_MAGICALLY" => Self::RootMagically,
-            "TURN_STONE" => Self::TurnStone,
-            "GUST" => Self::Gust,
-            "PHYSICAL_BLOCKADE" => Self::PhysicalBlockade,
-            "TARGET" => Self::Target,
-            "PHYSICAL_WEAKNESS" => Self::PhysicalWeakness,
-            "MAGICAL_WEAKNESS" => Self::MagicalWeakness,
-            "KNOCKBACK" => Self::Knockback,
-            "KNOCKDOWN" => Self::Knockdown,
-            "PULL" => Self::Pull,
-            "HATE" => Self::Hate,
-            "AGGRESSION" => Self::Aggression,
-            "AIRBIND" => Self::Airbind,
-            "DISARM" => Self::Disarm,
-            "DEPORT" => Self::Deport,
-            "CHANGEBODY" => Self::Changebody,
-            "ZONE" => Self::Zone,
-            "PSYCHIC" => Self::Psychic,
-            "BUG_WEAKNESS" => Self::Weakness(W::Bug),
-            "ANIMAL_WEAKNESS" => Self::Weakness(W::Animal),
-            "PLANT_WEAKNESS" => Self::Weakness(W::Plant),
-            "BEAST_WEAKNESS" => Self::Weakness(W::Beast),
-            "DRAGON_WEAKNESS" => Self::Weakness(W::Dragon),
-            "GIANT_WEAKNESS" => Self::Weakness(W::Giant),
-            "CONSTRUCT_WEAKNESS" => Self::Weakness(W::Construct),
-            "VALAKAS" => Self::Weakness(W::Valakas),
-            "ANESTHESIA" => Self::Weakness(W::Anesthesia),
-            "DEMONIC_WEAKNESS" => Self::Weakness(W::Demonic),
-            "DIVINE_WEAKNESS" => Self::Weakness(W::Divine),
-            "ELEMENTAL_WEAKNESS" => Self::Weakness(W::Elemental),
-            "FAIRY_WEAKNESS" => Self::Weakness(W::Fairy),
-            "HUMAN_WEAKNESS" => Self::Weakness(W::Human),
-            "HUMANOID_WEAKNESS" => Self::Weakness(W::Humanoid),
-            "UNDEAD_WEAKNESS" => Self::Weakness(W::Undead),
-            "EMBRYO_WEAKNESS" => Self::Weakness(W::Embryo),
-            "SPIRIT_WEAKNESS" => Self::Weakness(W::Spirit),
-            "SWORD" => Self::Weapon(P::Sword),
-            "BLUNT" => Self::Weapon(P::Blunt),
-            "DAGGER" => Self::Weapon(P::Dagger),
-            "POLE" => Self::Weapon(P::Pole),
-            "FIST" => Self::Weapon(P::Fist),
-            "BOW" => Self::Weapon(P::Bow),
-            "ETC" => Self::Weapon(P::Etc),
-            "DUAL" => Self::Weapon(P::Dual),
-            "DUALFIST" => Self::Weapon(P::DualFist),
-            "RAPIER" => Self::Weapon(P::Rapier),
-            "CROSSBOW" => Self::Weapon(P::Crossbow),
-            "ANCIENTSWORD" => Self::Weapon(P::AncientSword),
-            "DUALDAGGER" => Self::Weapon(P::DualDagger),
-            "DUALBLUNT" => Self::Weapon(P::DualBlunt),
-            "TWOHANDCROSSBOW" => Self::Weapon(P::TwoHandCrossbow),
-            _ => Self::Other,
+            "VALAKAS" => Self::Weakness(WeaknessTrait::Valakas),
+            "ANESTHESIA" => Self::Weakness(WeaknessTrait::Anesthesia),
+            _ => name
+                .parse()
+                .or_else(|_| name.parse().map(Self::Weapon))
+                .unwrap_or(Self::Other),
         }
     }
 }

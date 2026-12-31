@@ -21,8 +21,8 @@
 use crate::game_loop::skills::skill_by_id;
 use rustc_hash::FxHashMap;
 
-use crate::game_loop::clans;
 use crate::game_loop::world::World;
+use crate::game_loop::{clans, helpers};
 use data::config::bot_report::BotReportConfig;
 use data::model::Player;
 use data::model::ticks::ms_to_ticks;
@@ -172,7 +172,7 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
     }
 
     let now = commons::util::now_millis();
-    let ip = player_ip(world, reporter_oid);
+    let ip = helpers::player_ip(world, reporter_oid).unwrap_or_default();
     let points_left = {
         let table = &mut world.bot_reports;
         table
@@ -283,7 +283,7 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
 
     let delay = world.cfg.bot_report.report_delay_millis;
     let now = commons::util::now_millis();
-    let ip = player_ip(world, reporter_oid);
+    let ip = helpers::player_ip(world, reporter_oid).unwrap_or_default();
     if let Some(&last) = table.ip_registry.get(&ip)
         && (now - last) <= delay
     {
@@ -339,15 +339,6 @@ fn at_war_with(world: &World, a_oid: i32, b_oid: i32) -> bool {
         return false;
     };
     clans::wars::at_war_between(world, a, b)
-}
-
-/// The reporter's address (Java `hashIp` off the `GameClient`).
-fn player_ip(world: &World, object_id: i32) -> String {
-    world
-        .clients
-        .session_of_player(object_id)
-        .map(|s| s.addr().ip().to_string())
-        .unwrap_or_default()
 }
 
 /// Java `AbstractEffect.checkCondition`, as `TradeRequest` uses it: does any

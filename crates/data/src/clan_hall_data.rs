@@ -62,8 +62,10 @@ fn parse_file(content: &str, out: &mut FxHashMap<i32, ClanHall>) {
                     id: attr_i32(&e, "id").unwrap_or(0),
                     // `parseString(…, "name", "None")`.
                     name: attr(&e, "name").unwrap_or_else(|| "None".to_string()),
-                    grade: ClanHallGrade::from_name(&attr(&e, "grade").unwrap_or_default()),
-                    hall_type: ClanHallType::from_name(&attr(&e, "type").unwrap_or_default()),
+                    grade: xml::attr_parse(&e, "grade").unwrap_or(ClanHallGrade::None),
+                    // `parseEnum(…, ClanHallType.OTHER)`: a missing or unknown type
+                    // is OTHER, never up for auction.
+                    hall_type: xml::attr_parse(&e, "type").unwrap_or(ClanHallType::Other),
                     min_bid: 0,
                     lease: 0,
                     deposit: 0,
@@ -106,6 +108,30 @@ fn parse_file(content: &str, out: &mut FxHashMap<i32, ClanHall>) {
                 }
             }
             _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `parseEnum(…, ClanHallType.OTHER)`: a hall with no or an unknown type is
+    /// not up for auction.
+    #[test]
+    fn a_clan_hall_without_a_type_is_other() {
+        for (attribute, want) in [
+            ("", ClanHallType::Other),
+            (r#"type="PROVISIONAL""#, ClanHallType::Other),
+            (r#"type="AUCTIONABLE""#, ClanHallType::Auctionable),
+            (r#"type="SIEGEABLE""#, ClanHallType::Siegeable),
+        ] {
+            let mut halls = FxHashMap::default();
+            parse_file(
+                &format!(r#"<clanHall id="22" {attribute}></clanHall>"#),
+                &mut halls,
+            );
+            assert_eq!(halls[&22].hall_type, want, "{attribute}");
         }
     }
 }

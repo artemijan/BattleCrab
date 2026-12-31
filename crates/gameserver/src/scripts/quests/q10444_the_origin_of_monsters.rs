@@ -3,6 +3,15 @@
 //! Krogel for Quincy, from every kill the party makes near it, once, from 99
 //! after "The Annihilated Plains - 2". F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{Finish, Give},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -13,6 +22,39 @@ const BLOODY_ETERNEL_ENHANCEMENT_STONE: i32 = 35569;
 const ELMORES_SUPPORT_BOX: i32 = 37020;
 const CHUNK_OF_A_CROPSE: i32 = 36679;
 const MIN_LEVEL: i32 = 99;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33842-00.htm"),
+    (Finished("Q10443_TheAnnihilatedPlains2"), "33842-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33842-02.htm", Show),
+    ("33842-03.htm", Show),
+    ("33842-04.htm", Accept),
+    (
+        "33838-02.html",
+        Do(
+            2,
+            &[
+                Finish,
+                Give(BLOODY_ETERNEL_ENHANCEMENT_STONE, 1),
+                Give(ELMORES_SUPPORT_BOX, 1),
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (PARAJAN, Created, "33842-01.htm"),
+    (PARAJAN, At(1), "33842-05.html"),
+    (PARAJAN, At(2), "33842-06.html"),
+    (QUINCY, At(2), "33838-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10444TheOriginOfMonsters;
 
@@ -45,51 +87,16 @@ impl QuestScript for Q10444TheOriginOfMonsters {
         &[CHUNK_OF_A_CROPSE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed("Q10443_TheAnnihilatedPlains2"))
-        .then(|| "33842-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33842-02.htm" | "33842-03.htm" => {}
-            "33842-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33838-02.html" if ctx.is_cond(2) => {
-                ctx.exit_quest(false, true);
-                ctx.give_items(BLOODY_ETERNEL_ENHANCEMENT_STONE, 1);
-                ctx.give_items(ELMORES_SUPPORT_BOX, 1);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (PARAJAN, _) if ctx.is_created() => "33842-01.htm",
-            (PARAJAN, 1) if ctx.is_started() => "33842-05.html",
-            (PARAJAN, 2) if ctx.is_started() => "33842-06.html",
-            (QUINCY, 2) if ctx.is_started() => "33838-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

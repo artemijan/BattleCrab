@@ -247,6 +247,18 @@ fn open_sealed_box(ctx: &mut QuestCtx) -> bool {
     }
 }
 
+const TALK_NPCS: &[i32] = &[
+    NAMELESS_SPIRIT,
+    GHOST_OF_WIGOTH_1,
+    GHOST_OF_WIGOTH_2,
+    CONQ_SM,
+    EMPER_SM,
+    SAGES_SM,
+    JUDGE_SM,
+    GHOST_CHAMBERLAIN_1,
+    GHOST_CHAMBERLAIN_2,
+];
+
 pub struct Q00620FourGoblets;
 
 impl QuestScript for Q00620FourGoblets {
@@ -263,17 +275,7 @@ impl QuestScript for Q00620FourGoblets {
         &[NAMELESS_SPIRIT]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            NAMELESS_SPIRIT,
-            GHOST_OF_WIGOTH_1,
-            GHOST_OF_WIGOTH_2,
-            CONQ_SM,
-            EMPER_SM,
-            SAGES_SM,
-            JUDGE_SM,
-            GHOST_CHAMBERLAIN_1,
-            GHOST_CHAMBERLAIN_2,
-        ]
+        TALK_NPCS
     }
     fn kill_npcs(&self) -> &[i32] {
         // The whole tomb-undead range (18120..=18256) plus the four bosses.

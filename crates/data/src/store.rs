@@ -145,6 +145,16 @@ impl EntityStore {
         query.iter_mut(&mut self.ecs).for_each(f);
     }
 
+    /// [`for_each_mut`](Self::for_each_mut), keeping what `f` picks.
+    pub fn filter_map<Q: IterQueryData, R>(
+        &mut self,
+        mut f: impl FnMut(Q::Item<'_, '_>) -> Option<R>,
+    ) -> Vec<R> {
+        let mut picked = Vec::new();
+        self.for_each_mut::<Q>(|item| picked.extend(f(item)));
+        picked
+    }
+
     /// Objects carrying component `C` (e.g. `count::<Player>()` = players
     /// online). Same per-call `QueryState` note as `for_each_mut`.
     pub fn count<C: Component>(&mut self) -> usize {

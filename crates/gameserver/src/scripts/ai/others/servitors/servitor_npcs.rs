@@ -46,9 +46,7 @@ impl QuestScript for ClanFlag {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        let npc = ctx.npc;
-        ctx.add_timer("END_OF_LIFE", 1_800_000, npc, 0);
-        ctx.add_timer("SKILL_CAST", 1000, npc, 0);
+        ctx.add_npc_timers(ctx.npc, &[("END_OF_LIFE", 1_800_000), ("SKILL_CAST", 1000)]);
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {

@@ -4,6 +4,7 @@
 //! once, from 95. F176 on the start button. F237: the page shown with the pay
 //! does not exist.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, NO_QUEST, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const BELOA: i32 = 34227;
@@ -12,6 +13,9 @@ const COMMANDO_BELT: i32 = 47044;
 const REMNANT_OF_THE_RIFT: i32 = 46787;
 const ZODIAC_AGATHION: i32 = 45577;
 const MIN_LEVEL: i32 = 95;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
 
 pub struct Q10373ExploringTheDimensionSealingTheDimension;
 
@@ -36,8 +40,8 @@ impl QuestScript for Q10373ExploringTheDimensionSealingTheDimension {
         &[BELOA]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -46,14 +50,7 @@ impl QuestScript for Q10373ExploringTheDimensionSealingTheDimension {
         }
         match event {
             "34227-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             _ => return None,
         }

@@ -162,11 +162,7 @@ fn death_rate_amount(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
 }
 
 pub(super) fn is_herb(world: &World, item_id: i32) -> bool {
-    world
-        .data
-        .item_data
-        .get(item_id)
-        .is_some_and(|i| i.ex_immediate_effect)
+    world.item_is(item_id, |t| t.ex_immediate_effect)
 }
 
 /// The occurrence budget's bookkeeping, which is the part of Java's drop

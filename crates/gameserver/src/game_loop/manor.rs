@@ -145,27 +145,20 @@ fn send_sm(world: &mut World, client_id: u32, id: i16) {
     );
 }
 
-/// `new ExShowSeedInfo(castleId, nextPeriod, hideButtons)`: no list for the
-/// next period until the manor is approved.
-fn send_seed_info(world: &mut World, client_id: u32, castle_id: i32, next: bool, hide: bool) {
-    let seeds = (!next || world.manor.is_manor_approved())
-        .then(|| seed_info_entries(world, castle_id, next));
-    send_to_client(
-        world,
-        client_id,
-        server_packets::ex_show_seed_info(castle_id, hide, seeds.as_deref()),
-    );
-}
-
-/// `new ExShowCropInfo(castleId, nextPeriod, hideButtons)`.
-fn send_crop_info(world: &mut World, client_id: u32, castle_id: i32, next: bool, hide: bool) {
-    let crops = (!next || world.manor.is_manor_approved())
-        .then(|| crop_info_entries(world, castle_id, next));
-    send_to_client(
-        world,
-        client_id,
-        server_packets::ex_show_crop_info(castle_id, hide, crops.as_deref()),
-    );
+/// `new ExShowSeedInfo(castleId, nextPeriod, hideButtons)` for request 3,
+/// `ExShowCropInfo` for 4: no list for the next period until the manor is
+/// approved.
+fn send_period_info(world: &mut World, r: &ManorRequest, castle_id: i32, hide: bool) {
+    let next = r.next_period;
+    let shown = !next || world.manor.is_manor_approved();
+    let packet = if r.request == 3 {
+        let seeds = shown.then(|| seed_info_entries(world, castle_id, next));
+        server_packets::ex_show_seed_info(castle_id, hide, seeds.as_deref())
+    } else {
+        let crops = shown.then(|| crop_info_entries(world, castle_id, next));
+        server_packets::ex_show_crop_info(castle_id, hide, crops.as_deref())
+    };
+    send_to_client(world, r.client_id, packet);
 }
 
 fn send_default_info(world: &mut World, client_id: u32, hide: bool) {
@@ -207,12 +200,11 @@ fn chamberlain_manor_bypass(world: &mut World, r: &ManorRequest, npc_castle: i32
     };
 
     match r.request {
-        3 => send_seed_info(world, client_id, castle_id, r.next_period, true),
-        4 => send_crop_info(world, client_id, castle_id, r.next_period, true),
+        3 | 4 => send_period_info(world, r, castle_id, true),
         5 => send_default_info(world, client_id, true),
-        // The owner's "Edit Seed Setup" view (`ExShowSeedSetting`), only in
-        // the modifiable period.
-        7 => {
+        // The owner's "Edit Seed Setup" view (`ExShowSeedSetting`) and "Edit
+        // Crop Setup" (`ExShowCropSetting`), only in the modifiable period.
+        7 | 8 => {
             if world.manor.is_manor_approved() {
                 send_sm(
                     world,
@@ -221,29 +213,14 @@ fn chamberlain_manor_bypass(world: &mut World, r: &ManorRequest, npc_castle: i32
                 );
                 return;
             }
-            let seeds = seed_setting_entries(world, castle_id);
-            send_to_client(
-                world,
-                client_id,
-                server_packets::ex_show_seed_setting(castle_id, &seeds),
-            );
-        }
-        // "Edit Crop Setup" (`ExShowCropSetting`).
-        8 => {
-            if world.manor.is_manor_approved() {
-                send_sm(
-                    world,
-                    client_id,
-                    sm_ids::A_MANOR_CANNOT_BE_SET_UP_BETWEEN_4_30_AM_AND_8_PM,
-                );
-                return;
-            }
-            let crops = crop_setting_entries(world, castle_id);
-            send_to_client(
-                world,
-                client_id,
-                server_packets::ex_show_crop_setting(castle_id, &crops),
-            );
+            let packet = if r.request == 7 {
+                let seeds = seed_setting_entries(world, castle_id);
+                server_packets::ex_show_seed_setting(castle_id, &seeds)
+            } else {
+                let crops = crop_setting_entries(world, castle_id);
+                server_packets::ex_show_crop_setting(castle_id, &crops)
+            };
+            send_to_client(world, client_id, packet);
         }
         other => warn!("Manor: unknown chamberlain manor request {other}."),
     }
@@ -306,8 +283,7 @@ fn manager_manor_bypass(world: &mut World, r: &ManorRequest, npc_id: i32) {
                 server_packets::ex_show_sell_crop_list(castle_id, &crops),
             );
         }
-        3 => send_seed_info(world, client_id, castle_id, r.next_period, false),
-        4 => send_crop_info(world, client_id, castle_id, r.next_period, false),
+        3 | 4 => send_period_info(world, r, castle_id, false),
         5 => send_default_info(world, client_id, false),
         // Buy harvester: the manager's own buylist.
         6 => crate::game_loop::commerce::shop::show_buy_window(

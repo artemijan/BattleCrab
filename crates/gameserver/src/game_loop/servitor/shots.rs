@@ -132,9 +132,7 @@ pub(crate) fn is_blessed_beast_spiritshot(item_id: i32) -> bool {
 
 /// `summon.isChargedShot(BLESSED_SPIRITSHOTS)`.
 pub(crate) fn blessed_spiritshot_charged(world: &World, summon_oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<data::model::components::combat::ChargedBlessedSpiritshot>(&summon_oid)
+    world.has::<data::model::components::combat::ChargedBlessedSpiritshot>(summon_oid)
 }
 
 /// `summon.chargeShot(BLESSED_SPIRITSHOTS)`.

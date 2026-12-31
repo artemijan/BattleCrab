@@ -1,6 +1,10 @@
 //! `serverpackets/alchemy`.
 
-use super::{ex, opcodes};
+use super::opcodes;
+use commons::network::{
+    Field::{I32, U8},
+    Opcode,
+};
 
 /// `TryMixCubeType`, what became of the mix. The port sends three of the six.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,16 +24,16 @@ pub enum CubeShare {
 
 /// `ExAlchemyConversion`; two zeros are a failure.
 pub fn ex_alchemy_conversion(made: i32, spoiled: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_ALCHEMY_CONVERSION);
-    w.write_u8(u8::from(made == 0 && spoiled == 0));
-    w.write_i32(made);
-    w.write_i32(spoiled);
-    w.into_bytes()
+    opcodes::EX_ALCHEMY_CONVERSION.packet(&[
+        U8(u8::from(made == 0 && spoiled == 0)),
+        I32(made),
+        I32(spoiled),
+    ])
 }
 
 /// `ExTryMixCube`: `(why, item, count)` of each.
 pub fn ex_try_mix_cube(outcome: CubeOutcome, items: &[(CubeShare, i32, i64)]) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_TRY_MIX_CUBE);
+    let mut w = opcodes::EX_TRY_MIX_CUBE.writer();
     w.write_u8(outcome as u8);
     w.write_i32(items.len() as i32);
     for &(share, item, count) in items {

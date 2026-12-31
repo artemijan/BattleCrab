@@ -124,31 +124,20 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
     // rides along because `isShadowItem()` is a property of the **instance**
     // (Java `Item._mana >= 0`), not of the template — two copies of the same
     // item id can differ.
-    let candidates: Vec<(i32, i32, i64, i32, i32)> = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&victim_oid)
-        .map(|inv| {
-            inv.items()
-                .iter()
-                .map(|i| {
-                    (
-                        i.object_id,
-                        i.item_id,
-                        i.count,
-                        i.enchant_level,
-                        i.mana_left,
-                    )
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let candidates = world.comp_or(
+        victim_oid,
+        Vec::new(),
+        |inv: &data::model::inventory::Inventory| inv.items().to_vec(),
+    );
     if maybe_position(world, victim_oid).is_none() {
         return;
     }
 
     let mut dropped = 0;
     let mut dropped_equipped = false;
-    for (obj_id, item_id, count, enchant, mana_left) in candidates {
+    for item in candidates {
+        let (obj_id, item_id, count) = (item.object_id, item.item_id, item.count);
+        let (enchant, mana_left) = (item.enchant_level, item.mana_left);
         let Some(t) = world.data.item_data.get(item_id) else {
             continue;
         };

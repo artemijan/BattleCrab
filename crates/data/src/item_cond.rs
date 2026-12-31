@@ -28,6 +28,7 @@
 //!
 //! See `game_loop::items::conditions` for the evaluator.
 
+use commons::util::parse_list;
 use serde::{Deserialize, Serialize};
 
 use crate::enums::Race;
@@ -178,12 +179,7 @@ pub(crate) fn player_condition(attrs: &[(String, String)]) -> Option<Cond> {
         // between Java's "lose the file" and dropping the attribute is
         // unobservable, and dropping keeps the rest of the item.
         let leaf = match name.to_ascii_lowercase().as_str() {
-            "races" => Some(Cond::Race(
-                value
-                    .split(',')
-                    .filter_map(|r| Race::from_name(r.trim()))
-                    .collect(),
-            )),
+            "races" => Some(Cond::Race(parse_list(value, ','))),
             "level" => decode_i32(value).map(Cond::Level),
             "levelrange" => level_range(value).map(|(lo, hi)| Cond::LevelRange(lo, hi)),
             "chaotic" => Some(Cond::Chaotic(parse_bool(value))),
@@ -210,7 +206,7 @@ pub(crate) fn player_condition(attrs: &[(String, String)]) -> Option<Cond> {
                     .filter(|c| !c.is_empty())
                     .collect(),
             )),
-            "isonside" => CastleSide::from_string(value).map(Cond::IsOnSide),
+            "isonside" => value.parse().ok().map(Cond::IsOnSide),
             "maximumvitalitypoints" => decode_i32(value).map(Cond::MaximumVitalityPoints),
             "minimumvitalitypoints" => decode_i32(value).map(Cond::MinimumVitalityPoints),
             // No default arm in Java either: an unknown attribute contributes

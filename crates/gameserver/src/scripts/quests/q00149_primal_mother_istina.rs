@@ -4,6 +4,7 @@
 //! F176 on the start button. F229: only the killer's party was counted, though
 //! the cavern takes a command channel.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::istina::{self, RUMIESE, SHILENS_MARK};
 
@@ -15,6 +16,9 @@ const EAR: i32 = 17527;
 /// Fire, water, earth, wind, dark, holy.
 const STONES: [i32; 6] = [9546, 9547, 9548, 9549, 9550, 9551];
 const MIN_LEVEL: i32 = 90;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33293-00.htm")];
 
 pub struct Q00149PrimalMotherIstina;
 
@@ -38,8 +42,8 @@ impl QuestScript for Q00149PrimalMotherIstina {
         &[ISTINA]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "33293-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -49,14 +53,7 @@ impl QuestScript for Q00149PrimalMotherIstina {
         match event {
             "33293-02.htm" | "33293-03.htm" => {}
             "33293-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             _ => {
                 let stone = event.strip_prefix("reward_")?.parse().ok()?;

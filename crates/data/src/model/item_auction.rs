@@ -151,9 +151,7 @@ pub struct ItemAuctionManager {
 impl ItemAuctionManager {
     /// Allocate the next auction id (Java `getNextAuctionId`).
     pub fn alloc_auction_id(&mut self) -> i32 {
-        let id = self.next_auction_id.max(1);
-        self.next_auction_id = id + 1;
-        id
+        super::alloc_id(&mut self.next_auction_id)
     }
 
     /// Every live auction belonging to one auctioneer instance.

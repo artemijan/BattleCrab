@@ -16,10 +16,7 @@ use network::server_packets;
 /// 0.1 and the speed finalizer floors the stat at 1, so only a fixed-value
 /// override of `RUN_SPEED` brings an NPC here.
 pub(crate) fn shown_as_server_object(world: &World, npc_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Speeds>(&npc_oid)
-        .is_some_and(|s| s.run_spd == 0.0)
+    world.comp_is::<Speeds>(npc_oid, |s| s.run_spd == 0.0)
 }
 
 /// `new ServerObjectInfo(npc, viewer)`.

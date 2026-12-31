@@ -54,3 +54,48 @@ pub(in crate::scripts) fn by_cond_else_no_quest(
     };
     Some(page.to_string())
 }
+
+/// The offer, for a player of `min_level`, else the page that tells them to
+/// grow.
+///
+/// Callers: Grave Robber Rescue (450), How Lavasauruses Are Made (901).
+pub(in crate::scripts) fn offer_from(
+    ctx: &QuestCtx,
+    min_level: i32,
+    offer: &str,
+    too_low: &str,
+) -> String {
+    let old_enough = ctx.player_level() >= min_level;
+    if old_enough { offer } else { too_low }.to_string()
+}
+
+/// `onAdvEvent` of a quest whose npc's pages are `{npc}-NN`: two pages of the
+/// story, `04.htm` to accept it, and `07.html`, which pays a story reward and
+/// `exp` and sp where there are any.
+///
+/// Callers: the suspicious vagabond and the Embryo supporter quests.
+pub(in crate::scripts) fn press_story(
+    ctx: &mut QuestCtx,
+    npc: i32,
+    event: &str,
+    exp: Option<(i64, i64)>,
+) -> Option<String> {
+    if !ctx.has_qs() {
+        return None;
+    }
+    match event.strip_prefix(&format!("{npc}-"))? {
+        "02.htm" | "03.htm" => {}
+        "04.htm" => {
+            ctx.accept_quest()?;
+        }
+        "07.html" if ctx.is_started() && ctx.is_cond(2) => {
+            ctx.exit_quest(false, true);
+            ctx.give_story_quest_reward();
+            if let Some((exp, sp)) = exp {
+                ctx.add_exp_and_sp(exp, sp);
+            }
+        }
+        _ => return None,
+    }
+    Some(event.to_string())
+}

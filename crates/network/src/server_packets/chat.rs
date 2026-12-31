@@ -1,9 +1,10 @@
 //! Chat packet (`CreatureSay`).
 
-use commons::network::PacketWriter;
-
-use super::ex;
 use super::opcodes;
+use commons::network::{
+    Field::{I32, Str},
+    Opcode,
+};
 
 /// Port of `serverpackets/ExWorldChatCnt` — how many world-chat lines the
 /// player has left today.
@@ -14,9 +15,7 @@ use super::opcodes;
 /// (`game_loop::social::chat::channels::world_chat_points_left`) instead of duplicating the
 /// level check at each of the three call sites.
 pub fn ex_world_chat_cnt(points_left: i32) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_WORLD_CHAT_CNT);
-    w.write_i32(points_left);
-    w.into_bytes()
+    opcodes::EX_WORLD_CHAT_CNT.ints(&[points_left])
 }
 
 /// Port of `serverpackets/CreatureSay` (the plain-text player branch):
@@ -31,8 +30,7 @@ pub fn creature_say(
     text: &str,
     whisper_tail: Option<(u8, i32)>,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SAY2);
+    let mut w = opcodes::SAY2.writer();
     w.write_i32(sender_object_id);
     w.write_i32(chat_type.client_id());
     w.write_string(sender_name);
@@ -50,9 +48,7 @@ pub fn creature_say(
 /// Port of `PetitionVotePacket` (G31) — the empty opcode-only packet that
 /// prompts the petitioner's feedback dialog once a consultation ends.
 pub fn petition_vote() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PETITION_VOTE);
-    w.into_bytes()
+    opcodes::PETITION_VOTE.packet(&[])
 }
 
 /// Port of `Snoop` (G31) — one eavesdropped chat line delivered to a snooping
@@ -65,15 +61,14 @@ pub fn snoop(
     speaker_name: &str,
     text: &str,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SNOOP);
-    w.write_i32(snooped_object_id);
-    w.write_string(snooped_name);
-    w.write_i32(0); // `CreatureID`: the snoop window reads it but never uses it
-    w.write_i32(chat_type.client_id());
-    w.write_string(speaker_name);
-    w.write_string(text);
-    w.into_bytes()
+    opcodes::SNOOP.packet(&[
+        I32(snooped_object_id),
+        Str(snooped_name),
+        I32(0), // `CreatureID`: the snoop window reads it but never uses it
+        I32(chat_type.client_id()),
+        Str(speaker_name),
+        Str(text),
+    ])
 }
 
 /// Port of `CreatureSay(Creature, ChatType, NpcStringId)` with its
@@ -88,8 +83,7 @@ pub fn creature_say_npc_string(
     npc_string_id: i32,
     params: &[&str],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SAY2);
+    let mut w = opcodes::SAY2.writer();
     w.write_i32(sender_object_id);
     w.write_i32(chat_type.client_id());
     w.write_string(sender_name);
@@ -109,11 +103,10 @@ pub fn creature_say_system(
     char_id: i32,
     message_id: i32,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SAY2);
-    w.write_i32(0); // sender object id — no Creature sender
-    w.write_i32(chat_type.client_id());
-    w.write_i32(char_id); // name slot written as an int (senderName == null)
-    w.write_i32(message_id); // NpcString / system-message id, no trailing text
-    w.into_bytes()
+    opcodes::SAY2.ints(&[
+        0, // sender object id — no Creature sender
+        chat_type.client_id(),
+        char_id,    // name slot written as an int (senderName == null)
+        message_id, // NpcString / system-message id, no trailing text
+    ])
 }

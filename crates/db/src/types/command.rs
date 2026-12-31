@@ -2,11 +2,11 @@
 //! write the game thread asks for; `db::commands` has the arm that runs it.
 
 use super::rows::{
-    BirthdayDay, FortRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow, ManorProductionRow,
-    OlympiadNobleRow,
+    BirthdayDay, FortRow, GroundItemRow, HeroRow, MailRow, ManorRow, OlympiadNobleRow,
 };
 use super::save::{NewCharacter, PlayerSaveData};
 use data::model::char_data::ItemRow;
+use data::model::manor::{CropProcure, SeedProduction};
 
 /// Game thread → DB thread.
 pub enum DbCommand {
@@ -428,8 +428,8 @@ pub enum DbCommand {
     /// just rolled, which is the same end state with a narrower delete.
     StoreManor {
         castle_id: i32,
-        production: Vec<ManorProductionRow>,
-        procure: Vec<ManorProcureRow>,
+        production: Vec<ManorRow<SeedProduction>>,
+        procure: Vec<ManorRow<CropProcure>>,
     },
     /// `Castle.addToTreasuryNoTax` — persist the castle vault. Java writes the
     /// row on every change (tax income, manor seed sale, chamberlain deposit or

@@ -6,7 +6,6 @@ use super::buffs_snapshot;
 use super::handle_buff_expire;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::world::World;
-use data::model::components::stats::StatModifiers;
 use data::model::skill::BuffSlot;
 use data::model::skill::Skill;
 use data::model::skill::effects::DispelSlot;
@@ -134,17 +133,8 @@ pub(crate) fn cancel_steal_effects(
             // `Formulas.calcCancelSuccess`'s only consumer of
             // `Stat.RESIST_DISPEL_BUFF` — pumped by `ResistDispelByCategory`
             // since an earlier slice but unread until now.
-            let resist = world
-                .objects
-                .get_component::<StatModifiers>(&target_oid)
-                .map(|m| {
-                    data::model::stat_finalize::finalize(
-                        m,
-                        data::model::stats::Stat::ResistDispelBuff,
-                        1.0,
-                    )
-                })
-                .unwrap_or(1.0);
+            let resist_buff = data::model::stats::Stat::ResistDispelBuff;
+            let resist = crate::game_loop::helpers::stat_value(world, target_oid, resist_buff, 1.0);
             'slots: for want in [BuffSlot::Dance, BuffSlot::Buff] {
                 for &(sid, slvl, _, abnormal_time) in
                     candidates.iter().filter(|&&(_, _, s, _)| s == want)

@@ -11,6 +11,7 @@
 //! The port pays only on cond 4 with the gem, and seals only on cond 2.
 //! F176: the start button checks nothing; the port checks level 60.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -50,6 +51,9 @@ const MONSTER_IDS: [i32; 14] = {
 const MIN_LEVEL: i32 = 60;
 const BEADS_REQUIRED: i64 = 300;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31518-00.htm")];
+
 pub struct Q00627HeartInSearchOfPower;
 
 impl QuestScript for Q00627HeartInSearchOfPower {
@@ -75,8 +79,8 @@ impl QuestScript for Q00627HeartInSearchOfPower {
         &[SEAL_OF_LIGHT, BEAD_OF_OBEDIENCE, GEM_OF_SAINTS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "31518-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -86,14 +90,7 @@ impl QuestScript for Q00627HeartInSearchOfPower {
         let cond = if ctx.is_started() { ctx.cond() } else { 0 };
         match event {
             "31518-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "31518-06.html" if cond == 2 => {
                 if ctx.quest_items_count(BEAD_OF_OBEDIENCE) < BEADS_REQUIRED {

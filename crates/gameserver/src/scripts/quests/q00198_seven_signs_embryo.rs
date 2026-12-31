@@ -11,6 +11,10 @@
 //! Round 9: Franz's buttons work only at Franz.
 
 use crate::game_loop::npc::say::npc_say_param;
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00198_SevenSignsEmbryo";
@@ -34,6 +38,15 @@ const WE_WILL_BE_WITH_YOU_ALWAYS: i32 = 19805;
 const YOU_ARE_NOT_THE_OWNER_OF_THAT_ITEM: i32 = 19806;
 const THAT_STRANGER_MUST_BE_DEFEATED: i32 = 1800845;
 const LOOK_HERE_DON_T_FALL_TOO_FAR_BEHIND: i32 = 1800846;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32593-03.html"),
+    (
+        Finished(super::q00197_seven_signs_the_sacred_book_of_seal::QUEST_NAME),
+        "32593-03.html",
+    ),
+];
 
 pub struct Q00198SevenSignsEmbryo;
 
@@ -81,12 +94,8 @@ impl QuestScript for Q00198SevenSignsEmbryo {
         &[SCULPTURE_OF_DOUBT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q00197_seven_signs_the_sacred_book_of_seal::QUEST_NAME,
-            ))
-        .then(|| "32593-03.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
@@ -122,14 +131,7 @@ impl QuestScript for Q00198SevenSignsEmbryo {
         let sculpture = ctx.is_cond(2) && ctx.quest_items_count(SCULPTURE_OF_DOUBT) > 0;
         match event {
             "32593-02.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32597-02.html" | "32597-03.html" | "32597-04.html" if ctx.is_cond(1) => {}
             "fight" => {

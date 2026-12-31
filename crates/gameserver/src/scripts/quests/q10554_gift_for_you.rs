@@ -4,6 +4,12 @@
 //! once after "What Matters More Than Ability". F176 on the start button.
 //! F237: the camp's buttons worked at any step, and the last one paid.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::Finished,
+    StartRule, TalkPage,
+    When::{At, Between, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const MCCOY: i32 = 34383;
@@ -22,6 +28,29 @@ const TALK_TO_BALTHUS_KNIGHT_CAPTAIN_STIG_MACH: i32 = 1803444;
 const OPEN_YOUR_INVENTORY_AND_DOUBLE_CLICK_THE_BALTHUS_KNIGHT_SUPPLY_BOX_NTO_CHECK_THE_BLESSED_SPIRITSHOTS: i32 = 1717900;
 const OPEN_YOUR_INVENTORY_AND_DOUBLE_CLICK_THE_BALTHUS_KNIGHT_SUPPLY_BOX_NTO_CHECK_THE_SOULSHOTS:
     i32 = 1717899;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(
+    Finished("Q10553_WhatMattersMoreThanAbility"),
+    "mccoy_q10554_02.htm",
+)];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (MCCOY, Created, "mccoy_q10554_01.htm"),
+    (MCCOY, Started, "mccoy_q10554_06.htm"),
+    (CAMCUD, Created, "balthus_camcud_q10554_01.htm"),
+    (CAMCUD, At(1), "balthus_camcud_q10554_02.htm"),
+    (CAMCUD, At(2), "balthus_camcud_q10554_05.htm"),
+    (SIBIS, At(1), "sivis_balthus_q10554_01.htm"),
+    (SIBIS, At(2), "sivis_balthus_q10554_02.htm"),
+    (SIBIS, At(3), "sivis_balthus_q10554_04.htm"),
+    (TARTI, Between(1, 2), "tarti_balthus_q10554_01.htm"),
+    (TARTI, At(3), "tarti_balthus_q10554_02.htm"),
+    (STIG, At(4), "stig_q10554_02.htm"),
+    (STIG, Started, "stig_q10554_01.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10554GiftForYou;
 
@@ -54,9 +83,8 @@ impl QuestScript for Q10554GiftForYou {
         &[MCCOY, CAMCUD, SIBIS, TARTI, STIG]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (!ctx.other_quest_completed("Q10553_WhatMattersMoreThanAbility"))
-            .then(|| "mccoy_q10554_02.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -67,11 +95,7 @@ impl QuestScript for Q10554GiftForYou {
             "quest_accept" => {
                 // J, fixed: Java's re-press gives another supply list; the
                 // screen message replays, as in Java.
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(BK_SUPPLY_ITEM_LIST, 1);
                 }
                 ctx.send_screen_message_npc_string(
@@ -85,28 +109,8 @@ impl QuestScript for Q10554GiftForYou {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (MCCOY, _) if ctx.is_created() => "mccoy_q10554_01.htm",
-            (CAMCUD, _) if ctx.is_created() => "balthus_camcud_q10554_01.htm",
-            (MCCOY, _) if ctx.is_started() => "mccoy_q10554_06.htm",
-            (CAMCUD, 1) if ctx.is_started() => "balthus_camcud_q10554_02.htm",
-            (CAMCUD, 2) if ctx.is_started() => "balthus_camcud_q10554_05.htm",
-            (SIBIS, 1) if ctx.is_started() => "sivis_balthus_q10554_01.htm",
-            (SIBIS, 2) if ctx.is_started() => "sivis_balthus_q10554_02.htm",
-            (SIBIS, 3) if ctx.is_started() => "sivis_balthus_q10554_04.htm",
-            (TARTI, 1) if ctx.is_started() => "tarti_balthus_q10554_01.htm",
-            (TARTI, 2) if ctx.is_started() => "tarti_balthus_q10554_01.htm",
-            (TARTI, 3) if ctx.is_started() => "tarti_balthus_q10554_02.htm",
-            (STIG, 4) if ctx.is_started() => "stig_q10554_02.htm",
-            (STIG, _) if ctx.is_started() => "stig_q10554_01.htm",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_menu_select(&self, ctx: &mut QuestCtx, ask: i32, reply: i32) {

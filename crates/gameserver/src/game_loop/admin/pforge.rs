@@ -313,7 +313,7 @@ pub(super) fn admin_forge_values(world: &mut World, client_id: u32, args: &[&str
     }
     if !validate_opcodes(&opcodes) {
         send_message(world, client_id, "Invalid op codes!");
-        show_values_usage(world, client_id);
+        show_usage(world, client_id, VALUES_USAGE);
         return;
     }
     let format = rest.next().map(|f| (*f).to_string());
@@ -321,27 +321,18 @@ pub(super) fn admin_forge_values(world: &mut World, client_id: u32, args: &[&str
         && !validate_format(f)
     {
         send_message(world, client_id, "Format invalid!");
-        show_values_usage(world, client_id);
+        show_usage(world, client_id, VALUES_USAGE);
         return;
     }
     show_values_page(world, client_id, &opcodes, format.as_deref());
 }
 
-fn show_values_usage(world: &mut World, client_id: u32) {
-    send_message(
-        world,
-        client_id,
-        "Usage: //forge_values opcode1[ opcode2[ opcode3]] ;[ format]",
-    );
-    admin_forge(world, client_id);
-}
+const VALUES_USAGE: &str = "Usage: //forge_values opcode1[ opcode2[ opcode3]] ;[ format]";
+const SEND_USAGE: &str =
+    "Usage: //forge_send sc|sb|cs opcode1[;opcode2[;opcode3]][ format value1 ... valueN] ";
 
-fn show_send_usage(world: &mut World, client_id: u32) {
-    send_message(
-        world,
-        client_id,
-        "Usage: //forge_send sc|sb|cs opcode1[;opcode2[;opcode3]][ format value1 ... valueN] ",
-    );
+fn show_usage(world: &mut World, client_id: u32, usage: &str) {
+    send_message(world, client_id, usage);
     admin_forge(world, client_id);
 }
 
@@ -396,17 +387,17 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
     };
     if !validate_method(method) {
         send_message(world, client_id, "Invalid method!");
-        show_send_usage(world, client_id);
+        show_usage(world, client_id, SEND_USAGE);
         return;
     }
     let Some(op_arg) = args.get(1) else {
-        show_send_usage(world, client_id);
+        show_usage(world, client_id, SEND_USAGE);
         return;
     };
     let opcodes: Vec<String> = op_arg.split(';').map(str::to_string).collect();
     if !validate_opcodes(&opcodes) {
         send_message(world, client_id, "Invalid op codes!");
-        show_send_usage(world, client_id);
+        show_usage(world, client_id, SEND_USAGE);
         return;
     }
     let format = args.get(2).map(|f| (*f).to_string());
@@ -414,7 +405,7 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
         && !validate_format(f)
     {
         send_message(world, client_id, "Format invalid!");
-        show_send_usage(world, client_id);
+        show_usage(world, client_id, SEND_USAGE);
         return;
     }
     let values: Vec<String> = args.iter().skip(3).map(|v| (*v).to_string()).collect();
@@ -429,11 +420,11 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
         Ok(bytes) => bytes,
         Err(BuildError::NotEnoughValues) => {
             send_message(world, client_id, "Not enough values!");
-            show_send_usage(world, client_id);
+            show_usage(world, client_id, SEND_USAGE);
             return;
         }
         Err(BuildError::Unparsable) => {
-            show_send_usage(world, client_id);
+            show_usage(world, client_id, SEND_USAGE);
             return;
         }
     };
@@ -447,7 +438,7 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
         // `cs`: Java's `throw new UnsupportedOperationException` into the
         // catch (module note).
         _ => {
-            show_send_usage(world, client_id);
+            show_usage(world, client_id, SEND_USAGE);
             return;
         }
     }

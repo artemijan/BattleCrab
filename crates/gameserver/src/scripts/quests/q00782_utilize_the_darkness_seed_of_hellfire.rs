@@ -3,6 +3,12 @@
 //! Sizrak's trade, one Petra for five Disabled ones, 50 to 500 at a time.
 //! F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const SIZRAK: i32 = 33669;
@@ -26,6 +32,18 @@ const MIN_LEVEL: i32 = 97;
 const MIN_COUNT: i64 = 50;
 const MAX_COUNT: i64 = 500;
 const RANGE: i32 = 1000;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "sofa_sizraku_q0782_02.htm")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "sofa_sizraku_q0782_01.htm"),
+    (ANY, At(1), "sofa_sizraku_q0782_05.htm"),
+    (ANY, At(2), "sofa_sizraku_q0782_06.htm"),
+    (ANY, Started, "sofa_sizraku_q0782_07.htm"),
+    (ANY, Completed, "sofa_sizraku_q0782_01.htm"),
+];
 
 pub struct Q00782UtilizeTheDarknessSeedOfHellfire;
 
@@ -52,8 +70,8 @@ impl QuestScript for Q00782UtilizeTheDarknessSeedOfHellfire {
         &[DISABLED_PETRA]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "sofa_sizraku_q0782_02.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -63,14 +81,7 @@ impl QuestScript for Q00782UtilizeTheDarknessSeedOfHellfire {
         match event {
             "sofa_sizraku_q0782_03.htm" | "sofa_sizraku_q0782_09.htm" => {}
             "sofa_sizraku_q0782_04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             // Java answers the reward button with its page even when it does
             // not pay (`htmltext = event` by default).
@@ -90,15 +101,8 @@ impl QuestScript for Q00782UtilizeTheDarknessSeedOfHellfire {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match ctx.cond() {
-            _ if !ctx.is_started() => "sofa_sizraku_q0782_01.htm",
-            1 => "sofa_sizraku_q0782_05.htm",
-            2 => "sofa_sizraku_q0782_06.htm",
-            _ => "sofa_sizraku_q0782_07.htm",
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

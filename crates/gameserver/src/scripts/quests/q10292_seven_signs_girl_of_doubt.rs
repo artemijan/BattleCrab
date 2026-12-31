@@ -11,6 +11,10 @@
 //! the name asked for. Round 9: the step buttons work only at the NPC whose
 //! page carries them.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -30,6 +34,15 @@ const MIN_LEVEL: i32 = 81;
 const CREATURE_TIME_MS: u64 = 60_000;
 /// How many of the two creatures have fallen.
 const FELLED: &str = "ex";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32593-03.htm"),
+    (
+        Finished(super::q00198_seven_signs_embryo::QUEST_NAME),
+        "32593-03.htm",
+    ),
+];
 
 pub struct Q10292SevenSignsGirlOfDoubt;
 
@@ -69,12 +82,8 @@ impl QuestScript for Q10292SevenSignsGirlOfDoubt {
         &[ELCADIAS_MARK]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q00198_seven_signs_embryo::QUEST_NAME,
-            ))
-        .then(|| "32593-03.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -89,14 +98,7 @@ impl QuestScript for Q10292SevenSignsGirlOfDoubt {
         match event {
             "32593-04.htm" | "32593-06.htm" | "32597-02.html" | "32597-06.html" => {}
             "32593-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32597-07.html" if cond == 1 && ctx.npc_id == FRANZ => ctx.set_cond(2, true),
             "32784-02.html" if cond == 2 => {}

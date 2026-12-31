@@ -4,8 +4,13 @@
 //! more, daily, from 99. F176 on the start button. F237: the souls went to the
 //! killer, whoever of the party the quest was counted for.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Created, DoneToday},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 
 const QUINCY: i32 = 33838;
 const MONSTERS: [i32; 8] = [23330, 23337, 23332, 23333, 23334, 25927, 23335, 23336];
@@ -19,6 +24,17 @@ const ELMORES_MYSTERIUS_BOX: i32 = 37021;
 const ELMORES_NOBLE_BOX: i32 = 37022;
 const ENERGY_OF_DESTRUCTION: i32 = 35562;
 const MIN_LEVEL: i32 = 99;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33838-0.htm")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, "33838-10.htm"),
+    (ANY, Created, "33838-1.htm"),
+    (ANY, At(1), "33838-5.html"),
+    (ANY, At(2), "33838-6.html"),
+];
 
 pub struct Q00772PurifyingSouls;
 
@@ -51,8 +67,8 @@ impl QuestScript for Q00772PurifyingSouls {
         &[SOUL_OF_DARKNESS, FAINT_SOUL_OF_LIGHT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "33838-0.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -62,14 +78,7 @@ impl QuestScript for Q00772PurifyingSouls {
         match event {
             "33838-2.htm" | "33838-3.htm" | "33838-7.html" | "33838-8.html" => {}
             "33838-4.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33838-9.html" if ctx.is_cond(2) && ctx.quest_items_count(SOUL_OF_DARKNESS) >= 50 => {
                 match ctx.quest_items_count(FAINT_SOUL_OF_LIGHT) {
@@ -91,24 +100,8 @@ impl QuestScript for Q00772PurifyingSouls {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("33838-10.htm".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33838-1.htm",
-            (_, 1) if ctx.is_started() => "33838-5.html",
-            (_, 2) if ctx.is_started() => "33838-6.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

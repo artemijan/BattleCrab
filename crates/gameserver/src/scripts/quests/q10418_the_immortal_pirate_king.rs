@@ -6,6 +6,10 @@
 //! step, and again after the quest was done; the port pays once Zaken is
 //! dead. Round 9: and only at Jeronin.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10418_TheImmortalPirateKing";
@@ -14,6 +18,14 @@ const JERONIN: i32 = 30121;
 const ZAKEN: i32 = 29181;
 const MIN_LEVEL: i32 = 83;
 const MAX_LEVEL: i32 = 90;
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "30121-01.htm"),
+    (ANY, At(1), "30121-05.html"),
+    (ANY, Started, "30121-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10418TheImmortalPirateKing;
 
@@ -49,14 +61,7 @@ impl QuestScript for Q10418TheImmortalPirateKing {
         match event {
             "30121-02.htm" | "30121-03.htm" => {}
             "30121-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30121-07.html" => {
                 if !ctx.is_started() || !ctx.is_cond(2) || ctx.npc_id != JERONIN {
@@ -71,18 +76,8 @@ impl QuestScript for Q10418TheImmortalPirateKing {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            "30121-01.htm"
-        } else if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        } else if ctx.is_cond(1) {
-            "30121-05.html"
-        } else {
-            "30121-06.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

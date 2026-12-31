@@ -8,7 +8,7 @@
 //!
 //! Only the keys the ported subsystems read are loaded.
 
-use commons::config::PropertiesParser;
+use commons::config::{IniSection, PropertiesParser};
 
 pub const PREMIUM_SYSTEM_CONFIG_FILE: &str = "config/Custom/PremiumSystem.ini";
 
@@ -137,19 +137,10 @@ impl Default for PremiumConfig {
     }
 }
 
-impl PremiumConfig {
-    pub fn load() -> Self {
-        Self::load_from("")
-    }
+impl IniSection for PremiumConfig {
+    const FILE: &'static str = PREMIUM_SYSTEM_CONFIG_FILE;
 
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(
-            root,
-            PREMIUM_SYSTEM_CONFIG_FILE,
-        ))
-    }
-
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             enabled: p.get_bool("EnablePremiumSystem", d.enabled),

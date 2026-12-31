@@ -4,8 +4,14 @@
 //! 85 after "To the Seed of Annihilation". F176 on the start button. F237: the
 //! hunt could be changed under way.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::SetCond,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const KLEMIS: i32 = 32734;
@@ -49,6 +55,28 @@ const REWARDS: [(i32, i32, i64); 18] = [
 fn hunt(ctx: &QuestCtx) -> Option<&'static (&'static [(i32, i32)], i32)> {
     HUNTS.get(usize::try_from(ctx.cond() - 2).ok()?)
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Finished("Q10282_ToTheSeedOfAnnihilation"), "32734-03.html"),
+    (MinLevel(MIN_LV), "32734-03.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32734-04.html", Show),
+    ("32734-05.htm", Show),
+    ("32734-06.htm", Accept),
+    ("32734-07.html", Do(1, &[SetCond(2)])),
+    ("32734-08.html", Do(1, &[SetCond(3)])),
+    ("32734-09.html", Do(1, &[SetCond(4)])),
+];
+
+const KILL_NPCS: &[i32] = &[
+    22746, 22747, 22748, 22749, 22750, 22751, 22752, 22753, 22754, 22755, 22756, 22757, 22758,
+    22759, 22760, 22761, 22762, 22763, 22764, 22765,
+];
+
 pub struct Q00453NotStrongEnoughAlone;
 
 impl QuestScript for Q00453NotStrongEnoughAlone {
@@ -73,58 +101,21 @@ impl QuestScript for Q00453NotStrongEnoughAlone {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            22746, 22747, 22748, 22749, 22750, 22751, 22752, 22753, 22754, 22755, 22756, 22757,
-            22758, 22759, 22760, 22761, 22762, 22763, 22764, 22765,
-        ]
+        KILL_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (!ctx.other_quest_completed("Q10282_ToTheSeedOfAnnihilation")
-            || ctx.player_level() < MIN_LV)
-            .then(|| "32734-03.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32734-04.html" | "32734-05.htm" => {}
-            "32734-06.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "32734-07.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "32734-08.html" if ctx.is_cond(1) => {
-                ctx.set_cond(3, true);
-            }
-            "32734-09.html" if ctx.is_cond(1) => {
-                ctx.set_cond(4, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("32734-02.htm".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today("32734-02.htm") {
+            return Some(answer);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (_, _) if ctx.is_created() => "32734-01.htm",

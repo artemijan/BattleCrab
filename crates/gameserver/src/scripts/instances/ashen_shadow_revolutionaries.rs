@@ -51,6 +51,24 @@ const SPY_DWARF_FIRST_LINE: i32 = 1802982;
 const SPY_DWARF_LINES: i32 = 6;
 const KEEP_THE_FORMATION: i32 = 1802988;
 
+const FIRST_TALK_NPCS: &[i32] = &[
+    TREASURE_CHEST,
+    34151,
+    34152,
+    34153,
+    34154,
+    34155,
+    34096,
+    34097,
+    34098,
+    34099,
+    34100,
+];
+
+const KILL_NPCS: &[i32] = &[
+    SIGNALMAN, 23653, 23654, 23655, 23656, 23657, 23658, 23659, 23660, 23661, 23662, 23663, 23664,
+];
+
 pub struct AshenShadowRevolutionaries;
 
 fn captives(ctx: &QuestCtx, world: i32) -> Vec<i32> {
@@ -117,19 +135,7 @@ impl QuestScript for AshenShadowRevolutionaries {
         &[NETI, TREASURE_CHEST]
     }
     fn first_talk_npcs(&self) -> &[i32] {
-        &[
-            TREASURE_CHEST,
-            34151,
-            34152,
-            34153,
-            34154,
-            34155,
-            34096,
-            34097,
-            34098,
-            34099,
-            34100,
-        ]
+        FIRST_TALK_NPCS
     }
     fn spawn_npcs(&self) -> &[i32] {
         &[
@@ -144,10 +150,7 @@ impl QuestScript for AshenShadowRevolutionaries {
         &[SPY_DWARF]
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            SIGNALMAN, 23653, 23654, 23655, 23656, 23657, 23658, 23659, 23660, 23661, 23662, 23663,
-            23664,
-        ]
+        KILL_NPCS
     }
     fn exit_zone_ids(&self) -> &[i32] {
         &[TOWN_ZONE]

@@ -11,7 +11,6 @@ use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::combat::Intent;
 use data::model::components::space::Movement;
-use data::model::components::stats::StatModifiers;
 use data::model::components::stats::Vitals;
 use network::server_packets;
 use network::server_packets::SmParam;
@@ -366,9 +365,7 @@ fn charm_of_courage_on_death(world: &mut World, player_oid: i32) {
             ),
         );
     }
-    if let Some(client_id) = helpers::client_for_player(world, player_oid) {
-        helpers::send_etc_status_update(world, client_id, player_oid);
-    }
+    helpers::send_etc_status_update(world, player_oid);
 }
 
 /// Java `Player.isLucky()` — `getLevel() <= 9 && isAffectedBySkill(194)`.
@@ -412,11 +409,7 @@ fn reduce_exp_lost_mul(world: &World, player_oid: i32, killer_oid: Option<i32>) 
     } else {
         return 1.0;
     };
-    world
-        .objects
-        .get_component::<StatModifiers>(&player_oid)
-        .map(|m| data::model::stat_finalize::finalize(m, stat, 1.0))
-        .unwrap_or(1.0)
+    crate::game_loop::helpers::stat_value(world, player_oid, stat, 1.0)
 }
 
 pub(crate) fn apply_death_exp_penalty(world: &mut World, player_oid: i32) {

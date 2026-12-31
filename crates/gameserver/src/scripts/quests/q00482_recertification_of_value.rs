@@ -18,6 +18,10 @@
 //! buttons answer at her only, and the offer after the reset checks the
 //! start conditions.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10353_certification_of_value::{
@@ -37,6 +41,15 @@ const TOWER_OF_INSOLENCE: (i32, i32, i32) = (114312, 13413, -5096);
 
 const MIN_LEVEL: i32 = 48;
 const KILL_COUNT_VAR: &str = "KillCount";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "liason_starter2_q0482_02.htm"),
+    (
+        Finished(super::q10353_certification_of_value::QUEST_NAME),
+        "liason_starter2_q0482_02.htm",
+    ),
+];
 
 pub struct Q00482RecertificationOfValue;
 
@@ -75,12 +88,8 @@ impl QuestScript for Q00482RecertificationOfValue {
         &TOWER_OF_INSOLENCE_MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let ready = ctx.player_level() >= MIN_LEVEL
-            && ctx.other_quest_completed(
-                crate::scripts::quests::q10353_certification_of_value::QUEST_NAME,
-            );
-        (!ready).then(|| "liason_starter2_q0482_02.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -93,15 +102,7 @@ impl QuestScript for Q00482RecertificationOfValue {
             | "liason_starter2_q0482_06.htm"
             | "liason_starter2_q0482_07.htm" => Some(event.to_string()),
             "liason_starter2_q0482_08.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.set_memo_state(1);
                 }
                 Some(event.to_string())
@@ -203,9 +204,6 @@ impl QuestScript for Q00482RecertificationOfValue {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(2) {
-            return Vec::new();
-        }
-        vec![(DUMMY_MONSTER, false, ctx.get_int(KILL_COUNT_VAR))]
+        kills::log(ctx, 2, DUMMY_MONSTER, KILL_COUNT_VAR)
     }
 }

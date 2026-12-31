@@ -5,7 +5,9 @@
 //! (G9) — same "parse what the milestone consumes" pattern as `ItemData` (G5).
 
 use crate::xml;
+use commons::util::parsed_or;
 use rustc_hash::FxHashMap;
+use std::str::FromStr;
 use std::sync::OnceLock;
 
 use quick_xml::events::Event;
@@ -56,7 +58,19 @@ pub struct MinionHolder {
 /// `BALANCED` (3163), `MAGE` (402), `ARCHER` (220), `CORPSE` (43) and
 /// `HEALER` (23); everything else omits the attribute and defaults to
 /// `FIGHTER`. `AttackableAI` only branches on `MAGE` and `ARCHER`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE", const_into_str)]
 pub enum AiType {
     #[default]
     Fighter,
@@ -65,19 +79,6 @@ pub enum AiType {
     Mage,
     Healer,
     Corpse,
-}
-
-impl AiType {
-    fn parse(s: &str) -> Self {
-        match s {
-            "ARCHER" => Self::Archer,
-            "BALANCED" => Self::Balanced,
-            "MAGE" => Self::Mage,
-            "HEALER" => Self::Healer,
-            "CORPSE" => Self::Corpse,
-            _ => Self::Fighter,
-        }
-    }
 }
 
 /// A template's `<mpReward value type ticks affects/>`.
@@ -305,7 +306,7 @@ impl NpcTemplate {
     /// always null, so `getAttackType` never reads a weapon for either.
     pub fn attack_type(&self) -> crate::item_data::kinds::WeaponType {
         use crate::item_data::kinds::WeaponType;
-        match WeaponType::from_name(&self.base_attack_type) {
+        match self.base_attack_type.parse().unwrap_or_default() {
             WeaponType::None => WeaponType::Fist,
             base => base,
         }
@@ -314,20 +315,14 @@ impl NpcTemplate {
     /// A `<parameters><param>` scalar as f64 with a default — Java
     /// `template.getParameters().getFloat(name, default)`.
     pub fn ai_param_f64(&self, name: &str, default: f64) -> f64 {
-        self.ai_params
-            .get(name)
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(default)
+        parsed_or(&self.ai_params, name, default)
     }
 
     /// A `<parameters><param>` scalar as i32 with a default — Java
     /// `template.getParameters().getInt(name, default)` (e.g. the manor
     /// manager's `manor_id`).
     pub fn ai_param_i32(&self, name: &str, default: i32) -> i32 {
-        self.ai_params
-            .get(name)
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(default)
+        parsed_or(&self.ai_params, name, default)
     }
 
     /// Membership in Java's `Monster` subtree (`Npc.isMonster()` —
@@ -1032,18 +1027,20 @@ fn parse_str(
             // `maxChance="25"`.
             "skill" if in_ai => {
                 if let Some(t) = cur.as_mut() {
-                    set_i32(&e, "minChance", &mut t.min_skill_chance);
-                    set_i32(&e, "maxChance", &mut t.max_skill_chance);
+                    set_attr(&e, "minChance", &mut t.min_skill_chance);
+                    set_attr(&e, "maxChance", &mut t.max_skill_chance);
                 }
             }
             // `<parameters><skill name id level/>` — a parameter
             // SkillHolder (`union_skill`, boss AI skills). Keyed by
             // its `name` attribute, never merged into `skill_list`.
             "skill" if in_parameters => {
-                if let (Some(t), Some(pname), Some(id)) =
-                    (cur.as_mut(), attr_str(&e, "name"), attr_i32(&e, "id"))
-                {
-                    let level = attr_i32(&e, "level").unwrap_or(1);
+                if let (Some(t), Some(pname), Some(id)) = (
+                    cur.as_mut(),
+                    attr_str(&e, "name"),
+                    attr_parse::<i32>(&e, "id"),
+                ) {
+                    let level = attr_parse::<i32>(&e, "level").unwrap_or(1);
                     t.ai_skill_params.insert(pname, (id, level));
                 }
             }
@@ -1060,10 +1057,12 @@ fn parse_str(
             // — but they *are* this NPC's escort list, so record them
             // on the parent before skipping the template handling.
             "npc" if in_parameters => {
-                if in_minions && let (Some(t), Some(id)) = (cur.as_mut(), attr_i32(&e, "id")) {
+                if in_minions
+                    && let (Some(t), Some(id)) = (cur.as_mut(), attr_parse::<i32>(&e, "id"))
+                {
                     t.minions.push(MinionHolder {
                         npc_id: id,
-                        count: attr_i32(&e, "count").unwrap_or(1),
+                        count: attr_parse::<i32>(&e, "count").unwrap_or(1),
                         group: minion_group.clone(),
                     });
                 }
@@ -1087,10 +1086,10 @@ fn parse_str(
             }
             "vitals" => {
                 if let Some(t) = cur.as_mut() {
-                    set_f64(&e, "hp", &mut t.base_hp_max);
-                    set_f64(&e, "mp", &mut t.base_mp_max);
-                    set_f64(&e, "hpRegen", &mut t.base_hp_reg);
-                    set_f64(&e, "mpRegen", &mut t.base_mp_reg);
+                    set_attr(&e, "hp", &mut t.base_hp_max);
+                    set_attr(&e, "mp", &mut t.base_mp_max);
+                    set_attr(&e, "hpRegen", &mut t.base_hp_reg);
+                    set_attr(&e, "mpRegen", &mut t.base_mp_reg);
                 }
             }
             // `<attribute><defence fire=… dark=…/>` — the six element
@@ -1105,9 +1104,9 @@ fn parse_str(
             // matching a repeated `set` of the same base stat.
             "attack" if in_attribute => {
                 if let (Some(t), Some(ty)) = (cur.as_mut(), attr_str(&e, "type"))
-                    && let Some(el) = crate::model::stats::Element::from_xml(&ty)
+                    && let Ok(el) = ty.parse::<crate::model::stats::Element>()
                 {
-                    let v = attr_f64(&e, "value").unwrap_or(0.0) as i32;
+                    let v = attr_parse::<f64>(&e, "value").unwrap_or(0.0) as i32;
                     t.base_attack_element = Some((el, v));
                 }
             }
@@ -1118,15 +1117,15 @@ fn parse_str(
             }
             "defence" if !in_attribute => {
                 if let Some(t) = cur.as_mut() {
-                    set_f64(&e, "physical", &mut t.base_p_def);
-                    set_f64(&e, "magical", &mut t.base_m_def);
-                    set_f64(&e, "shield", &mut t.base_shld_def);
-                    set_f64(&e, "shieldRate", &mut t.base_shld_rate);
+                    set_attr(&e, "physical", &mut t.base_p_def);
+                    set_attr(&e, "magical", &mut t.base_m_def);
+                    set_attr(&e, "shield", &mut t.base_shld_def);
+                    set_attr(&e, "shieldRate", &mut t.base_shld_rate);
                 }
             }
             "walk" => {
                 if let Some(t) = cur.as_mut()
-                    && let Some(v) = attr_f64(&e, "ground")
+                    && let Some(v) = attr_parse::<f64>(&e, "ground")
                 {
                     // NpcData: `groundWalk <= 0 → 0.1`.
                     t.base_walk_spd = if v <= 0.0 { 0.1 } else { v };
@@ -1134,7 +1133,7 @@ fn parse_str(
             }
             "run" => {
                 if let Some(t) = cur.as_mut()
-                    && let Some(v) = attr_f64(&e, "ground")
+                    && let Some(v) = attr_parse::<f64>(&e, "ground")
                 {
                     t.base_run_spd = if v <= 0.0 { 0.1 } else { v };
                 }
@@ -1146,16 +1145,16 @@ fn parse_str(
             }
             "acquire" => {
                 if let Some(t) = cur.as_mut() {
-                    set_f64(&e, "exp", &mut t.exp);
-                    set_f64(&e, "sp", &mut t.sp);
-                    set_f64(&e, "raidPoints", &mut t.raid_points);
+                    set_attr(&e, "exp", &mut t.exp);
+                    set_attr(&e, "sp", &mut t.sp);
+                    set_attr(&e, "raidPoints", &mut t.raid_points);
                 }
             }
             "equipment" => {
                 if let Some(t) = cur.as_mut() {
-                    set_i32(&e, "rhand", &mut t.rhand);
-                    set_i32(&e, "lhand", &mut t.lhand);
-                    set_i32(&e, "weaponEnchant", &mut t.weapon_enchant);
+                    set_attr(&e, "rhand", &mut t.rhand);
+                    set_attr(&e, "lhand", &mut t.lhand);
+                    set_attr(&e, "weaponEnchant", &mut t.weapon_enchant);
                 }
             }
             "status" => {
@@ -1169,10 +1168,10 @@ fn parse_str(
                     if let Some(v) = attr_bool(&e, "isAggressive") {
                         t.is_aggressive = v;
                     }
-                    set_i32(&e, "aggroRange", &mut t.aggro_range);
-                    set_i32(&e, "clanHelpRange", &mut t.clan_help_range);
+                    set_attr(&e, "aggroRange", &mut t.aggro_range);
+                    set_attr(&e, "clanHelpRange", &mut t.clan_help_range);
                     if let Some(v) = attr_str(&e, "type") {
-                        t.ai_type = AiType::parse(&v);
+                        t.ai_type = v.parse().unwrap_or_default();
                     }
                 }
             }
@@ -1204,10 +1203,10 @@ fn parse_str(
             // `spiritChance`.
             "shots" => {
                 if let Some(t) = cur.as_mut() {
-                    set_i32(&e, "soul", &mut t.soul_shot);
-                    set_i32(&e, "spirit", &mut t.spirit_shot);
-                    set_i32(&e, "shotChance", &mut t.soul_shot_chance);
-                    set_i32(&e, "spiritChance", &mut t.spirit_shot_chance);
+                    set_attr(&e, "soul", &mut t.soul_shot);
+                    set_attr(&e, "spirit", &mut t.spirit_shot);
+                    set_attr(&e, "shotChance", &mut t.soul_shot_chance);
+                    set_attr(&e, "spiritChance", &mut t.spirit_shot_chance);
                 }
             }
             "corpsetime" => in_corpse_time = !self_closing,
@@ -1229,7 +1228,7 @@ fn parse_str(
             "lucky" => drop_scope = DropScope::Lucky,
             "group" => {
                 cur_group = Some(DropGroup {
-                    chance: attr_f64(&e, "chance").unwrap_or(0.0),
+                    chance: attr_parse::<f64>(&e, "chance").unwrap_or(0.0),
                     items: Vec::new(),
                 });
             }
@@ -1238,14 +1237,14 @@ fn parse_str(
             }
             "radius" => {
                 if let Some(t) = cur.as_mut() {
-                    set_f64(&e, "normal", &mut t.collision_radius);
-                    set_f64(&e, "grown", &mut t.collision_radius_grown);
+                    set_attr(&e, "normal", &mut t.collision_radius);
+                    set_attr(&e, "grown", &mut t.collision_radius_grown);
                 }
             }
             "height" => {
                 if let Some(t) = cur.as_mut() {
-                    set_f64(&e, "normal", &mut t.collision_height);
-                    set_f64(&e, "grown", &mut t.collision_height_grown);
+                    set_attr(&e, "normal", &mut t.collision_height);
+                    set_attr(&e, "grown", &mut t.collision_height_grown);
                 }
             }
             _ => {}
@@ -1277,10 +1276,10 @@ fn add_list_skill(
     path: &std::path::Path,
     skills: Option<&crate::SkillData>,
 ) {
-    let Some(id) = attr_i32(e, "id") else {
+    let Some(id) = attr_parse::<i32>(e, "id") else {
         return;
     };
-    let level = attr_i32(e, "level").unwrap_or(1);
+    let level = attr_parse::<i32>(e, "level").unwrap_or(1);
     if skills.is_some_and(|sd| sd.get(id, level).is_none()) {
         warn!(
             "[{}] skill not found. NPC ID: {} Skill ID: {id} Skill Level: {level}",
@@ -1298,12 +1297,12 @@ fn add_list_skill(
 /// A template's `<npc>` start tag: the attributes over [`default_template`];
 /// `None` when it has no `id`.
 fn new_template(e: &quick_xml::events::BytesStart) -> Option<NpcTemplate> {
-    let id = attr_i32(e, "id")?;
+    let id = attr_parse::<i32>(e, "id")?;
     let mut t = default_template(id);
-    if let Some(v) = attr_i32(e, "displayId") {
+    if let Some(v) = attr_parse::<i32>(e, "displayId") {
         t.display_id = v;
     }
-    if let Some(v) = attr_i32(e, "level") {
+    if let Some(v) = attr_parse::<i32>(e, "level") {
         t.level = v;
     }
     if let Some(v) = attr_str(e, "type") {
@@ -1322,12 +1321,12 @@ fn new_template(e: &quick_xml::events::BytesStart) -> Option<NpcTemplate> {
 
 /// `<stats str int dex wit con men>`, each absent one 0.
 fn read_base_stats(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) {
-    t.base_str = attr_i32(e, "str").unwrap_or(0);
-    t.base_int = attr_i32(e, "int").unwrap_or(0);
-    t.base_dex = attr_i32(e, "dex").unwrap_or(0);
-    t.base_wit = attr_i32(e, "wit").unwrap_or(0);
-    t.base_con = attr_i32(e, "con").unwrap_or(0);
-    t.base_men = attr_i32(e, "men").unwrap_or(0);
+    t.base_str = attr_parse::<i32>(e, "str").unwrap_or(0);
+    t.base_int = attr_parse::<i32>(e, "int").unwrap_or(0);
+    t.base_dex = attr_parse::<i32>(e, "dex").unwrap_or(0);
+    t.base_wit = attr_parse::<i32>(e, "wit").unwrap_or(0);
+    t.base_con = attr_parse::<i32>(e, "con").unwrap_or(0);
+    t.base_men = attr_parse::<i32>(e, "men").unwrap_or(0);
 }
 
 /// `<attribute><defence fire=… dark=…/>`: the six element defence bases.
@@ -1336,7 +1335,7 @@ fn read_element_defence(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) 
         .iter()
         .enumerate()
     {
-        if let Some(v) = attr_f64(e, key) {
+        if let Some(v) = attr_parse::<f64>(e, key) {
             t.base_element_res[i] = v as i32;
         }
     }
@@ -1344,24 +1343,24 @@ fn read_element_defence(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) 
 
 /// `<stats><attack …/>`: the physical attack bases.
 fn read_base_attack(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) {
-    set_f64(e, "physical", &mut t.base_p_atk);
-    set_f64(e, "magical", &mut t.base_m_atk);
-    set_f64(e, "attackSpeed", &mut t.base_p_atk_spd);
+    set_attr(e, "physical", &mut t.base_p_atk);
+    set_attr(e, "magical", &mut t.base_m_atk);
+    set_attr(e, "attackSpeed", &mut t.base_p_atk_spd);
     if let Some(kind) = attr_str(e, "type") {
         t.base_attack_type = kind;
     }
-    set_i32(e, "range", &mut t.base_atk_range);
-    set_i32(e, "width", &mut t.base_attack_angle);
-    set_i32(e, "random", &mut t.base_rnd_dam);
-    set_f64(e, "critical", &mut t.base_crit_rate);
+    set_attr(e, "range", &mut t.base_atk_range);
+    set_attr(e, "width", &mut t.base_attack_angle);
+    set_attr(e, "random", &mut t.base_rnd_dam);
+    set_attr(e, "critical", &mut t.base_crit_rate);
 }
 
 /// `<mpReward value type ticks affects/>`.
 fn read_mp_reward(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) {
     t.mp_reward = Some(MpReward {
-        value: attr_f64(e, "value").unwrap_or(0.0) as i32,
+        value: attr_parse::<f64>(e, "value").unwrap_or(0.0) as i32,
         percent: attr_str(e, "type").as_deref() == Some("PER"),
-        ticks: attr_f64(e, "ticks").unwrap_or(0.0) as i32,
+        ticks: attr_parse::<f64>(e, "ticks").unwrap_or(0.0) as i32,
         party: attr_str(e, "affects").as_deref() == Some("PARTY"),
     });
 }
@@ -1396,10 +1395,10 @@ fn add_drop_item(
     cur: &mut Option<NpcTemplate>,
 ) {
     let holder = DropHolder {
-        item_id: attr_i32(e, "id").unwrap_or(0),
-        min: attr_i32(e, "min").unwrap_or(1) as i64,
-        max: attr_i32(e, "max").unwrap_or(1) as i64,
-        chance: attr_f64(e, "chance").unwrap_or(0.0),
+        item_id: attr_parse::<i32>(e, "id").unwrap_or(0),
+        min: attr_parse::<i32>(e, "min").unwrap_or(1) as i64,
+        max: attr_parse::<i32>(e, "max").unwrap_or(1) as i64,
+        chance: attr_parse::<f64>(e, "chance").unwrap_or(0.0),
         lucky: *drop_scope == DropScope::Lucky,
     };
     if let Some(g) = cur_group.as_mut() {
@@ -1447,13 +1446,14 @@ fn finish_template(mut t: NpcTemplate, out: &mut FxHashMap<i32, NpcTemplate>) {
 fn parse_race(text: &str) -> Option<i32> {
     let upper = text.to_ascii_uppercase();
     // "DARKELF" (no underscore) isn't a real `<race>` value on this dist, but
-    // predates this function's move to `Race::from_name` — kept for safety.
+    // predates this function's move to `Race` — kept for safety.
     let normalized = if upper == "DARKELF" {
         "DARK_ELF"
     } else {
         upper.as_str()
     };
-    crate::enums::Race::from_name(normalized).map(|r| r.ordinal())
+    let race: crate::enums::Race = normalized.parse().ok()?;
+    Some(race.ordinal())
 }
 
 /// An attribute's value with XML entities resolved.
@@ -1474,26 +1474,17 @@ fn attr_str(e: &quick_xml::events::BytesStart, key: &str) -> Option<String> {
         })
 }
 
-fn attr_i32(e: &quick_xml::events::BytesStart, key: &str) -> Option<i32> {
-    attr_str(e, key).and_then(|v| v.parse().ok())
-}
-
-fn attr_f64(e: &quick_xml::events::BytesStart, key: &str) -> Option<f64> {
-    attr_str(e, key).and_then(|v| v.parse().ok())
+fn attr_parse<T: FromStr>(e: &quick_xml::events::BytesStart, key: &str) -> Option<T> {
+    attr_str(e, key)?.parse().ok()
 }
 
 fn attr_bool(e: &quick_xml::events::BytesStart, key: &str) -> Option<bool> {
     attr_str(e, key).map(|v| v == "true")
 }
 
-fn set_i32(e: &quick_xml::events::BytesStart, key: &str, dst: &mut i32) {
-    if let Some(v) = attr_i32(e, key) {
-        *dst = v;
-    }
-}
-
-fn set_f64(e: &quick_xml::events::BytesStart, key: &str, dst: &mut f64) {
-    if let Some(v) = attr_f64(e, key) {
+/// Overwrites `dst` when the attribute is there and valid.
+fn set_attr<T: FromStr>(e: &quick_xml::events::BytesStart, key: &str, dst: &mut T) {
+    if let Some(v) = attr_parse(e, key) {
         *dst = v;
     }
 }

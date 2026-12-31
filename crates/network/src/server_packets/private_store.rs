@@ -6,9 +6,12 @@
 //! The buy side reads the opposite way round: the owner posts *wanted* items
 //! and adena, and the customer sells into it.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, I64, Str},
+    Opcode, PacketWriter,
+};
+
 use crate::enter_world::write_item_entry;
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
@@ -68,8 +71,7 @@ pub fn manage_list_sell(
     in_store: &[StoreLine],
     packaged: bool,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PRIVATE_STORE_MANAGE_LIST);
+    let mut w = opcodes::PRIVATE_STORE_MANAGE_LIST.writer();
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i32(sellable.len() as i32);
@@ -103,8 +105,7 @@ pub fn list_sell(
     items: &[StoreLine],
     packaged: bool,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PRIVATE_STORE_LIST);
+    let mut w = opcodes::PRIVATE_STORE_LIST.writer();
     w.write_i32(seller_object_id);
     w.write_i32(i32::from(packaged));
     w.write_i64(buyer_adena);
@@ -119,11 +120,7 @@ pub fn list_sell(
 
 /// `PrivateStoreMsgSell` (0xA2): the store title shown above the owner.
 pub fn msg_sell(owner_object_id: i32, title: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PRIVATE_STORE_MSG);
-    w.write_i32(owner_object_id);
-    w.write_string(title);
-    w.into_bytes()
+    opcodes::PRIVATE_STORE_MSG.packet(&[I32(owner_object_id), Str(title)])
 }
 
 /// `PrivateStoreManageListBuy` (0xBD): the owner's buy-store setup window —
@@ -144,8 +141,7 @@ pub fn manage_list_buy(
     wanted: &[StoreLine],
     owner: &crate::enter_world::OwnerRows,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PRIVATE_STORE_BUY_MANAGE_LIST);
+    let mut w = opcodes::PRIVATE_STORE_BUY_MANAGE_LIST.writer();
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i32(inventory.len() as i32);
@@ -181,8 +177,7 @@ pub fn manage_list_buy(
 /// the price pair and the wanted count (`TradeItem.getStoreCount`), which
 /// rides beside each line here.
 pub fn list_buy(owner_object_id: i32, viewer_adena: i64, items: &[(StoreLine, i64)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PRIVATE_STORE_BUY_LIST);
+    let mut w = opcodes::PRIVATE_STORE_BUY_LIST.writer();
     w.write_i32(owner_object_id);
     w.write_i64(viewer_adena);
     w.write_i32(0); // "viewer's item count?" — Java writes a hard 0
@@ -198,46 +193,25 @@ pub fn list_buy(owner_object_id: i32, viewer_adena: i64, items: &[(StoreLine, i6
 
 /// `PrivateStoreMsgBuy` (0xBF): the buy-store title shown above the owner.
 pub fn msg_buy(owner_object_id: i32, title: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PRIVATE_STORE_BUY_MSG);
-    w.write_i32(owner_object_id);
-    w.write_string(title);
-    w.into_bytes()
+    opcodes::PRIVATE_STORE_BUY_MSG.packet(&[I32(owner_object_id), Str(title)])
 }
 
 /// `ExPrivateStoreSetWholeMsg` (0xFE:0x81) — the package store's title, the
 /// package-sell counterpart of `PrivateStoreMsgSell`.
 pub fn ex_private_store_whole_msg(owner_object_id: i32, title: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PRIVATE_STORE_WHOLE_MSG);
-    w.write_i32(owner_object_id);
-    w.write_string(title);
-    w.into_bytes()
+    opcodes::EX_PRIVATE_STORE_WHOLE_MSG.packet(&[I32(owner_object_id), Str(title)])
 }
 
 /// `ExPrivateStoreSellingResult` (0xFE:0x1C6): tells a sell-store owner what
 /// a customer bought — the store line's object id, the count, the buyer's
 /// visible name.
 pub fn ex_private_store_selling_result(object_id: i32, count: i64, buyer: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PRIVATE_STORE_SELLING_RESULT);
-    w.write_i32(object_id);
-    w.write_i64(count);
-    w.write_string(buyer);
-    w.into_bytes()
+    opcodes::EX_PRIVATE_STORE_SELLING_RESULT.packet(&[I32(object_id), I64(count), Str(buyer)])
 }
 
 /// `ExPrivateStoreBuyingResult` (0xFE:0x1C5): tells a buy-store owner what a
 /// customer sold them — the slot the customer sent, the count, the seller's
 /// visible name.
 pub fn ex_private_store_buying_result(object_id: i32, count: i64, seller: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PRIVATE_STORE_BUYING_RESULT);
-    w.write_i32(object_id);
-    w.write_i64(count);
-    w.write_string(seller);
-    w.into_bytes()
+    opcodes::EX_PRIVATE_STORE_BUYING_RESULT.packet(&[I32(object_id), I64(count), Str(seller)])
 }

@@ -4,8 +4,11 @@
 //! kill in twenty leaves a crumb of penitence, and ten of them forgive up to
 //! ten kills, daily. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    ANY, NO_QUEST, TalkPage,
+    When::{At, Created, DoneToday, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 
 const DARK_JUDGE: i32 = 30981;
 const GEMSTONE_B: i32 = 2132;
@@ -18,6 +21,15 @@ const MIN_LEVEL: i32 = 85;
 
 const CRUMBS_NEEDED: i64 = 10;
 const BUFF: &str = "buff";
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, NO_QUEST),
+    (ANY, Created, "30981-01.htm"),
+    (ANY, At(2), "30981-08.html"),
+    (ANY, Started, "30981-07.html"),
+];
+
 pub struct Q00500BrothersBoundInChains;
 
 impl QuestScript for Q00500BrothersBoundInChains {
@@ -62,14 +74,7 @@ impl QuestScript for Q00500BrothersBoundInChains {
         match event {
             "30981-02.htm" | "30981-03.htm" => {}
             "30981-06.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30981-04.htm" => {
                 if ctx.quest_items_count(GEMSTONE_B) < 200 {
@@ -93,24 +98,8 @@ impl QuestScript for Q00500BrothersBoundInChains {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.no_quest_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "30981-01.htm",
-            (_, 2) if ctx.is_started() => "30981-08.html",
-            (_, _) if ctx.is_started() => "30981-07.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_agathion(&self, ctx: &mut QuestCtx, agathion_id: i32, summoned: bool) {

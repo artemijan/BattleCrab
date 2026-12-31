@@ -76,6 +76,14 @@ const YOU_THINK_YOU_CAN_FIND_ME: i32 = 2010064;
 const THEN_TRY: i32 = 2010065;
 const YOU_RE_STILL_TRYING: i32 = 2010066;
 
+const CREATURE_SEE_NPCS: &[i32] = &[
+    FAIRY_REBEL,
+    NAOMI_HELPER,
+    WATCHERS[0],
+    WATCHERS[1],
+    KIMERIAN,
+];
+
 pub struct KimerianCommon;
 
 /// A place about the player to walk to.
@@ -176,13 +184,7 @@ impl QuestScript for KimerianCommon {
         &[GHOST, KIMERIAN]
     }
     fn creature_see_npcs(&self) -> &[i32] {
-        &[
-            FAIRY_REBEL,
-            NAOMI_HELPER,
-            WATCHERS[0],
-            WATCHERS[1],
-            KIMERIAN,
-        ]
+        CREATURE_SEE_NPCS
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {

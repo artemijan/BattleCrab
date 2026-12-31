@@ -26,9 +26,8 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
     30854, 30857, 30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913,
 ];
 pub mod ai;
+mod camp_assassination;
 mod chain_key_quest;
-mod chief_assassination;
-mod commander_assassination;
 pub mod custom;
 mod dragon_valley_hunt;
 mod embryo_supporters;
@@ -39,7 +38,7 @@ mod faction_hunt_daily;
 pub(crate) mod hooks;
 pub mod instances;
 mod kekropus_boss_quest;
-mod kekropus_letter_wall_of_argos;
+mod kekropus_letters;
 mod letters_from_the_queen;
 mod queen_navaris_letter;
 mod quest_kinds;
@@ -111,7 +110,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(quests::q00190_lost_dream::Q00190LostDream),
         Arc::new(quests::q00191_vain_conclusion::Q00191VainConclusion),
         Arc::new(quests::q00745_the_outlaws_are_incoming::Q00745TheOutlawsAreIncoming),
-        Arc::new(quests::q10397_kekropus_letter_a_suspicious_badge::Q10397KekropusLetterASuspiciousBadge),
+        Arc::new(quests::q10397_kekropus_letter_a_suspicious_badge::QUEST),
         Arc::new(quests::q10398_a_suspicious_badge::Q10398ASuspiciousBadge),
         Arc::new(quests::q10399_the_alphabet_of_the_giants::Q10399TheAlphabetOfTheGiants),
         Arc::new(quests::q10707_flames_of_sorrow::Q10707FlamesOfSorrow),
@@ -120,7 +119,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(quests::q10780_a_weakened_barrier::Q10780AWeakenedBarrier),
         Arc::new(quests::q10781_ingredients_to_enforcements::Q10781IngredientsToEnforcements),
         Arc::new(quests::q00747_defending_the_forsaken_plains::Q00747DefendingTheForsakenPlains),
-        Arc::new(quests::q10401_kekropus_letter_decoding_the_badge::Q10401KekropusLetterDecodingTheBadge),
+        Arc::new(quests::q10401_kekropus_letter_decoding_the_badge::QUEST),
         Arc::new(quests::q10402_nowhere_to_turn::Q10402NowhereToTurn),
         Arc::new(quests::q10403_the_guardian_giant::Q10403TheGuardianGiant),
         Arc::new(quests::q10709_the_stolen_seed::Q10709TheStolenSeed),
@@ -141,7 +140,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(quests::q00474_waiting_for_the_summer::Q00474WaitingForTheSummer),
         Arc::new(quests::q00618_into_the_flame::Q00618IntoTheFlame),
         Arc::new(quests::q00627_heart_in_search_of_power::Q00627HeartInSearchOfPower),
-        Arc::new(quests::q10404_kekropus_letter_a_hidden_meaning::Q10404KekropusLetterAHiddenMeaning),
+        Arc::new(quests::q10404_kekropus_letter_a_hidden_meaning::QUEST),
         Arc::new(quests::q10405_kartias_seed::Q10405KartiasSeed),
         Arc::new(quests::q10406_before_darkness_bears_fruit::Q10406BeforeDarknessBearsFruit),
         Arc::new(quests::q10710_life_energy_repository::Q10710LifeEnergyRepository),
@@ -151,10 +150,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(quests::q00016_the_coming_darkness::QUEST),
         Arc::new(quests::q00017_light_and_darkness::QUEST),
         Arc::new(quests::q00748_endless_revenge::Q00748EndlessRevenge),
-        Arc::new(quests::q10408_kekropus_letter_the_swamp_of_screams::Q10408KekropusLetterTheSwampOfScreams),
+        Arc::new(quests::q10408_kekropus_letter_the_swamp_of_screams::QUEST),
         Arc::new(quests::q10409_a_suspicious_vagabond_in_the_swamp::QUEST),
         Arc::new(quests::q10410_embryo_in_the_swamp_of_screams::Q10410EmbryoInTheSwampOfScreams),
-        Arc::new(quests::q10411_kekropus_letter_the_forest_of_the_dead::Q10411KekropusLetterTheForestOfTheDead),
+        Arc::new(quests::q10411_kekropus_letter_the_forest_of_the_dead::QUEST),
         Arc::new(quests::q10412_a_suspicious_vagabond_in_the_forest::QUEST),
         Arc::new(quests::q10413_embryo_in_the_forest_of_the_dead::Q10413EmbryoInTheForestOfTheDead),
         Arc::new(quests::q10789_letters_from_the_queen_swamp_of_screams::QUEST),
@@ -185,11 +184,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(quests::q10274_collecting_in_the_air::Q10274CollectingInTheAir),
         Arc::new(quests::q00551_olympiad_starter::Q00551OlympiadStarter),
         Arc::new(quests::q00553_olympiad_undefeated::Q00553OlympiadUndefeated),
-        Arc::new(quests::q10419_kekropus_letter_kampfs_whereabouts::Q10419KekropusLetterKampfsWhereabouts),
+        Arc::new(quests::q10419_kekropus_letter_kampfs_whereabouts::QUEST),
         Arc::new(quests::q10420_the_varka_silenos_supporters::QUEST),
         Arc::new(quests::q10421_assassination_of_the_varka_silenos_commander::QUEST),
         Arc::new(quests::q10422_assassination_of_the_varka_silenos_chief::QUEST),
-        Arc::new(quests::q10424_kekropus_letter_belos_whereabouts::Q10424KekropusLetterBelosWhereabouts),
+        Arc::new(quests::q10424_kekropus_letter_belos_whereabouts::QUEST),
         Arc::new(quests::q10425_the_ketra_orc_supporters::QUEST),
         Arc::new(quests::q10426_assassination_of_the_ketra_orc_commander::QUEST),
         Arc::new(quests::q10427_assassination_of_the_ketra_orc_chief::QUEST),
@@ -225,7 +224,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(quests::q00196_seven_signs_seal_of_the_emperor::Q00196SevenSignsSealOfTheEmperor),
         Arc::new(quests::q00197_seven_signs_the_sacred_book_of_seal::Q00197SevenSignsTheSacredBookOfSeal),
         Arc::new(quests::q10452_is_it_edible::Q10452IsItEdible),
-        Arc::new(quests::q10530_kekropus_letter_the_dragons_transition::Q10530KekropusLetterTheDragonsTransition),
+        Arc::new(quests::q10530_kekropus_letter_the_dragons_transition::QUEST),
         Arc::new(quests::q10531_odd_happenings_at_dragon_valley::QUEST),
         Arc::new(quests::q10532_uncovering_the_conspiracy::QUEST),
         Arc::new(quests::q10534_hatchling_research::Q10534HatchlingResearch),
@@ -702,7 +701,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(quests::q10390_kekropus_letter::Q10390KekropusLetter),
         Arc::new(quests::q10391_a_suspicious_helper::Q10391ASuspiciousHelper),
         Arc::new(quests::q10392_failure_and_its_consequences::Q10392FailureAndItsConsequences),
-        Arc::new(quests::q10393_kekropus_letter_a_clue_completed::Q10393KekropusLetterAClueCompleted),
+        Arc::new(quests::q10393_kekropus_letter_a_clue_completed::QUEST),
         Arc::new(quests::q10394_mutual_benefit::Q10394MutualBenefit),
         Arc::new(quests::q10395_not_a_traitor::Q10395NotATraitor),
         Arc::new(quests::q10460_return_of_the_alligator_hunter::Q10460ReturnOfTheAlligatorHunter),

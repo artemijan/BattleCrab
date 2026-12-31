@@ -24,6 +24,7 @@
 //!   the per-skill piece counts are honoured at once).
 
 use commons::network::PacketReader;
+use data::model::Player;
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{
@@ -100,11 +101,7 @@ fn busy(world: &mut World, player: i32) -> bool {
 }
 
 fn request(world: &World, player: i32) -> ShapeShiftRequest {
-    world
-        .objects
-        .get_component::<ShapeShiftRequest>(&player)
-        .copied()
-        .unwrap_or_default()
+    world.comp_or_default(player)
 }
 
 fn remove_request(world: &mut World, player: i32) {
@@ -112,10 +109,7 @@ fn remove_request(world: &mut World, player: i32) {
 }
 
 fn race(world: &World, player: i32) -> i32 {
-    world
-        .objects
-        .get_component::<data::model::Player>(&player)
-        .map_or(0, |p| p.race)
+    world.comp_or(player, 0, |p: &Player| p.race)
 }
 
 fn is_hair(t: &ItemTemplate) -> bool {

@@ -1,8 +1,6 @@
 //! `GraciaSeeds.ini` — the Seed of Destruction's stages.
 
-use commons::config::PropertiesParser;
-
-pub const GRACIA_SEEDS_CONFIG_FILE: &str = "config/GraciaSeeds.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraciaSeedsConfig {
@@ -21,9 +19,10 @@ impl Default for GraciaSeedsConfig {
     }
 }
 
-impl GraciaSeedsConfig {
-    pub fn load_from(root: &str) -> Self {
-        let p = PropertiesParser::load_rel(root, GRACIA_SEEDS_CONFIG_FILE);
+impl IniSection for GraciaSeedsConfig {
+    const FILE: &'static str = "config/GraciaSeeds.ini";
+
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             tiat_kills: i64::from(p.get_int("TiatKillCountForNextState", d.tiat_kills as i32)),

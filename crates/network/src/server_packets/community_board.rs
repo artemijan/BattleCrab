@@ -4,9 +4,8 @@
 //! `game_loop::community_board::send_cb_html` for the chunker that is
 //! the runtime side of Java's `Util.sendCBHtml`.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::Opcode;
 
 /// The eight fixed leading strings Java's `writeImpl` always writes before the
 /// content: the top nav bypasses the client binds to its board buttons. We
@@ -37,8 +36,7 @@ pub fn show_board_hide() -> Vec<u8> {
 }
 
 fn write(show_board: u8, content: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SHOW_BOARD);
+    let mut w = opcodes::SHOW_BOARD.writer();
     w.write_u8(show_board); // 1 = show community, 0 = hide
     for s in NAV_BYPASSES {
         w.write_string(s);
@@ -53,12 +51,5 @@ fn write(show_board: u8, content: &str) -> Vec<u8> {
 /// search's `_bbs_npc_trace` (Java `Radar.addMarker`, which sends the pair
 /// `(2, 2, …)` then `(0, 1, …)`).
 pub fn radar_control(show_radar: i32, radar_type: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::RADAR_CONTROL);
-    w.write_i32(show_radar);
-    w.write_i32(radar_type);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.into_bytes()
+    opcodes::RADAR_CONTROL.ints(&[show_radar, radar_type, x, y, z])
 }

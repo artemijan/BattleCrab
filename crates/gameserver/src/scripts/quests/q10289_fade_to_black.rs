@@ -7,6 +7,12 @@
 //! Boots recipe was the Boots one, and the ring, earring and necklace
 //! recipes were Vesper helmets.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const QUEST_NAME: &str = "Q10289_FadeToBlack";
@@ -39,6 +45,23 @@ const REWARDS: [(i32, i64); 20] = [
     (15812, 563_860), // Ring
     (15813, 509_040), // Earring
     (15814, 454_240), // Necklace
+];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32757-00.htm"),
+    (
+        Finished(super::q10288_secret_mission::QUEST_NAME),
+        "32757-00.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "32757-01.htm"),
+    (ANY, At(1), "32757-04.html"),
+    (ANY, Started, "32757-05.html"),
+    (ANY, Completed, "32757-10.html"),
 ];
 
 pub struct Q10289FadeToBlack;
@@ -80,11 +103,8 @@ impl QuestScript for Q10289FadeToBlack {
         &[MARK_OF_SPLENDOR, MARK_OF_DARKNESS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx
-                .other_quest_completed(crate::scripts::quests::q10288_secret_mission::QUEST_NAME))
-        .then(|| "32757-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -95,14 +115,7 @@ impl QuestScript for Q10289FadeToBlack {
         match event {
             "32757-02.htm" => {}
             "32757-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32757-06.html" => {
                 let page = if splendor {
@@ -135,18 +148,8 @@ impl QuestScript for Q10289FadeToBlack {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            "32757-01.htm"
-        } else if ctx.is_completed() {
-            "32757-10.html"
-        } else if ctx.is_cond(1) {
-            "32757-04.html"
-        } else {
-            "32757-05.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     /// `getRandomPartyMemberState(killer, -1, 3, anays)` with

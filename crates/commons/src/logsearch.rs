@@ -19,6 +19,7 @@
 pub mod reverse;
 pub mod time;
 
+use crate::config::IniSection;
 use std::fs::File;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -129,7 +130,7 @@ impl Source {
         } else {
             format!("{root}/")
         };
-        let logging = crate::logging::LoggingConfig::load(&root_slash);
+        let logging = crate::logging::LoggingConfig::load_from(&root_slash);
         Self {
             service: service.to_string(),
             log_dir: PathBuf::from(format!("{root_slash}{}", logging.directory)),
@@ -139,7 +140,7 @@ impl Source {
 
     /// A server's files, audit directory from its own `Logging.ini`.
     pub fn of_server(service: &str, root: &str) -> Self {
-        let audit = crate::audit::AuditConfig::load(root);
+        let audit = crate::audit::AuditConfig::load_from(root);
         Self::resolve(service, root, &audit.directory)
     }
 

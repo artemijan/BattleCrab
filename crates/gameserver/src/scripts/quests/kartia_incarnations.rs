@@ -15,7 +15,6 @@
 //! level too low.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 
 const KARTIA_RESEARCHER: i32 = 33647;
 
@@ -122,14 +121,7 @@ impl QuestScript for Incarnation {
         match event {
             "33647-02.htm" => {}
             "33647-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33647-06.html" if ctx.is_cond(2) => {
                 ctx.reward_items(self.reward, 1);
@@ -142,14 +134,8 @@ impl QuestScript for Incarnation {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("33647-07.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today("33647-07.html") {
+            return Some(answer);
         }
         let page = match ctx.cond() {
             _ if ctx.is_created() => "33647-01.htm",

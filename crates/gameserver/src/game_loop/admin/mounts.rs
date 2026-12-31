@@ -25,8 +25,6 @@ use data::model::inventory::{Inventory, PaperdollSlot};
 use data::model::skill::target::OperateType;
 use network::server_packets::{self, sm_ids};
 
-/// The fixed npc ids `AdminRide` mounts (Java `petRideId`), with their
-/// `MountType` ordinal (1 strider, 2 wyvern, 3 wolf).
 /// `MountType.STRIDER`'s ordinal.
 const MOUNT_STRIDER: u8 = 1;
 
@@ -40,19 +38,13 @@ pub(super) enum Mount {
 }
 
 impl Mount {
-    fn npc_id(&self) -> i32 {
+    /// The npc id `AdminRide` mounts (Java `petRideId`) and its `MountType`
+    /// ordinal.
+    fn ids(&self) -> (i32, u8) {
         match self {
-            Mount::Strider => 12526,
-            Mount::Wolf => 16041,
-            Mount::Wyvern => 12621,
-        }
-    }
-
-    fn mount_type(&self) -> u8 {
-        match self {
-            Mount::Strider => 1,
-            Mount::Wyvern => 2,
-            Mount::Wolf => 3,
+            Mount::Strider => (12526, MOUNT_STRIDER),
+            Mount::Wyvern => (12621, 2),
+            Mount::Wolf => (16041, 3),
         }
     }
 }
@@ -75,7 +67,8 @@ pub(super) fn admin_ride(world: &mut World, client_id: u32, object_id: i32, ride
         return;
     }
     // `player.mount(petRideId, 0, false)` — no siege gate, no feed clock.
-    mount(world, target, ride.npc_id(), ride.mount_type(), false);
+    let (npc_id, mount_type) = ride.ids();
+    mount(world, target, npc_id, mount_type, false);
 }
 
 /// Java `AdminRide`'s shared refusal gate — `player.isMounted() ||
@@ -490,12 +483,10 @@ pub(crate) fn entered_no_landing(world: &mut World, object_id: i32) {
 
 /// `Player.exitedNoLanding()`: the pending `DismountTask` is cancelled.
 pub(crate) fn exited_no_landing(world: &mut World, object_id: i32) {
-    if let Some(f) = world
-        .objects
-        .get_component_mut::<data::model::components::space::ZoneFlags>(&object_id)
-    {
-        f.no_landing_dismount_due = 0;
-    }
+    world.comp_edit(
+        object_id,
+        |f: &mut data::model::components::space::ZoneFlags| f.no_landing_dismount_due = 0,
+    );
 }
 
 /// `DismountTask.run`: `player.dismount()`, unless the rider left the zone
@@ -540,10 +531,7 @@ fn broadcast_ride(world: &World, target: i32, mounted: bool) {
 /// separately from the plain membership mask because a siege zone is only a
 /// combat zone while active).
 pub(crate) fn in_active_siege(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::space::ZoneFlags>(&object_id)
-        .is_some_and(|f| f.in_active_siege)
+    world.comp_is::<data::model::components::space::ZoneFlags>(object_id, |f| f.in_active_siege)
 }
 
 // ---------------------------------------------------------------------------
@@ -608,9 +596,7 @@ fn arm_feed_tick(world: &mut World, target: i32) {
 /// `Player.doDie`'s `if (isMounted()) stopFeed()`: the clock stops; the bar
 /// and the mount stay.
 pub(crate) fn stop_feed(world: &mut World, target: i32) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
-        p.mount_feed_due = 0;
-    }
+    world.comp_edit(target, |p: &mut Player| p.mount_feed_due = 0);
 }
 
 /// `Player.doRevive`'s `if (isMounted()) startFeed(_mountNpcId)`: the clock

@@ -7,6 +7,7 @@ use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::world::World;
 use data::model::Player;
+use data::model::clan::Clan;
 use data::model::components::skills::ClanSkills;
 use db::DbCommand;
 use network::server_packets;
@@ -23,6 +24,19 @@ pub(crate) fn online_members(world: &World, clan_id: i32) -> Vec<i32> {
         .map(|m| m.char_id)
         .filter(|&oid| helpers::client_for_player(world, oid).is_some())
         .collect()
+}
+
+/// Copies what `copy` takes from the clan onto every online member's `Player`
+/// and re-broadcasts their UserInfo/CharInfo, which carry it.
+pub(super) fn sync_members(world: &mut World, clan_id: i32, copy: fn(&mut Player, &Clan)) {
+    for oid in online_members(world, clan_id) {
+        if let Some(clan) = world.clans.get(&clan_id)
+            && let Some(player) = world.objects.get_component_mut::<Player>(&oid)
+        {
+            copy(player, clan);
+        }
+        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+    }
 }
 
 /// Java `ClanMaster`'s `CommonSkill.CLAN_ADVENT.getSkill().applyEffects(p, p)`:
@@ -447,22 +461,21 @@ pub(crate) fn remove_residential_skills(world: &mut World, member_oid: i32, resi
 }
 
 /// `Castle.setOwner`'s skill half, clan-wide: grant a residence's skills to
-/// every **online** member. (Offline members pick them up at login, through
+/// every **online** member, or, with `granted` off, `Castle.removeOwner`'s:
+/// take them away. (Offline members pick them up at login, through
 /// `apply_clan_skills_to_member`.)
-pub(crate) fn grant_residential_skills_to_clan(world: &mut World, clan_id: i32, residence_id: i32) {
-    for member in online_members(world, clan_id) {
-        give_residential_skills(world, member, residence_id, clan_id);
-    }
-}
-
-/// `Castle.removeOwner`'s skill half, clan-wide.
-pub(crate) fn strip_residential_skills_from_clan(
+pub(crate) fn set_residential_skills_of_clan(
     world: &mut World,
     clan_id: i32,
     residence_id: i32,
+    granted: bool,
 ) {
     for member in online_members(world, clan_id) {
-        remove_residential_skills(world, member, residence_id);
+        if granted {
+            give_residential_skills(world, member, residence_id, clan_id);
+        } else {
+            remove_residential_skills(world, member, residence_id);
+        }
     }
 }
 

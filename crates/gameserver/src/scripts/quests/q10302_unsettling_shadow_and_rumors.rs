@@ -3,6 +3,11 @@
 //! Kantarubis wants to know who Josephina is, and the player asks around the
 //! Ancient City of Arcan. It ends with the Old Roll of Paper of 10304. F216.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Between, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10301_shadow_of_terror_blackish_red_fog::QUEST_NAME as BLACKISH_RED_FOG;
 
@@ -23,6 +28,30 @@ pub(in crate::scripts) fn chosen_stone(event: &str) -> Option<i32> {
     (9546..=9551).contains(&stone).then_some(stone)
 }
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32898-10.html"),
+    (Finished(BLACKISH_RED_FOG), "32898-10.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (KANTARUBIS, Created, "32898-01.htm"),
+    (KANTARUBIS, Between(1, 5), "32898-04.html"),
+    (KANTARUBIS, At(6), "32898-05.html"),
+    (KANTARUBIS, Completed, "32898-09.html"),
+    (IZAEL, At(1), "32894-01.html"),
+    (IZAEL, Between(2, 4), "32894-03.html"),
+    (IZAEL, At(5), "32894-04.html"),
+    (IZAEL, At(6), "32894-07.html"),
+    (CAS, At(2), "32901-01.html"),
+    (CAS, At(3), "32901-03.html"),
+    (MR_KAY, At(3), "32903-01.html"),
+    (MR_KAY, At(4), "32903-03.html"),
+    (KITT, At(4), "32902-01.html"),
+    (KITT, At(5), "32902-03.html"),
+];
+
 pub struct Q10302UnsettlingShadowAndRumors;
 
 impl QuestScript for Q10302UnsettlingShadowAndRumors {
@@ -42,9 +71,8 @@ impl QuestScript for Q10302UnsettlingShadowAndRumors {
         &[KANTARUBIS, IZAEL, CAS, MR_KAY, KITT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed(BLACKISH_RED_FOG))
-            .then(|| "32898-10.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -54,14 +82,7 @@ impl QuestScript for Q10302UnsettlingShadowAndRumors {
         match event {
             "32898-02.htm" | "32898-06.html" | "32898-07.html" | "32894-05.html" => {}
             "32898-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32894-02.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "32901-02.html" if ctx.is_cond(2) => ctx.set_cond(3, true),
@@ -87,25 +108,7 @@ impl QuestScript for Q10302UnsettlingShadowAndRumors {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (KANTARUBIS, _) if ctx.is_created() => "32898-01.htm",
-            (KANTARUBIS, _) if ctx.is_completed() => "32898-09.html",
-            (KANTARUBIS, 1..=5) => "32898-04.html",
-            (KANTARUBIS, 6) => "32898-05.html",
-            (IZAEL, 1) => "32894-01.html",
-            (IZAEL, 2..=4) => "32894-03.html",
-            (IZAEL, 5) => "32894-04.html",
-            (IZAEL, 6) => "32894-07.html",
-            (CAS, 2) => "32901-01.html",
-            (CAS, 3) => "32901-03.html",
-            (MR_KAY, 3) => "32903-01.html",
-            (MR_KAY, 4) => "32903-03.html",
-            (KITT, 4) => "32902-01.html",
-            (KITT, 5) => "32902-03.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

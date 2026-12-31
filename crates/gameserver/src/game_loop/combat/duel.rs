@@ -20,6 +20,7 @@
 //! here rather than with the end-game milestones.
 
 use crate::game_loop::character::player_info;
+use crate::game_loop::combat::pvp::flag_of;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::maybe_position;
@@ -331,13 +332,7 @@ pub(crate) fn interrupt_on_npc_hit(world: &mut World, npc: i32, attacker: i32) {
 /// Are these two currently dueling *each other*? Damage between them is
 /// consequence-free, and the loser is never actually killed.
 pub(crate) fn are_dueling(world: &World, a: i32, b: i32) -> bool {
-    match (
-        world.objects.get_component::<DuelRef>(&a).map(|r| r.0),
-        world.objects.get_component::<DuelRef>(&b).map(|r| r.0),
-    ) {
-        (Some(x), Some(y)) => x == y,
-        _ => false,
-    }
+    world.comp_shared::<DuelRef>(a, b)
 }
 
 // ---------------------------------------------------------------------------
@@ -665,7 +660,7 @@ fn add_duel(world: &mut World, a: i32, b: i32, party: bool) {
     } else {
         vec![a, b]
     };
-    let flagged = everyone.iter().any(|&m| pvp_flagged(world, m));
+    let flagged = everyone.iter().any(|&m| flag_of(world, m) != 0);
     if flagged {
         for m in everyone {
             sm(
@@ -1030,19 +1025,11 @@ fn stop_fighting(world: &mut World, duel_id: u32) {
     }
 }
 
-/// `getPvpFlag() != 0`.
-fn pvp_flagged(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::combat::PvpState>(&oid)
-        .is_some_and(|p| p.flag != 0)
-}
-
 /// `Duel.isDuelistInPvp(true)`: a PvP-flagged 1v1 duellist cancels the
 /// duel, and both are told why. Party duels never ask.
 fn duelist_in_pvp(world: &World, duel: &Duel) -> bool {
     const ENGAGED_IN_PVP: &str = "The duel was canceled because a duelist engaged in PvP combat.";
-    let flagged = pvp_flagged(world, duel.player_a) || pvp_flagged(world, duel.player_b);
+    let flagged = flag_of(world, duel.player_a) != 0 || flag_of(world, duel.player_b) != 0;
     if flagged {
         helpers::send_text(world, duel.player_a, ENGAGED_IN_PVP);
         helpers::send_text(world, duel.player_b, ENGAGED_IN_PVP);

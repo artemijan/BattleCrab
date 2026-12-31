@@ -14,11 +14,7 @@ impl QuestCtx<'_> {
     /// answers with the live instance it was spawned into (NPC object ids
     /// are never reused).
     pub fn npc_instance(&self) -> i32 {
-        if self
-            .world
-            .objects
-            .has_component::<data::model::npc::Npc>(&self.npc)
-        {
+        if self.world.has::<data::model::npc::Npc>(self.npc) {
             return instance_of(self.world, self.npc);
         }
         self.world
@@ -39,6 +35,35 @@ impl QuestCtx<'_> {
     /// `player.getInstanceWorld()`'s id, 0 outside any instance.
     pub fn player_instance(&self) -> i32 {
         instance_of(self.world, self.player)
+    }
+
+    /// `onEvent` of an instance's `entrance` npc: its button lets the player
+    /// into `template_id`. No page answers.
+    pub fn enter_by_button(
+        &mut self,
+        event: &str,
+        entrance: i32,
+        template_id: i32,
+    ) -> Option<String> {
+        if event == "enterInstance" && self.npc_id == entrance {
+            self.enter_instance(template_id);
+        }
+        None
+    }
+
+    /// `instance_id` when it is made from `template_id`, else 0.
+    pub fn instance_of_template(&self, instance_id: i32, template_id: i32) -> i32 {
+        let is_it = self.instance_template(instance_id) == template_id;
+        if is_it { instance_id } else { 0 }
+    }
+
+    /// Which of a fight's two templates, the common and the extreme one, the
+    /// instance is made from.
+    pub fn is_extreme(&self, instance_id: i32, common: i32, extreme: i32) -> Option<bool> {
+        let template = self.instance_template(instance_id);
+        [common, extreme]
+            .contains(&template)
+            .then_some(template == extreme)
     }
 
     /// `InstanceScript.enterInstance(player, npc, templateId)`.
@@ -117,10 +142,7 @@ impl QuestCtx<'_> {
 
     /// `Instance.destroy()`.
     pub fn destroy_instance(&mut self, instance_id: i32) {
-        if self.simulated {
-            return;
-        }
-        instances::destroy(self.world, instance_id);
+        self.act(|ctx| instances::destroy(ctx.world, instance_id));
     }
 
     /// The button that shows a player out of a solo hideout: it closes, and
@@ -137,10 +159,7 @@ impl QuestCtx<'_> {
     /// `Instance.setReenterTime()`: the template's re-entry penalty for
     /// everyone the instance lets in.
     pub fn instance_set_reenter_time(&mut self, instance_id: i32) {
-        if self.simulated {
-            return;
-        }
-        instances::set_reenter_time(self.world, instance_id);
+        self.act(|ctx| instances::set_reenter_time(ctx.world, instance_id));
     }
 
     /// `Instance.getNpc(id)`: the first of the world's NPCs with that id.
@@ -222,10 +241,7 @@ impl QuestCtx<'_> {
     /// `Instance.despawnGroup(name)`: delete every NPC the named group
     /// spawned.
     pub fn despawn_instance_group(&mut self, instance_id: i32, name: &str) {
-        if self.simulated {
-            return;
-        }
-        instances::despawn_group(self.world, instance_id, name);
+        self.act(|ctx| instances::despawn_group(ctx.world, instance_id, name));
     }
 
     /// `instance.broadcastPacket(ExShowUsm.X)`: every member plays USM
@@ -240,10 +256,7 @@ impl QuestCtx<'_> {
 
     /// `Instance.removeNpcs()`.
     pub fn remove_instance_npcs(&mut self, instance_id: i32) {
-        if self.simulated {
-            return;
-        }
-        instances::remove_npcs(self.world, instance_id);
+        self.act(|ctx| instances::remove_npcs(ctx.world, instance_id));
     }
 
     /// The world's NPCs with `npc_id` that still exist, in spawn order.
@@ -289,7 +302,19 @@ impl QuestCtx<'_> {
             .and_then(|i| i.members.keys().min().copied())
     }
 
-    fn instance_template_param(&self, instance_id: i32, key: &str) -> Option<&TemplateParam> {
+    /// `Instance.getTemplateParameters().getLocation(key)`: x, y, z, heading.
+    pub fn instance_template_location(
+        &self,
+        instance_id: i32,
+        key: &str,
+    ) -> Option<(i32, i32, i32, i32)> {
+        match *self.instance_template_param(instance_id, key)? {
+            TemplateParam::Location(x, y, z, heading) => Some((x, y, z, heading)),
+            _ => None,
+        }
+    }
+
+    pub fn instance_template_param(&self, instance_id: i32, key: &str) -> Option<&TemplateParam> {
         let template = self.instance_template(instance_id);
         self.world
             .data
@@ -314,30 +339,10 @@ impl QuestCtx<'_> {
             .unwrap_or(0)
     }
 
-    /// `Instance.getTemplateParameters().getSkillHolder(key)`.
-    pub fn instance_template_skill(&self, instance_id: i32, key: &str) -> Option<(i32, i32)> {
-        match self.instance_template_param(instance_id, key)? {
-            TemplateParam::Skill(id, level) => Some((*id, *level)),
-            _ => None,
-        }
-    }
-
-    /// `Instance.getTemplateParameters().getLocation(key)`: x, y, z, heading.
-    pub fn instance_template_location(
-        &self,
-        instance_id: i32,
-        key: &str,
-    ) -> Option<(i32, i32, i32, i32)> {
-        match self.instance_template_param(instance_id, key)? {
-            TemplateParam::Location(x, y, z, heading) => Some((*x, *y, *z, *heading)),
-            _ => None,
-        }
-    }
-
     /// `InstanceScript.showOnScreenMsg(instance, npcStringId, position, time,
     /// showEffect, params)`: the banner to every player in the world.
     pub fn instance_screen_message_npc_string(
-        &self,
+        &mut self,
         instance_id: i32,
         npc_string_id: i32,
         position: i32,
@@ -345,17 +350,16 @@ impl QuestCtx<'_> {
         show_effect: bool,
         params: &[&str],
     ) {
-        if self.simulated {
-            return;
-        }
-        let pkt = network::server_packets::ex_show_screen_message_npc_string_effect(
-            npc_string_id,
-            position,
-            time,
-            show_effect,
-            params,
-        );
-        instances::broadcast_to_instance(self.world, instance_id, &pkt);
+        self.act(|ctx| {
+            let pkt = network::server_packets::ex_show_screen_message_npc_string_effect(
+                npc_string_id,
+                position,
+                time,
+                show_effect,
+                params,
+            );
+            instances::broadcast_to_instance(ctx.world, instance_id, &pkt);
+        });
     }
 
     /// `new ExSendUIEvent(player, false, false, seconds, 0, npcString)` to
@@ -469,9 +473,7 @@ impl QuestCtx<'_> {
     /// `npc instanceof FriendlyNpc`.
     pub fn npc_is_friendly(&self, npc: i32) -> bool {
         self.world
-            .objects
-            .get_component::<data::model::npc::Npc>(&npc)
-            .is_some_and(|n| n.friendly_ai(&self.world.data))
+            .comp_is::<data::model::npc::Npc>(npc, |n| n.friendly_ai(&self.world.data))
     }
 
     /// `npc instanceof Attackable`.

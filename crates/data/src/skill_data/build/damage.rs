@@ -21,7 +21,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let races = || -> Vec<crate::enums::Race> {
         list("races")
             .iter()
-            .filter_map(|r| crate::enums::Race::from_name(r))
+            .filter_map(|r| r.parse().ok())
             .collect()
     };
 
@@ -217,7 +217,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .filter_map(|name| {
                     param(name)
                         .filter(|&bonus| bonus != 1.0)
-                        .map(|bonus| (crate::item_data::kinds::WeaponType::from_name(name), bonus))
+                        .map(|bonus| (name.parse().unwrap_or_default(), bonus))
                 })
                 .collect(),
             }]

@@ -102,8 +102,7 @@ pub(crate) fn disable_auto_shots_all(world: &mut World, object_id: i32) {
 /// component cannot survive.
 pub(crate) fn auto_shots(world: &World, object_id: i32) -> Vec<i32> {
     world
-        .objects
-        .get_component::<data::model::Player>(&object_id)
+        .comp_opt::<data::model::Player>(object_id)
         .map(|p| p.auto_shots.clone())
         .unwrap_or_default()
 }

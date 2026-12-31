@@ -6,6 +6,7 @@
 //! gave her mark for every totem brought, and a jewel's guardians were counted
 //! over all jewels at once.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -122,6 +123,47 @@ fn brood(ctx: &mut QuestCtx, npc: i32, count: i32, reach: i32) -> Vec<i32> {
         })
         .collect()
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "noLevel.html")];
+
+const KILL_NPCS: &[i32] = &[
+    BLOOD_QUEEN,
+    SACRIFICE_OF_THE_SACRIFICED,
+    HARIT_LIZARDMAN_SHAMAN,
+    HARIT_LIZARDMAN_ZEALOT,
+    KRANROT,
+    HAMRUT,
+    MARSH_DRAKE,
+    MARSH_STALKER,
+    JEWEL_GUARDIAN_MARA,
+    JEWEL_GUARDIAN_MUSFEL,
+    CAVE_MAIDEN,
+    CAVE_KEEPER,
+    JEWEL_GUARDIAN_PYTON,
+];
+
+const QUEST_ITEMS: &[i32] = &[
+    FEATHER_OF_GABRIELLE,
+    MARK_OF_WATCHMAN,
+    REMAINS_OF_SACRIFIED,
+    TOTEM_OF_LAND_DRAGON,
+    KRANROT_SKIN,
+    HAMRUT_LEG,
+    MARSH_DRAKE_TALONS,
+    MARSH_STALKER_HORN,
+    FIRST_FRAGMENT_OF_ABYSS_JEWEL,
+    MARA_FANG,
+    SECOND_FRAGMENT_OF_ABYSS_JEWEL,
+    MUSFEL_FANG,
+    HERALD_OF_SLAYER,
+    THIRD_FRAGMENT_OF_ABYSS_JEWEL,
+];
+
+const TALK_NPCS: &[i32] = &[
+    GABRIELLE, ORVEN, KENDRA, CHAKIRIS, KAIENA, MOKE, HELTON, GILMORE, THEODRIC,
+];
+
 pub struct Q00337AudienceWithTheLandDragon;
 
 impl QuestScript for Q00337AudienceWithTheLandDragon {
@@ -142,27 +184,11 @@ impl QuestScript for Q00337AudienceWithTheLandDragon {
     }
 
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            GABRIELLE, ORVEN, KENDRA, CHAKIRIS, KAIENA, MOKE, HELTON, GILMORE, THEODRIC,
-        ]
+        TALK_NPCS
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            BLOOD_QUEEN,
-            SACRIFICE_OF_THE_SACRIFICED,
-            HARIT_LIZARDMAN_SHAMAN,
-            HARIT_LIZARDMAN_ZEALOT,
-            KRANROT,
-            HAMRUT,
-            MARSH_DRAKE,
-            MARSH_STALKER,
-            JEWEL_GUARDIAN_MARA,
-            JEWEL_GUARDIAN_MUSFEL,
-            CAVE_MAIDEN,
-            CAVE_KEEPER,
-            JEWEL_GUARDIAN_PYTON,
-        ]
+        KILL_NPCS
     }
 
     fn attack_npcs(&self) -> &[i32] {
@@ -170,26 +196,11 @@ impl QuestScript for Q00337AudienceWithTheLandDragon {
     }
 
     fn quest_items(&self) -> &[i32] {
-        &[
-            FEATHER_OF_GABRIELLE,
-            MARK_OF_WATCHMAN,
-            REMAINS_OF_SACRIFIED,
-            TOTEM_OF_LAND_DRAGON,
-            KRANROT_SKIN,
-            HAMRUT_LEG,
-            MARSH_DRAKE_TALONS,
-            MARSH_STALKER_HORN,
-            FIRST_FRAGMENT_OF_ABYSS_JEWEL,
-            MARA_FANG,
-            SECOND_FRAGMENT_OF_ABYSS_JEWEL,
-            MUSFEL_FANG,
-            HERALD_OF_SLAYER,
-            THIRD_FRAGMENT_OF_ABYSS_JEWEL,
-        ]
+        QUEST_ITEMS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "noLevel.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -199,15 +210,7 @@ impl QuestScript for Q00337AudienceWithTheLandDragon {
         match event {
             "30753-02.htm" | "30753-03.htm" | "30753-05.html" => {}
             "30753-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     for n in 1..=4 {
                         ctx.set_var(&format!("drop{n}"), "1");
                     }

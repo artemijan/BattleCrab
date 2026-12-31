@@ -106,6 +106,14 @@ pub mod player_load;
 pub mod player_stats;
 pub mod stat_finalize;
 
+/// Takes the next free id out of `next`, a counter whose zero default means
+/// that none was handed out. Ids start at 1.
+fn alloc_id<T: Copy + Ord + From<u8> + std::ops::Add<Output = T>>(next: &mut T) -> T {
+    let id = (*next).max(T::from(1));
+    *next = id + T::from(1);
+    id
+}
+
 /// Java `SkillCaster`'s per-cast state, one NORMAL casting slot. Java's second
 /// slot (`SkillCastingType.NORMAL_SECOND`) opens under the `DoubleCast` effect,
 /// which no skill on this dist carries. Owned by the casting `Player`; the scheduler's
@@ -852,32 +860,28 @@ impl Player {
         self.cursed_weapon_equipped_id != 0 || self.visible_name.is_some()
     }
 
+    fn unless_hidden(&self, id: i32) -> i32 {
+        if self.hides_clan() { 0 } else { id }
+    }
+
     /// Java `PlayerAppearance.getVisibleClanId()` and its crest/ally siblings:
     /// while a cursed weapon is held the wielder shows **no pledge at all** —
     /// clan id, both crests, ally id and ally crest all report 0. The demon is
     /// deliberately untraceable to their clan for as long as they carry it.
     pub fn visible_clan_id(&self) -> i32 {
-        if self.hides_clan() { 0 } else { self.clan_id }
+        self.unless_hidden(self.clan_id)
     }
 
     pub fn visible_clan_crest_id(&self) -> i32 {
-        if self.hides_clan() {
-            0
-        } else {
-            self.clan_crest_id
-        }
+        self.unless_hidden(self.clan_crest_id)
     }
 
     pub fn visible_ally_id(&self) -> i32 {
-        if self.hides_clan() { 0 } else { self.ally_id }
+        self.unless_hidden(self.ally_id)
     }
 
     pub fn visible_ally_crest_id(&self) -> i32 {
-        if self.hides_clan() {
-            0
-        } else {
-            self.ally_crest_id
-        }
+        self.unless_hidden(self.ally_crest_id)
     }
 
     /// Java `Player.isRegisteredOnEvent()`: signed up for an event, or

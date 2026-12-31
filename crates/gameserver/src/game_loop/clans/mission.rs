@@ -58,25 +58,18 @@ const FAME: i32 = -300;
 
 /// Java `Player.isDualClassActive()`.
 fn is_dual_class_active(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .is_some_and(Player::is_dual_class_active)
+    world.comp_is::<Player>(oid, Player::is_dual_class_active)
 }
 
-fn entry(world: &World, oid: i32, id: i32) -> Option<MissionEntry> {
-    world
-        .objects
-        .get_component::<DailyMissionEntries>(&oid)
-        .and_then(|e| e.0.get(&id).copied())
+pub(crate) fn entry(world: &World, oid: i32, id: i32) -> Option<MissionEntry> {
+    let entries = world.comp_opt::<DailyMissionEntries>(oid)?;
+    entries.0.get(&id).copied()
 }
 
 fn one_time_claimed(world: &World, oid: i32) -> Vec<i32> {
-    world
-        .objects
-        .get_component::<PlayerVariables>(&oid)
-        .map(|v| v.get_int_list(DAILY_MISSION_ONE_TIME))
-        .unwrap_or_default()
+    world.comp_or(oid, Vec::new(), |v: &PlayerVariables| {
+        v.get_int_list(DAILY_MISSION_ONE_TIME)
+    })
 }
 
 /// `DailyMissionDataHolder.getStatus`: the entry's, or not available.

@@ -2,6 +2,8 @@
 //! the stacking key of an abnormal, as lookup tables generated from the Java
 //! enums. The mechanics live in [`super::effect_flag`] and the effect handlers.
 
+use commons::util::lookup;
+
 /// Java `AbnormalVisualEffect` — the client-side *look* of an abnormal (the
 /// stun swirl, the poison tint, the silence mark). Purely cosmetic: the
 /// mechanics live in [`super::effect_flag`] and the effect handlers, while this is
@@ -256,10 +258,7 @@ pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
 /// Name → client id, or `None` for a name the enum doesn't have — which is
 /// simply not shown, matching Java's `findByName` + warning.
 pub fn abnormal_visual_client_id(name: &str) -> Option<i16> {
-    ABNORMAL_VISUAL_EFFECTS
-        .iter()
-        .find(|(n, _)| *n == name)
-        .map(|&(_, id)| id)
+    lookup(ABNORMAL_VISUAL_EFFECTS, name)
 }
 
 /// `AbnormalVisualEffect.STEALTH.getClientId()` — GM invisibility's translucent

@@ -3,6 +3,13 @@
 //! O'Fulle's fish chest and Gesto's seed jar, then an Elcyum Crystal for a
 //! Wondrous Cubic, from 85. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{Give, SetCond, Take},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const HELVETIA: i32 = 30081;
@@ -13,6 +20,21 @@ const SEED_JAR: i32 = 12765;
 const ELCYUM_CRYSTAL: i32 = 36514;
 const WONDEROUS_CUBIC: i32 = 10632;
 const MIN_LEVEL: i32 = 85;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30081-10.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("30081-05.html", Show),
+    ("30081-02.htm", Accept),
+    ("31572-02.html", Do(1, &[SetCond(2), Give(FISH_CHEST, 1)])),
+    ("30511-02.html", Do(2, &[SetCond(3), Give(SEED_JAR, 1)])),
+    (
+        "30081-06.html",
+        Do(3, &[SetCond(4), Take(FISH_CHEST, -1), Take(SEED_JAR, -1)]),
+    ),
+];
 
 pub struct Q00040ASpecialOrder;
 
@@ -41,42 +63,12 @@ impl QuestScript for Q00040ASpecialOrder {
         &[FISH_CHEST, SEED_JAR]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "30081-10.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "30081-05.html" => {}
-            "30081-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "31572-02.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-                ctx.give_items(FISH_CHEST, 1);
-            }
-            "30511-02.html" if ctx.is_cond(2) => {
-                ctx.set_cond(3, true);
-                ctx.give_items(SEED_JAR, 1);
-            }
-            "30081-06.html" if ctx.is_cond(3) => {
-                ctx.set_cond(4, true);
-                ctx.take_items(FISH_CHEST, -1);
-                ctx.take_items(SEED_JAR, -1);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

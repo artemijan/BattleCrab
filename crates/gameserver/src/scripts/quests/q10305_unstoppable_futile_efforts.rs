@@ -5,6 +5,12 @@
 //!
 //! [`LargeCocoon`]: crate::scripts::ai::areas::fairy_settlement::large_cocoon
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10302_unsettling_shadow_and_rumors::{
     QUEST_NAME as SHADOW_AND_RUMORS, chosen_stone,
@@ -18,6 +24,20 @@ const COCOON: i32 = 32919;
 const LARGE_COCOON: i32 = 32920;
 const COCOONS_NEEDED: i32 = 5;
 const MIN_LEVEL: i32 = 88;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32895-06.htm"),
+    (Finished(SHADOW_AND_RUMORS), "32895-06.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "32895-01.htm"),
+    (ANY, At(1), "32895-07.html"),
+    (ANY, Started, "32895-08.html"),
+    (ANY, Completed, "32895-10.html"),
+];
 
 pub struct Q10305UnstoppableFutileEfforts;
 
@@ -54,9 +74,8 @@ impl QuestScript for Q10305UnstoppableFutileEfforts {
         &[NOETI_MIMILEAD]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed(SHADOW_AND_RUMORS))
-            .then(|| "32895-06.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -66,14 +85,7 @@ impl QuestScript for Q10305UnstoppableFutileEfforts {
         match event {
             "32895-02.htm" | "32895-03.htm" | "32895-04.htm" => {}
             "32895-05.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             _ => {
                 let stone = chosen_stone(event)?;
@@ -93,18 +105,8 @@ impl QuestScript for Q10305UnstoppableFutileEfforts {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            "32895-01.htm"
-        } else if ctx.is_completed() {
-            "32895-10.html"
-        } else if ctx.is_cond(1) {
-            "32895-07.html"
-        } else {
-            "32895-08.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

@@ -10,6 +10,7 @@
 //! closes it with the last fragment.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::talk;
 use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
@@ -42,12 +43,7 @@ fn got_all(ctx: &QuestCtx) -> bool {
 }
 
 fn first_page(ctx: &QuestCtx) -> String {
-    if ctx.player_level() >= MIN_LEVEL {
-        "32049-01.htm"
-    } else {
-        "32049-02.htm"
-    }
-    .to_string()
+    talk::offer_from(ctx, MIN_LEVEL, "32049-01.htm", "32049-02.htm")
 }
 
 pub struct Q00901HowLavasaurusesAreMade;

@@ -4,6 +4,12 @@
 //! Lionel's first test is on. F176 on the start button. F237: the same
 //! accessory could be handed in twice by its link.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const GALLADUCCI: i32 = 30097;
@@ -33,6 +39,20 @@ fn item_list(ctx: &QuestCtx) -> String {
     let buttons: String = HATS.iter().filter(|hat| !given.contains(hat)).map(|&hat| format!("<Button ALIGN=LEFT ICON=\"NORMAL\" action=\"bypass -h Script Q10814_BefittingOfTheStatus insertItem_{hat}\">{}</Button>", ctx.item_name(hat))).collect();
     page.replace("%itemList%", &buttons)
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "30097-09.htm"),
+    (Begun(MAIN), "30097-05.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "30097-01.htm"),
+    (ANY, At(6), "30097-07.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10814BefittingOfTheStatus;
 
 impl QuestScript for Q10814BefittingOfTheStatus {
@@ -56,14 +76,8 @@ impl QuestScript for Q10814BefittingOfTheStatus {
         &[GALLADUCCI]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("30097-09.htm".to_string())
-        } else if ctx.other_quest_cond(MAIN) == 0 {
-            Some("30097-05.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -73,14 +87,7 @@ impl QuestScript for Q10814BefittingOfTheStatus {
         match event {
             "30097-02.htm" | "30097-03.htm" | "30097-06.html" => {}
             "30097-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30097-08.html" if ctx.is_cond(6) => {
                 if ctx.player_level() < MIN_LEVEL {
@@ -120,18 +127,6 @@ impl QuestScript for Q10814BefittingOfTheStatus {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "30097-01.htm",
-            (_, 6) if ctx.is_started() => "30097-07.html",
-            (_, _) if ctx.is_started() => {
-                return Some(item_list(ctx));
-            }
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        ctx.talk_or(TALK, |ctx| Some(item_list(ctx)))
     }
 }

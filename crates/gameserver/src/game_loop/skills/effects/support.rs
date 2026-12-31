@@ -11,9 +11,9 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
 use data::model::components::stats::CombatStats;
-use data::model::formulas;
 use data::model::skill::Skill;
 use data::model::skill::effects::{RestorationGroup, SkillEffect};
+use data::model::{Player, formulas};
 use network::server_packets;
 
 /// `handlers/effecthandlers/Restoration.java` — instant single-item grant.
@@ -483,22 +483,13 @@ pub(crate) fn open_recipe_book(world: &mut World, caster_oid: i32, dwarven: bool
 /// `(int) getStat().getValue(Stat.MAX_MOMENTUM)` — base 0, raised by the
 /// `FocusEnergy` passives.
 fn max_momentum(world: &World, player_oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<data::model::components::stats::StatModifiers>(&player_oid)
-        .map_or(0.0, |m| {
-            data::model::stat_finalize::finalize(m, data::model::stats::Stat::MaxMomentum, 0.0)
-        }) as i32
+    let stat = data::model::stats::Stat::MaxMomentum;
+    crate::game_loop::helpers::stat_value(world, player_oid, stat, 0.0) as i32
 }
 
 /// `Player.setCharges` — which also restarts the decay clock.
 fn set_charges(world: &mut World, player_oid: i32, charges: i32) {
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<data::model::Player>(&player_oid)
-    {
-        p.charges = charges;
-    }
+    world.comp_edit(player_oid, |p: &mut Player| p.charges = charges);
     arm_charge_decay(world, player_oid, true);
 }
 
@@ -523,7 +514,7 @@ fn send_force_level(world: &World, player_oid: i32, new_charge: i32, max: i32) {
             &[SmParam::Int(new_charge)],
         );
     }
-    helpers::send_etc_status_update(world, client_id, player_oid);
+    helpers::send_etc_status_update(world, player_oid);
 }
 
 /// `FocusMomentum.instant` — the "Force" charge gain (Force Meditation and
@@ -579,7 +570,7 @@ pub(crate) fn focus_max_momentum(world: &mut World, target_oid: i32) {
             sm_ids::YOUR_FORCE_HAS_INCREASED_TO_LEVEL_S1,
             &[SmParam::Int(count)],
         );
-        helpers::send_etc_status_update(world, client_id, target_oid);
+        helpers::send_etc_status_update(world, target_oid);
     }
 }
 

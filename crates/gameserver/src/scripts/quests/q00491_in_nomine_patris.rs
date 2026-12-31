@@ -7,7 +7,9 @@
 //! end. The level refusal named `no_level.html`, not in the folder; the port
 //! shows `no_level.htm`.
 
+use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q00491_InNominePatris";
@@ -28,6 +30,9 @@ const THANK_YOU_MAYBE_I_WONT_HAVE_TO_GET_INVOLVED: i32 = 49153;
 fn awakened(ctx: &QuestCtx) -> bool {
     ctx.is_in_category("SIXTH_CLASS_GROUP")
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "no_level.htm")];
 
 pub struct Q00491InNominePatris;
 
@@ -54,8 +59,8 @@ impl QuestScript for Q00491InNominePatris {
         &[DIMENSIONAL_FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "no_level.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -112,12 +117,6 @@ impl QuestScript for Q00491InNominePatris {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_started()
-            && ctx.is_cond(1)
-            && ctx.give_item_randomly(DIMENSIONAL_FRAGMENT, 1, 50, 0.5, true)
-        {
-            ctx.set_cond(2, true);
-        }
+        kills::collect(ctx, 1, (DIMENSIONAL_FRAGMENT, 50, 0.5), true);
     }
 }

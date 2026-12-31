@@ -18,6 +18,7 @@
 use crate::game_loop::helpers::{instance_of, level_of, player_name_or_empty, send_sm_to_player};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
+use crate::scripts::ai::others::page_by;
 use network::server_packets::{SmParam, sm_ids};
 
 const TEMPLATE_IDS: [i32; 19] = [
@@ -457,6 +458,9 @@ fn escape(ctx: &mut QuestCtx) {
     }
 }
 
+/// The npc's first page, and the one for a player it does not serve.
+const FIRST_PAGES: [&str; 2] = ["32496.htm", "32496-no.htm"];
+
 pub struct Kamaloka;
 
 impl QuestScript for Kamaloka {
@@ -529,12 +533,7 @@ impl QuestScript for Kamaloka {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let page = if ctx.leads_party() {
-            "32496.htm"
-        } else {
-            "32496-no.htm"
-        };
-        Some(page.into())
+        page_by(ctx.leads_party(), FIRST_PAGES)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

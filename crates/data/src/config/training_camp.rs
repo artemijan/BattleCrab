@@ -1,9 +1,7 @@
 //! `TrainingCamp.ini` (Java `TrainingCampConfig`): the Royal Training Camp
 //! (`game_loop::character::training_camp`). On in this dist, premium only.
 
-use commons::config::PropertiesParser;
-
-pub const TRAINING_CAMP_CONFIG_FILE: &str = "config/TrainingCamp.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrainingCampConfig {
@@ -38,9 +36,10 @@ impl Default for TrainingCampConfig {
     }
 }
 
-impl TrainingCampConfig {
-    pub fn load_from(root: &str) -> Self {
-        let p = PropertiesParser::load_rel(root, TRAINING_CAMP_CONFIG_FILE);
+impl IniSection for TrainingCampConfig {
+    const FILE: &'static str = "config/TrainingCamp.ini";
+
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             enabled: p.get_bool("TrainingCampEnable", d.enabled),

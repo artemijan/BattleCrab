@@ -4,7 +4,10 @@
 //! `commons::crypt::gs_link`.
 
 use commons::crypt::RsaPublicModulus;
-use commons::network::{PacketReader, PacketWriter};
+use commons::network::{
+    Field::{self, I32, I64, Str, U8},
+    Opcode, PacketReader,
+};
 
 use super::SessionKey;
 
@@ -14,8 +17,7 @@ use super::SessionKey;
 /// with the LS modulus from `InitLS`.
 pub fn blowfish_key(blowfish_key: &[u8], modulus: &RsaPublicModulus) -> Vec<u8> {
     let encrypted = modulus.encrypt_raw(blowfish_key);
-    let mut w = PacketWriter::new();
-    w.write_u8(0x00);
+    let mut w = 0x00_u8.writer();
     w.write_i32(encrypted.len() as i32);
     w.write_bytes(&encrypted);
     w.into_bytes()
@@ -32,8 +34,7 @@ pub fn auth_request(
     hexid: &[u8],
     hosts: &[(String, String)], // (subnet, host)
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x01);
+    let mut w = 0x01_u8.writer();
     w.write_u8(id as u8);
     w.write_u8(accept_alternate as u8);
     w.write_u8(reserve_host as u8);
@@ -52,8 +53,7 @@ pub fn auth_request(
 /// `PlayerTracert` (0x07): the client's address and the four hops before it,
 /// as `EnterWorld` read them, for the login server's account row.
 pub fn player_tracert(account: &str, pc_ip: &str, hops: &[String; 4]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x07);
+    let mut w = 0x07_u8.writer();
     w.write_string(account);
     w.write_string(pc_ip);
     for hop in hops {
@@ -62,47 +62,39 @@ pub fn player_tracert(account: &str, pc_ip: &str, hops: &[String; 4]) -> Vec<u8>
     w.into_bytes()
 }
 
+/// A list with a byte for its count, behind the `head` fields.
+fn counted<'a>(
+    opcode: u8,
+    head: [Field<'a>; 2],
+    rows: impl ExactSizeIterator<Item = Field<'a>>,
+) -> Vec<u8> {
+    let mut fields = head.to_vec();
+    fields.push(U8(rows.len() as u8));
+    fields.extend(rows);
+    opcode.packet(&fields)
+}
+
 /// `SendMail` (0x09): the account, the mail template id and its arguments
 /// (a byte count, then each string).
 pub fn send_mail(account: &str, mail_id: &str, args: &[String]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x09);
-    w.write_string(account);
-    w.write_string(mail_id);
-    w.write_u8(args.len() as u8);
-    for a in args {
-        w.write_string(a);
-    }
-    w.into_bytes()
+    let args = args.iter().map(|a| Str(a));
+    counted(0x09, [Str(account), Str(mail_id)], args)
 }
 
 /// `TempBan` (0x0A): account, IP, the ban's end in epoch milliseconds, and
 /// no reason (`writeByte(0x00)`).
 pub fn temp_ban(account: &str, ip: &str, until_millis: i64) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x0A);
-    w.write_string(account);
-    w.write_string(ip);
-    w.write_i64(until_millis);
-    w.write_u8(0x00);
-    w.into_bytes()
+    0x0A_u8.packet(&[Str(account), Str(ip), I64(until_millis), U8(0x00)])
 }
 
 /// `ChangePassword` (0x0B): account, character, old and new password.
 pub fn change_password(account: &str, character: &str, old: &str, new: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x0B);
-    w.write_string(account);
-    w.write_string(character);
-    w.write_string(old);
-    w.write_string(new);
-    w.into_bytes()
+    0x0B_u8.packet(&[Str(account), Str(character), Str(old), Str(new)])
 }
 
 /// `PlayerInGame` (0x02).
 pub fn player_in_game(accounts: &[String]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x02);
+    let mut w = 0x02_u8.writer();
     w.write_i16(accounts.len() as i16);
     for a in accounts {
         w.write_string(a);
@@ -112,39 +104,30 @@ pub fn player_in_game(accounts: &[String]) -> Vec<u8> {
 
 /// `PlayerLogout` (0x03).
 pub fn player_logout(account: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x03);
-    w.write_string(account);
-    w.into_bytes()
+    0x03_u8.packet(&[Str(account)])
 }
 
 /// `ChangeAccessLevel` (0x04, G31): set an account's access level on the login
 /// server — a negative level bans it (`LoginController.setAccountAccessLevel`),
 /// so the login server refuses that account's next login.
 pub fn change_access_level(account: &str, level: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x04);
-    w.write_i32(level);
-    w.write_string(account);
-    w.into_bytes()
+    0x04_u8.packet(&[I32(level), Str(account)])
 }
 
 /// `PlayerAuthRequest` (0x05). Note the field order: playOk first, then loginOk.
 pub fn player_auth_request(account: &str, key: &SessionKey) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x05);
-    w.write_string(account);
-    w.write_i32(key.play_ok1);
-    w.write_i32(key.play_ok2);
-    w.write_i32(key.login_ok1);
-    w.write_i32(key.login_ok2);
-    w.into_bytes()
+    0x05_u8.packet(&[
+        Str(account),
+        I32(key.play_ok1),
+        I32(key.play_ok2),
+        I32(key.login_ok1),
+        I32(key.login_ok2),
+    ])
 }
 
 /// `ServerStatus` (0x06): a list of (attribute id, value) pairs.
 pub fn server_status(attributes: &[(i32, i32)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x06);
+    let mut w = 0x06_u8.writer();
     w.write_i32(attributes.len() as i32);
     for (id, value) in attributes {
         w.write_i32(*id);
@@ -155,15 +138,8 @@ pub fn server_status(attributes: &[(i32, i32)]) -> Vec<u8> {
 
 /// `ReplyCharacters` (0x08): character count on this server + deletion times.
 pub fn reply_characters(account: &str, chars: u8, del_times: &[i64]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x08);
-    w.write_string(account);
-    w.write_u8(chars);
-    w.write_u8(del_times.len() as u8);
-    for t in del_times {
-        w.write_i64(*t);
-    }
-    w.into_bytes()
+    let times = del_times.iter().map(|&t| I64(t));
+    counted(0x08, [Str(account), U8(chars)], times)
 }
 
 // ---- LS → GS (parsers) ----

@@ -1,6 +1,7 @@
 //! `General.ini`'s bot-report block + `config/BotReportPunishments.xml`
 //! (Java `Config.BOTREPORT_*` and `BotReportTable`'s `PunishmentsLoader`).
 
+use super::general::general_ini;
 use commons::config::PropertiesParser;
 
 pub const BOT_REPORT_PUNISHMENTS_FILE: &str = "config/BotReportPunishments.xml";
@@ -36,13 +37,8 @@ pub struct BotReportConfig {
 
 impl BotReportConfig {
     pub fn load_from(root: &str) -> Self {
-        let p = PropertiesParser::load_rel(root, super::general::GENERAL_CONFIG_FILE);
-        let xml = std::fs::read_to_string(format!("{root}{BOT_REPORT_PUNISHMENTS_FILE}"))
-            .unwrap_or_else(|e| {
-                tracing::warn!("BotReport: could not read {BOT_REPORT_PUNISHMENTS_FILE}: {e}");
-                String::new()
-            });
-        Self::from_parts(&p, &xml)
+        let xml = crate::xml::read_or_warn("BotReport", root, BOT_REPORT_PUNISHMENTS_FILE);
+        Self::from_parts(&general_ini(root), &xml)
     }
 
     pub fn from_parts(p: &PropertiesParser, punishments_xml: &str) -> Self {

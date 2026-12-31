@@ -883,11 +883,13 @@ fn npc_bypass(
         // `bypass/npc/EnsoulWindow.java`. Java matches with `startsWith` on the
         // lower-cased command, so trailing text is ignored.
         "show_ensoul_window" => {
-            crate::game_loop::items::ensoul::open_window(world, client_id, false)
+            send_to_client(world, client_id, server_packets::ex_show_ensoul_window())
         }
-        "show_extract_ensoul_window" => {
-            crate::game_loop::items::ensoul::open_window(world, client_id, true)
-        }
+        "show_extract_ensoul_window" => send_to_client(
+            world,
+            client_id,
+            server_packets::ex_show_ensoul_extraction_window(),
+        ),
         // `Teleporter.onBypassFeedback` (G15.5): the gatekeeper verbs —
         // list windows + the actual teleport, gated on the instance class
         // like Java's subclass override.
@@ -974,7 +976,11 @@ fn npc_bypass(
         v if v.eq_ignore_ascii_case("FishSkillList")
             && npc_template(world, npc_object_id).is_some_and(|t| t.type_name == "Fisherman") =>
         {
-            crate::game_loop::skills::acquire::show_fish_skill_list(world, object_id)
+            crate::game_loop::skills::acquire::show_list_of(
+                world,
+                object_id,
+                data::skill_tree::AcquireSkillType::Fishing,
+            )
         }
         // `CommissionManager.onBypassFeedback` (`equalsIgnoreCase`).
         v if v.eq_ignore_ascii_case("show_commission")

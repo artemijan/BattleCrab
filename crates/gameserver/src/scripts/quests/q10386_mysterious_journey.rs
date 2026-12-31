@@ -2,6 +2,7 @@
 //! `dist/game/data/scripts/quests/`: Tapoy's vaccine for the Isle of Souls.
 //! F176 on the start button, which gave a Vaccine Box with every click.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const MYSTERIOUS_JOURNEY: &str = "Q10386_MysteriousJourney";
@@ -15,6 +16,9 @@ const SCROLL_ENCHANT_WEAPON_R: i32 = 17526;
 const MIN_LEVEL: i32 = 93;
 /// `Movie.SC_SOULISLAND_QUEST`.
 const SC_SOULISLAND_QUEST: i32 = 73;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30499-05.htm")];
 
 pub struct Q10386MysteriousJourney;
 
@@ -38,8 +42,8 @@ impl QuestScript for Q10386MysteriousJourney {
         &[VACCINE_BOX]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "30499-05.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -50,15 +54,7 @@ impl QuestScript for Q10386MysteriousJourney {
             "30499-02.htm" | "33780-02.html" | "33780-03.html" | "33797-02.html"
             | "33796-02.html" => {}
             "30499-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(VACCINE_BOX, 1);
                 }
                 ctx.play_movie(ctx.player, SC_SOULISLAND_QUEST);

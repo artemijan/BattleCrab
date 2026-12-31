@@ -3,8 +3,16 @@
 //! goods sent to Gludin, found for Blacksmith Kluto, daily, from 100. F176 on
 //! the start button.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, FinishDaily, GiveRated},
+    TalkPage,
+    When::{Completed, Created, DoneToday, Started},
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const BLACKSMITH_KLUTO: i32 = 34098;
 const BLACKSMITH_KLUTO_FINISH: i32 = 34153;
@@ -12,6 +20,40 @@ const TRANSPORT_GOODS_NPC: i32 = 34102;
 const TRASPORT_GOODS_ITEM: i32 = 46373;
 const GLUDIN_HERO_REWARD: i32 = 46375;
 const MIN_LEVEL: i32 = 100;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34098-00.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34098-02.htm", Show),
+    ("34098-03.htm", Show),
+    ("34098-04.html", Accept),
+    (
+        "34153-02.html",
+        Do(
+            2,
+            &[
+                GiveRated(GLUDIN_HERO_REWARD, 1),
+                ExpSp(2175228000, 5220534),
+                FinishDaily,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    // Java: the finished-for-today page at either NPC, the new day's
+    // offer only at the start NPC.
+    // Java: the field NPC asks for the report at any step; its button
+    // pays at cond 2 only.
+    (BLACKSMITH_KLUTO, DoneToday, "34098-06.html"),
+    (BLACKSMITH_KLUTO, Created, "34098-01.htm"),
+    (BLACKSMITH_KLUTO, Started, "34098-05.html"),
+    (BLACKSMITH_KLUTO_FINISH, Started, "34153-01.html"),
+    (BLACKSMITH_KLUTO_FINISH, Completed, "34098-06.html"),
+];
 
 pub struct Q00829MaphrsSalvation;
 
@@ -44,58 +86,16 @@ impl QuestScript for Q00829MaphrsSalvation {
         &[TRASPORT_GOODS_ITEM]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34098-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34098-02.htm" | "34098-03.htm" => {}
-            "34098-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34153-02.html" if ctx.is_cond(2) => {
-                ctx.reward_items(GLUDIN_HERO_REWARD, 1);
-                ctx.add_exp_and_sp(2175228000, 5220534);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            // Java: the finished-for-today page at either NPC, the new day's
-            // offer only at the start NPC.
-            if ctx.npc_id != BLACKSMITH_KLUTO || !ctx.is_now_available() {
-                return Some("34098-06.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        // Java: the field NPC asks for the report at any step; its button
-        // pays at cond 2 only.
-        let page = match ctx.npc_id {
-            BLACKSMITH_KLUTO if ctx.is_created() => "34098-01.htm",
-            BLACKSMITH_KLUTO if ctx.is_started() => "34098-05.html",
-            BLACKSMITH_KLUTO_FINISH if ctx.is_started() => "34153-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

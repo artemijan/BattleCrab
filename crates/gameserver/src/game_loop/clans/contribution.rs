@@ -41,10 +41,7 @@ use network::server_packets::{self, SmParam, sm_ids};
 const TOTAL_CAP: i32 = 100_000_000;
 
 fn var(world: &World, oid: i32, key: &str) -> i32 {
-    world
-        .objects
-        .get_component::<PlayerVariables>(&oid)
-        .map_or(0, |v| v.get_int(key, 0))
+    world.comp_or(oid, 0, |v: &PlayerVariables| v.get_int(key, 0))
 }
 
 /// An online player's four values, as `Player.getClanContribution…` reads them.

@@ -37,6 +37,7 @@
 //! combined, the intersection is **empty**. Nothing the filter drops could have
 //! been earned. Re-check that before adding a set skill to a tree.
 
+use crate::model::stats::BaseStatValues;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use quick_xml::Reader;
@@ -81,51 +82,22 @@ pub struct ArmorSet {
     pub stats: ArmorSetStats,
 }
 
-/// The eight flat base-stat bonuses a set can carry, in the order the rest of
-/// the port names them. Kept as a struct rather than a map so the summing at
-/// the call site is total.
-#[derive(Debug, Clone, Copy, Default, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct ArmorSetStats {
-    pub str_: f64,
-    pub dex: f64,
-    pub con: f64,
-    pub int_: f64,
-    pub wit: f64,
-    pub men: f64,
-    pub cha: f64,
-    pub luc: f64,
-}
+/// The eight flat base-stat bonuses a set can carry. Kept as a struct rather
+/// than a map so the summing at the call site is total.
+pub type ArmorSetStats = BaseStatValues<f64>;
 
-impl ArmorSetStats {
-    pub fn is_zero(&self) -> bool {
-        *self == Self::default()
-    }
-
-    fn set(&mut self, key: &str, val: f64) {
-        match key {
-            "STR" => self.str_ = val,
-            "DEX" => self.dex = val,
-            "CON" => self.con = val,
-            "INT" => self.int_ = val,
-            "WIT" => self.wit = val,
-            "MEN" => self.men = val,
-            "CHA" => self.cha = val,
-            "LUC" => self.luc = val,
-            _ => {}
-        }
-    }
-}
-
-impl std::ops::AddAssign for ArmorSetStats {
-    fn add_assign(&mut self, o: Self) {
-        self.str_ += o.str_;
-        self.dex += o.dex;
-        self.con += o.con;
-        self.int_ += o.int_;
-        self.wit += o.wit;
-        self.men += o.men;
-        self.cha += o.cha;
-        self.luc += o.luc;
+/// Sets the bonus the `type` attribute names; Java's other names are ignored.
+fn set_stat(stats: &mut ArmorSetStats, name: &str, val: f64) {
+    match name {
+        "STR" => stats.str_ = val,
+        "DEX" => stats.dex = val,
+        "CON" => stats.con = val,
+        "INT" => stats.int_ = val,
+        "WIT" => stats.wit = val,
+        "MEN" => stats.men = val,
+        "CHA" => stats.cha = val,
+        "LUC" => stats.luc = val,
+        _ => {}
     }
 }
 
@@ -279,7 +251,7 @@ fn parse(content: &str) -> Vec<ArmorSet> {
                     if let Some(set) = cur.as_mut()
                         && let (Some(ty), Some(val)) = (attr_str(&e, "type"), attr_f64(&e, "val"))
                     {
-                        set.stats.set(&ty, val);
+                        set_stat(&mut set.stats, &ty, val);
                     }
                 }
                 _ => {}

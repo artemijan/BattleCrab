@@ -3,7 +3,14 @@
 //! of the anteroom for Razden, once, from 97 after "Conspiracy Behind Door".
 //! F176 on the start button. F237: the pay was there for the button alone.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Finished, MinLevel},
+    NO_QUEST, StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 const RADZEN: i32 = 33803;
@@ -12,7 +19,24 @@ const MONSTERS: [i32; 10] = [
 ];
 const MIN_LEVEL: i32 = 97;
 const KILL_COUNT_VAR: &str = "KillCount";
-const ELIMINATE_THE_PAGANS_IN_THE_ANTEROOM: i32 = 538951;
+const ELIMINATE_THE_PAGANS_IN_THE_ANTEROOM: (i32, bool) = (538951, true);
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    // `addCondMinLevel(MIN_LEVEL, getNoQuestMsg(null))`: the no-quest
+    // page answers first, so the talk's own `no_level.html` never
+    // shows.
+    (Finished("Q10388_ConspiracyBehindDoor"), "no_quest.html"),
+    (MinLevel(MIN_LEVEL), NO_QUEST),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "start.htm"),
+    (ANY, At(1), "notcollected.html"),
+    (ANY, At(2), "collected.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10389TheVoiceOfAuthority;
 
@@ -41,17 +65,8 @@ impl QuestScript for Q10389TheVoiceOfAuthority {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if !ctx.other_quest_completed("Q10388_ConspiracyBehindDoor") {
-            Some("no_quest.html".to_string())
-        } else if ctx.player_level() < MIN_LEVEL {
-            // `addCondMinLevel(MIN_LEVEL, getNoQuestMsg(null))`: the no-quest
-            // page answers first, so the talk's own `no_level.html` never
-            // shows.
-            Some(ctx.no_quest_html())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -60,14 +75,7 @@ impl QuestScript for Q10389TheVoiceOfAuthority {
         }
         match event {
             "accepted.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "endquest.html" if ctx.is_cond(2) => {
                 ctx.give_adena(1_302_720, true);
@@ -80,18 +88,8 @@ impl QuestScript for Q10389TheVoiceOfAuthority {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "start.htm",
-            (_, 1) if ctx.is_started() => "notcollected.html",
-            (_, 2) if ctx.is_started() => "collected.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -111,10 +109,6 @@ impl QuestScript for Q10389TheVoiceOfAuthority {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let killed = ctx.get_int(KILL_COUNT_VAR);
-        if !ctx.is_cond(1) || killed == 0 {
-            return Vec::new();
-        }
-        vec![(ELIMINATE_THE_PAGANS_IN_THE_ANTEROOM, true, killed)]
+        kills::log_begun(ctx, 1, ELIMINATE_THE_PAGANS_IN_THE_ANTEROOM, KILL_COUNT_VAR)
     }
 }

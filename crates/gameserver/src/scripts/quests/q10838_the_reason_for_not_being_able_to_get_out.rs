@@ -4,7 +4,17 @@
 //! Hurak's report, once, from 101 with the Blackbird seal in the bag. F176 on
 //! the start button. F237: the last button paid at any step.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Holds, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, Tell},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 const HURAK: i32 = 34064;
@@ -14,9 +24,43 @@ const BLACKBIRD_SEAL: i32 = 46132;
 const DARK_ATELIA_NATURALIZER: i32 = 46133;
 const MIN_LEVEL: i32 = 101;
 const KILL_COUNT_VAR: &str = "KillCount";
-const DEFEAT_THE_EMBRYO: i32 = 583811;
+const DEFEAT_THE_EMBRYO: (i32, bool) = (583811, true);
 
 const NEEDED: i32 = 150;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34064-00.htm"),
+    (Holds(BLACKBIRD_SEAL, 1), "34064-03.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34064-02.htm", Show),
+    ("34064-04.htm", Show),
+    ("34064-05.htm", Accept),
+    (
+        "34064-08.html",
+        Do(
+            2,
+            &[
+                Give(BLACKBIRD_REPORT_HURAK, 1),
+                ExpSp(9683068920, 23239200),
+                Finish,
+                Tell("Q10836_DisappearedClanMember", "REPORT"),
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "34064-01.htm"),
+    (ANY, At(1), "34064-06.html"),
+    (ANY, Started, "34064-07.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10838TheReasonForNotBeingAbleToGetOut;
 
 impl QuestScript for Q10838TheReasonForNotBeingAbleToGetOut {
@@ -48,55 +92,16 @@ impl QuestScript for Q10838TheReasonForNotBeingAbleToGetOut {
         &[DARK_ATELIA_NATURALIZER]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("34064-00.htm".to_string())
-        } else if !(ctx.quest_items_count(BLACKBIRD_SEAL) > 0) {
-            Some("34064-03.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34064-02.htm" | "34064-04.htm" => {}
-            "34064-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34064-08.html" if ctx.is_cond(2) => {
-                ctx.give_items(BLACKBIRD_REPORT_HURAK, 1);
-                ctx.add_exp_and_sp(9683068920, 23239200);
-                ctx.exit_quest(false, true);
-                ctx.forward_script_event("Q10836_DisappearedClanMember", "REPORT");
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34064-01.htm",
-            (_, 1) if ctx.is_started() => "34064-06.html",
-            (_, _) if ctx.is_started() => "34064-07.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -119,11 +124,6 @@ impl QuestScript for Q10838TheReasonForNotBeingAbleToGetOut {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        // Java lists nothing before the first kill.
-        let killed = ctx.get_int(KILL_COUNT_VAR);
-        if !ctx.is_cond(1) || killed == 0 {
-            return Vec::new();
-        }
-        vec![(DEFEAT_THE_EMBRYO, true, killed)]
+        kills::log_begun(ctx, 1, DEFEAT_THE_EMBRYO, KILL_COUNT_VAR)
     }
 }

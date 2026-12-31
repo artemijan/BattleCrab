@@ -1,6 +1,7 @@
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::skills::enchant_sub_level;
 use data::model::components;
 use data::npc_data::NpcTemplate;
 
@@ -235,8 +236,7 @@ pub(crate) fn exp_gain_off(world: &World, player_oid: i32) -> bool {
 /// `AccessLevel.canGainExp()`: the Banned and the GM levels 20–50 earn none.
 fn can_gain_exp(world: &World, player_oid: i32) -> bool {
     world
-        .objects
-        .get_component::<Player>(&player_oid)
+        .comp_opt::<Player>(player_oid)
         .is_none_or(|p| p.access_level_def(&world.data).gain_exp)
 }
 
@@ -1067,18 +1067,4 @@ fn recompute_passives_after_skill_change(
     // Re-fold conditioned passives from the corrected book (handles downgrades),
     // component-only — no send.
     crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, player_oid);
-}
-
-// ---------------------------------------------------------------------------
-// Player death + revive
-// ---------------------------------------------------------------------------
-
-/// The enchant sub-level `player` holds for `skill_id`, 0 for none (Java's
-/// `skill.getSubLevel()` on the known skill).
-fn enchant_sub_level(world: &World, player: i32, skill_id: i32) -> i32 {
-    world
-        .objects
-        .get_component::<components::skills::SkillEnchants>(&player)
-        .and_then(|e| e.0.get(&skill_id).copied())
-        .unwrap_or(0)
 }

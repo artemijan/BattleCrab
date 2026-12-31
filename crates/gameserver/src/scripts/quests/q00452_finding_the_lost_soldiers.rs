@@ -8,6 +8,7 @@
 //! answered only at a corpse; Java searched, and deleted, whatever NPC the
 //! player stood by.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::model::quest::state;
 
@@ -18,6 +19,9 @@ const SOLDIER_CORPSES: [i32; 4] = [32769, 32770, 32771, 32772];
 const TALK_NPCS: [i32; 5] = [JAKAN, 32769, 32770, 32771, 32772];
 const TAG_ID: i32 = 15513;
 const MIN_LEVEL: i32 = 84;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32773-0.html")];
 
 pub struct Q00452FindingTheLostSoldiers;
 
@@ -41,8 +45,8 @@ impl QuestScript for Q00452FindingTheLostSoldiers {
         &[TAG_ID]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "32773-0.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -53,12 +57,7 @@ impl QuestScript for Q00452FindingTheLostSoldiers {
             match event {
                 "32773-2.htm" => {}
                 "32773-3.htm" => {
-                    if ctx.is_created() {
-                        if self.start_condition_html(ctx).is_some() {
-                            return None;
-                        }
-                        ctx.start_quest();
-                    }
+                    ctx.accept_quest()?;
                 }
                 _ => return None,
             }

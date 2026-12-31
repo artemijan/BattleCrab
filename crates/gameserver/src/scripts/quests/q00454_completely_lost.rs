@@ -24,6 +24,7 @@
 //! - each party member who agreed restarted his clock;
 //! - the second prize of each list dropped in 1% of cases, not 11%.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::model::quest::state;
 
@@ -92,6 +93,9 @@ const PRIZES: [(&[i32], &[i32], i32); 3] = [
         11,
     ),
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32738-03.htm")];
 
 pub struct Q00454CompletelyLost;
 
@@ -304,8 +308,8 @@ impl QuestScript for Q00454CompletelyLost {
         }
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "32738-03.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

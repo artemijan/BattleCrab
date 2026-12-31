@@ -106,7 +106,10 @@ impl FakePlayerInfo {
 
 /// `FakePlayerChatHolder.getSearchMethod()`; `manageResponce` answers only
 /// the three it names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum ChatSearch {
     Equals,
     StartsWith,
@@ -216,12 +219,7 @@ impl FakePlayerData {
             let s = |key: &str| xml::attr_str(&e, key).unwrap_or_default();
             self.chat.push(FakePlayerChat {
                 fpc_name: s("fpcName"),
-                search: match s("searchMethod").as_str() {
-                    "EQUALS" => ChatSearch::Equals,
-                    "STARTS_WITH" => ChatSearch::StartsWith,
-                    "CONTAINS" => ChatSearch::Contains,
-                    _ => ChatSearch::Other,
-                },
+                search: xml::attr_parse(&e, "searchMethod").unwrap_or(ChatSearch::Other),
                 search_text: java_split(&s("searchText")),
                 answers: java_split(&s("answers")),
             });

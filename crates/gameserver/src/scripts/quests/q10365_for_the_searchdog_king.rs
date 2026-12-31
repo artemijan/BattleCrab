@@ -6,7 +6,15 @@
 //! `TELEPORT_TO_NEXT_STAGE` event that it has no case for; it is dropped
 //! here too.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, Levels},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quests::q10364_obligations_of_the_seeker::search_ruins;
 
 pub const QUEST_NAME: &str = "Q10365_ForTheSearchdogKing";
 
@@ -22,7 +30,24 @@ const KINGS_TONIC: i32 = 47607;
 const MIN_LEVEL: i32 = 15;
 const MAX_LEVEL: i32 = 25;
 const TOP_CENTER: i32 = 2;
-const USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_5: i32 = 536505;
+const USE_THE_DEVICE_TO_AREA_5: i32 = 536505;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33453-06.html"),
+    (
+        Finished(super::q10364_obligations_of_the_seeker::QUEST_NAME),
+        "33453-06.html",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33453-02.htm", Show),
+    ("33453-03.htm", Show),
+    ("33453-04.htm", Accept),
+    ("32978-02.html", Do(2, &[ExpSp(172000, 15), Finish])),
+];
 
 pub struct Q10365ForTheSearchdogKing;
 
@@ -49,56 +74,16 @@ impl QuestScript for Q10365ForTheSearchdogKing {
         &[KINGS_TONIC]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33453-06.html") {
-            return Some(html);
-        }
-        if !ctx.other_quest_completed(
-            crate::scripts::quests::q10364_obligations_of_the_seeker::QUEST_NAME,
-        ) {
-            return Some("33453-06.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33453-02.htm" | "33453-03.htm" => Some(event.to_string()),
-            "33453-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                Some(event.to_string())
-            }
-            "32978-02.html" if ctx.is_cond(2) => {
-                ctx.add_exp_and_sp(172000, 15);
-                ctx.exit_quest(false, true);
-                Some(event.to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs() && ctx.is_cond(1) && ctx.give_item_randomly(KINGS_TONIC, 1, 20, 0.5, true) {
-            // Through 0, as Java does: the quest log's step flags
-            // (`__compltdStateFlags`) come from that jump.
-            ctx.set_cond(0, false);
-            ctx.set_cond(2, false);
-            ctx.send_screen_message_npc_string(
-                USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_5,
-                TOP_CENTER,
-                4500,
-            );
-        }
+        search_ruins(ctx, 1, (KINGS_TONIC, 20), USE_THE_DEVICE_TO_AREA_5);
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -111,11 +96,7 @@ impl QuestScript for Q10365ForTheSearchdogKing {
         } else if ctx.is_started() {
             match (ctx.npc_id, ctx.cond()) {
                 (DEP, 1) => {
-                    ctx.send_screen_message_npc_string(
-                        USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_5,
-                        TOP_CENTER,
-                        10000,
-                    );
+                    ctx.send_screen_message_npc_string(USE_THE_DEVICE_TO_AREA_5, TOP_CENTER, 10000);
                     html = "33453-05.html".to_string();
                 }
                 (SEBION, 2) => html = "32978-01.html".to_string(),

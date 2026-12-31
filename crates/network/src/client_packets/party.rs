@@ -2,24 +2,20 @@
 
 use commons::network::PacketReader;
 
-/// Port of `clientpackets/RequestPartyMatchConfig` (`ddd`, G30): the room-list
-/// page, the location (community-board region) filter, and the level-band mode
-/// (`0` = my level range, anything else = all).
-pub struct RequestPartyMatchConfig {
-    pub page: i32,
-    pub location: i32,
-    pub level_filter: i32,
+/// `RequestPartyMatchConfig` (G30) and `RequestExListMpccWaiting` (both `ddd`)
+/// — `[page, location, level]`: one page of the party rooms, or of the command
+/// channel rooms, at a location (community-board region). The level is one for
+/// the channel rooms; for the party rooms it is the level-band mode (`0` = my
+/// level range, anything else = all).
+pub fn read_room_list_request(body_after_opcode: &[u8]) -> Option<[i32; 3]> {
+    PacketReader::new(body_after_opcode).read_i32_array()
 }
 
-impl RequestPartyMatchConfig {
-    pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        Some(Self {
-            page: r.read_i32()?,
-            location: r.read_i32()?,
-            level_filter: r.read_i32()?,
-        })
-    }
+/// `RequestPartyMatchDetail` (`ddd`, G30) — `[room id, location, level]`: join
+/// a room by id, or, when that is not positive, the first room that matches the
+/// location and the level.
+pub fn read_party_match_detail(body_after_opcode: &[u8]) -> Option<[i32; 3]> {
+    PacketReader::new(body_after_opcode).read_i32_array()
 }
 
 /// Port of `clientpackets/RequestPartyMatchList` (`dddddS`, G30): create a room
@@ -43,25 +39,6 @@ impl RequestPartyMatchList {
             max_level: r.read_i32()?,
             loot_type: r.read_i32()?,
             title: r.read_string()?,
-        })
-    }
-}
-
-/// Port of `clientpackets/RequestPartyMatchDetail` (`ddd`, G30): join a room by
-/// id, or — when `room_id <= 0` — the first room matching a location + level.
-pub struct RequestPartyMatchDetail {
-    pub room_id: i32,
-    pub location: i32,
-    pub level: i32,
-}
-
-impl RequestPartyMatchDetail {
-    pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        Some(Self {
-            room_id: r.read_i32()?,
-            location: r.read_i32()?,
-            level: r.read_i32()?,
         })
     }
 }
@@ -138,10 +115,8 @@ pub struct RequestExAcceptJoinMpcc {
 
 impl RequestExAcceptJoinMpcc {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        Some(Self {
-            response: r.read_i32()?,
-        })
+        let [response] = PacketReader::new(body_after_opcode).read_i32_array()?;
+        Some(Self { response })
     }
 }
 
@@ -165,27 +140,9 @@ pub struct RequestExMpccShowPartyMembersInfo {
 
 impl RequestExMpccShowPartyMembersInfo {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
+        let [party_leader_object_id] = PacketReader::new(body_after_opcode).read_i32_array()?;
         Some(Self {
-            party_leader_object_id: r.read_i32()?,
-        })
-    }
-}
-
-/// Port of `clientpackets/RequestExListMpccWaiting` (`ddd`): browse CC rooms.
-pub struct RequestExListMpccWaiting {
-    pub page: i32,
-    pub location: i32,
-    pub level: i32,
-}
-
-impl RequestExListMpccWaiting {
-    pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        Some(Self {
-            page: r.read_i32()?,
-            location: r.read_i32()?,
-            level: r.read_i32()?,
+            party_leader_object_id,
         })
     }
 }
@@ -226,10 +183,8 @@ pub struct RequestExJoinMpccRoom {
 
 impl RequestExJoinMpccRoom {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        Some(Self {
-            room_id: r.read_i32()?,
-        })
+        let [room_id] = PacketReader::new(body_after_opcode).read_i32_array()?;
+        Some(Self { room_id })
     }
 }
 
@@ -240,10 +195,8 @@ pub struct RequestExOustFromMpccRoom {
 
 impl RequestExOustFromMpccRoom {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        Some(Self {
-            object_id: r.read_i32()?,
-        })
+        let [object_id] = PacketReader::new(body_after_opcode).read_i32_array()?;
+        Some(Self { object_id })
     }
 }
 

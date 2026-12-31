@@ -5,6 +5,7 @@
 //! dimensional trace closes it for good. F176 on the start button. F237: the
 //! reward button paid at any step.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::model::quest::{RESTART_VAR, state};
 
@@ -23,6 +24,22 @@ const ATTACKERS_SOUL: i32 = 47512;
 const LIAS_SUPPLY_ITEMS: i32 = 47504;
 const DIMENSIONAL_TRACES: i32 = 47511;
 const MIN_LEVEL: i32 = 100;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34265-00.html")];
+
+const KILL_NPCS: &[i32] = &[
+    LILLIM_ROYAL_KNIGHT,
+    LILLIM_SLAYER,
+    GIGANTIC_HEALER,
+    LILLIM_GRAT_MAGUS,
+    NEPHILM_ROYAL_GUARD,
+    WANDERING_OF_DIMENSION,
+    WANDERING_SPIRIT,
+    LOST_SOUL_DIMENSION,
+    LOST_DIMENSION_EVIL,
+    ROAMING_VENGEANCE,
+];
 
 pub struct Q00928100DaySubjugationOperation;
 
@@ -48,26 +65,15 @@ impl QuestScript for Q00928100DaySubjugationOperation {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            LILLIM_ROYAL_KNIGHT,
-            LILLIM_SLAYER,
-            GIGANTIC_HEALER,
-            LILLIM_GRAT_MAGUS,
-            NEPHILM_ROYAL_GUARD,
-            WANDERING_OF_DIMENSION,
-            WANDERING_SPIRIT,
-            LOST_SOUL_DIMENSION,
-            LOST_DIMENSION_EVIL,
-            ROAMING_VENGEANCE,
-        ]
+        KILL_NPCS
     }
 
     fn quest_items(&self) -> &[i32] {
         &[ATTACKERS_SOUL]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34265-00.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -77,14 +83,7 @@ impl QuestScript for Q00928100DaySubjugationOperation {
         match event {
             "34265-02.htm" | "34265-03.htm" => {}
             "34265-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "34265-07.html" if ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {

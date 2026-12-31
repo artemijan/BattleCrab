@@ -2,6 +2,7 @@ use super::at_war_between;
 use super::broadcast_to_clan;
 use super::by_name;
 use super::clan_leader_of;
+use super::clan_skills::sync_members;
 use super::in_siege_zone;
 use super::online_members;
 use super::refuse_if_busy;
@@ -70,18 +71,10 @@ fn store_clan_ally(world: &World, clan_id: i32) {
 /// Sync every online member's denormalized `Player.ally_id` with the clan and
 /// re-broadcast their UserInfo/CharInfo (the ally id rides both).
 fn refresh_ally_on_members(world: &mut World, clan_id: i32) {
-    let (ally_id, ally_crest_id) = world
-        .clans
-        .get(&clan_id)
-        .map(|c| (c.ally_id, c.ally_crest_id))
-        .unwrap_or((0, 0));
-    for oid in online_members(world, clan_id) {
-        if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-            p.ally_id = ally_id;
-            p.ally_crest_id = ally_crest_id;
-        }
-        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
-    }
+    sync_members(world, clan_id, |player, clan| {
+        player.ally_id = clan.ally_id;
+        player.ally_crest_id = clan.ally_crest_id;
+    });
 }
 
 /// The clans of one alliance (Java `ClanTable.getClanAllies`).
@@ -412,19 +405,9 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
         }
     }
     // Both standing in a siege zone.
-    let both_in_siege = [requestor_oid, target_oid].iter().all(|&oid| {
-        world
-            .objects
-            .get_component::<data::model::components::space::Position>(&oid)
-            .is_some_and(|pos| {
-                world
-                    .data
-                    .zone_data
-                    .siege_residences_at(pos.x, pos.y, pos.z)
-                    .next()
-                    .is_some()
-            })
-    });
+    let both_in_siege = [requestor_oid, target_oid]
+        .iter()
+        .all(|&oid| crate::game_loop::clans::in_siege_zone(world, oid));
     if both_in_siege {
         send_sm_with(
             world,

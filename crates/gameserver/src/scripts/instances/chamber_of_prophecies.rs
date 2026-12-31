@@ -87,12 +87,7 @@ fn start_timer(ctx: &mut QuestCtx, name: &str, delay_ms: u64, npc: i32, repeatin
 impl ChamberOfProphecies {
     /// `player.getInstanceWorld()` when it is this template, else 0.
     fn world_of_player(ctx: &QuestCtx) -> i32 {
-        let world = ctx.player_instance();
-        if ctx.instance_template(world) == TEMPLATE_ID {
-            world
-        } else {
-            0
-        }
+        ctx.instance_of_template(ctx.player_instance(), TEMPLATE_ID)
     }
 
     /// `world.getNpc(id)`, 0 for Java's `null`.

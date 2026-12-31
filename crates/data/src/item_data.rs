@@ -201,8 +201,7 @@ impl ItemData {
     pub fn icon(&self, item_id: i32) -> &str {
         self.icons
             .get(&item_id)
-            .map(String::as_str)
-            .unwrap_or("icon.etc_question_mark_i00")
+            .map_or("icon.etc_question_mark_i00", String::as_str)
     }
 
     /// Every loaded template (Java `ItemData.getAllItems`), unordered.
@@ -223,37 +222,30 @@ impl ItemData {
     /// undeclared/unknown (Java's `ArmorType.NONE` default). Weapons/etc items
     /// report `None` — the armor condition only inspects chest/legs armor.
     pub fn armor_type(&self, item_id: i32) -> ArmorType {
-        self.armor_types
-            .get(&item_id)
-            .copied()
-            .unwrap_or(ArmorType::None)
+        self.armor_types.get(&item_id).copied().unwrap_or_default()
     }
 
     /// The item's `<set name="weapon_type"/>`, or `WeaponType::None` when
     /// undeclared/unknown (non-weapons report `None`). Read for the equipped
     /// weapon by the weapon-conditioned passive check.
     pub fn weapon_type(&self, item_id: i32) -> WeaponType {
-        self.weapon_types
-            .get(&item_id)
-            .copied()
-            .unwrap_or(WeaponType::None)
+        self.weapon_types.get(&item_id).copied().unwrap_or_default()
+    }
+
+    /// The soulshots and spiritshots one charge of the weapon consumes.
+    fn shot_counts(&self, item_id: i32) -> (i32, i32) {
+        self.weapon_shots.get(&item_id).copied().unwrap_or_default()
     }
 
     /// `Weapon.getSoulShotCount()` — shots consumed per soulshot charge; 0 when
     /// the weapon can't take soulshots (Java's default `_soulShotCount = 0`).
     pub fn soulshot_count(&self, weapon_item_id: i32) -> i32 {
-        self.weapon_shots
-            .get(&weapon_item_id)
-            .map(|s| s.0)
-            .unwrap_or(0)
+        self.shot_counts(weapon_item_id).0
     }
 
     /// `Weapon.getSpiritShotCount()` — shots consumed per spiritshot charge.
     pub fn spiritshot_count(&self, weapon_item_id: i32) -> i32 {
-        self.weapon_shots
-            .get(&weapon_item_id)
-            .map(|s| s.1)
-            .unwrap_or(0)
+        self.shot_counts(weapon_item_id).1
     }
 
     /// `Weapon.isAttackWeapon()`: false for the fishing rods and the flags,

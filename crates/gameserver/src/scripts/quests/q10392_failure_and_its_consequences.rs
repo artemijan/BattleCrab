@@ -3,6 +3,13 @@
 //! wants thirty Suspicious Fragments from the swamp tribes of Alligator
 //! Island, and Eli pays.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, Levels, NotRace},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, SetCond, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10392_FailureAndItsConsequences";
@@ -20,6 +27,30 @@ const FRAGMENT: i32 = 36709; // Suspicious Fragment
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "33859-10.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33859-09.htm"),
+    (
+        Finished(super::q10391_a_suspicious_helper::QUEST_NAME),
+        "33859-09.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33859-02.htm", Show),
+    ("33859-03.htm", Show),
+    ("33858-02.html", Show),
+    ("33858-03.html", Show),
+    ("33859-04.htm", Accept),
+    ("33859-07.html", Do(2, &[SetCond(3)])),
+    (
+        "33858-04.html",
+        Do(3, &[Finish, StoryReward, ExpSp(4175045, 559)]),
+    ),
+];
 
 pub struct Q10392FailureAndItsConsequences;
 
@@ -46,48 +77,12 @@ impl QuestScript for Q10392FailureAndItsConsequences {
         &[FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("33859-10.html".to_string());
-        }
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33859-09.htm") {
-            return Some(html);
-        }
-        (!ctx.other_quest_completed(crate::scripts::quests::q10391_a_suspicious_helper::QUEST_NAME))
-            .then(|| "33859-09.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33859-02.htm" | "33859-03.htm" | "33858-02.html" | "33858-03.html" => {
-                Some(event.to_string())
-            }
-            "33859-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                Some(event.to_string())
-            }
-            "33859-07.html" if ctx.is_cond(2) => {
-                ctx.set_cond(3, true);
-                Some(event.to_string())
-            }
-            "33858-04.html" if ctx.is_cond(3) => {
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                ctx.add_exp_and_sp(4175045, 559);
-                Some(event.to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

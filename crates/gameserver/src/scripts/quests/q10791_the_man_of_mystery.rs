@@ -11,8 +11,14 @@
 //! deleted whatever NPC the player was talking to; the port deletes only
 //! Kain.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Class, Finished, Levels, Race},
+    StartRule, TalkPage,
+    When::{At, Between, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quests::q10790_a_mercenary_helper::marauder_start_condition_html;
+use crate::scripts::quests::q10790_a_mercenary_helper::{ERTHEIA, MARAUDER, MAX_LEVEL, MIN_LEVEL};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10791_TheManOfMystery";
@@ -28,6 +34,25 @@ const NEEDLE_STAKATO_CAPTAIN: i32 = 27542;
 const NEEDLE_STAKATO: i32 = 27543;
 /// The captain's `scriptValue`: its five stakatos came already.
 const CALLED: &str = "Q10791_called";
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33847-01.htm"),
+    (ANY, Between(1, 2), "33847-05.html"),
+    (ANY, At(3), "33847-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "no_level.html"),
+    (Race(ERTHEIA), "noErtheia.html"),
+    (Class(MARAUDER), "no_quest.html"),
+    (
+        Finished(crate::scripts::quests::q10790_a_mercenary_helper::QUEST_NAME),
+        "restriction.html",
+    ),
+];
 
 pub struct Q10791TheManOfMystery;
 
@@ -89,13 +114,8 @@ impl QuestScript for Q10791TheManOfMystery {
         &[NEEDLE_STAKATO_CAPTAIN]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        marauder_start_condition_html(ctx).or_else(|| {
-            (!ctx.other_quest_completed(
-                crate::scripts::quests::q10790_a_mercenary_helper::QUEST_NAME,
-            ))
-            .then(|| "restriction.html".to_string())
-        })
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -105,14 +125,7 @@ impl QuestScript for Q10791TheManOfMystery {
         match event {
             "33847-02.htm" | "33847-03.htm" => {}
             "33847-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "thank" if ctx.npc_id == KAIN_VAN_HALTER => {
                 ctx.delete_npc();
@@ -128,19 +141,8 @@ impl QuestScript for Q10791TheManOfMystery {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            "33847-01.htm".to_string()
-        } else if ctx.is_started() {
-            match ctx.cond() {
-                1 | 2 => "33847-05.html".to_string(),
-                3 => "33847-06.html".to_string(),
-                _ => ctx.no_quest_html(),
-            }
-        } else {
-            ctx.already_completed_html()
-        })
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {

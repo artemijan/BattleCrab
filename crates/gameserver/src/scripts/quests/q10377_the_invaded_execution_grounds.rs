@@ -7,6 +7,7 @@
 //! step, the tombstones showed nothing, not even their own page, and Sylvain
 //! thanked an adventurer without a name.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, NO_QUEST, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10377_TheInvadedExecutionGrounds";
@@ -24,6 +25,9 @@ const HARLANS_ORDERS: i32 = 34972;
 const ENDRIGOS_REPORT: i32 = 34973;
 const MIN_LEVEL: i32 = 95;
 const THANK_YOU_FOR_SENDING_US_S1: i32 = 537755;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
 
 pub struct Q10377TheInvadedExecutionGrounds;
 
@@ -50,8 +54,8 @@ impl QuestScript for Q10377TheInvadedExecutionGrounds {
         &[HARLANS_ORDERS, ENDRIGOS_REPORT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -65,14 +69,7 @@ impl QuestScript for Q10377TheInvadedExecutionGrounds {
             | "hitsran_q10377_02.html"
             | "warden_roderik_q10377_02.html" => {}
             "sylvain_q10377_06.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 let name = ctx.player_name();
                 crate::game_loop::npc::say::npc_say_known_param(
                     ctx.world,

@@ -24,7 +24,8 @@ pub fn api_router() -> Router<AppState> {
         .nest("/admin/monitor", monitor::router())
         .nest("/admin/ip-bans", ip_bans::router())
         .nest("/admin/logs", logs::router())
-        .merge(status::router())
+        .route("/server/status", axum::routing::get(status::status))
+        .route("/health", axum::routing::get(status::health))
 }
 
 /// Resolves the session cookie to the master account that owns the session.
@@ -73,6 +74,15 @@ pub async fn require_admin(app: &AppState, headers: &HeaderMap) -> ApiResult<Acc
         return Err(ApiError::Forbidden);
     }
     Ok(account)
+}
+
+/// The GM audit record (DASHBOARD.md §16.5) of what an admin did here:
+/// `details`, with who and what kind of event it was.
+pub fn audit_admin(event: &str, actor: &Account, mut details: serde_json::Value) {
+    details["event"] = event.into();
+    details["source"] = "dashboard".into();
+    details["admin"] = actor.subject().into();
+    commons::audit::record(commons::audit::Category::GmAudit, details);
 }
 
 /// The longest address mail can be sent to (RFC 5321), and so the longest one

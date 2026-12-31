@@ -308,21 +308,10 @@ fn support_valid(
     ) else {
         return false;
     };
-    let s = scroll_tpl.etc_item_type;
-    let sup = support_tpl.etc_item_type;
     world.data.enchant.is_support_valid(
-        (
-            s.is_enchant_weapon(),
-            s.is_blessed(),
-            s.is_blessed_down(),
-            s.is_giant(),
-        ),
+        scroll_tpl.etc_item_type,
         support,
-        (
-            sup.support_is_weapon(),
-            sup.support_is_blessed(),
-            sup.support_is_giant(),
-        ),
+        support_tpl.etc_item_type,
         target,
         enchant,
         target_gates(world, item_id),
@@ -349,7 +338,7 @@ fn validity(world: &World, player: i32, scroll_oid: i32, item_oid: i32) -> bool 
     };
     world.data.enchant.is_target_valid(
         scroll,
-        scroll_tpl.etc_item_type.is_enchant_weapon(),
+        scroll_tpl.etc_item_type.enchant_traits().weapon,
         target,
         enchant,
         target_gates(world, item_id),
@@ -470,7 +459,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
 
     if !world.data.enchant.is_target_valid(
         &scroll,
-        etc.is_enchant_weapon(),
+        etc.enchant_traits().weapon,
         &target_tpl,
         current,
         target_gates(world, target_tpl.item_id),
@@ -498,27 +487,16 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
                 err(world);
                 return;
             };
-            let sup_etc = world
+            let support_type = world
                 .data
                 .item_data
                 .get(sid)
                 .map(|t| t.etc_item_type)
                 .unwrap_or_default();
-            let scroll_flags = (
-                etc.is_enchant_weapon(),
-                etc.is_blessed(),
-                etc.is_blessed_down(),
-                etc.is_giant(),
-            );
-            let support_flags = (
-                sup_etc.support_is_weapon(),
-                sup_etc.support_is_blessed(),
-                sup_etc.support_is_giant(),
-            );
             if !world.data.enchant.is_support_valid(
-                scroll_flags,
+                etc,
                 &sup,
-                support_flags,
+                support_type,
                 &target_tpl,
                 current,
                 target_gates(world, target_tpl.item_id),
@@ -870,8 +848,9 @@ fn apply_failure(
     etc: EtcItemType,
     target_tpl: &data::item_data::template::ItemTemplate,
 ) {
+    let scroll = etc.enchant_traits();
     // Safe scroll: level retained, nothing lost.
-    if etc.is_safe() {
+    if scroll.safe {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
@@ -910,8 +889,8 @@ fn apply_failure(
 
     // Blessed / blessed-down: the item survives; blessed resets to 0,
     // blessed-down drops by 1.
-    if etc.is_blessed() || etc.is_blessed_down() {
-        let new_level = if etc.is_blessed_down() {
+    if scroll.blessed || scroll.blessed_down {
+        let new_level = if scroll.blessed_down {
             (current - 1).max(0)
         } else {
             0
@@ -919,7 +898,7 @@ fn apply_failure(
         if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
             inv.set_item_enchant(item_oid, new_level);
         }
-        if etc.is_blessed_down() {
+        if scroll.blessed_down {
             crate::game_loop::helpers::send_message(
                 world,
                 client_id,

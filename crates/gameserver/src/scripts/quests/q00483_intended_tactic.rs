@@ -11,6 +11,7 @@
 //! first talk after the daily reset offers the quest (Java shows nothing),
 //! and the tenth truthful blood plays the middle sound.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quests::q10353_certification_of_value::TOKEN_OF_INSOLENCE_TOWER;
 
@@ -39,6 +40,9 @@ const TRUTHFUL_ONES_BLOOD: i32 = 17737;
 
 const MIN_LEVEL: i32 = 48;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33357-02.htm")];
+
 pub struct Q00483IntendedTactic;
 
 impl QuestScript for Q00483IntendedTactic {
@@ -61,8 +65,8 @@ impl QuestScript for Q00483IntendedTactic {
         &KILLS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "33357-02.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -72,14 +76,7 @@ impl QuestScript for Q00483IntendedTactic {
         match event {
             "33357-05.htm" | "33357-06.htm" | "33357-07.htm" => Some(event.to_string()),
             "33357-08.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 Some(event.to_string())
             }
             "endquest" if ctx.is_started() && ctx.is_cond(2) => {

@@ -1,5 +1,6 @@
 //! Quest and tutorial packets.
 
+use super::party::read_named;
 use commons::network::PacketReader;
 
 /// Port of `clientpackets/RequestTutorialLinkHtml` (`dS`): a `link` click in
@@ -10,11 +11,8 @@ pub struct RequestTutorialLinkHtml {
 
 impl RequestTutorialLinkHtml {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        let _unused = r.read_i32()?;
-        Some(Self {
-            bypass: r.read_string()?,
-        })
+        let after_unused_int = body_after_opcode.get(4..)?;
+        read_named(after_unused_int, |bypass| Self { bypass })
     }
 }
 
@@ -26,10 +24,7 @@ pub struct RequestTutorialPassCmd {
 
 impl RequestTutorialPassCmd {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        Some(Self {
-            bypass: r.read_string()?,
-        })
+        read_named(body_after_opcode, |bypass| Self { bypass })
     }
 }
 
@@ -42,10 +37,8 @@ pub struct RequestTutorialQuestionMark {
 impl RequestTutorialQuestionMark {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
-        let _mark_type = r.read_u8()?;
-        Some(Self {
-            number: r.read_i32()?,
-        })
+        r.read_u8()?; // the mark type
+        r.read_i32().map(|number| Self { number })
     }
 }
 
@@ -56,9 +49,7 @@ pub struct RequestQuestAbort {
 
 impl RequestQuestAbort {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        Some(Self {
-            quest_id: r.read_i32()?,
-        })
+        let [quest_id] = PacketReader::new(body_after_opcode).read_i32_array()?;
+        Some(Self { quest_id })
     }
 }

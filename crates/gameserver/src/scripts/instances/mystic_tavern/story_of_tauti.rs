@@ -107,6 +107,16 @@ const Q833: &str = "Q00833_DevilsTreasureTauti";
 /// On the archangel of the last fight, above what the first one counts.
 const LAST: i32 = 2;
 
+const ENTER_ZONE_IDS: &[i32] = &[
+    FLAME_FLOWER_ZONE,
+    START_ZONE,
+    SCORPION_ZONE,
+    GOLEM_ZONE,
+    TOMBSTONE_ZONE,
+    ANGEL_ZONE,
+    SCARAB_ZONE,
+];
+
 pub struct StoryOfTauti;
 
 /// A timer of the instance.
@@ -153,7 +163,7 @@ fn leads(ctx: &QuestCtx) -> bool {
     ctx.leads_party() || crate::game_loop::helpers::is_gm(ctx.world, ctx.player)
 }
 
-fn banner(ctx: &QuestCtx, world: i32, line: i32) {
+fn banner(ctx: &mut QuestCtx, world: i32, line: i32) {
     ctx.instance_screen_message_npc_string(world, line, BOTTOM_RIGHT, 10_000, false, &[]);
 }
 
@@ -479,15 +489,7 @@ impl QuestScript for StoryOfTauti {
         &[FLAME_FLOWER, SEAL_TOMBSTONE]
     }
     fn enter_zone_ids(&self) -> &[i32] {
-        &[
-            FLAME_FLOWER_ZONE,
-            START_ZONE,
-            SCORPION_ZONE,
-            GOLEM_ZONE,
-            TOMBSTONE_ZONE,
-            ANGEL_ZONE,
-            SCARAB_ZONE,
-        ]
+        ENTER_ZONE_IDS
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {

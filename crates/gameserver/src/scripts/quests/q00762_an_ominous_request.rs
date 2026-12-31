@@ -8,10 +8,18 @@
 //! once. Round 22: the offer after the daily reset checks the start
 //! conditions.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
-use data::model::quest::state;
-use network::server_packets::quest_sounds;
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::{Category, Levels, NotRace},
+    DONE_FOR_TODAY,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::Run,
+    TalkPage,
+    When::{At, Created, DoneToday, Started},
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::mercenary_daily::{self, MIN_LEVEL};
 
 pub const QUEST_NAME: &str = "Q00762_AnOminousRequest";
 
@@ -59,25 +67,41 @@ const MONSTERS: [i32; 38] = [
 // Items
 const BONE: i32 = 36670; // Monster Bone
 const BLOOD: i32 = 36671; // Monster Blood
-const STEEL_DOOR_BOX: i32 = 37391; // Steel Door Guild Reward Box (Low-grade)
-/// Minimum blood count, exp, sp and boxes, best first.
-const REWARD: [(i64, i64, i64, i64); 10] = [
-    (900, 141_403_500, 33_930, 10),
-    (800, 127_263_150, 30_537, 9),
-    (700, 113_122_800, 27_144, 8),
-    (600, 98_982_450, 23_751, 7),
-    (500, 84_842_100, 20_358, 6),
-    (400, 70_701_750, 16_965, 5),
-    (300, 56_546_400, 13_572, 4),
-    (200, 42_421_050, 10_179, 3),
-    (100, 28_280_700, 6789, 2),
-    (0, 14_140_350, 3393, 1),
-];
-const MIN_LEVEL: i32 = 65;
 const MAX_LEVEL: i32 = 70;
 const ERTHEIA: i32 = 6;
 const CLASS_GROUP: &str = "MAGE_GROUP";
-const YOU_CAN_GATHER_MORE: i32 = 1802544;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "31522-10.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "31522-11.htm"),
+    (Category(CLASS_GROUP), "31522-11.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    // Java offers `01` straight after the reset, past the start
+    // conditions (race, level band, mage group) the dispatcher reads
+    // for every other new quest; the port reads them here too, as
+    // round 7 did for 764.
+    (ANY, DoneToday, DONE_FOR_TODAY),
+    (ANY, Created, "31522-01.htm"),
+    (ANY, At(1), "31522-05.html"),
+    (ANY, Started, "31522-06.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("31522-02.htm", Show),
+    ("31522-03.htm", Show),
+    ("31522-07.html", Show),
+    ("31522-08.html", Show),
+    ("31522-04.htm", Accept),
+    (
+        "31522-09.html",
+        Do(2, &[Run(|ctx| mercenary_daily::pay(ctx, BLOOD))]),
+    ),
+];
 
 pub struct Q00762AnOminousRequest;
 
@@ -104,86 +128,19 @@ impl QuestScript for Q00762AnOminousRequest {
         &[BONE, BLOOD]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("31522-10.html".to_string());
-        }
-        let refused =
-            ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "").is_some() || !ctx.is_in_category(CLASS_GROUP);
-        refused.then(|| "31522-11.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "31522-02.htm" | "31522-03.htm" | "31522-07.html" | "31522-08.html" => {}
-            "31522-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "31522-09.html" if ctx.is_started() && ctx.is_cond(2) => {
-                let count = ctx.quest_items_count(BLOOD);
-                let &(_, exp, sp, boxes) = REWARD.iter().find(|r| count >= r.0)?;
-                if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(exp, sp);
-                }
-                ctx.give_items(STEEL_DOOR_BOX, boxes);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            // Java offers `01` straight after the reset, past the start
-            // conditions (race, level band, mage group) the dispatcher reads
-            // for every other new quest; the port reads them here too, as
-            // round 7 did for 764.
-            if let Some(html) = self.start_condition_html(ctx) {
-                return Some(html);
-            }
-        }
-        Some(
-            if ctx.is_created() {
-                "31522-01.htm"
-            } else if ctx.is_cond(1) {
-                "31522-05.html"
-            } else {
-                "31522-06.html"
-            }
-            .to_string(),
-        )
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || ctx.cond() > 2 || ctx.roll(100) >= 15 {
-            return;
-        }
-        if ctx.quest_items_count(BONE) < 50 {
-            ctx.give_items(BONE, 1);
-            ctx.play_sound(quest_sounds::ITEMGET);
-            if ctx.quest_items_count(BONE) >= 50 {
-                ctx.set_cond(2, true);
-                ctx.send_screen_message_npc_string(YOU_CAN_GATHER_MORE, TOP_CENTER, 6000);
-            }
-        } else {
-            ctx.give_items(BLOOD, 1);
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        mercenary_daily::gather(ctx, BONE, BLOOD);
     }
 }

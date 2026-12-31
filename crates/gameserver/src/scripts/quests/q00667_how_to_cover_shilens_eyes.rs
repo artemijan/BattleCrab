@@ -8,9 +8,10 @@
 //! that nothing spawns, so the grand bosses count too. F233: the whole command
 //! channel gets credit, for those two take 98 players at the least.
 
+use crate::game_loop::quests::tables::DONE_FOR_TODAY;
+use crate::game_loop::quests::tables::QUEST_ACCEPT;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::enums::Faction;
-use data::model::quest::state;
 
 const ARCTURUS: i32 = 34267;
 const COLIN: i32 = 30703;
@@ -61,27 +62,14 @@ impl QuestScript for Q00667HowToCoverShilensEyes {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event != "quest_accept"
-            || !ctx.has_qs()
-            || !ctx.is_created()
-            || self.start_condition_html(ctx).is_some()
-        {
-            return None;
-        }
-        ctx.start_quest();
+        ctx.press(QUEST_ACCEPT, event)?;
         Some(page(ctx, 5))
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today(DONE_FOR_TODAY) {
+            return Some(answer);
         }
         let number = match ctx.cond() {
             _ if ctx.is_created() => 1,

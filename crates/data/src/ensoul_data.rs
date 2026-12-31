@@ -101,8 +101,7 @@ impl EnsoulData {
                     };
                     match name.as_ref() {
                         "fee" => {
-                            let grade =
-                                CrystalType::from_name(xml::attr_str(e, "crystalType").as_deref());
+                            let grade = xml::attr_parse(e, "crystalType").unwrap_or_default();
                             fee = Some((grade, EnsoulFee::default(), false));
                         }
                         "first" | "secondary" | "third" => {

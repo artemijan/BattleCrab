@@ -8,6 +8,10 @@
 //! many as one cared to ask for. They give them once to each character.
 
 use crate::game_loop::helpers::{player_var_int, set_player_var_int};
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, LevelIn},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10560_way_of_wandering_knight::{
     BLESSED_SPIRITSHOT_R, HERPHAH, LEVELS, PA_ART_OF_SEDUCTION, PENNY,
@@ -20,6 +24,12 @@ pub const QUEST_NAME: &str = "Q10561_AcrossTheDeathLine";
 const TALISMAN_DESTRUCTION: i32 = 34985;
 /// The player variable of one who has had Penny's points.
 const POINTS_GIVEN: &str = "Q10561_POINTS_GIVEN";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (LevelIn(LEVELS), "noLevel.html"),
+    (Finished(WANDERING_KNIGHT), "34362-99.html"),
+];
 
 pub struct Q10561AcrossTheDeathLine;
 
@@ -40,11 +50,8 @@ impl QuestScript for Q10561AcrossTheDeathLine {
         &[HERPHAH, PENNY]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if !LEVELS.contains(&ctx.player_level()) {
-            return Some("noLevel.html".to_string());
-        }
-        (!ctx.other_quest_completed(WANDERING_KNIGHT)).then(|| "34362-99.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

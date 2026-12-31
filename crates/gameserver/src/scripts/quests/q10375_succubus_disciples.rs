@@ -4,6 +4,13 @@
 //! with the party, once, from 80 after "That Place, Succubus". F176 on the
 //! start button.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::SetCond,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -27,6 +34,20 @@ fn disciples(ctx: &QuestCtx) -> [i32; 2] {
         _ => [0, 0],
     }
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "noLevel.html"),
+    (Finished("Q10374_ThatPlaceSuccubus"), "restriction.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32140-02.htm", Show),
+    ("32140-06.html", Accept),
+    ("32140-04.html", Do(2, &[SetCond(3)])),
+];
+
 pub struct Q10375SuccubusDisciples;
 
 impl QuestScript for Q10375SuccubusDisciples {
@@ -59,38 +80,12 @@ impl QuestScript for Q10375SuccubusDisciples {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("noLevel.html".to_string())
-        } else if !ctx.other_quest_completed("Q10374_ThatPlaceSuccubus") {
-            Some("restriction.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32140-02.htm" => {}
-            "32140-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "32140-04.html" if ctx.is_cond(2) => {
-                ctx.set_cond(3, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

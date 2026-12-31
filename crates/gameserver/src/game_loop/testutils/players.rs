@@ -416,9 +416,7 @@ pub(crate) fn ingame_player_access(
 /// `1 + Rnd.get(-r, r)/100`, so any test that compares two hits has to remove
 /// it or compare a distribution.
 pub(crate) fn zero_random_damage(world: &mut World, oid: i32) {
-    if let Some(cs) = world.objects.get_component_mut::<CombatStats>(&oid) {
-        cs.random_dmg = 0;
-    }
+    world.comp_edit(oid, |cs: &mut CombatStats| cs.random_dmg = 0);
 }
 
 // Helpers several test files used to carry their own copy of.

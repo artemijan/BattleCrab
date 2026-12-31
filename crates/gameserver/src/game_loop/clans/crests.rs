@@ -1,5 +1,6 @@
 use super::ally_clan_ids;
 use super::clan_membership;
+use super::clan_skills::sync_members;
 use super::online_members;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::helpers::send_to_client;
@@ -114,18 +115,10 @@ pub(super) fn remove_crest(world: &mut World, crest_id: i32) {
 /// `clan_crest_large_id` with the clan and re-broadcast their
 /// UserInfo/CharInfo — `Clan.changeClanCrest`'s `for (member : getOnlineMembers()) broadcastUserInfo()`.
 fn refresh_clan_crest_on_members(world: &mut World, clan_id: i32) {
-    let (crest_id, crest_large_id) = world
-        .clans
-        .get(&clan_id)
-        .map(|c| (c.crest_id, c.crest_large_id))
-        .unwrap_or((0, 0));
-    for oid in online_members(world, clan_id) {
-        if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-            p.clan_crest_id = crest_id;
-            p.clan_crest_large_id = crest_large_id;
-        }
-        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
-    }
+    sync_members(world, clan_id, |player, clan| {
+        player.clan_crest_id = clan.crest_id;
+        player.clan_crest_large_id = clan.crest_large_id;
+    });
 }
 
 /// The crest bitmap after its length. A negative length is `None`: Java's

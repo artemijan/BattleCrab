@@ -25,6 +25,7 @@
 //! Interlude port also treated every `getLevel <= 1`, `skillLevel == 1` entry
 //! as auto-granted, which on this dist would hand Orc Mystics Chill Flame.
 
+use enum_ordinalize::Ordinalize;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::xml;
@@ -48,70 +49,53 @@ const EXPERTISE_SKILL_ID: i32 = 239;
 /// the one skill `DivineInspirationSpBookNeeded` can waive the book for.
 pub const DIVINE_INSPIRATION_SKILL_ID: i32 = 1405;
 
+/// A player's skills: id → level.
+pub type KnownSkills = FxHashMap<i32, i32>;
+
 /// Java `AcquireSkillType`, by its wire id.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Ordinalize)]
+#[repr(i32)]
+#[ordinalize(ordinal(pub const fn id, doc = "Java `getId()`."))]
+#[ordinalize(from_ordinal(pub const fn from_id, doc = "`getAcquireSkillType(id)`; `None` where Java answers null."))]
 pub enum AcquireSkillType {
-    Class,
-    Dummy,
-    Pledge,
-    Subpledge,
-    Transform,
-    Transfer,
-    Subclass,
-    Collect,
-    Fishing,
-    Revelation,
-    RevelationDualclass,
-    Dualclass,
-    Alchemy,
-}
-
-impl AcquireSkillType {
-    /// `getAcquireSkillType(id)`; `None` where Java answers null.
-    pub fn from_id(id: i32) -> Option<Self> {
-        Some(match id {
-            0 => Self::Class,
-            1 => Self::Dummy,
-            2 => Self::Pledge,
-            3 => Self::Subpledge,
-            4 => Self::Transform,
-            5 => Self::Transfer,
-            6 => Self::Subclass,
-            7 => Self::Collect,
-            10 => Self::Fishing,
-            11 => Self::Revelation,
-            12 => Self::RevelationDualclass,
-            13 => Self::Dualclass,
-            140 => Self::Alchemy,
-            _ => return None,
-        })
-    }
-
-    pub fn id(self) -> i32 {
-        match self {
-            Self::Class => 0,
-            Self::Dummy => 1,
-            Self::Pledge => 2,
-            Self::Subpledge => 3,
-            Self::Transform => 4,
-            Self::Transfer => 5,
-            Self::Subclass => 6,
-            Self::Collect => 7,
-            Self::Fishing => 10,
-            Self::Revelation => 11,
-            Self::RevelationDualclass => 12,
-            Self::Dualclass => 13,
-            Self::Alchemy => 140,
-        }
-    }
+    Class = 0,
+    Dummy = 1,
+    Pledge = 2,
+    Subpledge = 3,
+    Transform = 4,
+    Transfer = 5,
+    Subclass = 6,
+    Collect = 7,
+    Fishing = 10,
+    Revelation = 11,
+    RevelationDualclass = 12,
+    Dualclass = 13,
+    Alchemy = 140,
 }
 
 /// `oldSkill == null ? level == 1 : oldSkill.level == level - 1`.
-fn next_level_of(known: &FxHashMap<i32, i32>, s: &SkillLearn) -> bool {
+fn next_level_of(known: &KnownSkills, s: &SkillLearn) -> bool {
     match known.get(&s.skill_id) {
         Some(&old) => old == s.skill_level - 1,
         None => s.skill_level == 1,
     }
+}
+
+/// The entries of `tree` that raise a skill by one level, or start it.
+fn next_levels<'a>(tree: &'a [SkillLearn], known: &KnownSkills) -> Vec<&'a SkillLearn> {
+    tree.iter().filter(|s| next_level_of(known, s)).collect()
+}
+
+/// The entries of `tree` for skills the player does not know.
+fn unknown_skills<'a>(tree: &'a [SkillLearn], known: &KnownSkills) -> Vec<&'a SkillLearn> {
+    tree.iter()
+        .filter(|s| !known.contains_key(&s.skill_id))
+        .collect()
+}
+
+/// Whether a list of `(id, level)` grants has the skill.
+fn lists_skill(grants: &[(i32, i32)], skill_id: i32) -> bool {
+    grants.iter().any(|&(id, _)| id == skill_id)
 }
 
 /// `skill.getRaces().isEmpty() || skill.getRaces().contains(race)`.
@@ -129,7 +113,7 @@ pub struct Learner<'a> {
     pub class_id: i32,
     pub level: i32,
     /// `player.getSkills()`: id → level.
-    pub known: &'a FxHashMap<i32, i32>,
+    pub known: &'a KnownSkills,
     /// `isInCategory(SIXTH_CLASS_GROUP) && (race != ERTHEIA ||
     /// isDualClassActive())`.
     pub awakened: bool,
@@ -557,10 +541,7 @@ impl SkillTreeData {
     /// revoked, would keep the skills forever, because nothing re-derives a row
     /// that is already there.
     pub fn is_hero_or_noble_skill(&self, skill_id: i32) -> bool {
-        self.hero_skills
-            .iter()
-            .chain(&self.noble_skills)
-            .any(|(id, _)| *id == skill_id)
+        lists_skill(&self.hero_skills, skill_id) || lists_skill(&self.noble_skills, skill_id)
     }
 
     /// Whether `skill_id` came from a GM tree. Read by the persistence flush:
@@ -569,10 +550,7 @@ impl SkillTreeData {
     /// forever, least of all after the config is turned back off. Same shape
     /// as the transform-skill filter that flush already has.
     pub fn is_gm_skill(&self, skill_id: i32) -> bool {
-        self.gm_skills
-            .iter()
-            .chain(&self.gm_aura_skills)
-            .any(|(id, _)| *id == skill_id)
+        lists_skill(&self.gm_skills, skill_id) || lists_skill(&self.gm_aura_skills, skill_id)
     }
 
     /// `PlayerClass.getNextClasses()`: the classes that advance from this
@@ -710,7 +688,7 @@ impl SkillTreeData {
     fn available_with<'a>(
         &'a self,
         learner: &Learner,
-        existing: &FxHashMap<i32, i32>,
+        existing: &KnownSkills,
         flags: AvailableFlags,
         replaced: &dyn Fn(i32) -> bool,
         max_skill_level: &dyn Fn(i32) -> i32,
@@ -750,12 +728,7 @@ impl SkillTreeData {
     /// Java `SkillTreeData.hasAvailableSkills`: some complete-tree entry the
     /// level reaches is one level past what is known. No auto-get, forgotten
     /// scroll or Divine Inspiration entry counts.
-    pub fn has_available_skills(
-        &self,
-        class_id: i32,
-        level: i32,
-        known: &FxHashMap<i32, i32>,
-    ) -> bool {
+    pub fn has_available_skills(&self, class_id: i32, level: i32, known: &KnownSkills) -> bool {
         self.complete_entries(class_id).into_iter().any(|s| {
             s.skill_id != DIVINE_INSPIRATION_SKILL_ID
                 && !s.auto_get
@@ -806,7 +779,7 @@ impl SkillTreeData {
     fn drop_removed_by_known(
         &self,
         class_id: i32,
-        known: &FxHashMap<i32, i32>,
+        known: &KnownSkills,
         out: &mut Vec<&SkillLearn>,
     ) {
         let entries = self.complete_entries(class_id);
@@ -905,7 +878,7 @@ impl SkillTreeData {
         &self,
         class_id: i32,
         level: i32,
-        known: &FxHashMap<i32, i32>,
+        known: &KnownSkills,
         include_required_items: bool,
         include_divine_inspiration: bool,
     ) -> Vec<Skill> {
@@ -1049,7 +1022,7 @@ impl SkillTreeData {
     /// `getAvailableFishingSkills`.
     pub fn available_fishing(
         &self,
-        known: &FxHashMap<i32, i32>,
+        known: &KnownSkills,
         level: i32,
         race: i32,
     ) -> Vec<&SkillLearn> {
@@ -1062,19 +1035,8 @@ impl SkillTreeData {
 
     /// `getAvailableRevelationSkills(player, BASECLASS | DUALCLASS)`: every
     /// entry of a skill the player does not know.
-    pub fn available_revelation(
-        &self,
-        known: &FxHashMap<i32, i32>,
-        dual: bool,
-    ) -> Vec<&SkillLearn> {
-        self.revelation
-            .get(if dual { "DUALCLASS" } else { "BASECLASS" })
-            .map(|t| {
-                t.iter()
-                    .filter(|s| !known.contains_key(&s.skill_id))
-                    .collect()
-            })
-            .unwrap_or_default()
+    pub fn available_revelation(&self, known: &KnownSkills, dual: bool) -> Vec<&SkillLearn> {
+        unknown_skills(self.all_revelation(dual), known)
     }
 
     /// `getAllRevelationSkills`.
@@ -1096,7 +1058,7 @@ impl SkillTreeData {
 
     /// The ability-tree entries `known` holds at exactly their level: the
     /// count and list `ExAcquireAPSkillList` and `restoreSkills` take.
-    pub fn known_ability_skills(&self, known: &FxHashMap<i32, i32>) -> Vec<(i32, i32)> {
+    pub fn known_ability_skills(&self, known: &KnownSkills) -> Vec<(i32, i32)> {
         self.ability
             .iter()
             .filter(|s| known.get(&s.skill_id) == Some(&s.skill_level))
@@ -1105,7 +1067,7 @@ impl SkillTreeData {
     }
 
     /// `getAvailableAlchemySkills`.
-    pub fn available_alchemy(&self, known: &FxHashMap<i32, i32>, level: i32) -> Vec<&SkillLearn> {
+    pub fn available_alchemy(&self, known: &KnownSkills, level: i32) -> Vec<&SkillLearn> {
         self.alchemy
             .iter()
             .filter(|s| s.learned_by_npc && level >= s.get_level && next_level_of(known, s))
@@ -1113,28 +1075,14 @@ impl SkillTreeData {
     }
 
     /// `getAvailableCollectSkills`.
-    pub fn available_collect(&self, known: &FxHashMap<i32, i32>) -> Vec<&SkillLearn> {
-        self.collect
-            .iter()
-            .filter(|s| next_level_of(known, s))
-            .collect()
+    pub fn available_collect(&self, known: &KnownSkills) -> Vec<&SkillLearn> {
+        next_levels(&self.collect, known)
     }
 
     /// `getAvailableTransferSkills`: the class's transfer entries for skills
     /// the player does not know.
-    pub fn available_transfer(
-        &self,
-        known: &FxHashMap<i32, i32>,
-        class_id: i32,
-    ) -> Vec<&SkillLearn> {
-        self.transfer
-            .get(&class_id)
-            .map(|t| {
-                t.iter()
-                    .filter(|s| !known.contains_key(&s.skill_id))
-                    .collect()
-            })
-            .unwrap_or_default()
+    pub fn available_transfer(&self, known: &KnownSkills, class_id: i32) -> Vec<&SkillLearn> {
+        unknown_skills(self.transfer_tree(class_id), known)
     }
 
     /// Whether the class has a transfer tree (`_transferSkillTrees.containsKey`).
@@ -1150,7 +1098,7 @@ impl SkillTreeData {
     /// `getAvailableTransformSkills`.
     pub fn available_transform(
         &self,
-        known: &FxHashMap<i32, i32>,
+        known: &KnownSkills,
         level: i32,
         race: i32,
     ) -> Vec<&SkillLearn> {
@@ -1204,15 +1152,12 @@ impl SkillTreeData {
     }
 
     /// `getAvailableSubClassSkills`.
-    pub fn available_sub_class(&self, known: &FxHashMap<i32, i32>) -> Vec<&SkillLearn> {
-        self.sub_class
-            .iter()
-            .filter(|s| next_level_of(known, s))
-            .collect()
+    pub fn available_sub_class(&self, known: &KnownSkills) -> Vec<&SkillLearn> {
+        next_levels(&self.sub_class, known)
     }
 
     /// `getAvailableDualClassSkills`, sorted by skill id.
-    pub fn available_dual_class(&self, known: &FxHashMap<i32, i32>) -> Vec<&SkillLearn> {
+    pub fn available_dual_class(&self, known: &KnownSkills) -> Vec<&SkillLearn> {
         let mut out: Vec<&SkillLearn> = self
             .dual_class
             .iter()
@@ -1249,7 +1194,7 @@ impl SkillTreeData {
         &self,
         class_id: i32,
         level: i32,
-        known: &FxHashMap<i32, i32>,
+        known: &KnownSkills,
     ) -> Vec<(i32, Option<i32>)> {
         let entries = self.complete_entries(class_id);
         if entries.is_empty() {
@@ -1380,7 +1325,7 @@ fn parse_file(path: &std::path::Path) -> Vec<TreeBlock> {
                     kind: attr_str(&e, "type").unwrap_or_default(),
                     class_id: attr_i32(&e, "classId"),
                     parent_class_id: attr_i32(&e, "parentClassId"),
-                    race: attr_str(&e, "race").and_then(|r| crate::enums::Race::from_name(&r)),
+                    race: attr_str(&e, "race").and_then(|r| r.parse().ok()),
                     sub_type: attr_str(&e, "subType"),
                     skills: Vec::new(),
                 });
@@ -1434,7 +1379,7 @@ fn parse_file(path: &std::path::Path) -> Vec<TreeBlock> {
                 let text = text.trim();
                 match text_child.as_deref() {
                     Some("race") => {
-                        if let Some(race) = crate::enums::Race::from_name(text) {
+                        if let Ok(race) = text.parse() {
                             learn.races.push(race);
                         }
                     }

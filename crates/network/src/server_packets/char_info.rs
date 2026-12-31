@@ -1,41 +1,30 @@
 //! `CharInfo` (how a player appears to others) and `DeleteObject`.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, U8},
+    Opcode, PacketWriter,
+};
+
 use data::model::inventory::PaperdollSlot;
 
 /// Port of `serverpackets/ExNewSkillToLearnByLevelUp` — no body.
 pub fn ex_new_skill_to_learn_by_level_up() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_NEW_SKILL_TO_LEARN_BY_LEVEL_UP);
-    w.into_bytes()
+    opcodes::EX_NEW_SKILL_TO_LEARN_BY_LEVEL_UP.packet(&[])
 }
 
 /// Port of `serverpackets/ExVoteSystemInfo` — the recommendation panel state.
 /// The bonus fields (`bonusTime`/`bonusVal`/`bonusType`) are always 0, as
 /// Java's constructor hard-codes them.
 pub fn ex_vote_system_info(rec_left: i32, rec_have: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_VOTE_SYSTEM_INFO);
-    w.write_i32(rec_left);
-    w.write_i32(rec_have);
-    w.write_i32(0); // bonus time
-    w.write_i32(0); // bonus value
-    w.write_i32(0); // bonus type
-    w.into_bytes()
+    opcodes::EX_VOTE_SYSTEM_INFO.ints(&[rec_left, rec_have, 0, 0, 0])
 }
 
 /// Port of `serverpackets/DeleteObject` — removes an object from the client's
-/// screen when it leaves the observer's known area.
+/// screen when it leaves the observer's known area. The last byte is Java's
+/// unexplained "c2".
 pub fn delete_object(object_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::DELETE_OBJECT);
-    w.write_i32(object_id);
-    w.write_u8(0); // c2
-    w.into_bytes()
+    opcodes::DELETE_OBJECT.packet(&[I32(object_id), U8(0)])
 }
 
 /// `CharInfo.PAPERDOLL_ORDER` — the 12-slot equipment view other clients get

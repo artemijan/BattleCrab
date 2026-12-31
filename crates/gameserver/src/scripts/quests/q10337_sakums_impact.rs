@@ -8,6 +8,15 @@
 //! quest log under id 27458, as Java writes it ("Somehow quest log react on
 //! bad ID, maybe client bug").
 
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::{Levels, NotRace},
+    Press::{AcceptWith, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, SetCondQuietly},
+    TalkPage,
+    When::{At, Between, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -31,6 +40,37 @@ const ERTHEIA: i32 = 6;
 
 /// The counters (by the id each is stored under) and their caps.
 const COUNTERS: [(i32, i32); 3] = [(SKELETON_WARRIOR, 15), (RUIN_IMP, 20), (SCAVENGER_BAT, 25)];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(NotRace(ERTHEIA), ""), (Levels(MIN_LEVEL, MAX_LEVEL), "")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("31795-02.htm", Show),
+    ("33178-02.html", Show),
+    // arrow hack
+    (
+        "31795-03.html",
+        AcceptWith(&[SetCondQuietly(2), SetCondQuietly(1)]),
+    ),
+    ("33178-03.html", Do(1, &[SetCondQuietly(2)])),
+    ("33510-04.html", Do(3, &[ExpSp(1000000, 156), Finish])),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ADVENTURE_GUILDSMAN, Created, "31795-01.htm"),
+    (ADVENTURE_GUILDSMAN, Between(1, 3), "31795-04.html"),
+    (ADVENTURE_GUILDSMAN, Completed, "31795-05.html"),
+    (SILVAN, At(1), "33178-01.html"),
+    (SILVAN, At(2), "33178-04.html"),
+    (SILVAN, At(3), "33178-05.html"),
+    (SILVAN, Completed, "33178-06.html"),
+    (LEF, At(1), "33510-01.html"),
+    (LEF, At(2), "33510-02.html"),
+    (LEF, At(3), "33510-03.html"),
+    (ANY, Completed, "33510-05.html"),
+];
 
 pub struct Q10337SakumsImpact;
 
@@ -64,45 +104,12 @@ impl QuestScript for Q10337SakumsImpact {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some(String::new());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "31795-02.htm" | "33178-02.html" => Some(event.to_string()),
-            "31795-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                    ctx.set_cond(2, false); // arrow hack
-                    ctx.set_cond(1, false);
-                }
-                Some(event.to_string())
-            }
-            "33178-03.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, false);
-                Some(event.to_string())
-            }
-            "33510-04.html" if ctx.is_cond(3) => {
-                ctx.add_exp_and_sp(1000000, 156);
-                ctx.exit_quest(false, true);
-                Some(event.to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -129,36 +136,8 @@ impl QuestScript for Q10337SakumsImpact {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let mut html = ctx.no_quest_html();
-        if ctx.is_created() {
-            if ctx.npc_id == ADVENTURE_GUILDSMAN {
-                html = "31795-01.htm".to_string();
-            }
-        } else if ctx.is_started() {
-            let page = match (ctx.npc_id, ctx.cond()) {
-                (ADVENTURE_GUILDSMAN, 1..=3) => Some("31795-04.html"),
-                (SILVAN, 1) => Some("33178-01.html"),
-                (SILVAN, 2) => Some("33178-04.html"),
-                (SILVAN, 3) => Some("33178-05.html"),
-                (LEF, 1) => Some("33510-01.html"),
-                (LEF, 2) => Some("33510-02.html"),
-                (LEF, 3) => Some("33510-03.html"),
-                _ => None,
-            };
-            if let Some(page) = page {
-                html = page.to_string();
-            }
-        } else {
-            html = match ctx.npc_id {
-                ADVENTURE_GUILDSMAN => "31795-05.html",
-                SILVAN => "33178-06.html",
-                _ => "33510-05.html",
-            }
-            .to_string();
-        }
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

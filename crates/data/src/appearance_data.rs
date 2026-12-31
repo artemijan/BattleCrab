@@ -2,6 +2,7 @@
 //! `model/item/appearance/*`: the appearance stones that change how an item
 //! looks. The runtime is `game_loop::items::appearance`.
 
+use commons::util::push_unique;
 use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
@@ -16,7 +17,18 @@ const FILE: &str = "data/AppearanceStones.xml";
 
 /// Java `AppearanceType`; the ordinal is what `ExChooseShapeShiftingItem`
 /// writes.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum AppearanceType {
     #[default]
     None,
@@ -39,7 +51,9 @@ pub enum AppearanceType {
     Ord,
     serde::Serialize,
     serde::Deserialize,
+    strum::EnumString,
 )]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum AppearanceTargetType {
     #[default]
     None,
@@ -50,7 +64,18 @@ pub enum AppearanceTargetType {
 }
 
 /// Java `AppearanceHandType`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum HandType {
     #[default]
     None,
@@ -59,11 +84,23 @@ pub enum HandType {
 }
 
 /// Java `AppearanceMagicType` (its `PHYISICAL` spelling is the XML value).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum MagicType {
     #[default]
     None,
     Magical,
+    #[strum(serialize = "PHYISICAL")]
     Physical,
 }
 
@@ -118,12 +155,6 @@ impl AppearanceStone {
         if !self.target_types.contains(&t) {
             self.target_types.push(t);
             self.target_types.sort();
-        }
-    }
-
-    fn add_body_part(&mut self, mask: i64) {
-        if !self.body_parts.contains(&mask) {
-            self.body_parts.push(mask);
         }
     }
 
@@ -197,10 +228,10 @@ pub struct AppearanceData {
 impl AppearanceData {
     pub fn load_from(file_path: &str, items: &ItemData) -> Self {
         let mut data = Self::default();
-        match std::fs::read_to_string(format!("{file_path}{FILE}")) {
-            Ok(content) => data.parse(&content, items),
-            Err(e) => tracing::warn!("AppearanceItemData: cannot read {FILE}: {e}"),
-        }
+        data.parse(
+            &xml::read_or_warn("AppearanceItemData", file_path, FILE),
+            items,
+        );
         info!("AppearanceItemData: Loaded {} stones.", data.stones.len());
         data
     }
@@ -277,16 +308,18 @@ impl AppearanceData {
                     };
                     let text = t.into_inner().trim().to_string();
                     match name {
-                        "grade" => stone.add_crystal(CrystalType::from_name(Some(&text))),
-                        "targetType" => stone.add_target(target_type(&text)),
-                        "bodyPart" => stone.add_body_part(crate::item_data::slot_mask(&text)),
+                        "grade" => stone.add_crystal(text.parse().unwrap_or_default()),
+                        "targetType" => stone.add_target(text.parse().unwrap_or_default()),
+                        "bodyPart" => {
+                            push_unique(&mut stone.body_parts, crate::item_data::slot_mask(&text))
+                        }
                         "race" => {
-                            if let Some(r) = Race::from_name(&text) {
+                            if let Ok(r) = text.parse() {
                                 stone.races.push(r);
                             }
                         }
                         "raceNot" => {
-                            if let Some(r) = Race::from_name(&text) {
+                            if let Ok(r) = text.parse() {
                                 stone.races_not.push(r);
                             }
                         }
@@ -334,40 +367,6 @@ pub fn armor_fits(want: ArmorType, is_armor: bool, armor_type: ArmorType) -> boo
     }
 }
 
-fn target_type(s: &str) -> AppearanceTargetType {
-    match s {
-        "WEAPON" => AppearanceTargetType::Weapon,
-        "ARMOR" => AppearanceTargetType::Armor,
-        "ACCESSORY" => AppearanceTargetType::Accessory,
-        "ALL" => AppearanceTargetType::All,
-        _ => AppearanceTargetType::None,
-    }
-}
-
-fn hand_type(s: Option<String>) -> HandType {
-    match s.as_deref() {
-        Some("ONE_HANDED") => HandType::OneHanded,
-        Some("TWO_HANDED") => HandType::TwoHanded,
-        _ => HandType::None,
-    }
-}
-
-fn magic_type(s: Option<String>) -> MagicType {
-    match s.as_deref() {
-        Some("MAGICAL") => MagicType::Magical,
-        Some("PHYISICAL") => MagicType::Physical,
-        _ => MagicType::None,
-    }
-}
-
-fn armor_type(s: Option<String>) -> ArmorType {
-    s.map_or(ArmorType::None, |v| ArmorType::from_name(&v))
-}
-
-fn weapon_type(s: Option<String>) -> WeaponType {
-    s.map_or(WeaponType::None, |v| WeaponType::from_name(&v))
-}
-
 /// `TimeUtil.parseDuration` in ms. Java throws on a malformed value; this
 /// reads it as 0.
 fn duration_ms(s: &str) -> i64 {
@@ -377,23 +376,17 @@ fn duration_ms(s: &str) -> i64 {
 /// `new AppearanceStone(StatSet)`, the attribute half.
 fn new_stone(e: &quick_xml::events::BytesStart) -> AppearanceStone {
     let attr = |k: &str| xml::attr_str(e, k);
-    let target = attr("targetType").map_or(AppearanceTargetType::None, |v| target_type(&v));
+    let target = xml::attr_parse(e, "targetType").unwrap_or_default();
     let mut stone = AppearanceStone {
         id: xml::attr_i32(e, "id").unwrap_or(0),
         visual_id: xml::attr_i32(e, "visualId").unwrap_or(0),
         cost: xml::attr_i64(e, "cost").unwrap_or(0),
         life_time_ms: attr("lifeTime").map_or(0, |v| duration_ms(&v)),
-        kind: match attr("type").as_deref() {
-            Some("NORMAL") => AppearanceType::Normal,
-            Some("BLESSED") => AppearanceType::Blessed,
-            Some("FIXED") => AppearanceType::Fixed,
-            Some("RESTORE") => AppearanceType::Restore,
-            _ => AppearanceType::None,
-        },
-        weapon_type: weapon_type(attr("weaponType")),
-        armor_type: armor_type(attr("armorType")),
-        hand_type: hand_type(attr("handType")),
-        magic_type: magic_type(attr("magicType")),
+        kind: xml::attr_parse(e, "type").unwrap_or_default(),
+        weapon_type: xml::attr_parse(e, "weaponType").unwrap_or_default(),
+        armor_type: xml::attr_parse(e, "armorType").unwrap_or_default(),
+        hand_type: xml::attr_parse(e, "handType").unwrap_or_default(),
+        magic_type: xml::attr_parse(e, "magicType").unwrap_or_default(),
         ..Default::default()
     };
     if target != AppearanceTargetType::None {
@@ -402,7 +395,7 @@ fn new_stone(e: &quick_xml::events::BytesStart) -> AppearanceStone {
     // No grade: every grade the target type allows — accessories and "all"
     // also take no-grade items; `EVENT` never.
     match attr("grade") {
-        Some(g) => stone.add_crystal(CrystalType::from_name(Some(&g))),
+        Some(g) => stone.add_crystal(g.parse().unwrap_or_default()),
         None => {
             if matches!(
                 target,
@@ -430,12 +423,12 @@ fn new_stone(e: &quick_xml::events::BytesStart) -> AppearanceStone {
     }
     let body = crate::item_data::slot_mask(&attr("bodyPart").unwrap_or_else(|| "none".into()));
     if body != crate::item_data::SLOT_NONE {
-        stone.add_body_part(body);
+        push_unique(&mut stone.body_parts, body);
     }
-    if let Some(r) = attr("race").and_then(|v| Race::from_name(&v)) {
+    if let Some(r) = xml::attr_parse(e, "race") {
         stone.races.push(r);
     }
-    if let Some(r) = attr("raceNot").and_then(|v| Race::from_name(&v)) {
+    if let Some(r) = xml::attr_parse(e, "raceNot") {
         stone.races_not.push(r);
     }
     stone
@@ -446,10 +439,10 @@ fn new_holder(e: &quick_xml::events::BytesStart) -> AppearanceHolder {
     let attr = |k: &str| xml::attr_str(e, k);
     AppearanceHolder {
         visual_id: xml::attr_i32(e, "id").unwrap_or(0),
-        weapon_type: weapon_type(attr("weaponType")),
-        armor_type: armor_type(attr("armorType")),
-        hand_type: hand_type(attr("handType")),
-        magic_type: magic_type(attr("magicType")),
+        weapon_type: xml::attr_parse(e, "weaponType").unwrap_or_default(),
+        armor_type: xml::attr_parse(e, "armorType").unwrap_or_default(),
+        hand_type: xml::attr_parse(e, "handType").unwrap_or_default(),
+        magic_type: xml::attr_parse(e, "magicType").unwrap_or_default(),
         body_part: crate::item_data::slot_mask(&attr("bodyPart").unwrap_or_else(|| "none".into())),
     }
 }

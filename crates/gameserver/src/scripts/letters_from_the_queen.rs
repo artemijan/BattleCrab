@@ -13,7 +13,7 @@
 //! Each quest file holds its `QueenLetter` as `QUEST`; the logic is here
 //! once.
 
-use super::quests::letter_quest::Letter;
+use super::quests::letter_quest::{Letter, talk_on_the_way};
 use super::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -108,20 +108,7 @@ impl QuestScript for QueenLetter {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let [first, second] = self.npcs;
-        let mut html = ctx.no_quest_html();
-        if ctx.has_qs() && ctx.is_started() {
-            if ctx.npc_id == first {
-                html = if ctx.is_cond(2) {
-                    format!("{first}-01.html")
-                } else {
-                    format!("{first}-04.html")
-                };
-            } else if ctx.is_cond(3) {
-                html = format!("{second}-01.html");
-            }
-        }
-        Some(html)
+        talk_on_the_way(ctx, self.npcs, "01.html")
     }
 
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {

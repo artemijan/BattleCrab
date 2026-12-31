@@ -1,6 +1,7 @@
 //! Clan, alliance, crest and recruitment reads.
 
 use super::character_load::{characters_by_id, load_items};
+use super::{load, load_or_empty};
 use entities::entity;
 
 use entities::sea_orm::DatabaseConnection;
@@ -9,14 +10,14 @@ use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 /// The whole `clan_notices` table (Java `Clan.restoreNotice`).
 pub(crate) async fn load_clan_notices(db: &DatabaseConnection) -> Vec<(i32, bool, String)> {
-    entity::clan_notices::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|n| (n.clan_id, n.enabled.eq_ignore_ascii_case("true"), n.notice))
-        .collect()
+    load_or_empty(db, entity::clan_notices::Entity::find(), |n| {
+        (n.clan_id, n.enabled.eq_ignore_ascii_case("true"), n.notice)
+    })
+    .await
 }
+/// `ClanTable`'s boot restore: every `clan_data` row + its member roster
+/// from `characters WHERE clanid=?` (Java `Clan.restore`).
+///
 /// A failed read fails the lot: a clan loaded without its warehouse would have
 /// the stored one replaced by nothing at the next deposit.
 pub(crate) async fn load_clans(
@@ -36,13 +37,13 @@ pub(crate) async fn load_clans(
         // Clan skills (Java `Clan.restoreSkills`): `sub_pledge_id = -2` is the
         // main set; the other ids are sorted into `sub_pledge_skills` once the
         // sub-pledges are known (below).
-        let skill_rows: Vec<(i32, i32, i32)> = entity::clan_skills::Entity::find()
-            .filter(entity::clan_skills::Column::ClanId.eq(clan_id))
-            .all(db)
-            .await?
-            .into_iter()
-            .map(|s| (s.sub_pledge_id, s.skill_id, s.skill_level))
-            .collect();
+        let skill_rows: Vec<(i32, i32, i32)> = load(
+            db,
+            entity::clan_skills::Entity::find()
+                .filter(entity::clan_skills::Column::ClanId.eq(clan_id)),
+            |s| (s.sub_pledge_id, s.skill_id, s.skill_level),
+        )
+        .await?;
         // Rank → privilege-mask rows (Java `restoreRankPrivs`; rank -1 skipped).
         let rank_privs = entity::clan_privs::Entity::find()
             .filter(entity::clan_privs::Column::ClanId.eq(clan_id))
@@ -94,23 +95,22 @@ pub(crate) async fn load_clans(
                 .map(|r| (r.var, r.val)),
         );
         // Sub-pledges (Java `Clan.restoreSubPledges`).
-        let sub_pledges: rustc_hash::FxHashMap<i32, data::model::clan::SubPledge> =
+        let sub_pledges: rustc_hash::FxHashMap<i32, data::model::clan::SubPledge> = load(
+            db,
             entity::clan_subpledges::Entity::find()
-                .filter(entity::clan_subpledges::Column::ClanId.eq(clan_id))
-                .all(db)
-                .await?
-                .into_iter()
-                .map(|r| {
-                    (
-                        r.sub_pledge_id,
-                        data::model::clan::SubPledge {
-                            id: r.sub_pledge_id,
-                            name: r.name.unwrap_or_default(),
-                            leader_id: r.leader_id,
-                        },
-                    )
-                })
-                .collect();
+                .filter(entity::clan_subpledges::Column::ClanId.eq(clan_id)),
+            |r| {
+                (
+                    r.sub_pledge_id,
+                    data::model::clan::SubPledge {
+                        id: r.sub_pledge_id,
+                        name: r.name.unwrap_or_default(),
+                        leader_id: r.leader_id,
+                    },
+                )
+            },
+        )
+        .await?;
         let mut skills = rustc_hash::FxHashMap::default();
         let mut sub_pledge_skills: std::collections::BTreeMap<
             i32,
@@ -187,12 +187,8 @@ pub(crate) async fn load_clan_wars(db: &DatabaseConnection) -> Vec<data::model::
     fn id(raw: &str) -> i32 {
         raw.trim().parse().unwrap_or(0)
     }
-    entity::clan_wars::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| data::model::clan::ClanWar {
+    load_or_empty(db, entity::clan_wars::Entity::find(), |r| {
+        data::model::clan::ClanWar {
             attacker_id: id(&r.clan1),
             attacked_id: id(&r.clan2),
             attacker_kills: r.clan1_kill,
@@ -201,22 +197,20 @@ pub(crate) async fn load_clan_wars(db: &DatabaseConnection) -> Vec<data::model::
             start_time: r.start_time,
             end_time: r.end_time,
             state: data::model::clan::ClanWarState::from_i32(r.state),
-        })
-        .collect()
+        }
+    })
+    .await
 }
 /// `CrestTable.load` — every stored crest bitmap (`crests` table).
 pub(crate) async fn load_crests(db: &DatabaseConnection) -> Vec<data::model::clan::Crest> {
-    entity::crests::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| data::model::clan::Crest {
+    load_or_empty(db, entity::crests::Entity::find(), |r| {
+        data::model::clan::Crest {
             id: r.crest_id,
             data: r.data,
             kind: r.r#type,
-        })
-        .collect()
+        }
+    })
+    .await
 }
 /// `ClanEntryManager.load`'s `pledge_recruit` half (the boot-time removal of
 /// entries for clans that no longer exist is done by the caller, which
@@ -224,20 +218,17 @@ pub(crate) async fn load_crests(db: &DatabaseConnection) -> Vec<data::model::cla
 pub(crate) async fn load_recruit_clans(
     db: &DatabaseConnection,
 ) -> Vec<data::model::clan_entry::PledgeRecruitInfo> {
-    entity::pledge_recruit::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| data::model::clan_entry::PledgeRecruitInfo {
+    load_or_empty(db, entity::pledge_recruit::Entity::find(), |r| {
+        data::model::clan_entry::PledgeRecruitInfo {
             clan_id: r.clan_id,
             karma: r.karma,
             information: r.information,
             detailed_information: r.detailed_information,
             application_type: r.application_type,
             recruit_type: r.recruit_type,
-        })
-        .collect()
+        }
+    })
+    .await
 }
 /// `ClanEntryManager.load`'s `pledge_waiting_list` half (joined with
 /// `characters` for the display fields, as Java's own query does).

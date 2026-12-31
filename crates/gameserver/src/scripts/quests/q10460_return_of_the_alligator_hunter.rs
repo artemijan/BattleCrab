@@ -2,6 +2,15 @@
 //! `dist/game/data/scripts/quests/Q10460_ReturnOfTheAlligatorHunter/`:
 //! Enron wants thirty Alligator Leathers, twenty blue and ten bejeweled.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Levels, NotRace},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, StoryReward},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10460_ReturnOfTheAlligatorHunter";
@@ -23,6 +32,31 @@ const BEJEWELED_LEATHER: i32 = 36712; // Bejeweled Alligator Leather
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "33860-09.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33860-08.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33860-02.htm", Show),
+    ("33860-03.htm", Show),
+    ("33860-04.htm", Accept),
+    (
+        "33860-07.html",
+        Do(2, &[Finish, StoryReward, ExpSp(4150144, 670)]),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33860-01.htm"),
+    (ANY, At(1), "33860-05.html"),
+    (ANY, At(2), "33860-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10460ReturnOfTheAlligatorHunter;
 
@@ -49,38 +83,12 @@ impl QuestScript for Q10460ReturnOfTheAlligatorHunter {
         &[LEATHER, BLUE_LEATHER, BEJEWELED_LEATHER]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("33860-09.html".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33860-08.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33860-02.htm" | "33860-03.htm" => Some(event.to_string()),
-            "33860-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                Some(event.to_string())
-            }
-            "33860-07.html" if ctx.is_cond(2) => {
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                ctx.add_exp_and_sp(4150144, 670);
-                Some(event.to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -104,19 +112,7 @@ impl QuestScript for Q10460ReturnOfTheAlligatorHunter {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            "33860-01.htm"
-        } else if ctx.is_started() {
-            match ctx.cond() {
-                1 => "33860-05.html",
-                2 => "33860-06.html",
-                _ => return Some(ctx.no_quest_html()),
-            }
-        } else {
-            return Some(ctx.already_completed_html());
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

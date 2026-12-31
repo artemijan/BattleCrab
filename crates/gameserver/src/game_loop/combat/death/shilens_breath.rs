@@ -9,7 +9,6 @@
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use data::model::Player;
-use data::model::components::stats::StatModifiers;
 use data::model::skill::effect_flag;
 use data::model::stats::Stat;
 use data::zone_data::ZoneKind;
@@ -75,10 +74,7 @@ pub(crate) fn on_death(world: &mut World, player_oid: i32, killer_oid: i32) {
         None
     };
     let percent = reduce.map_or(1.0, |stat| {
-        world
-            .objects
-            .get_component::<StatModifiers>(&player_oid)
-            .map_or(1.0, |m| data::model::stat_finalize::finalize(m, stat, 1.0))
+        crate::game_loop::helpers::stat_value(world, player_oid, stat, 1.0)
     });
     let always = template.is_some_and(|t| t.death_penalty);
     let chance = f64::from(world.cfg.character.death_penalty_chance) * percent;

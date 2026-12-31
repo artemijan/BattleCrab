@@ -31,13 +31,14 @@
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::scheduler::ScheduledTask;
+use crate::game_loop::space::boats::{self, riders};
 use crate::game_loop::space::position::{maybe_position, set_position};
 use crate::game_loop::world::World;
 use bevy_ecs::component::Component;
 use data::model::Player;
 use data::model::boat::InVehicle;
 use data::model::components::space::{Position, RegionCell};
-use data::model::region::{region_of, regions_adjacent};
+use data::model::region::region_of;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self as sp, sm_ids};
 
@@ -296,12 +297,14 @@ pub(crate) fn board_from_device(world: &mut World, player: i32) {
     let Some(region) = crate::game_loop::space::position::region_cell_of(world, player) else {
         return;
     };
-    let ship = visible_from(world, region).into_iter().find(|oid| {
-        world
-            .objects
-            .get_component::<AirShip>(oid)
-            .is_some_and(|a| a.cycle.is_some() && a.dock_id > 0)
-    });
+    let ship = boats::seen_from(world, &world.air_ships, region)
+        .into_iter()
+        .find(|oid| {
+            world
+                .objects
+                .get_component::<AirShip>(oid)
+                .is_some_and(|a| a.cycle.is_some() && a.dock_id > 0)
+        });
     if let Some(ship) = ship {
         add_passenger(world, player, ship);
     }
@@ -396,10 +399,7 @@ pub(crate) fn show(world: &mut World, ship: i32) {
 
 /// `Vehicle.isTeleporting()`.
 pub(crate) fn is_teleporting(world: &World, ship: i32) -> bool {
-    world
-        .objects
-        .get_component::<AirShip>(&ship)
-        .is_some_and(|a| a.teleporting)
+    world.comp_is::<AirShip>(ship, |a| a.teleporting)
 }
 
 /// Is this object an airship?
@@ -414,11 +414,7 @@ pub(crate) fn in_air_ship(world: &World, player: i32) -> bool {
 
 /// `Player.getAirShip()`.
 pub(crate) fn ship_of(world: &World, player: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<InVehicle>(&player)
-        .map(|v| v.boat_object_id)
-        .filter(|&s| is_air_ship(world, s))
+    boats::vehicle_of(world, player).filter(|&v| is_air_ship(world, v))
 }
 
 /// The airship `player` rides, when `oid` is its helm (`Action`'s
@@ -489,25 +485,10 @@ pub(crate) fn rider_packet(world: &World, player: i32) -> Option<Vec<u8>> {
         return None;
     }
     Some(if is_air_ship(world, v.boat_object_id) {
-        sp::ex_get_on_air_ship(player, v.boat_object_id, (v.seat_x, v.seat_y, v.seat_z))
+        sp::ex_get_on_air_ship(player, v.boat_object_id, v.seat())
     } else {
-        sp::get_on_vehicle(player, v.boat_object_id, v.seat_x, v.seat_y, v.seat_z)
+        sp::get_on_vehicle(player, v.boat_object_id, v.seat())
     })
-}
-
-/// The airships a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: data::model::region::RegionKey) -> Vec<i32> {
-    world
-        .air_ships
-        .iter()
-        .copied()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<RegionCell>(oid)
-                .is_some_and(|c| regions_adjacent(c.0, region))
-        })
-        .collect()
 }
 
 /// `Vehicle.runEngine(delay)`: only the scheduled ship has an engine.
@@ -555,10 +536,7 @@ fn take_point_speeds(a: &mut AirShip, point: &PathPoint) {
 
 /// `isMoving()`.
 pub(crate) fn is_moving(world: &World, ship: i32) -> bool {
-    world
-        .objects
-        .get_component::<AirShip>(&ship)
-        .is_some_and(|a| a.moving_to.is_some())
+    world.comp_is::<AirShip>(ship, |a| a.moving_to.is_some())
 }
 
 /// Where the ship is right now: along its flight, or where it stands.
@@ -805,29 +783,11 @@ fn teleport(world: &mut World, ship: i32, to: PathPoint) {
 }
 
 fn set_teleporting(world: &mut World, ship: i32, on: bool) {
-    if let Some(a) = world.objects.get_component_mut::<AirShip>(&ship) {
-        a.teleporting = on;
-    }
-}
-
-/// `getPassengers()`.
-pub(crate) fn riders(world: &mut World, ship: i32) -> Vec<i32> {
-    let mut out = Vec::new();
-    world
-        .objects
-        .for_each_mut::<(&Player, &InVehicle)>(|(p, v)| {
-            if v.boat_object_id == ship {
-                out.push(p.object_id);
-            }
-        });
-    out
+    world.comp_edit(ship, |a: &mut AirShip| a.teleporting = on);
 }
 
 pub(super) fn seat_of(world: &World, player: i32) -> (i32, i32, i32) {
-    world
-        .objects
-        .get_component::<InVehicle>(&player)
-        .map_or((0, 0, 0), |v| (v.seat_x, v.seat_y, v.seat_z))
+    world.comp_or(player, (0, 0, 0), InVehicle::seat)
 }
 
 /// `AirShip.addPassenger`: aboard at the middle of the deck, where the ship
@@ -860,15 +820,20 @@ pub(crate) fn add_passenger(world: &mut World, player: i32, ship: i32) {
         .remove_component::<data::model::components::space::Movement>(&player);
 }
 
+/// Takes the helm from `player` if they are the captain, and answers where the
+/// ship sets people down.
+fn relieve(world: &mut World, ship: i32, player: i32) -> Option<(i32, i32, i32)> {
+    let ship = world.objects.get_component_mut::<AirShip>(&ship)?;
+    if ship.captain == player {
+        ship.captain = 0;
+    }
+    Some(ship.oust)
+}
+
 /// `AirShip.oustPlayer` (and `ControllableAirShip`'s, which first relieves a
 /// captain): `ExGetOffAirShip`, then off to the oust point.
 pub(crate) fn oust_player(world: &mut World, ship: i32, rider: i32) {
-    let oust = world.objects.get_component_mut::<AirShip>(&ship).map(|a| {
-        if a.captain == rider {
-            a.captain = 0;
-        }
-        a.oust
-    });
+    let oust = relieve(world, ship, rider);
     let Some(oust) = oust else {
         return;
     };
@@ -891,12 +856,7 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
         return;
     };
     world.objects.remove_component::<InVehicle>(&player);
-    let oust = world.objects.get_component_mut::<AirShip>(&ship).map(|a| {
-        if a.captain == player {
-            a.captain = 0;
-        }
-        a.oust
-    });
+    let oust = relieve(world, ship, player);
     if let Some(oust) = oust {
         set_position(world, player, oust);
     }
@@ -1092,7 +1052,7 @@ pub(crate) fn handle_move_in_air_ship(world: &mut World, client_id: u32, body: &
         helpers::send_to_player(
             world,
             player,
-            sp::stop_move_in_vehicle(player, ship, seat.0, seat.1, seat.2, heading),
+            sp::stop_move_in_vehicle(player, ship, seat, heading),
         );
         return;
     }

@@ -1,7 +1,7 @@
 use super::*;
 
 use crate::game_loop::character::henna;
-use data::henna_data::Henna;
+use data::henna_data::{Henna, HennaStats};
 use data::model::components::skills::HennaSlots;
 use data::model::components::stats::BaseStats;
 
@@ -13,14 +13,11 @@ fn test_dye() -> Henna {
     Henna {
         dye_id: DYE_ID,
         dye_item_id: DYE_ITEM,
-        str_: 5,
-        con: -2,
-        dex: 0,
-        int_: 0,
-        men: 0,
-        wit: 0,
-        luc: 0,
-        cha: 0,
+        stats: HennaStats {
+            str_: 5,
+            con: -2,
+            ..Default::default()
+        },
         wear_count: 3,
         wear_fee: 1000,
         cancel_count: 1,
@@ -261,10 +258,11 @@ fn a_luc_cha_dye_reaches_the_stats_and_henna_info() {
     let (mut world, ..) = cast_test_world();
     install(&mut world);
     world.data.hennas.insert_for_test(Henna {
-        str_: 0,
-        con: 0,
-        luc: 2,
-        cha: 1,
+        stats: HennaStats {
+            luc: 2,
+            cha: 1,
+            ..Default::default()
+        },
         ..test_dye()
     });
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -301,9 +299,10 @@ fn dye_previews_use_the_worn_total() {
     install(&mut world);
     world.data.hennas.insert_for_test(Henna {
         dye_id: DYE_ID + 1,
-        str_: 0,
-        con: 0,
-        wit: 1,
+        stats: HennaStats {
+            wit: 1,
+            ..Default::default()
+        },
         ..test_dye()
     });
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);

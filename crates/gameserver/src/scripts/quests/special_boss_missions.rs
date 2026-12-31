@@ -13,6 +13,7 @@
 //! quest".
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
 use data::model::quest::state;
 use network::server_packets::quest_sounds;
@@ -181,14 +182,7 @@ impl QuestScript for BossMission {
         match event {
             "34413-02.htm" | "34413-03.htm" => Some(event.to_string()),
             "select_mission" | "34413-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 Some("34413-04.htm".to_string())
             }
             "34413-07.html" if ctx.is_cond(2) => {
@@ -253,10 +247,6 @@ impl QuestScript for BossMission {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let kills = ctx.get_int(KILL_COUNT);
-        if !ctx.is_cond(1) || kills == 0 {
-            return Vec::new();
-        }
-        vec![(self.log, true, kills)]
+        kills::log_begun(ctx, 1, (self.log, true), KILL_COUNT)
     }
 }

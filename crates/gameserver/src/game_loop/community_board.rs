@@ -249,7 +249,7 @@ pub(crate) mod drop_search;
 mod favorites;
 mod home;
 mod merchant;
-mod util;
+pub(crate) mod util;
 
 use actions::{do_buff, do_delevel, do_heal, do_premium, do_teleport};
 use clan::{show_clan_board, show_region_board, write_clan_notice};

@@ -40,12 +40,7 @@ pub struct FortressOfTheDead;
 impl FortressOfTheDead {
     /// `npc.getInstanceWorld()` when it is this template, else 0.
     fn world_of_npc(ctx: &QuestCtx) -> i32 {
-        let world = ctx.npc_instance();
-        if ctx.instance_template(world) == TEMPLATE_ID {
-            world
-        } else {
-            0
-        }
+        ctx.instance_of_template(ctx.npc_instance(), TEMPLATE_ID)
     }
 
     /// `endCinematic`. Java deletes `world.getNpc(...)` unguarded: a missing

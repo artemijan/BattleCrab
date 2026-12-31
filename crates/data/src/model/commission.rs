@@ -80,9 +80,7 @@ impl Commission {
 
     /// A fresh commission id, never one handed out or loaded before.
     pub fn alloc_id(&mut self) -> i64 {
-        let id = self.next_id.max(1);
-        self.next_id = id + 1;
-        id
+        super::alloc_id(&mut self.next_id)
     }
 
     /// Every listing `owner_id` has up, by commission id.

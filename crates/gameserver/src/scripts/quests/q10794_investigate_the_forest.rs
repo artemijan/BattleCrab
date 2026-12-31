@@ -8,8 +8,13 @@
 //! quest on at any time, from any NPC; the port gives it only at the
 //! Tombstone, after the hundred kills, once.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, Levels, Mage, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quests::q10793_save_the_souls::{MIN_LEVEL, ertheia_mage_start_condition_html};
+use crate::scripts::quest_kinds::kills;
+use crate::scripts::quests::q10793_save_the_souls::{ERTHEIA, MAX_LEVEL, MIN_LEVEL};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10794_InvestigateTheForest";
@@ -50,7 +55,18 @@ const MONSTERS: [i32; 28] = [
 // Items
 const OLD_JEWELRY_BOX: i32 = 39725;
 const KILL_COUNT: &str = "KillCount";
-const KILL_THE_UNDEAD_NEAR_THE_CURSED_VILLAGE: i32 = 579411;
+const KILL_THE_UNDEAD_NEAR_THE_CURSED_VILLAGE: (i32, bool) = (579411, true);
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33849-00.htm"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33849-01.htm"),
+    (Mage, "33849-01.htm"),
+    (
+        Finished(crate::scripts::quests::q10793_save_the_souls::QUEST_NAME),
+        "restriction.html",
+    ),
+];
 
 pub struct Q10794InvestigateTheForest;
 
@@ -84,11 +100,8 @@ impl QuestScript for Q10794InvestigateTheForest {
         &[OLD_JEWELRY_BOX]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ertheia_mage_start_condition_html(ctx).or_else(|| {
-            (!ctx.other_quest_completed(crate::scripts::quests::q10793_save_the_souls::QUEST_NAME))
-                .then(|| "restriction.html".to_string())
-        })
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -98,14 +111,7 @@ impl QuestScript for Q10794InvestigateTheForest {
         match event {
             "33849-03.htm" | "33849-04.htm" => {}
             "33849-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "31531-02.html"
                 if ctx.npc_id == TOMBSTONE
@@ -166,10 +172,6 @@ impl QuestScript for Q10794InvestigateTheForest {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let count = ctx.get_int(KILL_COUNT);
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) || count == 0 {
-            return Vec::new();
-        }
-        vec![(KILL_THE_UNDEAD_NEAR_THE_CURSED_VILLAGE, true, count)]
+        kills::log_begun(ctx, 1, KILL_THE_UNDEAD_NEAR_THE_CURSED_VILLAGE, KILL_COUNT)
     }
 }

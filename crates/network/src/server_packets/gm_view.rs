@@ -11,7 +11,7 @@
 //! Java sends it. The base `GM_VIEW_CHARACTER_INFO` (0x95) below is the one
 //! `//gmviewinfo` uses.
 
-use commons::network::PacketWriter;
+use commons::network::Opcode;
 
 use super::{PAPERDOLL_ORDER, opcodes};
 use data::GameData;
@@ -46,8 +46,7 @@ pub fn gm_view_character_info(
         skills,
         ..
     } = v;
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::GM_VIEW_CHARACTER_INFO);
+    let mut w = opcodes::GM_VIEW_CHARACTER_INFO.writer();
     w.write_i32(pos.x);
     w.write_i32(pos.y);
     w.write_i32(pos.z);
@@ -190,8 +189,7 @@ pub fn gm_henna_info(
     dye_ids: &[i32],
     premium: Option<(i32, i32, bool)>,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::GM_HENNA_INFO);
+    let mut w = opcodes::GM_HENNA_INFO.writer();
     for v in values {
         w.write_i16(v);
     }
@@ -212,8 +210,7 @@ pub fn gm_henna_info(
 /// the rows `SkillList` writes (the clan and item skills included, the
 /// hidden ones left out), with 0 where `SkillList` has the reuse group.
 pub fn gm_view_skill_info(name: &str, skills: &[crate::enter_world::SkillListRow]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::GM_VIEW_SKILL_INFO);
+    let mut w = opcodes::GM_VIEW_SKILL_INFO.writer();
     w.write_string(name);
     w.write_i32(skills.len() as i32);
     for row in skills {
@@ -232,8 +229,7 @@ pub fn gm_view_skill_info(name: &str, skills: &[crate::enter_world::SkillListRow
 /// Port of `serverpackets/GmViewQuestInfo` (0x99) — every started quest and
 /// its condition (`getAllActiveQuests`: started, quest id above 1). The trailing short is Java's own unexplained `0`.
 pub fn gm_view_quest_info(name: &str, quests: &[(i32, i32)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::GM_VIEW_QUEST_INFO);
+    let mut w = opcodes::GM_VIEW_QUEST_INFO.writer();
     w.write_string(name);
     w.write_i16(quests.len() as i16);
     for &(id, cond) in quests {
@@ -258,8 +254,7 @@ pub fn gm_view_warehouse_withdraw_list(
     data: &GameData,
     owner: &crate::enter_world::OwnerRows,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::GM_VIEW_WAREHOUSE_WITHDRAW_LIST);
+    let mut w = opcodes::GM_VIEW_WAREHOUSE_WITHDRAW_LIST.writer();
     w.write_u8(send_type);
     let listed: Vec<_> = items
         .iter()

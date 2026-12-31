@@ -5,7 +5,17 @@
 //! F176 on the start button. F237: the pay was there for the button alone.
 //! F237: it asked for faction level 7, where that faction ends at 6.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{FactionLevel, Holds, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
@@ -21,6 +31,42 @@ const TRUST: i32 = 6;
 /// The name the log has always kept the count under.
 const KILLED: &str = "AncientGhosts";
 const NEEDED: i32 = 10;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34243-00.htm"),
+    (FactionLevel(Faction::GiantTrackers, TRUST), "34243-00.htm"),
+    (Holds(HUNTERS_STONE_FRAGMENT, 3), "34243-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34243-02.htm", Show),
+    ("34243-03.htm", Show),
+    ("34243-04.htm", Show),
+    ("34243-08.html", Show),
+    ("34243-05.htm", Accept),
+    (
+        "34243-09.html",
+        Do(
+            2,
+            &[
+                Give(HUNTERS_STONE, 1),
+                ExpSp(44_442_855_900, 44_442_720),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "34243-01.htm"),
+    (ANY, At(1), "34243-06.html"),
+    (ANY, Started, "34243-07.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10568KamaelsTechnologicalAdvancement;
 
 impl QuestScript for Q10568KamaelsTechnologicalAdvancement {
@@ -48,51 +94,16 @@ impl QuestScript for Q10568KamaelsTechnologicalAdvancement {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || ctx.faction_level(Faction::GiantTrackers) < TRUST
-            || ctx.quest_items_count(HUNTERS_STONE_FRAGMENT) < 3)
-            .then(|| "34243-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34243-02.htm" | "34243-03.htm" | "34243-04.htm" | "34243-08.html" => {}
-            "34243-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34243-09.html" if ctx.is_cond(2) => {
-                ctx.give_items(HUNTERS_STONE, 1);
-                ctx.add_exp_and_sp(44_442_855_900, 44_442_720);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34243-01.htm",
-            (_, 1) if ctx.is_started() => "34243-06.html",
-            (_, _) if ctx.is_started() => "34243-07.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -117,9 +128,6 @@ impl QuestScript for Q10568KamaelsTechnologicalAdvancement {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(DEFEAT_THE_HUNTER, true, ctx.get_int(KILLED))]
+        kills::log(ctx, 1, (DEFEAT_THE_HUNTER, true), KILLED)
     }
 }

@@ -1,6 +1,7 @@
 //! `Rates.ini` — port of the `RATES_CONFIG_FILE` block of `Config.java`,
 //! scoped to the keys the G9 combat/reward slice consumes.
 
+use commons::util::parse_list;
 use rustc_hash::FxHashMap;
 
 use commons::config::PropertiesParser;
@@ -427,10 +428,7 @@ pub(crate) fn parse_id_multiplier_list(raw: &str) -> FxHashMap<i32, f64> {
 /// Unparseable entries are skipped rather than failing the load; Java would
 /// throw and lose the whole config, which is a worse answer for a stray space.
 fn sorted_ids(raw: &str) -> Vec<i32> {
-    let mut ids: Vec<i32> = raw
-        .split(',')
-        .filter_map(|t| t.trim().parse().ok())
-        .collect();
+    let mut ids: Vec<i32> = parse_list(raw, ',');
     ids.sort_unstable();
     ids
 }

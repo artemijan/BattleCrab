@@ -5,6 +5,10 @@
 //! time, for Icarus recipes, pieces and enchant scrolls. F176: the start
 //! button did not check the state; the port answers only a new quest.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -92,6 +96,15 @@ fn reward_300(ctx: &mut QuestCtx) {
     reward_scroll(ctx, 3);
 }
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32757-03.html"),
+    (
+        Finished(super::q10288_secret_mission::QUEST_NAME),
+        "32757-03.html",
+    ),
+];
+
 pub struct Q00270TheOneWhoEndsSilence;
 
 impl QuestScript for Q00270TheOneWhoEndsSilence {
@@ -117,10 +130,8 @@ impl QuestScript for Q00270TheOneWhoEndsSilence {
         &[TATTERED_MONK_CLOTHES]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let ready = ctx.player_level() >= MIN_LEVEL
-            && ctx.other_quest_completed(crate::scripts::quests::q10288_secret_mission::QUEST_NAME);
-        (!ready).then(|| "32757-03.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

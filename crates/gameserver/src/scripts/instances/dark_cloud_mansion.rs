@@ -71,6 +71,33 @@ const STRUCK: i32 = -1;
 /// Of those who come to room C behind the players' backs.
 const SECOND_WAVE: i32 = 8;
 
+const ATTACK_NPCS: &[i32] = &[
+    COLUMN,
+    PARME_HEALER,
+    18371,
+    18372,
+    18373,
+    18374,
+    18375,
+    18376,
+    18377,
+];
+
+const KILL_NPCS: &[i32] = &[
+    COLUMN,
+    PARME_HEALER,
+    22272,
+    22273,
+    22274,
+    18371,
+    18372,
+    18373,
+    18374,
+    18375,
+    18376,
+    18377,
+];
+
 pub struct DarkCloudMansion;
 
 fn any_of(ctx: &QuestCtx, list: &[i32]) -> i32 {
@@ -193,33 +220,10 @@ impl QuestScript for DarkCloudMansion {
         &[MONOLITH, TRUTH, FAITH, ADVERSITY, ADVENTURE]
     }
     fn attack_npcs(&self) -> &[i32] {
-        &[
-            COLUMN,
-            PARME_HEALER,
-            18371,
-            18372,
-            18373,
-            18374,
-            18375,
-            18376,
-            18377,
-        ]
+        ATTACK_NPCS
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            COLUMN,
-            PARME_HEALER,
-            22272,
-            22273,
-            22274,
-            18371,
-            18372,
-            18373,
-            18374,
-            18375,
-            18376,
-            18377,
-        ]
+        KILL_NPCS
     }
     fn instance_templates(&self) -> &[i32] {
         &[TEMPLATE_ID]

@@ -5,6 +5,7 @@
 //! nothing; the port checks state and level. Round 9: the pages are
 //! answered only at Kintaijin.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -18,6 +19,9 @@ pub const MOBS: [i32; 17] = [
 const STAKATO_FANG: i32 = 14879;
 const FANG_COUNT: i64 = 25;
 const MIN_LEVEL: i32 = 81;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32640-0.htm")];
 
 pub struct Q00240ImTheOnlyOneYouCanTrust;
 
@@ -44,8 +48,8 @@ impl QuestScript for Q00240ImTheOnlyOneYouCanTrust {
         &[STAKATO_FANG]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "32640-0.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

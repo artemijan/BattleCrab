@@ -4,8 +4,8 @@
 //! refines one, daily, from 85. F176 on the start button. F237: the refined
 //! blood was to be had at any step.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const SEPARATED_SOULS: [i32; 8] = [32864, 32865, 32866, 32867, 32868, 32869, 32870, 32891];
@@ -19,6 +19,10 @@ const MONSTERS: [i32; 10] = [
     22844, 22845, 22846, 22847, 22848, 22849, 22850, 22851, 22852, 22853,
 ];
 const DRAGON_BLOOD_COUNT: i64 = 10;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32864-02.html")];
+
 pub struct Q00905RefinedDragonBlood;
 
 impl QuestScript for Q00905RefinedDragonBlood {
@@ -50,8 +54,8 @@ impl QuestScript for Q00905RefinedDragonBlood {
         &[UNREFINED_RED_DRAGON_BLOOD, UNREFINED_BLUE_DRAGON_BLOOD]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "32864-02.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -63,14 +67,7 @@ impl QuestScript for Q00905RefinedDragonBlood {
         match event {
             "32864-04.htm" | "32864-09.html" | "32864-10.html" => {}
             "32864-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32864-11.html" if ctx.is_cond(2) => {
                 ctx.give_items(REFINED_RED_DRAGON_BLOOD, 1);
@@ -89,14 +86,8 @@ impl QuestScript for Q00905RefinedDragonBlood {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("32864-03.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today("32864-03.html") {
+            return Some(answer);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (_, _) if ctx.is_created() => "32864-01.htm",

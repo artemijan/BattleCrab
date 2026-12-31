@@ -7,6 +7,7 @@
 //! checks are left out; so is the missing `return` after the requester's
 //! hideout-siege message, which therefore never runs.
 
+use crate::game_loop::combat;
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::helpers::{self, send_sm_bare_to_client, send_sm_to_client, send_to_client};
 use crate::game_loop::world::World;
@@ -33,10 +34,9 @@ fn bad_location(world: &World, a: i32, b: i32) -> bool {
     !(MIN_DISTANCE..=MAX_DISTANCE).contains(&distance) || a == b
 }
 
+/// `isInCombat() || isInDuel()`.
 fn in_battle(world: &World, oid: i32) -> bool {
-    crate::game_loop::client::user_commands::in_combat(world, oid)
-        || crate::game_loop::combat::duel::is_in_duel(world, oid)
-        || crate::game_loop::combat::has_attack_stance(world, oid)
+    combat::has_attack_stance(world, oid) || combat::duel::is_in_duel(world, oid)
 }
 
 /// `isMounted() || isFlyingMounted() || isInBoat() || isInAirShip()`.
@@ -49,10 +49,7 @@ fn riding(world: &World, oid: i32) -> bool {
 }
 
 fn transformed(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .is_some_and(|p| p.transform_id != 0)
+    world.comp_is::<Player>(oid, |p| p.transform_id != 0)
 }
 
 /// `getAI().getIntention() == IDLE`: no order running, not moving and not
@@ -248,19 +245,11 @@ fn ask(world: &World, player: i32, partner: i32, action: i32) {
     }
 }
 
-/// `NextAction(ARRIVED, MOVE_TO, …)`: the requester arrived.
-pub(crate) fn on_arrived(world: &World, player: i32) {
-    if let Some(&next) = world.objects.get_component::<CoupleAskNext>(&player)
-        && !next.on_cast
-    {
-        ask(world, player, next.partner, next.action);
-    }
-}
-
-/// `NextAction(FINISH_CASTING, CAST, …)`: the requester's cast ended.
-pub(crate) fn on_finish_casting(world: &World, player: i32) {
-    if let Some(&next) = world.objects.get_component::<CoupleAskNext>(&player)
-        && next.on_cast
+/// The requester's `NextAction`: `(ARRIVED, MOVE_TO, …)` when they arrive, or
+/// `(FINISH_CASTING, CAST, …)` when their cast ends (`cast_ended`).
+pub(crate) fn on_next_action(world: &World, player: i32, cast_ended: bool) {
+    if let Some(&next) = world.comp_opt::<CoupleAskNext>(player)
+        && next.on_cast == cast_ended
     {
         ask(world, player, next.partner, next.action);
     }

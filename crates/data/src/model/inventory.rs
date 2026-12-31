@@ -476,10 +476,7 @@ pub enum InventoryBlockType {
 
 impl InventoryBlockType {
     pub fn client_id(self) -> u8 {
-        match self {
-            InventoryBlockType::Blacklist => 0,
-            InventoryBlockType::Whitelist => 1,
-        }
+        self as u8
     }
 }
 
@@ -640,6 +637,17 @@ impl Inventory {
             .collect()
     }
 
+    /// [`Self::to_rows`] of a container nothing is equipped in: every item at
+    /// `loc`, which has no slots.
+    fn to_rows_at(&self, loc: &str) -> Vec<ItemRow> {
+        let mut rows = self.to_rows();
+        for r in &mut rows {
+            r.loc = loc.to_string();
+            r.loc_data = 0;
+        }
+        rows
+    }
+
     /// The item instances currently occupying a paperdoll slot (Java: the
     /// `isEquipped()` subset of `getItems()`). Each instance is returned once
     /// even if it spans two slots (e.g. full armor covering chest + legs).
@@ -711,10 +719,7 @@ impl Inventory {
     /// what the ordinary inventory-slot cap (`getInventoryLimit`) is checked
     /// against, so quest rewards never crowd out bag space.
     pub fn non_quest_size(&self, catalog: &ItemData) -> usize {
-        self.items
-            .iter()
-            .filter(|i| catalog.get(i.item_id).is_none_or(|t| !t.is_quest_item))
-            .count()
+        self.items.len() - self.quest_size(catalog)
     }
 
     /// `PlayerInventory.getQuestSize` — quest items are checked against
@@ -1087,26 +1092,15 @@ impl Warehouse {
         Self(Inventory::from_rows(rows))
     }
 
-    /// Serialize to `items` rows with `loc="WAREHOUSE"` (nothing is equipped in a
-    /// warehouse, so [`Inventory::to_rows`] yields `INVENTORY`; remap the loc).
+    /// Serialize to `items` rows with `loc="WAREHOUSE"`.
     pub fn to_rows(&self) -> Vec<ItemRow> {
-        let mut rows = self.0.to_rows();
-        for r in &mut rows {
-            r.loc = "WAREHOUSE".to_string();
-            r.loc_data = 0;
-        }
-        rows
+        self.0.to_rows_at("WAREHOUSE")
     }
 
     /// Serialize to `items` rows with `loc="CLANWH"` — the clan warehouse's
     /// persistence location (`owner_id` = clan id, bound by the DB layer).
     pub fn to_rows_clan(&self) -> Vec<ItemRow> {
-        let mut rows = self.0.to_rows();
-        for r in &mut rows {
-            r.loc = "CLANWH".to_string();
-            r.loc_data = 0;
-        }
-        rows
+        self.0.to_rows_at("CLANWH")
     }
 
     /// Current item count (Java `ItemContainer.getSize`).
@@ -1202,12 +1196,7 @@ impl Freight {
 
     /// Serialize to `items` rows with `loc="FREIGHT"`.
     pub fn to_rows(&self) -> Vec<ItemRow> {
-        let mut rows = self.0.to_rows();
-        for r in &mut rows {
-            r.loc = "FREIGHT".to_string();
-            r.loc_data = 0;
-        }
-        rows
+        self.0.to_rows_at("FREIGHT")
     }
 
     /// Current item count (Java `ItemContainer.getSize`).

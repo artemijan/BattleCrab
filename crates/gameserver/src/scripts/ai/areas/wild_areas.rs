@@ -206,6 +206,24 @@ fn bursts(ctx: &mut QuestCtx, spell: i32) {
     }
 }
 
+#[rustfmt::skip]
+const CREATURE_SEE_NPCS: &[i32] = &[
+    20965, 20966, 20967, 20968, 20969, 20970, 20971, 20972, 20973,
+    CHEST_GUARD, CHEST_GUARD_CAPTAIN,
+];
+
+#[rustfmt::skip]
+const MOVE_FINISHED_NPCS: &[i32] = &[
+    22911, 22912, 22913, 22914, 22915, 22916, 22917, 22918, 22919, 22923, 22925, 22927,
+];
+
+#[rustfmt::skip]
+const SPAWN_NPCS: &[i32] = &[
+    CHEST, CHEST_GUARD_CAPTAIN,
+    23246, 23247, 23255, 23257, 23259, 23261, 23263, 23264, 23266, 23267,
+    22911, 22912, 22913, 22914, 22915, 22916, 22917, 22918, 22919, 22923, 22925, 22927,
+];
+
 pub struct WildAreas;
 
 impl QuestScript for WildAreas {
@@ -253,28 +271,16 @@ impl QuestScript for WildAreas {
         ]
     }
 
-    #[rustfmt::skip]
     fn spawn_npcs(&self) -> &[i32] {
-        &[
-            CHEST, CHEST_GUARD_CAPTAIN,
-            23246, 23247, 23255, 23257, 23259, 23261, 23263, 23264, 23266, 23267,
-            22911, 22912, 22913, 22914, 22915, 22916, 22917, 22918, 22919, 22923, 22925, 22927,
-        ]
+        SPAWN_NPCS
     }
 
-    #[rustfmt::skip]
     fn creature_see_npcs(&self) -> &[i32] {
-        &[
-            20965, 20966, 20967, 20968, 20969, 20970, 20971, 20972, 20973,
-            CHEST_GUARD, CHEST_GUARD_CAPTAIN,
-        ]
+        CREATURE_SEE_NPCS
     }
 
-    #[rustfmt::skip]
     fn move_finished_npcs(&self) -> &[i32] {
-        &[
-            22911, 22912, 22913, 22914, 22915, 22916, 22917, 22918, 22919, 22923, 22925, 22927,
-        ]
+        MOVE_FINISHED_NPCS
     }
 
     fn skill_see_npcs(&self) -> &[i32] {

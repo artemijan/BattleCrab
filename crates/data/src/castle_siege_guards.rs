@@ -145,7 +145,7 @@ fn parse_file(
                                 castle_id,
                                 npc_id,
                                 side: xml::attr_str(&e, "castleSide")
-                                    .and_then(|s| CastleSide::from_string(&s))
+                                    .and_then(|s| s.parse().ok())
                                     .unwrap_or_default(),
                                 x: attr("x").unwrap_or(0),
                                 y: attr("y").unwrap_or(0),

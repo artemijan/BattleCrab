@@ -16,41 +16,23 @@ use db::DbCommand;
 use network::server_packets;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
+use rustc_hash::FxHashMap;
 
 use data::model::clan_entry::{
     APPLICATION_TYPE_OPEN, LOCK_TIME_TICKS, PledgeApplicantInfo, PledgeRecruitInfo,
     PledgeWaitingInfo,
 };
 
-fn is_player_recruit_locked(world: &World, player_id: i32) -> bool {
-    world
-        .recruit_player_lock
-        .get(&player_id)
-        .is_some_and(|&t| t > world.tick)
-}
-
-fn is_clan_recruit_locked(world: &World, clan_id: i32) -> bool {
-    world
-        .recruit_clan_lock
-        .get(&clan_id)
-        .is_some_and(|&t| t > world.tick)
+/// Whether a re-registration lock (a player's or a clan's) still runs.
+fn is_locked(world: &World, locks: &FxHashMap<i32, u64>, id: i32) -> bool {
+    locks.get(&id).is_some_and(|&until| until > world.tick)
 }
 
 /// Java `getPlayerLockTime`/`getClanLockTime` — minutes remaining, for the
 /// "try again in N minutes" message.
-fn player_lock_minutes(world: &World, player_id: i32) -> i64 {
-    world
-        .recruit_player_lock
-        .get(&player_id)
-        .map(|&t| (t.saturating_sub(world.tick) / 600) as i64)
-        .unwrap_or(0)
-}
-fn clan_lock_minutes(world: &World, clan_id: i32) -> i64 {
-    world
-        .recruit_clan_lock
-        .get(&clan_id)
-        .map(|&t| (t.saturating_sub(world.tick) / 600) as i64)
-        .unwrap_or(0)
+fn lock_minutes(world: &World, locks: &FxHashMap<i32, u64>, id: i32) -> i64 {
+    let left = |&until: &u64| (until.saturating_sub(world.tick) / 600) as i64;
+    locks.get(&id).map_or(0, left)
 }
 
 /// Java `PledgeWaitingInfo`/`PledgeApplicantInfo.getPlayerName`/
@@ -104,7 +86,7 @@ pub(crate) fn on_logout(world: &mut World, player_id: i32) {
 
 /// `ClanEntryManager.addPlayerApplicationToClan`.
 fn add_player_application(world: &mut World, clan_id: i32, info: PledgeApplicantInfo) -> bool {
-    if is_player_recruit_locked(world, info.player_id) {
+    if is_locked(world, &world.recruit_player_lock, info.player_id) {
         return false;
     }
     let _ = world.db.send(DbCommand::UpsertPledgeApplicant {
@@ -160,7 +142,7 @@ fn clan_id_for_player_application(world: &World, player_id: i32) -> i32 {
 
 /// `ClanEntryManager.addToWaitingList`.
 fn add_to_waiting_list(world: &mut World, info: PledgeWaitingInfo) -> bool {
-    if is_player_recruit_locked(world, info.player_id) {
+    if is_locked(world, &world.recruit_player_lock, info.player_id) {
         return false;
     }
     let _ = world.db.send(DbCommand::InsertPledgeWaiting {
@@ -171,64 +153,72 @@ fn add_to_waiting_list(world: &mut World, info: PledgeWaitingInfo) -> bool {
     true
 }
 
-/// `ClanEntryManager.removeFromWaitingList` — also arms the re-registration
-/// lock, unlike removing an application.
-fn remove_from_waiting_list(world: &mut World, player_id: i32) -> bool {
-    if !world.recruit_waiting.contains_key(&player_id) {
-        return false;
-    }
-    let _ = world.db.send(DbCommand::DeletePledgeWaiting { player_id });
-    world.recruit_waiting.remove(&player_id);
-    world
-        .recruit_player_lock
-        .insert(player_id, world.tick + LOCK_TIME_TICKS);
-    true
+/// Who an entry of the recruiting board belongs to.
+pub(crate) enum Listed {
+    /// `_waitingList`.
+    Player(i32),
+    /// `_clanList`.
+    Clan(i32),
 }
 
-/// `ClanEntryManager.addToClanList`.
-fn add_to_clan_list(world: &mut World, clan_id: i32, info: PledgeRecruitInfo) -> bool {
-    if world.recruit_clans.contains_key(&clan_id) || is_clan_recruit_locked(world, clan_id) {
+/// `ClanEntryManager.removeFromWaitingList` and `removeFromClanList` — both
+/// also arm the re-registration lock, unlike removing an application.
+pub(crate) fn remove_entry(world: &mut World, who: Listed) -> bool {
+    let (listed, locks, id, row) = match who {
+        Listed::Player(player_id) => (
+            world.recruit_waiting.remove(&player_id).is_some(),
+            &mut world.recruit_player_lock,
+            player_id,
+            DbCommand::DeletePledgeWaiting { player_id },
+        ),
+        Listed::Clan(clan_id) => (
+            world.recruit_clans.remove(&clan_id).is_some(),
+            &mut world.recruit_clan_lock,
+            clan_id,
+            DbCommand::DeletePledgeRecruit { clan_id },
+        ),
+    };
+    if listed {
+        let _ = world.db.send(row);
+        locks.insert(id, world.tick + LOCK_TIME_TICKS);
+    }
+    listed
+}
+
+/// `ClanEntryManager.addToClanList`, or `updateClanList` for a clan that is
+/// `listed` already.
+fn put_on_clan_list(
+    world: &mut World,
+    clan_id: i32,
+    info: PledgeRecruitInfo,
+    listed: bool,
+) -> bool {
+    if world.recruit_clans.contains_key(&clan_id) != listed
+        || is_locked(world, &world.recruit_clan_lock, clan_id)
+    {
         return false;
     }
-    let _ = world.db.send(DbCommand::InsertPledgeRecruit {
-        clan_id,
-        karma: info.karma,
-        information: info.information.clone(),
-        detailed_information: info.detailed_information.clone(),
-        application_type: info.application_type,
-        recruit_type: info.recruit_type,
+    let row = info.clone();
+    let _ = world.db.send(if listed {
+        DbCommand::UpdatePledgeRecruit {
+            clan_id,
+            karma: row.karma,
+            information: row.information,
+            detailed_information: row.detailed_information,
+            application_type: row.application_type,
+            recruit_type: row.recruit_type,
+        }
+    } else {
+        DbCommand::InsertPledgeRecruit {
+            clan_id,
+            karma: row.karma,
+            information: row.information,
+            detailed_information: row.detailed_information,
+            application_type: row.application_type,
+            recruit_type: row.recruit_type,
+        }
     });
     world.recruit_clans.insert(clan_id, info);
-    true
-}
-
-/// `ClanEntryManager.updateClanList`.
-fn update_clan_list(world: &mut World, clan_id: i32, info: PledgeRecruitInfo) -> bool {
-    if !world.recruit_clans.contains_key(&clan_id) || is_clan_recruit_locked(world, clan_id) {
-        return false;
-    }
-    let _ = world.db.send(DbCommand::UpdatePledgeRecruit {
-        clan_id,
-        karma: info.karma,
-        information: info.information.clone(),
-        detailed_information: info.detailed_information.clone(),
-        application_type: info.application_type,
-        recruit_type: info.recruit_type,
-    });
-    world.recruit_clans.insert(clan_id, info);
-    true
-}
-
-/// `ClanEntryManager.removeFromClanList` — also arms the re-registration lock.
-pub(crate) fn remove_from_clan_list(world: &mut World, clan_id: i32) -> bool {
-    if !world.recruit_clans.contains_key(&clan_id) {
-        return false;
-    }
-    let _ = world.db.send(DbCommand::DeletePledgeRecruit { clan_id });
-    world.recruit_clans.remove(&clan_id);
-    world
-        .recruit_clan_lock
-        .insert(clan_id, world.tick + LOCK_TIME_TICKS);
     true
 }
 
@@ -312,10 +302,10 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
     };
     match apply_type {
         0 => {
-            remove_from_clan_list(world, clan_id);
+            remove_entry(world, Listed::Clan(clan_id));
         }
         1 => {
-            if add_to_clan_list(world, clan_id, info) {
+            if put_on_clan_list(world, clan_id, info, false) {
                 send_sm_with(
                     world,
                     player,
@@ -327,12 +317,16 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
                     world,
                     player,
                     sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
-                    &[SmParam::Long(clan_lock_minutes(world, clan_id))],
+                    &[SmParam::Long(lock_minutes(
+                        world,
+                        &world.recruit_clan_lock,
+                        clan_id,
+                    ))],
                 );
             }
         }
         2 => {
-            if update_clan_list(world, clan_id, info) {
+            if put_on_clan_list(world, clan_id, info, true) {
                 send_sm_with(
                     world,
                     player,
@@ -344,7 +338,11 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
                     world,
                     player,
                     sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
-                    &[SmParam::Long(clan_lock_minutes(world, clan_id))],
+                    &[SmParam::Long(lock_minutes(
+                        world,
+                        &world.recruit_clan_lock,
+                        clan_id,
+                    ))],
                 );
             }
         }
@@ -368,14 +366,7 @@ pub(crate) fn handle_request_pledge_recruit_board_detail(
     send_to_client(
         world,
         client_id,
-        server_packets::ex_pledge_recruit_board_detail(
-            info.clan_id,
-            info.karma,
-            &info.information,
-            &info.detailed_information,
-            info.application_type,
-            info.recruit_type,
-        ),
+        server_packets::ex_pledge_recruit_board_detail(info),
     );
 }
 
@@ -547,7 +538,11 @@ pub(crate) fn handle_request_pledge_waiting_apply(
             world,
             player,
             sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
-            &[SmParam::Long(player_lock_minutes(world, player))],
+            &[SmParam::Long(lock_minutes(
+                world,
+                &world.recruit_player_lock,
+                player,
+            ))],
         );
     }
 }
@@ -579,16 +574,7 @@ pub(crate) fn handle_request_pledge_waiting_applied(world: &World, client_id: u3
     send_to_client(
         world,
         client_id,
-        server_packets::ex_pledge_waiting_list_applied(
-            clan.id,
-            &clan.name,
-            clan.leader_name(),
-            clan.level,
-            clan.members.len() as i32,
-            recruit.map(|r| r.karma).unwrap_or(0),
-            recruit.map(|r| r.information.as_str()).unwrap_or(""),
-            &app.message,
-        ),
+        server_packets::ex_pledge_waiting_list_applied(clan, recruit, &app.message),
     );
 }
 
@@ -848,7 +834,7 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
     }
     match apply_type {
         0 => {
-            if remove_from_waiting_list(world, player) {
+            if remove_entry(world, Listed::Player(player)) {
                 send_sm_with(
                     world,
                     player,
@@ -877,7 +863,11 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
                     world,
                     player,
                     sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
-                    &[SmParam::Long(player_lock_minutes(world, player))],
+                    &[SmParam::Long(lock_minutes(
+                        world,
+                        &world.recruit_player_lock,
+                        player,
+                    ))],
                 );
             }
         }

@@ -2,22 +2,17 @@
 //! effects the `AdminEffects` handler fires. Ported 1:1 from
 //! `serverpackets/{Earthquake,SunRise,SunSet,ExRedSky,PlaySound}`.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, Str},
+    Opcode, PacketWriter,
+};
 
 /// Port of `serverpackets/Earthquake` — a localised screen-shake centred on
 /// `(x, y, z)`. Broadcast to the caster's surrounding regions.
 /// Java's trailing int is left out: no client uses it.
 pub fn earthquake(x: i32, y: i32, z: i32, intensity: i32, duration: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EARTHQUAKE);
-    w.write_i32(x);
-    w.write_i32(y);
-    w.write_i32(z);
-    w.write_i32(intensity);
-    w.write_i32(duration);
-    w.into_bytes()
+    opcodes::EARTHQUAKE.ints(&[x, y, z, intensity, duration])
 }
 
 /// Port of `serverpackets/SunRise` (day) — a bodyless static packet.
@@ -32,23 +27,13 @@ pub fn sun_set() -> Vec<u8> {
 
 /// Port of `serverpackets/ExRedSky` — the blood-red sky, `duration` seconds.
 pub fn ex_red_sky(duration: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_RED_SKY);
-    w.write_i32(duration);
-    w.into_bytes()
+    opcodes::EX_RED_SKY.ints(&[duration])
 }
 
 /// Port of `serverpackets/ExChangeClientEffectInfo`: `kind` 0 is the zone's
 /// state (the Ice Queen's throne hall whole, 1, or in ruins, 2).
 pub fn ex_change_client_effect_info(kind: i32, key: i32, value: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_CHANGE_CLIENT_EFFECT_INFO);
-    w.write_i32(kind);
-    w.write_i32(key);
-    w.write_i32(value);
-    w.into_bytes()
+    opcodes::EX_CHANGE_CLIENT_EFFECT_INFO.ints(&[kind, key, value])
 }
 
 /// `ExShowScreenMessage(String text, int position, int time)` — an on-screen
@@ -78,22 +63,20 @@ pub fn ex_show_screen_message_styled(
     fade: bool,
     show_effect: bool,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_SCREEN_MESSAGE);
-    w.write_i32(1); // type
-    w.write_i32(-1); // sysMessageId
-    w.write_i32(position);
-    w.write_i32(size); // FontSize
-    w.write_i32(0); // FontType
-    w.write_i32(0); // MsgColor: 0 is drawn white
-    w.write_i32(0); // ShadowType
-    w.write_i32(i32::from(show_effect)); // BackgroundType
-    w.write_i32(time);
-    w.write_i32(i32::from(fade));
-    w.write_i32(-1); // npcString
-    w.write_string(text);
-    w.into_bytes()
+    opcodes::EX_SHOW_SCREEN_MESSAGE.packet(&[
+        I32(1),  // type
+        I32(-1), // sysMessageId
+        I32(position),
+        I32(size),                   // FontSize
+        I32(0),                      // FontType
+        I32(0),                      // MsgColor: 0 is drawn white
+        I32(0),                      // ShadowType
+        I32(i32::from(show_effect)), // BackgroundType
+        I32(time),
+        I32(i32::from(fade)),
+        I32(-1), // npcString
+        Str(text),
+    ])
 }
 
 /// Everything up to and including the `npcString` field — the whole packet but
@@ -105,9 +88,7 @@ fn screen_message_header(
     npc_string_id: i32,
     effect: bool,
 ) -> PacketWriter {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_SCREEN_MESSAGE);
+    let mut w = opcodes::EX_SHOW_SCREEN_MESSAGE.writer();
     w.write_i32(2); // type
     w.write_i32(-1); // sysMessageId
     w.write_i32(position);
@@ -166,9 +147,7 @@ pub const PVP_MATCH_FINISH: i32 = 2;
 /// `(name, score)`, capped at the client's 25 slots and pre-sorted by the caller
 /// (Java `Util.sortByValue(scores, descending)`).
 pub fn ex_pvp_match_cc_record(state: i32, players: &[(&str, i32)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PVP_MATCH_CCRECORD);
+    let mut w = opcodes::EX_PVP_MATCH_CCRECORD.writer();
     w.write_i32(state); // 0 initialize, 1 update, 2 finish
     w.write_i32(players.len().min(25) as i32);
     for (name, score) in players.iter().take(25) {
@@ -180,19 +159,12 @@ pub fn ex_pvp_match_cc_record(state: i32, players: &[(&str, i32)]) -> Vec<u8> {
 
 /// `ExPVPMatchCCMyRecord`: the player's own points.
 pub fn ex_pvp_match_cc_my_record(points: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PVP_MATCH_CCMY_RECORD);
-    w.write_i32(points);
-    w.into_bytes()
+    opcodes::EX_PVP_MATCH_CCMY_RECORD.ints(&[points])
 }
 
 /// `ExPVPMatchCCRetire`: the scoreboard goes away.
 pub fn ex_pvp_match_cc_retire() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PVP_MATCH_CCRETIRE);
-    w.into_bytes()
+    opcodes::EX_PVP_MATCH_CCRETIRE.packet(&[])
 }
 
 /// One team on [`ex_pvp_match_record`]: its kills, and each member's name,
@@ -202,9 +174,7 @@ pub type MatchTeam = (i32, Vec<(String, i32, i32)>);
 /// `ExPVPMatchRecord`: the Underground Coliseum's scoreboard, blue first.
 /// `state` is one of the `PVP_MATCH_*`; `winner` is 1 blue, 2 red, 0 nobody.
 pub fn ex_pvp_match_record(state: i32, winner: i32, teams: &[MatchTeam; 2]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PVP_MATCH_RECORD);
+    let mut w = opcodes::EX_PVP_MATCH_RECORD.writer();
     w.write_i32(state);
     w.write_i32(winner);
     w.write_i32(match winner {
@@ -228,12 +198,7 @@ pub fn ex_pvp_match_record(state: i32, winner: i32, teams: &[MatchTeam; 2]) -> V
 
 /// `ExPVPMatchUserDie`: the two kill counts, blue first.
 pub fn ex_pvp_match_user_die(blue: i32, red: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_PVP_MATCH_USER_DIE);
-    w.write_i32(blue);
-    w.write_i32(red);
-    w.into_bytes()
+    opcodes::EX_PVP_MATCH_USER_DIE.ints(&[blue, red])
 }
 
 // `PlaySound` for the GM `//play_sound` reuses the quest-sound builder
@@ -287,8 +252,7 @@ pub fn magic_skill_use_with_action(
     action_id: i32,
     ground: Option<(i32, i32, i32)>,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::MAGIC_SKILL_USE);
+    let mut w = opcodes::MAGIC_SKILL_USE.writer();
     w.write_i32(0); // casting bar: NORMAL
     w.write_i32(caster.0);
     w.write_i32(target.0);
@@ -320,7 +284,7 @@ pub fn magic_skill_use_with_action(
 
 /// `ExBrBroadcastEventState(event, state)`: an event's badge by the map.
 pub fn ex_br_broadcast_event_state(event: i32, state: i32) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_BR_BROADCAST_EVENT_STATE);
+    let mut w = opcodes::EX_BR_BROADCAST_EVENT_STATE.writer();
     w.write_i32(event);
     w.write_i32(state);
     for _ in 0..5 {

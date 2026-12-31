@@ -212,12 +212,10 @@ pub(crate) fn handle_boss_respawn(world: &mut World, spawn_ref: (usize, usize, u
     // timer fired): do nothing rather than stack a second one — the same guard
     // `handle_grand_boss_respawn` keeps for the grand-boss table.
     if let Some(npc_id) = npc_spawn_def(world, spawn_ref).map(|d| d.npc_id)
-        && world.npcs_with_id(npc_id).iter().any(|oid| {
-            world
-                .objects
-                .get_component::<Vitals>(oid)
-                .is_some_and(|v| !v.dead)
-        })
+        && world
+            .npcs_with_id(npc_id)
+            .iter()
+            .any(|oid| !crate::game_loop::helpers::is_dead(world, *oid))
     {
         return;
     }
@@ -236,12 +234,11 @@ pub(crate) fn save_all_bosses(world: &mut World) {
     // every NPC in the world for the handful that persist.
     let boss_ids: Vec<i32> = world.boss_spawn_refs.keys().copied().collect();
     for npc_id in boss_ids {
-        let alive = world.npcs_with_id(npc_id).iter().copied().find(|oid| {
-            world
-                .objects
-                .get_component::<Vitals>(oid)
-                .is_some_and(|v| !v.dead)
-        });
+        let alive = world
+            .npcs_with_id(npc_id)
+            .iter()
+            .copied()
+            .find(|oid| !crate::game_loop::helpers::is_dead(world, *oid));
         if let Some(oid) = alive {
             persist_alive(world, npc_id, oid);
         }

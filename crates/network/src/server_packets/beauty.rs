@@ -1,8 +1,11 @@
 //! Beauty Shop server packets. The flow lives in
 //! `game_loop::character::beauty_shop`.
 
-use super::ex;
 use super::opcodes;
+use commons::network::{
+    Field::{I32, I64},
+    Opcode,
+};
 use data::beauty_shop::{BeautyData, BeautyItem};
 
 /// `ExShowBeautyMenu` types.
@@ -19,12 +22,7 @@ pub const BEAUTY_SUCCESS: i32 = 1;
 
 /// `ExShowBeautyMenu`: open the shop on `kind`, with the current look.
 pub fn ex_show_beauty_menu(kind: i32, (hair, hair_color, face): (i32, i32, i32)) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_SHOW_BEAUTY_MENU);
-    w.write_i32(kind);
-    w.write_i32(hair);
-    w.write_i32(hair_color);
-    w.write_i32(face);
-    w.into_bytes()
+    opcodes::EX_SHOW_BEAUTY_MENU.ints(&[kind, hair, hair_color, face])
 }
 
 /// `ExResponseBeautyList`: the hair or face ids on offer.
@@ -34,7 +32,7 @@ pub fn ex_response_beauty_list<'a>(
     kind: i32,
     items: impl ExactSizeIterator<Item = &'a BeautyItem>,
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RESPONSE_BEAUTY_LIST);
+    let mut w = opcodes::EX_RESPONSE_BEAUTY_LIST.writer();
     w.write_i64(adena);
     w.write_i64(tickets);
     w.write_i32(kind);
@@ -56,15 +54,15 @@ pub fn ex_response_beauty_regist_reset(
     result: i32,
     (hair, hair_color, face): (i32, i32, i32),
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RESPONSE_BEAUTY_REGIST_RESET);
-    w.write_i64(adena);
-    w.write_i64(tickets);
-    w.write_i32(kind);
-    w.write_i32(result);
-    w.write_i32(hair);
-    w.write_i32(face);
-    w.write_i32(hair_color);
-    w.into_bytes()
+    opcodes::EX_RESPONSE_BEAUTY_REGIST_RESET.packet(&[
+        I64(adena),
+        I64(tickets),
+        I32(kind),
+        I32(result),
+        I32(hair),
+        I32(face),
+        I32(hair_color),
+    ])
 }
 
 /// `ExResponseResetList`: the wallet and the character's own look, for the
@@ -74,13 +72,13 @@ pub fn ex_response_reset_list(
     tickets: i64,
     (hair, hair_color, face): (i32, i32, i32),
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_RESPONSE_RESET_LIST);
-    w.write_i64(adena);
-    w.write_i64(tickets);
-    w.write_i32(hair);
-    w.write_i32(hair_color);
-    w.write_i32(face);
-    w.into_bytes()
+    opcodes::EX_RESPONSE_RESET_LIST.packet(&[
+        I64(adena),
+        I64(tickets),
+        I32(hair),
+        I32(hair_color),
+        I32(face),
+    ])
 }
 
 /// `ExBeautyItemList`: every hair, face and hair colour with its prices.
@@ -93,7 +91,7 @@ pub fn ex_beauty_item_list(data: &BeautyData) -> Vec<u8> {
         w.write_i32(item.beauty_shop_ticket);
         w.write_i32(1); // Limit
     }
-    let mut w = ex(opcodes::EX_BEAUTY_ITEM_LIST);
+    let mut w = opcodes::EX_BEAUTY_ITEM_LIST.writer();
     w.write_i32(0); // HAIR_TYPE
     w.write_i32(data.hairs.len() as i32);
     for hair in data.hairs.values() {

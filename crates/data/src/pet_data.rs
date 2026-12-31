@@ -12,6 +12,7 @@
 //! stats stand in until pet levelling lands.
 
 use crate::xml;
+use commons::util::{parse_list, push_unique};
 use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
@@ -240,9 +241,8 @@ impl PetData {
 
     /// Java `PetDataTable.getPetDataByItemId` — the collar → pet lookup.
     pub fn by_item_id(&self, item_id: i32) -> Option<&PetTemplate> {
-        self.by_item
-            .get(&item_id)
-            .and_then(|npc| self.by_npc.get(npc))
+        let npc = self.by_item.get(&item_id)?;
+        self.by_npc.get(npc)
     }
 
     /// Whether this item is a pet collar at all.
@@ -371,10 +371,8 @@ fn parse_str(
                                 // `hash & 15` and then by insertion; the stable
                                 // sort reproduces that order.
                                 "food" => {
-                                    for id in val.split(';').filter_map(|v| v.trim().parse().ok()) {
-                                        if !t.food.contains(&id) {
-                                            t.food.push(id);
-                                        }
+                                    for id in parse_list::<i32, Vec<_>>(&val, ';') {
+                                        push_unique(&mut t.food, id);
                                     }
                                     t.food.sort_by_key(|&id| (id ^ (id >> 16)) & 15);
                                 }

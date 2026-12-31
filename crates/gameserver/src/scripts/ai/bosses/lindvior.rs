@@ -20,7 +20,7 @@
 //! had less left than it leaves. A second raid was let in while the first was
 //! at the generators.
 
-use crate::game_loop::helpers::{instance_of, is_dead, send_to_player};
+use crate::game_loop::helpers::{is_dead, send_to_player};
 use crate::game_loop::npc::bosses::fight_state::LindviorFight;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{LINDVIOR, LINDVIOR_LAIR};
@@ -28,7 +28,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::abnormal::is_blocked_from_actions;
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
-use crate::game_loop::space::zones::{broadcast_to_zone, players_in_zone};
+use crate::game_loop::space::zones::{broadcast_to_zone, open_world_players_in_zone};
 use crate::game_loop::world::World;
 use data::model::components::combat::{Casting, Intent};
 use data::model::components::stats::{PlayerVitals, Vitals};
@@ -274,9 +274,7 @@ fn stage(ctx: &QuestCtx) -> Option<i32> {
 
 /// Everybody at the altar.
 pub fn raid(world: &World) -> Vec<i32> {
-    let mut players = players_in_zone(world, LINDVIOR_LAIR);
-    players.retain(|&p| instance_of(world, p) == 0);
-    players
+    open_world_players_in_zone(world, LINDVIOR_LAIR)
 }
 
 fn announce(ctx: &QuestCtx, message: i32, ms: i32, params: &[&str]) {
@@ -340,16 +338,7 @@ fn begin(ctx: &mut QuestCtx) {
 
 /// What the fight brought goes, and what it had begun ends.
 fn clean(world: &mut World, but: i32) {
-    for task in TASKS {
-        world.script_timers.cancel(SCRIPT, task);
-    }
-    for npc_id in BROOD {
-        for oid in world.npcs_with_id(npc_id).to_vec() {
-            if oid != but && instance_of(world, oid) == 0 {
-                crate::game_loop::npc::death::delete_me(world, oid);
-            }
-        }
-    }
+    super::clear_fight(world, SCRIPT, &TASKS, &BROOD, but);
 }
 
 /// Nobody won: out with everyone, and he may be challenged again.

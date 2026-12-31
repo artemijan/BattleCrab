@@ -11,7 +11,7 @@
 //! **one at random** from the list per trader, not all of them, so a populated
 //! list gives a street of shops a mix of markers. This dist leaves it empty.
 
-use commons::config::PropertiesParser;
+use commons::config::{IniSection, PropertiesParser};
 
 pub const OFFLINE_TRADE_CONFIG_FILE: &str = "config/Custom/OfflineTrade.ini";
 
@@ -85,13 +85,14 @@ impl Default for OfflineTradeConfig {
 }
 
 impl OfflineTradeConfig {
-    pub fn load() -> Self {
-        Self::load_from("")
+    /// Java's shared gate: every offline-shop entry point is `(trade || craft)`.
+    pub fn any_enabled(&self) -> bool {
+        self.trade_enable || self.craft_enable
     }
+}
 
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, OFFLINE_TRADE_CONFIG_FILE))
-    }
+impl IniSection for OfflineTradeConfig {
+    const FILE: &'static str = OFFLINE_TRADE_CONFIG_FILE;
 
     fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
@@ -120,10 +121,5 @@ impl OfflineTradeConfig {
             store_in_realtime: p.get_bool("StoreOfflineTradeInRealtime", d.store_in_realtime),
             enable_offline_command: p.get_bool("EnableOfflineCommand", d.enable_offline_command),
         }
-    }
-
-    /// Java's shared gate: every offline-shop entry point is `(trade || craft)`.
-    pub fn any_enabled(&self) -> bool {
-        self.trade_enable || self.craft_enable
     }
 }

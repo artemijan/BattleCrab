@@ -6,8 +6,6 @@
 //! operate on a slice starting at the packet payload (every Java call site
 //! passes offset 0).
 
-use std::slice;
-
 use blowfish::Blowfish;
 use blowfish::cipher::KeyInit;
 use cipher::{Block, BlockCipherDecrypt, BlockCipherEncrypt};
@@ -32,52 +30,14 @@ impl NewCrypt {
         Some(Self { cipher })
     }
 
-    /// Encrypts `data` in-place using 8-byte ECB blocks.
-    ///
-    /// # Safety
-    ///
-    /// This function uses an `unsafe` transmute-style pointer cast to view `data`
-    /// as a slice of `Block<BlowfishLe>`. This is sound because:
-    /// 1. `Block<BlowfishLe>` is a `#[repr(transparent)]` wrapper over `GenericArray<u8, U8>`,
-    ///    which has the exact same memory layout and alignment as an 8-byte slice (`[u8; 8]`).
-    /// 2. `data.as_mut_ptr()` yields a valid, mutable, and properly aligned byte pointer.
-    /// 3. The slice length is strictly limited to `data.len() / 8`, guaranteeing that the
-    ///    constructed slice does not read or write past the allocation boundary of `data`.
-    /// 4. Any remaining tail bytes (`data.len() % 8`) are safely ignored and left unencrypted.
+    /// Encrypts `data` in place, block by block (ECB).
     pub fn crypt(&self, data: &mut [u8]) {
-        assert_eq!(
-            data.len() % 8,
-            0,
-            "Data length must be a multiple of 8 bytes"
-        );
-        let num_blocks = data.len() / 8;
-        // SAFETY: `Block<BlowfishLe>` is repr(transparent) over [u8; 8].
-        // We only cast whole 8-byte blocks up to `num_blocks`.
-        let blocks = unsafe {
-            slice::from_raw_parts_mut(data.as_mut_ptr() as *mut Block<BlowfishLe>, num_blocks)
-        };
-        self.cipher.encrypt_blocks(blocks);
+        self.cipher.encrypt_blocks(blocks(data));
     }
 
-    /// Decrypts `data` in-place using 8-byte ECB blocks.
-    ///
-    /// # Safety
-    ///
-    /// Identical safety guarantees as [`Self::crypt`]: reinterprets whole 8-byte chunks of
-    /// `data` as a contiguous slice of `Block<BlowfishLe>` for maximum batch processing speed.
+    /// Decrypts `data` in place, block by block (ECB).
     pub fn decrypt(&self, data: &mut [u8]) {
-        assert_eq!(
-            data.len() % 8,
-            0,
-            "Data length must be a multiple of 8 bytes"
-        );
-        let num_blocks = data.len() / 8;
-        // SAFETY: `Block<BlowfishLe>` is repr(transparent) over [u8; 8].
-        // We only cast whole 8-byte blocks up to `num_blocks`.
-        let blocks = unsafe {
-            slice::from_raw_parts_mut(data.as_mut_ptr() as *mut Block<BlowfishLe>, num_blocks)
-        };
-        self.cipher.decrypt_blocks(blocks);
+        self.cipher.decrypt_blocks(blocks(data));
     }
 
     /// `NewCrypt.verifyChecksum` — XOR of all LE i32 words except the last,
@@ -109,6 +69,14 @@ impl NewCrypt {
         }
         write_i32_le(data, i, checksum);
     }
+}
+
+/// `data` as the cipher's 8-byte blocks; panics on a length that is not a
+/// multiple of 8.
+fn blocks(data: &mut [u8]) -> &mut [Block<BlowfishLe>] {
+    let (blocks, rest) = Block::<BlowfishLe>::slice_as_chunks_mut(data);
+    assert!(rest.is_empty(), "Data length must be a multiple of 8 bytes");
+    blocks
 }
 
 fn read_i32_le(data: &[u8], index: usize) -> i32 {

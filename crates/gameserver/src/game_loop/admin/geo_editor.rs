@@ -14,6 +14,7 @@
 //! mmap'd read-only, unlike Java's mutable block objects); `//geosave` folds
 //! them back into the on-disk format — see [`geo::region::Region::write_to`].
 
+use crate::game_loop::community_board::util::read_html;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::space::position::maybe_position;
 use std::path::Path;
@@ -60,14 +61,6 @@ fn rotate(direction: u8, dx: i32, dy: i32) -> (i32, i32) {
 const PASSABLE_BG: &str = "L2UI_CH3.minibar_food";
 const BLOCKED_BG: &str = "L2UI_CH3.minibar_arrow";
 
-fn read_admin_htm(world: &World, client_id: u32, name: &str) -> Option<String> {
-    crate::game_loop::helpers::read_htm_for_client(
-        world,
-        client_id,
-        format!("{}data/html/admin/{name}", world.data.root),
-    )
-}
-
 /// `//geoedit` — the 19×19 cell grid (Java's `geoRadius = 9`), each button a
 /// `//ge <geoX> <geoY>` into the single-cell editor, each background telling
 /// whether that cell is open in all four directions.
@@ -75,7 +68,7 @@ pub(super) fn admin_geoedit(world: &mut World, client_id: u32, object_id: i32) {
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
-    let Some(mut content) = read_admin_htm(world, client_id, "geoedit.htm") else {
+    let Some(mut content) = read_html(world, client_id, "data/html/admin/geoedit.htm") else {
         send_message(world, client_id, "Missing data/html/admin/geoedit.htm.");
         return;
     };
@@ -120,7 +113,7 @@ pub(super) fn admin_ge(world: &mut World, client_id: u32, object_id: i32, args: 
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
-    let Some(mut content) = read_admin_htm(world, client_id, "geoedit_cell.htm") else {
+    let Some(mut content) = read_html(world, client_id, "data/html/admin/geoedit_cell.htm") else {
         send_message(
             world,
             client_id,

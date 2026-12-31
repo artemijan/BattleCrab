@@ -9,8 +9,8 @@
 //! nothing, and pressed again it restarted the quest; the port checks level
 //! and nobility and starts once.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::olympiad_daily;
 
 pub const QUEST_NAME: &str = "Q00551_OlympiadStarter";
 
@@ -19,15 +19,7 @@ const MANAGER: i32 = 31688;
 const CERT_3: i32 = 17238;
 const CERT_5: i32 = 17239;
 const CERT_10: i32 = 17240;
-const OLY_CHEST: i32 = 17169;
-const MEDAL_OF_GLORY: i32 = 21874;
-pub(in crate::scripts) const MIN_LEVEL: i32 = 75;
 const MATCHES: &str = "matches";
-
-/// Level 75 and noble: the manager's entry check for 551 and 553.
-pub(in crate::scripts) fn qualifies(ctx: &QuestCtx) -> bool {
-    ctx.player_level() >= MIN_LEVEL && ctx.is_noble()
-}
 
 pub struct Q00551OlympiadStarter;
 
@@ -55,34 +47,7 @@ impl QuestScript for Q00551OlympiadStarter {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return Some(ctx.no_quest_html());
-        }
-        match event {
-            "31688-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if !qualifies(ctx) {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "31688-04.html" => {
-                let count = ctx.quest_items_count(CERT_3) + ctx.quest_items_count(CERT_5);
-                if count == 0 {
-                    return Some(ctx.no_quest_html());
-                }
-                ctx.give_items(OLY_CHEST, count);
-                if count == 2 {
-                    ctx.give_items(MEDAL_OF_GLORY, 3);
-                }
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => {}
-        }
-        Some(event.to_string())
+        olympiad_daily::press(ctx, &[CERT_3, CERT_5], event)
     }
 
     fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, _won: Option<bool>) {
@@ -105,28 +70,6 @@ impl QuestScript for Q00551OlympiadStarter {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if !qualifies(ctx) {
-            return Some("31688-00.htm".to_string());
-        }
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("31688-05.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-        }
-        if ctx.is_created() {
-            return Some("31688-01.htm".to_string());
-        }
-        let count = ctx.quest_items_count(CERT_3)
-            + ctx.quest_items_count(CERT_5)
-            + ctx.quest_items_count(CERT_10);
-        if count == 3 {
-            ctx.give_items(OLY_CHEST, 4);
-            ctx.give_items(MEDAL_OF_GLORY, 5);
-            ctx.exit_quest_type(QuestType::Daily, true);
-            return Some("31688-04.html".to_string());
-        }
-        Some(format!("31688-s{count}.html"))
+        olympiad_daily::talk(ctx, &[CERT_3, CERT_5, CERT_10], 's', |_| true)
     }
 }

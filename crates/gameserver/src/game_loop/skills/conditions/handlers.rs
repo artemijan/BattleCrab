@@ -7,8 +7,9 @@ use super::{Refusal, RefusalLine};
 use crate::game_loop::skills::abnormal::flags_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
-use crate::game_loop::{clans, helpers};
+use crate::game_loop::{clans, helpers, siege};
 use data::model::components;
+use data::model::components::player::{Observing, OlympiadObserver};
 use data::model::inventory::Inventory;
 use data::model::skill;
 use data::model::skill::effect_flag::BLOCK_RESURRECTION;
@@ -195,12 +196,7 @@ pub(super) fn can_summon(world: &World, caster: i32) -> bool {
 /// Broadcasting Tower's ([`components::player::Observing`]) and the
 /// Olympiad's ([`components::player::OlympiadObserver`]).
 pub(super) fn in_observer_mode(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<components::player::Observing>(&oid)
-        || world
-            .objects
-            .has_component::<components::player::OlympiadObserver>(&oid)
+    world.has::<Observing>(oid) || world.has::<OlympiadObserver>(oid)
 }
 
 /// `BuildCampSkillCondition`'s opening: alive, uncursed, in a clan, standing
@@ -227,15 +223,7 @@ fn siege_deployable(world: &World, caster: i32) -> bool {
         .zone_data
         .zones_at(pos.x, pos.y, pos.z)
         .filter(|z| z.kind == ZoneKind::Siege)
-        .any(|z| {
-            world.sieges.get(&z.castle_id).is_some_and(|s| {
-                s.in_progress
-                    && s.clans.iter().any(|c| {
-                        c.clan_id == p.clan_id
-                            && c.kind == data::model::siege::SiegeClanType::Attacker
-                    })
-            })
-        })
+        .any(|z| siege::is_attacking(world, z.castle_id, p.clan_id))
 }
 
 /// `CanSummonSiegeGolemSkillCondition`. Java works out the answer and then
@@ -327,22 +315,6 @@ pub(super) fn in_active_siege_zone(world: &World, caster: i32) -> bool {
     crate::game_loop::combat::pvp::active_siege_residence(world, caster).is_some()
 }
 
-/// `EffectList.hasAbnormalType(type, i -> i.getSkill().getAbnormalLevel() >= level)`.
-pub(super) fn has_abnormal_at_least(
-    world: &World,
-    oid: i32,
-    abnormal_type: &str,
-    level: i32,
-) -> bool {
-    world
-        .objects
-        .get_component::<components::skills::Buffs>(&oid)
-        .is_some_and(|b| {
-            b.0.iter()
-                .any(|e| e.abnormal_type == abnormal_type && e.abnormal_level >= level)
-        })
-}
-
 /// `OpCheckCastRange`: `(target != null) && (calculateDistance3D(target) >=
 /// distance) && GeoEngine.canSeeTarget(caster, target)`.
 pub(super) fn far_enough_and_visible(
@@ -413,14 +385,7 @@ pub(super) fn possess_holything(
     // `CastleManager.getCastle(player)` — the castle whose grounds the caster
     // stands on — with its siege running and the caster's clan attacking.
     let castle_id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z);
-    let attacking = castle_id.is_some_and(|id| {
-        world.sieges.get(&id).is_some_and(|s| {
-            s.in_progress
-                && s.clans.iter().any(|c| {
-                    c.clan_id == p.clan_id && c.kind == data::model::siege::SiegeClanType::Attacker
-                })
-        })
-    });
+    let attacking = castle_id.is_some_and(|id| siege::is_attacking(world, id, p.clan_id));
     if p.clan_id == 0 || !attacking {
         return Err(Refusal(None));
     }

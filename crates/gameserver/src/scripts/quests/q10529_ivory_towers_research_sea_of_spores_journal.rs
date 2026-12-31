@@ -5,6 +5,13 @@
 //! on the start button. F237: Bacon had no page for the energy once it was all
 //! there, so the quest could not be ended.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::MinLevel,
+    Press::AcceptAs,
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const BACON: i32 = 33846;
@@ -19,6 +26,26 @@ const ARIMA: i32 = 29326;
 const MIN_LEVEL: i32 = 106;
 const ITEM_COUNT_PART_1: i32 = 100;
 const ITEM_COUNT_PART_2: i32 = 2;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "disciple_bacon_q10529_02.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[("quest_accept", AcceptAs("disciple_bacon_q10529_05.htm"))];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "disciple_bacon_q10529_01.htm"),
+    (ANY, At(1), "disciple_bacon_q10529_06.htm"),
+    (ANY, At(2), "disciple_bacon_q10529_07.htm"),
+    (ANY, At(3), "disciple_bacon_q10529_09.htm"),
+    (ANY, At(4), "disciple_bacon_q10529_10.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+const KILL_NPCS: &[i32] = &[
+    24227, 24228, 24229, 24230, 24231, 29329, 24234, 24235, 24236, 24237, 24238, ARMINUS, ARIMA,
+];
 
 pub struct Q10529IvoryTowersResearchSeaOfSporesJournal;
 
@@ -44,10 +71,7 @@ impl QuestScript for Q10529IvoryTowersResearchSeaOfSporesJournal {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            24227, 24228, 24229, 24230, 24231, 29329, 24234, 24235, 24236, 24237, 24238, ARMINUS,
-            ARIMA,
-        ]
+        KILL_NPCS
     }
 
     fn quest_items(&self) -> &[i32] {
@@ -58,44 +82,16 @@ impl QuestScript for Q10529IvoryTowersResearchSeaOfSporesJournal {
         &[BACON]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "disciple_bacon_q10529_02.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "quest_accept" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                Some("disciple_bacon_q10529_05.htm".to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "disciple_bacon_q10529_01.htm",
-            (_, 1) if ctx.is_started() => "disciple_bacon_q10529_06.htm",
-            (_, 2) if ctx.is_started() => "disciple_bacon_q10529_07.htm",
-            (_, 3) if ctx.is_started() => "disciple_bacon_q10529_09.htm",
-            (_, 4) if ctx.is_started() => "disciple_bacon_q10529_10.htm",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

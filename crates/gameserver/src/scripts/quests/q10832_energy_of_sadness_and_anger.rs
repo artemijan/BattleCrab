@@ -4,6 +4,13 @@
 //! the garden may call, for Belas, once, from 102 after "Unbelievable Sight".
 //! F176 on the start button. F237: the last button paid at any step.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::talk;
 use crate::scripts::quests::q00743_at_the_altar_of_oblivion::{
@@ -26,6 +33,27 @@ const CERBERUSES: [i32; 6] = [
     KERBEROS_NERO,
     KERBEROS_NERO_N,
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34056-00.htm"),
+    (Finished("Q10831_UnbelievableSight"), "34056-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34056-02.htm", Show),
+    ("34056-03.htm", Show),
+    ("34056-04.htm", Accept),
+    (
+        "34056-07.html",
+        Do(
+            2,
+            &[Give(SOE, 5), ExpSp(22_221_427_950, 22_221_360), Finish],
+        ),
+    ),
+];
+
 pub struct Q10832EnergyOfSadnessAndAnger;
 
 impl QuestScript for Q10832EnergyOfSadnessAndAnger {
@@ -73,35 +101,12 @@ impl QuestScript for Q10832EnergyOfSadnessAndAnger {
         }
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed("Q10831_UnbelievableSight"))
-            .then(|| "34056-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34056-02.htm" | "34056-03.htm" => {}
-            "34056-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34056-07.html" if ctx.is_cond(2) => {
-                ctx.give_items(SOE, 5);
-                ctx.add_exp_and_sp(22_221_427_950, 22_221_360);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

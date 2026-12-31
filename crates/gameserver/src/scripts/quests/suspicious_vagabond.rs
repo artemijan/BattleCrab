@@ -12,6 +12,7 @@
 //! here once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::talk;
 
 const MIN_LEVEL: i32 = 65;
 const MAX_LEVEL: i32 = 70;
@@ -68,31 +69,13 @@ impl QuestScript for SuspiciousVagabond {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event.strip_prefix(&self.page(""))? {
-            "02.htm" | "03.htm" => {}
-            "04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "07.html" if ctx.is_started() && ctx.is_cond(2) => {
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(7541520, 226);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+        let grown = ctx.player_level() >= MIN_LEVEL;
+        talk::press_story(
+            ctx,
+            self.talk_npcs[0],
+            event,
+            grown.then_some((7541520, 226)),
+        )
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

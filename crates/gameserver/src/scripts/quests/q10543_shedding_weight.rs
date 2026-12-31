@@ -7,6 +7,12 @@
 //! the six weapons and the experience again on every press, the quest
 //! finished or not. Here it pays once, at cond 1.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Finished, MaxLevel, NotRace},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10543_SheddingWeight";
@@ -25,6 +31,26 @@ const MAX_LEVEL: i32 = 20;
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const WEAPONS_HAVE_BEEN_ADDED_TO_YOUR_INVENTORY: i32 = 1032201;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "noRace.html"),
+    (MaxLevel(MAX_LEVEL), "noLevel.html"),
+    (
+        Finished(super::q10542_searching_for_new_power::QUEST_NAME),
+        "noLevel.html",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (SHANNON, Created, "32974-01.htm"),
+    (SHANNON, At(1), "32974-04.html"),
+    // Java's cond-5 page; the quest never reaches cond 5.
+    (SHANNON, At(5), "32974-05.html"),
+    (WILFORD, At(1), "30005-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10543SheddingWeight;
 
@@ -48,18 +74,8 @@ impl QuestScript for Q10543SheddingWeight {
         &[NOVICE_TRAINING_LOG]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("noRace.html".to_string());
-        }
-        if ctx.player_level() > MAX_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10542_searching_for_new_power::QUEST_NAME,
-            )
-        {
-            return Some("noLevel.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -69,15 +85,7 @@ impl QuestScript for Q10543SheddingWeight {
         match event {
             "32974-02.htm" | "30005-02.html" => Some(event.to_string()),
             "32974-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.set_cond(2, false); // arrow hack
                     ctx.set_cond(1, false);
                     ctx.give_items(NOVICE_TRAINING_LOG, 1);
@@ -102,24 +110,7 @@ impl QuestScript for Q10543SheddingWeight {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let mut html = ctx.no_quest_html();
-        if ctx.is_created() {
-            if ctx.npc_id == SHANNON {
-                html = "32974-01.htm".to_string();
-            }
-        } else if ctx.is_started() {
-            match (ctx.npc_id, ctx.cond()) {
-                (SHANNON, 1) => html = "32974-04.html".to_string(),
-                // Java's cond-5 page; the quest never reaches cond 5.
-                (SHANNON, 5) => html = "32974-05.html".to_string(),
-                (WILFORD, 1) => html = "30005-01.html".to_string(),
-                _ => {}
-            }
-        } else {
-            html = ctx.already_completed_html();
-        }
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

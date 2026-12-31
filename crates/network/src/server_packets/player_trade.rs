@@ -3,19 +3,16 @@
 //! `TradeOtherAdd`), the confirm echoes (`TradePressOwnOk`/`TradePressOtherOk`),
 //! and completion (`TradeDone`). Item blocks reuse the shared writer.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{Opcode, PacketWriter};
+
 use crate::enter_world::{OwnerRows, write_item_entry, write_item_row};
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
 
 /// `SendTradeRequest` (0x70): a trade ask shown to the target, naming the sender.
 pub fn send_trade_request(sender_object_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SEND_TRADE_REQUEST);
-    w.write_i32(sender_object_id);
-    w.into_bytes()
+    opcodes::SEND_TRADE_REQUEST.ints(&[sender_object_id])
 }
 
 /// `TradeStart` mask bit: the partner is a GM, and their level is not shown.
@@ -33,8 +30,7 @@ pub fn trade_start(
     items: &[(ItemInstance, &ItemTemplate)],
     owner: &OwnerRows,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::TRADE_START);
+    let mut w = opcodes::TRADE_START.writer();
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i32(items.len() as i32);
@@ -105,8 +101,7 @@ pub fn trade_update(
     template: &ItemTemplate,
     remaining: i64,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::TRADE_UPDATE);
+    let mut w = opcodes::TRADE_UPDATE.writer();
     w.write_u8(send_type);
     w.write_i32(1);
     if send_type == 2 {
@@ -128,15 +123,10 @@ pub fn trade_update(
 
 /// `TradeOtherDone` (0x82, `TRADE_PRESS_OTHER_OK`): the partner confirmed.
 pub fn trade_other_done() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::TRADE_PRESS_OTHER_OK);
-    w.into_bytes()
+    opcodes::TRADE_PRESS_OTHER_OK.packet(&[])
 }
 
 /// `TradeDone` (0x1C): `1` = the trade completed, `0` = it was cancelled.
 pub fn trade_done(success: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::TRADE_DONE);
-    w.write_i32(success as i32);
-    w.into_bytes()
+    opcodes::TRADE_DONE.ints(&[success as i32])
 }

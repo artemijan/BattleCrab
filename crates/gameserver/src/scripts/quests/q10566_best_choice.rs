@@ -8,6 +8,11 @@
 //! earned twice. What counts here is the missions done, not the papers held.
 
 use crate::game_loop::admin::premium::has_premium_status;
+use crate::game_loop::quests::tables::{
+    Button,
+    Press::{AcceptOnce, Do, Show},
+    Step::{Finish, Give},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::best_choice_missions::{Q10575, Q10576, Q10577, Q10578, Q10579};
 use crate::scripts::quests::q10560_way_of_wandering_knight::HERPHAH;
@@ -17,6 +22,20 @@ pub const QUEST_NAME: &str = "Q10566_BestChoice";
 const HERPHAHS_MISSION_LIST: i32 = 48172;
 const HERPHAHS_SUPPORT_BOX: i32 = 48250;
 pub const MIN_LEVEL: i32 = 95;
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34362-02.htm", Show),
+    ("34362-03.htm", Show),
+    (
+        "34362-04.htm",
+        AcceptOnce(&[Give(HERPHAHS_MISSION_LIST, 1)]),
+    ),
+    (
+        "34362-07.html",
+        Do(2, &[Give(HERPHAHS_SUPPORT_BOX, 1), Finish]),
+    ),
+];
 
 pub struct Q10566BestChoice;
 
@@ -54,26 +73,8 @@ impl QuestScript for Q10566BestChoice {
         (!has_premium_status(ctx.world, ctx.player)).then(|| "34362-99.html".to_string())
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34362-02.htm" | "34362-03.htm" => {}
-            "34362-04.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
-                }
-                ctx.start_quest();
-                ctx.give_items(HERPHAHS_MISSION_LIST, 1);
-            }
-            "34362-07.html" if ctx.is_cond(2) => {
-                ctx.give_items(HERPHAHS_SUPPORT_BOX, 1);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

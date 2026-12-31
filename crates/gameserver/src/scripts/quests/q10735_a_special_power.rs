@@ -89,12 +89,7 @@ impl QuestScript for ASpecialPower {
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if ctx.has_qs() && event == self.page("02.htm") {
-            if ctx.is_created() {
-                if self.start_condition_html(ctx).is_some() {
-                    return None;
-                }
-                ctx.start_quest();
-            }
+            ctx.accept_quest()?;
             return Some(event.to_string());
         }
         None

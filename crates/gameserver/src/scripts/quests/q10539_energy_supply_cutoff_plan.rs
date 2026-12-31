@@ -6,7 +6,15 @@
 //! alone, and every button of its pages named 10537, so the quest could not be
 //! taken.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{FactionLevel, Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::borrowed_pages::own_links;
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
 
 const KRENAHT: i32 = 34237;
@@ -17,11 +25,25 @@ const RUNE_STONE: i32 = 39738;
 const MIN_LEVEL: i32 = 100;
 
 const KEEPERS: [i32; 3] = [MARKA, SCHLIEN, BERIMAH];
-/// The page with its buttons turned to this quest: they name another's.
-fn own_links(ctx: &QuestCtx, page: &str) -> String {
-    ctx.get_htm(page)
-        .replace("Q10537_KamaelDisarray", "Q10539_EnergySupplyCutoffPlan")
-}
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34237-00.htm"),
+    (Finished("Q10537_KamaelDisarray"), "34237-00.htm"),
+    (FactionLevel(Faction::GiantTrackers, 4), "34237-00.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "34237-01.htm"),
+    (ANY, At(1), "34237-05.html"),
+    (ANY, Started, "34237-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+/// The quest its pages name, and the one they should.
+const LINKS: [&str; 2] = ["Q10537_KamaelDisarray", "Q10539_EnergySupplyCutoffPlan"];
+
 pub struct Q10539EnergySupplyCutoffPlan;
 
 impl QuestScript for Q10539EnergySupplyCutoffPlan {
@@ -49,11 +71,8 @@ impl QuestScript for Q10539EnergySupplyCutoffPlan {
         &[MARKA, SCHLIEN, BERIMAH]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed("Q10537_KamaelDisarray")
-            || ctx.faction_level(Faction::GiantTrackers) < 4)
-            .then(|| "34237-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -63,14 +82,7 @@ impl QuestScript for Q10539EnergySupplyCutoffPlan {
         match event {
             "34237-02.htm" | "34237-03.htm" => {}
             "34237-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "34237-07.html" if ctx.is_cond(2) => {
                 ctx.give_items(RUNE_STONE, 1);
@@ -80,21 +92,12 @@ impl QuestScript for Q10539EnergySupplyCutoffPlan {
             }
             _ => return None,
         }
-        Some(own_links(ctx, event))
+        own_links(ctx, Some(event.to_string()), LINKS)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34237-01.htm",
-            (_, 1) if ctx.is_started() => "34237-05.html",
-            (_, _) if ctx.is_started() => "34237-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(own_links(ctx, page))
+        let answer = ctx.talk(TALK);
+        own_links(ctx, answer, LINKS)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -117,12 +120,6 @@ impl QuestScript for Q10539EnergySupplyCutoffPlan {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        KEEPERS
-            .iter()
-            .map(|&id| (id, false, ctx.get_int(&id.to_string())))
-            .collect()
+        kills::log_each(ctx, 1, &KEEPERS)
     }
 }

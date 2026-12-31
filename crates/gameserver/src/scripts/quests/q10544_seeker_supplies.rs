@@ -10,6 +10,10 @@
 //! human (cond 5) only. Here each button answers at its own step, and the
 //! reminder answers every race.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MaxLevel, NotRace},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10544_SeekerSupplies";
@@ -56,6 +60,20 @@ const MASTERS: [(i32, i32, &str); 6] = [
     (VALFAR, 10, "32146-00.html"),
 ];
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "noRace.html"),
+    (MaxLevel(MAX_LEVEL), "noLevel.html"),
+    (
+        Finished(super::q10543_shedding_weight::QUEST_NAME),
+        "noLevel.html",
+    ),
+];
+
+const TALK_NPCS: &[i32] = &[
+    WILFORD, KATERINA, LECTOR, JACKSON, TREVOR, FRANCO, RIVIAN, TOOK, DEVON, MOKA, VALFAR,
+];
+
 pub struct Q10544SeekerSupplies;
 
 impl Q10544SeekerSupplies {
@@ -79,9 +97,7 @@ impl QuestScript for Q10544SeekerSupplies {
         &[WILFORD]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            WILFORD, KATERINA, LECTOR, JACKSON, TREVOR, FRANCO, RIVIAN, TOOK, DEVON, MOKA, VALFAR,
-        ]
+        TALK_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[
@@ -92,17 +108,8 @@ impl QuestScript for Q10544SeekerSupplies {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("noRace.html".to_string());
-        }
-        if ctx.player_level() > MAX_LEVEL
-            || !ctx
-                .other_quest_completed(crate::scripts::quests::q10543_shedding_weight::QUEST_NAME)
-        {
-            return Some("noLevel.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -112,14 +119,7 @@ impl QuestScript for Q10544SeekerSupplies {
         match event {
             "30005-02.htm" | "30005-03.htm" => Some(event.to_string()),
             "30005-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 Some(event.to_string())
             }
             "30004-02.html" if ctx.is_cond(1) => {

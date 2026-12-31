@@ -663,11 +663,11 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
             == server_packets::sm_ids::YOUR_CHARM_OF_COURAGE_IS_TRYING_TO_RESURRECT_YOU_WOULD_YOU_LIKE_TO_RESURRECT_NOW
                 as i32;
     if let Some(oid) = oid {
-        crate::game_loop::siege::handle_mercenary_confirm(world, oid, answer.answer == 1);
+        crate::game_loop::siege::handle_mercenary_confirm(world, oid, answer.accepted);
     }
     let claimed = (revive_dialog
         && oid.is_some_and(|oid| {
-            crate::game_loop::death::handle_revive_answer(world, oid, answer.answer == 1)
+            crate::game_loop::death::handle_revive_answer(world, oid, answer.accepted)
         }))
         // Summon Friend, matched by the echoed message id as Java's
         // `DlgAnswer` does. `requester_id` is checked inside: the client
@@ -680,7 +680,7 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
                     world,
                     oid,
                     answer.requester_id,
-                    answer.answer == 1,
+                    answer.accepted,
                 )
             }))
         // `DoorClick`'s "Would you like to open / close the gate?", matched
@@ -695,20 +695,20 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
                     oid,
                     answer.message_id
                         == server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE as i32,
-                    answer.answer == 1,
+                    answer.accepted,
                 )
             }))
         // `.offline`'s "Do you wish to exit the game?" — matched by the
         // echoed message id, as Java's `DlgAnswer` does.
         || (answer.message_id == server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32
-            && crate::game_loop::commerce::offline_trade::handle_exit_game_answer(world, client_id, answer.answer == 1))
+            && crate::game_loop::commerce::offline_trade::handle_exit_game_answer(world, client_id, answer.accepted))
         // `//zone_build_save`'s "Do you wish to save the zone?", claimed by
         // the pending save as Java's `removeAction(ADMIN_SAVE_ZONE)` is —
         // only on the `S1_3` dialog it went out with, and ahead of the
         // admin-command confirm, as in Java.
         || (answer.message_id == server_packets::S1_3_MESSAGE_ID
             && oid.is_some_and(|oid| {
-                crate::game_loop::admin::zone_build::handle_save_answer(world, oid, client_id, answer.answer == 1)
+                crate::game_loop::admin::zone_build::handle_save_answer(world, oid, client_id, answer.accepted)
             }));
     if !claimed {
         crate::game_loop::admin::handle_dlg_answer(world, client_id, answer);

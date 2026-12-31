@@ -23,12 +23,6 @@ const Q149: &str = "Q00149_PrimalMotherIstina";
 const Q150: &str = "Q00150_ExtremeChallengePrimalMotherResurrected";
 const Q10703: &str = "Q10703_BottleOfIstinasSoul";
 
-fn level_all(world: &mut World, level: i32) {
-    for member in RAID {
-        set_level(world, member, level);
-    }
-}
-
 /// The raid through Rumiese's door.
 fn enter(world: &mut World, button: &str) -> i32 {
     let rumiese = npc_here(world, RUMIESE);
@@ -128,10 +122,14 @@ fn hit_ballista(world: &mut World, id: i32, damage: f64) {
 #[test]
 fn the_common_cavern_and_q149() {
     let (mut world, mut rx, _) = raid();
-    level_all(&mut world, 89);
+    for member in RAID {
+        set_level(&mut world, member, 89);
+    }
     let rumiese = npc_here(&mut world, INSIDE);
     assert!(talk_page(&mut world, &mut rx, rumiese, Q149).contains("90"));
-    level_all(&mut world, 95);
+    for member in RAID {
+        set_level(&mut world, member, 95);
+    }
     talk(&mut world, rumiese, Q149);
     event(&mut world, rumiese, Q149, "33293-04.htm");
     assert_eq!(quest_cond(&world, PLAYER, Q149), Some(1));

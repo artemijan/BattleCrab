@@ -1,7 +1,7 @@
 //! Buying, selling and the player-run shops: NPC buy/sell/refund, private
 //! store and manufacture lists, warehouse and trade.
 
-use super::items::read_item_lines;
+use super::items::{read_item_line, read_item_lines};
 use commons::network::PacketReader;
 
 /// One purchase line of `RequestBuyItem`.
@@ -87,8 +87,7 @@ impl AddTradeItem {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         r.read_i32()?; // trade id — unused (one active trade per player)
-        let object_id = r.read_i32()?;
-        let count = r.read_i64()?;
+        let (object_id, count) = read_item_line(&mut r)?;
         Some(Self { object_id, count })
     }
 }
@@ -408,7 +407,7 @@ fn read_offerings(r: &mut PacketReader) -> Option<Vec<(i32, i64)>> {
     let count = r.read_i32()?;
     let mut offerings = Vec::new();
     for _ in 0..count.max(0) {
-        offerings.push((r.read_i32()?, r.read_i64()?));
+        offerings.push(read_item_line(r)?);
     }
     Some(offerings)
 }

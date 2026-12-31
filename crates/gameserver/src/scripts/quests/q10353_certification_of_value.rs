@@ -14,6 +14,12 @@
 //! nothing; the port checks her offer. Round 22: Kyuori's buttons answer
 //! at her only.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 
@@ -22,7 +28,7 @@ pub const QUEST_NAME: &str = "Q10353_CertificationOfValue";
 const RIEYI: i32 = 33155;
 pub(in crate::scripts) const KYUORI: i32 = 33358;
 /// The kill log shows this dummy's name.
-pub(in crate::scripts) const DUMMY_MONSTER: i32 = 33349;
+pub(in crate::scripts) const DUMMY_MONSTER: (i32, bool) = (33349, false);
 pub(in crate::scripts) const TOWER_OF_INSOLENCE_MONSTERS: [i32; 37] = [
     23044, 23045, 23046, 23047, 23048, 23049, 23050, 23051, 23052, 23053, 23054, 23055, 23056,
     23057, 23058, 23059, 23060, 23061, 23062, 23063, 23064, 23065, 23066, 23067, 23068, 23101,
@@ -32,6 +38,20 @@ pub(in crate::scripts) const TOKEN_OF_INSOLENCE_TOWER: i32 = 17624;
 
 const MIN_LEVEL: i32 = 48;
 const KILL_COUNT_VAR: &str = "KillCount";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33155-00.htm")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (RIEYI, Created, "33155-01.htm"),
+    (RIEYI, At(1), "33155-06.html"),
+    (RIEYI, Completed, "33155-00a.html"),
+    (KYUORI, At(1), "33358-01.html"),
+    (KYUORI, At(2), "33358-04.html"),
+    (KYUORI, At(3), "33358-05.html"),
+    (ANY, Completed, "33358-00.html"),
+];
 
 pub struct Q10353CertificationOfValue;
 
@@ -55,8 +75,8 @@ impl QuestScript for Q10353CertificationOfValue {
         &TOWER_OF_INSOLENCE_MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "33155-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -67,14 +87,7 @@ impl QuestScript for Q10353CertificationOfValue {
             "33155-02.htm" | "33155-03.htm" | "33155-04.htm" | "33155-07.html"
             | "33155-08.html" | "33155-09.html" | "33358-02.html" => {}
             "33155-05.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             // J, fixed: Java acts on whichever NPC was last talked to; Kyuori's
             // buttons answer at her only.
@@ -91,24 +104,8 @@ impl QuestScript for Q10353CertificationOfValue {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            (ctx.npc_id == RIEYI).then_some("33155-01.htm")
-        } else if ctx.is_started() {
-            match (ctx.npc_id, ctx.cond()) {
-                (RIEYI, 1) => Some("33155-06.html"),
-                (KYUORI, 1) => Some("33358-01.html"),
-                (KYUORI, 2) => Some("33358-04.html"),
-                (KYUORI, 3) => Some("33358-05.html"),
-                _ => None,
-            }
-        } else if ctx.npc_id == RIEYI {
-            Some("33155-00a.html")
-        } else {
-            Some("33358-00.html")
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -116,14 +113,6 @@ impl QuestScript for Q10353CertificationOfValue {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(2) {
-            return Vec::new();
-        }
-        let count = ctx.get_int(KILL_COUNT_VAR);
-        if count > 0 {
-            vec![(DUMMY_MONSTER, false, count)]
-        } else {
-            Vec::new()
-        }
+        kills::log_begun(ctx, 2, DUMMY_MONSTER, KILL_COUNT_VAR)
     }
 }

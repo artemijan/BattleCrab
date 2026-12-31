@@ -5,7 +5,14 @@
 //! start button. F237: every button of its pages named 10823, so the quest
 //! could not be taken.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{Completed, Created, Meets, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::borrowed_pages::own_links;
 use crate::scripts::quest_kinds::exalted;
 
 const LIONEL: i32 = 33907;
@@ -29,13 +36,30 @@ const CERTIFICATES: [i32; 4] = [
 fn passed(ctx: &QuestCtx) -> bool {
     exalted::passed(ctx, MIN_COMPLETE_LEVEL, &CERTIFICATES)
 }
-/// The page with its buttons turned to this quest: they name another's.
-fn own_links(ctx: &QuestCtx, page: &str) -> String {
-    ctx.get_htm(page).replace(
-        "Q10823_ExaltedOneWhoShattersTheLimit",
-        "Q10873_ExaltedReachingAnotherLevel",
-    )
-}
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33907-00.htm"),
+    (
+        Finished("Q10823_ExaltedOneWhoShattersTheLimit"),
+        "33907-00.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33907-01.htm"),
+    (ANY, Meets(passed), "33907-07.html"),
+    (ANY, Started, "33907-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+/// The quest its pages name, and the one they should.
+const LINKS: [&str; 2] = [
+    "Q10823_ExaltedOneWhoShattersTheLimit",
+    "Q10873_ExaltedReachingAnotherLevel",
+];
+
 pub struct Q10873ExaltedReachingAnotherLevel;
 
 impl QuestScript for Q10873ExaltedReachingAnotherLevel {
@@ -69,10 +93,8 @@ impl QuestScript for Q10873ExaltedReachingAnotherLevel {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed("Q10823_ExaltedOneWhoShattersTheLimit"))
-        .then(|| "33907-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -82,15 +104,7 @@ impl QuestScript for Q10873ExaltedReachingAnotherLevel {
         match event {
             "33907-03.htm" | "33907-04.htm" => {}
             "33907-05.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(LIONEL_MISSION_LIST_4, 1);
                 }
             }
@@ -101,20 +115,11 @@ impl QuestScript for Q10873ExaltedReachingAnotherLevel {
             }
             _ => return None,
         }
-        Some(own_links(ctx, event))
+        own_links(ctx, Some(event.to_string()), LINKS)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33907-01.htm",
-            (_, _) if ctx.is_started() && passed(ctx) => "33907-07.html",
-            (_, _) if ctx.is_started() => "33907-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(own_links(ctx, page))
+        let answer = ctx.talk(TALK);
+        own_links(ctx, answer, LINKS)
     }
 }

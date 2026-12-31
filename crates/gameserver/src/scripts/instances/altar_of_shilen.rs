@@ -88,9 +88,14 @@ const TIME: &str = "time";
 const VICTIMS: &str = "victims";
 const KILLS: &str = "kills";
 
+const ATTACK_NPCS: &[i32] = &[
+    23132, 23133, 23134, 23135, 23136, 23137, 23126, 23127, 23128, 23129, 23130, 23139, 23140,
+    23141, 23142,
+];
+
 pub struct AltarOfShilen;
 
-fn banner(ctx: &QuestCtx, world: i32, text: i32, ms: i32) {
+fn banner(ctx: &mut QuestCtx, world: i32, text: i32, ms: i32) {
     ctx.instance_screen_message_npc_string(world, text, MIDDLE_CENTER, ms, false, &[]);
 }
 
@@ -274,10 +279,7 @@ impl QuestScript for AltarOfShilen {
         &[LOGART_VAN_DYKE, RITUAL_ALTAR_1, RITUAL_ALTAR_2, DINFORD]
     }
     fn attack_npcs(&self) -> &[i32] {
-        &[
-            23132, 23133, 23134, 23135, 23136, 23137, 23126, 23127, 23128, 23129, 23130, 23139,
-            23140, 23141, 23142,
-        ]
+        ATTACK_NPCS
     }
     fn kill_npcs(&self) -> &[i32] {
         &[

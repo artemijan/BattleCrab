@@ -82,6 +82,15 @@ pub(crate) fn report(world: &World, client_id: u32, reject: Reject) {
     }
 }
 
+/// A command that may refuse: its body, as the dispatch table names it.
+pub(crate) type Command = fn(&mut World, u32, i32, &[&str]) -> Guard<()>;
+
+/// Runs a [`Command`] and reports its refusal.
+pub(crate) fn run(world: &mut World, client_id: u32, object_id: i32, args: &[&str], cmd: Command) {
+    let result = cmd(world, client_id, object_id, args);
+    finish(world, client_id, result);
+}
+
 /// Close out a guarded handler: report a refusal, do nothing on success.
 pub(crate) fn finish(world: &World, client_id: u32, result: Guard<()>) {
     if let Err(reject) = result {

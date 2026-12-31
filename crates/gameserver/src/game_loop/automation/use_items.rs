@@ -24,6 +24,7 @@ use crate::game_loop::skills::item_skills;
 use crate::game_loop::skills::known_level;
 use crate::game_loop::world::World;
 use data::model::Player;
+use data::model::components::combat::{AttackState, Casting};
 use data::model::components::player::{AutoPlaySettings, AutoUseSettings};
 use data::model::components::skills::SkillBook;
 use data::model::inventory::Inventory;
@@ -541,12 +542,7 @@ fn summon_do_cast(world: &mut World, summon_oid: i32, selected: Option<i32>, ski
 
 /// `stopAutoUseTask`'s `resetSkillOrder`.
 pub(crate) fn reset_skill_order(world: &mut World, player_oid: i32) {
-    if let Some(s) = world
-        .objects
-        .get_component_mut::<AutoUseSettings>(&player_oid)
-    {
-        s.skill_index = 0;
-    }
+    world.comp_edit(player_oid, |s: &mut AutoUseSettings| s.skill_index = 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -745,7 +741,10 @@ fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
 /// (`HP_RECOVER`, `potions`) or else continuous and not one (supply items).
 fn item_entries(world: &World, player_oid: i32, potions: bool) -> Vec<i32> {
     let mut out = Vec::new();
-    for item_id in inventory_item_ids(world, player_oid) {
+    let Some(inv) = world.comp_opt::<Inventory>(player_oid) else {
+        return out;
+    };
+    for item_id in inv.items().iter().map(|i| i.item_id) {
         if out.contains(&item_id) || world.cfg.auto_play.disabled_items.contains(&item_id) {
             continue;
         }
@@ -870,22 +869,10 @@ fn is_continuous(skill: &Skill) -> bool {
     )
 }
 
-fn inventory_item_ids(world: &World, player_oid: i32) -> Vec<i32> {
-    world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .map(|inv| inv.items().iter().map(|i| i.item_id).collect())
-        .unwrap_or_default()
-}
-
 // --- helpers ---------------------------------------------------------------
 
 pub(crate) fn settings(world: &World, player_oid: i32) -> AutoUseSettings {
-    world
-        .objects
-        .get_component::<AutoUseSettings>(&player_oid)
-        .cloned()
-        .unwrap_or_default()
+    world.comp_or_default(player_oid)
 }
 
 /// One configured list, cloned alone. The 300 ms loops need an owned id list
@@ -896,11 +883,9 @@ fn setting_list(
     player_oid: i32,
     pick: fn(&AutoUseSettings) -> &Vec<i32>,
 ) -> Vec<i32> {
-    world
-        .objects
-        .get_component::<AutoUseSettings>(&player_oid)
-        .map(|s| pick(s).clone())
-        .unwrap_or_default()
+    world.comp_or(player_oid, Default::default(), |s: &AutoUseSettings| {
+        pick(s).clone()
+    })
 }
 
 fn store(world: &mut World, player_oid: i32, s: AutoUseSettings) {
@@ -933,17 +918,12 @@ fn item_name(world: &World, item_id: i32) -> String {
 }
 
 fn busy_casting(world: &World, player_oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<data::model::components::combat::Casting>(&player_oid)
+    world.has::<Casting>(player_oid)
 }
 
 /// Java `isAttackingNow()`: a swing in flight.
 fn is_attacking_now(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::combat::AttackState>(&oid)
-        .is_some_and(|a| a.attack_end_tick > world.tick)
+    world.comp_is::<AttackState>(oid, |a| a.attack_end_tick > world.tick)
 }
 
 fn distance_3d(world: &World, a: i32, b: i32) -> Option<f64> {

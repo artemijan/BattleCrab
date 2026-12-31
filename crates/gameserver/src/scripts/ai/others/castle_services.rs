@@ -24,6 +24,7 @@
 //! a player who walks into one of the nine castle towns.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::ai::others::page_by;
 use data::model::Player;
 use data::model::clan::{CS_MANOR_ADMIN, CS_MERCENARIES, CS_OPEN_DOOR};
 
@@ -759,6 +760,9 @@ mod tests {
 // CastleCourtMagician
 // ---------------------------------------------------------------------------
 
+/// The npc's first page, and the one for a player it does not serve.
+const COURT_MAGICIAN_PAGES: [&str; 2] = ["courtmagician.html", "courtmagician-01.html"];
+
 /// `CastleCourtMagician`: talismans for Knight's Epaulettes, the awakened
 /// R-grade talisman multisells, the clan-gate jump to the lord, and the
 /// castle's cloak.
@@ -891,14 +895,7 @@ impl QuestScript for CastleCourtMagician {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        Some(
-            if is_owning_clan(ctx) {
-                "courtmagician.html"
-            } else {
-                "courtmagician-01.html"
-            }
-            .to_string(),
-        )
+        page_by(is_owning_clan(ctx), COURT_MAGICIAN_PAGES)
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

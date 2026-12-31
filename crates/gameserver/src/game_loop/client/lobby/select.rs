@@ -140,7 +140,7 @@ fn enter_with(world: &mut World, client_id: u32, mut chr: CharData) {
         return;
     };
     let account = s.account().to_string();
-    let ip = s.addr.ip().to_string();
+    let ip = s.conn.addr.ip().to_string();
     // Java `CharacterSelect`'s ban gate (G31): a BAN on the chosen char id /
     // account / IP / HWID, or a negative access level ("compatibility with
     // previous versions"), refuses entry with `close(ServerClose)`.

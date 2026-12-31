@@ -5,6 +5,15 @@
 //! paid answered with the page for too low a level. The Ceremony of Chaos
 //! counts too.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Begun, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{Finish, Give, NeedLevel, Take, Tell},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::exalted::{self, PROOF_OF_BATTLE};
 
@@ -15,6 +24,42 @@ const MIN_LEVEL: i32 = 99;
 
 const NEEDED: i64 = 80;
 const MAIN: &str = "Q10811_ExaltedOneWhoFacesTheLimit";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33685-09.htm"),
+    (Begun(MAIN), "33685-07.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33685-02.htm", Show),
+    ("33685-03.htm", Show),
+    ("33685-04.html", Accept),
+    (
+        "33685-06.html",
+        Do(
+            2,
+            &[
+                NeedLevel(MIN_LEVEL),
+                Take(PROOF_OF_BATTLE, -1),
+                Give(BATTLE_QUIKCK_HEALING_POTION, 120),
+                Give(MYSTERIOUS_BUTLER_CERTIFICATE, 1),
+                Finish,
+                Tell(MAIN, "SUBQUEST_FINISHED_NOTIFY"),
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33685-01.htm"),
+    (ANY, At(1), "33685-08.html"),
+    (ANY, At(2), "33685-05.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10813ForGlory;
 
 impl QuestScript for Q10813ForGlory {
@@ -42,59 +87,16 @@ impl QuestScript for Q10813ForGlory {
         &[PROOF_OF_BATTLE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("33685-09.htm".to_string())
-        } else if ctx.other_quest_cond(MAIN) == 0 {
-            Some("33685-07.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33685-02.htm" | "33685-03.htm" => {}
-            "33685-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33685-06.html" if ctx.is_cond(2) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.take_items(PROOF_OF_BATTLE, -1);
-                ctx.give_items(BATTLE_QUIKCK_HEALING_POTION, 120);
-                ctx.give_items(MYSTERIOUS_BUTLER_CERTIFICATE, 1);
-                ctx.exit_quest(false, true);
-                ctx.forward_script_event(MAIN, "SUBQUEST_FINISHED_NOTIFY");
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33685-01.htm",
-            (_, 1) if ctx.is_started() => "33685-08.html",
-            (_, 2) if ctx.is_started() => "33685-05.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn handles_olympiad_results(&self) -> bool {

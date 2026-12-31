@@ -111,12 +111,12 @@ fn a_residence_passive_is_gated_and_goes_with_the_residence() {
         false,
     );
 
-    clans::grant_residential_skills_to_clan(&mut world, CLAN_ID, FORT);
+    clans::set_residential_skills_of_clan(&mut world, CLAN_ID, FORT, true);
     assert!(has_clan_skill(&world, MEMBER, RESIDENCE_DOMINION));
     assert!(pumped(&world, LEADER, RESIDENCE_DOMINION), "leader: on");
     assert!(!pumped(&world, MEMBER, RESIDENCE_DOMINION), "member: off");
 
-    clans::strip_residential_skills_from_clan(&mut world, CLAN_ID, FORT);
+    clans::set_residential_skills_of_clan(&mut world, CLAN_ID, FORT, false);
     assert!(
         !pumped(&world, LEADER, RESIDENCE_DOMINION)
             && !has_clan_skill(&world, LEADER, RESIDENCE_DOMINION),

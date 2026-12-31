@@ -7,7 +7,7 @@
 //! templates, S5) and item attributes, which leave the element blocks to the
 //! stat modifiers alone.
 
-use commons::network::PacketWriter;
+use commons::network::{Opcode, PacketWriter};
 
 use crate::masks::{build_mask, contains_mask};
 use crate::server_packets::opcodes;
@@ -30,9 +30,7 @@ use data::model::skill::abnormal::STEALTH_CLIENT_ID;
 /// `ExUserInfoCubic` — sent to the owner: its cubic template ids and its
 /// agathion's npc id.
 pub fn ex_user_info_cubic(object_id: i32, cubic_ids: &[i32], agathion_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_USER_INFO_CUBIC);
+    let mut w = opcodes::EX_USER_INFO_CUBIC.writer();
     w.write_i32(object_id);
     w.write_i16(cubic_ids.len() as i16);
     for &id in cubic_ids {
@@ -48,9 +46,7 @@ pub fn ex_user_info_abnormal_visual_effect(
     transform_id: i32,
     visuals: &[i16],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_USER_INFO_ABNORMAL_VISUAL_EFFECT);
+    let mut w = opcodes::EX_USER_INFO_ABNORMAL_VISUAL_EFFECT.writer();
     w.write_i32(object_id);
     // Java `getTransformationId()` — the transform's own id, not the display
     // id `CharInfo` carries.

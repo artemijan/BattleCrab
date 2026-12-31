@@ -10,6 +10,10 @@
 //! Round 9: the hideout's step buttons work only at the NPC whose page
 //! carries them, and "Leave the Hall" shows Jinia's farewell page.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10285_MeetingSirra";
@@ -33,6 +37,15 @@ pub const SIRRA_WAITS: i32 = 3;
 
 const THERE_S_NOTHING_YOU_CAN_T_SAY_I_CAN_T_LISTEN_TO_YOU_ANYMORE: i32 = 528551;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32020-04.htm"),
+    (
+        Finished(super::q10284_acquisition_of_divine_sword::QUEST_NAME),
+        "32020-04.htm",
+    ),
+];
+
 pub struct Q10285MeetingSirra;
 
 /// `STEP`, -1 when the hideout talk is not on.
@@ -46,11 +59,17 @@ pub fn hideout_step(ctx: &QuestCtx) -> i32 {
 
 /// Sirra appears in hideout `world`.
 pub fn bring_sirra(ctx: &mut QuestCtx, world: i32) {
+    call_sirra(
+        ctx,
+        world,
+        THERE_S_NOTHING_YOU_CAN_T_SAY_I_CAN_T_LISTEN_TO_YOU_ANYMORE,
+    );
+}
+
+/// Sirra appears in hideout `world` with these words.
+pub fn call_sirra(ctx: &mut QuestCtx, world: i32, words: i32) {
     if let Some(sirra) = ctx.add_spawn(SIRRA, SIRRA_LOC, false, 0, world) {
-        ctx.npc_say_of(
-            sirra,
-            THERE_S_NOTHING_YOU_CAN_T_SAY_I_CAN_T_LISTEN_TO_YOU_ANYMORE,
-        );
+        ctx.npc_say_of(sirra, words);
     }
 }
 
@@ -71,12 +90,8 @@ impl QuestScript for Q10285MeetingSirra {
         &[RAFFORTY, JINIA, KEGOR, SIRRA, JINIA2, FREYAS_STEWARD]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10284_acquisition_of_divine_sword::QUEST_NAME,
-            ))
-        .then(|| "32020-04.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -87,15 +102,7 @@ impl QuestScript for Q10285MeetingSirra {
         match event {
             "32020-02.htm" => {}
             "32020-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.set_memo_state(1);
                 }
             }

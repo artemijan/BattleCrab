@@ -4,9 +4,10 @@
 //! daily, between 95 and 106. F176 on the start button. Round 6: the start
 //! button refuses a player with the ten reports, as the talk does.
 
+use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
-use data::model::quest::state;
 
 const TARTI: i32 = 34360;
 const MONSTERS: [i32; 10] = [
@@ -90,14 +91,8 @@ impl QuestScript for Q00738DimensionalExplorationOfTheUnworldlyVisitors {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today(DONE_FOR_TODAY) {
+            return Some(answer);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (_, _) if ctx.is_created() && done_for_good(ctx) => "34360-08.html",
@@ -110,11 +105,6 @@ impl QuestScript for Q00738DimensionalExplorationOfTheUnworldlyVisitors {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() {
-            return;
-        }
-        if ctx.is_cond(1) && ctx.give_item_randomly(DIMENSIONAL_ENERGY_FRAGMENT, 1, 50, 0.5, true) {
-            ctx.set_cond(2, true);
-        }
+        kills::collect(ctx, 1, (DIMENSIONAL_ENERGY_FRAGMENT, 50, 0.5), true);
     }
 }

@@ -9,6 +9,10 @@
 //! too. Round 9: Colin's buttons work only at Colin, who casts the
 //! disguises.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -23,6 +27,15 @@ const KUTA: i32 = 32574;
 const ATHEBALDTS_INTRODUCTION: i32 = 13818;
 const MIN_LEVEL: i32 = 79;
 const SSQ_CONTRACT_OF_MAMMON: i32 = 10;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "30760-05.html"),
+    (
+        Finished(super::q00193_seven_signs_dying_message::QUEST_NAME),
+        "30760-05.html",
+    ),
+];
 
 /// One of Colin's disguises.
 struct Disguise {
@@ -76,6 +89,15 @@ fn disguise(cond: i32) -> Option<&'static Disguise> {
     DISGUISES.iter().find(|d| d.cond == cond)
 }
 
+const TALK_NPCS: &[i32] = &[
+    SIR_GUSTAV_ATHEBALDT,
+    COLIN,
+    FROG,
+    TESS,
+    KUTA,
+    CLAUDIA_ATHEBALDT,
+];
+
 pub struct Q00194SevenSignsMammonsContract;
 
 impl Q00194SevenSignsMammonsContract {
@@ -102,25 +124,14 @@ impl QuestScript for Q00194SevenSignsMammonsContract {
         &[SIR_GUSTAV_ATHEBALDT]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            SIR_GUSTAV_ATHEBALDT,
-            COLIN,
-            FROG,
-            TESS,
-            KUTA,
-            CLAUDIA_ATHEBALDT,
-        ]
+        TALK_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[ATHEBALDTS_INTRODUCTION, 13819, 13820, 13821]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let refused = ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q00193_seven_signs_dying_message::QUEST_NAME,
-            );
-        refused.then(|| "30760-05.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -164,14 +175,7 @@ impl QuestScript for Q00194SevenSignsMammonsContract {
         };
         let shown = match event {
             "30760-02.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 true
             }
             "30760-03.html" => cond == 1,

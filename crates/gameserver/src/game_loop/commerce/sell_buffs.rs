@@ -675,18 +675,13 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
 // ---------------------------------------------------------------------------
 
 pub(crate) fn is_selling(world: &World, player_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.selling_buffs)
+    world.comp_is::<Player>(player_oid, |p| p.selling_buffs)
 }
 
 fn sell_list(world: &World, player_oid: i32) -> Vec<(i32, i64)> {
-    world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .map(|p| p.sell_buff_list.clone())
-        .unwrap_or_default()
+    world.comp_or(player_oid, Vec::new(), |p: &Player| {
+        p.sell_buff_list.clone()
+    })
 }
 
 /// The skills this player could still add: known, whitelisted, not listed yet.

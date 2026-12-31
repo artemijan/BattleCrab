@@ -6,13 +6,15 @@ use std::sync::Arc;
 
 use commons::crypt::NewCrypt;
 use commons::network::{FrameReader, PacketReader};
+use entities::entity::accounts::Column;
+use entities::repo::accounts;
 use tokio::net::TcpStream;
 use tokio::net::tcp::OwnedWriteHalf;
 use tokio::sync::mpsc;
 use tracing::{info, warn};
 
 use crate::context::LoginContext;
-use crate::controller::record_ban;
+use crate::controller::{Msg, record_ban};
 use crate::gs_link::packets::{self, GS_STATIC_BLOWFISH_KEY};
 use crate::gs_table::{GsCommand, login_server_fail};
 use crate::send::{SEND_TIMEOUT, write_frame_within};
@@ -115,12 +117,12 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                                 None => break,
                             }
                         }
-                        ctx.controller.player_in_game(server_id.unwrap_or(-1), accounts).await;
+                        ctx.controller.tell(Msg::PlayerInGame { server_id: server_id.unwrap_or(-1), accounts }).await;
                     }
                     // PlayerLogout
                     (GameServerState::Authed, 0x03) => {
                         if let Some(account) = r.read_string() {
-                            ctx.controller.player_logout(server_id.unwrap_or(-1), account).await;
+                            ctx.controller.tell(Msg::PlayerLogout { server_id: server_id.unwrap_or(-1), account }).await;
                         }
                     }
                     // ChangeAccessLevel
@@ -138,7 +140,10 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                             break;
                         };
                         let key = SessionKey { login_ok1: login1, login_ok2: login2, play_ok1: play1, play_ok2: play2 };
-                        let ok = ctx.controller.player_auth_request(account.clone(), key).await;
+                        let ok = ctx
+                            .controller
+                            .ask(false, |reply| Msg::PlayerAuthRequest { account: account.clone(), key, reply })
+                            .await;
                         if send(&mut write, &crypt, packets::player_auth_response(&account, &key, ok)).await.is_err() {
                             break;
                         }
@@ -153,7 +158,7 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                                 attributes.push((kind, value));
                             }
                         }
-                        ctx.controller.set_server_status(server_id.unwrap_or(-1), attributes).await;
+                        ctx.controller.tell(Msg::SetServerStatus { server_id: server_id.unwrap_or(-1), attributes }).await;
                     }
                     // PlayerTracert
                     (GameServerState::Authed, 0x07) => {
@@ -167,7 +172,7 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                         ) else {
                             break;
                         };
-                        let _ = entities::repo::accounts::set_tracert(
+                        let _ = accounts::set_tracert(
                             &ctx.db,
                             &account,
                             &pc_ip,
@@ -186,7 +191,7 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                             let _ = r.read_i64(); // deletion timestamps — unused by Interlude ServerList
                         }
                         ctx.controller
-                            .set_characters_on_server(server_id.unwrap_or(-1), account, chars as i32)
+                            .tell(Msg::SetCharactersOnServer { server_id: server_id.unwrap_or(-1), account, chars: chars.into() })
                             .await;
                     }
                     // RequestTempBan
@@ -199,7 +204,7 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                         if have_reason != 0 {
                             let _ = r.read_string(); // _banReason (unused in Java too)
                         }
-                        ctx.controller.temp_ban(account, ban_ip, ban_time).await;
+                        ctx.controller.tell(Msg::TempBan { account, ip: ban_ip, ban_time }).await;
                     }
                     // ChangePassword
                     (GameServerState::Authed, 0x0B) => {
@@ -239,7 +244,9 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
     }
 
     if let Some(id) = server_id {
-        ctx.controller.gs_disconnected(id).await;
+        ctx.controller
+            .tell(Msg::GsDisconnected { server_id: id })
+            .await;
     }
     info!("GameServer connection from {ip} closed.");
 }
@@ -247,7 +254,7 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
 /// `ChangeAccessLevel.java`: a negative level bans the account, zero lifts the
 /// ban.
 async fn change_access_level(ctx: &LoginContext, server_id: i32, account: &str, level: i32) {
-    match entities::repo::accounts::set_access_level(&ctx.db, account, level).await {
+    match accounts::set(&ctx.db, account, [(Column::AccessLevel, level.into())]).await {
         Ok(()) => {
             info!("Changed {account:?} access level to {level}.");
             record_ban(serde_json::json!({

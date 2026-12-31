@@ -94,10 +94,7 @@ pub(crate) fn skill_see_scan(world: &World, caster: i32) -> Option<SkillSeeScan>
             .npcs_visible_from(region)
             .into_iter()
             .filter(|oid| {
-                world
-                    .objects
-                    .get_component::<Position>(oid)
-                    .is_some_and(|p| pos.distance_2d(p) <= SKILL_SEE_RANGE)
+                world.comp_is::<Position>(*oid, |p| pos.distance_2d(p) <= SKILL_SEE_RANGE)
             })
             .collect(),
         _ => Vec::new(),

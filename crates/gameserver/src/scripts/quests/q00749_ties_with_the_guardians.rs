@@ -4,9 +4,9 @@
 //! Settlement's dailies 773 and 774, or both from amity level 1. A Faction
 //! Amity Token doubles the pay. F217.
 
+use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::enums::Faction;
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00749_TiesWithTheGuardians";
@@ -88,14 +88,7 @@ impl QuestScript for Q00749TiesWithTheGuardians {
             "guardian_rapini_q0749_07.htm" => Some(event.to_string()),
             "back" if ctx.is_cond(1) => Some(page(missions(ctx))),
             "quest_accept" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 Some(page(missions(ctx)))
             }
             _ => None,
@@ -104,14 +97,8 @@ impl QuestScript for Q00749TiesWithTheGuardians {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today(DONE_FOR_TODAY) {
+            return Some(answer);
         }
         let number = match ctx.cond() {
             _ if ctx.is_created() => "01",

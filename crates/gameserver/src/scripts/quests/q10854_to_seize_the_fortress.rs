@@ -6,7 +6,14 @@
 //! report closed the stronghold to all the others; Hummel's kill was written
 //! to Geork; Burnstein's was never heard; the last button paid at any step.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{FactionLevel, MinLevel},
+    Press::AcceptAs,
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
@@ -36,6 +43,19 @@ const KEEPERS: [(i32, i32, &str); 4] = [
 fn killed(ctx: &QuestCtx, mob: i32) -> i32 {
     ctx.get_int(&format!("killed_{mob}"))
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "royal_maestre_q10854_02.htm"),
+    (
+        FactionLevel(Faction::KingdomRoyalGuards, 10),
+        "royal_maestre_q10854_03.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[("quest_accept", AcceptAs("royal_maestre_q10854_06.htm"))];
+
 pub struct Q10854ToSeizeTheFortress;
 
 impl QuestScript for Q10854ToSeizeTheFortress {
@@ -71,32 +91,12 @@ impl QuestScript for Q10854ToSeizeTheFortress {
         &[VAN_DYKE, BARTON, HAYUK, ELISE, ELIYAH]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("royal_maestre_q10854_02.htm".to_string())
-        } else if ctx.faction_level(Faction::KingdomRoyalGuards) < 10 {
-            Some("royal_maestre_q10854_03.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "quest_accept" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                Some("royal_maestre_q10854_06.htm".to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -204,9 +204,7 @@ impl QuestScript for Q10854ToSeizeTheFortress {
     }
 
     fn on_login(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs() && ctx.is_started() {
-            ctx.send_npc_log_list();
-        }
+        kills::resend_log(ctx);
     }
 
     fn handles_global_events(&self) -> bool {

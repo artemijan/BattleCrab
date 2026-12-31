@@ -3,7 +3,17 @@
 //! certificate, once, from 99 while Lionel's first test is on. F176 on the
 //! start button.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Begun, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{Finish, Give, NeedLevel, Tell},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 const SIR_ERIC_RODEMAI: i32 = 30868;
 const RODEMAI_RUNE: i32 = 45642;
@@ -13,6 +23,41 @@ const WORLD_CHAT_COUNT: i32 = 120;
 const WORLD_CHAT: i32 = 581511;
 
 const MAIN: &str = "Q10811_ExaltedOneWhoFacesTheLimit";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "30868-09.htm"),
+    (Begun(MAIN), "30868-05.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("30868-02.htm", Show),
+    ("30868-03.htm", Show),
+    ("30868-04.html", Accept),
+    (
+        "30868-08.html",
+        Do(
+            2,
+            &[
+                NeedLevel(MIN_LEVEL),
+                Give(RODEMAI_RUNE, 1),
+                Give(SIR_ERIC_RODEMAI_CERTIFICATE, 1),
+                Finish,
+                Tell(MAIN, "SUBQUEST_FINISHED_NOTIFY"),
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "30868-01.htm"),
+    (ANY, At(1), "30868-06.html"),
+    (ANY, At(2), "30868-07.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10815StepUp;
 
 impl QuestScript for Q10815StepUp {
@@ -36,65 +81,20 @@ impl QuestScript for Q10815StepUp {
         &[SIR_ERIC_RODEMAI]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("30868-09.htm".to_string())
-        } else if ctx.other_quest_cond(MAIN) == 0 {
-            Some("30868-05.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "30868-02.htm" | "30868-03.htm" => {}
-            "30868-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "30868-08.html" if ctx.is_cond(2) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.give_items(RODEMAI_RUNE, 1);
-                ctx.give_items(SIR_ERIC_RODEMAI_CERTIFICATE, 1);
-                ctx.exit_quest(false, true);
-                ctx.forward_script_event(MAIN, "SUBQUEST_FINISHED_NOTIFY");
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "30868-01.htm",
-            (_, 1) if ctx.is_started() => "30868-06.html",
-            (_, 2) if ctx.is_started() => "30868-07.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(WORLD_CHAT, true, ctx.get_int("chat"))]
+        kills::log(ctx, 1, (WORLD_CHAT, true), "chat")
     }
 
     fn on_world_chat(&self, ctx: &mut QuestCtx) {

@@ -1,14 +1,24 @@
 //! Port of `data/xml/FenceData`'s file — `data/FenceData.xml`: the fences that
 //! stand from the start. The live ones are `game_loop::space::fences`.
 
+use crate::xml::XmlTable;
 use crate::xml::{self, attr_str};
 use quick_xml::events::Event;
-use tracing::info;
-
-pub const FENCE_FILE: &str = "data/FenceData.xml";
 
 /// `FenceState`, in Java's order (`//setfencestate` takes the number).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE", const_into_str)]
 pub enum FenceState {
     Hidden,
     Opened,
@@ -19,16 +29,6 @@ pub enum FenceState {
 
 impl FenceState {
     pub const ALL: [Self; 4] = [Self::Hidden, Self::Opened, Self::Closed, Self::ClosedHidden];
-
-    /// Java's enum constant.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Hidden => "HIDDEN",
-            Self::Opened => "OPENED",
-            Self::Closed => "CLOSED",
-            Self::ClosedHidden => "CLOSED_HIDDEN",
-        }
-    }
 
     /// `getClientId`: nothing, the posts, or the whole fence.
     pub fn client_id(self) -> i32 {
@@ -63,39 +63,44 @@ pub struct FenceData {
     pub fences: Vec<FenceTemplate>,
 }
 
+impl XmlTable for FenceData {
+    const FILE: &'static str = "data/FenceData.xml";
+    const NAME: &'static str = "FenceData";
+    const ENTRIES: &'static str = "fences";
+
+    fn parse(&mut self, content: &str) {
+        for event in xml::events(content) {
+            let (Event::Start(e) | Event::Empty(e)) = event else {
+                continue;
+            };
+            if e.name().as_ref() != "fence" {
+                continue;
+            }
+            let int = |key: &str| {
+                attr_str(&e, key)
+                    .and_then(|v| v.parse::<i32>().ok())
+                    .unwrap_or(0)
+            };
+            self.fences.push(FenceTemplate {
+                name: attr_str(&e, "name").unwrap_or_default(),
+                x: int("x"),
+                y: int("y"),
+                z: int("z"),
+                width: int("width"),
+                length: int("length"),
+                height: int("height"),
+                state: xml::attr_parse(&e, "state").unwrap_or_default(),
+            });
+        }
+    }
+
+    fn entries(&self) -> usize {
+        self.fences.len()
+    }
+}
+
 impl FenceData {
     pub fn load_from(root: &str) -> Self {
-        let mut fences = Vec::new();
-        if let Ok(content) = std::fs::read_to_string(format!("{root}{FENCE_FILE}")) {
-            for event in xml::events(&content) {
-                let (Event::Start(e) | Event::Empty(e)) = event else {
-                    continue;
-                };
-                if e.name().as_ref() != "fence" {
-                    continue;
-                }
-                let int = |key: &str| {
-                    attr_str(&e, key)
-                        .and_then(|v| v.parse::<i32>().ok())
-                        .unwrap_or(0)
-                };
-                let state = attr_str(&e, "state").unwrap_or_default();
-                fences.push(FenceTemplate {
-                    name: attr_str(&e, "name").unwrap_or_default(),
-                    x: int("x"),
-                    y: int("y"),
-                    z: int("z"),
-                    width: int("width"),
-                    length: int("length"),
-                    height: int("height"),
-                    state: FenceState::ALL
-                        .into_iter()
-                        .find(|s| s.name() == state)
-                        .unwrap_or_default(),
-                });
-            }
-        }
-        info!("FenceData: Loaded {} fences.", fences.len());
-        Self { fences }
+        Self::read(root)
     }
 }

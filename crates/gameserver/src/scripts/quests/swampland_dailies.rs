@@ -9,12 +9,12 @@
 //! mission" answered nothing, the reward page thanked at any step, and a
 //! party's kill could fall to a member who had finished.
 
+use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::{
     quests::altar_and_fairy_missions, quests::q00563_basic_mission_bloody_swampland,
 };
 use data::item_data::ADENA_ID;
-use data::model::quest::state;
 
 const LAPATHIA: i32 = 34414;
 const VOLLODOS: i32 = 30137;
@@ -166,12 +166,7 @@ impl QuestScript for SwamplandDaily {
         match event.strip_prefix(&format!("{}-", self.npc[0]))? {
             "01.htm" | "02.htm" | "07.html" => {}
             "03.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "05.html"
                 if ctx.is_cond(2) && ctx.quest_items_count(self.trophy[0]) >= NEEDED.into() =>
@@ -187,14 +182,8 @@ impl QuestScript for SwamplandDaily {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today(DONE_FOR_TODAY) {
+            return Some(answer);
         }
         let page = if ctx.is_created() {
             "00.htm"

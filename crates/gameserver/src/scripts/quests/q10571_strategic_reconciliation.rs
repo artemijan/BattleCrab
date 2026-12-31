@@ -2,7 +2,17 @@
 //! `dist/game/data/scripts/quests/Q10571_StrategicReconciliation/`: fifty
 //! Dimensional Traces for Tarti. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::Levels,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, FactionPoints, Finish, NeedLevel},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
 
 const TARTI: i32 = 34360;
@@ -23,6 +33,36 @@ const MONSTERS: [i32; 10] = [
 ];
 const MIN_LEVEL: i32 = 95;
 const MAX_LEVEL: i32 = 106;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "34360-00.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34360-02.htm", Show),
+    ("34360-03.htm", Show),
+    ("34360-04.htm", Accept),
+    (
+        "34360-07.html",
+        Do(
+            2,
+            &[
+                NeedLevel(MIN_LEVEL),
+                ExpSp(10_758_599_280, 10_758_420),
+                FactionPoints(Faction::UnworldlyVisitors, 100),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "34360-01.htm"),
+    (ANY, At(1), "34360-05.html"),
+    (ANY, Started, "34360-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10571StrategicReconciliation;
 
@@ -49,55 +89,19 @@ impl QuestScript for Q10571StrategicReconciliation {
         &[DIMENSIONAL_TRACES]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "34360-00.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34360-02.htm" | "34360-03.htm" => {}
-            "34360-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34360-07.html" if ctx.is_cond(2) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.add_exp_and_sp(10_758_599_280, 10_758_420);
-                ctx.add_faction_points(Faction::UnworldlyVisitors, 100);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match ctx.cond() {
-            _ if ctx.is_created() => "34360-01.htm",
-            1 => "34360-05.html",
-            _ => "34360-06.html",
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.is_cond(1) && ctx.give_item_randomly(DIMENSIONAL_TRACES, 1, 50, 0.5, true) {
-            ctx.set_cond(2, true);
-        }
+        kills::collect(ctx, 1, (DIMENSIONAL_TRACES, 50, 0.5), true);
     }
 }

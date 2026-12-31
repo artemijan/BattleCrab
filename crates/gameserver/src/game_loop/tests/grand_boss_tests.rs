@@ -1,6 +1,7 @@
 //! The grand-boss respawn lifecycle.
 
 use super::*;
+use commons::config::IniSection;
 
 use crate::game_loop::npc::bosses::grand_boss::{self, ALIVE, DEAD};
 use crate::game_loop::scheduler::ScheduledTask;

@@ -3,7 +3,7 @@
 use super::{FortTimer, announce, schedule};
 use crate::game_loop::fort::is_under_siege;
 use crate::game_loop::helpers::object_name;
-use crate::game_loop::npc::{death::despawn_npc_by_oid, doors, introduce_npc, spawn::place_npc_at};
+use crate::game_loop::npc::{death::despawn_npcs, doors, introduce_npc, spawn::place_npc_at};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use data::model::door::Door;
@@ -215,9 +215,7 @@ pub(super) fn despawn(world: &mut World, fort_id: i32, wanted: impl Fn(FortRole)
     }
     let gone = fort.standing(&wanted);
     fort.npcs.retain(|&(_, role)| !wanted(role));
-    for oid in gone {
-        despawn_npc_by_oid(world, oid);
-    }
+    despawn_npcs(world, gone);
 }
 
 /// `Spawn.decreaseCount`, as the corpse goes.
@@ -449,12 +447,7 @@ pub(crate) fn flagpole(world: &World, fort_id: i32) -> Option<i32> {
         .get(&data::model::region::region_of(pole.x, pole.y, pole.z))?
         .iter()
         .copied()
-        .find(|oid| {
-            world
-                .objects
-                .get_component::<StaticObj>(oid)
-                .is_some_and(|s| s.static_id == pole.id)
-        })
+        .find(|oid| world.comp_is::<StaticObj>(*oid, |s| s.static_id == pole.id))
 }
 
 /// `Fort.setVisibleFlag` → `StaticObject.setMeshIndex`.

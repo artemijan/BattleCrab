@@ -117,7 +117,7 @@ const CLOCKS: [&str; 7] = [
 
 pub struct DimensionalWrap;
 
-fn banner(ctx: &QuestCtx, world: i32, text: i32, ms: i32, params: &[&str]) {
+fn banner(ctx: &mut QuestCtx, world: i32, text: i32, ms: i32, params: &[&str]) {
     ctx.instance_screen_message_npc_string(world, text, TOP_CENTER, ms, true, params);
 }
 

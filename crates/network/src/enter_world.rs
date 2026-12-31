@@ -7,7 +7,10 @@
 //! Opcodes: plain packets use a single-byte id; extended packets use `0xFE` +
 //! a 2-byte little-endian sub-opcode.
 
-use commons::network::PacketWriter;
+use commons::network::{
+    Field::{I16, I32, I64, U8},
+    Opcode, PacketWriter,
+};
 
 use crate::masks;
 use data::GameData;
@@ -16,15 +19,6 @@ use data::item_data::template::ItemTemplate;
 use data::model::Player;
 use data::model::inventory::ItemInstance;
 use data::model::inventory::total_load;
-
-const EX: u8 = 0xFE;
-
-fn ex(sub: i16) -> PacketWriter {
-    let mut w = PacketWriter::new();
-    w.write_u8(EX);
-    w.write_i16(sub);
-    w
-}
 
 /// `ItemListType.AUGMENT_BONUS` — the item carries two augmentation options.
 const ITEM_MASK_AUGMENT_BONUS: u8 = 0x01;
@@ -238,8 +232,7 @@ pub fn item_list(
         .filter(|(_, t)| !t.is_quest_item)
         .collect();
 
-    let mut w = PacketWriter::new();
-    w.write_u8(0x11);
+    let mut w = 0x11_u8.writer();
     if send_type == 2 {
         w.write_u8(send_type);
         w.write_i32(entries.len() as i32);
@@ -271,8 +264,7 @@ pub fn gm_view_item_list(
     owner: &OwnerRows,
 ) -> Vec<u8> {
     let entries: Vec<_> = templated_items(inventory, data).collect();
-    let mut w = PacketWriter::new();
-    w.write_u8(0x9A);
+    let mut w = 0x9A_u8.writer();
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i32(entries.len() as i32);
@@ -487,8 +479,7 @@ pub fn skill_list_rows(
 
 /// `SkillList` (0x5F) from [`skill_list_rows`].
 pub fn skill_list_from_rows(rows: &[SkillListRow]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x5F);
+    let mut w = 0x5F_u8.writer();
     w.write_i32(rows.len() as i32);
     for row in rows {
         w.write_i32(row.passive as i32);
@@ -508,37 +499,26 @@ pub fn skill_list_from_rows(rows: &[SkillListRow]) -> Vec<u8> {
 /// `OnEventTrigger` (0xCF) — toggle a client-side emitter (bridges, castle
 /// gates FX, …). `//event_trigger`'s payload.
 pub fn event_trigger(emitter_id: i32, enabled: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0xCF);
-    w.write_i32(emitter_id);
-    w.write_u8(enabled as u8);
-    w.into_bytes()
+    0xCF_u8.packet(&[I32(emitter_id), U8(enabled as u8)])
 }
 
 /// `ExChangeNpcState` (0xFE 0xBF) — an NPC's display-effect state
 /// (`//set_displayeffect`).
 pub fn ex_change_npc_state(object_id: i32, state: i32) -> Vec<u8> {
-    let mut w = ex(0xBF);
-    w.write_i32(object_id);
-    w.write_i32(state);
-    w.into_bytes()
+    0xBF_i16.ints(&[object_id, state])
 }
 
 /// `ExStartScenePlayer` (0xFE 0x9A) — play a client cinematic
 /// (`//playmovie`; `game_loop::admin::effects` holds the `MovieHolder`
 /// bookkeeping — the `InMovie` state, the end notice and the escape vote).
 pub fn ex_start_scene_player(movie_id: i32) -> Vec<u8> {
-    let mut w = ex(0x9A);
-    w.write_i32(movie_id);
-    w.into_bytes()
+    0x9A_i16.ints(&[movie_id])
 }
 
 /// `ExStopScenePlayer` (0xFE 0xE7) — end the cinematic `movie_id` early
 /// (Java `Player.stopMovie`, reached from the escape vote).
 pub fn ex_stop_scene_player(movie_id: i32) -> Vec<u8> {
-    let mut w = ex(0xE7);
-    w.write_i32(movie_id);
-    w.into_bytes()
+    0xE7_i16.ints(&[movie_id])
 }
 
 /// `ExEnchantSkillInfo` (0xFE 0x2A) — the routes a skill can enchant into
@@ -553,7 +533,7 @@ pub fn ex_enchant_skill_info(
     route_starts: &[i32],
     max_enchant: i32,
 ) -> Vec<u8> {
-    let mut w = ex(0x2A);
+    let mut w = 0x2A_i16.writer();
     w.write_i32(skill_id);
     w.write_i16(level as i16);
     w.write_i16(sub as i16);
@@ -588,7 +568,7 @@ pub fn ex_enchant_skill_info_detail(
     sub: i32,
     cost: Option<(i64, i32, &[(i32, i64)])>,
 ) -> Vec<u8> {
-    let mut w = ex(0x5F);
+    let mut w = 0x5F_i16.writer();
     w.write_i32(enchant_type);
     w.write_i32(skill_id);
     w.write_i16(level as i16);
@@ -607,9 +587,7 @@ pub fn ex_enchant_skill_info_detail(
 
 /// `ExEnchantSkillResult` (0xFE 0xA8).
 pub fn ex_enchant_skill_result(success: bool) -> Vec<u8> {
-    let mut w = ex(0xA8);
-    w.write_i32(success as i32);
-    w.into_bytes()
+    0xA8_i16.ints(&[success as i32])
 }
 
 /// `AcquireSkillList` (0x90, protocol 140) — `getAvailableSkills` followed by
@@ -648,8 +626,7 @@ pub fn acquire_skill_list(
         );
         learnable.retain(|s| !replaced.is_some_and(|r| r.replaced.contains_key(&s.skill_id)));
     }
-    let mut w = PacketWriter::new();
-    w.write_u8(crate::server_packets::opcodes::ACQUIRE_SKILL_LIST);
+    let mut w = crate::server_packets::opcodes::ACQUIRE_SKILL_LIST.writer();
     w.write_i16(learnable.len() as i16);
     for s in &learnable {
         w.write_i32(s.skill_id);
@@ -694,18 +671,17 @@ pub fn etc_status_update(
     armor_grade_penalty: i32,
     mask: u8,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0xF9);
-    w.write_u8(charges as u8);
-    w.write_i32(weight_penalty); // 0-4, drives the overweight icon
-    w.write_u8(weapon_grade_penalty as u8); // weapon grade penalty [1-4]
-    w.write_u8(armor_grade_penalty as u8); // armor grade penalty [1-4]
-    w.write_u8(0); // death penalty
-    w.write_u8(souls as u8);
-    // Mask (Java `EtcStatusUpdate._mask`): bit 0x01 = message-refusal / silence
-    // / chat-ban, 0x02 = danger area, 0x04 = charm of courage.
-    w.write_u8(mask);
-    w.into_bytes()
+    0xF9_u8.packet(&[
+        U8(charges as u8),
+        I32(weight_penalty),            // 0-4, drives the overweight icon
+        U8(weapon_grade_penalty as u8), // weapon grade penalty [1-4]
+        U8(armor_grade_penalty as u8),  // armor grade penalty [1-4]
+        U8(0),                          // death penalty
+        U8(souls as u8),
+        // Mask (Java `EtcStatusUpdate._mask`): bit 0x01 = message-refusal / silence
+        // / chat-ban, 0x02 = danger area, 0x04 = charm of courage.
+        U8(mask),
+    ])
 }
 
 /// `QuestList` (0x86): every STARTED quest as `(id, condBitSet)` plus the
@@ -740,8 +716,7 @@ pub fn quest_list(
             one_time_mask[(quest_id % 10000) as usize / 8] |= 1 << (quest_id % 8);
         }
     }
-    let mut w = PacketWriter::new();
-    w.write_u8(0x86);
+    let mut w = 0x86_u8.writer();
     w.write_i16(active.len() as i16);
     for (id, cond) in active {
         w.write_i32(id);
@@ -764,8 +739,7 @@ pub fn abnormal_status_update(
     suppressed: &[data::model::components::skills::SuppressedBuff],
     now_tick: u64,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x85);
+    let mut w = 0x85_u8.writer();
     // Passive stand-ins (grade penalties) drive stats but never show as an
     // abnormal icon — Java adds them via `addSkill`, not the effect list.
     // `displayed` is Java's `isDisplayedForEffected()` gate on the same loop:
@@ -811,7 +785,7 @@ pub fn ex_abnormal_status_update_from_target(
     now_tick: u64,
 ) -> Vec<u8> {
     use data::model::skill::target::OperateType;
-    let mut w = ex(0xE6);
+    let mut w = 0xE6_i16.writer();
     w.write_i32(object_id);
     let shown: Vec<_> = buffs
         .0
@@ -882,25 +856,16 @@ pub(crate) fn write_optional_int(w: &mut PacketWriter, value: i32) {
 /// `MoveToLocation` (0x2F): destination == current position (Java sends this on
 /// enter so the client fixes the character's position).
 pub fn move_to_location(object_id: i32, pos: &data::model::components::space::Position) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x2F);
-    w.write_i32(object_id);
-    w.write_i32(pos.x);
-    w.write_i32(pos.y);
-    w.write_i32(pos.z);
-    w.write_i32(pos.x);
-    w.write_i32(pos.y);
-    w.write_i32(pos.z);
-    w.into_bytes()
+    let here = (pos.x, pos.y, pos.z);
+    crate::server_packets::move_to_location(object_id, here, here)
 }
 
 /// `SystemMessage` (0x62) with no parameters (e.g. the welcome message id 34).
 pub fn system_message(message_id: i16) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x62);
-    w.write_i16(message_id);
-    w.write_u8(0); // parameter count
-    w.into_bytes()
+    0x62_u8.packet(&[
+        I16(message_id),
+        U8(0), // parameter count
+    ])
 }
 
 /// System message id `WELCOME_TO_THE_WORLD_OF_LINEAGE_II`.
@@ -916,27 +881,25 @@ pub const SM_WELCOME: i16 = 34;
 /// what gets scaled (×2.0 → 200; a hypothetical ×2.5 would also send 200, not
 /// 250). Faithful to Java, quirk included.
 pub fn ex_vitality_effect_info(p: &Player, bonus: f64, items_used: i32, max_items: i32) -> Vec<u8> {
-    let mut w = ex(0x118);
-    w.write_i32(p.vitality_points);
-    w.write_i32((bonus as i32) * 100);
-    w.write_i16(0); // vitality additional bonus in % (Java hard-codes 0)
-    w.write_i16((max_items - items_used).max(0) as i16);
-    w.write_i16(max_items as i16);
-    w.into_bytes()
+    0x118_i16.packet(&[
+        I32(p.vitality_points),
+        I32((bonus as i32) * 100),
+        I16(0), // vitality additional bonus in % (Java hard-codes 0)
+        I16((max_items - items_used).max(0) as i16),
+        I16(max_items as i16),
+    ])
 }
 
 /// `ExVitalityPointInfo` (0xA1) — the running pool, pushed whenever it moves
 /// (`PlayerStat.setVitalityPoints`).
 pub fn ex_vitality_point_info(points: i32) -> Vec<u8> {
-    let mut w = ex(0xA1);
-    w.write_i32(points);
-    w.into_bytes()
+    0xA1_i16.ints(&[points])
 }
 
 /// `ExGetBookMarkInfoPacket` (0x85) — the My Teleports window: the slot
 /// count, then every saved location in id order.
 pub fn ex_get_bookmark_info(player: &data::model::Player) -> Vec<u8> {
-    let mut w = ex(0x85);
+    let mut w = 0x85_i16.writer();
     w.write_i32(0); // dummy
     w.write_i32(player.bookmark_slot);
     w.write_i32(player.bookmarks.len() as i32);
@@ -979,7 +942,7 @@ pub fn ex_quest_item_list(
     let entries: Vec<_> = templated_items(inventory, data)
         .filter(|(_, t)| t.is_quest_item)
         .collect();
-    let mut w = ex(0xC7);
+    let mut w = 0xC7_i16.writer();
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i32(entries.len() as i32);
@@ -1019,7 +982,7 @@ pub fn ex_rp_item_link(
     equipped: bool,
     owner: &OwnerRows,
 ) -> Vec<u8> {
-    let mut w = ex(0x6D);
+    let mut w = 0x6D_i16.writer();
     write_item_row(&mut w, item, template, equipped, owner);
     w.into_bytes()
 }
@@ -1035,12 +998,7 @@ pub fn ex_basic_action_list(data: &GameData) -> Vec<u8> {
 /// `<actions>` block, sent by Java's `Transform.onTransform` in place of the
 /// default bar so the client offers only what that form can do.
 pub fn ex_basic_action_list_ids(ids: &[i32]) -> Vec<u8> {
-    let mut w = ex(0x60);
-    w.write_i32(ids.len() as i32);
-    for &id in ids {
-        w.write_i32(id);
-    }
-    w.into_bytes()
+    0x60_i16.rows(ids, |&id| [I32(id)])
 }
 
 /// `SubclassInfoType.NO_CHANGES`.
@@ -1052,7 +1010,7 @@ pub const SUBJOB_CLASS_CHANGED: u8 = 2;
 
 /// `ExSubjobInfo` (0xEA) with its `SubclassInfoType`.
 pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
-    let mut w = ex(0xEA);
+    let mut w = 0xEA_i16.writer();
     w.write_u8(info_type);
     w.write_i32(p.class_id);
     w.write_i32(p.race);
@@ -1101,7 +1059,7 @@ pub fn ex_user_info_inven_weight(
     max_load: i32,
 ) -> Vec<u8> {
     let load: i64 = total_load(inventory, data);
-    let mut w = ex(0x166);
+    let mut w = 0x166_i16.writer();
     w.write_i32(object_id);
     w.write_i32(load as i32);
     w.write_i32(max_load);
@@ -1132,7 +1090,7 @@ pub fn ex_storage_max_count(
     // `(int) getStat().getValue(stat, 0)`: the bonus alone, which every Java
     // limit getter adds to its config base.
     let bonus = |stat: Stat| data::model::stat_finalize::finalize(mods, stat, 0.0) as i32;
-    let mut w = ex(0x2F);
+    let mut w = 0x2F_i16.writer();
     // `getInventoryLimit()`.
     w.write_i32(cfg.inventory_limit_for(race, is_gm) + bonus(Stat::InventoryNormal));
     // `getWareHouseLimit()`.
@@ -1173,10 +1131,7 @@ pub fn ex_storage_max_count(
 
 /// `ExAdenaInvenCount` (0x13E).
 pub fn ex_adena_inven_count(inventory: &data::model::inventory::Inventory) -> Vec<u8> {
-    let mut w = ex(0x13E);
-    w.write_i64(inventory.adena());
-    w.write_i16(inventory.items().len() as i16);
-    w.into_bytes()
+    0x13E_i16.packet(&[I64(inventory.adena()), I16(inventory.items().len() as i16)])
 }
 
 /// `ExUserInfoEquipSlot` (0x156) — masked `InventorySlot` components, values
@@ -1190,7 +1145,7 @@ pub fn ex_user_info_equip_slot(
     race: i32,
     only: Option<usize>,
 ) -> Vec<u8> {
-    let mut w = ex(0x156);
+    let mut w = 0x156_i16.writer();
     w.write_i32(object_id);
     w.write_i16(InventorySlot::VALUES.len() as i16);
     let masks = masks::build_mask::<5>(
@@ -1218,23 +1173,6 @@ pub fn ex_user_info_equip_slot(
         w.write_i32(augment.map_or(0, |(_, opt2)| opt2));
         w.write_i32(visual_id);
     }
-    w.into_bytes()
-}
-
-/// `ExRotation` (0xC2).
-pub fn ex_rotation(object_id: i32, heading: i32) -> Vec<u8> {
-    let mut w = ex(0xC2);
-    w.write_i32(object_id);
-    w.write_i32(heading);
-    w.into_bytes()
-}
-
-/// `ExAutoSoulShot` (0x0C).
-pub fn ex_auto_soul_shot(item_id: i32, enable: bool, kind: i32) -> Vec<u8> {
-    let mut w = ex(0x0C);
-    w.write_i32(item_id);
-    w.write_i32(enable as i32);
-    w.write_i32(kind);
     w.into_bytes()
 }
 

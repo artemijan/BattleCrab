@@ -7,7 +7,17 @@
 //! daily counted for today; Georgio had nothing to say on sending the player
 //! home, and on the next day offered the mission that only Penny gives.
 
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{Adena, ExpSp, FinishDaily},
+    TalkPage,
+    When::{At, Completed, Created, DoneToday, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
 use data::model::quest::state;
 
@@ -18,6 +28,37 @@ const KICKING_OUT_UNWELCOME_GUESTS: &str = "Q00493_KickingOutUnwelcomeGuests";
 /// Messenger: fifty of each.
 const GUESTS: [i32; 5] = [23147, 23148, 23149, 23150, 23151];
 const GUESTS_NEEDED: i32 = 50;
+
+/// Who may take the quest.
+const START_493: &[StartRule] = &[(MinLevel(95), "33515-10.htm")];
+
+/// The buttons on its pages.
+const BUTTONS_493: &[Button] = &[
+    ("33515-02.htm", Show),
+    ("33515-03.htm", Show),
+    ("33515-04.htm", Show),
+    ("33515-05.htm", Accept),
+    (
+        "33515-08.html",
+        Do(
+            2,
+            &[
+                ExpSp(2_926_255_980, 2_926_200),
+                Adena(1_187_940),
+                FinishDaily,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK_493: &[TalkPage] = &[
+    (ANY, DoneToday, "33515-09.html"),
+    (ANY, Created, "33515-01.htm"),
+    (ANY, At(1), "33515-06.html"),
+    (ANY, Started, "33515-07.html"),
+    (ANY, Completed, "33515-07.html"),
+];
 
 pub struct Q00493KickingOutUnwelcomeGuests;
 
@@ -41,55 +82,16 @@ impl QuestScript for Q00493KickingOutUnwelcomeGuests {
         &GUESTS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < 95).then(|| "33515-10.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START_493
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33515-02.htm" | "33515-03.htm" | "33515-04.htm" => {}
-            "33515-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33515-08.html" if ctx.is_cond(2) => {
-                ctx.add_exp_and_sp(2_926_255_980, 2_926_200);
-                ctx.give_adena(1_187_940, true);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS_493
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("33515-09.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = if ctx.is_created() {
-            "33515-01.htm"
-        } else if ctx.is_cond(1) {
-            "33515-06.html"
-        } else {
-            "33515-07.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK_493
     }
 
     /// Java's `executeForEachPlayer(…, true, false)`: every party member on
@@ -117,12 +119,7 @@ impl QuestScript for Q00493KickingOutUnwelcomeGuests {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        GUESTS
-            .map(|guest| (guest, false, ctx.get_int(&guest.to_string())))
-            .to_vec()
+        kills::log_each(ctx, 1, &GUESTS)
     }
 }
 
@@ -167,14 +164,7 @@ impl QuestScript for Q00569BasicMissionSealOfShilen {
         match event {
             "34413-02.htm" | "34413-03.htm" | "33515-02.html" => {}
             "34413-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33515-03.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "34413-07.html" if ctx.is_cond(3) => {

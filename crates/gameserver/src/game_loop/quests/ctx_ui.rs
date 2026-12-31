@@ -3,6 +3,7 @@
 
 use super::QuestCtx;
 use super::load_quest_html;
+use crate::game_loop::combat::target;
 use data::model::components::social::Quests;
 use data::model::quest;
 use network::server_packets;
@@ -17,8 +18,7 @@ impl<'w> QuestCtx<'w> {
     /// Another quest's `getMemoState` (with Java's STARTED gate).
     pub fn other_quest_memo_state(&self, quest_name: &str) -> i32 {
         self.world
-            .objects
-            .get_component::<Quests>(&self.player)
+            .comp_opt::<Quests>(self.player)
             .and_then(|q| q.0.get(quest_name))
             .map(|qs| {
                 if qs.is_started() {
@@ -98,9 +98,7 @@ impl<'w> QuestCtx<'w> {
     /// `player.getQuestState(name) != null`).
     pub fn has_other_quest_state(&self, quest_name: &str) -> bool {
         self.world
-            .objects
-            .get_component::<Quests>(&self.player)
-            .is_some_and(|q| q.0.contains_key(quest_name))
+            .comp_is::<Quests>(self.player, |q| q.0.contains_key(quest_name))
     }
 
     /// Write a var on *another* quest's state (Java
@@ -119,11 +117,10 @@ impl<'w> QuestCtx<'w> {
     /// `Quest.showHtmlFile(player, file)`, for a script that is not asked for
     /// a page (`on_menu_select`).
     pub fn show_html_file(&mut self, filename: &str) {
-        if self.simulated {
-            return;
-        }
-        let script = self.script.clone();
-        super::render::show_html_file(self.world, self.client_id, self.npc, &script, filename);
+        self.act(|ctx| {
+            let script = ctx.script.clone();
+            super::render::show_html_file(ctx.world, ctx.client_id, ctx.npc, &script, filename);
+        });
     }
 
     /// `TutorialShowHtml` with the content of a file from the script's html
@@ -203,42 +200,39 @@ impl<'w> QuestCtx<'w> {
 
     /// `MultisellData.separateAndSend(list_id, player, npc, false)`.
     pub fn show_multisell(&mut self, list_id: i32) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::commerce::multisell::separate_and_send(
-            self.world,
-            self.client_id,
-            self.player,
-            Some(self.npc),
-            list_id,
-            false,
-        );
+        self.act(|ctx| {
+            crate::game_loop::commerce::multisell::separate_and_send(
+                ctx.world,
+                ctx.client_id,
+                ctx.player,
+                Some(ctx.npc),
+                list_id,
+                false,
+            )
+        });
     }
 
     /// `npc.showChatWindow(player)`: the in-context NPC's own landing page,
     /// for an `onFirstTalk` that falls back to it.
     pub fn show_npc_chat_window(&mut self) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::combat::target::npc_chat::show_chat_window(
-            self.world,
-            self.client_id,
-            self.npc,
-            0,
-        );
+        self.act(|ctx| {
+            crate::game_loop::combat::target::npc_chat::show_chat_window(
+                ctx.world,
+                ctx.client_id,
+                ctx.npc,
+                0,
+            )
+        });
     }
 
     /// `npc.showChatWindow(player, page)`.
     pub fn show_chat_page(&mut self, page: i32) {
-        if self.simulated {
-            return;
-        }
-        let (client_id, npc) = (self.client_id, self.npc);
-        crate::game_loop::combat::target::npc_chat::show_chat_window(
-            self.world, client_id, npc, page,
-        );
+        self.act(|ctx| {
+            let (client_id, npc) = (ctx.client_id, ctx.npc);
+            crate::game_loop::combat::target::npc_chat::show_chat_window(
+                ctx.world, client_id, npc, page,
+            );
+        });
     }
 
     /// `player.sendPacket(new PlaySound(3, sound, 0, 0, 0, 0, 0))`: an NPC
@@ -285,8 +279,7 @@ impl<'w> QuestCtx<'w> {
     pub fn play_tutorial_voice(&mut self, voice: &str) {
         let Some(pos) = self
             .world
-            .objects
-            .get_component::<data::model::components::space::Position>(&self.player)
+            .comp_opt::<data::model::components::space::Position>(self.player)
             .copied()
         else {
             return;
@@ -305,34 +298,19 @@ impl<'w> QuestCtx<'w> {
 
     /// `player.setTarget(object)`: the acting player now targets `object`.
     pub fn set_player_target(&mut self, object: i32) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::combat::target::set_target(
-            self.world,
-            self.client_id,
-            self.player,
-            Some(object),
-        );
+        self.act(|ctx| target::set_target(ctx.world, ctx.client_id, ctx.player, Some(object)));
     }
 
     /// `player.setTarget(null)`.
     pub fn clear_player_target(&mut self) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::combat::target::set_target(self.world, self.client_id, self.player, None);
+        self.act(|ctx| target::set_target(ctx.world, ctx.client_id, ctx.player, None));
     }
 
     /// The template id of whatever the player currently targets, 0 when
     /// nothing / not an NPC (Java `player.getTarget().getId()`).
     pub fn player_target_npc_id(&self) -> i32 {
         crate::game_loop::combat::target::current(self.world, self.player)
-            .and_then(|oid| {
-                self.world
-                    .objects
-                    .get_component::<data::model::npc::Npc>(&oid)
-            })
+            .and_then(|oid| self.world.comp_opt::<data::model::npc::Npc>(oid))
             .map(|n| n.npc_id)
             .unwrap_or(0)
     }
@@ -357,8 +335,7 @@ impl<'w> QuestCtx<'w> {
     pub fn count_ground_items_near_npc(&self, item_id: i32, radius: f64) -> usize {
         let Some(npos) = self
             .world
-            .objects
-            .get_component::<data::model::components::space::Position>(&self.npc)
+            .comp_opt::<data::model::components::space::Position>(self.npc)
         else {
             return 0;
         };

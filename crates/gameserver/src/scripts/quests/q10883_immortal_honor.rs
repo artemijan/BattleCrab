@@ -5,6 +5,15 @@
 //! never passed, so the last button did nothing; the certificate was Settlen's
 //! (47837). Waits for the two fights: neither stands anywhere yet.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Begun, Holds, MinLevel},
+    Press::{AcceptHolding, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, NeedLevel},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -16,6 +25,43 @@ const MIN_LEVEL: i32 = 104;
 
 /// "Keucereus' Certificate".
 const CERTIFICATE: i32 = 47838;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32548-00.htm"),
+    (Begun("Q10879_ExaltedGuideToPower"), "32548-00.htm"),
+    (Holds(LIONEL_HUNTERS_LIST_PART_5.0, 1), "noItem.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32548-02.htm", Show),
+    ("32548-03.htm", Show),
+    // Java's case: the page, and a start, while the hunter's list is held
+    // (J, fixed: a re-press starts nothing again, nor clears the two kills).
+    ("32548-04.html", AcceptHolding(LIONEL_HUNTERS_LIST_PART_5.0)),
+    (
+        "32548-07.html",
+        Do(
+            2,
+            &[
+                NeedLevel(MIN_LEVEL),
+                Give(CERTIFICATE, 1),
+                ExpSp(104_491_683_840, 1_064_491_683),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "32548-01.htm"),
+    (ANY, At(1), "32548-05.html"),
+    (ANY, At(2), "32548-06.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10883ImmortalHonor;
 
 impl QuestScript for Q10883ImmortalHonor {
@@ -43,60 +89,16 @@ impl QuestScript for Q10883ImmortalHonor {
         &[CAMILLE, KAIN_VAN_HALTER]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL || ctx.other_quest_cond("Q10879_ExaltedGuideToPower") == 0
-        {
-            Some("32548-00.htm".to_string())
-        } else if !(ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_5.0) > 0) {
-            Some("noItem.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32548-02.htm" | "32548-03.htm" => {}
-            "32548-04.html" => {
-                // Java's case: the page, and a start, while the hunter's list is held
-                // (J, fixed: a re-press starts nothing again, nor clears the two kills).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                } else if ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_5.0) == 0 {
-                    return None;
-                }
-            }
-            "32548-07.html" if ctx.is_cond(2) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.give_items(CERTIFICATE, 1);
-                ctx.add_exp_and_sp(104_491_683_840, 1_064_491_683);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "32548-01.htm",
-            (_, 1) if ctx.is_started() => "32548-05.html",
-            (_, 2) if ctx.is_started() => "32548-06.htm",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

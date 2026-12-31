@@ -153,7 +153,7 @@ fn a_moving_requester_asks_on_arrival() {
             .any(|p| is_ex(p, server_packets::opcodes::EX_ASK_COUPLE_ACTION)),
         "held until A arrives"
     );
-    crate::game_loop::social::couple_action::on_arrived(&world, A);
+    crate::game_loop::social::couple_action::on_next_action(&world, A, false);
     assert!(
         drain(&mut b_rx)
             .iter()

@@ -3,6 +3,15 @@
 //! Burnstein felled in his command post, for Devianne, once, from 101 for
 //! those the Royal Guards trust. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{FactionLevel, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
@@ -13,6 +22,41 @@ const BURNSTEIN: i32 = 26136;
 const RUNE_STONE: i32 = 39738;
 const SCROLL_OF_ESCAPE_BLACKBIRD_CAMPSITE: i32 = 46158;
 const MIN_LEVEL: i32 = 101;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34064-00.htm"),
+    (FactionLevel(Faction::KingdomRoyalGuards, 4), "34064-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34064-02.htm", Show),
+    ("34064-03.htm", Show),
+    ("34064-04.htm", Show),
+    ("34323-02.html", Show),
+    ("34064-05.htm", Accept),
+    (
+        "34323-03.html",
+        Do(
+            2,
+            &[
+                Give(RUNE_STONE, 1),
+                Give(SCROLL_OF_ESCAPE_BLACKBIRD_CAMPSITE, 1),
+                ExpSp(7_262_301_690, 17_429_400),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (HURAK, Created, "34064-01.htm"),
+    (HURAK, At(1), "34064-06.html"),
+    (DEVIANNE, At(2), "34323-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10846BloodyBattleMeetingTheCommander;
 
@@ -41,50 +85,16 @@ impl QuestScript for Q10846BloodyBattleMeetingTheCommander {
         &[BURNSTEIN]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || ctx.faction_level(Faction::KingdomRoyalGuards) < 4)
-            .then(|| "34064-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34064-02.htm" | "34064-03.htm" | "34064-04.htm" | "34323-02.html" => {}
-            "34064-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34323-03.html" if ctx.is_cond(2) => {
-                ctx.give_items(RUNE_STONE, 1);
-                ctx.give_items(SCROLL_OF_ESCAPE_BLACKBIRD_CAMPSITE, 1);
-                ctx.add_exp_and_sp(7_262_301_690, 17_429_400);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (HURAK, _) if ctx.is_created() => "34064-01.htm",
-            (HURAK, 1) if ctx.is_started() => "34064-06.html",
-            (DEVIANNE, 2) if ctx.is_started() => "34323-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

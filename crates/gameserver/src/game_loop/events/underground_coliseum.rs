@@ -76,10 +76,7 @@ fn arena_mut(world: &mut World, i: usize) -> &mut ColiseumState {
 }
 
 fn fighter(world: &World, player: i32) -> Option<ColiseumFighter> {
-    world
-        .objects
-        .get_component::<ColiseumFighter>(&player)
-        .copied()
+    world.comp_opt::<ColiseumFighter>(player).copied()
 }
 
 /// `getUCState() != UC_STATE_NONE`
@@ -281,9 +278,7 @@ fn audience(world: &World, i: usize) -> Vec<i32> {
 }
 
 fn broadcast(world: &World, i: usize, packet: &[u8]) {
-    for player in audience(world, i) {
-        helpers::send_to_player(world, player, packet.to_vec());
-    }
+    helpers::send_to_each(world, audience(world, i), packet);
 }
 
 /// `prepareStart`: the minute before a match.
@@ -740,14 +735,6 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
 }
 
 // --- the managers ------------------------------------------------------------
-
-/// `getHtmlPath` of both NPC classes.
-pub(crate) fn page(npc_id: i32, value: i32) -> String {
-    match value {
-        0 => format!("undergroundColiseum/{npc_id}.htm"),
-        n => format!("undergroundColiseum/{npc_id}-{n}.htm"),
-    }
-}
 
 /// `UCHelper.onBypassFeedback`. `false`: not one of its commands.
 pub(crate) fn helper_bypass(world: &mut World, player: i32, command: &str) -> bool {

@@ -167,6 +167,18 @@ const MANA_BURN_USE: &str = "MANA_BURN_USE";
 /// The blizzard Freya still has to cast.
 const STORM: &str = "STORM";
 
+const ATTACK_NPCS: &[i32] = &[
+    FREYA_THRONE,
+    FREYA_STAND_EASY,
+    FREYA_STAND_HARD,
+    GLAKIAS_EASY,
+    GLAKIAS_HARD,
+    GLACIER,
+    BREATH,
+    KNIGHT_EASY,
+    KNIGHT_HARD,
+];
+
 pub struct IceQueensCastleBattle;
 
 fn controller(ctx: &QuestCtx, world: i32) -> i32 {
@@ -194,7 +206,7 @@ fn manage_movie(ctx: &mut QuestCtx, world: i32, movie: i32) {
     ctx.play_movie_group(&players, movie);
 }
 
-fn screen_message(ctx: &QuestCtx, world: i32, npc_string_id: i32) {
+fn screen_message(ctx: &mut QuestCtx, world: i32, npc_string_id: i32) {
     ctx.instance_screen_message_npc_string(world, npc_string_id, TOP_CENTER, 6000, false, &[]);
 }
 
@@ -567,17 +579,7 @@ impl QuestScript for IceQueensCastleBattle {
         &[SUPP_KEGOR, SUPP_JINIA]
     }
     fn attack_npcs(&self) -> &[i32] {
-        &[
-            FREYA_THRONE,
-            FREYA_STAND_EASY,
-            FREYA_STAND_HARD,
-            GLAKIAS_EASY,
-            GLAKIAS_HARD,
-            GLACIER,
-            BREATH,
-            KNIGHT_EASY,
-            KNIGHT_HARD,
-        ]
+        ATTACK_NPCS
     }
     fn kill_npcs(&self) -> &[i32] {
         &[KNIGHT_EASY, KNIGHT_HARD, GLACIER]

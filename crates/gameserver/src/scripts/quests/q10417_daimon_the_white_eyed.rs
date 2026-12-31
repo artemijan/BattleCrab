@@ -6,7 +6,15 @@
 //! exp only above level 70, so a level 70 player, inside the quest's own
 //! 70–75 range, got none; the port pays from 70.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, Levels, NotRace},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSpFrom, Finish, SetCond, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10417_DaimonTheWhiteEyed";
 
@@ -17,6 +25,31 @@ const DAIMON_THE_WHITE_EYED: i32 = 27499;
 const MIN_LEVEL: i32 = 70;
 const MAX_LEVEL: i32 = 75;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "31683-09.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "31683-08.htm"),
+    (
+        Finished(super::q10416_in_search_of_the_eye_of_argos::QUEST_NAME),
+        "31683-08.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("31683-02.htm", Show),
+    ("31683-03.htm", Show),
+    ("31683-04.htm", Accept),
+    ("31683-07.html", Do(2, &[SetCond(3)])),
+    (
+        "31683-03.html",
+        Do(
+            3,
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 306167814, 3265)],
+        ),
+    ),
+];
 
 pub struct Q10417DaimonTheWhiteEyed;
 
@@ -40,46 +73,12 @@ impl QuestScript for Q10417DaimonTheWhiteEyed {
         &[DAIMON_THE_WHITE_EYED]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("31683-09.html".to_string());
-        }
-        let refused = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "").is_some()
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10416_in_search_of_the_eye_of_argos::QUEST_NAME,
-            );
-        refused.then(|| "31683-08.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "31683-02.htm" | "31683-03.htm" => {}
-            "31683-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "31683-07.html" if ctx.is_started() && ctx.is_cond(2) => {
-                ctx.set_cond(3, true);
-            }
-            "31683-03.html" if ctx.is_started() && ctx.is_cond(3) => {
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(306167814, 3265);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -105,8 +104,6 @@ impl QuestScript for Q10417DaimonTheWhiteEyed {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs() && ctx.is_started() && ctx.is_cond(1) {
-            ctx.set_cond(2, true);
-        }
+        kills::advance(ctx, 1);
     }
 }

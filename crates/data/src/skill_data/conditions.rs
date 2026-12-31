@@ -1,10 +1,11 @@
 //! `<condition name>` → [`SkillCondition`]: the per-(level, sub-level) builder
 //! for the skill conditions this port enforces.
 
-use crate::model::skill::condition::{CompanionKind, ResidenceType, SkillCondition};
+use crate::model::skill::condition::SkillCondition;
 
 use super::finalize::apply_ranged_rows;
-use super::{LeveledValues, ParsedCondition, value_at};
+use super::{LeveledValues, ParsedCondition, parsed_at, value_at};
+use crate::item_data::kinds::{ArmorType, WeaponType};
 
 /// `<condition name="X">` → [`SkillCondition`] for one (level, sub) — the
 /// counterpart of the effect match, and the single place a condition name
@@ -27,16 +28,13 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
     let flag = |key: &str, default: bool| -> bool {
         value_at(&params, key, level).map_or(default, |v| v.eq_ignore_ascii_case("true"))
     };
-    let percent =
-        || value_at(&params, "percentType", level).map_or(PercentType::More, PercentType::from_xml);
-    let affect =
-        || value_at(&params, "affectType", level).map_or(AffectType::Caster, AffectType::from_xml);
+    let percent = || parsed_at(&params, "percentType", level).unwrap_or(PercentType::More);
+    let affect = || parsed_at(&params, "affectType", level).unwrap_or(AffectType::Caster);
     let weapon_mask = || {
-        c.lists.get("weaponType").map_or(0, |types| {
-            types.iter().fold(0u32, |acc, t| {
-                acc | crate::item_data::kinds::WeaponType::from_name(t).mask_bit()
-            })
-        })
+        let types = c.lists.get("weaponType").into_iter().flatten();
+        types
+            .map(|t| t.parse::<WeaponType>().unwrap_or_default().mask_bit())
+            .fold(0, |mask, bit| mask | bit)
     };
     let remain = |vital: Vital| {
         Some(SkillCondition::RemainVital {
@@ -76,9 +74,9 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         // `Creature.getRace()` — the NPC template race for a monster, the
         // character race for a player. An unknown name would silently match
         // nothing, so a bad value drops the condition instead.
-        "TargetRace" => value_at(&params, "race", level)
-            .and_then(crate::enums::Race::from_name)
-            .map(|race| SkillCondition::TargetRace { race }),
+        "TargetRace" => {
+            parsed_at(&params, "race", level).map(|race| SkillCondition::TargetRace { race })
+        }
         "TargetMyParty" => Some(SkillCondition::TargetMyParty {
             include_me: flag("includeMe", false),
         }),
@@ -162,27 +160,18 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         // An unrecognised `type`/`alignment` drops the whole condition rather
         // than guessing a default: a residence gate that silently passes is
         // worse than one the census still reports as missing.
-        "OpHome" => value_at(&params, "type", level)
-            .and_then(|v| match v {
-                "CASTLE" => Some(ResidenceType::Castle),
-                "CLANHALL" => Some(ResidenceType::ClanHall),
-                "FORTRESS" => Some(ResidenceType::Fortress),
-                _ => None,
-            })
-            .map(|residence| SkillCondition::Home { residence }),
+        "OpHome" => {
+            parsed_at(&params, "type", level).map(|residence| SkillCondition::Home { residence })
+        }
         "OpTargetDoor" => Some(SkillCondition::TargetDoor {
             door_ids: id_list(c, "doorIds"),
         }),
         "OpTargetNpc" => Some(SkillCondition::TargetNpc {
             npc_ids: id_list(c, "npcIds"),
         }),
-        "OpCompanion" => value_at(&params, "type", level)
-            .and_then(|v| match v {
-                "PET" => Some(CompanionKind::Pet),
-                "MY_SUMMON" => Some(CompanionKind::MySummon),
-                _ => None,
-            })
-            .map(|kind| SkillCondition::Companion { kind }),
+        "OpCompanion" => {
+            parsed_at(&params, "type", level).map(|kind| SkillCondition::Companion { kind })
+        }
         "OpAlignment" => value_at(&params, "alignment", level)
             .and_then(|v| match v {
                 "LAWFUL" => Some(false),
@@ -230,8 +219,10 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
                 level: num("level").unwrap_or(0),
                 has_abnormal: flag("hasAbnormal", false),
                 // Java: `getEnum("affectType", …, SkillConditionAffectType.TARGET)`.
-                affect: value_at(&params, "affectType", level)
-                    .map_or(AffectType::Target, AffectType::from_xml),
+                affect: match value_at(&params, "affectType", level) {
+                    None => AffectType::Target,
+                    Some(name) => name.parse().unwrap_or_default(),
+                },
             })
         }
         "OpCheckClass" => Some(SkillCondition::CheckClass {
@@ -312,11 +303,13 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             residence_ids: id_list(c, "residenceIds"),
         }),
         "EquipArmor" => Some(SkillCondition::EquipArmor {
-            mask: c.lists.get("armorType").map_or(0, |types| {
-                types.iter().fold(0u8, |acc, t| {
-                    acc | crate::item_data::kinds::ArmorType::from_name(t).mask_bit()
-                })
-            }),
+            mask: c
+                .lists
+                .get("armorType")
+                .into_iter()
+                .flatten()
+                .map(|t| t.parse::<ArmorType>().unwrap_or_default().mask_bit())
+                .fold(0, |mask, bit| mask | bit),
         }),
         "EquipSigil" => Some(SkillCondition::EquipSigil),
         "EquippedCloakEnchant" => Some(SkillCondition::EquippedCloakEnchant {

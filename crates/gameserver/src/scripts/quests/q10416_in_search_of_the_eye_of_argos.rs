@@ -5,6 +5,15 @@
 //! the valley at the Wall of Argos, then seek out the Eye of Argos. F176:
 //! the start button checks nothing; the port checks race and level.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, Button,
+    Cond::{Levels, NotRace},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, NeedLevel, StoryReward},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 
@@ -28,7 +37,40 @@ const MIN_LEVEL: i32 = 70;
 const MAX_LEVEL: i32 = 75;
 const ERTHEIA: i32 = 6;
 const KILL_COUNT: &str = "KillCount";
-const DEFEAT_THE_BEASTS_OF_THE_VALLEY: i32 = 541611;
+const DEFEAT_THE_BEASTS_OF_THE_VALLEY: (i32, bool) = (541611, true);
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "33851-06.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33851-07.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33851-02.htm", Show),
+    ("33851-03.htm", Show),
+    ("33851-04.htm", Accept),
+    (
+        "31683-02.html",
+        Do(
+            2,
+            &[
+                NeedLevel(MIN_LEVEL),
+                ExpSp(178732196, 261),
+                StoryReward,
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (JANITT, Created, "33851-01.htm"),
+    (JANITT, At(1), "33851-05.html"),
+    (JANITT, Completed, ALREADY_COMPLETED),
+    (EYE_OF_ARGOS, At(2), "31683-01.html"),
+];
 
 pub struct Q10416InSearchOfTheEyeOfArgos;
 
@@ -52,61 +94,16 @@ impl QuestScript for Q10416InSearchOfTheEyeOfArgos {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("33851-06.html".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33851-07.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33851-02.htm" | "33851-03.htm" => {}
-            "33851-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "31683-02.html" if ctx.is_started() && ctx.is_cond(2) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.add_exp_and_sp(178732196, 261);
-                ctx.give_story_quest_reward();
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let janitt = ctx.npc_id == JANITT;
-        let mut html = ctx.no_quest_html();
-        if ctx.is_created() {
-            if janitt {
-                html = "33851-01.htm".to_string();
-            }
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) && janitt {
-                html = "33851-05.html".to_string();
-            }
-            if ctx.is_cond(2) && !janitt {
-                html = "31683-01.html".to_string();
-            }
-        } else if janitt {
-            html = ctx.already_completed_html();
-        }
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -114,10 +111,6 @@ impl QuestScript for Q10416InSearchOfTheEyeOfArgos {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let count = ctx.get_int(KILL_COUNT);
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) || count == 0 {
-            return Vec::new();
-        }
-        vec![(DEFEAT_THE_BEASTS_OF_THE_VALLEY, true, count)]
+        kills::log_begun(ctx, 1, DEFEAT_THE_BEASTS_OF_THE_VALLEY, KILL_COUNT)
     }
 }

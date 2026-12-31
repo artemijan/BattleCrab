@@ -161,6 +161,13 @@ pub struct InVehicle {
     pub seat_z: i32,
 }
 
+impl InVehicle {
+    /// The place in the vehicle, from its middle.
+    pub fn seat(&self) -> (i32, i32, i32) {
+        (self.seat_x, self.seat_y, self.seat_z)
+    }
+}
+
 impl Boat {
     /// The waypoint the boat is heading to (`route` must be this boat's route).
     pub fn target(&self, route: &RouteDef) -> VehiclePathPoint {

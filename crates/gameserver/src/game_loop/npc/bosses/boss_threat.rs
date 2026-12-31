@@ -27,6 +27,7 @@
 
 use crate::game_loop::helpers::hp_pair;
 use crate::game_loop::world::World;
+use std::cmp::Reverse;
 
 /// `getRandom(3000)` — the jitter added to every stored threat value.
 const THREAT_JITTER: i32 = 3000;
@@ -49,27 +50,18 @@ pub struct BossThreat {
 }
 
 impl BossThreat {
-    /// The slot holding the least threat — Java's `getIndexOfMinValue`.
+    /// The slot holding the least threat the first on a tie
+    /// — Java's `getIndexOfMinValue`.
     fn weakest(&self) -> usize {
-        let mut idx = 0;
-        for i in 1..3 {
-            if self.slots[i].1 < self.slots[idx].1 {
-                idx = i;
-            }
-        }
-        idx
+        (0..3).min_by_key(|&i| self.slots[i].1).unwrap_or(0)
     }
 
     /// The slot holding the most threat, the first on a tie — Java's
     /// `getIndexOfMaxValue` (Baium's pick).
     pub(crate) fn strongest(&self) -> usize {
-        let mut idx = 0;
-        for i in 1..3 {
-            if self.slots[i].1 > self.slots[idx].1 {
-                idx = i;
-            }
-        }
-        idx
+        (0..3)
+            .min_by_key(|&i| Reverse(self.slots[i].1))
+            .unwrap_or(0)
     }
 }
 

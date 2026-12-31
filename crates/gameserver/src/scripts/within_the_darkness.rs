@@ -7,7 +7,18 @@
 //! Each quest is a `const` of [`WithinTheDarkness`] in its own file.
 
 use super::under_foot::{KNIGHT_EPALUETTE, warden_refusal};
+use crate::game_loop::quests::tables::{
+    Button,
+    Press::{Accept, Show},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("Warden-03.html", Show),
+    ("Warden-04.html", Show),
+    ("Warden-02.htm", Accept),
+];
 
 /// What differs between the fortress quest and the castle quest.
 pub(super) struct WithinTheDarkness {
@@ -48,23 +59,8 @@ impl QuestScript for WithinTheDarkness {
         warden_refusal(ctx, self.min_level, self.holds)
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "Warden-03.html" | "Warden-04.html" => {}
-            "Warden-02.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

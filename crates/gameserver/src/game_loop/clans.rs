@@ -62,9 +62,9 @@ pub(crate) use alliance::{
 
 pub(crate) use clan_skills::{
     add_clan_skill, apply_clan_advent, apply_clan_advent_on_login, apply_clan_skills_to_member,
-    apply_siege_skills_to_leader, force_new_leader, give_clan_skills,
-    grant_residential_skills_to_clan, online_members, remove_clan_advent, remove_clan_skill,
-    remove_clan_skills_from_member, strip_residential_skills_from_clan,
+    apply_siege_skills_to_leader, force_new_leader, give_clan_skills, online_members,
+    remove_clan_advent, remove_clan_skill, remove_clan_skills_from_member,
+    set_residential_skills_of_clan,
 };
 #[cfg(test)]
 pub(crate) use clan_skills::{give_residential_skills, remove_residential_skills};
@@ -488,7 +488,7 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
     );
     // `ClanEntryManager.removeFromClanList`: the clan's recruitment listing
     // goes with it (row and memory).
-    recruit::remove_from_clan_list(world, clan_id);
+    recruit::remove_entry(world, recruit::Listed::Clan(clan_id));
     // `if (castleId == 0) for each siege: siege.removeSiegeClan(clan)`: a
     // clan without a castle leaves every castle siege it signed up for
     // (`checkIsRegistered`), the row deleted and the roster reloaded. A
@@ -593,17 +593,26 @@ pub(crate) fn handle_request_pledge_info(world: &World, client_id: u32, body: &[
 /// answered with `ExPledgeRecruitInfo`. Java resolves the clan through
 /// `ClanTable` and stays silent for an unknown id.
 pub(crate) fn handle_request_pledge_recruit_info(world: &World, client_id: u32, ex_body: &[u8]) {
-    let Some(clan_id) = PacketReader::new(ex_body).read_i32() else {
-        return;
-    };
-    let Some(clan) = world.clans.get(&clan_id) else {
-        return;
-    };
-    send_to_client(
-        world,
-        client_id,
-        server_packets::ex_pledge_recruit_info(clan),
-    );
+    if let Some(clan_id) = PacketReader::new(ex_body).read_i32() {
+        send_about_clan(
+            world,
+            client_id,
+            clan_id,
+            server_packets::ex_pledge_recruit_info,
+        );
+    }
+}
+
+/// Sends the `packet` of a clan, when there is one by that id.
+pub(crate) fn send_about_clan(
+    world: &World,
+    client_id: u32,
+    clan_id: i32,
+    packet: impl FnOnce(&Clan) -> Vec<u8>,
+) {
+    if let Some(clan) = world.clans.get(&clan_id) {
+        send_to_client(world, client_id, packet(clan));
+    }
 }
 
 /// `RequestPledgeRecruitApplyInfo` (ex 0xDE): the clan window polls the
@@ -879,14 +888,14 @@ pub(crate) fn remove_clan_member_for_academy(world: &mut World, clan_id: i32, me
     remove_clan_member(world, clan_id, member_oid, 0);
 }
 
-/// Whether `player_oid` is standing inside *some* castle's siege zone.
+/// Whether an object stands inside *some* residence's siege zone.
 ///
 /// The gate Java puts in front of dissolving a clan or an alliance. Note it
 /// asks about the zone, not about a running siege — unlike
 /// [`crate::game_loop::combat::pvp::active_siege_residence`], which additionally requires
 /// `in_progress`. Preserved as the ported code had it.
-pub(crate) fn in_siege_zone(world: &World, player_oid: i32) -> bool {
-    crate::game_loop::space::position::maybe_position(world, player_oid).is_some_and(|p| {
+pub(crate) fn in_siege_zone(world: &World, oid: i32) -> bool {
+    crate::game_loop::space::position::maybe_position(world, oid).is_some_and(|p| {
         world
             .data
             .zone_data
@@ -955,8 +964,7 @@ pub(crate) fn clan_name_or_empty(world: &World, clan_id: i32) -> String {
 /// `player.getClan() == null`, which the port spells as the sentinel `0`.
 pub(crate) fn clan_of(world: &World, player_object_id: i32) -> Option<i32> {
     world
-        .objects
-        .get_component::<Player>(&player_object_id)
+        .comp_opt::<Player>(player_object_id)
         .map(|p| p.clan_id)
         .filter(|&clan_id| clan_id != 0)
 }
@@ -968,8 +976,7 @@ pub(crate) fn clan_of(world: &World, player_object_id: i32) -> Option<i32> {
 /// with its own system message.
 pub(crate) fn clan_and_privs(world: &World, player_object_id: i32) -> Option<(i32, i32)> {
     world
-        .objects
-        .get_component::<Player>(&player_object_id)
+        .comp_opt::<Player>(player_object_id)
         .map(|p| (p.clan_id, p.clan_privs))
 }
 
@@ -999,8 +1006,7 @@ pub(crate) fn hideout_of(world: &World, clan_id: i32) -> i32 {
         .clan_halls
         .values()
         .find(|h| h.owner_id == clan_id)
-        .map(|h| h.id)
-        .unwrap_or(0)
+        .map_or(0, |h| h.id)
 }
 
 /// `clan.broadcastToOnlineMembers(new PledgeShowInfoUpdate(clan))`: the

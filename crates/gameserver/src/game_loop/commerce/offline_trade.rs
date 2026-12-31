@@ -29,6 +29,7 @@
 //! (`occupied_player_cells`) and the teleport-home check still distinguish
 //! connected players, and each says why at its site.
 
+use crate::game_loop::commerce::private_store::store_type;
 use crate::game_loop::helpers::player_name_or_empty;
 use tracing::info;
 
@@ -63,15 +64,6 @@ pub struct OfflineTrader {
 /// shops? Used to keep the disconnect path from deleting them.
 pub(crate) fn is_offline_trader(world: &World, object_id: i32) -> bool {
     world.offline_traders.contains_key(&object_id)
-}
-
-/// The player's store type byte, or `STORE_NONE`.
-fn store_type(world: &World, object_id: i32) -> u8 {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| p.store_type)
-        .unwrap_or(STORE_NONE)
 }
 
 /// Java `OfflineTradeUtil.offlineMode(player)`: may this player stay behind as

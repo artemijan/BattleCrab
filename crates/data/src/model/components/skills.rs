@@ -130,6 +130,13 @@ pub struct ReplacedSkills {
     pub original: FxHashMap<i32, i32>,
 }
 
+impl ReplacedSkills {
+    /// The skill `skill_id` stands in for, or itself.
+    pub fn original_of(&self, skill_id: i32) -> i32 {
+        self.original.get(&skill_id).copied().unwrap_or(skill_id)
+    }
+}
+
 /// `GiveItemByExp.PLAYER_VALUES`: exp gained toward the next hourglass item.
 /// Java keys it by player in one map every carrier shares; `onExit` drops it.
 #[derive(Component, Debug, Clone, Copy, Default)]

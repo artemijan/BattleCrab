@@ -4,6 +4,7 @@
 //! flow (`showTeleports`/`teleport` bypasses, fees) lives in
 //! `game_loop/teleporter.rs`.
 
+use commons::util::parse_list;
 use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
@@ -16,37 +17,24 @@ use crate::xml::attr_str;
 pub const TELEPORTERS_DIR: &str = "data/teleporters";
 
 /// Java `enums/TeleportType`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE", const_into_str)]
 pub enum TeleportType {
     Normal,
     Hunting,
     NoblesToken,
     NoblesAdena,
     Other,
-}
-
-impl TeleportType {
-    fn parse(s: &str) -> Option<Self> {
-        Some(match s {
-            "NORMAL" => Self::Normal,
-            "HUNTING" => Self::Hunting,
-            "NOBLES_TOKEN" => Self::NoblesToken,
-            "NOBLES_ADENA" => Self::NoblesAdena,
-            "OTHER" => Self::Other,
-            _ => return None,
-        })
-    }
-
-    /// The list's default name when the XML gives none (`type.name()`).
-    pub fn default_name(self) -> &'static str {
-        match self {
-            Self::Normal => "NORMAL",
-            Self::Hunting => "HUNTING",
-            Self::NoblesToken => "NOBLES_TOKEN",
-            Self::NoblesAdena => "NOBLES_ADENA",
-            Self::Other => "OTHER",
-        }
-    }
 }
 
 /// Java `TeleportLocation` — one destination line. `id` is the position in
@@ -80,19 +68,13 @@ pub struct TeleportHolder {
 impl TeleportHolder {
     /// `TeleportHolder.isNoblesse()`.
     pub fn is_noblesse(&self) -> bool {
-        matches!(
-            self.teleport_type,
-            TeleportType::NoblesToken | TeleportType::NoblesAdena
-        )
+        [TeleportType::NoblesToken, TeleportType::NoblesAdena].contains(&self.teleport_type)
     }
 
     /// `TeleportHolder.isNormalTeleport()` — the lists whose fee waives below
     /// the free-teleport level.
     pub fn is_normal_teleport(&self) -> bool {
-        matches!(
-            self.teleport_type,
-            TeleportType::Normal | TeleportType::Hunting
-        )
+        [TeleportType::Normal, TeleportType::Hunting].contains(&self.teleport_type)
     }
 }
 
@@ -101,7 +83,7 @@ impl TeleportHolder {
 type QuestZones = Vec<Option<i32>>;
 
 /// npc template id → list name → holder.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct TeleporterData {
     teleporters: FxHashMap<i32, FxHashMap<String, TeleportHolder>>,
     /// npc template id → list name → each location's `questZoneId` (Java
@@ -129,10 +111,7 @@ impl TeleporterData {
 
     #[doc(hidden)]
     pub fn empty() -> Self {
-        Self {
-            teleporters: FxHashMap::default(),
-            quest_zones: FxHashMap::default(),
-        }
+        Self::default()
     }
 
     #[doc(hidden)]
@@ -214,14 +193,14 @@ fn parse_str(
                         alias_ids.clear();
                     }
                     "teleport" => {
-                        let Some(teleport_type) =
-                            attr("type").as_deref().and_then(TeleportType::parse)
+                        let Some(teleport_type) = xml::attr_parse::<TeleportType>(&e, "type")
                         else {
                             warn!("TeleporterData: bad teleport type in {}.", path.display());
                             continue;
                         };
-                        let name = attr("name")
-                            .unwrap_or_else(|| teleport_type.default_name().to_string());
+                        // The list's default name is `type.name()`.
+                        let name =
+                            attr("name").unwrap_or_else(|| teleport_type.into_str().to_string());
                         current = Some(TeleportHolder {
                             name,
                             teleport_type,
@@ -243,11 +222,7 @@ fn parse_str(
                                 name: attr("name"),
                                 npc_string_id: num("npcStringId").unwrap_or(-1) as i32,
                                 castle_ids: attr("castleId")
-                                    .map(|v| {
-                                        v.split(';')
-                                            .filter_map(|p| p.trim().parse::<i32>().ok())
-                                            .collect()
-                                    })
+                                    .map(|v| parse_list(&v, ';'))
                                     .unwrap_or_default(),
                                 fee_id: num("feeId").unwrap_or(ADENA_ID as i64) as i32,
                                 fee_count: num("feeCount").unwrap_or(0),

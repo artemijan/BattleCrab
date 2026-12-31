@@ -25,9 +25,7 @@
 //! Everything here can be turned off; the defaults are deliberately far above
 //! any legitimate client.
 
-use commons::config::PropertiesParser;
-
-pub const SECURITY_CONFIG_FILE: &str = "config/Security.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone)]
 pub struct SecurityConfig {
@@ -87,12 +85,10 @@ impl Default for SecurityConfig {
     }
 }
 
-impl SecurityConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, SECURITY_CONFIG_FILE))
-    }
+impl IniSection for SecurityConfig {
+    const FILE: &'static str = "config/Security.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             enable_connection_flood_protection: p.get_bool(

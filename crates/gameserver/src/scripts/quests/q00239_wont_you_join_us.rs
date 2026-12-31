@@ -9,8 +9,17 @@
 //! was stuck at cond 2 for good; the port takes them at the button. Round
 //! 9: the buttons are answered only at Athenia.
 
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::{Finished, Holds, MinLevel, NotFinished},
+    Press::{Accept, DoWhen, Show},
+    StartRule,
+    Step::{Adena, ExpSp, Finish, SetCond, Take},
+    TalkPage, TalkSteps,
+    When::{At, Completed, Created, HoldingAt},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills::{self, PartyDrop};
 
 pub const QUEST_NAME: &str = "Q00239_WontYouJoinUs";
 
@@ -24,6 +33,92 @@ const PIECES_NEEDED: i64 = 10;
 const FRAGMENTS_NEEDED: i64 = 20;
 const CHANCE_FOR_FRAGMENT: i32 = 80;
 const MIN_LEVEL: i32 = 82;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (
+        NotFinished(super::q00238_success_failure_of_business::QUEST_NAME),
+        "32643-12.html",
+    ),
+    (
+        Finished(super::q00237_winds_of_change::QUEST_NAME),
+        "32643-00.html",
+    ),
+    (MinLevel(MIN_LEVEL), "32643-00.html"),
+    (
+        Holds(super::q00237_winds_of_change::SUPPORT_CERTIFICATE, 1),
+        "32643-00.html",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "32643-01.htm"),
+    (
+        ANY,
+        HoldingAt(1, DESTROYED_MACHINE_PIECE, 1),
+        "32643-05.html",
+    ),
+    (ANY, At(1), "32643-04.html"),
+    (
+        ANY,
+        HoldingAt(2, DESTROYED_MACHINE_PIECE, PIECES_NEEDED),
+        "32643-06.html",
+    ),
+    (
+        ANY,
+        HoldingAt(3, ENCHANTED_GOLEM_FRAGMENT, 1),
+        "32643-08.html",
+    ),
+    (ANY, At(3), "32643-09.html"),
+    (
+        ANY,
+        HoldingAt(4, ENCHANTED_GOLEM_FRAGMENT, FRAGMENTS_NEEDED),
+        "32643-10.html",
+    ),
+    (ANY, Completed, "32643-11.html"),
+];
+
+/// What else happens as a page of the talk is shown.
+const TALK_STEPS: &[TalkSteps] = &[(
+    "32643-10.html",
+    &[
+        Adena(283346),
+        Take(super::q00237_winds_of_change::SUPPORT_CERTIFICATE, 1),
+        ExpSp(1319736, 103553),
+        Finish,
+    ],
+)];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32643-02.htm", Show),
+    ("32643-03.html", Accept),
+    (
+        "32643-07.html",
+        DoWhen(
+            HoldingAt(2, DESTROYED_MACHINE_PIECE, PIECES_NEEDED),
+            &[Take(DESTROYED_MACHINE_PIECE, -1), SetCond(3)],
+        ),
+    ),
+];
+
+const DROPS: &[PartyDrop] = &[
+    PartyDrop {
+        from: &[WASTE_LANDFILL_MACHINE],
+        cond: 1,
+        item: DESTROYED_MACHINE_PIECE,
+        needed: PIECES_NEEDED,
+        odds: None,
+    },
+    PartyDrop {
+        from: &[SUPPRESSOR, EXTERMINATOR],
+        cond: 3,
+        item: ENCHANTED_GOLEM_FRAGMENT,
+        needed: FRAGMENTS_NEEDED,
+        odds: Some((CHANCE_FOR_FRAGMENT, 100)),
+    },
+];
 
 pub struct Q00239WontYouJoinUs;
 
@@ -50,111 +145,22 @@ impl QuestScript for Q00239WontYouJoinUs {
         &[DESTROYED_MACHINE_PIECE, ENCHANTED_GOLEM_FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.other_quest_completed(
-            crate::scripts::quests::q00238_success_failure_of_business::QUEST_NAME,
-        ) {
-            return Some("32643-12.html".to_string());
-        }
-        let ready = ctx
-            .other_quest_completed(crate::scripts::quests::q00237_winds_of_change::QUEST_NAME)
-            && ctx.player_level() >= MIN_LEVEL
-            && ctx.quest_items_count(
-                crate::scripts::quests::q00237_winds_of_change::SUPPORT_CERTIFICATE,
-            ) > 0;
-        (!ready).then(|| "32643-00.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() || ctx.npc_id != ATHENIA {
-            return None;
-        }
-        match event {
-            "32643-02.htm" => {}
-            "32643-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "32643-07.html" => {
-                if !ctx.is_cond(2)
-                    || ctx.quest_items_count(DESTROYED_MACHINE_PIECE) != PIECES_NEEDED
-                {
-                    return None;
-                }
-                ctx.take_items(DESTROYED_MACHINE_PIECE, -1);
-                ctx.set_cond(3, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+        (ctx.npc_id == ATHENIA).then(|| ctx.press(BUTTONS, event))?
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_completed() {
-            "32643-11.html"
-        } else if ctx.is_created() {
-            if let Some(page) = self.start_condition_html(ctx) {
-                return Some(page);
-            }
-            "32643-01.htm"
-        } else if ctx.is_cond(1) {
-            if ctx.quest_items_count(DESTROYED_MACHINE_PIECE) > 0 {
-                "32643-05.html"
-            } else {
-                "32643-04.html"
-            }
-        } else if ctx.is_cond(2) && ctx.quest_items_count(DESTROYED_MACHINE_PIECE) == PIECES_NEEDED
-        {
-            "32643-06.html"
-        } else if ctx.is_cond(3) {
-            if ctx.quest_items_count(ENCHANTED_GOLEM_FRAGMENT) > 0 {
-                "32643-08.html"
-            } else {
-                "32643-09.html"
-            }
-        } else if ctx.is_cond(4)
-            && ctx.quest_items_count(ENCHANTED_GOLEM_FRAGMENT) == FRAGMENTS_NEEDED
-        {
-            ctx.give_adena(283346, true);
-            ctx.take_items(
-                crate::scripts::quests::q00237_winds_of_change::SUPPORT_CERTIFICATE,
-                1,
-            );
-            ctx.add_exp_and_sp(1319736, 103553);
-            ctx.exit_quest(false, true);
-            "32643-10.html"
-        } else {
-            return Some(ctx.no_quest_html());
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
+    }
+    fn talk_steps(&self) -> &[TalkSteps] {
+        TALK_STEPS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let (cond, item, needed, done) = if ctx.npc_id == WASTE_LANDFILL_MACHINE {
-            (1, DESTROYED_MACHINE_PIECE, PIECES_NEEDED, 2)
-        } else {
-            (3, ENCHANTED_GOLEM_FRAGMENT, FRAGMENTS_NEEDED, 4)
-        };
-        if !ctx.retarget_random_party_member_on_cond(cond) {
-            return;
-        }
-        if cond == 3 && ctx.roll(100) >= CHANCE_FOR_FRAGMENT {
-            return;
-        }
-        if ctx.quest_items_count(item) < needed {
-            ctx.give_items(item, 1);
-        }
-        if ctx.quest_items_count(item) == needed {
-            ctx.set_cond(done, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::collect_for_one(ctx, DROPS);
     }
 }

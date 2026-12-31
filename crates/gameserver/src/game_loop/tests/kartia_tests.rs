@@ -3,6 +3,7 @@
 
 use super::penny_missions_tests::PENNY;
 use super::*;
+use crate::game_loop::npc::walkers::WalkState;
 use crate::game_loop::quests;
 use crate::game_loop::space::instances;
 use crate::game_loop::testutils::story::{
@@ -52,9 +53,7 @@ fn monsters(world: &World, id: i32) -> usize {
 
 /// Whether it is on a route.
 fn walks(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<game_loop::npc::walkers::WalkState>(&oid)
+    world.has::<WalkState>(oid)
 }
 
 fn param(world: &World, id: i32, key: &str) -> i64 {

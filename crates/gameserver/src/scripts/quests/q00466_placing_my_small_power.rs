@@ -4,6 +4,7 @@
 //! cocoons and the fairies out of them leave, for the recipe of Timiniel's
 //! Tonic, and five tonics made from it. F216.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::model::quest::state;
 use network::server_packets::quest_sounds;
@@ -21,6 +22,16 @@ const TONIC_RECIPE: i32 = 17603;
 const CERTIFICATE_OF_PROMISE: i32 = 30384;
 const NEEDED: i64 = 5;
 const MIN_LEVEL: i32 = 90;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30154-00.htm")];
+
+#[rustfmt::skip]
+const KILL_NPCS: &[i32] = &[
+            LARGE_CONTAMINATED_COCOON,
+            22863, 22864, 22867, 22875, 22883, 22891, 22899, 22907,
+            22870, 22878, 22886, 22894, 22902,
+        ];
 
 pub struct Q00466PlacingMySmallPower;
 
@@ -50,13 +61,8 @@ impl QuestScript for Q00466PlacingMySmallPower {
     fn talk_npcs(&self) -> &[i32] {
         &[ASTERIOS, NOETI_MIMILEAD]
     }
-    #[rustfmt::skip]
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            LARGE_CONTAMINATED_COCOON,
-            22863, 22864, 22867, 22875, 22883, 22891, 22899, 22907,
-            22870, 22878, 22886, 22894, 22902,
-        ]
+        KILL_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[
@@ -68,8 +74,8 @@ impl QuestScript for Q00466PlacingMySmallPower {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "30154-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -80,14 +86,7 @@ impl QuestScript for Q00466PlacingMySmallPower {
             "30154-02.htm" => {}
             "32895-02.html" if ctx.is_cond(1) => {}
             "30154-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32895-03.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "30154-05.html" if ctx.is_cond(5) => {

@@ -105,14 +105,7 @@ pub(crate) fn apply_item(world: &mut World, player_oid: i32, item_oid: i32) {
 /// listener makes — an over-grade ensouled weapon worn through a relog gets its
 /// skills back, which re-equipping it would not.
 pub(crate) fn apply_equipped(world: &mut World, player_oid: i32) {
-    let equipped = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .map(|inv| inv.equipped_object_ids())
-        .unwrap_or_default();
-    for item_oid in equipped {
-        apply_item(world, player_oid, item_oid);
-    }
+    inventory::for_each_equipped(world, player_oid, apply_item);
 }
 
 /// Java `Item.clearSpecialAbilities` — `removeSkill(skill, false, true)` for
@@ -289,16 +282,6 @@ fn option_lists(world: &World, player_oid: i32, item_oid: i32) -> (Vec<i32>, Vec
 // ---------------------------------------------------------------------------
 // Handlers
 // ---------------------------------------------------------------------------
-
-/// `EnsoulWindow` bypass: `show_ensoul_window` / `show_extract_ensoul_window`.
-pub(crate) fn open_window(world: &mut World, client_id: u32, extraction: bool) {
-    let packet = if extraction {
-        sp::ex_show_ensoul_extraction_window()
-    } else {
-        sp::ex_show_ensoul_window()
-    };
-    send_to_client(world, client_id, packet);
-}
 
 /// One `RequestItemEnsoul` entry. `None` stands for an entry Java leaves
 /// `null`: a position outside 1-2 or a type other than 1/2.

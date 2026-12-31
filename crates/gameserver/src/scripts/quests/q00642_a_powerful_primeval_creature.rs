@@ -31,6 +31,19 @@ fn has_any_loot(ctx: &QuestCtx) -> bool {
     ctx.quest_items_count(DINOSAUR_TISSUE) > 0 || ctx.quest_items_count(DINOSAUR_EGG) > 0
 }
 
+const KILL_NPCS: &[i32] = &[
+    ANCIENT_EGG,
+    22196,
+    22197,
+    22198,
+    22199,
+    22215,
+    22216,
+    22217,
+    22218,
+    22223,
+];
+
 pub struct Q00642APowerfulPrimevalCreature;
 
 impl QuestScript for Q00642APowerfulPrimevalCreature {
@@ -50,18 +63,7 @@ impl QuestScript for Q00642APowerfulPrimevalCreature {
         &[DINN]
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            ANCIENT_EGG,
-            22196,
-            22197,
-            22198,
-            22199,
-            22215,
-            22216,
-            22217,
-            22218,
-            22223,
-        ]
+        KILL_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[DINOSAUR_TISSUE, DINOSAUR_EGG]

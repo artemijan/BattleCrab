@@ -9,6 +9,7 @@
 //! 10360, which only the talk gate reads; the port checks it too.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::kekropus_letters::welcome;
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 
 pub const QUEST_NAME: &str = "Q10390_KekropusLetter";
@@ -48,6 +49,10 @@ const ORC: i32 = 3;
 const DWARF: i32 = 4;
 const KAMAEL: i32 = 5;
 
+const TALK_NPCS: &[i32] = &[
+    RAYMOND, RAINS, TOBIAS, DRIKUS, MENDIO, GERSHWIN, ESRANDELL, ELLENIA, BATHIS, GOSTA, ELI,
+];
+
 pub struct Q10390KekropusLetter;
 
 /// Java `isRightMaster`: the master of the player's own race (and, for the
@@ -76,10 +81,7 @@ impl QuestScript for Q10390KekropusLetter {
         &MASTERS
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            RAYMOND, RAINS, TOBIAS, DRIKUS, MENDIO, GERSHWIN, ESRANDELL, ELLENIA, BATHIS, GOSTA,
-            ELI,
-        ]
+        TALK_NPCS
     }
     fn creature_see_npcs(&self) -> &[i32] {
         &[INVISIBLE_NPC]
@@ -212,12 +214,6 @@ impl QuestScript for Q10390KekropusLetter {
     }
 
     fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
-        if ctx.player != 0 && ctx.has_qs() && ctx.is_cond(4) {
-            ctx.send_screen_message_npc_string(
-                ALLIGATOR_ISLAND_IS_A_GOOD_HUNTING_ZONE,
-                TOP_CENTER,
-                6000,
-            );
-        }
+        welcome(ctx, 4, ALLIGATOR_ISLAND_IS_A_GOOD_HUNTING_ZONE);
     }
 }

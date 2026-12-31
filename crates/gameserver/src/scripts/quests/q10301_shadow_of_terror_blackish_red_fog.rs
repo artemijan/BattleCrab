@@ -3,6 +3,11 @@
 //! from 88, Lada's letter starts it. Lada's Glimmer Crystals call wisps at
 //! the Large Verdant Wilds, and Slaski talks for a captured one. F216.
 
+use crate::game_loop::quests::tables::{
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Completed},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10302_unsettling_shadow_and_rumors::chosen_stone;
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
@@ -21,6 +26,18 @@ const AGATHION_FAIRY: i32 = 17380;
 const GLIMMER: i32 = 12001;
 const MIN_LEVEL: i32 = 88;
 const YOU_VE_CAPTURED_A_WISP_SUCCESSFULLY: i32 = 1030101;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33100-08.htm")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (SLASKI, At(3), "32893-01.html"),
+    (SLASKI, Completed, "32893-07.html"),
+    (LADA, At(1), "33100-01.htm"),
+    (LADA, At(2), "33100-05.html"),
+    (LADA, At(3), "33100-07.html"),
+];
 
 pub struct Q10301ShadowOfTerrorBlackishRedFog;
 
@@ -66,8 +83,8 @@ impl QuestScript for Q10301ShadowOfTerrorBlackishRedFog {
         true
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "33100-08.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -121,17 +138,8 @@ impl QuestScript for Q10301ShadowOfTerrorBlackishRedFog {
         Some("start.htm".to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (SLASKI, _) if ctx.is_completed() => "32893-07.html",
-            (LADA, 1) => "33100-01.htm",
-            (LADA, 2) => "33100-05.html",
-            (LADA, 3) => "33100-07.html",
-            (SLASKI, 3) => "32893-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, _targets: &[i32]) {
@@ -182,9 +190,7 @@ impl QuestScript for Q10301ShadowOfTerrorBlackishRedFog {
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
         if mark_id == 10301 && can_start(ctx) {
             ctx.tutorial_show_html_file("popup.html");
-            if ctx.quest_items_count(LADAS_LETTER) == 0 {
-                ctx.give_items(LADAS_LETTER, 1);
-            }
+            ctx.give_missing(LADAS_LETTER);
         }
     }
 }

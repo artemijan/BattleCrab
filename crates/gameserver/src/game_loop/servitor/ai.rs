@@ -10,11 +10,13 @@ use super::sync_pet_row;
 use super::unsummon;
 use crate::game_loop::combat::target;
 use crate::game_loop::npc::ai::force_attack_target;
+use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, skills};
 use data::model::components::space::Position;
 use data::model::components::summons::{ServitorOf, SummonCastOrder, SummonHold};
+use network::server_packets;
 
 /// `Summon.PASSIVE_SUMMONS` — "Sin eater, Big Boom, Wyvern can't attack with
 /// attack button": 12564, 12621 and 14702..=14736.
@@ -127,12 +129,7 @@ pub(crate) fn servitor_follow_tick(world: &mut World, servitor_oid: i32) {
             .objects
             .get_component::<data::model::npc::AggroList>(&servitor_oid)
             .and_then(data::model::npc::AggroList::most_hated)
-            .is_some_and(|t| {
-                world
-                    .objects
-                    .get_component::<data::model::components::stats::Vitals>(&t)
-                    .is_some_and(|v| !v.dead)
-            });
+            .is_some_and(|t| !helpers::is_dead(world, t));
         if target_alive {
             // Busy attacking: leave it to the attack think.
             return;
@@ -239,13 +236,9 @@ fn in_cast_range(
     if skill.cast_range <= 0 || summon_oid == target_oid {
         return true;
     }
-    let radius = |oid: i32| {
-        world
-            .objects
-            .get_component::<data::model::components::space::Collision>(&oid)
-            .map_or(0.0, |c| c.radius)
-    };
-    let reach = f64::from(skill.cast_range) + radius(summon_oid) + radius(target_oid);
+    let reach = f64::from(skill.cast_range)
+        + collision_radius(world, summon_oid)
+        + collision_radius(world, target_oid);
     crate::game_loop::space::distance::distance_2d(world, summon_oid, target_oid)
         .is_none_or(|d| d <= reach)
 }
@@ -360,12 +353,12 @@ fn can_attack(
     // "Sin eater, Big Boom, Wyvern can't attack with attack button."
     let npc_id = npc_template_id(world, summon_oid).unwrap_or(0);
     if is_passive_summon(npc_id) {
-        send_action_failed_to(world, owner_oid);
+        helpers::send_to_player(world, owner_oid, server_packets::action_failed());
         return false;
     }
     let refuse = |world: &World, sm: i16| {
         helpers::send_sm_bare_to_player(world, owner_oid, sm);
-        send_action_failed_to(world, owner_oid);
+        helpers::send_to_player(world, owner_oid, server_packets::action_failed());
     };
     if crate::game_loop::skills::abnormal::flags_of(world, summon_oid)
         & data::model::skill::effect_flag::BETRAYED
@@ -391,7 +384,7 @@ fn can_attack(
     }
     // The owner waits for the Olympiad battle to begin.
     if crate::game_loop::olympiad::matches::is_held_back(world, owner_oid) {
-        send_action_failed_to(world, owner_oid);
+        helpers::send_to_player(world, owner_oid, server_packets::action_failed());
         return false;
     }
     if crate::game_loop::combat::pvp::is_siege_friend(world, owner_oid, target_oid) {
@@ -458,12 +451,6 @@ fn auto_attackable_by(world: &World, target_oid: i32, attacker_oid: i32) -> bool
     }
 }
 
-fn send_action_failed_to(world: &World, player_oid: i32) {
-    if let Some(client_id) = helpers::client_for_player(world, player_oid) {
-        helpers::send_action_failed(world, client_id);
-    }
-}
-
 /// `Summon.useMagic`'s Olympiad gate: nothing hostile before the battle.
 fn held_back_before_battle(
     world: &World,
@@ -473,7 +460,7 @@ fn held_back_before_battle(
     let held =
         skill.is_bad() && crate::game_loop::olympiad::matches::is_held_back(world, owner_oid);
     if held {
-        send_action_failed_to(world, owner_oid);
+        helpers::send_to_player(world, owner_oid, server_packets::action_failed());
     }
     held
 }
@@ -1097,7 +1084,7 @@ pub(crate) fn summon_use_magic(
         return false;
     }
     if skills::conditions::check_cast(world, summon_oid, skill, target_oid).is_err() {
-        send_action_failed_to(world, owner_oid);
+        helpers::send_to_player(world, owner_oid, server_packets::action_failed());
         return false;
     }
     if held_back_before_battle(world, owner_oid, skill) {
@@ -1364,10 +1351,7 @@ pub(crate) fn all_servitors_defend(world: &mut World, summon_oid: i32, attacker_
 /// Whether the summon follows its owner (`Summon.getFollowStatus()`): off
 /// while it is on Hold.
 pub(crate) fn summon_follows(world: &World, summon_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<ServitorOf>(&summon_oid)
-        .is_some_and(|l| l.following)
+    world.comp_is::<ServitorOf>(summon_oid, |l| l.following)
 }
 
 /// A script's `summon.getAI().setIntention(Intention.CAST, skill, target)`

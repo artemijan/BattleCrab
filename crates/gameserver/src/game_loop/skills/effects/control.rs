@@ -4,6 +4,7 @@ use super::expire_buffs_where;
 use super::player_or_npc_level;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::ai::force_attack_target;
+use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
@@ -83,21 +84,11 @@ pub(crate) fn distrust_start(world: &mut World, caster_oid: i32, target_oid: i32
         helpers::send_sm_bare_to_player(world, caster_oid, server_packets::sm_ids::INVALID_TARGET);
         return;
     }
-    let Some(origin) = maybe_position(world, target_oid) else {
+    if maybe_position(world, target_oid).is_none() {
         return;
-    };
+    }
     let mut candidates = crate::game_loop::space::visibility::visible_creatures(world, target_oid);
-    candidates.retain(|&oid| {
-        !excluded(world, oid)
-            && maybe_position(world, oid).is_some_and(|p| {
-                let (dx, dy, dz) = (
-                    f64::from(p.x - origin.x),
-                    f64::from(p.y - origin.y),
-                    f64::from(p.z - origin.z),
-                );
-                (dx * dx + dy * dy + dz * dz).sqrt() <= 1100.0
-            })
-    });
+    candidates.retain(|&oid| !excluded(world, oid) && within_3d(world, target_oid, oid, 1100.0));
     if candidates.is_empty() {
         return;
     }
@@ -209,13 +200,7 @@ pub(crate) fn break_fake_death_on_damage(world: &mut World, object_id: i32) {
 /// the same reason — nothing to keep in sync, and buffs restored from the DB on
 /// relog behave identically to freshly-cast ones.
 pub(crate) fn stop_effects_on_damage(world: &mut World, object_id: i32) {
-    expire_buffs_where(world, object_id, |world, buff| {
-        world
-            .data
-            .skill_data
-            .get(buff.skill_id, buff.skill_level)
-            .is_some_and(|s| s.removed_on_damage)
-    });
+    stop_buffs_of(world, object_id, |skill| skill.removed_on_damage);
 }
 
 /// Java `EffectList.stopEffectsOnAction()` — drop every live buff whose skill
@@ -223,12 +208,16 @@ pub(crate) fn stop_effects_on_damage(world: &mut World, object_id: i32) {
 /// swing (`Creature.doAutoAttack`) and a cast start that is not
 /// `withoutAction` (`SkillCaster.startCasting`). Walking keeps them.
 pub(crate) fn stop_effects_on_action(world: &mut World, object_id: i32) {
+    stop_buffs_of(world, object_id, |skill| {
+        skill.removed_on_any_action_except_move
+    });
+}
+
+/// Drops every live buff whose skill `picked` picks.
+fn stop_buffs_of(world: &mut World, object_id: i32, picked: fn(&Skill) -> bool) {
     expire_buffs_where(world, object_id, |world, buff| {
-        world
-            .data
-            .skill_data
-            .get(buff.skill_id, buff.skill_level)
-            .is_some_and(|s| s.removed_on_any_action_except_move)
+        let skill = world.data.skill_data.get(buff.skill_id, buff.skill_level);
+        skill.is_some_and(picked)
     });
 }
 
@@ -1057,19 +1046,18 @@ pub(crate) fn pull_back(
 pub(crate) fn held_by_knock_down(world: &World, oid: i32) -> bool {
     super::buffs_snapshot(world, oid, |b| Some((b.skill_id, b.skill_level)))
         .into_iter()
-        .any(|(id, level)| {
-            world.data.skill_data.get(id, level).is_some_and(|s| {
-                s.effects.iter().any(|e| {
-                    matches!(
-                        e,
-                        data::model::skill::effects::SkillEffect::KnockBack {
-                            knock_down: true,
-                            ..
-                        }
-                    )
-                })
-            })
-        })
+        .any(|(id, level)| knocks_down(world, id, level))
+}
+
+/// Whether the skill's knock-back throws its victim down.
+pub(super) fn knocks_down(world: &World, skill_id: i32, level: i32) -> bool {
+    use data::model::skill::effects::SkillEffect::KnockBack;
+    crate::game_loop::skills::has_effect(
+        world,
+        skill_id,
+        level,
+        |e| matches!(e, KnockBack { knock_down, .. } if *knock_down),
+    )
 }
 
 /// `Hide.onStart` — a player goes invisible, and every creature that had them

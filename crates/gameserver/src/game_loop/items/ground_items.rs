@@ -21,6 +21,7 @@ use crate::game_loop::world::World;
 use crate::game_loop::{items, quests};
 use data::item_data::kinds::ActionType;
 use data::model::components::commerce::GroundItem;
+use data::model::components::social::PartyRef;
 use data::model::components::space::{InstanceId, Position, RegionCell};
 use data::model::inventory::Inventory;
 use data::model::region::region_of;
@@ -85,12 +86,7 @@ pub(crate) fn drop_protection_allows(world: &World, g: &GroundItem, actor_oid: i
     if g.protect_owner == 0 || world.tick >= g.protect_until_tick || g.protect_owner == actor_oid {
         return true;
     }
-    let party_of = |oid: i32| {
-        world
-            .objects
-            .get_component::<data::model::components::social::PartyRef>(&oid)
-            .map(|r| r.0)
-    };
+    let party_of = |oid: i32| world.comp_opt::<PartyRef>(oid).map(|r| r.0);
     party_of(g.protect_owner).is_some_and(|p| party_of(actor_oid) == Some(p))
 }
 
@@ -543,13 +539,10 @@ pub(crate) fn link_pickup(world: &mut World, ground_oid: i32, looter: i32) {
 
 /// What lies in an instance goes with it.
 pub(crate) fn remove_of_instance(world: &mut World, instance_id: i32) {
-    let mut items = Vec::new();
-    world
+    let items = world
         .objects
-        .for_each_mut::<(&GroundItem, &InstanceId, &RegionCell)>(|(g, instance, region)| {
-            if instance.0 == instance_id {
-                items.push((g.object_id, region.0));
-            }
+        .filter_map::<(&GroundItem, &InstanceId, &RegionCell), _>(|(g, instance, region)| {
+            (instance.0 == instance_id).then_some((g.object_id, region.0))
         });
     for (item, region) in items {
         despawn_ground_item(world, item, region);

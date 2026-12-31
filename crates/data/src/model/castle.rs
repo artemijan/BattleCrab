@@ -12,13 +12,30 @@
 //! at their sites. The treasury's arithmetic and
 //! persistence live in `game_loop::siege::treasury`.
 
-/// Java `enums/CastleSide`.
+/// Java `enums/CastleSide`; the name is what `castle.side` stores and the
+/// `setOwner` argument gives, in any case.
 ///
 /// `Serialize`/`Deserialize` because an item `<cond isOnSide="LIGHT">` parses
 /// into one ([`crate::item_cond::Cond::IsOnSide`]) and the item
 /// catalogue is snapshotted — which is also why `model/castle.rs` is
 /// on `snapshot::LAYOUT_SOURCES`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
+#[strum(
+    serialize_all = "SCREAMING_SNAKE_CASE",
+    const_into_str,
+    ascii_case_insensitive
+)]
 pub enum CastleSide {
     #[default]
     Neutral,
@@ -27,25 +44,6 @@ pub enum CastleSide {
 }
 
 impl CastleSide {
-    /// Parse the `castle.side` column / the `setOwner` argument (case-insensitive).
-    pub fn from_string(s: &str) -> Option<Self> {
-        match s.to_ascii_uppercase().as_str() {
-            "NEUTRAL" => Some(Self::Neutral),
-            "LIGHT" => Some(Self::Light),
-            "DARK" => Some(Self::Dark),
-            _ => None,
-        }
-    }
-
-    /// The stored/wire form (`castle.side`).
-    pub fn as_db(self) -> &'static str {
-        match self {
-            Self::Neutral => "NEUTRAL",
-            Self::Light => "LIGHT",
-            Self::Dark => "DARK",
-        }
-    }
-
     /// Java `CommonUtil.capitalizeFirst(side.toString().toLowerCase())` — the
     /// `%castleSide%` display value.
     pub fn display(self) -> &'static str {

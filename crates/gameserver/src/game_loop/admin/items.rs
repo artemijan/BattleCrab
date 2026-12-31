@@ -230,18 +230,20 @@ pub(super) fn admin_create_coin(world: &mut World, client_id: u32, object_id: i3
 }
 
 /// Java `AdminCreateItem.getCoinId` — the fixed name→item-id table.
+const COINS: [(&str, i32); 8] = [
+    ("adena", 57),
+    ("ancientadena", 5575),
+    ("festivaladena", 6673),
+    ("blueeva", 4355),
+    ("goldeinhasad", 4356),
+    ("silvershilen", 4357),
+    ("bloodypaagrio", 4358),
+    ("fantasyislecoin", 13067),
+];
+
 fn coin_id(name: &str) -> Option<i32> {
-    Some(match name.to_lowercase().as_str() {
-        "adena" => 57,
-        "ancientadena" => 5575,
-        "festivaladena" => 6673,
-        "blueeva" => 4355,
-        "goldeinhasad" => 4356,
-        "silvershilen" => 4357,
-        "bloodypaagrio" => 4358,
-        "fantasyislecoin" => 13067,
-        _ => return None,
-    })
+    let mut coins = COINS.iter();
+    coins.find(|c| c.0.eq_ignore_ascii_case(name)).map(|c| c.1)
 }
 
 /// `AdminCreateItem`'s `//itemcreate` / `AdminEnchant`'s `//enchant` — open the

@@ -11,9 +11,10 @@
 //! the next day 666, 668 and 669 answered the first click with "no quest";
 //! and 672 went by 673's id, so the client could not tell the two apart.
 
+use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
-use data::model::quest::state;
 
 const ARCTURUS: i32 = 34267;
 const COLIN: i32 = 30703;
@@ -170,14 +171,7 @@ impl QuestScript for HunterGuildHunt {
         match event {
             "30703-02.htm" | "30703-03.htm" | "34267-02.htm" | "34267-03.htm" => {}
             "30703-04.htm" | "34267-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30703-07.html" | "34267-07.html" if ctx.is_cond(2) => {
                 ctx.add_faction_points(Faction::HuntersGuild, self.points);
@@ -190,14 +184,8 @@ impl QuestScript for HunterGuildHunt {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today(DONE_FOR_TODAY) {
+            return Some(answer);
         }
         let npc = ctx.npc_id;
         Some(if ctx.is_created() {
@@ -210,12 +198,6 @@ impl QuestScript for HunterGuildHunt {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            ctx.retarget(player);
-            if ctx.is_cond(1) && ctx.in_range_of_npc(player, range, true) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::advance_party_near_npc(ctx, false);
     }
 }

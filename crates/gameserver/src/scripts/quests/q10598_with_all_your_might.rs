@@ -6,9 +6,18 @@
 //! F176 on the start button. F237: it asked for faction level 10, where that
 //! faction ends at 6.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{FactionLevel, Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, SetCond, Take},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
-use network::server_packets::quest_sounds;
 
 const ASTERIOS: i32 = 34411;
 const NERUPA: i32 = 34412;
@@ -24,6 +33,56 @@ const MIN_LEVEL: i32 = 103;
 /// The last level the faction has.
 const TRUST: i32 = 6;
 const NEEDED: i64 = 2000;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34411-00.htm"),
+    (
+        Finished("Q10597_EscapeToTheShadowOfTheMotherTree"),
+        "34411-00.htm",
+    ),
+    (
+        FactionLevel(Faction::MotherTreeGuardians, TRUST),
+        "34411-00.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34411-02.htm", Show),
+    ("34411-03.htm", Show),
+    ("34412-02.html", Show),
+    ("34412-03.html", Show),
+    ("34411-07.html", Show),
+    ("34411-04.htm", Accept),
+    ("34412-04.html", Do(1, &[SetCond(2)])),
+    (
+        "34411-08.html",
+        Do(
+            3,
+            &[
+                ExpSp(543_832_495_200, 543_832_200),
+                Take(LITHRAS_CONSIDERATION, -1),
+                Give(ELCYUM_CRYSTAL, 3),
+                Give(RUNE_STONE, 1),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ASTERIOS, Created, "34411-01.htm"),
+    (ASTERIOS, At(1), "34411-04.htm"),
+    (ASTERIOS, At(2), "34411-05.html"),
+    (ASTERIOS, At(3), "34411-06.html"),
+    (NERUPA, At(1), "34412-01.html"),
+    (NERUPA, At(2), "34412-05.html"),
+    (NERUPA, At(3), "34412-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10598WithAllYourMight;
 
 impl QuestScript for Q10598WithAllYourMight {
@@ -55,80 +114,21 @@ impl QuestScript for Q10598WithAllYourMight {
         &[LITHRAS_CONSIDERATION]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed("Q10597_EscapeToTheShadowOfTheMotherTree")
-            || ctx.faction_level(Faction::MotherTreeGuardians) < TRUST)
-            .then(|| "34411-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34411-02.htm" | "34411-03.htm" | "34412-02.html" | "34412-03.html"
-            | "34411-07.html" => {}
-            "34411-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34412-04.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "34411-08.html" if ctx.is_cond(3) => {
-                ctx.add_exp_and_sp(543_832_495_200, 543_832_200);
-                ctx.take_items(LITHRAS_CONSIDERATION, -1);
-                ctx.give_items(ELCYUM_CRYSTAL, 3);
-                ctx.give_items(RUNE_STONE, 1);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (ASTERIOS, _) if ctx.is_created() => "34411-01.htm",
-            (ASTERIOS, 1) if ctx.is_started() => "34411-04.htm",
-            (ASTERIOS, 2) if ctx.is_started() => "34411-05.html",
-            (ASTERIOS, 3) if ctx.is_started() => "34411-06.html",
-            (NERUPA, 1) if ctx.is_started() => "34412-01.html",
-            (NERUPA, 2) if ctx.is_started() => "34412-05.html",
-            (NERUPA, 3) if ctx.is_started() => "34412-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, true) {
-                continue;
-            }
-            ctx.retarget(player);
-            if !ctx.is_cond(2) {
-                continue;
-            }
-            ctx.give_items(LITHRAS_CONSIDERATION, 1);
-            // Java plays the item sound for every one, and the step's on top
-            // at the last.
-            ctx.play_sound(quest_sounds::ITEMGET);
-            if ctx.quest_items_count(LITHRAS_CONSIDERATION) >= NEEDED {
-                ctx.set_cond(3, true);
-            }
-        }
+        kills::each_near(ctx, |ctx| {
+            kills::collect_one(ctx, 2, LITHRAS_CONSIDERATION, NEEDED)
+        });
     }
 }

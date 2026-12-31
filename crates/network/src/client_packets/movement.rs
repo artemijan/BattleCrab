@@ -20,14 +20,15 @@ pub struct MoveToLocation {
 
 impl MoveToLocation {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        let target_x = r.read_i32()?;
-        let target_y = r.read_i32()?;
-        let target_z = r.read_i32()?;
-        let origin_x = r.read_i32()?;
-        let origin_y = r.read_i32()?;
-        let origin_z = r.read_i32()?;
-        let movement_mode = r.read_i32()?;
+        let [
+            target_x,
+            target_y,
+            target_z,
+            origin_x,
+            origin_y,
+            origin_z,
+            movement_mode,
+        ] = PacketReader::new(body_after_opcode).read_i32_array()?;
         Some(Self {
             target_x,
             target_y,
@@ -51,12 +52,8 @@ pub struct ValidatePosition {
 
 impl ValidatePosition {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        let x = r.read_i32()?;
-        let y = r.read_i32()?;
-        let z = r.read_i32()?;
-        let heading = r.read_i32()?;
-        let _vehicle_id = r.read_i32()?;
+        let [x, y, z, heading, _vehicle_id] =
+            PacketReader::new(body_after_opcode).read_i32_array()?;
         Some(Self { x, y, z, heading })
     }
 }

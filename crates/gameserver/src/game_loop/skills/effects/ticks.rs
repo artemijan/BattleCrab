@@ -17,6 +17,7 @@ use super::set_collision_grown;
 use super::stop_bot_report_punishment;
 use super::stop_fake_death;
 use crate::game_loop::moderation::bot_report;
+use crate::game_loop::skills::has_effect;
 use crate::game_loop::{helpers, skills};
 
 use crate::game_loop::scheduler::ScheduledTask;
@@ -313,7 +314,7 @@ fn heal_over_time_tick(
     // (1327), are both learnable, so a regeneration running on a
     // capped target has to stop at the cap like an instant heal
     // does.
-    let max_hp = crate::game_loop::skills::effects::max_recoverable(
+    let max_hp = crate::game_loop::helpers::stat_value(
         world,
         target_oid,
         data::model::stats::Stat::MaxRecoverableHp,
@@ -439,7 +440,7 @@ fn mana_heal_over_time_tick(
         return;
     }
     // `getMaxRecoverableMp()` — `MAX_RECOVERABLE_MP` over `maxMp`.
-    let ceiling = crate::game_loop::skills::effects::max_recoverable(
+    let ceiling = crate::game_loop::helpers::stat_value(
         world,
         target_oid,
         data::model::stats::Stat::MaxRecoverableMp,
@@ -501,7 +502,7 @@ fn relax_tick(
     // The ceiling is the **recoverable** one, so a Relax under
     // Noblesse Harmony retires at 70 % rather than grinding on to a
     // full bar it can never reach.
-    let recoverable_hp = crate::game_loop::skills::effects::max_recoverable(
+    let recoverable_hp = crate::game_loop::helpers::stat_value(
         world,
         target_oid,
         data::model::stats::Stat::MaxRecoverableHp,
@@ -1073,37 +1074,28 @@ fn handle_buff_expire_inner(
     // `Grow.onExit` — put the normal collision cylinder back. Runs on every
     // removal path (timeout, dispel, death), which is what Java's `onExit`
     // does too: the swell must not outlive the buff that caused it.
-    if world
-        .data
-        .skill_data
-        .get(skill_id, expiring_level)
-        .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Grow)))
-    {
+    if has_effect(world, skill_id, expiring_level, |e| {
+        matches!(e, SkillEffect::Grow)
+    }) {
         set_collision_grown(world, player_object_id, false);
     }
     // `Distrust.onExit`.
-    if world
-        .data
-        .skill_data
-        .get(skill_id, expiring_level)
-        .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Distrust)))
-    {
+    if has_effect(world, skill_id, expiring_level, |e| {
+        matches!(e, SkillEffect::Distrust)
+    }) {
         super::control::distrust_exit(world, player_object_id);
     }
     // `AirBind.onExit`: the bound mark goes. Its `notifyAction(THINK)` for an
     // NPC is the AI's next tick.
-    if world
-        .data
-        .skill_data
-        .get(skill_id, expiring_level)
-        .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::AirBind)))
-    {
+    if has_effect(world, skill_id, expiring_level, |e| {
+        matches!(e, SkillEffect::AirBind)
+    }) {
         world
             .objects
             .remove_component::<data::model::components::combat::AirBound>(&player_object_id);
     }
     // `AbnormalShield.onExit`: the blocks left go with it.
-    if expiring_has(world, skill_id, expiring_level, |e| {
+    if has_effect(world, skill_id, expiring_level, |e| {
         matches!(e, SkillEffect::AbnormalShield { .. })
     }) {
         world
@@ -1113,14 +1105,14 @@ fn handle_buff_expire_inner(
             );
     }
     // `Betray.onExit`: the servitor lets go of its owner (`setIntention(IDLE)`).
-    if expiring_has(world, skill_id, expiring_level, |e| {
+    if has_effect(world, skill_id, expiring_level, |e| {
         matches!(e, SkillEffect::Betray)
     }) && crate::game_loop::servitor::owner_of(world, player_object_id).is_some()
     {
         crate::game_loop::servitor::summon_idle(world, player_object_id);
     }
     // `BlockActions.onExit`, the summon branch (the player one is below).
-    if expiring_has(world, skill_id, expiring_level, |e| {
+    if has_effect(world, skill_id, expiring_level, |e| {
         matches!(e, SkillEffect::BlockActions { .. })
     }) {
         super::control::block_actions_summon_exit(world, player_object_id, effector);
@@ -1206,10 +1198,8 @@ fn handle_buff_expire_inner(
         }
     }
     // `GiveItemByExp.onExit` — `PLAYER_VALUES.remove(player)`.
-    if world.data.skill_data.get(skill_id, 1).is_some_and(|s| {
-        s.effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::GiveItemByExp { .. }))
+    if has_effect(world, skill_id, 1, |e| {
+        matches!(e, SkillEffect::GiveItemByExp { .. })
     }) {
         world
             .objects
@@ -1220,22 +1210,15 @@ fn handle_buff_expire_inner(
     // `TargetMe.onExit` — `setLockedTarget(null)`. The lock is what stops the
     // victim clicking a different NPC ("Failed to change enmity"), so it must
     // go the moment the taunt does (G34 S4).
-    if world
-        .data
-        .skill_data
-        .get(skill_id, 1)
-        .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::TargetMe)))
-    {
+    if has_effect(world, skill_id, 1, |e| matches!(e, SkillEffect::TargetMe)) {
         world
             .objects
             .remove_component::<data::model::components::combat::LockedTarget>(&player_object_id);
     }
     // `TransferDamageToPlayer.onExit` — `setTransferDamageTo(null)`, whoever
     // set it.
-    if world.data.skill_data.get(skill_id, 1).is_some_and(|s| {
-        s.effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::TransferDamageToPlayer))
+    if has_effect(world, skill_id, 1, |e| {
+        matches!(e, SkillEffect::TransferDamageToPlayer)
     }) {
         world
             .objects
@@ -1400,13 +1383,13 @@ fn expire_on_npc(
     // expiring NPC buff.
     // `Compelling.onExit` makes the same `notifyAction(THINK)` call.
     let was_afraid = expiring_flags & data::model::skill::effect_flag::FEAR != 0
-        || expiring_has(world, skill_id, expiring_level, |e| {
+        || has_effect(world, skill_id, expiring_level, |e| {
             matches!(e, SkillEffect::Compelling)
         });
     // `Transformation.onExit` / `ChangeBody.onExit` on a summon or an
     // NPC: `stopTransformation(false)` (see `remove_transform_state`).
     if crate::game_loop::admin::transforms::transform_id_of(world, player_object_id) != 0
-        && expiring_has(world, skill_id, expiring_level, is_transform_effect)
+        && has_effect(world, skill_id, expiring_level, is_transform_effect)
     {
         crate::game_loop::admin::transforms::remove_transform_state(world, player_object_id);
     }
@@ -1459,25 +1442,17 @@ fn expire_on_player(
     let stats_before =
         crate::game_loop::character::player_info::stat_snapshot(world, player_object_id);
     let skill_level = Some(expiring_level);
-    let is_transform = expiring_has(world, skill_id, expiring_level, is_transform_effect);
+    let is_transform = has_effect(world, skill_id, expiring_level, is_transform_effect);
     if is_transform {
         crate::game_loop::admin::transforms::remove_transform_state(world, player_object_id);
     }
-    let hides = skill_level.is_some_and(|lvl| {
-        world
-            .data
-            .skill_data
-            .get(skill_id, lvl)
-            .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Hide)))
+    let hides = has_effect(world, skill_id, expiring_level, |e| {
+        matches!(e, SkillEffect::Hide)
     });
     // `BlockActions.onExit`: a player's intention goes to ACTIVE, so an attack
     // order given before the stun is not carried out after it.
-    let blocked_actions = skill_level.is_some_and(|lvl| {
-        world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
-            s.effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::BlockActions { .. }))
-        })
+    let blocked_actions = has_effect(world, skill_id, expiring_level, |e| {
+        matches!(e, SkillEffect::BlockActions { .. })
     });
     // `DisableSkill.onExit` — the locks to lift.
     let reenable: Vec<i32> = skill_level
@@ -1510,19 +1485,11 @@ fn expire_on_player(
                 .collect()
         })
         .unwrap_or_default();
-    let disarms = skill_level.is_some_and(|lvl| {
-        world
-            .data
-            .skill_data
-            .get(skill_id, lvl)
-            .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Disarm)))
+    let disarms = has_effect(world, skill_id, expiring_level, |e| {
+        matches!(e, SkillEffect::Disarm)
     });
-    let shares_with_servitors = skill_level.is_some_and(|lvl| {
-        world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
-            s.effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::ServitorShare { .. }))
-        })
+    let shares_with_servitors = has_effect(world, skill_id, expiring_level, |e| {
+        matches!(e, SkillEffect::ServitorShare { .. })
     });
     // `FakeDeath.onExit` — stand back up. Read the flag off the *expiring buff*
     // (not the skill template) so this fires only for fake death, and keeps
@@ -1588,16 +1555,6 @@ fn expire_on_player(
         refresh_abnormal_visuals(world, player_object_id);
     }
     super::icons::update_effect_icons(world, player_object_id);
-}
-
-/// Whether the expiring buff's skill, at `level`, carries an effect `pred`
-/// picks out.
-fn expiring_has(world: &World, skill_id: i32, level: i32, pred: fn(&SkillEffect) -> bool) -> bool {
-    world
-        .data
-        .skill_data
-        .get(skill_id, level)
-        .is_some_and(|s| s.effects.iter().any(pred))
 }
 
 /// Whether an effect is a `Transformation` or `ChangeBody` one — whose

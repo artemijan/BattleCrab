@@ -26,12 +26,12 @@ use crate::game_loop::npc::doors;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::distance::dist3d_xyz;
 use crate::game_loop::space::position::{maybe_position, set_position};
-use crate::game_loop::space::{airships, visibility, zones};
+use crate::game_loop::space::{boats, visibility, zones};
 use crate::game_loop::world::World;
 use bevy_ecs::component::Component;
 use data::model::boat::InVehicle;
 use data::model::components::space::{Movement, Position, RegionCell};
-use data::model::region::{region_of, regions_adjacent};
+use data::model::region::region_of;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets as sp;
 
@@ -99,10 +99,8 @@ pub(crate) fn spawn_all(world: &mut World) {
 }
 
 fn run_engine(world: &mut World, shuttle: i32, ms: u64) {
-    world.scheduler.schedule(
-        world.tick + ms_to_ticks(ms),
-        ScheduledTask::ShuttleEngine { shuttle },
-    );
+    let task = ScheduledTask::ShuttleEngine { shuttle };
+    world.schedule_in(ms_to_ticks(ms), task);
 }
 
 /// `ShuttleEngine.run`.
@@ -226,7 +224,7 @@ pub(crate) fn handle_step(world: &mut World, shuttle: i32) {
     if let Some(c) = world.objects.get_component_mut::<RegionCell>(&shuttle) {
         c.0 = region_of(at.0, at.1, at.2);
     }
-    for rider in airships::riders(world, shuttle) {
+    for rider in crate::game_loop::space::boats::riders(world, shuttle) {
         set_position(world, rider, at);
         visibility::update_region(world, rider);
         zones::revalidate_zone(world, rider, false);
@@ -270,32 +268,13 @@ pub(crate) fn description(world: &World, shuttle: i32) -> Vec<Vec<u8>> {
     out
 }
 
-/// The lifts a player in `region` sees.
-pub(crate) fn visible_from(world: &World, region: data::model::region::RegionKey) -> Vec<i32> {
-    world
-        .shuttles
-        .iter()
-        .copied()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<RegionCell>(oid)
-                .is_some_and(|c| regions_adjacent(c.0, region))
-        })
-        .collect()
-}
-
 pub(crate) fn is_shuttle(world: &World, oid: i32) -> bool {
     world.objects.has_component::<Shuttle>(&oid)
 }
 
 /// `Player.getShuttle()`.
 pub(crate) fn shuttle_of(world: &World, player: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<InVehicle>(&player)
-        .map(|v| v.boat_object_id)
-        .filter(|&s| is_shuttle(world, s))
+    boats::vehicle_of(world, player).filter(|&v| is_shuttle(world, v))
 }
 
 /// `isInBoat() || isInAirShip()`.
@@ -396,10 +375,7 @@ fn set_seat(world: &mut World, player: i32, (x, y, z): Point) {
 }
 
 fn heading(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Position>(&oid)
-        .map_or(0, |p| p.heading)
+    world.comp_or(oid, 0, |p: &Position| p.heading)
 }
 
 /// `MoveToLocationInShuttle` (ex 0x7E).

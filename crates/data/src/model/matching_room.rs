@@ -12,6 +12,7 @@
 //! Every room created is also remembered in [`MatchingRoomManager::history`]
 //! (Java `PartyMatchingHistoryTable`).
 
+use commons::util::push_unique;
 use rustc_hash::FxHashMap;
 
 /// Java `MatchingRoomType` — which packet family / browse list a room
@@ -246,9 +247,7 @@ impl MatchingRoomManager {
 
     /// Java `addToWaitingList` (idempotent — it is a `Set` there).
     pub fn add_to_waiting_list(&mut self, object_id: i32) {
-        if !self.waiting.contains(&object_id) {
-            self.waiting.push(object_id);
-        }
+        push_unique(&mut self.waiting, object_id);
     }
 
     pub fn remove_from_waiting_list(&mut self, object_id: i32) {

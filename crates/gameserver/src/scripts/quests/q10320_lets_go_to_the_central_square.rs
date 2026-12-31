@@ -9,6 +9,16 @@
 //! 102) on the first walk into the square's zone (200034). Nothing in the
 //! quest depends on it.
 
+use crate::game_loop::quests::tables::POINT_THE_ARROW;
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::{MaxLevel, NotRace},
+    Press::{AcceptWith, DoWhen, Show},
+    StartRule,
+    Step::{ExpSp, Finish},
+    TalkPage,
+    When::{Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10320_LetsGoToTheCentralSquare";
@@ -20,6 +30,44 @@ const THEODORE: i32 = 32975;
 const MAX_LEVEL: i32 = 20;
 /// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MaxLevel(MAX_LEVEL), "32972-01a.html"),
+    (NotRace(ERTHEIA), "32972-01b.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (PANTHEON, Created, "32972-01.htm"),
+    (PANTHEON, Started, "32972-04.html"),
+    (PANTHEON, Completed, "32972-05.html"),
+    (ANY, Created, "32975-04.html"),
+    (ANY, Started, "32975-01.html"),
+    (ANY, Completed, "32975-03.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32972-03.html", AcceptWith(POINT_THE_ARROW)),
+    ("32972-02.htm", Show),
+    ("32975-02.html", DoWhen(Started, &[ExpSp(84, 5), Finish])),
+];
+
+/// [`QuestCtx::press`], showing a tutorial window along with one of the pages.
+/// Also Qualifications of the Seeker (10321).
+pub(in crate::scripts) fn press_and_guide(
+    ctx: &mut QuestCtx,
+    buttons: &[Button],
+    event: &str,
+    (guided, tutorial): (&str, i32),
+) -> Option<String> {
+    let page = ctx.press(buttons, event)?;
+    if page == guided {
+        ctx.tutorial_show_id(tutorial);
+    }
+    Some(page)
+}
 
 pub struct Q10320LetsGoToTheCentralSquare;
 
@@ -40,67 +88,15 @@ impl QuestScript for Q10320LetsGoToTheCentralSquare {
         &[PANTHEON, THEODORE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() > MAX_LEVEL {
-            return Some("32972-01a.html".to_string());
-        }
-        if ctx.player_race() == ERTHEIA {
-            return Some("32972-01b.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32972-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                    ctx.set_cond(2, false); // arrow hack
-                    ctx.set_cond(1, false);
-                }
-                ctx.tutorial_show_id(9);
-                Some(event.to_string())
-            }
-            "32972-02.htm" => Some(event.to_string()),
-            "32975-02.html" if ctx.is_started() => {
-                ctx.add_exp_and_sp(84, 5);
-                ctx.exit_quest(false, true);
-                Some(event.to_string())
-            }
-            _ => None,
-        }
+        press_and_guide(ctx, BUTTONS, event, ("32972-03.html", 9))
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let pantheon = ctx.npc_id == PANTHEON;
-        let html = if ctx.is_created() {
-            if pantheon {
-                "32972-01.htm"
-            } else {
-                "32975-04.html"
-            }
-        } else if ctx.is_started() {
-            if pantheon {
-                "32972-04.html"
-            } else {
-                "32975-01.html"
-            }
-        } else if pantheon {
-            "32972-05.html"
-        } else {
-            "32975-03.html"
-        };
-        Some(html.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

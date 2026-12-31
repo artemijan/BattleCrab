@@ -25,6 +25,7 @@ use tracing::{info, warn};
 
 use crate::config::PropertiesParser;
 use crate::metrics::{Kind, Reading};
+use crate::util::lock;
 
 /// Datapack-relative location of the monitor config.
 pub const MONITOR_CONFIG_FILE: &str = "config/Monitor.ini";
@@ -136,15 +137,8 @@ impl Ring {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, VecDeque<Sample>> {
-        match self.samples.lock() {
-            Ok(g) => g,
-            Err(poisoned) => poisoned.into_inner(),
-        }
-    }
-
     pub fn push(&self, sample: Sample) {
-        let mut samples = self.lock();
+        let mut samples = lock(&self.samples);
         if samples.len() == self.capacity {
             samples.pop_front();
         }
@@ -154,7 +148,7 @@ impl Ring {
     /// Samples stamped strictly after `since_ms`, oldest first. Strictly, so
     /// a poller passing back the last `ts` it stored never sees it twice.
     pub fn since(&self, since_ms: u64) -> Vec<Sample> {
-        self.lock()
+        lock(&self.samples)
             .iter()
             .filter(|s| s.ts_ms > since_ms)
             .cloned()
@@ -162,7 +156,7 @@ impl Ring {
     }
 
     fn last_ts(&self) -> Option<u64> {
-        self.lock().back().map(|s| s.ts_ms)
+        lock(&self.samples).back().map(|s| s.ts_ms)
     }
 }
 

@@ -46,36 +46,19 @@
 
 use std::sync::Arc;
 
-use tokio::io::AsyncWriteExt;
+use commons::network::answer_connections;
 use tokio::net::TcpListener;
 use tracing::{info, warn};
 
 use crate::context::LoginContext;
 
-/// Serve the status channel until the process exits.
-///
-/// One connection is one line and one close. Errors are logged and dropped —
-/// a monitoring endpoint must never be able to take the login server with it.
+/// Serve the status channel until the process exits: one connection is one line
+/// and one close.
 pub async fn accept_loop(listener: TcpListener, ctx: Arc<LoginContext>) {
-    loop {
-        let (mut stream, peer) = match listener.accept().await {
-            Ok(pair) => pair,
-            Err(e) => {
-                warn!("status channel: accept failed: {e}");
-                continue;
-            }
-        };
-        let ctx = ctx.clone();
-        tokio::spawn(async move {
-            let line = snapshot_line(&ctx).await;
-            if let Err(e) = stream.write_all(line.as_bytes()).await {
-                // A dashboard that hangs up mid-poll is routine, not an error
-                // worth alarming on.
-                warn!("status channel: write to {peer} failed: {e}");
-            }
-            let _ = stream.shutdown().await;
-        });
-    }
+    answer_connections(listener, "status channel", ctx, |ctx, _| async move {
+        snapshot_line(&ctx).await
+    })
+    .await;
 }
 
 /// The single JSON line a connection receives, newline-terminated.

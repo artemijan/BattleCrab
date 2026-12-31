@@ -86,29 +86,47 @@ fn has(ctx: &QuestCtx, item: i32) -> bool {
     count(ctx, item) > 0
 }
 
-/// Maria can forge the plain Fairy Stone: the player took Cronos' plain stone
-/// list (`fairy_stone` 1) and gathered every material on it. Asked twice — once
-/// to pick her greeting html, once to actually consume the materials — so the
-/// two can never drift apart.
+/// The materials of the plain fairy stone.
+const FAIRY_STONE_MATERIALS: [(i32, i64); 5] = [
+    (ACCESSORY_GEM, 4),
+    (ARMOR_FRAGMENT, 2),
+    (GEMSTONE_D, 1),
+    (COKES, 1),
+    (TOAD_SKIN, 10),
+];
+
+/// The Deluxe counterpart: one more gem, a grade-C gemstone instead of
+/// grade-D, and twice the toad skins.
+const DELUXE_MATERIALS: [(i32, i64); 5] = [
+    (ACCESSORY_GEM, 5),
+    (ARMOR_FRAGMENT, 2),
+    (GEMSTONE_C, 1),
+    (COKES, 1),
+    (TOAD_SKIN, 20),
+];
+
+/// The stone the player chose is a plain one, and its materials are there.
 fn can_forge_fairy(ctx: &QuestCtx) -> bool {
-    ctx.get_int("fairy_stone") == 1
-        && count(ctx, ACCESSORY_GEM) >= 4
-        && count(ctx, ARMOR_FRAGMENT) >= 2
-        && count(ctx, GEMSTONE_D) >= 1
-        && count(ctx, COKES) >= 1
-        && count(ctx, TOAD_SKIN) >= 10
+    ctx.get_int("fairy_stone") == 1 && ctx.holds_each(&FAIRY_STONE_MATERIALS)
 }
 
-/// The Deluxe counterpart of [`can_forge_fairy`]: one more gem, a grade-C
-/// gemstone instead of grade-D, and twice the toad skins.
 fn can_forge_deluxe(ctx: &QuestCtx) -> bool {
-    ctx.get_int("fairy_stone") == 2
-        && count(ctx, ACCESSORY_GEM) >= 5
-        && count(ctx, ARMOR_FRAGMENT) >= 2
-        && count(ctx, GEMSTONE_C) >= 1
-        && count(ctx, COKES) >= 1
-        && count(ctx, TOAD_SKIN) >= 20
+    ctx.get_int("fairy_stone") == 2 && ctx.holds_each(&DELUXE_MATERIALS)
 }
+
+const KILL_NPCS: &[i32] = &[
+    TOAD_LORD,
+    BASILISK,
+    LESSER_BASILISK,
+    MARSH_SPIDER,
+    BREKA_PREFECT,
+    ROAD_SCAVENGER,
+    LETO_WARRIOR,
+];
+
+const TALK_NPCS: &[i32] = &[
+    MARIA, CRONOS, BYRON, MIMYU, EXARION, ZWOV, KALIBRAN, SUZET, SHAMHAI, COOPER,
+];
 
 pub struct Q00420LittleWing;
 
@@ -169,20 +187,10 @@ impl QuestScript for Q00420LittleWing {
         &[COOPER]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            MARIA, CRONOS, BYRON, MIMYU, EXARION, ZWOV, KALIBRAN, SUZET, SHAMHAI, COOPER,
-        ]
+        TALK_NPCS
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            TOAD_LORD,
-            BASILISK,
-            LESSER_BASILISK,
-            MARSH_SPIDER,
-            BREKA_PREFECT,
-            ROAD_SCAVENGER,
-            LETO_WARRIOR,
-        ]
+        KILL_NPCS
     }
     fn attack_npcs(&self) -> &[i32] {
         &DELUXE_STONE_BREAKERS

@@ -96,10 +96,7 @@ pub(crate) fn send_info(world: &World, oid: i32) {
 
 /// `Player.getBookMarkSlot()`.
 pub(crate) fn slots(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .map_or(0, |p| p.bookmark_slot)
+    world.comp_or(oid, 0, |p: &Player| p.bookmark_slot)
 }
 
 /// `AddTeleportBookmarkSlot.instant`: `setBookMarkSlot(+amount)` (which sends

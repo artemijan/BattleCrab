@@ -304,17 +304,11 @@ fn insert_skill(world: &mut World, id: i32, level: i32, cast_range: i32) {
 }
 
 fn paralyzed(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<AdminFlags>(&oid)
-        .is_some_and(|f| f.paralyzed)
+    world.comp_is::<AdminFlags>(oid, |f| f.paralyzed)
 }
 
 pub(crate) fn invul(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<AdminFlags>(&oid)
-        .is_some_and(|f| f.invul)
+    world.comp_is::<AdminFlags>(oid, |f| f.invul)
 }
 
 /// Round 6: the morphs as Java runs them — the first a real cast of 5017 and

@@ -14,6 +14,10 @@
 //! comes with Java's item sound, and its page only when the relic is given;
 //! Solina's step buttons work only at Solina.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    NO_QUEST, StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::ssq_library_of_sages::both_to;
 use crate::scripts::instances::ssq_monastery_of_silence::{
@@ -30,6 +34,15 @@ const SOLINAS_EVIL_THOUGHTS: i32 = 32793;
 const TRAINEE_OF_REST: i32 = 27403;
 const SUPPLICANT_OF_REST: i32 = 27404;
 const MIN_LEVEL: i32 = 81;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), NO_QUEST),
+    (
+        Finished(super::q10294_seven_signs_to_the_monastery::QUEST_NAME),
+        NO_QUEST,
+    ),
+];
 
 pub struct Relic {
     item: i32,
@@ -96,6 +109,36 @@ const TOMB_CLOSING: i32 = 27;
 const PROGRESS: &str = "progress";
 const GUARDIAN_KILLS: &str = "guardianKills";
 
+const FIRST_TALK_NPCS: &[i32] = &[
+    TOMB,
+    TELEPORT_DEVICE,
+    TELEPORT_DEVICE_2,
+    32857,
+    32858,
+    32859,
+    32860,
+    32838,
+    32839,
+    32840,
+    32841,
+];
+
+const TALK_NPCS: &[i32] = &[
+    ERIS,
+    TOMB,
+    TELEPORT_DEVICE,
+    TELEPORT_DEVICE_2,
+    32857,
+    32858,
+    32859,
+    32860,
+    32838,
+    32839,
+    32840,
+    32841,
+    SOLINAS_EVIL_THOUGHTS,
+];
+
 pub struct Q10295SevenSignsSolinasTomb;
 
 /// The player stands in a monastery made anew, its four guardians alive and
@@ -129,36 +172,10 @@ impl QuestScript for Q10295SevenSignsSolinasTomb {
         &[ERIS]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            ERIS,
-            TOMB,
-            TELEPORT_DEVICE,
-            TELEPORT_DEVICE_2,
-            32857,
-            32858,
-            32859,
-            32860,
-            32838,
-            32839,
-            32840,
-            32841,
-            SOLINAS_EVIL_THOUGHTS,
-        ]
+        TALK_NPCS
     }
     fn first_talk_npcs(&self) -> &[i32] {
-        &[
-            TOMB,
-            TELEPORT_DEVICE,
-            TELEPORT_DEVICE_2,
-            32857,
-            32858,
-            32859,
-            32860,
-            32838,
-            32839,
-            32840,
-            32841,
-        ]
+        FIRST_TALK_NPCS
     }
     fn kill_npcs(&self) -> &[i32] {
         &[
@@ -174,12 +191,8 @@ impl QuestScript for Q10295SevenSignsSolinasTomb {
         &[17228, 17229, 17230, 17231]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10294_seven_signs_to_the_monastery::QUEST_NAME,
-            ))
-        .then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -191,14 +204,7 @@ impl QuestScript for Q10295SevenSignsSolinasTomb {
             | "32837-03.html" | "32793-02.html" | "32793-03.html" | "32793-05.html"
             | "32793-06.html" | "32793-07.html" => return Some(event.to_string()),
             "32792-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 return Some(event.to_string());
             }
             _ => {}

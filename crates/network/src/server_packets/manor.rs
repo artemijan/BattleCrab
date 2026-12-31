@@ -1,9 +1,11 @@
 //! Manor / crop packets plus the compass-zone, UI-setting, auto-soulshot and
 //! world-map UI packets.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, U8},
+    Opcode,
+};
 
 /// `ExSetCompassZoneCode` values this slice can produce (Java declares
 /// seven; the siege/PvP/altered codes wait for their zone types).
@@ -22,66 +24,60 @@ pub mod compass_zone {
 /// indicator (peace icon vs general), sent by `Player.revalidateZone` when
 /// the code changes.
 pub fn ex_set_compass_zone_code(code: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SET_COMPASS_ZONE_CODE);
-    w.write_i32(code);
-    w.into_bytes()
+    opcodes::EX_SET_COMPASS_ZONE_CODE.ints(&[code])
 }
 
 /// Port of `serverpackets/ExSendManorList` — the castle ids that have a manor
 /// (Java writes the count then each `getResidenceId()`). Empty when manor is
 /// disabled (`AllowManor = False`).
 pub fn ex_send_manor_list(castle_ids: &[i32]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SEND_MANOR_LIST);
-    w.write_i32(castle_ids.len() as i32);
-    for &id in castle_ids {
-        w.write_i32(id);
-    }
-    w.into_bytes()
+    opcodes::EX_SEND_MANOR_LIST.rows(castle_ids, |&id| [I32(id)])
 }
 
-/// One seed line for [`ex_show_seed_setting`] — the owner's editable seed setup
-/// (`ExShowSeedSetting`). The static half comes from the seed catalogue + item
-/// reference prices; `current`/`next` are the `(start_amount, price)` the owner
-/// has set for each period (`None` = unset, written as `0, 0`).
-pub struct SeedSettingEntry {
-    pub seed_id: i32,
+/// One line of [`ex_show_seed_setting`] or [`ex_show_crop_setting`], the
+/// owner's editable setup. The static half comes from the seed catalogue + item
+/// reference prices; `current`/`next` are what the owner has set for each
+/// period (`None` = unset, written as zeros).
+pub struct ManorSettingEntry<T> {
+    /// The seed or the crop.
+    pub item_id: i32,
     pub level: i32,
     pub reward1_item_id: i32,
     pub reward2_item_id: i32,
-    /// `Seed.getSeedLimit` — the max sales the owner may set next period.
-    pub seed_limit: i32,
-    /// `Seed.getSeedReferencePrice` — the castle's per-unit production cost.
-    pub seed_reference_price: i32,
-    pub seed_min_price: i32,
-    pub seed_max_price: i32,
-    pub current: Option<(i64, i64)>,
-    pub next: Option<(i64, i64)>,
+    /// `Seed.getSeedLimit` / `getCropLimit` — the max sales or buys the owner
+    /// may set next period.
+    pub limit: i32,
+    /// `Seed.getSeedReferencePrice` / `DefaultCropPrice`, per unit.
+    pub reference_price: i32,
+    pub min_price: i32,
+    pub max_price: i32,
+    pub current: Option<T>,
+    pub next: Option<T>,
 }
+
+/// `(start_amount, price)`.
+pub type SeedSetting = (i64, i64);
+/// `(start_amount, price, reward)`.
+pub type CropSetting = (i64, i64, u8);
 
 /// Port of `serverpackets/ExShowSeedSetting` — the owner's "Edit Seed Setup"
 /// window (`manor_menu_select` request 7). One line per seed the castle can
 /// farm.
-pub fn ex_show_seed_setting(manor_id: i32, seeds: &[SeedSettingEntry]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_SEED_SETTING);
+pub fn ex_show_seed_setting(manor_id: i32, seeds: &[ManorSettingEntry<SeedSetting>]) -> Vec<u8> {
+    let mut w = opcodes::EX_SHOW_SEED_SETTING.writer();
     w.write_i32(manor_id);
     w.write_i32(seeds.len() as i32);
     for s in seeds {
-        w.write_i32(s.seed_id);
+        w.write_i32(s.item_id);
         w.write_i32(s.level);
         w.write_u8(1);
         w.write_i32(s.reward1_item_id);
         w.write_u8(1);
         w.write_i32(s.reward2_item_id);
-        w.write_i32(s.seed_limit);
-        w.write_i32(s.seed_reference_price);
-        w.write_i32(s.seed_min_price);
-        w.write_i32(s.seed_max_price);
+        w.write_i32(s.limit);
+        w.write_i32(s.reference_price);
+        w.write_i32(s.min_price);
+        w.write_i32(s.max_price);
         let (cur_sales, cur_price) = s.current.unwrap_or((0, 0));
         w.write_i64(cur_sales);
         w.write_i64(cur_price);
@@ -92,42 +88,23 @@ pub fn ex_show_seed_setting(manor_id: i32, seeds: &[SeedSettingEntry]) -> Vec<u8
     w.into_bytes()
 }
 
-/// One crop line for [`ex_show_crop_setting`] — the owner's editable crop setup
-/// (`ExShowCropSetting`). `current`/`next` are `(start_amount, price, reward)`.
-pub struct CropSettingEntry {
-    pub crop_id: i32,
-    pub level: i32,
-    pub reward1_item_id: i32,
-    pub reward2_item_id: i32,
-    /// `Seed.getCropLimit` — the max buys the owner may set next period.
-    pub crop_limit: i32,
-    /// `DefaultCropPrice`: the crop's reference price.
-    pub crop_default_price: i32,
-    pub crop_min_price: i32,
-    pub crop_max_price: i32,
-    pub current: Option<(i64, i64, u8)>,
-    pub next: Option<(i64, i64, u8)>,
-}
-
 /// Port of `serverpackets/ExShowCropSetting` — the owner's "Edit Crop Setup"
 /// window (`manor_menu_select` request 8).
-pub fn ex_show_crop_setting(manor_id: i32, crops: &[CropSettingEntry]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_CROP_SETTING);
+pub fn ex_show_crop_setting(manor_id: i32, crops: &[ManorSettingEntry<CropSetting>]) -> Vec<u8> {
+    let mut w = opcodes::EX_SHOW_CROP_SETTING.writer();
     w.write_i32(manor_id);
     w.write_i32(crops.len() as i32);
     for c in crops {
-        w.write_i32(c.crop_id);
+        w.write_i32(c.item_id);
         w.write_i32(c.level);
         w.write_u8(1);
         w.write_i32(c.reward1_item_id);
         w.write_u8(1);
         w.write_i32(c.reward2_item_id);
-        w.write_i32(c.crop_limit);
-        w.write_i32(c.crop_default_price); // `DefaultCropPrice` (Java writes 0)
-        w.write_i32(c.crop_min_price);
-        w.write_i32(c.crop_max_price);
+        w.write_i32(c.limit);
+        w.write_i32(c.reference_price); // `DefaultCropPrice` (Java writes 0)
+        w.write_i32(c.min_price);
+        w.write_i32(c.max_price);
         let (cur_buy, cur_price, cur_reward) = c.current.unwrap_or((0, 0, 0));
         w.write_i64(cur_buy);
         w.write_i64(cur_price);
@@ -160,9 +137,7 @@ pub struct ManorDefaultEntry {
 /// two per-line prices are the seed/crop items' reference prices, resolved from
 /// item data by the caller.
 pub fn ex_show_manor_default_info(crops: &[ManorDefaultEntry], hide_buttons: bool) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_MANOR_DEFAULT_INFO);
+    let mut w = opcodes::EX_SHOW_MANOR_DEFAULT_INFO.writer();
     w.write_u8(u8::from(hide_buttons)); // hide "Seed Purchase" / "Crop Sales"
     w.write_i32(crops.len() as i32);
     for crop in crops {
@@ -202,9 +177,7 @@ pub fn ex_show_seed_info(
     hide_buttons: bool,
     seeds: Option<&[SeedInfoEntry]>,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_SEED_INFO);
+    let mut w = opcodes::EX_SHOW_SEED_INFO.writer();
     w.write_u8(u8::from(hide_buttons)); // hide "Seed Purchase" button
     w.write_i32(manor_id);
     w.write_i32(0); // unused: the client reads this int and drops it
@@ -257,9 +230,7 @@ pub fn ex_show_crop_info(
     hide_buttons: bool,
     crops: Option<&[CropInfoEntry]>,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_CROP_INFO);
+    let mut w = opcodes::EX_SHOW_CROP_INFO.writer();
     w.write_u8(u8::from(hide_buttons)); // hide "Crop Sales" button
     w.write_i32(manor_id);
     w.write_i32(0);
@@ -287,8 +258,7 @@ pub type SeedForSale = (i32, i64, i64);
 /// Port of `serverpackets/BuyListSeed` — the Manor Manager's seed shop: the
 /// castle's current production with stock and a price.
 pub fn buy_list_seed(money: i64, manor_id: i32, seeds: &[SeedForSale]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::BUY_LIST_SEED);
+    let mut w = opcodes::BUY_LIST_SEED.writer();
     w.write_i64(money);
     w.write_i32(0);
     w.write_i32(manor_id);
@@ -329,9 +299,7 @@ pub struct SellCropEntry {
 /// Port of `serverpackets/ExShowSellCropList` — the crops in the player's
 /// bag, with what this manor pays for each.
 pub fn ex_show_sell_crop_list(manor_id: i32, crops: &[SellCropEntry]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_SELL_CROP_LIST);
+    let mut w = opcodes::EX_SHOW_SELL_CROP_LIST.writer();
     w.write_i32(manor_id);
     w.write_i32(crops.len() as i32);
     for c in crops {
@@ -364,9 +332,7 @@ pub fn ex_show_sell_crop_list(manor_id: i32, crops: &[SellCropEntry]) -> Vec<u8>
 /// Port of `serverpackets/ExShowProcureCropDetail` — every castle that buys
 /// `crop_id`: `(castle_id, amount, price, reward)`.
 pub fn ex_show_procure_crop_detail(crop_id: i32, castles: &[(i32, i64, i64, u8)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_SHOW_PROCURE_CROP_DETAIL);
+    let mut w = opcodes::EX_SHOW_PROCURE_CROP_DETAIL.writer();
     w.write_i32(crop_id);
     w.write_i32(castles.len() as i32);
     for &(castle_id, amount, price, reward) in castles {
@@ -403,68 +369,45 @@ pub fn ex_pccafe_point_info_empty() -> Vec<u8> {
 /// The packet body: points, the change, the period (0 hidden, 1 acquisition),
 /// the hours left (always 0), the change's colour and the seconds × 3.
 fn pccafe_point_info(points: i32, add_point: i32, period: u8, color: u8, time: i32) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_PCCAFE_POINT_INFO);
-    w.write_i32(points);
-    w.write_i32(add_point);
-    w.write_u8(period);
-    w.write_i32(0);
-    w.write_u8(color);
-    w.write_i32(time * 3);
-    w.into_bytes()
+    opcodes::EX_PCCAFE_POINT_INFO.packet(&[
+        I32(points),
+        I32(add_point),
+        U8(period),
+        I32(0),
+        U8(color),
+        I32(time * 3),
+    ])
 }
 
 /// Port of `serverpackets/settings/ExUISetting` — the player's stored UI key
 /// mapping, replayed verbatim (`game_loop::client::settings` stores the save, the
 /// lobby feeds the stored blob back in here; an empty slice = never saved).
 pub fn ex_ui_setting(key_mapping: &[u8]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_UI_SETTING);
-    w.write_i32(key_mapping.len() as i32);
-    for b in key_mapping {
-        w.write_u8(*b);
-    }
-    w.into_bytes()
+    opcodes::EX_UI_SETTING.rows(key_mapping, |&byte| [U8(byte)])
 }
 
 /// Port of `serverpackets/ShowMiniMap` — opens the world-map window.
 /// `map_id` 0 = the base world map (1665 = the Seven Signs variant, unused).
 /// The trailing byte is the Seven Signs period state (always 0 here).
 pub fn show_mini_map(map_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SHOW_MINI_MAP);
-    w.write_i32(map_id);
-    w.write_u8(0); // Seven Signs state
-    w.into_bytes()
+    opcodes::SHOW_MINI_MAP.packet(&[I32(map_id), U8(0)])
 }
 
 /// `serverpackets/ShowCalculator` — opens the calculator window.
 pub fn show_calculator(calculator_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SHOW_CALC);
-    w.write_i32(calculator_id);
-    w.into_bytes()
+    opcodes::SHOW_CALC.ints(&[calculator_id])
 }
 
 /// `serverpackets/ShowXMasSeal` — opens the Christmas seal window.
 pub fn show_xmas_seal(item_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SHOW_XMAS_SEAL);
-    w.write_i32(item_id);
-    w.into_bytes()
+    opcodes::SHOW_XMAS_SEAL.ints(&[item_id])
 }
 
 /// Port of `serverpackets/ExAutoSoulShot`: acks a `RequestAutoSoulShot`
 /// toggle so the client updates the shortcut's auto-use glow (`itemId`,
 /// `enable` 1/0, `type`).
 pub fn ex_auto_soul_shot(item_id: i32, enable: bool, shot_type: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_AUTO_SOUL_SHOT);
-    w.write_i32(item_id);
-    w.write_i32(if enable { 1 } else { 0 });
-    w.write_i32(shot_type);
-    w.into_bytes()
+    opcodes::EX_AUTO_SOUL_SHOT.ints(&[item_id, i32::from(enable), shot_type])
 }
 
 #[cfg(test)]

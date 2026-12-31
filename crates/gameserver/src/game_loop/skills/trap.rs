@@ -46,10 +46,7 @@ pub(crate) fn is_trap(world: &World, oid: i32) -> bool {
 /// *owner* has a triggered trap, so the owner's own hits made no hate either
 /// for the half-second the trap was going off).
 pub(crate) fn is_triggered_trap(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Trap>(&oid)
-        .is_some_and(|t| t.triggered)
+    world.comp_is::<Trap>(oid, |t| t.triggered)
 }
 
 /// `SummonTrap.instant`.

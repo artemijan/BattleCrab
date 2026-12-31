@@ -78,10 +78,7 @@ const COORDS: [[i32; 6]; 4] = [
 
 /// The arena a Block Checker match holds the player in.
 pub(crate) fn arena_of(world: &World, oid: i32) -> Option<usize> {
-    world
-        .objects
-        .get_component::<BlockCheckerPlayer>(&oid)
-        .map(|b| b.arena)
+    world.comp_opt::<BlockCheckerPlayer>(oid).map(|b| b.arena)
 }
 
 fn arena(world: &World, i: usize) -> &BlockCheckerArena {
@@ -884,9 +881,7 @@ fn clear(world: &mut World, i: usize) {
     a.in_use = false;
     let blocks = std::mem::take(&mut a.blocks);
     let drops = std::mem::take(&mut a.drops);
-    for block in blocks {
-        crate::game_loop::npc::death::despawn_npc_by_oid(world, block);
-    }
+    crate::game_loop::npc::death::despawn_npcs(world, blocks);
     // A drop someone picked up is theirs to keep until they leave.
     for drop in drops {
         crate::game_loop::items::ground_items::handle_ground_item_decay(world, drop);

@@ -60,11 +60,7 @@ pub(crate) fn set_ability_points_used(world: &mut World, oid: i32, points: i32) 
 }
 
 fn skill_level(world: &World, oid: i32, id: i32) -> i32 {
-    world
-        .objects
-        .get_component::<SkillBook>(&oid)
-        .and_then(|b| b.0.get(&id).copied())
-        .unwrap_or(0)
+    crate::game_loop::skills::known_level(world, oid, id).unwrap_or(0)
 }
 
 /// `(isSubClassActive() && !isDualClassActive())`: a plain subclass.

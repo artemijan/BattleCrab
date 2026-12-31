@@ -207,53 +207,45 @@ impl QuestRegistry {
         }
     }
 
+    fn scripts_of(&self, indexes: &[usize]) -> Vec<Arc<dyn QuestScript>> {
+        let script = |&i: &usize| self.scripts[i].clone();
+        indexes.iter().map(script).collect()
+    }
+
+    /// The scripts that `map` lists under `id`, in registration order.
+    fn listed(&self, map: &FxHashMap<i32, Vec<usize>>, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        map.get(&id).map_or_else(Vec::new, |v| self.scripts_of(v))
+    }
+
     /// Scripts listening to Olympiad match results.
     pub fn olympiad_result_quests(&self) -> Vec<Arc<dyn QuestScript>> {
-        self.olympiad_results
-            .iter()
-            .map(|&i| self.scripts[i].clone())
-            .collect()
+        self.scripts_of(&self.olympiad_results)
     }
 
     /// Scripts listening to Ceremony of Chaos match results.
     pub fn ceremony_result_quests(&self) -> Vec<Arc<dyn QuestScript>> {
-        self.ceremony_results
-            .iter()
-            .map(|&i| self.scripts[i].clone())
-            .collect()
+        self.scripts_of(&self.ceremony_results)
     }
 
     /// Scripts subscribed to the GLOBAL_PLAYERS event stream.
     pub fn global_event_quests(&self) -> Vec<Arc<dyn QuestScript>> {
-        self.global_events
-            .iter()
-            .map(|&i| self.scripts[i].clone())
-            .collect()
+        self.scripts_of(&self.global_events)
     }
 
     /// The script owning `npc_id`'s chat window, if any (Java
     /// `npc.hasListener(ON_NPC_FIRST_TALK)` + the listener itself).
     pub fn first_talk_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.first_talk
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.first_talk, npc_id)
     }
 
     /// Scripts with an `ON_PLAYER_ITEM_ADD` listener on item `id`.
     pub fn item_add_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.item_add
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.item_add, id)
     }
 
     /// Scripts with an `ON_ITEM_CREATE` listener on item `id`.
     pub fn item_create_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.item_create
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.item_create, id)
     }
 
     /// Java `hasListener(ON_PLAYER_ITEM_ADD | ON_ITEM_CREATE, template)`.
@@ -263,10 +255,7 @@ impl QuestRegistry {
 
     /// Scripts with an `ON_ITEM_TALK` listener on item `id`.
     pub fn item_talk_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.item_talk
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.item_talk, id)
     }
 
     pub fn by_name(&self, name: &str) -> Option<Arc<dyn QuestScript>> {
@@ -311,153 +300,96 @@ impl QuestRegistry {
 
     /// Scripts listing `npc_id` as a talk NPC (the quest-window set).
     pub fn talk_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.talk
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.talk, npc_id)
     }
 
     /// Scripts listing `npc_id` as a kill NPC.
     pub fn kill_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.kill
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.kill, npc_id)
     }
 
     /// Scripts listing `npc_id` as an attack NPC.
     pub fn attack_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.attack
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.attack, npc_id)
     }
 
     /// Scripts listing `npc_id` as a skill-see NPC.
     pub fn skill_see_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.skill_see
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.skill_see, npc_id)
     }
 
     /// Scripts listing `npc_id` as an aggro-range-enter NPC.
     pub fn aggro_enter_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.aggro_enter
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.aggro_enter, npc_id)
     }
 
     /// Scripts listing `npc_id` as an `onNpcHate` NPC.
     pub fn npc_hate_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.npc_hate
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.npc_hate, npc_id)
     }
 
     /// Scripts listing `npc_id` as an `onSummonSpawn` summon.
     pub fn summon_spawn_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.summon_spawn
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.summon_spawn, npc_id)
     }
 
     /// Scripts listing `npc_id` as a spell-finished NPC.
     pub fn spell_finished_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.spell_finished
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.spell_finished, npc_id)
     }
 
     /// Scripts listing `npc_id` as a creature-see NPC.
     pub fn creature_see_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.creature_see
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.creature_see, npc_id)
     }
 
     /// Scripts listing `npc_id` as a move-finished NPC.
     pub fn trap_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.traps
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.traps, id)
     }
 
     pub fn move_finished_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.move_finished
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.move_finished, id)
     }
 
     /// Scripts listing `npc_id` as a node-arrived NPC.
     pub fn node_arrived_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.node_arrived
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.node_arrived, id)
     }
 
     /// Scripts listing `npc_id` as a route-finished NPC.
     pub fn route_finished_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.route_finished
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.route_finished, id)
     }
 
     /// Scripts with an `ON_NPC_MENU_SELECT` listener on NPC `id`.
     pub fn menu_select_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.menu_select
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.menu_select, id)
     }
 
     /// Scripts listening for entry into zone `id`.
     pub fn enter_zone_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.enter_zone
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.enter_zone, id)
     }
 
     /// Scripts listening for exit from zone `id`.
     pub fn exit_zone_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.exit_zone
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.exit_zone, id)
     }
 
     /// Scripts with an `ON_CREATURE_DAMAGE_RECEIVED` listener on `npc_id`.
     pub fn damage_received_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.damage_received
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.damage_received, id)
     }
 
     /// Scripts whose `InstanceScript.onEnter` serves template `id`.
     pub fn instance_enter_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.instance_enter
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.instance_enter, id)
     }
 
     /// Scripts with an `ON_CREATURE_DEATH` listener on `npc_id`.
     pub fn creature_death_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.creature_death
-            .get(&id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.creature_death, id)
     }
 
     /// Whether any script listens for entry into or exit from zone `id`.
@@ -482,10 +414,7 @@ impl QuestRegistry {
 
     /// Scripts listing `npc_id` as a spawn NPC.
     pub fn spawn_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
-        self.spawn
-            .get(&npc_id)
-            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
-            .unwrap_or_default()
+        self.listed(&self.spawn, npc_id)
     }
 
     /// Whether `npc_id` is a start NPC of the named script (the

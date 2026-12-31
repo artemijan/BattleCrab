@@ -33,7 +33,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use quick_xml::events::Event;
 use tracing::info;
 
-use super::item_data::kinds::CrystalType;
+use super::item_data::kinds::{CrystalType, EtcItemType};
 use super::item_data::slot_mask;
 use super::item_data::template::ItemTemplate;
 use crate::xml;
@@ -312,7 +312,7 @@ impl EnchantData {
     /// - the target's current level must be within `[minEnchant, maxEnchant)`;
     /// - the scroll's `targetGrade` must equal the target's `crystalTypePlus`.
     ///
-    /// `scroll_is_weapon` is the scroll template's `EtcItemType::is_enchant_weapon`.
+    /// `scroll_is_weapon` is the scroll template's `EnchantTraits::weapon`.
     pub fn is_target_valid(
         &self,
         scroll: &EnchantScroll,
@@ -346,30 +346,28 @@ impl EnchantData {
 
     /// Whether a support item is compatible with the scroll + target (Java
     /// `EnchantScroll.isValid`'s support branch + `AbstractEnchantItem.isValid`
-    /// on the support). The `*_flags` tuples are `(is_weapon, is_blessed,
-    /// is_giant)` from each item's `EtcItemType`; a standard scroll + a plain
-    /// `INC_PROP` support reduces to matching weapon/armor and the grade/range.
-    #[allow(clippy::too_many_arguments)]
+    /// on the support). For a standard scroll and a plain `INC_PROP` support it
+    /// reduces to matching weapon/armor and the grade/range.
     pub fn is_support_valid(
         &self,
-        scroll_flags: (bool, bool, bool, bool), // (is_weapon, is_blessed, is_blessed_down, is_giant)
+        scroll_type: EtcItemType,
         support: &EnchantSupport,
-        support_flags: (bool, bool, bool), // (is_weapon, is_blessed, is_giant)
+        support_type: EtcItemType,
         target: &ItemTemplate,
         target_enchant: i32,
         gates: TargetGates,
     ) -> bool {
-        let (scroll_weapon, scroll_blessed, _scroll_blessed_down, scroll_giant) = scroll_flags;
-        let (support_weapon, support_blessed, support_giant) = support_flags;
+        let scroll = scroll_type.enchant_traits();
+        let extra = support_type.enchant_traits();
         // `EnchantScroll.isValid`: the blessed and giant flags must agree
         // between scroll and support. `isBlessedDown()` takes no part, so a
         // blessed scroll takes a blessed support and a blessed-down scroll a
         // plain one.
-        if scroll_blessed != support_blessed || scroll_giant != support_giant {
+        if scroll.blessed != extra.blessed || scroll.giant != extra.giant {
             return false;
         }
         // A weapon support only fits a weapon scroll and vice-versa.
-        if support_weapon != scroll_weapon {
+        if extra.weapon != scroll.weapon {
             return false;
         }
         // `AbstractEnchantItem.isValid(item)` for the support itself. It
@@ -378,7 +376,7 @@ impl EnchantData {
         accepts_target(
             target,
             target_enchant,
-            support_weapon,
+            extra.weapon,
             support.min_enchant,
             support.max_enchant,
             support.target_grade,
@@ -601,7 +599,7 @@ fn build_support(e: &quick_xml::events::BytesStart) -> Option<EnchantSupport> {
         .unwrap_or(1);
     Some(EnchantSupport {
         id,
-        target_grade: CrystalType::from_name(attr(e, "targetGrade").as_deref()),
+        target_grade: crate::xml::attr_parse(e, "targetGrade").unwrap_or_default(),
         min_enchant: attr(e, "minEnchant")
             .and_then(|s| s.parse().ok())
             .unwrap_or(0),
@@ -627,7 +625,7 @@ fn build_scroll(e: &quick_xml::events::BytesStart) -> Option<EnchantScroll> {
         .unwrap_or(1);
     Some(EnchantScroll {
         id,
-        target_grade: CrystalType::from_name(attr(e, "targetGrade").as_deref()),
+        target_grade: crate::xml::attr_parse(e, "targetGrade").unwrap_or_default(),
         min_enchant: attr(e, "minEnchant")
             .and_then(|s| s.parse().ok())
             .unwrap_or(0),

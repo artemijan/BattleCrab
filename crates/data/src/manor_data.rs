@@ -26,23 +26,13 @@ pub struct Seed {
     /// `mature_Id` — the crop matured at the manor into the reward.
     pub mature_id: i32,
     pub level: i32,
+    /// `getReward(1)` and `getReward(2)`: the reward item ids.
     pub reward1: i32,
     pub reward2: i32,
     /// `alternative` — the alternative (higher-limit, lower-yield) seed line.
     pub alternative: bool,
     pub limit_seeds: i32,
     pub limit_crops: i32,
-}
-
-impl Seed {
-    /// `Seed.getReward(type)` — reward item id for type 1 or 2.
-    pub fn reward(&self, reward_type: i32) -> i32 {
-        if reward_type == 1 {
-            self.reward1
-        } else {
-            self.reward2
-        }
-    }
 }
 
 /// The seed catalogue keyed by castle id (Java `CastleManorManager._seeds`).
@@ -57,8 +47,7 @@ impl ManorData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        let content =
-            std::fs::read_to_string(format!("{file_path}{SEEDS_XML}")).unwrap_or_default();
+        let content = crate::xml::read_or_empty(file_path, SEEDS_XML);
         let by_castle = parse(&content);
         let total: usize = by_castle.values().map(Vec::len).sum();
         info!(
@@ -70,17 +59,12 @@ impl ManorData {
 
     #[doc(hidden)]
     pub fn empty() -> Self {
-        Self {
-            by_castle: FxHashMap::default(),
-        }
+        Self::default()
     }
 
     /// The seeds farmable at a castle's manor (Java `getSeedsForCastle`).
     pub fn seeds_for_castle(&self, castle_id: i32) -> &[Seed] {
-        self.by_castle
-            .get(&castle_id)
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+        self.by_castle.get(&castle_id).map_or(&[], Vec::as_slice)
     }
 
     /// The castle ids that offer a manor (Java `ExSendManorList` — every castle
@@ -116,23 +100,21 @@ impl ManorData {
             .find(|s| s.seed_id == seed_id)
     }
 
+    fn all_seeds(&self) -> impl Iterator<Item = &Seed> {
+        self.by_castle.values().flatten()
+    }
+
     /// Java global `getSeed(seedId)` — the seed with this id, regardless of
     /// castle (Java's `_seeds` map is keyed by seed id). Seed ids are unique
     /// across the catalogue, so the first match is the only one.
     pub fn seed_by_id(&self, seed_id: i32) -> Option<&Seed> {
-        self.by_castle
-            .values()
-            .flatten()
-            .find(|s| s.seed_id == seed_id)
+        self.all_seeds().find(|s| s.seed_id == seed_id)
     }
 
     /// Java global `getSeedByCrop(cropId)` — the first seed yielding this crop,
     /// regardless of castle (used to resolve a procure line's level/rewards).
     pub fn seed_by_crop(&self, crop_id: i32) -> Option<&Seed> {
-        self.by_castle
-            .values()
-            .flatten()
-            .find(|s| s.crop_id == crop_id)
+        self.all_seeds().find(|s| s.crop_id == crop_id)
     }
 
     #[doc(hidden)]
@@ -213,7 +195,7 @@ mod tests {
 
         let seed = m.seed(1, 10).expect("castle 1's seed");
         assert_eq!((seed.crop_id, seed.mature_id, seed.level), (50, 60, 5));
-        assert_eq!((seed.reward(1), seed.reward(2)), (70, 71));
+        assert_eq!((seed.reward1, seed.reward2), (70, 71));
         assert_eq!((seed.limit_seeds, seed.limit_crops), (8, 9));
         assert!(seed.alternative);
         assert!(!m.seed(2, 20).expect("castle 2's seed").alternative);

@@ -1,8 +1,7 @@
 //! Shortcut-panel and macro-list packets.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{Opcode, PacketWriter};
 
 /// The ITEM-arm tail shared by `ShortCutInit` and `ShortCutRegister`:
 /// augmentation option 1/2 + visual id of the item the shortcut names, as
@@ -21,8 +20,7 @@ pub fn shortcut_init(
     item_tail: impl Fn(i32) -> [i32; 3],
 ) -> Vec<u8> {
     use data::model::shortcut::ShortcutType;
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SHORT_CUT_INIT);
+    let mut w = opcodes::SHORT_CUT_INIT.writer();
     w.write_i32(shortcuts.0.len() as i32);
     for sc in shortcuts.0.values() {
         w.write_i32(sc.kind.ordinal());
@@ -65,8 +63,7 @@ pub fn shortcut_register(
     item_tail: impl Fn(i32) -> [i32; 3],
 ) -> Vec<u8> {
     use data::model::shortcut::ShortcutType;
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SHORT_CUT_REGISTER);
+    let mut w = opcodes::SHORT_CUT_REGISTER.writer();
     w.write_i32(sc.kind.ordinal());
     w.write_i32(sc.client_slot());
     match sc.kind {
@@ -110,9 +107,12 @@ pub fn send_macro_list(
     update: data::model::shortcut::MacroUpdateType,
 ) -> Vec<u8> {
     use data::model::shortcut::MacroUpdateType;
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::MACRO_LIST);
-    w.write_u8(update.id());
+    let mut w = opcodes::MACRO_LIST.writer();
+    w.write_u8(match update {
+        MacroUpdateType::Add | MacroUpdateType::List => 1,
+        MacroUpdateType::Modify => 2,
+        MacroUpdateType::Delete => 0,
+    });
     // Modified, created or deleted macro's id; 0 for LIST entries.
     w.write_i32(if update != MacroUpdateType::List {
         macro_.map_or(0, |m| m.id)

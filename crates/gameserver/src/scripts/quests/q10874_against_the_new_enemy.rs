@@ -4,6 +4,12 @@
 //! their like for Sporcha, and Leona's certificate, once, from 103 while
 //! Lionel's fourth test is on. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, Holds, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Meets, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
@@ -26,6 +32,25 @@ const PROOF_OF_QUALIFICATION_NEEDED: i32 = 10000;
 fn proofs_full(ctx: &QuestCtx) -> bool {
     ctx.quest_items_count(PROOF_OF_QUALIFICATION) >= i64::from(PROOF_OF_QUALIFICATION_NEEDED)
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34230-00.html"),
+    (Begun("Q10873_ExaltedReachingAnotherLevel"), "34230-00.html"),
+    (Holds(LIONEL_HUNTERS_LIST_PART_4.0, 1), "34230-00.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (CAPTAIN_SPORCHA, Created, "34230-01.htm"),
+    (CAPTAIN_SPORCHA, Meets(proofs_full), "34230-07.html"),
+    (CAPTAIN_SPORCHA, At(1), "34230-06.html"),
+    (CAPTAIN_SPORCHA, Started, "34230-07.html"),
+    (LEONA_BLACKBIRD, At(1), "31595-00.html"),
+    (LEONA_BLACKBIRD, At(2), "31595-01.htm"),
+    (LEONA_BLACKBIRD, At(3), "31595-05.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10874AgainstTheNewEnemy;
 
@@ -58,11 +83,8 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
         &[PROOF_OF_QUALIFICATION]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || ctx.other_quest_cond("Q10873_ExaltedReachingAnotherLevel") == 0
-            || !(ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_4.0) > 0))
-            .then(|| "34230-00.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -106,21 +128,8 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (CAPTAIN_SPORCHA, _) if ctx.is_created() => "34230-01.htm",
-            (CAPTAIN_SPORCHA, 1) if ctx.is_started() && !proofs_full(ctx) => "34230-06.html",
-            (CAPTAIN_SPORCHA, _) if ctx.is_started() => "34230-07.html",
-            (LEONA_BLACKBIRD, 1) if ctx.is_started() => "31595-00.html",
-            (LEONA_BLACKBIRD, 2) if ctx.is_started() => "31595-01.htm",
-            (LEONA_BLACKBIRD, 3) if ctx.is_started() => "31595-05.htm",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

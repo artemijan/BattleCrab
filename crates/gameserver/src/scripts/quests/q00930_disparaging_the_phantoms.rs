@@ -6,9 +6,13 @@
 //! clan trusts least. F176 on the start button. F237: the larger missions
 //! could be taken by a forged button, or changed for another once under way.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::game_loop::quests::tables::{
+    Cond::{FactionLevel, Finished, MinLevel},
+    StartRule,
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::faction_daily::{Missions, NO_BONUS};
 use data::enums::Faction;
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const SPORCHA: i32 = 34230;
@@ -30,16 +34,32 @@ const INTERMEDIATE_SUPPLY_BOX: i32 = 47357;
 const ADVANCED_SUPPLY_BOX: i32 = 47358;
 const MIN_LEVEL: i32 = 99;
 
-fn trust(ctx: &QuestCtx) -> i32 {
-    ctx.faction_level(Faction::BlackbirdClan)
-}
-fn missions(ctx: &QuestCtx) -> &'static str {
-    match trust(ctx) {
-        ..5 => "34230-04.htm",
-        _ => "34230-04a.htm",
-    }
-}
 const KILLED: &str = "killed_23389";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34230-00.htm"),
+    (Finished("Q10457_KefensisIllusion"), "34230-00.htm"),
+    (FactionLevel(Faction::BlackbirdClan, 4), "34230-00.htm"),
+];
+
+/// The missions, and what they pay.
+const MISSIONS: Missions = Missions {
+    faction: Faction::BlackbirdClan,
+    npc: SPORCHA,
+    payer: SPORCHA,
+    larger_from: &[5],
+    min_level: MIN_LEVEL,
+    boxes: [
+        BASIC_SUPPLY_BOX,
+        INTERMEDIATE_SUPPLY_BOX,
+        ADVANCED_SUPPLY_BOX,
+    ],
+    exp: 12_113_489_880,
+    sp: 12_113_460,
+    bonus: NO_BONUS,
+};
+
 pub struct Q00930DisparagingThePhantoms;
 
 impl QuestScript for Q00930DisparagingThePhantoms {
@@ -82,95 +102,16 @@ impl QuestScript for Q00930DisparagingThePhantoms {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed("Q10457_KefensisIllusion")
-            || ctx.faction_level(Faction::BlackbirdClan) < 4)
-            .then(|| "34230-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34230-02.htm" | "34230-03.htm" | "34230-04.htm" | "34230-04a.htm"
-            | "34230-06.html" | "34230-06a.html" => {}
-            "select_mission" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                return Some(missions(ctx).to_string());
-            }
-            "return" => {
-                return Some(missions(ctx).to_string());
-            }
-            "34230-07.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "34230-07a.html" if ctx.is_cond(1) && trust(ctx) >= 5 => {
-                ctx.set_cond(3, true);
-            }
-            "34230-10.html" if ctx.cond() > 3 => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                let size = ctx.cond() - 3;
-                let (rare, some, most) = match size {
-                    1 => (
-                        ADVANCED_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                        BASIC_SUPPLY_BOX,
-                    ),
-                    _ => (
-                        ADVANCED_SUPPLY_BOX,
-                        BASIC_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                    ),
-                };
-                let prize = match ctx.roll(100) {
-                    ..2 => rare,
-                    2..20 => some,
-                    _ => most,
-                };
-                ctx.give_items(prize, 1);
-                ctx.add_exp_and_sp(
-                    12_113_489_880 * i64::from(size),
-                    12_113_460 * i64::from(size),
-                );
-                ctx.add_faction_points(Faction::BlackbirdClan, 100 * size);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+        MISSIONS.on_event(ctx, event)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34230-01.htm",
-            (_, 1) if ctx.is_started() => missions(ctx),
-            (_, 2) if ctx.is_started() => "34230-08.html",
-            (_, 3) if ctx.is_started() => "34230-08a.html",
-            (_, _) if ctx.is_started() => "34230-09.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        MISSIONS.on_talk(ctx)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

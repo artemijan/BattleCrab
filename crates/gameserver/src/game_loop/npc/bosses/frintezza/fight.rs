@@ -3,14 +3,15 @@
 
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
+use data::model::npc::Npc;
 
 use super::scarlet_ai::arm_scarlet_ai;
 use super::{
     DEMON_IDS, FIRST_MORPH_SKILL, FIRST_ROOM_DOORS, FIRST_ROUTE_DOORS, MORPH_CAMERA,
     MOURNFUL_CHORALE_PRELUDE, PORTRAIT_IDS, PORTRAIT_SPAWNS, PRELUDE_SKILL, SCARLET_POS, SCARLET1,
     SCARLET2, SECOND_ROOM_DOORS, SECOND_ROUTE_DOORS, SECOND_SCARLET_WEAPON, STEP_FIRST_MORPH,
-    STEP_SECOND_MORPH, admin_flags, alive_in_instance, camera, disable_players, enable_players,
-    instance_members, open_doors, set_frozen, social, spawn_frozen, var_oid,
+    STEP_SECOND_MORPH, alive_in_instance, camera, instance_members, open_doors, set_frozen,
+    set_players_frozen, social, spawn_frozen, var_oid,
 };
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
@@ -109,10 +110,8 @@ pub(super) fn hold_weapon(world: &mut World, oid: i32, item_id: i32, left_hand: 
 }
 
 fn schedule_finish(world: &mut World, instance_id: i32, step: u8, delay_ms: u64) {
-    world.scheduler.schedule(
-        world.tick + ms_to_ticks(delay_ms).max(1),
-        ScheduledTask::FrintezzaFinish { instance_id, step },
-    );
+    let task = ScheduledTask::FrintezzaFinish { instance_id, step };
+    world.schedule_in(ms_to_ticks(delay_ms).max(1), task);
 }
 
 /// The finish cinematic, Java's `FINISH_CAMERA_1` .. `_5`: two shots of the
@@ -235,7 +234,7 @@ pub(crate) fn handle_finish_step(world: &mut World, instance_id: i32, step: u8) 
             ] {
                 open_doors(world, instance_id, group);
             }
-            enable_players(world, instance_id);
+            set_players_frozen(world, instance_id, false);
             world.instances.set_var(instance_id, "cleared", 1);
         }
         _ => {}
@@ -263,7 +262,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
         // SCARLET_SECOND_MORPH: the party, the demons and Scarlet freeze; the
         // song is cut and its 90 s timer starts over.
         STEP_SECOND_MORPH => {
-            disable_players(world, instance_id);
+            set_players_frozen(world, instance_id, true);
             set_demons_frozen(world, instance_id, true);
             if scarlet != 0 {
                 crate::game_loop::combat::abort_attack(world, scarlet);
@@ -498,7 +497,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
             if scarlet != 0 {
                 set_frozen(world, scarlet, false, false);
             }
-            enable_players(world, instance_id);
+            set_players_frozen(world, instance_id, false);
             set_demons_frozen(world, instance_id, false);
             play_song(world, instance_id);
         }
@@ -519,7 +518,7 @@ fn facing_heading(heading: i32) -> i32 {
 /// `deactivateDemons` / `activateDemons`: rooted and silenced, or free.
 fn set_demons_frozen(world: &mut World, instance_id: i32, frozen: bool) {
     for demon in alive_in_instance(world, instance_id, &DEMON_IDS) {
-        let invul = admin_flags(world, demon).invul;
+        let invul = world.admin_flags(demon).invul;
         set_frozen(world, demon, frozen, invul);
     }
 }
@@ -533,19 +532,12 @@ pub(crate) fn handle_fight_step(world: &mut World, instance_id: i32, step: u8) {
 }
 
 fn schedule_fight(world: &mut World, instance_id: i32, step: u8, delay_ms: u64) {
-    world.scheduler.schedule(
-        world.tick + ms_to_ticks(delay_ms).max(1),
-        ScheduledTask::FrintezzaFight { instance_id, step },
-    );
+    let task = ScheduledTask::FrintezzaFight { instance_id, step };
+    world.schedule_in(ms_to_ticks(delay_ms).max(1), task);
 }
 
 fn set_script_value(world: &mut World, oid: i32, value: i32) {
-    if let Some(n) = world
-        .objects
-        .get_component_mut::<data::model::npc::Npc>(&oid)
-    {
-        n.script_value = value;
-    }
+    world.comp_edit(oid, |n: &mut Npc| n.script_value = value);
 }
 
 // ---------------------------------------------------------------------------
@@ -577,10 +569,8 @@ pub(super) fn schedule_song(world: &mut World, instance_id: i32) {
 }
 
 pub(super) fn schedule_demons(world: &mut World, instance_id: i32) {
-    world.scheduler.schedule(
-        world.tick + ms_to_ticks(DEMON_INTERVAL_MS),
-        ScheduledTask::FrintezzaDemons { instance_id },
-    );
+    let task = ScheduledTask::FrintezzaDemons { instance_id };
+    world.schedule_in(ms_to_ticks(DEMON_INTERVAL_MS), task);
 }
 
 /// The `PLAY_RANDOM_SONG` **timer**: play a song, then re-arm while the fight

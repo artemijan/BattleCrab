@@ -5,6 +5,7 @@
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::world::World;
 use data::GameData;
 use data::model::Player;
@@ -140,12 +141,7 @@ pub(crate) fn siege_regen_modifier(world: &World, object_id: i32) -> f64 {
         return 1.0;
     };
     // `getTemplate().getCollisionRadius()` is an int.
-    let radius = |oid: i32| {
-        world
-            .objects
-            .get_component::<data::model::components::space::Collision>(&oid)
-            .map_or(0.0, |c| c.radius.trunc())
-    };
+    let radius = |oid: i32| collision_radius(world, oid).trunc();
     let in_range = siege
         .flags
         .iter()

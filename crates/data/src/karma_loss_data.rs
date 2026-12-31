@@ -10,7 +10,6 @@
 //! `getModifier` answers a level at or past the bound with the last slot.
 
 use crate::level_table::LevelTable;
-use tracing::info;
 
 pub const KARMA_LOSS_FILE: &str = "data/stats/players/karmaLoss.xml";
 
@@ -34,11 +33,16 @@ impl KarmaLossData {
 
     /// `player_maximum_level` is Java's `PlayerConfig.PLAYER_MAXIMUM_LEVEL`,
     /// already incremented.
-    pub fn load_from_with(file_path: &str, player_maximum_level: i32) -> Self {
-        let content = crate::xml::read_required("KarmaLossData", file_path, KARMA_LOSS_FILE);
-        let modifiers = LevelTable::parse(&content, "modifier", player_maximum_level);
-        info!("KarmaLossData: Loaded {} modifiers.", modifiers.last());
-        Self { modifiers }
+    pub fn load_from_with(root: &str, player_maximum_level: i32) -> Self {
+        let content = crate::xml::read_required("KarmaLossData", root, KARMA_LOSS_FILE);
+        Self {
+            modifiers: LevelTable::load(
+                "KarmaLossData",
+                &content,
+                "modifier",
+                player_maximum_level,
+            ),
+        }
     }
 
     /// Java `KarmaLossData.getModifier(level)`: at or past the bound, the last

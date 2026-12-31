@@ -13,6 +13,10 @@
 //! (Belkadhi), claimed that NPC and woke Narsides from it; the port takes
 //! it only at the device.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10776_TheWrathOfTheGiants";
@@ -31,6 +35,16 @@ const MINIONS_LOC: [(i32, i32, i32, i32); 2] =
 const MIN_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
 const CURSED_ERTHEIA_I_WILL_KILL_YOU_ALL: i32 = 1802542;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "30485-00.htm"),
+    (MinLevel(MIN_LEVEL), "30485-00.htm"),
+    (
+        Finished(super::q10775_in_search_of_an_ancient_giant::QUEST_NAME),
+        "30485-00.htm",
+    ),
+];
 
 pub struct Q10776TheWrathOfTheGiants;
 
@@ -67,13 +81,8 @@ impl QuestScript for Q10776TheWrathOfTheGiants {
         &[REGENERATION_DEVICE_CORE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let refused = ctx.player_race() != ERTHEIA
-            || ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10775_in_search_of_an_ancient_giant::QUEST_NAME,
-            );
-        refused.then(|| "30485-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -85,15 +94,7 @@ impl QuestScript for Q10776TheWrathOfTheGiants {
         match event {
             "30485-02.htm" | "33992-02.html" | "33992-03.html" | "30485-07.html" => {}
             "30485-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(REGENERATION_DEVICE_CORE, 1);
                 }
             }

@@ -501,12 +501,8 @@ fn guards_follow(world: &mut World, npc_oid: i32, attacker_oid: i32, folk: bool)
 /// guards around it. `Defender.addDamageHate` ignores a `Defender`
 /// attacker. The port gave the struck guard its blow's hate only.
 fn defenders_follow(world: &mut World, npc_oid: i32, attacker_oid: i32) {
-    let is_defender = |world: &World, oid: i32| {
-        world
-            .objects
-            .get_component::<Npc>(&oid)
-            .is_some_and(|n| n.is_defender(&world.data))
-    };
+    let is_defender =
+        |world: &World, oid: i32| world.comp_is::<Npc>(oid, |n| n.is_defender(&world.data));
     if attacker_oid != npc_oid && is_defender(world, npc_oid) && !is_defender(world, attacker_oid) {
         let defenders = match (
             crate::game_loop::space::position::region_cell_of(world, npc_oid),

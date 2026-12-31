@@ -5,6 +5,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
+use data::skill_tree::AcquireSkillType;
 
 const AVANT_GARDE: i32 = 32323;
 const TRANSFORMATION_ITEMS: i32 = 32323001;
@@ -47,7 +48,7 @@ impl QuestScript for AvantGarde {
             }
             "LearnTransformationSkill" => {
                 if acquire::can_transform(ctx.world, ctx.player) {
-                    acquire::show_transform_skill_list(ctx.world, ctx.player);
+                    acquire::show_list_of(ctx.world, ctx.player, AcquireSkillType::Transform);
                     None
                 } else {
                     Some("32323-03.html".into())

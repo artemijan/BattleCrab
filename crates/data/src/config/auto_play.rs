@@ -6,9 +6,7 @@
 
 use rustc_hash::FxHashSet;
 
-use commons::config::PropertiesParser;
-
-pub const AUTO_PLAY_CONFIG_FILE: &str = "config/Custom/AutoPlay.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone)]
 pub struct AutoPlayConfig {
@@ -63,19 +61,12 @@ impl Default for AutoPlayConfig {
     }
 }
 
-impl AutoPlayConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, AUTO_PLAY_CONFIG_FILE))
-    }
+impl IniSection for AutoPlayConfig {
+    const FILE: &'static str = "config/Custom/AutoPlay.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
-        let ids = |key: &str| {
-            p.get_string(key, "")
-                .split(',')
-                .filter_map(|v| v.trim().parse().ok())
-                .collect()
-        };
+        let ids = |key: &str| p.get_list(key, "", ',');
         Self {
             enabled: p.get_bool("EnableAutoPlay", d.enabled),
             potion: p.get_bool("EnableAutoPotion", d.potion),

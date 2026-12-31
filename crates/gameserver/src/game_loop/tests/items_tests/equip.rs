@@ -635,5 +635,5 @@ fn a_non_hero_s_hero_item_is_unworn_at_login() {
 /// `WeaponType.ETC` is its own type with its own trait, not FIST's.
 #[test]
 fn etc_weapons_keep_their_type() {
-    assert_eq!(WeaponType::from_name("ETC"), WeaponType::Etc);
+    assert_eq!("ETC".parse(), Ok(WeaponType::Etc));
 }

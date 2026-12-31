@@ -1,8 +1,11 @@
 //! The Royal Training Camp's server packets. The flow is in
 //! `game_loop::character::training_camp`.
 
-use super::ex;
 use super::opcodes;
+use commons::network::{
+    Field::{F64, I32},
+    Opcode,
+};
 
 /// `ExTrainingZone_Admission`: minutes trained so far, seconds left, and the
 /// exp and sp a minute of training is worth.
@@ -12,15 +15,15 @@ pub fn ex_training_zone_admission(
     max_exp: f64,
     max_sp: f64,
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_TRAINING_ZONE_ADMISSION);
-    w.write_i32(elapsed_minutes as i32);
-    w.write_i32(remaining_seconds as i32);
-    w.write_f64(max_exp);
-    w.write_f64(max_sp);
-    w.into_bytes()
+    opcodes::EX_TRAINING_ZONE_ADMISSION.packet(&[
+        I32(elapsed_minutes as i32),
+        I32(remaining_seconds as i32),
+        F64(max_exp),
+        F64(max_sp),
+    ])
 }
 
 /// `ExTrainingZone_Leaving`.
 pub fn ex_training_zone_leaving() -> Vec<u8> {
-    ex(opcodes::EX_TRAINING_ZONE_LEAVING).into_bytes()
+    opcodes::EX_TRAINING_ZONE_LEAVING.packet(&[])
 }

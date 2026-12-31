@@ -10,7 +10,12 @@
 //! button checks nothing; the port checks the level band and the subclass.
 //! Round 22: Shuvann's and Mathias's buttons answer at their own NPC.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Levels, MainClass},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10405_kartias_seed::FIELDS_OF_MASSACRE_MONSTERS;
 use data::model::quest::state;
 
@@ -20,6 +25,12 @@ const MATHIAS: i32 = 31340;
 const SLAUGHTERER_MARK: i32 = 47053;
 const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 64;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "petterzan_q0748_02.htm"),
+    (MainClass, "petterzan_q0748_03.htm"),
+];
 
 pub struct Q00748EndlessRevenge;
 
@@ -46,12 +57,8 @@ impl QuestScript for Q00748EndlessRevenge {
         &[SLAUGHTERER_MARK]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "petterzan_q0748_02.htm") {
-            return Some(html);
-        }
-        ctx.is_subclass_active()
-            .then(|| "petterzan_q0748_03.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -117,12 +124,6 @@ impl QuestScript for Q00748EndlessRevenge {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_started()
-            && ctx.is_cond(2)
-            && ctx.give_item_randomly(SLAUGHTERER_MARK, 1, 200, 1.0, true)
-        {
-            ctx.set_cond(3, true);
-        }
+        kills::collect(ctx, 2, (SLAUGHTERER_MARK, 200, 1.0), true);
     }
 }

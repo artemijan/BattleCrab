@@ -22,7 +22,7 @@ use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_2d;
 use crate::game_loop::space::position::pos_of;
-use crate::game_loop::space::zones::players_in_zone;
+use crate::game_loop::space::zones::open_world_players_in_zone;
 use crate::game_loop::world::World;
 use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 use data::model::components::player::AdminFlags;
@@ -194,9 +194,7 @@ fn step(number: i32) -> (&'static [Shot], u64) {
 }
 
 fn inside(world: &World) -> Vec<i32> {
-    let mut players = players_in_zone(world, BELETH_CHAMBER);
-    players.retain(|&p| instance_of(world, p) == 0);
-    players
+    open_world_players_in_zone(world, BELETH_CHAMBER)
 }
 
 fn broadcast(world: &World, pkt: &[u8]) {

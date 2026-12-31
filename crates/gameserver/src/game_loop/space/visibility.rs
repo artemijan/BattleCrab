@@ -33,7 +33,9 @@ fn describe_state(
 ) {
     if let Some(Movement(m)) = movement {
         observer.send(server_packets::move_to_location(
-            object_id, m.dest_x, m.dest_y, m.dest_z, pos.x, pos.y, pos.z,
+            object_id,
+            (m.dest_x, m.dest_y, m.dest_z),
+            (pos.x, pos.y, pos.z),
         ));
     }
 }
@@ -1228,7 +1230,7 @@ pub(crate) fn movement_tick(world: &mut World) {
                 crate::game_loop::combat::set_player_idle_intention(world, *id);
             }
         }
-        crate::game_loop::social::couple_action::on_arrived(world, *id);
+        crate::game_loop::social::couple_action::on_next_action(world, *id, false);
         crate::game_loop::character::sit_stand::on_arrived(world, *id);
         // The keyboard walk ends with its walk (F269).
         if let Some(p) = world.objects.get_component_mut::<data::model::Player>(id) {
@@ -1257,7 +1259,9 @@ pub(crate) fn announce_route_point(world: &mut World, id: i32) {
         return;
     };
     let pkt = server_packets::move_to_location(
-        id, m.dest_x, m.dest_y, m.dest_z, m.start_x, m.start_y, m.start_z,
+        id,
+        (m.dest_x, m.dest_y, m.dest_z),
+        (m.start_x, m.start_y, m.start_z),
     );
     let ticks = m.total_ticks;
     broadcast::broadcast_including_self(world, id, &pkt);
@@ -1287,8 +1291,7 @@ pub(crate) fn broadcast_move_to_location(world: &World, id: i32) {
         },
     );
     let is_player = world.objects.has_component::<data::model::Player>(&id);
-    let to_location =
-        || server_packets::move_to_location(id, dest.0, dest.1, dest.2, pos.x, pos.y, pos.z);
+    let to_location = || server_packets::move_to_location(id, dest, (pos.x, pos.y, pos.z));
     if is_player {
         broadcast::broadcast_including_self(world, id, &to_location());
         return;
@@ -1438,16 +1441,16 @@ fn vehicles_visible_from(
     region: data::model::region::RegionKey,
 ) -> Vec<(i32, Vec<Vec<u8>>)> {
     use crate::game_loop::space::{airships, boats, shuttles};
-    airships::visible_from(world, region)
+    boats::seen_from(world, &world.air_ships, region)
         .into_iter()
         .map(|s| (s, airships::description(world, s)))
         .chain(
-            boats::visible_from(world, region)
+            boats::seen_from(world, &world.boats, region)
                 .into_iter()
                 .map(|b| (b, boats::description(world, b))),
         )
         .chain(
-            shuttles::visible_from(world, region)
+            boats::seen_from(world, &world.shuttles, region)
                 .into_iter()
                 .map(|s| (s, shuttles::description(world, s))),
         )

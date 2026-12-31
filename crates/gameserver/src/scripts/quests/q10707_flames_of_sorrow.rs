@@ -9,6 +9,12 @@
 //! warning fire. F176: Leo's start button checks nothing; the port checks
 //! his offer.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED,
+    Cond::{Finished, Levels},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -27,6 +33,23 @@ const MAX_LEVEL: i32 = 51;
 const WE_WILL_NOT_TURN_BACK: i32 = 1802667;
 const THE_WAR_IS_NOT_YET_OVER: i32 = 1802666;
 const THANK_YOU_DELIVER_THIS_MARK_OF_GRATITUDE_TO_LEO: i32 = 1802659;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33863-07.htm"),
+    (
+        Finished(super::q10395_not_a_traitor::QUEST_NAME),
+        "33863-07.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (LEO, Created, "33863-01.htm"),
+    (LEO, At(1), "33863-04.html"),
+    (LEO, At(2), "33863-05.html"),
+    (LEO, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10707FlamesOfSorrow;
 
@@ -56,12 +79,8 @@ impl QuestScript for Q10707FlamesOfSorrow {
         &[MARK]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33863-07.htm") {
-            return Some(html);
-        }
-        (!ctx.other_quest_completed(crate::scripts::quests::q10395_not_a_traitor::QUEST_NAME))
-            .then(|| "33863-07.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -71,14 +90,7 @@ impl QuestScript for Q10707FlamesOfSorrow {
         match event {
             "33863-02.htm" => Some(event.to_string()),
             "33863-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 Some(event.to_string())
             }
             "33863-06.html" if ctx.is_cond(2) => {
@@ -108,22 +120,8 @@ impl QuestScript for Q10707FlamesOfSorrow {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.npc_id != LEO {
-            None
-        } else if ctx.is_created() {
-            Some("33863-01.htm")
-        } else if ctx.is_started() {
-            match ctx.cond() {
-                1 => Some("33863-04.html"),
-                2 => Some("33863-05.html"),
-                _ => None,
-            }
-        } else {
-            return Some(ctx.already_completed_html());
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

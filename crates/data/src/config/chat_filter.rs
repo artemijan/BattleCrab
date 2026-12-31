@@ -16,6 +16,7 @@
 //! ported anyway, per the standing rule that a disabled flag is not a reason to
 //! skip a port.
 
+use super::general::general_ini;
 use rustc_hash::FxHashSet;
 
 use commons::config::PropertiesParser;
@@ -46,13 +47,8 @@ pub struct ChatFilterConfig {
 
 impl ChatFilterConfig {
     pub fn load_from(root: &str) -> Self {
-        let p = PropertiesParser::load_rel(root, super::general::GENERAL_CONFIG_FILE);
-        let words =
-            std::fs::read_to_string(format!("{root}{CHAT_FILTER_FILE}")).unwrap_or_else(|e| {
-                tracing::warn!("Error while loading chat filter words: {e}");
-                String::new()
-            });
-        Self::from_parts(&p, &words)
+        let words = crate::xml::read_or_warn("ChatFilter", root, CHAT_FILTER_FILE);
+        Self::from_parts(&general_ini(root), &words)
     }
 
     pub fn from_parts(p: &PropertiesParser, filter_file: &str) -> Self {
@@ -115,7 +111,7 @@ fn parse_ban_channels(raw: &str) -> FxHashSet<ChatType> {
     raw.split(';')
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .filter_map(|name| match chat_type_by_java_name(name) {
+        .filter_map(|name| match name.parse().ok() {
             Some(t) => Some(t),
             None => {
                 tracing::warn!("BanChatChannels: no such chat channel '{name}' — ignored.");
@@ -123,38 +119,6 @@ fn parse_ban_channels(raw: &str) -> FxHashSet<ChatType> {
             }
         })
         .collect()
-}
-
-/// Java's `ChatType` constant names, which are what the ini spells.
-///
-/// **This must cover every name the shipped ini uses.** Java resolves them with
-/// `Enum.valueOf(ChatType.class, chatId)` under a `catch (NumberFormatException)`
-/// — which does *not* catch the `IllegalArgumentException` a bad name throws —
-/// so upstream an unknown channel aborts config loading outright. Warning and
-/// skipping is the gentler deviation, but it means a name missing from this map
-/// silently drops a channel from the ban list instead of failing loudly:
-/// `WORLD` was missing until the world-chat port, so a chat-banned player got
-/// no prohibition notice on it.
-fn chat_type_by_java_name(name: &str) -> Option<ChatType> {
-    Some(match name {
-        "GENERAL" => ChatType::General,
-        "SHOUT" => ChatType::Shout,
-        "WHISPER" | "TELL" => ChatType::Whisper,
-        "PARTY" => ChatType::Party,
-        "CLAN" => ChatType::Clan,
-        "PETITION_PLAYER" => ChatType::PetitionPlayer,
-        "PETITION_GM" => ChatType::PetitionGm,
-        "TRADE" => ChatType::Trade,
-        "ALLIANCE" => ChatType::Alliance,
-        "ANNOUNCEMENT" => ChatType::Announcement,
-        "BOAT" => ChatType::Boat,
-        "PARTYMATCH_ROOM" => ChatType::PartyMatchRoom,
-        "PARTYROOM_COMMANDER" => ChatType::PartyroomCommander,
-        "PARTYROOM_ALL" => ChatType::PartyroomAll,
-        "HERO_VOICE" => ChatType::HeroVoice,
-        "WORLD" => ChatType::World,
-        _ => return None,
-    })
 }
 
 #[cfg(test)]

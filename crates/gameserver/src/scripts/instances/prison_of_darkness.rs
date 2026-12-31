@@ -110,7 +110,7 @@ fn send(ctx: &mut QuestCtx, player: i32, (x, y, z): Spot) {
     teleport_player(ctx.world, player, x, y, z);
 }
 
-fn announce(ctx: &QuestCtx, world: i32, line: i32) {
+fn announce(ctx: &mut QuestCtx, world: i32, line: i32) {
     ctx.instance_screen_message_npc_string(world, line, TOP_CENTER, 4000, false, &[]);
 }
 

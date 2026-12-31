@@ -39,7 +39,7 @@ pub struct PledgeSkillLearn {
     pub level_up_sp: i64,
 }
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct PledgeSkillTreeData {
     /// Java `_pledgeSkillTree`.
     pledge: Vec<PledgeSkillLearn>,
@@ -78,10 +78,7 @@ impl PledgeSkillTreeData {
 
     #[doc(hidden)]
     pub fn empty() -> Self {
-        Self {
-            pledge: Vec::new(),
-            sub_pledge: Vec::new(),
-        }
+        Self::default()
     }
 
     #[doc(hidden)]
@@ -159,6 +156,14 @@ impl PledgeSkillTreeData {
             .find(|l| l.skill_id == skill_id && l.skill_level == skill_level)
     }
 
+    /// An entry of either tree, the pledge tree first.
+    fn any_skill(&self, skill_id: i32, skill_level: i32) -> Option<&PledgeSkillLearn> {
+        self.pledge
+            .iter()
+            .chain(&self.sub_pledge)
+            .find(|l| l.skill_id == skill_id && l.skill_level == skill_level)
+    }
+
     /// Java `addSkillEffects`'s per-skill gate: the `<socialClass>` ordinal a
     /// member must reach (as `pledgeClass + 1 >= ordinal`) to receive clan skill
     /// `(id, level)`. `None` = no gate (every member gets it) — covering both an
@@ -166,20 +171,13 @@ impl PledgeSkillTreeData {
     /// `skillLearn == null || getSocialClass() == null`). Searched in the pledge
     /// tree first, then the sub-pledge tree.
     pub fn social_class_of(&self, skill_id: i32, skill_level: i32) -> Option<u8> {
-        self.pledge
-            .iter()
-            .chain(self.sub_pledge.iter())
-            .find(|l| l.skill_id == skill_id && l.skill_level == skill_level)
-            .and_then(|l| l.social_class)
+        self.any_skill(skill_id, skill_level)?.social_class
     }
 
     /// Java `SkillTreeData.isClanSkill(id, lvl)`: in the pledge or the
     /// sub-pledge tree.
     pub fn is_clan_skill(&self, skill_id: i32, skill_level: i32) -> bool {
-        self.pledge
-            .iter()
-            .chain(self.sub_pledge.iter())
-            .any(|l| l.skill_id == skill_id && l.skill_level == skill_level)
+        self.any_skill(skill_id, skill_level).is_some()
     }
 
     /// Whether `skill_id` is a residence skill (`residenceSkill="true"` in the

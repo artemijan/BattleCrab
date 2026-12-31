@@ -175,12 +175,7 @@ pub(crate) fn live_pack(world: &World, master_oid: i32) -> Vec<i32> {
         .0
         .iter()
         .copied()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<Vitals>(oid)
-                .is_some_and(|v| !v.dead)
-        })
+        .filter(|oid| !is_dead(world, *oid))
         .collect()
 }
 
@@ -359,9 +354,7 @@ pub(crate) fn on_minion_die(world: &mut World, minion_oid: i32) {
 /// Whether a `MinionRespawnTask` holds this minion: its decay takes it out
 /// of the world and keeps the object.
 pub(crate) fn respawn_pending(world: &World, npc_oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<MinionRespawnPending>(&npc_oid)
+    world.has::<MinionRespawnPending>(npc_oid)
 }
 
 /// `Monster.deleteMe` → `onMinionDie(this, 0)`: the minion is let go, so no

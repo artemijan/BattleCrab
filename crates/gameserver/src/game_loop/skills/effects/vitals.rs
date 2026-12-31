@@ -3,9 +3,10 @@
 
 use super::broadcast_vitals;
 use super::caster_display_name;
-use super::max_recoverable;
 use super::player_or_npc_level;
 use crate::game_loop::helpers;
+use crate::game_loop::skills::abnormal;
+use crate::game_loop::skills::instant::heal::is_dead_or_door;
 use crate::game_loop::world::World;
 use data::model::components::stats::StatModifiers;
 use data::model::components::stats::Vitals;
@@ -66,7 +67,7 @@ pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, am
     else {
         return;
     };
-    let ceiling = super::max_recoverable(
+    let ceiling = crate::game_loop::helpers::stat_value(
         world,
         target_oid,
         data::model::stats::Stat::MaxRecoverableMp,
@@ -109,11 +110,7 @@ pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, am
 /// The MP family's opening gate: `effected.isDead() || effected.isDoor() ||
 /// effected.isMpBlocked()`.
 fn mp_effect_refused(world: &World, target_oid: i32) -> bool {
-    helpers::is_dead(world, target_oid)
-        || world
-            .objects
-            .has_component::<data::model::door::Door>(&target_oid)
-        || crate::game_loop::skills::abnormal::is_mp_blocked(world, target_oid)
+    is_dead_or_door(world, target_oid) || abnormal::is_mp_blocked(world, target_oid)
 }
 
 /// `RebalanceHP.instant` — Balance Life (1335).
@@ -220,7 +217,7 @@ fn rebalance_hp(world: &mut World, touched: &[i32]) {
         };
         let mut new_hp = v.max_hp as f64 * percent;
         if new_hp > v.cur_hp {
-            let ceiling = max_recoverable(
+            let ceiling = crate::game_loop::helpers::stat_value(
                 world,
                 oid,
                 data::model::stats::Stat::MaxRecoverableHp,
@@ -419,7 +416,7 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
     } else {
         basic_amount
     });
-    let ceiling = super::max_recoverable(
+    let ceiling = crate::game_loop::helpers::stat_value(
         world,
         target_oid,
         data::model::stats::Stat::MaxRecoverableCp,

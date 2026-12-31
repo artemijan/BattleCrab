@@ -26,10 +26,7 @@ fn pomander_of(class_id: i32) -> Option<i32> {
 }
 
 fn class_of(world: &World, player: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Player>(&player)
-        .map(|p| p.class_id)
+    world.comp_opt::<Player>(player).map(|p| p.class_id)
 }
 
 /// `onProfessionChange`: the first time a character becomes a transfer

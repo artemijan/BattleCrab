@@ -412,7 +412,9 @@ pub(crate) fn start_move(
     crate::game_loop::combat::arm_arrived_revalidate(world, object_id, total_ticks);
 
     let move_pkt = server_packets::move_to_location(
-        object_id, target_x, target_y, target_z, start_x, start_y, start_z,
+        object_id,
+        (target_x, target_y, target_z),
+        (start_x, start_y, start_z),
     );
     // The mover's own copy (Java's `includeSelf` override on `Player`); an NPC
     // has no client, and `broadcast_to_others` covers the onlookers either way.
@@ -578,6 +580,6 @@ pub(crate) fn handle_cannot_move_anymore_in_vehicle(
     broadcast::broadcast_including_self(
         world,
         object_id,
-        &server_packets::stop_move_in_vehicle(object_id, boat_id, x, y, z, heading),
+        &server_packets::stop_move_in_vehicle(object_id, boat_id, (x, y, z), heading),
     );
 }

@@ -7,10 +7,22 @@
 //! comes before.
 
 use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const VORBOS: i32 = 33966;
 const MIN_LEVEL: i32 = 34;
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33966-01.htm"),
+    (ANY, At(1), "33966-04.html"),
+    (ANY, Started, "33966-05.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 /// What differs between the two quests.
 pub(super) struct ChainKeyQuest {
@@ -69,12 +81,7 @@ impl QuestScript for ChainKeyQuest {
         match event {
             "33966-02.htm" => {}
             "33966-03.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33966-06.html" => {
                 if ctx.is_cond(2) {
@@ -96,20 +103,7 @@ impl QuestScript for ChainKeyQuest {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let html = if ctx.is_created() {
-            "33966-01.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33966-04.html"
-            } else {
-                "33966-05.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        };
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

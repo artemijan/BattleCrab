@@ -2,7 +2,16 @@
 //! `dist/game/data/scripts/quests/Q10311_PeacefulDaysAreOver/`: Selina sends
 //! the player to ask Slaski about Magmeld. F216.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::QuestScript;
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{AdenaExact, ExpSp, Finish},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::scripts::quests::q10312_abandoned_gods_creature::QUEST_NAME as GODS_CREATURE;
 
 pub const QUEST_NAME: &str = "Q10311_PeacefulDaysAreOver";
@@ -10,6 +19,35 @@ pub const QUEST_NAME: &str = "Q10311_PeacefulDaysAreOver";
 const SELINA: i32 = 33032;
 const SLASKI: i32 = 32893;
 const MIN_LEVEL: i32 = 90;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33032-00.htm"),
+    (Finished(GODS_CREATURE), "33032-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33032-02.htm", Show),
+    ("33032-03.htm", Show),
+    ("32893-02.html", Show),
+    ("32893-03.html", Show),
+    ("32893-04.html", Show),
+    ("33032-04.htm", Accept),
+    (
+        "32893-05.html",
+        Do(1, &[AdenaExact(489_220), ExpSp(7_168_395, 1_720), Finish]),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (SELINA, Created, "33032-01.htm"),
+    (SELINA, Started, "33032-05.html"),
+    (SELINA, Completed, "Complete.html"),
+    (SLASKI, At(1), "32893-01.html"),
+    (SLASKI, Completed, "32893-00.html"),
+];
 
 pub struct Q10311PeacefulDaysAreOver;
 
@@ -30,48 +68,15 @@ impl QuestScript for Q10311PeacefulDaysAreOver {
         &[SELINA, SLASKI]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed(GODS_CREATURE))
-            .then(|| "33032-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33032-02.htm" | "33032-03.htm" | "32893-02.html" | "32893-03.html"
-            | "32893-04.html" => {}
-            "33032-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "32893-05.html" if ctx.is_cond(1) => {
-                ctx.give_adena(489_220, false);
-                ctx.add_exp_and_sp(7_168_395, 1_720);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match ctx.npc_id {
-            SELINA if ctx.is_created() => "33032-01.htm",
-            SELINA if ctx.is_completed() => "Complete.html",
-            SELINA => "33032-05.html",
-            _ if ctx.is_completed() => "32893-00.html",
-            _ if ctx.is_cond(1) => "32893-01.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

@@ -12,6 +12,7 @@ use crate::game_loop::testutils::story::{
 };
 use crate::scripts::ai::bosses::beleth::reset;
 use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
+use data::model::components::player::AdminFlags;
 
 const WORMHOLE: i32 = 33901;
 const LIKENESS: i32 = 29119;
@@ -56,10 +57,7 @@ fn held(world: &World, oid: i32) -> bool {
 }
 
 fn invulnerable(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<model::components::player::AdminFlags>(&oid)
-        .is_some_and(|f| f.invul)
+    world.comp_is::<AdminFlags>(oid, |f| f.invul)
 }
 
 fn enter(world: &mut World, wormhole: i32) {

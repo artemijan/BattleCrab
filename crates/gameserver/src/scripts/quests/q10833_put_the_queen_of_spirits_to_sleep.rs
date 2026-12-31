@@ -4,6 +4,15 @@
 //! after "Energy of Sadness and Anger", for those the Unworldly Visitors
 //! trust. F176 on the start button. F237: the last button paid at any step.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{FactionLevel, Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 
@@ -14,6 +23,41 @@ const SOE: i32 = 46158;
 const ELCYUM_CRYSTAL: i32 = 36514;
 const GIANTS_CODEX: i32 = 46152;
 const MIN_LEVEL: i32 = 102;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34054-00.htm"),
+    (Finished("Q10832_EnergyOfSadnessAndAnger"), "34054-00.htm"),
+    (FactionLevel(Faction::UnworldlyVisitors, 6), "34054-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34054-02.htm", Show),
+    ("34054-03.htm", Show),
+    ("34054-04.htm", Accept),
+    (
+        "34054-07.html",
+        Do(
+            2,
+            &[
+                Give(GIANTS_CODEX, 1),
+                Give(ELCYUM_CRYSTAL, 1),
+                Give(SOE, 1),
+                ExpSp(22_221_427_950, 22_221_360),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "34054-01.htm"),
+    (ANY, At(1), "34054-05.html"),
+    (ANY, At(2), "34054-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10833PutTheQueenOfSpiritsToSleep;
 
@@ -46,53 +90,16 @@ impl QuestScript for Q10833PutTheQueenOfSpiritsToSleep {
         &[ISABELLAS_EVIL_THOUGHTS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed("Q10832_EnergyOfSadnessAndAnger")
-            || ctx.faction_level(Faction::UnworldlyVisitors) < 6)
-            .then(|| "34054-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34054-02.htm" | "34054-03.htm" => {}
-            "34054-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34054-07.html" if ctx.is_cond(2) => {
-                ctx.give_items(GIANTS_CODEX, 1);
-                ctx.give_items(ELCYUM_CRYSTAL, 1);
-                ctx.give_items(SOE, 1);
-                ctx.add_exp_and_sp(22_221_427_950, 22_221_360);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34054-01.htm",
-            (_, 1) if ctx.is_started() => "34054-05.html",
-            (_, 2) if ctx.is_started() => "34054-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

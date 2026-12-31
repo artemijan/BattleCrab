@@ -6,9 +6,13 @@
 //! and Krenaht's worked at any step, and his last scene, with the killers it
 //! calls, could be played over and over.
 
+use crate::game_loop::quests::tables::{
+    Cond::{FactionLevel, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
-use network::server_packets::quest_sounds;
 
 const KRENAHT: i32 = 34237;
 const RETBACH: i32 = 34218;
@@ -24,13 +28,41 @@ const ELEXIR_OF_MIND: i32 = 37098;
 const ELEXIR_OF_CP: i32 = 37099;
 const INJECT_SHINE_ENERGY: i32 = 18583;
 const MIN_LEVEL: i32 = 100;
-const HELPING_THE_EVOLUTION_OF_THE_LESSER_GIANT: i32 = 553706;
+/// The NpcString of the counter in the quest log.
+const LOG: (i32, bool) = (553706, true);
 
 /// How many giants, under the name the log has always kept them.
 const KILLED: &str = "AncientGhosts";
 const NEEDED: i32 = 30;
 const SCENE_MS: u64 = 15_000;
 const RAISED_MS: u64 = 60_000;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (FactionLevel(Faction::GiantTrackers, 2), "34237-00.htm"),
+    (MinLevel(MIN_LEVEL), "34237-00.htm"),
+];
+
+/// Shine energy injected into a giant's root by a player at `cond`: at three in
+/// ten it rises as a lesser giant soldier and strikes. Also Giants' Evolution
+/// (10538).
+pub(in crate::scripts) fn raise_giant(ctx: &mut QuestCtx, skill_id: i32, cond: i32) {
+    if skill_id != INJECT_SHINE_ENERGY || !ctx.has_qs() || !ctx.is_cond(cond) {
+        return;
+    }
+    let (npc, player) = (ctx.npc, ctx.player);
+    if ctx.roll(100) >= 30 || !ctx.is_affected_by_skill(npc, INJECT_SHINE_ENERGY) {
+        return;
+    }
+    let Some(spot) = ctx.npc_location(npc) else {
+        return;
+    };
+    if let Some(giant) = ctx.add_spawn(LESSER_GIANT_SOLDIER, spot, false, RAISED_MS, 0) {
+        ctx.npc_attack_player_desire(giant, player);
+    }
+    ctx.delete_npc();
+}
+
 pub struct Q10537KamaelDisarray;
 
 impl QuestScript for Q10537KamaelDisarray {
@@ -66,9 +98,8 @@ impl QuestScript for Q10537KamaelDisarray {
         &[MINIONS_REPOT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.faction_level(Faction::GiantTrackers) < 2 || ctx.player_level() < MIN_LEVEL)
-            .then(|| "34237-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -79,14 +110,7 @@ impl QuestScript for Q10537KamaelDisarray {
             "34237-02.htm" | "34237-03.htm" | "34218-02.html" | "34218-03.html"
             | "34237-08.html" => {}
             "34237-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "34218-04.html" if ctx.is_cond(1) => {
                 ctx.give_items(MINIONS_SHINE_STONE, 1);
@@ -158,31 +182,11 @@ impl QuestScript for Q10537KamaelDisarray {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() {
-            return;
-        }
-        if !ctx.is_cond(2) {
-            return;
-        }
-        let killed = ctx.get_int(KILLED) + 1;
-        ctx.set_var(KILLED, killed.to_string());
-        // Java plays the item sound for every one, and the step's on top
-        // at the last.
-        ctx.play_sound(quest_sounds::ITEMGET);
-        if killed >= NEEDED {
-            ctx.set_cond(3, true);
-        }
+        kills::count_each(ctx, 2, KILLED, NEEDED);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(2) {
-            return Vec::new();
-        }
-        vec![(
-            HELPING_THE_EVOLUTION_OF_THE_LESSER_GIANT,
-            true,
-            ctx.get_int(KILLED),
-        )]
+        kills::log(ctx, 2, LOG, KILLED)
     }
 
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
@@ -199,19 +203,6 @@ impl QuestScript for Q10537KamaelDisarray {
     }
 
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _skill_level: i32, _targets: &[i32]) {
-        if skill_id != INJECT_SHINE_ENERGY || !ctx.has_qs() || !ctx.is_cond(2) {
-            return;
-        }
-        let (npc, player) = (ctx.npc, ctx.player);
-        if ctx.roll(100) >= 30 || !ctx.is_affected_by_skill(npc, INJECT_SHINE_ENERGY) {
-            return;
-        }
-        let Some(spot) = ctx.npc_location(npc) else {
-            return;
-        };
-        if let Some(giant) = ctx.add_spawn(LESSER_GIANT_SOLDIER, spot, false, RAISED_MS, 0) {
-            ctx.npc_attack_player_desire(giant, player);
-        }
-        ctx.delete_npc();
+        raise_giant(ctx, skill_id, 2);
     }
 }

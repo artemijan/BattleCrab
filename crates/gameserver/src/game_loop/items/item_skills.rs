@@ -50,6 +50,7 @@
 //!   Java's: a rune leaving takes its passives, then `applyItemSkills` gives
 //!   back what the other runes and the worn items still grant.
 
+use data::model::Player;
 use std::collections::BTreeMap;
 
 use crate::game_loop::admin::refresh_skill_list;
@@ -495,12 +496,7 @@ fn notify_npcs_of_proc(world: &mut World, caster_oid: i32, target_oid: i32, skil
     let witnesses: Vec<(i32, i32)> = world
         .npcs_visible_from(region)
         .into_iter()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<Position>(oid)
-                .is_some_and(|p| at.distance_2d(p) <= 1000.0)
-        })
+        .filter(|oid| world.comp_is::<Position>(*oid, |p| at.distance_2d(p) <= 1000.0))
         .filter_map(|oid| crate::game_loop::npc::npc_id_of(world, oid).map(|id| (oid, id)))
         .collect();
     for (oid, npc_id) in witnesses {
@@ -587,10 +583,7 @@ pub(crate) fn send_cool_time(world: &World, player_oid: i32) {
 }
 
 fn entered_world(world: &World, player_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::Player>(&player_oid)
-        .is_some_and(|p| p.entered_world)
+    world.comp_is::<Player>(player_oid, |p| p.entered_world)
 }
 
 /// Run the listener for every paperdoll move the owner's inventory has noted,

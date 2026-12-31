@@ -180,10 +180,7 @@ pub(crate) fn handle_request_magic_skill_use_ground(
 /// with a teleport effect.
 pub(crate) fn karma_forbids_teleport(world: &World, object_id: i32) -> bool {
     !world.cfg.character.alt_karma_player_can_teleport
-        && world
-            .objects
-            .get_component::<data::model::Player>(&object_id)
-            .is_some_and(|p| p.reputation < 0)
+        && world.comp_is::<Player>(object_id, |p| p.reputation < 0)
 }
 
 /// Java `Skill.getAttachedSkill(creature)`, its stance half: the first buff

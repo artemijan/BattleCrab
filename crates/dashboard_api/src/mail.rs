@@ -105,55 +105,15 @@ impl Mailer {
         self.transport.is_some()
     }
 
-    /// Confirm a new address. The link is what actually writes
-    /// `accounts.email`, so an address only becomes stored once it is proven.
-    pub async fn send_email_verification(
+    /// Mails `link` to the owner of `login`.
+    pub async fn send(
         &self,
+        mail: LinkMail,
         to: &str,
         login: &str,
         link: &str,
     ) -> Result<(), MailError> {
-        let subject = format!("Confirm your email for {}", self.site_name);
-        let text = format!(
-            "Hi {login},\n\n\
-             Confirm this address so it can be used to reset your {site} password:\n\n\
-             {link}\n\n\
-             The link is valid for 24 hours. Until you use it, nothing changes on your account.\n\n\
-             If you didn't ask for this, you can ignore this email.\n",
-            site = self.site_name
-        );
-        self.send(to, &subject, text, link, "Confirm email address")
-            .await
-    }
-
-    /// Reset a forgotten password. The link stops working the moment the
-    /// password changes, so it is single-use by construction.
-    pub async fn send_password_reset(
-        &self,
-        to: &str,
-        login: &str,
-        link: &str,
-    ) -> Result<(), MailError> {
-        let subject = format!("Reset your {} password", self.site_name);
-        let text = format!(
-            "Hi {login},\n\n\
-             Someone asked to reset the password for your {site} account. Use this link:\n\n\
-             {link}\n\n\
-             The link is valid for 1 hour and can only be used once.\n\n\
-             If this wasn't you, ignore this email — your password stays as it is.\n",
-            site = self.site_name
-        );
-        self.send(to, &subject, text, link, "Reset password").await
-    }
-
-    async fn send(
-        &self,
-        to: &str,
-        subject: &str,
-        text: String,
-        link: &str,
-        button_label: &str,
-    ) -> Result<(), MailError> {
+        let (subject, body, button_label) = mail.texts(&self.site_name, link);
         let (Some(transport), Some(from)) = (&self.transport, &self.from) else {
             // Development path: no SMTP configured. Log at WARN so the link is
             // visible at the default log level — it is the only way to complete
@@ -162,10 +122,11 @@ impl Mailer {
             return Ok(());
         };
 
+        let text = format!("Hi {login},\n\n{body}\n");
         let message = build_message(
             from.clone(),
             to,
-            subject,
+            &subject,
             &text,
             &html_body(&self.site_name, &text, link, button_label),
         )?;
@@ -176,6 +137,45 @@ impl Mailer {
             .map_err(|e| MailError::Send(format!("{e}")))?;
 
         Ok(())
+    }
+}
+
+/// The mails whose point is a link to follow.
+#[derive(Debug, Clone, Copy)]
+pub enum LinkMail {
+    /// Confirm a new address. The link is what actually writes
+    /// `accounts.email`, so an address only becomes stored once it is proven.
+    ConfirmEmail,
+    /// Reset a forgotten password. The link stops working the moment the
+    /// password changes, so it is single-use by construction.
+    ResetPassword,
+}
+
+impl LinkMail {
+    /// The subject, the text below the greeting and the label of the button.
+    fn texts(self, site: &str, link: &str) -> (String, String, &'static str) {
+        match self {
+            Self::ConfirmEmail => (
+                format!("Confirm your email for {site}"),
+                format!(
+                    "Confirm this address so it can be used to reset your {site} password:\n\n\
+                     {link}\n\n\
+                     The link is valid for 24 hours. Until you use it, nothing changes on your account.\n\n\
+                     If you didn't ask for this, you can ignore this email."
+                ),
+                "Confirm email address",
+            ),
+            Self::ResetPassword => (
+                format!("Reset your {site} password"),
+                format!(
+                    "Someone asked to reset the password for your {site} account. Use this link:\n\n\
+                     {link}\n\n\
+                     The link is valid for 1 hour and can only be used once.\n\n\
+                     If this wasn't you, ignore this email — your password stays as it is."
+                ),
+                "Reset password",
+            ),
+        }
     }
 }
 
@@ -381,13 +381,13 @@ mod tests {
         assert!(!mailer.is_enabled());
         assert!(
             mailer
-                .send_email_verification("a@b.c", "alice", "https://x/t")
+                .send(LinkMail::ConfirmEmail, "a@b.c", "alice", "https://x/t")
                 .await
                 .is_ok()
         );
         assert!(
             mailer
-                .send_password_reset("a@b.c", "alice", "https://x/t")
+                .send(LinkMail::ResetPassword, "a@b.c", "alice", "https://x/t")
                 .await
                 .is_ok()
         );

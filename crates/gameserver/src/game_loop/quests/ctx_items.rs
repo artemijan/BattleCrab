@@ -23,10 +23,27 @@ impl<'w> QuestCtx<'w> {
     /// `getQuestItemsCount`.
     pub fn quest_items_count(&self, item_id: i32) -> i64 {
         self.world
-            .objects
-            .get_component::<Inventory>(&self.player)
+            .comp_opt::<Inventory>(self.player)
             .map(|inv| inv.count_of(item_id))
             .unwrap_or(0)
+    }
+
+    /// `hasQuestItems(player, …)`: at least one of every item.
+    pub fn holds_all(&self, items: &[i32]) -> bool {
+        items.iter().all(|&item| self.quest_items_count(item) > 0)
+    }
+
+    /// `hasAllItems(player, true, …)`: at least so many of each.
+    pub fn holds_each(&self, items: &[(i32, i64)]) -> bool {
+        let held = |&(item, count): &(i32, i64)| self.quest_items_count(item) >= count;
+        items.iter().all(held)
+    }
+
+    /// `giveItems(player, item, 1)` for a player who has none.
+    pub fn give_missing(&mut self, item: i32) {
+        if self.quest_items_count(item) == 0 {
+            self.give_items(item, 1);
+        }
     }
 
     /// `Quest.ownsAtLeastOneItem`; see [`owns_at_least_one_item`].
@@ -121,9 +138,7 @@ impl<'w> QuestCtx<'w> {
         let is_champion = cfg.enable
             && self
                 .world
-                .objects
-                .get_component::<data::model::npc::Npc>(&self.npc)
-                .is_some_and(|n| n.champion);
+                .comp_is::<data::model::npc::Npc>(self.npc, |n| n.champion);
         if !is_champion {
             return (1.0, 1.0);
         }
@@ -261,8 +276,7 @@ impl<'w> QuestCtx<'w> {
     fn has_room_for(&self, item_id: i32) -> bool {
         let stack_held = self
             .world
-            .objects
-            .get_component::<Inventory>(&self.player)
+            .comp_opt::<Inventory>(self.player)
             .and_then(|inv| inv.first_of_item(item_id))
             .is_some()
             && self
@@ -322,24 +336,16 @@ impl<'w> QuestCtx<'w> {
     /// `AbstractScript.addExpAndSp` — quest XP/SP with the
     /// `RateQuestRewardXP/SP` multipliers.
     pub fn add_exp_and_sp(&mut self, exp: i64, sp: i64) {
-        if self.simulated {
-            return;
-        }
-        add_quest_exp_and_sp(self.world, self.player, exp, sp);
+        self.act(|ctx| add_quest_exp_and_sp(ctx.world, ctx.player, exp, sp));
     }
 
     /// `player.addExpAndSp(exp, sp)`: as they are, without the quest rates.
     pub fn add_plain_exp_and_sp(&mut self, exp: i64, sp: i64) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::death::add_exp_and_sp(
-            self.world,
-            self.player,
-            exp as f64,
-            sp as f64,
-            false,
-        );
+        self.act(|ctx| {
+            crate::game_loop::death::add_exp_and_sp(
+                ctx.world, ctx.player, exp as f64, sp as f64, false,
+            )
+        });
     }
 
     /// `player.getFactionLevel(faction)`.
@@ -350,11 +356,12 @@ impl<'w> QuestCtx<'w> {
     /// `Quest.addFactionPoints(player, faction, points)`, with the
     /// `RateQuestRewardFP` multiplier.
     pub fn add_faction_points(&mut self, faction: Faction, points: i32) {
-        if self.simulated {
-            return;
-        }
-        let points = (f64::from(points) * self.world.cfg.rates.rate_quest_reward_fp) as i32;
-        crate::game_loop::character::faction::add_points(self.world, self.player, faction, points);
+        self.act(|ctx| {
+            let points = (f64::from(points) * ctx.world.cfg.rates.rate_quest_reward_fp) as i32;
+            crate::game_loop::character::faction::add_points(
+                ctx.world, ctx.player, faction, points,
+            );
+        });
     }
 
     // --- misc --------------------------------------------------------------
@@ -375,11 +382,10 @@ impl<'w> QuestCtx<'w> {
     /// `player.broadcastSocialAction(id)`: the emote to everyone around,
     /// the player included.
     pub fn broadcast_social_action(&mut self, action_id: i32) {
-        if self.simulated {
-            return;
-        }
-        let pkt = server_packets::social_action(self.player, action_id);
-        crate::game_loop::net::broadcast::broadcast_from(self.world, self.player, &pkt);
+        self.act(|ctx| {
+            let pkt = server_packets::social_action(ctx.player, action_id);
+            crate::game_loop::net::broadcast::broadcast_from(ctx.world, ctx.player, &pkt);
+        });
     }
 
     /// `Rnd.get(bound)` through the world RNG (test-forceable).
@@ -389,10 +395,7 @@ impl<'w> QuestCtx<'w> {
 
     pub fn player_level(&self) -> i32 {
         self.world
-            .objects
-            .get_component::<data::model::Player>(&self.player)
-            .map(|p| p.level)
-            .unwrap_or(0)
+            .comp_or(self.player, 0, |p: &data::model::Player| p.level)
     }
 
     /// Hand over one `item_id` and advance to `next_cond` once `target` of them

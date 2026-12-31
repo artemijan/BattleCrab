@@ -2,6 +2,12 @@
 //! `dist/game/data/scripts/quests/Q10316_UndecayingMemoryOfThePast/`: Opera
 //! wants Spezion put back to sleep. F217.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10315_to_the_prison_of_darkness::QUEST_NAME as PRISON_OF_DARKNESS;
@@ -16,6 +22,20 @@ const GIANTS_MATERIALS: [(i32, i64); 4] = [(19305, 1), (19306, 1), (19307, 1), (
 const ENCHANT_ARMOR_R: i32 = 17527;
 const POUCH: i32 = 34861;
 const MIN_LEVEL: i32 = 90;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32946-00.htm"),
+    (Finished(PRISON_OF_DARKNESS), "32946-00a.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "32946-01.htm"),
+    (ANY, At(1), "32946-06.html"),
+    (ANY, Started, "32946-07.html"),
+    (ANY, Completed, "Complete.html"),
+];
 
 pub struct Q10316UndecayingMemoryOfThePast;
 
@@ -39,11 +59,8 @@ impl QuestScript for Q10316UndecayingMemoryOfThePast {
         &[SPEZION]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            return Some("32946-00.htm".to_string());
-        }
-        (!ctx.other_quest_completed(PRISON_OF_DARKNESS)).then(|| "32946-00a.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -54,14 +71,7 @@ impl QuestScript for Q10316UndecayingMemoryOfThePast {
             "32946-02.htm" | "32946-03.htm" | "32946-04.htm" => {}
             "32946-08.html" if ctx.is_cond(2) => {}
             "32946-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "material" | "enchant" | "pouch" if ctx.is_cond(2) => {
                 let gift: &[(i32, i64)] = match event {
@@ -81,21 +91,11 @@ impl QuestScript for Q10316UndecayingMemoryOfThePast {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            "32946-01.htm"
-        } else if ctx.is_completed() {
-            "Complete.html"
-        } else if ctx.is_cond(1) {
-            "32946-06.html"
-        } else {
-            "32946-07.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_group_in_range(ctx, false);
+        kills::advance_party_near_npc(ctx, false);
     }
 }

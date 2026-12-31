@@ -11,7 +11,13 @@
 //! Nothing in the datapack spawns 588's Spicula Larva, in this chronicle or
 //! any other of Java's.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::game_loop::quests::tables::{
+    Button,
+    Press::{Accept, AcceptWith, Do, Show},
+    Step::{Adena, ExpSp, FinishDaily, Give},
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10386_mysterious_journey::MYSTERIOUS_JOURNEY;
 use data::model::quest::state;
 use network::server_packets::quest_sounds;
@@ -78,6 +84,21 @@ const MODULES_NEEDED: i64 = 4;
 /// `NpcStringId.DEFEAT_MONSTERS_AROUND_THE_TENT`.
 const DEFEAT_MONSTERS_AROUND_THE_TENT: i32 = 58711;
 
+/// The buttons on its pages.
+const BUTTONS_587: &[Button] = &[
+    ("33780-02.htm", Show),
+    ("33780-03.htm", Show),
+    ("33780-07.html", Show),
+    ("33780-04.htm", Accept),
+    (
+        "33780-08.html",
+        Do(
+            2,
+            &[Adena(587_070), ExpSp(1_193_302_530, 1_193_280), FinishDaily],
+        ),
+    ),
+];
+
 pub struct Q00587MoreAggressiveOperation;
 
 impl QuestScript for Q00587MoreAggressiveOperation {
@@ -107,30 +128,8 @@ impl QuestScript for Q00587MoreAggressiveOperation {
         (!(93..=103).contains(&ctx.player_level())).then(|| "33780-00.htm".to_string())
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33780-02.htm" | "33780-03.htm" | "33780-07.html" => {}
-            "33780-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33780-08.html" if ctx.is_cond(2) => {
-                ctx.give_adena(587_070, true);
-                ctx.add_exp_and_sp(1_193_302_530, 1_193_280);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS_587
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -190,6 +189,18 @@ const KILL_COUNT: &str = "KillCount";
 /// `NpcStringId.DEFEATED_SPICULA_LARVA`.
 const DEFEATED_SPICULA_LARVA: i32 = 58811;
 
+/// The buttons on its pages.
+const BUTTONS_588: &[Button] = &[
+    ("33796-02.htm", Accept),
+    (
+        "33796-05.html",
+        Do(
+            2,
+            &[Adena(587_070), ExpSp(1_193_302_530, 1_193_280), FinishDaily],
+        ),
+    ),
+];
+
 pub struct Q00588HeadOnCrash;
 
 impl QuestScript for Q00588HeadOnCrash {
@@ -216,29 +227,8 @@ impl QuestScript for Q00588HeadOnCrash {
         (!(93..=103).contains(&ctx.player_level())).then(|| "lvl.htm".to_string())
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33796-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33796-05.html" if ctx.is_cond(2) => {
-                ctx.give_adena(587_070, true);
-                ctx.add_exp_and_sp(1_193_302_530, 1_193_280);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS_588
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -261,10 +251,7 @@ impl QuestScript for Q00588HeadOnCrash {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(DEFEATED_SPICULA_LARVA, true, ctx.get_int(KILL_COUNT))]
+        kills::log(ctx, 1, (DEFEATED_SPICULA_LARVA, true), KILL_COUNT)
     }
 }
 
@@ -277,6 +264,24 @@ const YINS_ENIGMATIC_TRACE: i32 = 36075;
 const TRACED: [i32; 13] = [
     23254, 23303, 23262,
     23246, 23247, 23248, 23249, 23250, 23251, 23257, 23267, 23255, 23259,
+];
+
+/// The buttons on its pages.
+const BUTTONS_752: &[Button] = &[
+    ("33780-02.htm", Show),
+    ("33780-03.htm", Show),
+    ("33780-04.htm", Accept),
+    (
+        "33780-05.html",
+        Do(
+            2,
+            &[
+                Give(SCROLL_OF_ESCAPE_ISLE_OF_SOULS_HARBOR, 1),
+                ExpSp(408_665_250, 98_079),
+                FinishDaily,
+            ],
+        ),
+    ),
 ];
 
 pub struct Q00752UncoverTheSecret;
@@ -308,30 +313,8 @@ impl QuestScript for Q00752UncoverTheSecret {
         after_the_journey(ctx)
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33780-02.htm" | "33780-03.htm" => {}
-            "33780-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33780-05.html" if ctx.is_cond(2) => {
-                ctx.give_items(SCROLL_OF_ESCAPE_ISLE_OF_SOULS_HARBOR, 1);
-                ctx.add_exp_and_sp(408_665_250, 98_079);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS_752
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -386,9 +369,25 @@ const GENERATORS_DOWN: &str = "19296";
 const GENERATORS_NEEDED: i32 = 5;
 // NpcStringIds
 const THE_GOLEM_GENERATOR_HAS_APPEARED: i32 = 1802298;
-const USE_VACCINE_ON_GOLEM_GENERATOR: i32 = 539354;
+const USE_VACCINE_ON_GOLEM_GENERATOR: (i32, bool) = (539354, true);
 /// `ExShowScreenMessage.TOP_CENTER`.
 const TOP_CENTER: i32 = 2;
+
+/// The buttons on its pages.
+const BUTTONS_753: &[Button] = &[
+    ("33796-02.htm", AcceptWith(&[Give(VERNAS_VACCINE, 1)])),
+    (
+        "33796-05.html",
+        Do(
+            2,
+            &[
+                Give(SCROLL_OF_ESCAPE_ISLE_OF_SOULS_HARBOR, 1),
+                ExpSp(408_665_250, 98_079),
+                FinishDaily,
+            ],
+        ),
+    ),
+];
 
 pub struct Q00753ReactingToACrisis;
 
@@ -422,32 +421,8 @@ impl QuestScript for Q00753ReactingToACrisis {
         after_the_journey(ctx)
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33796-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                    ctx.give_items(VERNAS_VACCINE, 1);
-                }
-            }
-            "33796-05.html" if ctx.is_cond(2) => {
-                ctx.give_items(SCROLL_OF_ESCAPE_ISLE_OF_SOULS_HARBOR, 1);
-                ctx.add_exp_and_sp(408_665_250, 98_079);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS_753
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -505,10 +480,6 @@ impl QuestScript for Q00753ReactingToACrisis {
     /// Java sends the count only with a generator's death, so it was gone
     /// after a relog.
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let kills = ctx.get_int(GENERATORS_DOWN);
-        if !ctx.is_cond(1) || kills == 0 {
-            return Vec::new();
-        }
-        vec![(USE_VACCINE_ON_GOLEM_GENERATOR, true, kills)]
+        kills::log_begun(ctx, 1, USE_VACCINE_ON_GOLEM_GENERATOR, GENERATORS_DOWN)
     }
 }

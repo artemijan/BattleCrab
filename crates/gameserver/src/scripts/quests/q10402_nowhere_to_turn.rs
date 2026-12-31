@@ -4,8 +4,17 @@
 //!
 //! F176: Eblune's start button checks nothing; the port checks his offer.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Levels, NotRace},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSpFrom, Finish, StoryReward},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10402_NowhereToTurn";
 
@@ -25,7 +34,36 @@ const MIN_LEVEL: i32 = 56;
 const MAX_LEVEL: i32 = 61;
 const ERTHEIA: i32 = 6;
 const KILLED_COUNT: &str = "KILLED_COUNT";
-const ELIMINATE_MONSTERS_IN_THE_FORSAKEN_PLAINS: i32 = 540211;
+/// The NpcString of the counter in the quest log.
+const LOG: (i32, bool) = (540211, true);
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "33865-08.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33865-09.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33865-02.htm", Show),
+    ("33865-03.htm", Show),
+    ("33865-04.htm", Accept),
+    (
+        "33865-07.html",
+        Do(
+            2,
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 9115741, 1315)],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33865-01.htm"),
+    (ANY, At(1), "33865-05.html"),
+    (ANY, Started, "33865-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10402NowhereToTurn;
 
@@ -49,80 +87,23 @@ impl QuestScript for Q10402NowhereToTurn {
         &FORSAKEN_PLAINS_MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("33865-08.html".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33865-09.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33865-02.htm" | "33865-03.htm" => {}
-            "33865-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33865-07.html" if ctx.is_cond(2) => {
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(9115741, 1315);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            "33865-01.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33865-05.html"
-            } else {
-                "33865-06.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        })
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return;
-        }
-        let mut count = ctx.get_int(KILLED_COUNT);
-        if count < 100 {
-            count += 1;
-            ctx.set_var(KILLED_COUNT, count.to_string());
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
-        if count == 100 {
-            ctx.set_cond(2, true);
-        }
+        kills::count_each(ctx, 1, KILLED_COUNT, 100);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(
-            ELIMINATE_MONSTERS_IN_THE_FORSAKEN_PLAINS,
-            true,
-            ctx.get_int(KILLED_COUNT),
-        )]
+        kills::log(ctx, 1, LOG, KILLED_COUNT)
     }
 }

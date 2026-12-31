@@ -6,10 +6,12 @@
 //! the single match had.
 
 use std::cell::RefCell;
+use std::str::FromStr;
 
 use super::super::registry::{EFFECT_REGISTRY, PERCENT_EFFECTS};
-use super::super::{LeveledValues, ParsedEffect, SkillGaps, value_at};
+use super::super::{LeveledValues, ParsedEffect, SkillGaps, parsed_at, value_at};
 use crate::model::skill;
+use crate::model::skill::target::TargetType;
 use crate::model::stats::{Stat, StatModifierType, StatQualifier};
 
 /// Everything an effect arm reads: the effect's own `<params>` plus the two
@@ -28,14 +30,26 @@ pub(super) struct Cx<'a> {
 
 impl Cx<'_> {
     pub(super) fn param(&self, key: &str) -> Option<f64> {
-        value_at(self.params, key, self.level).and_then(|v| v.parse().ok())
+        self.parsed(key)
     }
 
     /// An integer `<key>`, or `default` when absent or unparseable.
     pub(super) fn int_param(&self, key: &str, default: i32) -> i32 {
-        value_at(self.params, key, self.level)
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(default)
+        self.parsed(key).unwrap_or(default)
+    }
+
+    /// `<key>` as a number or as an enum's datapack name.
+    pub(super) fn parsed<T: FromStr>(&self, key: &str) -> Option<T> {
+        parsed_at(self.params, key, self.level)
+    }
+
+    /// The `<targetType>`, `default` when absent. `None` for a name Java's
+    /// `getEnum` would throw on, which fails the whole effect.
+    pub(super) fn target_type(&self, default: TargetType) -> Option<TargetType> {
+        match value_at(self.params, "targetType", self.level) {
+            None => Some(default),
+            Some(raw) => raw.parse().ok(),
+        }
     }
 
     pub(super) fn stat_mod(&self, stat: Stat, amount: f64) -> skill::effects::SkillEffect {

@@ -6,7 +6,17 @@
 //! Might". F176 on the start button. F237: it asked for faction level 10,
 //! where that faction ends at 6.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{FactionLevel, Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, SetCond, Take},
+    TalkPage,
+    When::{At, Between, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
@@ -19,11 +29,59 @@ const RUNE_STONE: i32 = 39738;
 const HUNTERS_AMULET: i32 = 47739;
 const MIN_LEVEL: i32 = 103;
 const KILL_COUNT_VAR: &str = "KillCount";
-const DEFEAT_REPEAT: i32 = 559912;
+const DEFEAT_REPEAT: (i32, bool) = (559912, true);
 
 /// The last level the faction has.
 const TRUST: i32 = 6;
 const NEEDED: i32 = 30;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34412-00.htm"),
+    (
+        FactionLevel(Faction::MotherTreeGuardians, TRUST),
+        "34412-00.htm",
+    ),
+    (
+        Finished("Q10852_TheMotherTreeRevivalProject"),
+        "34412-00.htm",
+    ),
+    (Finished("Q10598_WithAllYourMight"), "34412-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34412-02.htm", Show),
+    ("34412-03.htm", Show),
+    ("34412-06.html", Show),
+    ("34412-04.htm", Accept),
+    ("34412-07.html", Do(3, &[SetCond(4)])),
+    (
+        "34412-09.html",
+        Do(
+            5,
+            &[
+                ExpSp(108_766_499_040, 108_766_440),
+                Take(THREAD_OF_FATE, -1),
+                Give(IMMORTAL_SCROLL_CHAPTER, 1),
+                Give(HUNTERS_AMULET, 1),
+                Give(RUNE_STONE, 1),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "34412-01.htm"),
+    (ANY, Between(1, 2), "34412-04.htm"),
+    (ANY, At(3), "34412-05.html"),
+    (ANY, At(4), "34412-07.html"),
+    (ANY, At(5), "34412-08.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10599ThreadOfFateHangingOnTheMotherTree;
 
 impl QuestScript for Q10599ThreadOfFateHangingOnTheMotherTree {
@@ -55,61 +113,16 @@ impl QuestScript for Q10599ThreadOfFateHangingOnTheMotherTree {
         &[THREAD_OF_FATE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || ctx.faction_level(Faction::MotherTreeGuardians) < TRUST
-            || !ctx.other_quest_completed("Q10852_TheMotherTreeRevivalProject")
-            || !ctx.other_quest_completed("Q10598_WithAllYourMight"))
-        .then(|| "34412-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34412-02.htm" | "34412-03.htm" | "34412-06.html" => {}
-            "34412-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34412-07.html" if ctx.is_cond(3) => {
-                ctx.set_cond(4, true);
-            }
-            "34412-09.html" if ctx.is_cond(5) => {
-                ctx.add_exp_and_sp(108_766_499_040, 108_766_440);
-                ctx.take_items(THREAD_OF_FATE, -1);
-                ctx.give_items(IMMORTAL_SCROLL_CHAPTER, 1);
-                ctx.give_items(HUNTERS_AMULET, 1);
-                ctx.give_items(RUNE_STONE, 1);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34412-01.htm",
-            (_, 1) if ctx.is_started() => "34412-04.htm",
-            (_, 2) if ctx.is_started() => "34412-04.htm",
-            (_, 3) if ctx.is_started() => "34412-05.html",
-            (_, 4) if ctx.is_started() => "34412-07.html",
-            (_, 5) if ctx.is_started() => "34412-08.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -137,10 +150,6 @@ impl QuestScript for Q10599ThreadOfFateHangingOnTheMotherTree {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let killed = ctx.get_int(KILL_COUNT_VAR);
-        if !ctx.is_cond(2) || killed == 0 {
-            return Vec::new();
-        }
-        vec![(DEFEAT_REPEAT, true, killed)]
+        kills::log_begun(ctx, 2, DEFEAT_REPEAT, KILL_COUNT_VAR)
     }
 }

@@ -60,6 +60,29 @@ const RELIC_LINE: i32 = 1029552;
 /// barrier is destroyed.
 const FIGHT_LINE: i32 = 1029550;
 
+const START_NPCS: &[i32] = &[
+    ODD_GLOBE,
+    EAST_DEVICE,
+    WEST_DEVICE,
+    NORTH_DEVICE,
+    SOUTH_DEVICE,
+    ERIS,
+];
+
+const TALK_NPCS: &[i32] = &[
+    ODD_GLOBE,
+    ERIS,
+    RELIC_GUARDIAN,
+    RELIC_WATCHER1,
+    RELIC_WATCHER2,
+    RELIC_WATCHER3,
+    RELIC_WATCHER4,
+    EAST_DEVICE,
+    WEST_DEVICE,
+    NORTH_DEVICE,
+    SOUTH_DEVICE,
+];
+
 pub struct SsqMonasteryOfSilence;
 
 /// The player's monastery, if they are in one.
@@ -85,29 +108,10 @@ impl QuestScript for SsqMonasteryOfSilence {
         "instances/SSQMonasteryOfSilence"
     }
     fn start_npcs(&self) -> &[i32] {
-        &[
-            ODD_GLOBE,
-            EAST_DEVICE,
-            WEST_DEVICE,
-            NORTH_DEVICE,
-            SOUTH_DEVICE,
-            ERIS,
-        ]
+        START_NPCS
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            ODD_GLOBE,
-            ERIS,
-            RELIC_GUARDIAN,
-            RELIC_WATCHER1,
-            RELIC_WATCHER2,
-            RELIC_WATCHER3,
-            RELIC_WATCHER4,
-            EAST_DEVICE,
-            WEST_DEVICE,
-            NORTH_DEVICE,
-            SOUTH_DEVICE,
-        ]
+        TALK_NPCS
     }
     fn first_talk_npcs(&self) -> &[i32] {
         &[EAST_DEVICE, WEST_DEVICE, NORTH_DEVICE, SOUTH_DEVICE, ERIS]

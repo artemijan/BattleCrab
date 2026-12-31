@@ -8,7 +8,6 @@
 //! the bound answers with the table's last slot.
 
 use crate::level_table::LevelTable;
-use tracing::info;
 
 pub const EXPERIENCE_LOSS_FILE: &str = "data/stats/players/experienceLoss.xml";
 
@@ -26,13 +25,17 @@ impl ExperienceLossData {
 
     /// `player_maximum_level` is Java's `PlayerConfig.PLAYER_MAXIMUM_LEVEL`,
     /// already incremented.
-    pub fn load_from_with(file_path: &str, player_maximum_level: i32) -> Self {
+    pub fn load_from_with(root: &str, player_maximum_level: i32) -> Self {
         // With no file every level keeps the default.
-        let content = std::fs::read_to_string(format!("{file_path}{EXPERIENCE_LOSS_FILE}"))
-            .unwrap_or_default();
-        let percent = LevelTable::parse(&content, "experience", player_maximum_level);
-        info!("ExperienceLossData: Loaded {} levels.", percent.last());
-        Self { percent }
+        let content = crate::xml::read_or_empty(root, EXPERIENCE_LOSS_FILE);
+        Self {
+            percent: LevelTable::load(
+                "ExperienceLossData",
+                &content,
+                "experience",
+                player_maximum_level,
+            ),
+        }
     }
 
     #[doc(hidden)]

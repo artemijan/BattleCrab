@@ -37,10 +37,13 @@
 //! readers are in [`state`], the conditions with logic of their own in
 //! [`handlers`].
 
+use crate::game_loop::skills::abnormal::has_abnormal_at_least;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{clans, helpers};
 use data::model::components;
+use data::model::components::summons::{PetOf, SummonerRef};
 use data::model::equip_conditions::{holds_sigil, wears_armor_of};
+use data::model::npc::Npc;
 use data::model::skill;
 use data::zone_data::ZoneKind;
 
@@ -56,8 +59,8 @@ pub(crate) mod state;
 use handlers::{
     build_camp, call_pc, can_blink, can_summon, can_summon_pet, can_summon_siege_golem,
     can_transform, can_untransform, check_flag, check_residence, far_enough_and_visible,
-    has_abnormal_at_least, in_active_siege_zone, in_observer_mode, not_on_air_ship, op_sweeper,
-    possess_holything, resurrection, wears_any,
+    in_active_siege_zone, in_observer_mode, not_on_air_ship, op_sweeper, possess_holything,
+    resurrection, wears_any,
 };
 use state::{
     charges, free_percent, has_shield, is_chest, is_clan_leader, is_consumable_corpse, is_door,
@@ -908,12 +911,10 @@ fn equips_item(
 /// [`SkillCondition::HaveSummonedNpc`]: an `npc_id` NPC carrying a
 /// `SummonerRef` back to the caster.
 fn has_summoned_npc(world: &World, caster: i32, npc_id: i32) -> bool {
-    world.npcs_with_id(npc_id).iter().any(|oid| {
-        world
-            .objects
-            .get_component::<components::summons::SummonerRef>(oid)
-            .is_some_and(|s| s.0 == caster)
-    })
+    world
+        .npcs_with_id(npc_id)
+        .iter()
+        .any(|oid| world.comp_is::<SummonerRef>(*oid, |s| s.0 == caster))
 }
 
 /// [`SkillCondition::AffectedBySkill`]: the caster holds `skill_id`'s buff,
@@ -985,14 +986,10 @@ fn template_id_of(world: &World, object_id: i32) -> i32 {
 }
 
 fn is_npc(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .has_component::<data::model::npc::Npc>(&object_id)
+    world.has::<Npc>(object_id)
 }
 
 /// `WorldObject.isPet()` — a collar pet, as opposed to a summoner's servitor.
 fn is_pet(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .has_component::<components::summons::PetOf>(&object_id)
+    world.has::<PetOf>(object_id)
 }

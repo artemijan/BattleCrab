@@ -26,6 +26,8 @@
 //! deferral as `shop.rs`", and `shop.rs` has them too).
 
 use crate::game_loop::helpers::send_to_client;
+use data::item_data::template::ItemTemplate;
+use data::model::npc::Npc;
 use tracing::warn;
 
 use crate::game_loop::character::inventory;
@@ -68,12 +70,7 @@ pub(crate) fn separate_and_send(
     list_id: i32,
     inventory_only: bool,
 ) {
-    let npc_id = npc_oid.map(|oid| {
-        world
-            .objects
-            .get_component::<data::model::npc::Npc>(&oid)
-            .map_or(0, |n| n.npc_id)
-    });
+    let npc_id = npc_oid.map(|oid| world.comp_or(oid, 0, |n: &Npc| n.npc_id));
     // Java `PreparedMultisellListHolder`: the rate is captured when the window
     // opens and reused for the exchange, so a castle changing hands mid-window
     // can't change the price the player was quoted.
@@ -148,12 +145,12 @@ fn inventory_rows(world: &World, player: i32, list: &MultisellList) -> Vec<Prepa
     };
     let mut rows = Vec::new();
     for item in inv.items() {
-        let Some(template) = world.data.item_data.get(item.item_id).filter(|t| {
-            matches!(
-                t.kind,
-                data::item_data::kinds::ItemKind::Weapon | data::item_data::kinds::ItemKind::Armor
-            )
-        }) else {
+        let Some(template) = world
+            .data
+            .item_data
+            .get(item.item_id)
+            .filter(|t| t.is_weapon_or_armor())
+        else {
             continue;
         };
         if inv.paperdoll_slot_of(item.object_id).is_some() {
@@ -317,29 +314,18 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
     };
     // Snapshot the entry (clone so we can drop the `world.data` borrow before
     // mutating the inventory).
-    let Some(entry) = world
+    let Some((list, entry)) = world
         .data
         .multisells
         .get(active.list_id)
-        .and_then(|l| l.entries.get(row.entry_index))
+        .and_then(|l| Some((l, l.entries.get(row.entry_index)?)))
     else {
         world.objects.remove_component::<ActiveMultisell>(&player);
         return;
     };
     let entry: MultisellEntry = entry.clone();
-    let (ing_mult, prod_mult, apply_taxes, maintain_enchantment) = world
-        .data
-        .multisells
-        .get(active.list_id)
-        .map(|l| {
-            (
-                l.ingredient_multiplier,
-                l.product_multiplier,
-                l.apply_taxes,
-                l.maintain_enchantment,
-            )
-        })
-        .unwrap_or((1.0, 1.0, false, false));
+    let (ing_mult, prod_mult) = (list.ingredient_multiplier, list.product_multiplier);
+    let (apply_taxes, maintain_enchantment) = (list.apply_taxes, list.maintain_enchantment);
     // Java `PreparedMultisellListHolder.getTaxRate()`: 0 unless the list applies
     // taxes. The rate itself was latched when the window opened.
     let tax_rate = if apply_taxes { active.tax_rate } else { 0.0 };
@@ -409,15 +395,11 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             .and_then(|inv| inv.by_object_id(row.item_object_id))
             .is_none()
     {
-        let paired_id = entry.ingredients.iter().map(|ing| ing.id).find(|&id| {
-            world.data.item_data.get(id).is_some_and(|t| {
-                matches!(
-                    t.kind,
-                    data::item_data::kinds::ItemKind::Weapon
-                        | data::item_data::kinds::ItemKind::Armor
-                )
-            })
-        });
+        let paired_id = entry
+            .ingredients
+            .iter()
+            .map(|ing| ing.id)
+            .find(|&id| world.item_is(id, ItemTemplate::is_weapon_or_armor));
         if let Some(id) = paired_id {
             send_sm(world, client_id, YOU_NEED_A_N_S1, &[SmParam::ItemName(id)]);
         }

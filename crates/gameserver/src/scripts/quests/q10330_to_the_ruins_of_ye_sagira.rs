@@ -7,6 +7,10 @@
 //! F80: Java's reward button (`32977-02.html`) asks only that the quest be
 //! under way, so it pays at cond 1, before Mila. Here it pays at cond 2.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, Levels, NotRace},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10330_ToTheRuinsOfYeSagira";
@@ -40,6 +44,16 @@ const MASTERS: [(i32, i32); 6] = [
     (VALFAR, 5),
 ];
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "noRace.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "noLevel.html"),
+    (
+        Finished(super::q10544_seeker_supplies::QUEST_NAME),
+        "noLevel.html",
+    ),
+];
+
 pub struct Q10330ToTheRuinsOfYeSagira;
 
 impl QuestScript for Q10330ToTheRuinsOfYeSagira {
@@ -59,17 +73,8 @@ impl QuestScript for Q10330ToTheRuinsOfYeSagira {
         &[FRANCO, RIVIAN, TOOK, DEVON, MOKA, VALFAR, MILA, LAKCIS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("noRace.html".to_string());
-        }
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "noLevel.html") {
-            return Some(html);
-        }
-        if !ctx.other_quest_completed(crate::scripts::quests::q10544_seeker_supplies::QUEST_NAME) {
-            return Some("noLevel.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -86,14 +91,7 @@ impl QuestScript for Q10330ToTheRuinsOfYeSagira {
             "32169-06.html" => Some(event.to_string()),
             "32153-04.htm" | "32147-04.htm" | "32150-04.htm" | "32160-04.htm" | "32157-04.htm"
             | "32146-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 Some(event.to_string())
             }
             "32169-03.html" => {

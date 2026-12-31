@@ -6,6 +6,12 @@
 //! the trust itself is looked at too; the certificate was given twice in place
 //! of the spellbook; two pages are named wrongly.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, MeetsAt},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 
@@ -25,6 +31,24 @@ fn trusted(ctx: &QuestCtx) -> bool {
         && ((ctx.quest_items_count(GIANT_TRACKERS_CERTIFICATION) > 0)
             || ctx.faction_level(Faction::GiantTrackers) >= TRUST)
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34237-00.html"),
+    (Begun("Q10873_ExaltedReachingAnotherLevel"), "34237-00.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (KRENAHT, Created, "34237-01.htm"),
+    (KRENAHT, MeetsAt(1, trusted), "34237-06.htm"),
+    (KRENAHT, At(1), "34237-05.html"),
+    (KRENAHT, At(2), "34237-07.html"),
+    (KEKROPUS, At(1), "34222-00.html"),
+    (KEKROPUS, At(2), "34222-01.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10875ForReputation;
 
 impl QuestScript for Q10875ForReputation {
@@ -48,10 +72,8 @@ impl QuestScript for Q10875ForReputation {
         &[KRENAHT, KEKROPUS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || ctx.other_quest_cond("Q10873_ExaltedReachingAnotherLevel") == 0)
-            .then(|| "34237-00.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -61,14 +83,7 @@ impl QuestScript for Q10875ForReputation {
         match event {
             "34237-02.htm" | "34237-03.htm" => {}
             "34237-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "34237-07.html" if ctx.is_cond(1) && trusted(ctx) => {
                 ctx.set_cond(2, true);
@@ -89,20 +104,7 @@ impl QuestScript for Q10875ForReputation {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (KRENAHT, _) if ctx.is_created() => "34237-01.htm",
-            (KRENAHT, 1) if ctx.is_started() && trusted(ctx) => "34237-06.htm",
-            (KRENAHT, 1) if ctx.is_started() => "34237-05.html",
-            (KRENAHT, 2) if ctx.is_started() => "34237-07.html",
-            (KEKROPUS, 2) if ctx.is_started() => "34222-01.htm",
-            (KEKROPUS, 1) if ctx.is_started() => "34222-00.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

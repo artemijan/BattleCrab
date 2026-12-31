@@ -5,7 +5,7 @@
 //! Each quest is a `const` of [`DragonValleyHunt`] in its own file.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills;
 
 const NAMO: i32 = 33973;
 const MIN_LEVEL: i32 = 81;
@@ -58,12 +58,7 @@ impl QuestScript for DragonValleyHunt {
         match event {
             "33973-02.htm" | "33973-03.htm" | "33973-05.htm" => {}
             "33973-04.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33973-06.htm" if ctx.is_started() && ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {
@@ -90,22 +85,10 @@ impl QuestScript for DragonValleyHunt {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return;
-        }
-        let count = ctx.get_int(COUNT) + 1;
-        ctx.set_var(COUNT, count.to_string());
-        if count >= KILLS {
-            ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::count_kill_at(ctx, 1, COUNT, KILLS);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        vec![(self.subjugation, true, ctx.get_int(COUNT))]
+        kills::log(ctx, 1, (self.subjugation, true), COUNT)
     }
 }

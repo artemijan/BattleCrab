@@ -72,10 +72,7 @@ impl InitialEquipmentData {
     }
 
     pub fn get(&self, class_id: i32) -> &[InitialEquipmentItem] {
-        self.by_class
-            .get(&class_id)
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
+        self.by_class.get(&class_id).map_or(&[], Vec::as_slice)
     }
 
     #[doc(hidden)]

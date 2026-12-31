@@ -2,7 +2,15 @@
 //! `dist/game/data/scripts/quests/Q10366_ReportOnTheSituationAtTheRuins/`:
 //! Sebion wants 40 husks of the ruins dead.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, Levels},
+    Press::{Accept, Show, ShowAndDo},
+    StartRule,
+    Step::{ExpSp, Finish},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10366_ReportOnTheSituationAtTheRuins";
@@ -14,7 +22,24 @@ const MONSTERS: [i32; 4] = [22993, 22994, 22995, 23122];
 const MIN_LEVEL: i32 = 17;
 const MAX_LEVEL: i32 = 25;
 const KILL_COUNT_VAR: &str = "KillCount";
-const DEFEAT_THE_HUSKS: i32 = 536606;
+const DEFEAT_THE_HUSKS: (i32, bool) = (536606, true);
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "32978-08.html"),
+    (
+        Finished(super::q10365_for_the_searchdog_king::QUEST_NAME),
+        "32978-08.html",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32978-02.htm", Show),
+    ("32978-02a.htm", Show),
+    ("32978-03.htm", Accept),
+    ("32978-06.html", ShowAndDo(2, &[ExpSp(114000, 15), Finish])),
+];
 
 pub struct Q10366ReportOnTheSituationAtTheRuins;
 
@@ -38,44 +63,12 @@ impl QuestScript for Q10366ReportOnTheSituationAtTheRuins {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "32978-08.html") {
-            return Some(html);
-        }
-        if !ctx.other_quest_completed(
-            crate::scripts::quests::q10365_for_the_searchdog_king::QUEST_NAME,
-        ) {
-            return Some("32978-08.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32978-02.htm" | "32978-02a.htm" => Some(event.to_string()),
-            "32978-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                Some(event.to_string())
-            }
-            "32978-06.html" => {
-                if ctx.is_cond(2) {
-                    ctx.add_exp_and_sp(114000, 15);
-                    ctx.exit_quest(false, true);
-                }
-                Some(event.to_string())
-            }
-            _ => None,
-        }
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -108,10 +101,6 @@ impl QuestScript for Q10366ReportOnTheSituationAtTheRuins {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let kills = ctx.get_int(KILL_COUNT_VAR);
-        if ctx.is_cond(1) && kills > 0 {
-            return vec![(DEFEAT_THE_HUSKS, true, kills)];
-        }
-        Vec::new()
+        kills::log_begun(ctx, 1, DEFEAT_THE_HUSKS, KILL_COUNT_VAR)
     }
 }

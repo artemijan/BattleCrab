@@ -46,9 +46,7 @@ impl EnchantHpBonusData {
                     // The file declares `grade="S80"` **twice**. Java stores
                     // into an `EnumMap`, so the second row silently replaces the
                     // first; inserting into a map here does the same thing.
-                    current = Some(CrystalType::from_name(
-                        xml::attr_str(&e, "grade").as_deref(),
-                    ));
+                    current = Some(xml::attr_parse::<CrystalType>(&e, "grade").unwrap_or_default());
                     if let Some(g) = current {
                         by_grade.insert(g, Vec::with_capacity(12));
                     }

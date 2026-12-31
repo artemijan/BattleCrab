@@ -20,6 +20,8 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use crate::util::lock;
+
 /// A monotonically increasing count.
 #[derive(Clone)]
 pub struct Counter(Arc<AtomicU64>);
@@ -105,19 +107,11 @@ fn registry() -> &'static Registry {
     REGISTRY.get_or_init(|| Mutex::new(BTreeMap::new()))
 }
 
-fn lock_registry() -> std::sync::MutexGuard<'static, BTreeMap<String, (Kind, Arc<AtomicU64>)>> {
-    match registry().lock() {
-        Ok(m) => m,
-        // A poisoned registry must not take the server down over bookkeeping.
-        Err(poisoned) => poisoned.into_inner(),
-    }
-}
-
 /// The first registration of a name fixes its kind; a later `gauge()` for a
 /// name already registered as a counter (or the reverse) shares the slot and
 /// leaves the kind alone.
 fn slot(name: &str, kind: Kind) -> Arc<AtomicU64> {
-    lock_registry()
+    lock(registry())
         .entry(name.to_string())
         .or_insert_with(|| (kind, Arc::new(AtomicU64::new(0))))
         .1
@@ -145,7 +139,7 @@ pub struct Reading {
 
 /// Every metric, its kind and its current value, sorted by name.
 pub fn readings() -> Vec<Reading> {
-    lock_registry()
+    lock(registry())
         .iter()
         .map(|(name, (kind, v))| Reading {
             name: name.clone(),

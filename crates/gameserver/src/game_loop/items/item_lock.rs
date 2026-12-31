@@ -20,7 +20,7 @@ use crate::game_loop::world::World;
 use data::item_data::template::ItemTemplate;
 use data::item_data::{ADENA_ID, TYPE1_SHIELD_ARMOR, TYPE2_MONEY};
 use data::model::components::commerce::{
-    CompoundRequest, EnchantItemAttributeRequest, EnchantRequest, ShapeShiftRequest,
+    CompoundRequest, EnchantItemAttributeRequest, EnchantRequest, ShapeShiftRequest, StoreItem,
 };
 use data::model::components::social::AdenaDistribution;
 use data::model::inventory::{Inventory, ItemInstance, PetInventory};
@@ -122,6 +122,13 @@ fn is_summon_item(world: &World, player: i32, object_id: i32) -> bool {
             .is_some_and(|p| p.mount_collar_object_id == object_id)
 }
 
+/// Java `TradeList.validate()`'s line check: `player` still holds the item and
+/// may move `count` of it.
+pub(crate) fn is_still_offered(world: &World, player: i32, line: &StoreItem) -> bool {
+    check_item_manipulation(world, player, line.object_id, line.count)
+        .is_some_and(|it| it.count >= 1)
+}
+
 /// Java `Player.checkItemManipulation(objectId, count, action)`: the item,
 /// if `player` may move `count` of it.
 pub(crate) fn check_item_manipulation(
@@ -180,8 +187,7 @@ pub(crate) fn validate_item_manipulation(world: &World, player: i32, object_id: 
 /// only while a transformation's item block keeps the id from them.
 pub(crate) fn can_manipulate(world: &World, player: i32, item_id: i32) -> bool {
     world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&player)
+        .comp_opt::<Inventory>(player)
         .is_none_or(|inv| inv.can_manipulate_with_item_id(item_id))
 }
 
@@ -205,6 +211,21 @@ pub(crate) fn in_available_items(
         allow_adena,
         allow_non_tradeable,
     ) && can_manipulate(world, player, item.item_id)
+}
+
+/// Java `PlayerInventory.getAvailableItems(true, allowNonTradeable)`: the
+/// unequipped items, adena among them, that pass [`in_available_items`].
+pub(crate) fn available_items(
+    world: &World,
+    player: i32,
+    allow_non_tradeable: bool,
+) -> Vec<(&ItemInstance, &ItemTemplate)> {
+    let Some(inv) = world.comp_opt::<Inventory>(player) else {
+        return Vec::new();
+    };
+    inv.unequipped_with_templates(&world.data.item_data)
+        .filter(|(it, t)| in_available_items(world, player, it, t, true, allow_non_tradeable))
+        .collect()
 }
 
 /// Java `Item.isAvailable(player, allowAdena, allowNonTradeable)` for an

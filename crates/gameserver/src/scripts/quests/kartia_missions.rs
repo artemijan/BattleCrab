@@ -18,6 +18,24 @@ const PENNY: i32 = 34413;
 const KARTIA_RESEARCHER: i32 = 33647;
 const SCROLL_OF_ESCAPE_KARTIAS_LABYRINTH: i32 = 39497;
 
+/// The start conditions of the Adventure Guild's missions: a level band, and
+/// the guild's trust, without which `stranger` answers.
+pub(in crate::scripts) fn guild_refusal(
+    ctx: &QuestCtx,
+    levels: (i32, i32),
+    amity: i32,
+    stranger: &str,
+) -> Option<String> {
+    let page = if !(levels.0..=levels.1).contains(&ctx.player_level()) {
+        "nolevel.html"
+    } else if ctx.faction_level(Faction::AdventureGuild) < amity {
+        stranger
+    } else {
+        return None;
+    };
+    Some(page.to_string())
+}
+
 pub struct KartiaMission {
     id: i32,
     name: &'static str,
@@ -88,15 +106,7 @@ impl QuestScript for KartiaMission {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let level = ctx.player_level();
-        let page = if level < self.levels.0 || level > self.levels.1 {
-            "nolevel.html"
-        } else if ctx.faction_level(Faction::AdventureGuild) < self.amity {
-            "34413-00.htm"
-        } else {
-            return None;
-        };
-        Some(page.to_string())
+        guild_refusal(ctx, self.levels, self.amity, "34413-00.htm")
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -106,14 +116,7 @@ impl QuestScript for KartiaMission {
         match event {
             "34413-02.htm" | "34413-03.htm" | "34413-05.html" => {}
             "34413-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             // The client's help page on instance zones.
             "34413-06.html" => ctx.tutorial_show_id(29),

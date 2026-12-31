@@ -27,11 +27,7 @@ use crate::game_loop::helpers::client_for_player;
 
 /// `Player.getPcCafePoints()`.
 pub(crate) fn points_of(world: &World, object_id: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| p.pccafe_points)
-        .unwrap_or(0)
+    world.comp_or(object_id, 0, |p: &Player| p.pccafe_points)
 }
 
 /// `Player.setPcCafePoints(count)`, capped at `PCCafeMaxPoints`, and (F142)

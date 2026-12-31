@@ -7,9 +7,10 @@
 //! each change is followed by its `DbCommand` (the clan-warehouse discipline).
 
 use crate::game_loop::helpers::{send_sm_to_player as send_sm, send_to_player};
+use crate::game_loop::items::item_lock;
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
-use data::model::inventory::{Inventory, ItemInstance};
+use data::model::inventory::ItemInstance;
 use data::model::mail::MailListRow;
 use network::server_packets::{self, MailListView, sm_ids};
 
@@ -134,36 +135,22 @@ fn list_views(world: &World, rows: Vec<MailListRow>) -> Vec<MailListView> {
 // ex 0x64 RequestReceivedPostList / ex 0x69 RequestSentPostList
 // ---------------------------------------------------------------------------
 
-pub(crate) fn handle_received_post_list(world: &mut World, client_id: u32) {
+/// `RequestReceivedPostList`, or `RequestSentPostList` when `sent`.
+pub(crate) fn handle_post_list(world: &mut World, client_id: u32, sent: bool) {
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
     if !world.cfg.general.allow_mail {
         return;
     }
-    let rows = MailListRow::inbox(&world.mail, player);
-    let views = list_views(world, rows);
-    send_to_player(
-        world,
-        player,
-        server_packets::ex_show_received_post_list(now_seconds(), &views),
-    );
-}
-
-pub(crate) fn handle_sent_post_list(world: &mut World, client_id: u32) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
+    let packet = if sent {
+        let views = list_views(world, MailListRow::outbox(&world.mail, player));
+        server_packets::ex_show_sent_post_list(now_seconds(), &views)
+    } else {
+        let views = list_views(world, MailListRow::inbox(&world.mail, player));
+        server_packets::ex_show_received_post_list(now_seconds(), &views)
     };
-    if !world.cfg.general.allow_mail {
-        return;
-    }
-    let rows = MailListRow::outbox(&world.mail, player);
-    let views = list_views(world, rows);
-    send_to_player(
-        world,
-        player,
-        server_packets::ex_show_sent_post_list(now_seconds(), &views),
-    );
+    send_to_player(world, player, packet);
 }
 
 // ---------------------------------------------------------------------------
@@ -182,19 +169,7 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
     }
     // Java `PlayerInventory.getAvailableItems(allowAdena=true,
     // allowNonTradeable=false)`: `Item.isAvailable` over the unequipped items.
-    let items: Vec<(&ItemInstance, &data::item_data::template::ItemTemplate)> = world
-        .objects
-        .get_component::<Inventory>(&player)
-        .map(|inv| {
-            inv.unequipped_with_templates(&world.data.item_data)
-                .filter(|(it, t)| {
-                    crate::game_loop::items::item_lock::in_available_items(
-                        world, player, it, t, true, false,
-                    )
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let items = item_lock::available_items(world, player, false);
     let rows = crate::game_loop::items::conditions::owner_rows(
         world,
         player,

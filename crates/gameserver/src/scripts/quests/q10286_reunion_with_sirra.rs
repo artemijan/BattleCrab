@@ -11,7 +11,12 @@
 //! the button does what it says. Round 9: the hideout's step buttons work
 //! only at the NPC whose page carries them.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quests::q10285_meeting_sirra::call_sirra;
 
 pub const QUEST_NAME: &str = "Q10286_ReunionWithSirra";
 
@@ -22,7 +27,6 @@ const SIRRA: i32 = 32762;
 const JINIA2: i32 = 32781;
 const BLACK_FROZEN_CORE: i32 = 15470;
 const EXIT_LOC: (i32, i32, i32) = (113793, -109342, -845);
-const SIRRA_LOC: (i32, i32, i32, i32) = (-23905, -8790, -5384, 56238);
 const MIN_LEVEL: i32 = 82;
 
 /// The step of the hideout talk.
@@ -32,16 +36,21 @@ pub const SIRRA_WAITS: i32 = 1;
 
 const YOU_ADVANCED_BRAVELY_BUT_GOT_SUCH_A_TINY_RESULT_HOHOHO: i32 = 528651;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32020-04.htm"),
+    (
+        Finished(super::q10285_meeting_sirra::QUEST_NAME),
+        "32020-04.htm",
+    ),
+];
+
 pub struct Q10286ReunionWithSirra;
 
 /// Sirra appears in hideout `world`.
 pub fn bring_sirra(ctx: &mut QuestCtx, world: i32) {
-    if let Some(sirra) = ctx.add_spawn(SIRRA, SIRRA_LOC, false, 0, world) {
-        ctx.npc_say_of(
-            sirra,
-            YOU_ADVANCED_BRAVELY_BUT_GOT_SUCH_A_TINY_RESULT_HOHOHO,
-        );
-    }
+    let words = YOU_ADVANCED_BRAVELY_BUT_GOT_SUCH_A_TINY_RESULT_HOHOHO;
+    call_sirra(ctx, world, words);
 }
 
 impl QuestScript for Q10286ReunionWithSirra {
@@ -64,10 +73,8 @@ impl QuestScript for Q10286ReunionWithSirra {
         &[BLACK_FROZEN_CORE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(crate::scripts::quests::q10285_meeting_sirra::QUEST_NAME))
-        .then(|| "32020-04.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -77,15 +84,7 @@ impl QuestScript for Q10286ReunionWithSirra {
         let step = crate::scripts::quests::q10285_meeting_sirra::hideout_step(ctx);
         match event {
             "32020-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.set_memo_state(1);
                 }
             }

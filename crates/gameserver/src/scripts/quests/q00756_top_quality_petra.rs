@@ -9,6 +9,10 @@
 //! outside the temple, have it here: half the time, for each of the party who
 //! can use it.
 
+use crate::game_loop::quests::tables::{
+    ANY, TalkPage,
+    When::{Completed, Created, HoldingAt, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::model::quest::state;
 use network::server_packets::quest_sounds;
@@ -20,6 +24,18 @@ const TOP_QUALITY_PETRA: i32 = 35703;
 const ZAHAKS_PETRA: i32 = 35702;
 const ZAHAKS_PETRA_CHANCE: i32 = 50;
 const MIN_LEVEL: i32 = 97;
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "sofa_aku_q0756_03.html"),
+    (
+        ANY,
+        HoldingAt(1, TOP_QUALITY_PETRA, 1),
+        "sofa_aku_q0756_01.html",
+    ),
+    (ANY, Started, "sofa_aku_q0756_03.html"),
+    (ANY, Completed, "sofa_aku_q0756_03.html"),
+];
 
 pub struct Q00756TopQualityPetra;
 
@@ -65,14 +81,8 @@ impl QuestScript for Q00756TopQualityPetra {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_cond(1) && ctx.quest_items_count(TOP_QUALITY_PETRA) > 0 {
-            "sofa_aku_q0756_01.html"
-        } else {
-            "sofa_aku_q0756_03.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_item_talk(&self, ctx: &mut QuestCtx, _item_id: i32) -> Option<String> {

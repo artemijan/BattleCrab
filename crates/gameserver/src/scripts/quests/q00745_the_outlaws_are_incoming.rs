@@ -9,6 +9,12 @@
 //! his offer checks. Round 22: Kelios's and Mouen's buttons answer at their
 //! own NPC.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Levels, Subclass},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00745_TheOutlawsAreIncoming";
@@ -50,6 +56,29 @@ const COUNTS: [(i32, i64); 3] = [
 const MIN_LEVEL: i32 = 46;
 const MAX_LEVEL: i32 = 55;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Subclass, "head_blacksmith_flutter_q0745_03.htm"),
+    (
+        Levels(MIN_LEVEL, MAX_LEVEL),
+        "head_blacksmith_flutter_q0745_02.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    // Java falls through from CREATED to STARTED for Kelios and Mouen,
+    // where cond 0 matches nothing.
+    (FLUTTER, Created, "head_blacksmith_flutter_q0745_01.htm"),
+    (FLUTTER, At(1), "head_blacksmith_flutter_q0745_07.htm"),
+    (KELIOS, At(1), "kelios_q0745_01.htm"),
+    (KELIOS, At(2), "kelios_q0745_04.htm"),
+    (KELIOS, At(3), "kelios_q0745_05.htm"),
+    (MOUEN, At(2), "mouen_q0745_01.htm"),
+    (MOUEN, At(3), "mouen_q0745_02.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q00745TheOutlawsAreIncoming;
 
 impl QuestScript for Q00745TheOutlawsAreIncoming {
@@ -75,11 +104,8 @@ impl QuestScript for Q00745TheOutlawsAreIncoming {
         &[GARGOYLE_FRAGMENT, BASILISK_SCALE, MAHUM_ID_TAG]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if !ctx.is_subclass_active() {
-            return Some("head_blacksmith_flutter_q0745_03.htm".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "head_blacksmith_flutter_q0745_02.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -91,14 +117,7 @@ impl QuestScript for Q00745TheOutlawsAreIncoming {
             | "head_blacksmith_flutter_q0745_05.htm"
             | "kelios_q0745_02.htm" => {}
             "head_blacksmith_flutter_q0745_06.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "kelios_q0745_03.htm" => {
                 // J, fixed: Java acts on whichever NPC was last talked to;
@@ -124,26 +143,8 @@ impl QuestScript for Q00745TheOutlawsAreIncoming {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        if ctx.is_created() && ctx.npc_id == FLUTTER {
-            return Some("head_blacksmith_flutter_q0745_01.htm".to_string());
-        }
-        // Java falls through from CREATED to STARTED for Kelios and Mouen,
-        // where cond 0 matches nothing.
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (FLUTTER, 1) => Some("head_blacksmith_flutter_q0745_07.htm"),
-            (KELIOS, 1) => Some("kelios_q0745_01.htm"),
-            (KELIOS, 2) => Some("kelios_q0745_04.htm"),
-            (KELIOS, 3) => Some("kelios_q0745_05.htm"),
-            (MOUEN, 2) => Some("mouen_q0745_01.htm"),
-            (MOUEN, 3) => Some("mouen_q0745_02.htm"),
-            _ => None,
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

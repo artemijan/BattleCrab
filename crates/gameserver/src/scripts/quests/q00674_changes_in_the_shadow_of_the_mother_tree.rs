@@ -5,10 +5,11 @@
 //! button. F237: the larger missions could be taken by a forged button, or
 //! changed for another once under way.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use crate::scripts::quest_kinds::faction_daily::{self, CERIEL, NERUPA};
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::faction_daily::{CERIEL, Missions, NERUPA, NO_BONUS};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
-use network::server_packets::quest_sounds;
 
 const MONSTERS: [i32; 9] = [
     24118, 24120, 24122, 24124, 24126, 24139, 24140, 24141, 24142,
@@ -19,17 +20,28 @@ const ADVANCED_SUPPLY_BOX: i32 = 48399;
 const MIN_LEVEL: i32 = 103;
 const ELIMINATE_THE_GIANT: i32 = 92411;
 
-fn trust(ctx: &QuestCtx) -> i32 {
-    ctx.faction_level(Faction::MotherTreeGuardians)
-}
-fn missions(ctx: &QuestCtx) -> &'static str {
-    match trust(ctx) {
-        ..6 => "34415-04.htm",
-        6..7 => "34415-04a.htm",
-        _ => "34415-04b.htm",
-    }
-}
 const KILLED: &str = "AncientGhosts";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34415-00.htm")];
+
+/// The missions, and what they pay.
+const MISSIONS: Missions = Missions {
+    faction: Faction::MotherTreeGuardians,
+    npc: CERIEL,
+    payer: NERUPA,
+    larger_from: &[6, 7],
+    min_level: MIN_LEVEL,
+    boxes: [
+        BASIC_SUPPLY_BOX,
+        INTERMEDIATE_SUPPLY_BOX,
+        ADVANCED_SUPPLY_BOX,
+    ],
+    exp: 27_191_624_760,
+    sp: 27_191_610,
+    bonus: NO_BONUS,
+};
+
 pub struct Q00674ChangesInTheShadowOfTheMotherTree;
 
 impl QuestScript for Q00674ChangesInTheShadowOfTheMotherTree {
@@ -57,107 +69,23 @@ impl QuestScript for Q00674ChangesInTheShadowOfTheMotherTree {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "34415-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34415-02.htm" | "34415-03.htm" | "34415-04.htm" | "34415-04a.htm"
-            | "34415-04b.htm" | "34415-06.html" | "34415-06a.html" | "34415-06b.html" => {}
-            "select_mission" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                return Some(missions(ctx).to_string());
-            }
-            "return" => {
-                return Some(missions(ctx).to_string());
-            }
-            "34415-07.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "34415-07a.html" if ctx.is_cond(1) && trust(ctx) >= 6 => {
-                ctx.set_cond(3, true);
-            }
-            "34415-07b.html" if ctx.is_cond(1) && trust(ctx) >= 7 => {
-                ctx.set_cond(4, true);
-            }
-            "34412-10.html" if ctx.cond() > 4 => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                let size = ctx.cond() - 4;
-                let (rare, some, most) = match size {
-                    1 => (
-                        ADVANCED_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                        BASIC_SUPPLY_BOX,
-                    ),
-                    2 => (
-                        ADVANCED_SUPPLY_BOX,
-                        BASIC_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                    ),
-                    _ => (
-                        BASIC_SUPPLY_BOX,
-                        INTERMEDIATE_SUPPLY_BOX,
-                        ADVANCED_SUPPLY_BOX,
-                    ),
-                };
-                let prize = match ctx.roll(100) {
-                    ..2 => rare,
-                    2..20 => some,
-                    _ => most,
-                };
-                ctx.give_items(prize, 1);
-                ctx.add_exp_and_sp(
-                    27_191_624_760 * i64::from(size),
-                    27_191_610 * i64::from(size),
-                );
-                ctx.add_faction_points(Faction::MotherTreeGuardians, 100 * size);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+        MISSIONS.on_event(ctx, event)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        faction_daily::mother_tree_talk(self, ctx, missions)
+        MISSIONS.on_talk(ctx)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() {
-            return;
-        }
-        let cond = ctx.cond();
-        if !(2..=4).contains(&cond) {
-            return;
-        }
-        let killed = ctx.get_int(KILLED) + 1;
-        ctx.set_var(KILLED, killed.to_string());
-        // Java plays the item sound for every one, and the step's on top
-        // at the last.
-        ctx.play_sound(quest_sounds::ITEMGET);
-        if killed >= (cond - 1) * 200 {
-            ctx.set_cond(cond + 3, true);
-        }
-        ctx.send_npc_log_list();
+        MISSIONS.count(ctx, KILLED, 200);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if ctx.cond() < 2 {
-            return Vec::new();
-        }
-        vec![(ELIMINATE_THE_GIANT, true, ctx.get_int(KILLED))]
+        kills::log_mission(ctx, ELIMINATE_THE_GIANT, KILLED)
     }
 }

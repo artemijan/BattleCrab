@@ -3,6 +3,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
+use data::skill_tree::AcquireSkillType;
 
 const ALCHEMISTS: [i32; 2] = [33978, 33977];
 const ERTHEIA: i32 = 6;
@@ -48,7 +49,7 @@ impl QuestScript for AlchemistManager {
             }
             "learn_skill" => {
                 if ctx.player_race() == ERTHEIA {
-                    acquire::show_alchemy_skill_list(ctx.world, ctx.player);
+                    acquire::show_list_of(ctx.world, ctx.player, AcquireSkillType::Alchemy);
                     None
                 } else {
                     Some(format!("{}-2.html", ctx.npc_id))

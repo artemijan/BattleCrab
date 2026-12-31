@@ -2,9 +2,7 @@
 //! percent, that one attribute stone, crystal or jewel takes, by the item's
 //! grade and the kind of stone.
 
-use commons::config::PropertiesParser;
-
-pub const ATTRIBUTE_SYSTEM_CONFIG_FILE: &str = "config/AttributeSystem.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 /// The grades with a row, in `ElementalAttributeData.CHANCE_TABLE` order.
 pub const GRADES: [&str; 6] = ["S", "S80", "S84", "R", "R95", "R99"];
@@ -35,15 +33,10 @@ impl Default for AttributeSystemConfig {
     }
 }
 
-impl AttributeSystemConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(
-            root,
-            ATTRIBUTE_SYSTEM_CONFIG_FILE,
-        ))
-    }
+impl IniSection for AttributeSystemConfig {
+    const FILE: &'static str = "config/AttributeSystem.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let mut chance = DEFAULTS;
         for (row, grade) in GRADES.iter().enumerate() {
             for (k, kind) in KINDS.iter().enumerate() {

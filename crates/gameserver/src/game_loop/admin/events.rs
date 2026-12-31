@@ -15,17 +15,17 @@ pub(super) fn admin_events(world: &mut World, client_id: u32, command: &str, arg
     if command.contains("_menu") {
         show_menu(world, client_id);
     }
-    if !events::EVENT_NAMES.contains(&name) {
+    let Some(event) = events::EVENTS.iter().find(|e| e.name == name) else {
         return;
-    }
+    };
     let text = if command.starts_with("admin_event_start") {
-        if events::start(world, name) {
+        if (event.start)(world) {
             format!("Event {name} started.")
         } else {
             format!("There is problem starting {name} event.")
         }
     } else if command.starts_with("admin_event_stop") {
-        if events::stop(world, name) {
+        if (event.stop)(world) {
             format!("Event {name} stopped.")
         } else {
             format!("There is problem with stoping {name} event.")
@@ -41,7 +41,7 @@ pub(super) fn admin_events(world: &mut World, client_id: u32, command: &str, arg
 /// `AdminEvents.showMenu`: `gm_events.htm` with a Start/Stop row per event.
 fn show_menu(world: &World, client_id: u32) {
     let mut list = String::new();
-    for name in events::EVENT_NAMES {
+    for events::Event { name, .. } in events::EVENTS {
         list.push_str(&format!(
             "<tr><td><font color=\"LEVEL\">{name}:</font></td><br>\
              <td><button value=\"Start\" action=\"bypass -h admin_event_start_menu {name}\" \

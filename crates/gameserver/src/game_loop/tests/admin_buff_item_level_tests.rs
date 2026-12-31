@@ -8,10 +8,7 @@ use data::model::components::player::AdminFlags;
 use network::server_packets::sm_ids;
 
 fn hidden(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<AdminFlags>(&oid)
-        .is_some_and(|f| f.hidden)
+    world.comp_is::<AdminFlags>(oid, |f| f.hidden)
 }
 
 /// `//hide` takes `on`/`off` (backlog: it only toggled); the bare command is

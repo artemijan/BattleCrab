@@ -8,7 +8,9 @@
 //! master straight to the ashes; the port takes each from its own step.
 //! Round 7b: Gerkenshtein's step goes through cond 0, as Java's does.
 
+use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10370_MenacingTimes";
 
@@ -54,6 +56,9 @@ fn welcome_at(ctx: &QuestCtx, master: i32) -> bool {
         && ctx.is_in_category("FOURTH_CLASS_GROUP")
 }
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "no_level.htm")];
+
 pub struct Q10370MenacingTimes;
 
 impl QuestScript for Q10370MenacingTimes {
@@ -79,8 +84,8 @@ impl QuestScript for Q10370MenacingTimes {
         &[REMNANT_ASHES]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "no_level.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -154,12 +159,6 @@ impl QuestScript for Q10370MenacingTimes {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_started()
-            && ctx.is_cond(3)
-            && ctx.give_item_randomly(REMNANT_ASHES, 1, 30, 0.15, true)
-        {
-            ctx.set_cond(4, true);
-        }
+        kills::collect(ctx, 3, (REMNANT_ASHES, 30, 0.15), true);
     }
 }

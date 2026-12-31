@@ -3,6 +3,12 @@
 //! his bracelet. F176 on the start button. F228: only the killer's party was
 //! counted, though the arena takes a command channel.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10318_decaying_darkness;
@@ -13,6 +19,23 @@ const LYDIA: i32 = 32892;
 const OCTAVIS: i32 = 29194;
 const OCTAVIS_BRACELET: i32 = 19461;
 const MIN_LEVEL: i32 = 95;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32892-00.htm"),
+    (
+        Finished(q10318_decaying_darkness::QUEST_NAME),
+        "32892-00a.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "32892-01.htm"),
+    (ANY, At(2), "32892-07.html"),
+    (ANY, Started, "32892-06.html"),
+    (ANY, Completed, "Complete.html"),
+];
 
 pub struct Q10351OwnerOfHall;
 
@@ -36,15 +59,8 @@ impl QuestScript for Q10351OwnerOfHall {
         &[OCTAVIS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let page = if ctx.player_level() < MIN_LEVEL {
-            "32892-00.htm"
-        } else if !ctx.other_quest_completed(q10318_decaying_darkness::QUEST_NAME) {
-            "32892-00a.htm"
-        } else {
-            return None;
-        };
-        Some(page.to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -54,14 +70,7 @@ impl QuestScript for Q10351OwnerOfHall {
         match event {
             "32892-02.htm" | "32892-03.htm" | "32892-04.htm" => {}
             "32892-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32892-08.html" if ctx.is_cond(2) => {
                 ctx.give_adena(23_655_000, false);
@@ -75,18 +84,11 @@ impl QuestScript for Q10351OwnerOfHall {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match ctx.cond() {
-            _ if ctx.is_created() => "32892-01.htm",
-            _ if ctx.is_completed() => "Complete.html",
-            2 => "32892-07.html",
-            _ => "32892-06.html",
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_group_in_range(ctx, true);
+        kills::advance_party_near_npc(ctx, true);
     }
 }

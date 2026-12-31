@@ -102,10 +102,7 @@ pub(crate) fn on_summon_talk(world: &mut World, pet_oid: i32) {
 }
 
 pub(crate) fn is_sin_eater(world: &World, pet_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Npc>(&pet_oid)
-        .is_some_and(|n| n.npc_id == SIN_EATER)
+    world.comp_is(pet_oid, |n: &Npc| n.npc_id == SIN_EATER)
 }
 
 /// `summon.broadcastPacket(new NpcSay(objectId, NPC_GENERAL, id, string))`.

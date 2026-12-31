@@ -21,7 +21,18 @@ pub const DOOR_FILE: &str = "data/DoorData.xml";
 
 /// `enums/DoorOpenType`. `BY_CYCLE` (2 doors) is Salvation's Field Cycle
 /// hook; Java's `Door.isOpenableByCycle` has no caller, so neither does this.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum DoorOpenMethod {
     /// No `openMethod` attribute — the door only moves when a script/system
     /// calls open/close (1105 of the 1486).
@@ -198,14 +209,10 @@ fn build_door(attrs: &FxHashMap<String, String>, xs: &[i32], ys: &[i32]) -> Opti
         targetable: get_bool("targetable", true),
         show_hp: get_bool("showHp", true),
         open_by_default: attrs.get("default").map(|v| v == "open").unwrap_or(false),
-        open_method: match attrs.get("openMethod").map(String::as_str) {
-            Some("BY_CLICK") => DoorOpenMethod::ByClick,
-            Some("BY_ITEM") => DoorOpenMethod::ByItem,
-            Some("BY_SKILL") => DoorOpenMethod::BySkill,
-            Some("BY_TIME") => DoorOpenMethod::ByTime,
-            Some("BY_CYCLE") => DoorOpenMethod::ByCycle,
-            _ => DoorOpenMethod::None,
-        },
+        open_method: attrs
+            .get("openMethod")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or_default(),
         open_time: get_i32("openTime").unwrap_or(0),
         close_time: get_i32("closeTime").unwrap_or(-1),
         random_time: get_i32("randomTime").unwrap_or(-1),

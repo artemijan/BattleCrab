@@ -16,7 +16,7 @@ use data::model::punishment::{
 };
 use db::DbCommand;
 
-use crate::game_loop::helpers::{client_for_player, player};
+use crate::game_loop::helpers::{client_for_player, player, send_etc_status_update};
 
 /// Java `JailZone.JAIL_IN_LOC` — where a jailed player is teleported.
 const JAIL_IN_LOC: (i32, i32, i32) = (-114356, -249645, -2984);
@@ -91,8 +91,8 @@ fn record_punishment(world: &World, event: &str, task: &Punishment, by: &str) {
             "event": event,
             "source": "game_server",
             "by": by,
-            "punishment": task.ptype.as_str(),
-            "affect": task.affect.as_str(),
+            "punishment": task.ptype.into_str(),
+            "affect": task.affect.into_str(),
             "target": target,
             "target_oid": char_id,
             "expires_at": (task.expiration > 0).then_some(task.expiration),
@@ -111,7 +111,7 @@ pub(crate) fn record_access_level(affect: PunishmentAffect, target: &str, level:
             "event": "access_level",
             "source": "game_server",
             "by": by,
-            "affect": affect.as_str(),
+            "affect": affect.into_str(),
             "target": target,
             "level": level,
         }),
@@ -197,8 +197,8 @@ pub(crate) fn start_punishment(
     let _ = world.db.send(DbCommand::StorePunishment {
         id,
         key,
-        affect: affect.as_str().to_string(),
-        ptype: ptype.as_str().to_string(),
+        affect: affect.into_str().to_string(),
+        ptype: ptype.into_str().to_string(),
         expiration,
         reason,
         punished_by,
@@ -365,7 +365,7 @@ fn players_matching(world: &World, task: &Punishment) -> Vec<i32> {
             .clients
             .values()
             .filter_map(|cs| match cs {
-                ClientSession::InGame(s) if s.addr.ip().to_string() == task.key => {
+                ClientSession::InGame(s) if s.conn.addr.ip().to_string() == task.key => {
                     Some(s.player_object_id())
                 }
                 _ => None,
@@ -380,7 +380,7 @@ fn players_matching(world: &World, task: &Punishment) -> Vec<i32> {
                 ClientSession::InGame(s)
                     if world
                         .hwids
-                        .get(&s.client_id)
+                        .get(&s.conn.client_id)
                         .is_some_and(|h| h.mac_address == task.key) =>
                 {
                     Some(s.player_object_id())
@@ -531,7 +531,7 @@ fn apply_chatban_to_player(world: &mut World, player_oid: i32, expiration: i64) 
     } else {
         crate::game_loop::helpers::send_text(world, player_oid, "You've been chat banned forever.");
     }
-    refresh_etc_status(world, player_oid);
+    send_etc_status_update(world, player_oid);
 }
 
 /// Java `ChatBanHandler.removeFromPlayer`: "Chat enabled." and the icon,
@@ -545,7 +545,7 @@ fn remove_chatban_from_player(world: &mut World, player_oid: i32) {
         player_oid,
         network::server_packets::sm_ids::CHAT_ENABLED,
     );
-    refresh_etc_status(world, player_oid);
+    send_etc_status_update(world, player_oid);
 }
 
 /// Drop a character-affect punishment of `ptype` (the `//un*` commands).
@@ -569,15 +569,6 @@ pub(crate) fn stop_character_punishment(
 // character-select ban gate)
 // ---------------------------------------------------------------------------
 
-/// The live IP string of a player's client (`Player.getIPAddress`), or "" when
-/// offline / unmatched.
-fn player_ip(world: &World, object_id: i32) -> String {
-    client_for_player(world, object_id)
-        .and_then(|cid| world.clients.get(&cid))
-        .map(|cs| cs.addr().ip().to_string())
-        .unwrap_or_default()
-}
-
 /// Java `Player.isChatBanned` — any of the character's affect keys carries an
 /// active CHAT_BAN.
 pub(crate) fn is_chat_banned(world: &World, object_id: i32) -> bool {
@@ -590,7 +581,7 @@ pub(crate) fn is_chat_banned(world: &World, object_id: i32) -> bool {
         PunishmentType::ChatBan,
         object_id,
         &account,
-        &player_ip(world, object_id),
+        &crate::game_loop::helpers::player_ip(world, object_id).unwrap_or_default(),
         player_hwid(world, object_id).as_deref(),
     )
 }
@@ -651,15 +642,6 @@ pub(crate) fn on_hwid_received(world: &mut World, client_id: u32) {
 // `JailZone.onExit`)
 // ---------------------------------------------------------------------------
 
-/// Whether any of a player's affect keys currently carries a JAIL punishment
-/// (Java `Player.isJailed`). Needs the live account + IP, so it takes them
-/// rather than reading them back off components.
-fn is_jailed(world: &World, char_id: i32, account: &str, ip: &str, hwid: Option<&str>) -> bool {
-    world
-        .punishments
-        .player_has(PunishmentType::Jail, char_id, account, ip, hwid)
-}
-
 /// Java `JailHandler.onPlayerLogin`: a jailed character logging in (or one
 /// whose jail lifted while offline) is put in / taken out of the prison.
 /// Called from the enter-world flow.
@@ -675,7 +657,14 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         .map(|cs| cs.addr().ip().to_string())
         .unwrap_or_default();
     let hwid = player_hwid(world, object_id);
-    let jailed = is_jailed(world, object_id, &account, &ip, hwid.as_deref());
+    // Java `Player.isJailed`: any of the player's affect keys carries a JAIL.
+    let jailed = world.punishments.player_has(
+        PunishmentType::Jail,
+        object_id,
+        &account,
+        &ip,
+        hwid.as_deref(),
+    );
     let in_zone = in_jail_zone(world, object_id);
     let is_gm = world
         .objects
@@ -717,7 +706,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
     // Java `EnterWorld`: a chat-banned character logging in gets the chat-block
     // icon lit (its mask reads `is_chat_banned`).
     if is_chat_banned(world, object_id) {
-        refresh_etc_status(world, object_id);
+        send_etc_status_update(world, object_id);
     }
     // …and 5.5 s later, if still banned, the `NO_CHAT` visual over the head.
     world.scheduler.schedule(
@@ -939,7 +928,7 @@ pub(crate) fn on_illegal_action_punish(
             "oid": object_id,
             "account": account,
             "message": message,
-            "punishment": punishment.as_str(),
+            "punishment": punishment.into_str(),
         }),
     );
     if is_gm {
@@ -985,22 +974,9 @@ pub(crate) fn on_illegal_action_punish(
 pub(crate) fn broadcast_message_to_gms(world: &World, message: &str) {
     let gms: Vec<i32> = world
         .in_game_player_oids()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<Player>(oid)
-                .is_some_and(|p| p.is_gm(&world.data))
-        })
+        .filter(|oid| world.comp_is::<Player>(*oid, |p| p.is_gm(&world.data)))
         .collect();
     for gm in gms {
         crate::game_loop::helpers::send_text(world, gm, message);
-    }
-}
-
-/// Redraw the chat-block icon (Java `sendPacket(new EtcStatusUpdate(this))`) —
-/// its mask bit reads `is_chat_banned`, so a chat-ban change must resend it.
-fn refresh_etc_status(world: &World, player_oid: i32) {
-    if let Some(cid) = client_for_player(world, player_oid) {
-        crate::game_loop::helpers::send_etc_status_update(world, cid, player_oid);
     }
 }

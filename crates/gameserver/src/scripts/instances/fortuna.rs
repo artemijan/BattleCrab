@@ -57,7 +57,7 @@ fn wave_line(wave: i32) -> Option<i32> {
     })
 }
 
-fn say(ctx: &QuestCtx, world: i32, line: i32) {
+fn say(ctx: &mut QuestCtx, world: i32, line: i32) {
     ctx.instance_screen_message_npc_string(world, line, TOP_CENTER, 10_000, true, &[]);
 }
 

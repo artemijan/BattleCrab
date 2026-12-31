@@ -4,6 +4,12 @@
 //! button. F236: a Baylor killed after the quest was done gave another mark
 //! and set it going again, and each of the two gave one.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{Accept, Show},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::bosses::baylor::baylor_warzone::BAYLOR;
 use network::server_packets::quest_sounds;
@@ -12,6 +18,16 @@ const FIOREN: i32 = 33044;
 const BELETH_MARK: i32 = 17591;
 const ENCHANT_ARMOR_R: i32 = 22428;
 const MIN_LEVEL: i32 = 97;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33044-02.html")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33044-04.htm", Show),
+    ("33044-05.htm", Show),
+    ("33044-06.html", Accept),
+];
 
 pub struct Q00180InfernalFlamesBurningInCrystalPrison;
 
@@ -38,29 +54,12 @@ impl QuestScript for Q00180InfernalFlamesBurningInCrystalPrison {
         &[BELETH_MARK]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "33044-02.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33044-04.htm" | "33044-05.htm" => {}
-            "33044-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

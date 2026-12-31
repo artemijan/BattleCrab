@@ -11,6 +11,7 @@
 //! collection stages key their drop off **`ItemChanceHolder.count == memoState`**
 //! (a stage selector, not a quantity): Diary Fragments (count 4) drop at memo 4,
 //! the claw/bone/skin (count 11) at memo 11.
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -72,6 +73,18 @@ fn has_trophies(ctx: &QuestCtx) -> bool {
         && ctx.quest_items_count(PACHYCEPHALOSAURUS_SKIN) >= 10
 }
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32113-06.htm")];
+
+const QUEST_ITEMS: &[i32] = &[
+    DIARY_FRAGMENT,
+    EXPEDITION_MEMBERS_LETTER,
+    ORNITHOMINUS_CLAW,
+    DEINONYCHUS_BONE,
+    PACHYCEPHALOSAURUS_SKIN,
+    PRACTICE_ELROKIAN_TRAP,
+];
+
 pub struct Q00111ElrokianHuntersProof;
 
 impl QuestScript for Q00111ElrokianHuntersProof {
@@ -94,19 +107,12 @@ impl QuestScript for Q00111ElrokianHuntersProof {
         &KILL_NPCS
     }
     fn quest_items(&self) -> &[i32] {
-        &[
-            DIARY_FRAGMENT,
-            EXPEDITION_MEMBERS_LETTER,
-            ORNITHOMINUS_CLAW,
-            DEINONYCHUS_BONE,
-            PACHYCEPHALOSAURUS_SKIN,
-            PRACTICE_ELROKIAN_TRAP,
-        ]
+        QUEST_ITEMS
     }
 
     /// `addCondMinLevel(75, "32113-06.htm")`.
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "32113-06.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -217,15 +223,7 @@ impl QuestScript for Q00111ElrokianHuntersProof {
             | "32113-22.html" | "32113-23.html" | "32113-24.html" | "32115-08.html"
             | "32116-03.html" => Some(event.to_string()),
             "32113-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.set_memo_state(1);
                 }
                 Some(event.to_string())

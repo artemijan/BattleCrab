@@ -105,10 +105,7 @@ impl QuestScript for NornilsGarden {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event == "enterInstance" && ctx.npc_id == BOZ_CORE {
-            ctx.enter_instance(TEMPLATE);
-        }
-        None
+        ctx.enter_by_button(event, BOZ_CORE, TEMPLATE)
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {

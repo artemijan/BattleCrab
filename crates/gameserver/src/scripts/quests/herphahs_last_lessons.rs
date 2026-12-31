@@ -8,6 +8,7 @@
 //! that it was over, for which another page was there; and Penny spoke
 //! Herphah's first page.
 
+use crate::game_loop::quests::tables::QUEST_ACCEPT;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10560_way_of_wandering_knight::{HERPHAH, PA_ART_OF_SEDUCTION, PENNY};
 use crate::scripts::quests::q10562_take_up_arms::QUEST_NAME as TAKE_UP_ARMS;
@@ -136,14 +137,7 @@ impl QuestScript for HerphahsLesson {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event != "quest_accept"
-            || !ctx.has_qs()
-            || !ctx.is_created()
-            || self.start_condition_html(ctx).is_some()
-        {
-            return None;
-        }
-        ctx.start_quest();
+        ctx.press(QUEST_ACCEPT, event)?;
         Some(self.herphah("05"))
     }
 

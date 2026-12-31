@@ -1,12 +1,11 @@
 //! Castle, siege, clan-hall, manor and cursed-weapon reads.
 
-use super::super::ClanHallBidRow;
-use super::super::ClanHallRow;
 use super::super::CursedWeaponRow;
-use super::super::ManorProcureRow;
-use super::super::ManorProductionRow;
+use super::super::ManorRow;
 use super::super::ResidenceFunctionRow;
 use super::super::SiegeClanRow;
+use super::load_or_empty;
+use data::model::manor::{CropProcure, SeedProduction};
 use entities::entity;
 
 use entities::sea_orm::DatabaseConnection;
@@ -14,20 +13,17 @@ use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 
 /// `CursedWeaponsManager.restore`: every `cursed_weapons` state row.
 pub(crate) async fn load_cursed_weapons(db: &DatabaseConnection) -> Vec<CursedWeaponRow> {
-    entity::cursed_weapons::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| CursedWeaponRow {
+    load_or_empty(db, entity::cursed_weapons::Entity::find(), |r| {
+        CursedWeaponRow {
             item_id: r.item_id,
             char_id: r.char_id,
             player_reputation: r.player_reputation.unwrap_or(0),
             player_pk_kills: r.player_pk_kills.unwrap_or(0),
             nb_kills: r.nb_kills.unwrap_or(0),
             end_time: r.end_time,
-        })
-        .collect()
+        }
+    })
+    .await
 }
 /// The **hired** mercenaries (`castle_siege_guards WHERE isHired=1`) — the
 /// postings the owning clan paid for between sieges.
@@ -52,13 +48,11 @@ async fn load_guards_where(
     db: &DatabaseConnection,
     is_hired: i32,
 ) -> Vec<(i32, data::model::siege::StationedGuard)> {
-    entity::castle_siege_guards::Entity::find()
-        .filter(entity::castle_siege_guards::Column::IsHired.eq(is_hired))
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| {
+    load_or_empty(
+        db,
+        entity::castle_siege_guards::Entity::find()
+            .filter(entity::castle_siege_guards::Column::IsHired.eq(is_hired)),
+        |r| {
             (
                 r.castle_id,
                 data::model::siege::StationedGuard {
@@ -72,103 +66,67 @@ async fn load_guards_where(
                     respawn_delay: r.respawn_delay,
                 },
             )
-        })
-        .collect()
+        },
+    )
+    .await
 }
 /// `Siege.loadSiegeClan`: every `siege_clans` row.
 pub(crate) async fn load_siege_clans(db: &DatabaseConnection) -> Vec<SiegeClanRow> {
-    entity::siege_clans::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| SiegeClanRow {
-            castle_id: r.castle_id,
-            clan_id: r.clan_id,
-            kind: r.r#type.unwrap_or(0),
-        })
-        .collect()
+    load_or_empty(db, entity::siege_clans::Entity::find(), |r| SiegeClanRow {
+        castle_id: r.castle_id,
+        clan_id: r.clan_id,
+        kind: r.r#type.unwrap_or(0),
+    })
+    .await
 }
 /// `CastleManorManager.loadDb`: the `castle_manor_production` rows (seeds the
-/// manor sells). Missing table → empty (the manor is simply unset).
-pub(crate) async fn load_manor_production(db: &DatabaseConnection) -> Vec<ManorProductionRow> {
-    entity::castle_manor_production::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| ManorProductionRow {
+/// manor sells) and the `castle_manor_procure` rows (crops it buys). Missing
+/// table → empty (the manor is simply unset).
+pub(crate) async fn load_manor(
+    db: &DatabaseConnection,
+) -> (Vec<ManorRow<SeedProduction>>, Vec<ManorRow<CropProcure>>) {
+    let mut production = Vec::new();
+    let rows = entity::castle_manor_production::Entity::find().all(db);
+    for r in rows.await.unwrap_or_default() {
+        production.push(ManorRow {
             castle_id: r.castle_id,
-            seed_id: r.seed_id,
-            amount: r.amount.into(),
-            start_amount: r.start_amount.into(),
-            price: r.price.into(),
             next_period: r.next_period != 0,
-        })
-        .collect()
-}
-/// `CastleManorManager.loadDb`: the `castle_manor_procure` rows (crops the manor
-/// buys). Missing table → empty.
-pub(crate) async fn load_manor_procure(db: &DatabaseConnection) -> Vec<ManorProcureRow> {
-    entity::castle_manor_procure::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| ManorProcureRow {
+            line: SeedProduction {
+                seed_id: r.seed_id,
+                amount: r.amount.into(),
+                price: r.price.into(),
+                start_amount: r.start_amount.into(),
+            },
+        });
+    }
+    let mut procure = Vec::new();
+    let rows = entity::castle_manor_procure::Entity::find().all(db);
+    for r in rows.await.unwrap_or_default() {
+        procure.push(ManorRow {
             castle_id: r.castle_id,
-            crop_id: r.crop_id,
-            amount: r.amount.into(),
-            start_amount: r.start_amount.into(),
-            price: r.price.into(),
-            reward_type: r.reward_type,
             next_period: r.next_period != 0,
-        })
-        .collect()
-}
-/// The `clanhall` table — persisted hall ownership (id → owner/paidUntil).
-pub(crate) async fn load_clan_hall_owners(db: &DatabaseConnection) -> Vec<ClanHallRow> {
-    entity::clanhall::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| ClanHallRow {
-            id: r.id,
-            owner_id: r.owner_id,
-            paid_until: r.paid_until,
-        })
-        .collect()
-}
-/// The `clanhall_auctions_bidders` table — the live auction bids.
-pub(crate) async fn load_clan_hall_bidders(db: &DatabaseConnection) -> Vec<ClanHallBidRow> {
-    entity::clanhall_auctions_bidders::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| ClanHallBidRow {
-            hall_id: r.clan_hall_id,
-            clan_id: r.clan_id,
-            bid: r.bid,
-            bid_time: r.bid_time,
-        })
-        .collect()
+            line: CropProcure {
+                crop_id: r.crop_id,
+                amount: r.amount.into(),
+                price: r.price.into(),
+                start_amount: r.start_amount.into(),
+                reward_type: r.reward_type,
+            },
+        });
+    }
+    (production, procure)
 }
 /// The `residence_functions` table — active hall function upgrades.
 pub(crate) async fn load_residence_functions(db: &DatabaseConnection) -> Vec<ResidenceFunctionRow> {
-    entity::residence_functions::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| ResidenceFunctionRow {
+    load_or_empty(db, entity::residence_functions::Entity::find(), |r| {
+        ResidenceFunctionRow {
             residence_id: r.residence_id,
             func_id: r.id,
             level: r.level,
             expiration: r.expiration,
-        })
-        .collect()
+        }
+    })
+    .await
 }
 /// `Fort.load` and its siblings: every fortress with its functions, door
 /// upgrades and spawns, and the clans registered against each.
@@ -179,13 +137,10 @@ pub(crate) async fn load_forts(
     use data::model::fort::{Fort, FortGuard};
     use data::model::siege::SiegeSpawn;
 
-    let mut forts: Vec<Fort> = entity::fort::Entity::find()
-        .order_by_asc(entity::fort::Column::Id)
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| Fort {
+    let mut forts: Vec<Fort> = load_or_empty(
+        db,
+        entity::fort::Entity::find().order_by_asc(entity::fort::Column::Id),
+        |r| Fort {
             id: r.id,
             name: r.name,
             siege_date: r.siege_date,
@@ -196,8 +151,9 @@ pub(crate) async fn load_forts(
             castle_id: r.castle_id,
             supply_level: r.supply_lv_l,
             ..Default::default()
-        })
-        .collect();
+        },
+    )
+    .await;
     let mut with_fort = |id: i32, f: &mut dyn FnMut(&mut Fort)| {
         if let Some(fort) = forts.iter_mut().find(|fort| fort.id == id) {
             f(fort);
@@ -269,50 +225,40 @@ pub(crate) async fn load_forts(
             });
         });
     }
-    let clans = entity::fortsiege_clans::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| (r.fort_id, r.clan_id))
-        .collect();
+    let clans = load_or_empty(db, entity::fortsiege_clans::Entity::find(), |r| {
+        (r.fort_id, r.clan_id)
+    })
+    .await;
     (forts, clans)
 }
 /// `Castle.loadFunctions`: every rented castle function.
 pub(crate) async fn load_castle_functions(
     db: &DatabaseConnection,
 ) -> Vec<(i32, i32, data::model::castle::CastleFunc)> {
-    entity::castle_functions::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| {
-            (
-                r.castle_id,
-                r.r#type,
-                data::model::castle::CastleFunc {
-                    level: r.lvl,
-                    lease: r.lease.into(),
-                    rate_ms: r.rate,
-                    end_time: r.end_time,
-                },
-            )
-        })
-        .collect()
+    load_or_empty(db, entity::castle_functions::Entity::find(), |r| {
+        (
+            r.castle_id,
+            r.r#type,
+            data::model::castle::CastleFunc {
+                level: r.lvl,
+                lease: r.lease.into(),
+                rate_ms: r.rate,
+                end_time: r.end_time,
+            },
+        )
+    })
+    .await
 }
 
+/// `CastleManager.load`: every `castle` row.
 pub(crate) async fn load_castles(db: &DatabaseConnection) -> Vec<data::model::castle::Castle> {
-    entity::castle::Entity::find()
-        .order_by_asc(entity::castle::Column::Id)
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| data::model::castle::Castle {
+    load_or_empty(
+        db,
+        entity::castle::Entity::find().order_by_asc(entity::castle::Column::Id),
+        |r| data::model::castle::Castle {
             id: r.id,
             name: r.name,
-            side: data::model::castle::CastleSide::from_string(&r.side).unwrap_or_default(),
+            side: r.side.parse().unwrap_or_default(),
             ticket_buy_count: r.ticket_buy_count,
             show_npc_crest: r.show_npc_crest == "true",
             // Runtime-only in Java too — a restart clears it.
@@ -322,6 +268,7 @@ pub(crate) async fn load_castles(db: &DatabaseConnection) -> Vec<data::model::ca
             siege_time_registration_end: r.reg_time_end,
             siege_date: r.siege_date,
             treasury: r.treasury,
-        })
-        .collect()
+        },
+    )
+    .await
 }

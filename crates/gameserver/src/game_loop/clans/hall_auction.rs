@@ -666,7 +666,7 @@ pub(crate) fn bid_count(world: &World, hall_id: i32) -> usize {
 }
 
 /// Take `amount` adena from a clan's warehouse; `false` if it hasn't enough.
-fn take_clan_adena(world: &mut World, clan_id: i32, amount: i64) -> bool {
+pub(crate) fn take_clan_adena(world: &mut World, clan_id: i32, amount: i64) -> bool {
     let Some(clan) = world.clans.get_mut(&clan_id) else {
         return false;
     };

@@ -2,6 +2,7 @@
 //! out, hand feeding, the starving gates, and //fullfood.
 
 use super::*;
+use commons::config::IniSection;
 
 /// A summoned pet burns food on every tick, and a full one leaves the stack
 /// in its bag alone. Under `hungry_limit` (55 %: 136 of 248) it eats one

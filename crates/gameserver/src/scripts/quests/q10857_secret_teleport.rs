@@ -4,7 +4,14 @@
 //! those the Giant Trackers trust. F176 on the start button. F237: as 10856, a
 //! finished quest was wiped at the next visit.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{FactionLevel, Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
 
 const KEKROPUS: i32 = 34222;
@@ -15,6 +22,23 @@ const MONSTERS: [i32; 10] = [
 const MIN_LEVEL: i32 = 102;
 const SUPERION_MAP_PIECE: i32 = 47191;
 const GIANTS_ENERGY: i32 = 35563;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34222-00.htm"),
+    (FactionLevel(Faction::GiantTrackers, 3), "34222-00.htm"),
+    (Finished("Q10856_SuperionAppears"), "34222-00.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (KEKROPUS, Created, "34222-01.htm"),
+    (KEKROPUS, At(1), "34222-04.htm"),
+    (HISTIE, At(1), "34243-01.htm"),
+    (HISTIE, At(2), "34243-03.htm"),
+    (HISTIE, At(3), "34243-04.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10857SecretTeleport;
 
@@ -47,11 +71,8 @@ impl QuestScript for Q10857SecretTeleport {
         &[SUPERION_MAP_PIECE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || ctx.faction_level(Faction::GiantTrackers) < 3
-            || !ctx.other_quest_completed("Q10856_SuperionAppears"))
-        .then(|| "34222-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -61,14 +82,7 @@ impl QuestScript for Q10857SecretTeleport {
         match event {
             "34222-02.htm" | "34222-03.htm" | "34222-05.htm" | "34243-02.htm" => {}
             "34222-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "34243-03.htm" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);
@@ -87,31 +101,14 @@ impl QuestScript for Q10857SecretTeleport {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (KEKROPUS, _) if ctx.is_created() => "34222-01.htm",
-            (KEKROPUS, 1) if ctx.is_started() => "34222-04.htm",
-            (HISTIE, 1) if ctx.is_started() => "34243-01.htm",
-            (HISTIE, 2) if ctx.is_started() => "34243-03.htm",
-            (HISTIE, 3) if ctx.is_started() => "34243-04.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.retarget_random_party_member(2, 3) {
-            return;
-        }
         // Java's `giveItemRandomly(killer, …)` overload passes no NPC: a
         // champion brings no bonus. (Java hands the piece to the killer
         // whoever was picked; it goes to the member picked.)
-        if ctx.give_item_randomly_without_npc(SUPERION_MAP_PIECE, 1, 20, 0.9, true) {
-            ctx.set_cond(3, true);
-        }
+        kills::collect_by_one(ctx, (2, 3), (SUPERION_MAP_PIECE, 20, 0.9));
     }
 }

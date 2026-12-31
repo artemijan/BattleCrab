@@ -13,6 +13,9 @@ use network::server_packets;
 use super::{lookup::target_player, menu::show_admin_html_replace, send_message};
 use crate::game_loop::helpers::player_name_or_empty;
 
+const PRIME_PAGE: &str = "primepoints.htm";
+const PCCAFE_PAGE: &str = "pccafe.htm";
+
 /// `Config.PC_CAFE_MAX_POINTS` — the stored-value ceiling, read from
 /// `config/Custom/PremiumSystem.ini` alongside the rest of the PC-café block.
 ///
@@ -36,7 +39,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
         // message); a present-but-non-numeric value → menu + "Invalid Value!".
         let Some(value_tok) = args.get(1) else { return };
         let Some(value) = value_tok.parse::<i32>().ok() else {
-            show_pccafe_menu(world, client_id, object_id);
+            show_points_menu(world, client_id, object_id, PCCAFE_PAGE, points_of);
             send_message(world, client_id, "Invalid Value!");
             return;
         };
@@ -45,7 +48,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
         match action {
             "set" => {
                 if value > max_points(world) {
-                    show_pccafe_menu(world, client_id, object_id);
+                    show_points_menu(world, client_id, object_id, PCCAFE_PAGE, points_of);
                     send_message(
                         world,
                         client_id,
@@ -66,7 +69,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
             }
             "increase" => {
                 if cur == max_points(world) {
-                    show_pccafe_menu(world, client_id, object_id);
+                    show_points_menu(world, client_id, object_id, PCCAFE_PAGE, points_of);
                     send_message(
                         world,
                         client_id,
@@ -90,7 +93,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
             }
             "decrease" => {
                 if cur == 0 {
-                    show_pccafe_menu(world, client_id, object_id);
+                    show_points_menu(world, client_id, object_id, PCCAFE_PAGE, points_of);
                     send_message(
                         world,
                         client_id,
@@ -135,7 +138,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
             _ => {}
         }
     }
-    show_pccafe_menu(world, client_id, object_id);
+    show_points_menu(world, client_id, object_id, PCCAFE_PAGE, points_of);
 }
 
 /// Java `AdminPcCafePoints.increaseForAll` — raise every online player's (or
@@ -183,7 +186,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
         // "Invalid Value!".
         let Some(value_tok) = args.get(1) else { return };
         let Some(value) = value_tok.parse::<i32>().ok() else {
-            show_primepoints_menu(world, client_id, object_id);
+            show_points_menu(world, client_id, object_id, PRIME_PAGE, prime_of);
             send_message(world, client_id, "Invalid Value!");
             return;
         };
@@ -205,7 +208,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
             }
             "increase" => {
                 if cur == i32::MAX {
-                    show_primepoints_menu(world, client_id, object_id);
+                    show_points_menu(world, client_id, object_id, PRIME_PAGE, prime_of);
                     send_message(
                         world,
                         client_id,
@@ -228,7 +231,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
             }
             "decrease" => {
                 if cur == 0 {
-                    show_primepoints_menu(world, client_id, object_id);
+                    show_points_menu(world, client_id, object_id, PRIME_PAGE, prime_of);
                     send_message(
                         world,
                         client_id,
@@ -270,7 +273,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
             _ => {}
         }
     }
-    show_primepoints_menu(world, client_id, object_id);
+    show_points_menu(world, client_id, object_id, PRIME_PAGE, prime_of);
 }
 
 /// Java `AdminPrimePoints.increaseForAll` — raise every online (or in-range)
@@ -306,23 +309,27 @@ fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -
     count
 }
 
-fn show_primepoints_menu(world: &World, client_id: u32, object_id: i32) {
+/// `page` with the target's name and how many of the `points` they have.
+fn show_points_menu(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    page: &str,
+    points: fn(&World, i32) -> i32,
+) {
     let target = target_player(world, object_id);
-    let points = format_amount(prime_of(world, target) as i64);
+    let points = format_amount(points(world, target) as i64);
     let name = player_name_or_empty(world, target);
     show_admin_html_replace(
         world,
         client_id,
-        "primepoints.htm",
+        page,
         &[("points", points), ("targetName", name)],
     );
 }
 
 fn prime_of(world: &World, target: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&target)
-        .map_or(0, |p| p.prime_points)
+    world.comp_or(target, 0, |p: &Player| p.prime_points)
 }
 
 /// Java `Player.setPrimePoints` — store `max(value, 0)` on the account var,
@@ -345,23 +352,8 @@ fn set_prime(world: &mut World, target: i32, value: i32) {
     });
 }
 
-fn show_pccafe_menu(world: &World, client_id: u32, object_id: i32) {
-    let target = target_player(world, object_id);
-    let points = format_amount(points_of(world, target) as i64);
-    let name = player_name_or_empty(world, target);
-    show_admin_html_replace(
-        world,
-        client_id,
-        "pccafe.htm",
-        &[("points", points), ("targetName", name)],
-    );
-}
-
 fn points_of(world: &World, target: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&target)
-        .map_or(0, |p| p.pccafe_points)
+    world.comp_or(target, 0, |p: &Player| p.pccafe_points)
 }
 
 /// Java `Player.setPcCafePoints` — store the value capped at the max.

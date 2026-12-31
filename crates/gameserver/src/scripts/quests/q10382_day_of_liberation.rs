@@ -3,6 +3,12 @@
 //! for Sizrak. F176 on the start button. F226: it paid at any step, and one
 //! player of the whole channel was told of Tauti's death.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10381_to_the_seed_of_hellfire;
@@ -13,6 +19,23 @@ const SIZRAK: i32 = 33669;
 const TAUTI: i32 = 29236;
 const TAUTIS_BRACELET: i32 = 35293;
 const MIN_LEVEL: i32 = 97;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "sofa_sizraku_q10382_04.html"),
+    (
+        Finished(q10381_to_the_seed_of_hellfire::QUEST_NAME),
+        "sofa_sizraku_q10382_05.html",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "sofa_sizraku_q10382_01.htm"),
+    (ANY, At(1), "sofa_sizraku_q10382_07.html"),
+    (ANY, Started, "sofa_sizraku_q10382_08.html"),
+    (ANY, Completed, "sofa_sizraku_q10382_06.html"),
+];
 
 pub struct Q10382DayOfLiberation;
 
@@ -36,15 +59,8 @@ impl QuestScript for Q10382DayOfLiberation {
         &[TAUTI]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let page = if ctx.player_level() < MIN_LEVEL {
-            "sofa_sizraku_q10382_04.html"
-        } else if !ctx.other_quest_completed(q10381_to_the_seed_of_hellfire::QUEST_NAME) {
-            "sofa_sizraku_q10382_05.html"
-        } else {
-            return None;
-        };
-        Some(page.to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -54,14 +70,7 @@ impl QuestScript for Q10382DayOfLiberation {
         match event {
             "sofa_sizraku_q10382_02.htm" | "sofa_sizraku_q10382_09.html" => {}
             "sofa_sizraku_q10382_03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "sofa_sizraku_q10382_10.html" if ctx.is_cond(2) => {
                 ctx.add_exp_and_sp(951_127_800, 435_041_400);
@@ -74,21 +83,11 @@ impl QuestScript for Q10382DayOfLiberation {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            "sofa_sizraku_q10382_01.htm"
-        } else if ctx.is_completed() {
-            "sofa_sizraku_q10382_06.html"
-        } else if ctx.is_cond(1) {
-            "sofa_sizraku_q10382_07.html"
-        } else {
-            "sofa_sizraku_q10382_08.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_group_in_range(ctx, true);
+        kills::advance_party_near_npc(ctx, true);
     }
 }

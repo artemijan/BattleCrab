@@ -5,6 +5,12 @@
 //! start button. F237: the button that pays failed on a boss not yet felled,
 //! and a second Trasken gave a second stone.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, MinLevel},
+    StartRule, TalkPage,
+    When::{Completed, Created, Meets, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -30,6 +36,21 @@ fn done(ctx: &QuestCtx) -> bool {
             .iter()
             .all(|boss| ctx.get_int(&boss.to_string()) > 0)
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "30537-02.html"),
+    (Begun(MAIN), "30537-03.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "30537-01.htm"),
+    (ANY, Meets(done), "30537-08.html"),
+    (ANY, Started, "30537-07.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10818ConfrontingAGiantMonster;
 
 impl QuestScript for Q10818ConfrontingAGiantMonster {
@@ -61,14 +82,8 @@ impl QuestScript for Q10818ConfrontingAGiantMonster {
         &[DARK_SOUL_STONE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("30537-02.html".to_string())
-        } else if ctx.other_quest_cond(MAIN) == 0 {
-            Some("30537-03.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -78,12 +93,7 @@ impl QuestScript for Q10818ConfrontingAGiantMonster {
         match event {
             "30537-04.htm" | "30537-05.htm" | "30537-06.htm" => {}
             "30537-06a.html" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30537-09.html" if ctx.is_started() && done(ctx) => {
                 if ctx.player_level() < MIN_LEVEL {
@@ -109,18 +119,8 @@ impl QuestScript for Q10818ConfrontingAGiantMonster {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "30537-01.htm",
-            (_, _) if ctx.is_started() && done(ctx) => "30537-08.html",
-            (_, _) if ctx.is_started() => "30537-07.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

@@ -3,7 +3,7 @@
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 
-use super::{SCARLET1, admin_flags, instance_members, var_oid};
+use super::{SCARLET1, instance_members, var_oid};
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
 use data::model::ticks::ms_to_ticks;
@@ -79,7 +79,7 @@ pub(crate) fn on_scarlet_spell_finished(world: &mut World, scarlet: i32) {
 /// within the skill's cast range she stops and casts it (and lets the target
 /// go), otherwise she goes after the target.
 fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
-    let invul = admin_flags(world, scarlet).invul;
+    let invul = world.admin_flags(scarlet).invul;
     let casting = world
         .objects
         .has_component::<data::model::components::combat::Casting>(&scarlet);
@@ -193,7 +193,7 @@ fn pick_target(world: &mut World, instance_id: i32, scarlet: i32, range: f64) ->
             let Some(p) = maybe_position(world, m) else {
                 return false;
             };
-            !admin_flags(world, m).hidden
+            !world.admin_flags(m).hidden
                 && (p.z - origin.z).abs() <= 100
                 && world
                     .geo_of(scarlet)

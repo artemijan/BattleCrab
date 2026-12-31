@@ -8,8 +8,8 @@
 //! are Java's own strings (`sendSysMessage`, which is a plain `sendMessage`
 //! with this dist's `GMStartupBuilderHide = False`).
 
-use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::{disconnect_player, send_sm_bare_to_client};
+use crate::game_loop::helpers::{player_ip, player_name_or_empty};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
 use data::model::Player;
@@ -329,11 +329,11 @@ const AFFECTS: [PunishmentAffect; 4] = [
 ];
 
 fn implode_types() -> String {
-    TYPES.map(|t| t.as_str()).join(";")
+    TYPES.map(|t| t.into_str()).join(";")
 }
 
 fn implode_affects() -> String {
-    AFFECTS.map(|a| a.as_str()).join(";")
+    AFFECTS.map(|a| a.into_str()).join(";")
 }
 
 /// The GM's display name for the `punishedBy` field.
@@ -443,7 +443,7 @@ fn punishment_info(world: &mut World, client_id: u32, key: Option<&str>, af: Opt
         send_message(world, client_id, "Not enough data specified!");
         return;
     };
-    let Some(affect) = PunishmentAffect::from_name(af) else {
+    let Ok(affect) = af.parse::<PunishmentAffect>() else {
         send_message(
             world,
             client_id,
@@ -469,10 +469,10 @@ fn punishment_info(world: &mut World, client_id: u32, key: Option<&str>, af: Opt
             } else {
                 "never".to_string()
             };
-            let t = ptype.as_str();
+            let t = ptype.into_str();
             rows.push_str(&format!(
                 "<tr><td><font color=\"LEVEL\">{t}</font></td><td>{expire}</td><td><a action=\"bypass -h admin_punishment_remove {name} {} {t}\">Remove</a></td></tr>",
-                affect.as_str()
+                affect.into_str()
             ));
         }
     }
@@ -484,7 +484,7 @@ fn punishment_info(world: &mut World, client_id: u32, key: Option<&str>, af: Opt
             ("player_name", name),
             ("punishments", rows),
             ("affects", implode_affects()),
-            ("affect_type", affect.as_str().to_string()),
+            ("affect_type", affect.into_str().to_string()),
         ],
     );
 }
@@ -525,8 +525,8 @@ pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id:
         return; // Java's `Integer.parseInt` overflow escapes the handler.
     };
     let (Some(affect), Some(ptype)) = (
-        PunishmentAffect::from_name(af),
-        PunishmentType::from_name(ty),
+        af.parse::<PunishmentAffect>().ok(),
+        ty.parse::<PunishmentType>().ok(),
     ) else {
         send_message(
             world,
@@ -575,11 +575,11 @@ pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id:
         client_id,
         &format!(
             "Punishment {} have been applied to: {} {name}!",
-            ptype.as_str(),
-            affect.as_str()
+            ptype.into_str(),
+            affect.into_str()
         ),
     );
-    punishment_info(world, client_id, Some(name), Some(affect.as_str()));
+    punishment_info(world, client_id, Some(name), Some(affect.into_str()));
 }
 
 /// Java's IP-affect guard: the key must parse as an address, and may be
@@ -624,8 +624,8 @@ pub(super) fn admin_punishment_remove(
         return;
     };
     let (Some(affect), Some(ptype)) = (
-        PunishmentAffect::from_name(af),
-        PunishmentType::from_name(ty),
+        af.parse::<PunishmentAffect>().ok(),
+        ty.parse::<PunishmentType>().ok(),
     ) else {
         send_message(
             world,
@@ -657,11 +657,11 @@ pub(super) fn admin_punishment_remove(
         client_id,
         &format!(
             "Punishment {} have been stopped to: {} {name}!",
-            ptype.as_str(),
-            affect.as_str()
+            ptype.into_str(),
+            affect.into_str()
         ),
     );
-    punishment_info(world, client_id, Some(name), Some(affect.as_str()));
+    punishment_info(world, client_id, Some(name), Some(affect.into_str()));
 }
 
 /// The one-word shortcuts (`//ban_char`, `//ban_acc`, `//ban_hwid`,
@@ -682,8 +682,8 @@ pub(super) fn admin_punish_shortcut(
     };
     let cmd = format!(
         "admin_punishment_add {key} {} {} 0 {reason}",
-        affect.as_str(),
-        ptype.as_str()
+        affect.into_str(),
+        ptype.into_str()
     );
     admin_punishment_add(world, client_id, object_id, &cmd);
 }
@@ -703,8 +703,8 @@ pub(super) fn admin_unpunish_shortcut(
     };
     let cmd = format!(
         "admin_punishment_remove {key} {} {}",
-        affect.as_str(),
-        ptype.as_str()
+        affect.into_str(),
+        ptype.into_str()
     );
     admin_punishment_remove(world, client_id, object_id, &cmd);
 }
@@ -842,13 +842,6 @@ pub(crate) fn voiced_chat_admin(
 
 // --- Login-ban relay + IP tools (Java `Player.setAccountAccesslevel` +
 // `AdminEditChar` find_ip/find_dualbox/tracert, G31 slice 4) -----------------
-
-/// A player's live client IP (`Player.getIPAddress`), or `None` when offline.
-fn player_ip(world: &World, object_id: i32) -> Option<String> {
-    super::helpers::client_for_player(world, object_id)
-        .and_then(|cid| world.clients.get(&cid))
-        .map(|cs| cs.addr().ip().to_string())
-}
 
 /// Every online player's `(object_id, ip, client id)` (the IP tools' shared
 /// scan).

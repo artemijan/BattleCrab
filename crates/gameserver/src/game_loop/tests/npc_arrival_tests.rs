@@ -46,10 +46,7 @@ fn mob_on_its_way() -> (World, UnboundedReceiver<bytes::Bytes>) {
 /// presence proves nothing — `attack_end_tick` past *now* is the real signal
 /// that `do_auto_attack` just ran.
 fn is_swinging(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<AttackState>(&oid)
-        .is_some_and(|st| st.attack_end_tick > world.tick)
+    world.comp_is::<AttackState>(oid, |st| st.attack_end_tick > world.tick)
 }
 
 /// Advance movement one 100 ms tick — and *only* movement. No `npc_ai_tick`,

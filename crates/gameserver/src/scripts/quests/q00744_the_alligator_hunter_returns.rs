@@ -7,6 +7,10 @@
 //! so the dialog just closes; the port shows the pages the buttons name.
 //! Round 22: Enron's and Flutter's buttons answer at their own NPC.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Levels, MainClass},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 
 pub const QUEST_NAME: &str = "Q00744_TheAlligatorHunterReturns";
@@ -30,6 +34,12 @@ const ALLIGATOR_LEATHER: i32 = 47046;
 
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL: i32 = 45;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Levels(MIN_LEVEL, MAX_LEVEL), "captain_bathia_q0744_02.htm"),
+    (MainClass, "captain_bathia_q0744_03.htm"),
+];
 
 pub struct Q00744TheAlligatorHunterReturns;
 
@@ -56,12 +66,8 @@ impl QuestScript for Q00744TheAlligatorHunterReturns {
         &[ALLIGATOR_LEATHER]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "captain_bathia_q0744_02.htm") {
-            return Some(html);
-        }
-        ctx.is_subclass_active()
-            .then(|| "captain_bathia_q0744_03.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

@@ -12,28 +12,29 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
 use data::model::components::social::Quests;
-use data::model::inventory::Inventory;
+use data::model::components::stats::Vitals;
+use data::model::inventory::{Inventory, ItemInstance};
+use data::model::npc::Npc;
 use data::model::quest::state;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets;
+
+/// What the server's own pages say when their files are missing.
+const NO_LEVEL_REWARD: &str = "<html><body>You cannot receive quest rewards as your character's level is lower than the minimum required for the quest.</body></html>";
+const QUEST_COMPLETED: &str = "<html><body>This quest has already been completed.</body></html>";
 
 impl<'w> QuestCtx<'w> {
     /// `Attackable.isSpoiled()` — whether a Spoil landed on the involved NPC.
     /// Quest 417 (the Scavenger path) pays out only on spoiled corpses.
     pub fn npc_is_spoiled(&self) -> bool {
         self.world
-            .objects
-            .get_component::<data::model::npc::Npc>(&self.npc)
-            .is_some_and(|n| n.spoiler_object_id != 0)
+            .comp_is::<Npc>(self.npc, |n| n.spoiler_object_id != 0)
     }
 
     /// `Attackable.getSpoilerObjectId()`.
     pub fn npc_spoiler_object_id(&self) -> i32 {
         self.world
-            .objects
-            .get_component::<data::model::npc::Npc>(&self.npc)
-            .map(|n| n.spoiler_object_id)
-            .unwrap_or(0)
+            .comp_or(self.npc, 0, |n: &data::model::npc::Npc| n.spoiler_object_id)
     }
 
     /// `npc.deleteMe()` — remove the involved NPC from the world.
@@ -45,10 +46,7 @@ impl<'w> QuestCtx<'w> {
     /// `onDecay`, so a spawn-list NPC comes back
     /// after its line's respawn time (`Spawn.decreaseCount`), as in Java.
     pub fn delete_npc_of(&mut self, npc: i32) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::npc::death::delete_me(self.world, npc);
+        self.act(|ctx| crate::game_loop::npc::death::delete_me(ctx.world, npc));
     }
 
     /// `addSpawn(npcId, npc, randomOffset, 0, …)` followed by
@@ -94,8 +92,7 @@ impl<'w> QuestCtx<'w> {
     pub fn pet_control_object_id(&self) -> Option<i32> {
         let pet = crate::game_loop::servitor::pet_of(self.world, self.player)?;
         self.world
-            .objects
-            .get_component::<data::model::components::summons::PetOf>(&pet)
+            .comp_opt::<data::model::components::summons::PetOf>(pet)
             .map(|p| p.collar_object_id)
     }
 
@@ -119,23 +116,23 @@ impl<'w> QuestCtx<'w> {
             || crate::game_loop::servitor::first_servitor(self.world, self.player).is_some()
     }
 
+    /// The first item of this kind in the bag.
+    fn item_in_bag(&self, item_id: i32) -> Option<&ItemInstance> {
+        let bag = self.world.comp_opt::<Inventory>(self.player)?;
+        bag.first_of_item(item_id)
+    }
+
     /// `player.getInventory().getItemByItemId(id).getObjectId()` — the object id
     /// of the first inventory item of `item_id`, `None` if absent.
     pub fn item_object_id(&self, item_id: i32) -> Option<i32> {
-        self.world
-            .objects
-            .get_component::<Inventory>(&self.player)
-            .and_then(|inv| inv.first_of_item(item_id).map(|i| i.object_id))
+        self.item_in_bag(item_id).map(|item| item.object_id)
     }
 
     /// `getItemByItemId(id).getEnchantLevel()` — the enchant level of the first
     /// inventory item of `item_id`, `None` if absent. Quest 421 reads a
     /// Dragonflute's enchant level as its hatchling's level.
     pub fn item_enchant_level(&self, item_id: i32) -> Option<i32> {
-        self.world
-            .objects
-            .get_component::<Inventory>(&self.player)
-            .and_then(|inv| inv.first_of_item(item_id).map(|i| i.enchant_level))
+        self.item_in_bag(item_id).map(|item| item.enchant_level)
     }
 
     /// `startQuestTimer("DESPAWN…", delay, npc, null)` for a **spawned** NPC:
@@ -156,12 +153,7 @@ impl<'w> QuestCtx<'w> {
         if instance_of(self.world, self.npc) != instance_of(self.world, other_oid) {
             return false;
         }
-        let radius = |oid: i32| {
-            self.world
-                .objects
-                .get_component::<Collision>(&oid)
-                .map_or(0.0, |c| c.radius)
-        };
+        let radius = |oid: i32| self.world.comp_or(oid, 0.0, |c: &Collision| c.radius);
         let reach = f64::from(range) + radius(self.npc) + radius(other_oid);
         self.within(other_oid, reach, include_z)
     }
@@ -178,8 +170,7 @@ impl<'w> QuestCtx<'w> {
     fn within(&self, other_oid: i32, range: f64, include_z: bool) -> bool {
         let pos = |oid: i32| {
             self.world
-                .objects
-                .get_component::<data::model::components::space::Position>(&oid)
+                .comp_opt::<data::model::components::space::Position>(oid)
                 .map(|p| (p.x as f64, p.y as f64, p.z as f64))
         };
         let (Some(a), Some(b)) = (pos(self.npc), pos(other_oid)) else {
@@ -211,50 +202,37 @@ impl<'w> QuestCtx<'w> {
     }
 
     pub fn schedule_despawn(&mut self, npc_oid: i32, delay_ms: u64) {
-        if self.simulated {
-            return;
-        }
-        let fire_at = self.world.tick + ms_to_ticks(delay_ms);
-        self.world
-            .scheduler
-            .schedule(fire_at, ScheduledTask::DespawnNpc { npc_oid });
+        self.act(|ctx| {
+            let fire_at = ctx.world.tick + ms_to_ticks(delay_ms);
+            ctx.world
+                .scheduler
+                .schedule(fire_at, ScheduledTask::DespawnNpc { npc_oid });
+        });
     }
 
     /// `addAttackPlayerDesire(npc, target)` on the **in-context NPC** — send it
     /// after `target_oid` (a servitor, in quest 230's arcana duels), the mirror
     /// of [`spawn_attacker`](Self::spawn_attacker) which seeds a *spawned* NPC.
     pub fn make_npc_attack(&mut self, target_oid: i32) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::ai::seed_attack(self.world, self.npc, target_oid);
+        self.act(|ctx| crate::game_loop::ai::seed_attack(ctx.world, ctx.npc, target_oid));
     }
 
     /// `npc.broadcastSay(NPC_GENERAL, text)` — a literal-text chat bubble from
     /// the in-context NPC (e.g. the Saga finale boss's retreat cry).
-    pub fn npc_say_text(&self, text: &str) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::npc::say::npc_say_text(self.world, self.npc, text);
+    pub fn npc_say_text(&mut self, text: &str) {
+        self.act(|ctx| crate::game_loop::npc::say::npc_say_text(ctx.world, ctx.npc, text));
     }
 
     /// The same literal-text bubble, but from an *arbitrary* npc — a spawned
     /// finale actor rather than the in-context one.
-    pub fn broadcast_npc_text(&self, npc_oid: i32, text: &str) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::npc::say::npc_say_text(self.world, npc_oid, text);
+    pub fn broadcast_npc_text(&mut self, npc_oid: i32, text: &str) {
+        self.act(|ctx| crate::game_loop::npc::say::npc_say_text(ctx.world, npc_oid, text));
     }
 
     /// Seed aggro from an arbitrary npc onto a target (npc-vs-npc), for the Saga
     /// finale where the companion and boss duel each other.
     pub fn seed_npc_attack(&mut self, npc_oid: i32, target_oid: i32) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::ai::seed_attack(self.world, npc_oid, target_oid);
+        self.act(|ctx| crate::game_loop::ai::seed_attack(ctx.world, npc_oid, target_oid));
     }
 
     /// `npc.getCurrentHp() / npc.getMaxHp()` for the in-context NPC, as a
@@ -327,8 +305,7 @@ impl<'w> QuestCtx<'w> {
         }
         let at = |oid: i32| {
             self.world
-                .objects
-                .get_component::<data::model::components::space::Position>(&oid)
+                .comp_opt::<data::model::components::space::Position>(oid)
                 .map(|p| (oid, p.x, p.y, p.z))
         };
         let (Some(caster), Some(target)) = (at(caster_oid), at(target_oid)) else {
@@ -350,34 +327,30 @@ impl<'w> QuestCtx<'w> {
     /// `MagicSkillUse` shown on **both** the in-context NPC and the player, to
     /// everyone nearby. The Saga rite uses it for the tablet progression glow
     /// (4546) and the final transform flash (4339).
-    pub fn cast_visual(&self, skill_id: i32, level: i32) {
-        if self.simulated {
-            return;
-        }
-        for oid in [self.player, self.npc] {
-            let pos = maybe_position(self.world, oid);
-            if let Some(pos) = pos {
-                let pkt = server_packets::magic_skill_use_raw(
-                    (oid, pos.x, pos.y, pos.z),
-                    (oid, pos.x, pos.y, pos.z),
-                    skill_id,
-                    level,
-                    6000,
-                    0,
-                    crate::game_loop::skills::cast::skill_world_position(self.world, oid),
-                );
-                broadcast::broadcast_from(self.world, oid, &pkt);
+    pub fn cast_visual(&mut self, skill_id: i32, level: i32) {
+        self.act(|ctx| {
+            for oid in [ctx.player, ctx.npc] {
+                let pos = maybe_position(ctx.world, oid);
+                if let Some(pos) = pos {
+                    let pkt = server_packets::magic_skill_use_raw(
+                        (oid, pos.x, pos.y, pos.z),
+                        (oid, pos.x, pos.y, pos.z),
+                        skill_id,
+                        level,
+                        6000,
+                        0,
+                        crate::game_loop::skills::cast::skill_world_position(ctx.world, oid),
+                    );
+                    broadcast::broadcast_from(ctx.world, oid, &pkt);
+                }
             }
-        }
+        });
     }
 
     /// Whether the object `oid` is dead (or gone). Used by the arcana-duel
     /// `KILLED_ATTACKER` timer to tell whether the challenger's servitor fell.
     pub fn is_oid_dead(&self, oid: i32) -> bool {
-        self.world
-            .objects
-            .get_component::<data::model::components::stats::Vitals>(&oid)
-            .is_none_or(|v| v.dead)
+        self.world.comp_or(oid, true, |v: &Vitals| v.dead)
     }
 
     /// `addSpawn(npcId, x, y, z, …)` + `addAttackPlayerDesire` — a hostile spawn
@@ -455,10 +428,7 @@ impl<'w> QuestCtx<'w> {
 
     /// `npc.getSpawn()`'s place.
     pub fn npc_spawn_point(&self, npc: i32) -> Option<(i32, i32, i32)> {
-        self.world
-            .objects
-            .get_component::<data::model::npc::Npc>(&npc)
-            .map(|npc| npc.spawn_loc)
+        self.world.comp_opt::<Npc>(npc).map(|npc| npc.spawn_loc)
     }
 
     /// An NPC's `Location` (x, y, z, heading), `None` once it has left the
@@ -470,13 +440,12 @@ impl<'w> QuestCtx<'w> {
 
     /// `npc.setSummoner(player)`.
     pub fn set_npc_summoner(&mut self, npc: i32, summoner: i32) {
-        if self.simulated {
-            return;
-        }
-        self.world.objects.add_components(
-            &npc,
-            data::model::components::summons::SummonerRef(summoner),
-        );
+        self.act(|ctx| {
+            ctx.world.objects.add_components(
+                &npc,
+                data::model::components::summons::SummonerRef(summoner),
+            )
+        });
     }
 
     /// `npc.getParameters().getString(name)`: the NPC's spawn line's
@@ -486,10 +455,7 @@ impl<'w> QuestCtx<'w> {
     /// line counts only when it names this NPC's id and spawn point (x and
     /// y: a fixed point's z may be settled on the ground).
     pub fn npc_param(&self, npc: i32, name: &str) -> Option<String> {
-        let n = self
-            .world
-            .objects
-            .get_component::<data::model::npc::Npc>(&npc)?;
+        let n = self.world.comp_opt::<Npc>(npc)?;
         let (t, g, l) = n.spawn_ref;
         let line = self
             .world
@@ -507,8 +473,7 @@ impl<'w> QuestCtx<'w> {
         let instance_line = || {
             let spawn = self
                 .world
-                .objects
-                .get_component::<data::model::components::space::InstanceSpawn>(&npc)?;
+                .comp_opt::<data::model::components::space::InstanceSpawn>(npc)?;
             let instance = crate::game_loop::helpers::instance_of(self.world, npc);
             let template = self.world.instances.get(instance)?.template_id;
             self.world
@@ -541,49 +506,37 @@ impl<'w> QuestCtx<'w> {
             .unwrap_or(default)
     }
 
+    /// Changes what an NPC holds and shows it anew to everyone who sees it.
+    fn npc_change_hands(&mut self, npc: i32, change: impl FnOnce(&mut data::model::npc::Npc)) {
+        self.act(|ctx| {
+            ctx.world.comp_edit(npc, change);
+            crate::game_loop::npc::introduce_npc(ctx.world, npc);
+        });
+    }
+
     /// `npc.setRHandId(itemId)`.
     pub fn npc_set_rhand(&mut self, npc: i32, item_id: i32) {
-        if self.simulated {
-            return;
-        }
-        if let Some(n) = self
-            .world
-            .objects
-            .get_component_mut::<data::model::npc::Npc>(&npc)
-        {
-            n.rhand_override = Some(item_id);
-        }
-        crate::game_loop::npc::introduce_npc(self.world, npc);
+        self.npc_change_hands(npc, |n| n.rhand_override = Some(item_id));
     }
 
     /// `npc.setLHandId(itemId)`.
     pub fn npc_set_lhand(&mut self, npc: i32, item_id: i32) {
-        if self.simulated {
-            return;
-        }
-        if let Some(n) = self
-            .world
-            .objects
-            .get_component_mut::<data::model::npc::Npc>(&npc)
-        {
-            n.lhand_override = Some(item_id);
-        }
-        crate::game_loop::npc::introduce_npc(self.world, npc);
+        self.npc_change_hands(npc, |n| n.lhand_override = Some(item_id));
     }
 
     /// `npc.getSummoner()`'s object id, 0 for none.
     pub fn npc_summoner(&self, npc: i32) -> i32 {
-        self.world
-            .objects
-            .get_component::<data::model::components::summons::SummonerRef>(&npc)
-            .map_or(0, |s| s.0)
+        self.world.comp_or(
+            npc,
+            0,
+            |s: &data::model::components::summons::SummonerRef| s.0,
+        )
     }
 
     /// The title [`Self::set_npc_title`] gave the NPC; empty with its own.
     pub fn npc_title(&self, npc: i32) -> String {
         self.world
-            .objects
-            .get_component::<data::model::npc::Npc>(&npc)
+            .comp_opt::<Npc>(npc)
             .and_then(|n| n.title_override.clone())
             .unwrap_or_default()
     }
@@ -591,27 +544,19 @@ impl<'w> QuestCtx<'w> {
     /// `npc.setNameString`, `setTitleString` and `setTitle` (`None` for its
     /// own), shown to all around.
     pub fn npc_set_strings(&mut self, npc: i32, name: i32, title: i32, text: Option<String>) {
-        if self.simulated {
-            return;
-        }
-        if let Some(n) = self
-            .world
-            .objects
-            .get_component_mut::<data::model::npc::Npc>(&npc)
-        {
-            n.name_string = name;
-            n.title_string = title;
-            n.title_override = text;
-        }
-        self.npc_broadcast_info(npc);
+        self.act(|ctx| {
+            if let Some(n) = ctx.world.objects.get_component_mut::<Npc>(&npc) {
+                n.name_string = name;
+                n.title_string = title;
+                n.title_override = text;
+            }
+            ctx.npc_broadcast_info(npc);
+        });
     }
 
     /// `npc.setTitle(title)`; [`Self::npc_broadcast_info`] shows it.
     pub fn set_npc_title(&mut self, npc: i32, title: String) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::npc::set_npc_title(self.world, npc, title);
+        self.act(|ctx| crate::game_loop::npc::set_npc_title(ctx.world, npc, title));
     }
 
     /// Java `getRandomPartyMemberState(player, condition, playerChance, npc)`
@@ -772,15 +717,10 @@ impl<'w> QuestCtx<'w> {
     pub fn summoned_npc_count(&self) -> usize {
         use data::model::components::summons::SummonedNpcs;
         self.world
-            .objects
-            .get_component::<SummonedNpcs>(&self.npc)
+            .comp_opt::<SummonedNpcs>(self.npc)
             .map(|l| {
                 l.0.iter()
-                    .filter(|oid| {
-                        self.world
-                            .objects
-                            .has_component::<data::model::npc::Npc>(oid)
-                    })
+                    .filter(|oid| self.world.objects.has_component::<Npc>(oid))
                     .count()
             })
             .unwrap_or(0)
@@ -789,8 +729,7 @@ impl<'w> QuestCtx<'w> {
     /// `npc.getVariables().getInt(key)` — 0 when unset, as in Java.
     pub fn npc_var_int(&self, key: &str) -> i32 {
         self.world
-            .objects
-            .get_component::<data::model::npc::Npc>(&self.npc)
+            .comp_opt::<Npc>(self.npc)
             .and_then(|n| n.vars.get(key).copied())
             .unwrap_or(0)
     }
@@ -803,31 +742,24 @@ impl<'w> QuestCtx<'w> {
     /// [`Self::npc_var_int`] of another NPC.
     pub fn npc_var_int_of(&self, npc: i32, key: &str) -> i32 {
         self.world
-            .objects
-            .get_component::<data::model::npc::Npc>(&npc)
+            .comp_opt::<Npc>(npc)
             .and_then(|n| n.vars.get(key).copied())
             .unwrap_or(0)
     }
 
     /// [`Self::set_npc_var_int`] on another NPC.
     pub fn set_npc_var_int_of(&mut self, npc: i32, key: &str, value: i32) {
-        if self.simulated {
-            return;
-        }
-        if let Some(n) = self
-            .world
-            .objects
-            .get_component_mut::<data::model::npc::Npc>(&npc)
-        {
-            n.vars.insert(key.to_string(), value);
-        }
+        self.act(|ctx| {
+            ctx.world.comp_edit(npc, |n: &mut data::model::npc::Npc| {
+                n.vars.insert(key.to_string(), value);
+            });
+        });
     }
 
     /// `player.getActiveWeaponInstance()`'s item id, or 0 when bare-handed.
     pub fn equipped_weapon_id(&self) -> i32 {
         self.world
-            .objects
-            .get_component::<Inventory>(&self.player)
+            .comp_opt::<Inventory>(self.player)
             .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
             .unwrap_or(0)
     }
@@ -858,60 +790,47 @@ impl<'w> QuestCtx<'w> {
     /// `npc.broadcastPacket(new NpcSay(npc, NPC_GENERAL, npcStringId))` from
     /// any NPC: every known player, no radius.
     pub fn npc_say_known_of(&mut self, npc: i32, npc_string_id: i32) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::npc::say::npc_say_known(self.world, npc, npc_string_id);
+        self.act(|ctx| crate::game_loop::npc::say::npc_say_known(ctx.world, npc, npc_string_id));
     }
 
     /// `npc.broadcastSay(NPC_GENERAL, npcStringId)` from any NPC.
     pub fn npc_say_of(&mut self, npc: i32, npc_string_id: i32) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::npc::say::npc_say(self.world, npc, npc_string_id);
+        self.act(|ctx| crate::game_loop::npc::say::npc_say(ctx.world, npc, npc_string_id));
     }
 
     /// `npc.broadcastPacket(new CreatureSay(npc, NPC_GENERAL, npcStringId))`
     /// with its string parameters (see [`crate::game_loop::npc::say::npc_creature_say`]).
     pub fn npc_creature_say(&mut self, npc_string_id: i32, params: &[&str]) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::npc::say::npc_creature_say(
-            self.world,
-            self.npc,
-            data::enums::ChatType::NpcGeneral,
-            npc_string_id,
-            params,
-        );
+        self.act(|ctx| {
+            crate::game_loop::npc::say::npc_creature_say(
+                ctx.world,
+                ctx.npc,
+                data::enums::ChatType::NpcGeneral,
+                npc_string_id,
+                params,
+            )
+        });
     }
 
     /// `npc.broadcastSay(chatType, npcStringId)`; `chat_type` is the
     /// `ChatType` client id.
     pub fn npc_say_typed(&mut self, npc: i32, chat_type: i32, npc_string_id: i32) {
-        if self.simulated {
-            return;
-        }
-        crate::game_loop::npc::say::npc_say_typed(self.world, npc, chat_type, npc_string_id);
+        self.act(|ctx| {
+            crate::game_loop::npc::say::npc_say_typed(ctx.world, npc, chat_type, npc_string_id)
+        });
     }
 
     /// `isOverhit` with `getOverhitDamage()`: the excess of the killing blow,
     /// if it was an over-hit. Known in `on_kill` only.
     pub fn npc_overhit_damage(&self) -> Option<f64> {
         self.world
-            .objects
-            .get_component::<data::model::components::combat::Overhit>(&self.npc)
+            .comp_opt::<data::model::components::combat::Overhit>(self.npc)
             .map(|o| o.damage)
     }
 
     /// The players on the NPC's `getAggroList()`.
     pub fn npc_attackers(&self) -> Vec<i32> {
-        let Some(list) = self
-            .world
-            .objects
-            .get_component::<data::model::npc::AggroList>(&self.npc)
-        else {
+        let Some(list) = self.world.comp_opt::<data::model::npc::AggroList>(self.npc) else {
             return Vec::new();
         };
         list.0
@@ -961,43 +880,29 @@ impl<'w> QuestCtx<'w> {
         self.send(pkt);
     }
 
+    /// One of the server's own pages, from `data/html/`, or `fallback` without
+    /// the file.
+    fn server_page(&self, name: &str, fallback: &str) -> String {
+        let path = format!("{}data/html/{name}", self.world.data.root);
+        let page = crate::game_loop::helpers::read_htm_for(self.world, self.player, path);
+        page.unwrap_or_else(|| fallback.to_string())
+    }
+
     /// `Quest.getNoQuestLevelRewardMsg` (`data/html/noquestlevelreward.html`):
     /// the player fell below the quest's level before claiming the reward.
     pub fn no_quest_level_reward_html(&self) -> String {
-        crate::game_loop::helpers::read_htm_for(
-            self.world,
-            self.player,
-            format!("{}data/html/noquestlevelreward.html", self.world.data.root),
-        )
-        .unwrap_or_else(|| {
-            "<html><body>You cannot receive quest rewards as your character's level is lower than the minimum required for the quest.</body></html>".to_string()
-        })
+        self.server_page("noquestlevelreward.html", NO_LEVEL_REWARD)
     }
 
     /// `Quest.getAlreadyCompletedMsg` (`data/html/alreadyCompleted.html`).
     pub fn already_completed_html(&self) -> String {
-        crate::game_loop::helpers::read_htm_for(
-            self.world,
-            self.player,
-            format!("{}data/html/alreadyCompleted.html", self.world.data.root),
-        )
-        .unwrap_or_else(|| {
-            "<html><body>This quest has already been completed.</body></html>".to_string()
-        })
+        self.server_page("alreadyCompleted.html", QUEST_COMPLETED)
     }
 
     /// `Quest.getAlreadyCompletedMsg(player, DAILY)`
     /// (`data/html/alreadyCompletedDaily.html`): done for today.
     pub fn already_completed_daily_html(&self) -> String {
-        crate::game_loop::helpers::read_htm_for(
-            self.world,
-            self.player,
-            format!(
-                "{}data/html/alreadyCompletedDaily.html",
-                self.world.data.root
-            ),
-        )
-        .unwrap_or_else(|| self.already_completed_html())
+        self.server_page("alreadyCompletedDaily.html", &self.already_completed_html())
     }
 
     /// `Quest.getHtm(player, filename)` — the raw html content of one of the
@@ -1051,18 +956,17 @@ impl<'w> QuestCtx<'w> {
         player: i32,
         repeating: bool,
     ) {
-        if self.simulated {
-            return;
-        }
-        super::timers::start_quest_timer(
-            self.world,
-            self.script.name(),
-            name,
-            delay_ms,
-            npc,
-            player,
-            repeating,
-        );
+        self.act(|ctx| {
+            super::timers::start_quest_timer(
+                ctx.world,
+                ctx.script.name(),
+                name,
+                delay_ms,
+                npc,
+                player,
+                repeating,
+            )
+        });
     }
 
     /// `Quest.cancelQuestTimer(name, npc, player)` on this event's NPC and

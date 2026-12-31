@@ -11,6 +11,7 @@ use crate::game_loop::social::chat::block_list;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::char_data::FriendInfo;
+use data::model::components::player::AdminFlags;
 use data::model::components::social::{FriendMemos, Friends, TransactionKind};
 use network::client_packets as cp;
 use network::server_packets::{self, FriendEntry, SmParam, friend_status_mode, sm_ids};
@@ -77,8 +78,14 @@ pub(crate) fn on_enter_world(world: &World, object_id: i32) {
 /// `Player.onPlayerEnter` → `notifyFriends(FriendStatus.MODE_ONLINE)`, after
 /// `revalidateZone(true)` and before the zones' `onPlayerLoginInside`.
 pub(crate) fn notify_online(world: &World, object_id: i32) {
+    notify_friends(world, object_id, friend_status_mode::ONLINE, 0);
+}
+
+/// `Player.notifyFriends(mode)`: `FriendStatus`, with the level or the class
+/// for the modes that carry one.
+fn notify_friends(world: &World, object_id: i32, mode: i32, value: i32) {
     let name = player_name_or_empty(world, object_id);
-    let status = server_packets::friend_status(friend_status_mode::ONLINE, &name, 0);
+    let status = server_packets::friend_status(mode, &name, value);
     send_to_online_friends(world, object_id, &status);
 }
 
@@ -97,39 +104,15 @@ fn send_to_online_friends(world: &World, object_id: i32, packet: &[u8]) {
 /// `PlayerStat.addLevel` → `notifyFriends(FriendStatus.MODE_LEVEL)`: every
 /// online friend's list picks up the new level.
 pub(crate) fn on_level_up(world: &World, object_id: i32) {
-    let Some(friends) = world.objects.get_component::<Friends>(&object_id) else {
-        return;
-    };
-    let level = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map_or(0, |p| p.level);
-    let name = player_name_or_empty(world, object_id);
-    let status = server_packets::friend_status(friend_status_mode::LEVEL, &name, level);
-    for f in &friends.0 {
-        if is_online(world, f.char_id) {
-            send_to_player(world, f.char_id, status.clone());
-        }
-    }
+    let level = world.comp_or(object_id, 0, |p: &Player| p.level);
+    notify_friends(world, object_id, friend_status_mode::LEVEL, level);
 }
 
 /// `Player.setPlayerClass` → `notifyFriends(FriendStatus.MODE_CLASS)`: every
 /// online friend's list picks up the new class.
 pub(crate) fn on_class_change(world: &World, object_id: i32) {
-    let Some(friends) = world.objects.get_component::<Friends>(&object_id) else {
-        return;
-    };
-    let class_id = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map_or(0, |p| p.class_id);
-    let name = player_name_or_empty(world, object_id);
-    let status = server_packets::friend_status(friend_status_mode::CLASS, &name, class_id);
-    for f in &friends.0 {
-        if is_online(world, f.char_id) {
-            send_to_player(world, f.char_id, status.clone());
-        }
-    }
+    let class_id = world.comp_or(object_id, 0, |p: &Player| p.class_id);
+    notify_friends(world, object_id, friend_status_mode::CLASS, class_id);
 }
 
 /// `Player.deleteMe` → `notifyFriends(MODE_OFFLINE)`. Runs before despawn
@@ -181,12 +164,7 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         }
         return;
     }
-    let hidden = |oid| {
-        world
-            .objects
-            .get_component::<data::model::components::player::AdminFlags>(&oid)
-            .is_some_and(|f| f.hidden)
-    };
+    let hidden = |oid| world.comp_is::<AdminFlags>(oid, |f| f.hidden);
     let Some(friend) = find_player_by_name(world, &name)
         .map(|(_, oid)| oid)
         .filter(|&oid| !hidden(oid))
@@ -589,11 +567,7 @@ fn update_memo(world: &mut World, player: i32, name: &str, memo: &str) {
 }
 
 fn memo_of(world: &World, owner: i32, other: i32) -> String {
-    world
-        .objects
-        .get_component::<FriendMemos>(&owner)
-        .and_then(|m| m.0.get(&other).cloned())
-        .unwrap_or_default()
+    world.comp_or(owner, String::new(), |m: &FriendMemos| m.of(other))
 }
 
 /// The clan half of the detail packet: id, crest, name, alliance.

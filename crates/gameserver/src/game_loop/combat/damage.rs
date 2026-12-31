@@ -328,7 +328,7 @@ fn absorb_damage_to_hp(
     // 1327) therefore cap what a vampiric swing can drain back, the same way
     // they cap a heal. (`HpDrain.instant` is the exception that proves it — that
     // handler reads plain `getMaxHp()`, and the asymmetry is Java's.)
-    let recoverable = crate::game_loop::skills::effects::max_recoverable(
+    let recoverable = crate::game_loop::helpers::stat_value(
         world,
         attacker,
         Stat::MaxRecoverableHp,
@@ -412,7 +412,7 @@ fn absorb_damage_to_mp(
     };
     // Java caps at `getMaxRecoverableMp() - getCurrentMp()`.
     let (max_mp, cur_mp) = (f64::from(drainer.max_mp), drainer.cur_mp);
-    let missing = crate::game_loop::skills::effects::max_recoverable(
+    let missing = crate::game_loop::helpers::stat_value(
         world,
         attacker,
         data::model::stats::Stat::MaxRecoverableMp,

@@ -4,8 +4,15 @@
 //! Elikia's certificate, once, from 99 while Lionel's first test is on. F176
 //! on the start button.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Begun, Holds, MinLevel},
+    Press::{AcceptHolding, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, NeedLevel, Take, Tell},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills;
 
 const ELIKIA: i32 = 31620;
 const ELIKIA_CERTIFICATE: i32 = 45623;
@@ -18,9 +25,40 @@ const MONSTERS: [i32; 51] = [
     23317, 23318, 23319, 23320, 23321, 23322, 23323, 23324, 29291, 29292, 29296, 29297,
 ];
 const MIN_LEVEL: i32 = 99;
-const PROOF_OF_DISPOSAL_NEEDED: i32 = 8000;
+const PROOF_OF_DISPOSAL_NEEDED: i64 = 8000;
 
 const MAIN: &str = "Q10811_ExaltedOneWhoFacesTheLimit";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "31620-09.htm"),
+    (Begun(MAIN), "31620-06.htm"),
+    (Holds(LIONEL_HUNTERS_LIST_PART_1.0, 1), "noItem.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("31620-02.htm", Show),
+    ("31620-03.htm", Show),
+    // Java's case: the page, and a start, while the hunter's list is held
+    // (J, fixed: a re-press starts nothing again).
+    ("31620-04.html", AcceptHolding(LIONEL_HUNTERS_LIST_PART_1.0)),
+    (
+        "31620-08.html",
+        Do(
+            2,
+            &[
+                NeedLevel(MIN_LEVEL),
+                Take(PROOF_OF_DISPOSAL, -1),
+                Give(ELIKIA_CERTIFICATE, 1),
+                ExpSp(0, 498_204_432),
+                Finish,
+                Tell(MAIN, "SUBQUEST_FINISHED_NOTIFY"),
+            ],
+        ),
+    ),
+];
+
 pub struct Q10812FacingSadness;
 
 impl QuestScript for Q10812FacingSadness {
@@ -52,49 +90,12 @@ impl QuestScript for Q10812FacingSadness {
         &[PROOF_OF_DISPOSAL]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("31620-09.htm".to_string())
-        } else if ctx.other_quest_cond(MAIN) == 0 {
-            Some("31620-06.htm".to_string())
-        } else if !(ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_1.0) > 0) {
-            Some("noItem.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "31620-02.htm" | "31620-03.htm" => {}
-            "31620-04.html" => {
-                // Java's case: the page, and a start, while the hunter's list is held
-                // (J, fixed: a re-press starts nothing again).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                } else if ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_1.0) == 0 {
-                    return None;
-                }
-            }
-            "31620-08.html" if ctx.is_cond(2) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.take_items(PROOF_OF_DISPOSAL, -1);
-                ctx.give_items(ELIKIA_CERTIFICATE, 1);
-                ctx.add_exp_and_sp(0, 498_204_432);
-                ctx.exit_quest(false, true);
-                ctx.forward_script_event(MAIN, "SUBQUEST_FINISHED_NOTIFY");
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -107,8 +108,7 @@ impl QuestScript for Q10812FacingSadness {
         }
         // Java shows Elikia's page at cond 2 only with every proof in the
         // bag, the no-quest page otherwise.
-        let all_proofs =
-            ctx.quest_items_count(PROOF_OF_DISPOSAL) >= i64::from(PROOF_OF_DISPOSAL_NEEDED);
+        let all_proofs = ctx.quest_items_count(PROOF_OF_DISPOSAL) >= PROOF_OF_DISPOSAL_NEEDED;
         match ctx.cond() {
             1 => Some("31620-05.html".to_string()),
             2 if all_proofs => Some("31620-07.html".to_string()),
@@ -117,22 +117,6 @@ impl QuestScript for Q10812FacingSadness {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, true) {
-                continue;
-            }
-            ctx.retarget(player);
-            if !ctx.is_cond(1) {
-                continue;
-            }
-            ctx.give_items(PROOF_OF_DISPOSAL, 1);
-            // Java plays the item sound for every one, and the step's on top
-            // at the last.
-            ctx.play_sound(quest_sounds::ITEMGET);
-            if ctx.quest_items_count(PROOF_OF_DISPOSAL) >= i64::from(PROOF_OF_DISPOSAL_NEEDED) {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::each_near_finds(ctx, 1, PROOF_OF_DISPOSAL, PROOF_OF_DISPOSAL_NEEDED);
     }
 }

@@ -166,10 +166,7 @@ pub(crate) fn is_doppelganger(world: &World, oid: i32) -> bool {
 
 /// The summoner of a clone.
 pub(crate) fn owner_of(world: &World, oid: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Doppelganger>(&oid)
-        .map(|d| d.owner)
+    world.comp_opt::<Doppelganger>(oid).map(|d| d.owner)
 }
 
 /// One second of a clone: gone once its time is up, else one swing.

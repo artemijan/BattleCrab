@@ -5,6 +5,12 @@
 //! who could take the quest plays `SI_ILLUSION_04_QUE` once, and 11 s later
 //! "Pa'agrio Lord Kakai is calling for you."
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{Finished, Levels, NotRace},
+    StartRule, TalkPage,
+    When::{Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10332_ToughRoad";
@@ -22,6 +28,25 @@ const SI_ILLUSION_04_QUE: i32 = 107;
 const PA_AGRIO_LORD_KAKAI_IS_CALLING_FOR_YOU: i32 = 1811225;
 const TOP_CENTER: i32 = 2;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "30565-05.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "30565-04.html"),
+    (
+        Finished(super::q10331_start_of_fate::QUEST_NAME),
+        "30565-04.html",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (KAKAI, Created, "30565-01.htm"),
+    (KAKAI, Started, "30565-06.html"),
+    (KAKAI, Completed, "30565-03.html"),
+    (ANY, Started, "30332-01.html"),
+    (ANY, Completed, "30332-04.html"),
+];
 
 pub struct Q10332ToughRoad;
 
@@ -45,17 +70,8 @@ impl QuestScript for Q10332ToughRoad {
         &[ZONE_ID]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("30565-05.html".to_string());
-        }
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "30565-04.html") {
-            return Some(html);
-        }
-        if !ctx.other_quest_completed(crate::scripts::quests::q10331_start_of_fate::QUEST_NAME) {
-            return Some("30565-04.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -65,14 +81,7 @@ impl QuestScript for Q10332ToughRoad {
         match event {
             "30332-02.html" => Some(event.to_string()),
             "30565-02.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 Some(event.to_string())
             }
             "30332-03.html" if ctx.is_cond(1) => {
@@ -97,24 +106,8 @@ impl QuestScript for Q10332ToughRoad {
         }
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let mut html = ctx.no_quest_html();
-        if ctx.npc_id == KAKAI {
-            html = if ctx.is_created() {
-                "30565-01.htm"
-            } else if ctx.is_started() {
-                "30565-06.html"
-            } else {
-                "30565-03.html"
-            }
-            .to_string();
-        } else if ctx.is_started() {
-            html = "30332-01.html".to_string();
-        } else if ctx.is_completed() {
-            html = "30332-04.html".to_string();
-        }
-        Some(html)
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_enter_zone(&self, ctx: &mut QuestCtx, creature: i32, _zone_id: i32) {

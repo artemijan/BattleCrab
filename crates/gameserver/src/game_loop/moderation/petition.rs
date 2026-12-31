@@ -442,7 +442,7 @@ pub(crate) fn view_petition(world: &World, gm: i32, id: i32) {
     let html = page
         .replace("%petition%", &id.to_string())
         .replace("%time%", &format_submit_time(p.submit_time))
-        .replace("%type%", p.ptype.as_label())
+        .replace("%type%", &p.ptype.as_label())
         .replace("%petitioner%", &p.petitioner_name)
         .replace("%online%", online_color(world, p.petitioner))
         .replace("%text%", &crate::game_loop::helpers::html_text(&p.content));

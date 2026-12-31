@@ -4,6 +4,13 @@
 //! kills calls one up to avenge it. F176: the start button checks nothing;
 //! the port checks race, class group, level and 10409.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Category, Finished, Levels, NotRace},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSpFrom, Finish, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::embryo_avengers::EmbryoHunt;
 use crate::scripts::quest_kinds::talk;
@@ -39,6 +46,31 @@ const KILL_NPCS: [i32; 11] = {
     ids
 };
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "33847-09.html"),
+    (Category("FIGHTER_GROUP"), "33847-08.htm"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33847-08.htm"),
+    (
+        Finished(super::q10409_a_suspicious_vagabond_in_the_swamp::QUEST_NAME),
+        "33847-08.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33847-02.htm", Show),
+    ("33847-03.htm", Show),
+    ("33847-04.htm", Accept),
+    (
+        "33847-07.html",
+        Do(
+            2,
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 161046201, 4072)],
+        ),
+    ),
+];
+
 pub struct Q10410EmbryoInTheSwampOfScreams;
 
 impl QuestScript for Q10410EmbryoInTheSwampOfScreams {
@@ -61,44 +93,12 @@ impl QuestScript for Q10410EmbryoInTheSwampOfScreams {
         &KILL_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("33847-09.html".to_string());
-        }
-        let refused = !ctx.is_in_category("FIGHTER_GROUP")
-            || ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "").is_some()
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10409_a_suspicious_vagabond_in_the_swamp::QUEST_NAME,
-            );
-        refused.then(|| "33847-08.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33847-02.htm" | "33847-03.htm" => {}
-            "33847-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33847-07.html" if ctx.is_started() && ctx.is_cond(2) => {
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(161046201, 4072);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

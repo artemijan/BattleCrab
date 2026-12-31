@@ -5,7 +5,14 @@
 //! the Petras beyond the fifty, which 782 pays in, were taken too, as they were
 //! on giving up.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{Accept, Show},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::model::quest::state;
 
 const AKU: i32 = 33671;
@@ -21,6 +28,15 @@ const ENERGY_OF_DESTRUCTION: i32 = 35562;
 const PETRA: i32 = 34959;
 const PETRAS: i64 = 50;
 const MIN_LEVEL: i32 = 97;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "sofa_aku_q0755_05.html")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("sofa_aku_q0755_03.html", Show),
+    ("sofa_aku_q0755_04.html", Accept),
+];
 
 pub struct Q00755InNeedOfPetras;
 
@@ -44,29 +60,12 @@ impl QuestScript for Q00755InNeedOfPetras {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "sofa_aku_q0755_05.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return Some(ctx.no_quest_html());
-        }
-        match event {
-            "sofa_aku_q0755_03.html" => {}
-            "sofa_aku_q0755_04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+        ctx.press_or_no_quest(BUTTONS, event)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -96,8 +95,6 @@ impl QuestScript for Q00755InNeedOfPetras {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.is_cond(1) && ctx.give_item_randomly(PETRA, 1, PETRAS, 0.75, true) {
-            ctx.set_cond(2, false);
-        }
+        kills::collect(ctx, 1, (PETRA, PETRAS, 0.75), false);
     }
 }

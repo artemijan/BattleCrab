@@ -32,6 +32,16 @@ const ELCADIA_LINES: [i32; 4] = [
     1029354, // The book that we seek is certainly here. Search inch by inch.
 ];
 
+const FIRST_TALK_NPCS: &[i32] = &[
+    SOPHIA2,
+    ELCADIA,
+    PILE_OF_BOOKS1,
+    PILE_OF_BOOKS2,
+    PILE_OF_BOOKS3,
+    PILE_OF_BOOKS4,
+    PILE_OF_BOOKS5,
+];
+
 pub struct SsqLibraryOfSages;
 
 /// `player.getInstanceWorld()` when it is of `template_id`.
@@ -86,15 +96,7 @@ impl QuestScript for SsqLibraryOfSages {
         &[SOPHIA1, SOPHIA2, SOPHIA3]
     }
     fn first_talk_npcs(&self) -> &[i32] {
-        &[
-            SOPHIA2,
-            ELCADIA,
-            PILE_OF_BOOKS1,
-            PILE_OF_BOOKS2,
-            PILE_OF_BOOKS3,
-            PILE_OF_BOOKS4,
-            PILE_OF_BOOKS5,
-        ]
+        FIRST_TALK_NPCS
     }
     fn instance_templates(&self) -> &[i32] {
         &[TEMPLATE_ID]

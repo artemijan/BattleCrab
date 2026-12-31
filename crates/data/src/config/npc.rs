@@ -2,12 +2,13 @@
 //! to the keys the G9 combat/AI slice consumes.
 
 use super::character::CHARACTER_CONFIG_FILE;
+use super::general::general_ini;
 use crate::config::common::parse_tuples_separated_by_semicolon;
 use commons::config::PropertiesParser;
+use commons::util::parse_list;
 
 pub const NPC_CONFIG_FILE: &str = "config/NPC.ini";
 /// The random-animation bounds live in `General.ini` in Java, not `NPC.ini`.
-pub const GENERAL_CONFIG_FILE: &str = "config/General.ini";
 
 #[derive(Debug, Clone)]
 pub struct NpcConfig {
@@ -264,7 +265,7 @@ impl NpcConfig {
 
     pub fn load_from(root: &str) -> Self {
         let p = PropertiesParser::load_rel(root, NPC_CONFIG_FILE);
-        let g = PropertiesParser::load_rel(root, GENERAL_CONFIG_FILE);
+        let g = general_ini(root);
         let c = PropertiesParser::load_rel(root, CHARACTER_CONFIG_FILE);
         Self::from_parsers(&p, &g, &c)
     }
@@ -379,10 +380,7 @@ impl NpcConfig {
 /// would hand back an empty array; an empty penalty table is indistinguishable
 /// from "no penalty", which is the same outcome as the fallback on this dist).
 fn parse_config_line(raw: &str, fallback: Vec<f64>) -> Vec<f64> {
-    let parsed: Vec<f64> = raw
-        .split(',')
-        .filter_map(|v| v.trim().parse().ok())
-        .collect();
+    let parsed: Vec<f64> = parse_list(raw, ',');
     if parsed.is_empty() { fallback } else { parsed }
 }
 

@@ -713,10 +713,7 @@ fn arg(command: &str) -> i32 {
 }
 
 fn ticket(world: &World, player: i32) -> [i32; 2] {
-    world
-        .objects
-        .get_component::<RaceTicket>(&player)
-        .map_or([0, 0], |t| t.0)
+    world.comp_or(player, [0, 0], |t: &RaceTicket| t.0)
 }
 
 fn set_ticket(world: &mut World, player: i32, values: [i32; 2]) {

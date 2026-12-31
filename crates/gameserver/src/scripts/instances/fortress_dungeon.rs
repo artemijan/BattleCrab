@@ -35,6 +35,10 @@ const DUNGEON: ResidenceDungeon = ResidenceDungeon {
 };
 const DAY_MS: i64 = 24 * 3_600_000;
 
+const KILL_NPCS: &[i32] = &[
+    25572, 25575, 25578, 25579, 25582, 25585, 25588, 25589, 25592, 25593,
+];
+
 pub struct FortressDungeon;
 
 fn open_again_var(template: i32) -> String {
@@ -75,9 +79,7 @@ impl QuestScript for FortressDungeon {
         &WARDENS
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            25572, 25575, 25578, 25579, 25582, 25585, 25588, 25589, 25592, 25593,
-        ]
+        KILL_NPCS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

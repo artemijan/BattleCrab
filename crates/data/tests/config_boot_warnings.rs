@@ -76,6 +76,7 @@ fn the_shipped_configs_load_without_a_single_warning() {
     let captured = sink.0.clone();
 
     tracing::subscriber::with_default(sink, || {
+        use commons::config::IniSection;
         use data::config::*;
 
         let _ = GeneralConfig::load_from(DIST);

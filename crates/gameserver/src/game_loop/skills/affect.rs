@@ -39,6 +39,7 @@ use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::party::command_channel::party_id_of;
+use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
@@ -606,12 +607,7 @@ fn sweep_summons(
         .into_iter()
         .chain(crate::game_loop::servitor::pet_of(world, owner));
 
-    let radius = |oid: i32| {
-        world
-            .objects
-            .get_component::<data::model::components::space::Collision>(&oid)
-            .map_or(0, |c| c.radius as i32)
-    };
+    let radius = |oid: i32| collision_radius(world, oid) as i32;
     let mut out = Vec::new();
     for summon in summons {
         if is_dead(world, summon) {

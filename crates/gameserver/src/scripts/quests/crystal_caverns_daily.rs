@@ -8,13 +8,39 @@
 //! Each quest file holds its `CrystalCavernsDaily` as `QUEST`; the logic is
 //! here once.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::MinLevel,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{FinishDaily, Give},
+    TalkPage,
+    When::{At, Created, DoneToday},
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
-use data::model::quest::state;
 
 const FIOREN: i32 = 33044;
 const MIN_LEVEL: i32 = 97;
 const CERTIFICATE: i32 = 30387;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33044-02.html")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33044-03.htm", Show),
+    ("33044-04.html", Accept),
+    ("33044-07.html", Do(2, &[Give(CERTIFICATE, 8), FinishDaily])),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, "33044-08.html"),
+    (ANY, Created, "33044-01.htm"),
+    (ANY, At(1), "33044-05.html"),
+    (ANY, At(2), "33044-06.html"),
+];
 
 /// What one of the three differs from the others in.
 pub(in crate::scripts) struct CrystalCavernsDaily {
@@ -50,54 +76,19 @@ impl QuestScript for CrystalCavernsDaily {
         std::slice::from_ref(&self.boss)
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "33044-02.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33044-03.htm" => {}
-            "33044-04.html" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33044-07.html" if ctx.is_cond(2) => {
-                ctx.give_items(CERTIFICATE, 8);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("33044-08.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33044-01.htm",
-            (_, 1) if ctx.is_started() => "33044-05.html",
-            (_, 2) if ctx.is_started() => "33044-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        kills::advance_party_within_reach(ctx);
+        kills::advance_party_within_reach(ctx, false);
     }
 }

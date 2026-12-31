@@ -6,6 +6,12 @@
 //! the pages that count the stories are an item (48930) that does not exist,
 //! so they are counted here; the last button paid without the books.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, Holds, MinLevel},
+    StartRule, TalkPage,
+    When::{Completed, Created, MeetsAt, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -21,16 +27,33 @@ const MIN_LEVEL: i32 = 104;
 
 const PAGES: i32 = 24;
 const PAGE_COUNT: &str = "covered_pages";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34180-00.htm"),
+    (Begun("Q10879_ExaltedGuideToPower"), "34180-00.htm"),
+    (Holds(LIONEL_HUNTERS_LIST_PART_5.0, 1), "noItem.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "34180-01.htm"),
+    (ANY, MeetsAt(2, books), "34180-05.htm"),
+    (ANY, Started, "34180-04.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+const STORY_BOOKS: [i32; 4] = [
+    STORY_BOOK_OF_TAUTI,
+    STORY_BOOK_OF_KELBIM,
+    STORY_BOOK_OF_FREYA,
+    STORY_BOOK_OF_KAIN_VAN_HALTER,
+];
+
 fn books(ctx: &QuestCtx) -> bool {
-    [
-        STORY_BOOK_OF_TAUTI,
-        STORY_BOOK_OF_KELBIM,
-        STORY_BOOK_OF_FREYA,
-        STORY_BOOK_OF_KAIN_VAN_HALTER,
-    ]
-    .iter()
-    .all(|&item| ctx.quest_items_count(item) > 0)
+    ctx.holds_all(&STORY_BOOKS)
 }
+
 pub struct Q10882VictoryCollection;
 
 impl QuestScript for Q10882VictoryCollection {
@@ -58,15 +81,8 @@ impl QuestScript for Q10882VictoryCollection {
         &MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL || ctx.other_quest_cond("Q10879_ExaltedGuideToPower") == 0
-        {
-            Some("34180-00.htm".to_string())
-        } else if !(ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_5.0) > 0) {
-            Some("noItem.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -92,18 +108,8 @@ impl QuestScript for Q10882VictoryCollection {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34180-01.htm",
-            (_, 2) if ctx.is_started() && books(ctx) => "34180-05.htm",
-            (_, _) if ctx.is_started() => "34180-04.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

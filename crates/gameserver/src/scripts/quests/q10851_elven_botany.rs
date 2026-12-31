@@ -4,6 +4,15 @@
 //! the Mother Tree Guardians trust. F176 on the start button. F237: the first
 //! page was skipped, and Irene's button put back a finished hunt.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{FactionLevel, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, NeedLevel, SetCond},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
@@ -16,6 +25,45 @@ const APHERUS: i32 = 23581;
 const APHERUS_SAMPLE: i32 = 47200;
 const FLOWER_BUD_SAMPLE: i32 = 47201;
 const BASIC_SUPPLY_BOX: i32 = 47178;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "guardian_follower_q10851_02.htm"),
+    (
+        FactionLevel(Faction::MotherTreeGuardians, 2),
+        "guardian_follower_q10851_03.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("guardian_follower_q10851_04.htm", Show),
+    ("guardian_follower_q10851_05.htm", Show),
+    ("guardian_follower_q10851_06.htm", Accept),
+    ("guardian_leader_q10851_02.html", Do(1, &[SetCond(2)])),
+    (
+        "guardian_leader_q10851_05.html",
+        Do(
+            3,
+            &[
+                NeedLevel(MIN_LEVEL),
+                Give(BASIC_SUPPLY_BOX, 1),
+                ExpSp(44_442_855_900, 44_442_720),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (CELESTIEL, Created, "guardian_follower_q10851_01.htm"),
+    (CELESTIEL, Started, "guardian_follower_q10851_07.html"),
+    (IRENE, At(1), "guardian_leader_q10851_01.html"),
+    (IRENE, At(2), "guardian_leader_q10851_03.html"),
+    (IRENE, At(3), "guardian_leader_q10851_04.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10851ElvenBotany;
 
@@ -48,62 +96,16 @@ impl QuestScript for Q10851ElvenBotany {
         &[APHERUS_SAMPLE, FLOWER_BUD_SAMPLE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("guardian_follower_q10851_02.htm".to_string())
-        } else if ctx.faction_level(Faction::MotherTreeGuardians) < 2 {
-            Some("guardian_follower_q10851_03.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "guardian_follower_q10851_04.htm" | "guardian_follower_q10851_05.htm" => {}
-            "guardian_follower_q10851_06.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "guardian_leader_q10851_02.html" if ctx.is_cond(1) => {
-                ctx.set_cond(2, true);
-            }
-            "guardian_leader_q10851_05.html" if ctx.is_cond(3) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.give_items(BASIC_SUPPLY_BOX, 1);
-                ctx.add_exp_and_sp(44_442_855_900, 44_442_720);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (CELESTIEL, _) if ctx.is_created() => "guardian_follower_q10851_01.htm",
-            (CELESTIEL, _) if ctx.is_started() => "guardian_follower_q10851_07.html",
-            (IRENE, 1) if ctx.is_started() => "guardian_leader_q10851_01.html",
-            (IRENE, 2) if ctx.is_started() => "guardian_leader_q10851_03.html",
-            (IRENE, 3) if ctx.is_started() => "guardian_leader_q10851_04.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

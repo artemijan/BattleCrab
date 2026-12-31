@@ -4,6 +4,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
+use data::skill_tree::AcquireSkillType;
 
 const MONK_OF_CHAOS: i32 = 33880;
 const MIN_LEVEL: i32 = 85;
@@ -15,12 +16,7 @@ const ADENA: i32 = 57;
 pub struct MonkOfChaos;
 
 fn flags(ctx: &QuestCtx) -> (bool, bool) {
-    ctx.world
-        .objects
-        .get_component::<data::model::Player>(&ctx.player)
-        .map_or((false, false), |p| {
-            (p.is_subclass_active(), p.is_dual_class_active())
-        })
+    (ctx.is_subclass_active(), ctx.is_dual_class_active())
 }
 
 impl QuestScript for MonkOfChaos {
@@ -62,7 +58,12 @@ impl QuestScript for MonkOfChaos {
                 if sub && !dual {
                     return Some("no-subclass.html".into());
                 }
-                acquire::show_revelation_skill_list(ctx.world, ctx.player, dual);
+                let kind = if dual {
+                    AcquireSkillType::RevelationDualclass
+                } else {
+                    AcquireSkillType::Revelation
+                };
+                acquire::show_list_of(ctx.world, ctx.player, kind);
                 None
             }
             "CancelRevelationSkills" => {

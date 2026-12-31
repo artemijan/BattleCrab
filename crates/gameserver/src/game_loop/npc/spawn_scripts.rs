@@ -243,16 +243,12 @@ pub(crate) fn apply_spawn_ai(world: &mut World, npc_oid: i32, spawn_idx: usize) 
 /// `Npc.isRandomWalkingEnabled()` — the template flag unless this NPC's spawn
 /// template overrode it.
 pub(crate) fn random_walk_enabled(world: &World, npc_oid: i32, template_flag: bool) -> bool {
-    world
-        .objects
-        .get_component::<SpawnActivity>(&npc_oid)
-        .map_or(template_flag, |a| a.random_walk)
+    world.comp_or(npc_oid, template_flag, |a: &SpawnActivity| a.random_walk)
 }
 
 /// `Npc.hasRandomAnimation()`'s per-NPC half.
 pub(crate) fn random_animation_enabled(world: &World, npc_oid: i32, template_flag: bool) -> bool {
-    world
-        .objects
-        .get_component::<SpawnActivity>(&npc_oid)
-        .map_or(template_flag, |a| a.random_animation)
+    world.comp_or(npc_oid, template_flag, |a: &SpawnActivity| {
+        a.random_animation
+    })
 }

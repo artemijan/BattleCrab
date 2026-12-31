@@ -16,11 +16,7 @@ fn read_name(body: &[u8]) -> Option<String> {
 }
 
 fn contacts(world: &World, player: i32) -> Vec<String> {
-    world
-        .objects
-        .get_component::<Contacts>(&player)
-        .map(|c| c.0.clone())
-        .unwrap_or_default()
+    world.comp_or(player, Vec::new(), |c: &Contacts| c.0.clone())
 }
 
 /// `RequestExShowContactList`.

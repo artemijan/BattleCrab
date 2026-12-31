@@ -19,6 +19,7 @@
 
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc, skills};
+use data::model::Player;
 
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::abnormal;
@@ -555,7 +556,7 @@ fn check_skill_target(world: &World, npc_oid: i32, target_oid: i32, skill: &Skil
 
     if skill.is_continuous {
         // Don't re-apply an abnormal the target already has at >= this level.
-        if has_abnormal_at_least(
+        if carries_abnormal(
             world,
             target_oid,
             &skill.abnormal_type,
@@ -770,21 +771,12 @@ fn hp_percent(world: &World, oid: i32) -> f64 {
     crate::game_loop::helpers::hp_fraction(world, oid).map_or(100.0, |f| f * 100.0)
 }
 
-/// `EffectList.hasAbnormalType(type, i -> i.getSkill().getAbnormalLevel() >= level)`
-/// — don't overwrite an abnormal the target already carries at this level or
-/// better. Untyped skills ("NONE") never match, matching the stacking rule in
-/// [`data::model`].
-fn has_abnormal_at_least(world: &World, oid: i32, abnormal_type: &str, level: i32) -> bool {
-    if abnormal_type.is_empty() || abnormal_type == "NONE" {
-        return false;
-    }
-    world
-        .objects
-        .get_component::<data::model::components::skills::Buffs>(&oid)
-        .is_some_and(|b| {
-            b.0.iter()
-                .any(|e| e.abnormal_type == abnormal_type && e.abnormal_level >= level)
-        })
+/// Untyped skills ("NONE") never match, matching the stacking rule in
+/// [`data::model`]: don't overwrite an abnormal the target already carries at
+/// this level or better.
+fn carries_abnormal(world: &World, oid: i32, abnormal_type: &str, level: i32) -> bool {
+    !matches!(abnormal_type, "" | "NONE")
+        && abnormal::has_abnormal_at_least(world, oid, abnormal_type, level)
 }
 
 /// Java `AttackableAI.skillTargetReconsider` — who should this skill actually
@@ -921,9 +913,7 @@ fn faction_mates_in_range(world: &World, npc_oid: i32, range: f64) -> Vec<i32> {
 /// other NPCs are not. That's what keeps a support mob from "buffing" the
 /// player it's fighting while still letting it buff its pack.
 fn is_auto_attackable_by_npc(world: &World, target_oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<data::model::Player>(&target_oid)
+    world.has::<Player>(target_oid)
 }
 
 /// Java `SkillCaster.triggerCast(npc, target, skill)` — an NPC's instant,

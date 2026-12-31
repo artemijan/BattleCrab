@@ -61,6 +61,11 @@ const BURNSTEIN_DEFEATED: i32 = 1803021;
 
 const CHECK: &str = "check_status";
 
+const MOVE_FINISHED_NPCS: &[i32] = &[
+    23590, 23591, 23592, 23593, 23594, 23605, 23606, 23607, 23608, 23610, 23612, 23613, 23614,
+    23615,
+];
+
 pub struct CommandPost;
 
 /// Untouchable until it is their turn.
@@ -163,7 +168,7 @@ fn check_status(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-fn banner(ctx: &QuestCtx, world: i32, text: i32, ms: i32) {
+fn banner(ctx: &mut QuestCtx, world: i32, text: i32, ms: i32) {
     ctx.instance_screen_message_npc_string(world, text, TOP_CENTER, ms, true, &[]);
 }
 
@@ -188,10 +193,7 @@ impl QuestScript for CommandPost {
         &[BURNSTEIN, 23590, 23591, 23592, 23593, 23594]
     }
     fn move_finished_npcs(&self) -> &[i32] {
-        &[
-            23590, 23591, 23592, 23593, 23594, 23605, 23606, 23607, 23608, 23610, 23612, 23613,
-            23614, 23615,
-        ]
+        MOVE_FINISHED_NPCS
     }
     fn instance_templates(&self) -> &[i32] {
         &[TEMPLATE_ID]

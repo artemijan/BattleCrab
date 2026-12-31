@@ -11,6 +11,10 @@
 //! would not take back a player who left before seeing Eris again. Round 9:
 //! Eris's step button works only at Eris.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::ssq_monastery_of_silence::{
     ELCADIA as ELCADIA_INSTANCE, ERIS, monastery_of,
@@ -47,6 +51,15 @@ const RIGHT_DESKS: [(i32, &str); 4] = [
     (32825, "good2"),
     (32829, "good3"),
     (32833, "good4"),
+];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32784-07.htm"),
+    (
+        Finished(super::q10293_seven_signs_forbidden_book::QUEST_NAME),
+        "32784-07.htm",
+    ),
 ];
 
 pub struct Q10294SevenSignsToTheMonastery;
@@ -134,12 +147,8 @@ impl QuestScript for Q10294SevenSignsToTheMonastery {
         &[ELCADIA_INSTANCE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10293_seven_signs_forbidden_book::QUEST_NAME,
-            ))
-        .then(|| "32784-07.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -150,14 +159,7 @@ impl QuestScript for Q10294SevenSignsToTheMonastery {
         match event {
             "32784-03.htm" | "32784-04.htm" => {}
             "32784-05.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32792-02.html" if cond == 1 => {}
             "32792-03.html" if cond == 1 && ctx.npc_id == ERIS => ctx.set_cond(2, true),

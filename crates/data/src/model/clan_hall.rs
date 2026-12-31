@@ -8,13 +8,20 @@
 //! dialog are later slices.
 
 /// Java `ClanHallGrade` (the `_gradeValue` is the client sort weight).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
 pub enum ClanHallGrade {
     None,
+    #[strum(serialize = "GRADE_D")]
     D,
+    #[strum(serialize = "GRADE_C")]
     C,
+    #[strum(serialize = "GRADE_B")]
     B,
+    #[strum(serialize = "GRADE_A")]
     A,
+    #[strum(serialize = "GRADE_S")]
     S,
 }
 
@@ -29,37 +36,17 @@ impl ClanHallGrade {
     pub fn letter(self) -> &'static str {
         ["NONE", "D", "C", "B", "A", "S"][self as usize]
     }
-
-    pub fn from_name(name: &str) -> Self {
-        match name {
-            "GRADE_D" => Self::D,
-            "GRADE_C" => Self::C,
-            "GRADE_B" => Self::B,
-            "GRADE_A" => Self::A,
-            "GRADE_S" => Self::S,
-            _ => Self::None,
-        }
-    }
 }
 
 /// Java `ClanHallType` (the `_clientVal` wire value).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum ClanHallType {
     Auctionable,
     Siegeable,
     Other,
-}
-
-impl ClanHallType {
-    pub fn from_name(name: &str) -> Self {
-        match name {
-            "AUCTIONABLE" => Self::Auctionable,
-            "SIEGEABLE" => Self::Siegeable,
-            // `parseEnum(…, ClanHallType.OTHER)`: a missing or unknown type is
-            // OTHER, never up for auction.
-            _ => Self::Other,
-        }
-    }
 }
 
 /// One clan's standing bid on a hall (Java `residences.Bidder`).

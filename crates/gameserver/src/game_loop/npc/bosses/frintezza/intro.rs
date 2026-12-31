@@ -9,8 +9,8 @@ use super::{
     FRINTEZZA, FRINTEZZA_DUMMY_POS, FRINTEZZA_POS, INTRO_SKILL, INTRO_WAIT_MS,
     MOURNFUL_CHORALE_PRELUDE, OVERHEAD_DUMMY_POS, PORTRAIT_DUMMY1_POS, PORTRAIT_DUMMY3_POS,
     PORTRAIT_SPAWNS, PORTRAIT_SPLIT_X, PRELUDE_SKILL, SCARLET_POS, SCARLET_RISE_SKILL, SCARLET1,
-    SECOND_ROOM_DOORS, SECOND_ROUTE_DOORS, camera, camera_packet, delete_dummy, disable_players,
-    enable_players, send_packet_x, set_frozen, social, spawn_frozen, var_oid,
+    SECOND_ROOM_DOORS, SECOND_ROUTE_DOORS, camera, camera_packet, delete_dummy, send_packet_x,
+    set_frozen, set_players_frozen, social, spawn_frozen, var_oid,
 };
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
@@ -24,10 +24,8 @@ pub(super) fn begin_intro(world: &mut World, instance_id: i32) {
 }
 
 fn schedule_intro(world: &mut World, instance_id: i32, step: u8, delay_ms: u64) {
-    world.scheduler.schedule(
-        world.tick + ms_to_ticks(delay_ms).max(1),
-        ScheduledTask::FrintezzaIntro { instance_id, step },
-    );
+    let task = ScheduledTask::FrintezzaIntro { instance_id, step };
+    world.schedule_in(ms_to_ticks(delay_ms).max(1), task);
 }
 
 /// One beat of the intro — Java's `FRINTEZZA_INTRO_START` and `_1`..`_20`, one
@@ -328,7 +326,7 @@ fn intro_rise(world: &mut World, instance_id: i32) {
             instances::broadcast_to_instance(world, instance_id, &pkt);
         }
     }
-    disable_players(world, instance_id);
+    set_players_frozen(world, instance_id, true);
     camera(
         world,
         instance_id,
@@ -566,7 +564,7 @@ fn intro_fight_starts(world: &mut World, instance_id: i32) {
         crate::game_loop::ai::set_running(world, scarlet);
         crate::game_loop::npc::cast::cast_skill(world, scarlet, scarlet, INTRO_SKILL, 1);
     }
-    enable_players(world, instance_id);
+    set_players_frozen(world, instance_id, false);
     world.instances.set_var(instance_id, "fightActive", 1);
     // The four intro demons seed the count; the portraits emit the rest.
     world

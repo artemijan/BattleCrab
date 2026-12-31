@@ -5,6 +5,7 @@ use super::super::DbEvent;
 use super::super::EventTx;
 use super::account::{load_account_var, load_account_vars};
 use super::character_store::delete_char;
+use super::{load, load_or_empty};
 use commons::util::now_millis;
 use data::model::char_data::CharData;
 use data::model::char_data::FriendInfo;
@@ -15,6 +16,7 @@ use data::model::rows::SkillReuseRow;
 use data::model::rows::SummonEffectRows;
 use data::model::rows::SummonRow;
 use entities::entity;
+use entities::entity::{character_daily_rewards, character_premium_items};
 
 use entities::sea_orm::DatabaseConnection;
 use entities::sea_orm::DbErr;
@@ -41,34 +43,28 @@ pub(crate) async fn reload(
 /// name to characters who need not be online, and refuses a GM addressee; it
 /// is loaded once and maintained on creation/deletion and access changes.
 pub(crate) async fn load_char_ids_by_name(db: &DatabaseConnection) -> Vec<(String, i32, i32)> {
-    entity::characters::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|row| {
-            (
-                // The name as stored: `mail::on_loaded` lowercases it for the
-                // lookup key and keeps this spelling for display.
-                row.char_name,
-                row.char_id,
-                row.accesslevel.unwrap_or(0),
-            )
-        })
-        .collect()
+    load_or_empty(db, entity::characters::Entity::find(), |row| {
+        (
+            // The name as stored: `mail::on_loaded` lowercases it for the
+            // lookup key and keeps this spelling for display.
+            row.char_name,
+            row.char_id,
+            row.accesslevel.unwrap_or(0),
+        )
+    })
+    .await
 }
 /// `RESTORE_CHAR_SUBCLASSES` — a character's subclass slots.
 async fn load_subclasses(
     db: &DatabaseConnection,
     char_id: i32,
 ) -> Result<Vec<data::model::SubClass>, DbErr> {
-    Ok(entity::character_subclasses::Entity::find()
-        .filter(entity::character_subclasses::Column::CharId.eq(char_id))
-        .order_by_asc(entity::character_subclasses::Column::ClassIndex)
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|row| data::model::SubClass {
+    load(
+        db,
+        entity::character_subclasses::Entity::find()
+            .filter(entity::character_subclasses::Column::CharId.eq(char_id))
+            .order_by_asc(entity::character_subclasses::Column::ClassIndex),
+        |row| data::model::SubClass {
             class_id: row.class_id,
             class_index: row.class_index,
             level: row.level,
@@ -76,8 +72,9 @@ async fn load_subclasses(
             sp: row.sp,
             vitality_points: row.vitality_points,
             dual: row.dual_class != 0,
-        })
-        .collect())
+        },
+    )
+    .await
 }
 /// `loadCharacterSelectInfo`: rows for an account, expired deletions purged.
 async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData> {
@@ -155,7 +152,13 @@ async fn char_data_of(
         let (recipe_book, dwarven_recipes_by_index) =
             load_recipe_book(db, object_id, active_index).await?;
         let variables = load_variables(db, object_id).await?;
-        let daily_missions = load_daily_missions(db, object_id).await?;
+        // Java `AbstractDailyMissionHandler.getPlayerEntry`'s `SELECT`.
+        let query = character_daily_rewards::Entity::find()
+            .filter(character_daily_rewards::Column::CharId.eq(object_id));
+        let daily_missions = load(db, query, |r| {
+            (r.reward_id, r.status, r.progress, r.last_completed)
+        })
+        .await?;
         let pets = load_pets(db, object_id).await?;
         let summons = load_summons(db, object_id).await?;
         let summon_effects = load_summon_effects(db, object_id, &pets).await?;
@@ -164,7 +167,13 @@ async fn char_data_of(
         let bookmarks = load_bookmarks(db, object_id).await?;
         let friends = load_friends(db, object_id).await?;
         let friend_memos = load_friend_memos(db, object_id).await?;
-        let premium_items = load_premium_items(db, object_id).await?;
+        // Java `Player.loadPremiumItemList`.
+        let query = character_premium_items::Entity::find()
+            .filter(character_premium_items::Column::CharId.eq(object_id));
+        let premium_items = load(db, query, |r| {
+            (r.item_num, r.item_id, r.item_count, r.item_sender)
+        })
+        .await?;
         let contacts = load_contacts(db, object_id, &row.char_name).await?;
         let quests = load_quests(db, object_id).await?;
         let skill_reuses = load_skill_reuses(db, object_id, active_index).await?;
@@ -378,33 +387,15 @@ async fn load_variables(
     db: &DatabaseConnection,
     owner_id: i32,
 ) -> Result<Vec<(String, String)>, DbErr> {
-    Ok(entity::character_variables::Entity::find()
-        .filter(entity::character_variables::Column::CharId.eq(owner_id))
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|row| (row.var, row.val))
-        .collect())
-}
-/// A character's `character_daily_rewards` rows (Java
-/// `AbstractDailyMissionHandler.getPlayerEntry`'s `SELECT`).
-async fn load_daily_missions(
-    db: &DatabaseConnection,
-    owner_id: i32,
-) -> Result<Vec<(i32, i32, i32, i64)>, DbErr> {
-    Ok(entity::character_daily_rewards::Entity::find()
-        .filter(entity::character_daily_rewards::Column::CharId.eq(owner_id))
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|r| (r.reward_id, r.status, r.progress, r.last_completed))
-        .collect())
+    load(
+        db,
+        entity::character_variables::Entity::find()
+            .filter(entity::character_variables::Column::CharId.eq(owner_id)),
+        |row| (row.var, row.val),
+    )
+    .await
 }
 
-/// Every pet this character owns (Java `Pet.restore`, hoisted from per-summon
-/// to per-login — see `PlayerPets`). Java reads one row by collar object id at
-/// summon time; loading the whole set here keeps the summon path off the DB
-/// thread and costs one extra query per login.
 /// The servitor this character had out at logout, if any (Java
 /// `CharSummonTable.LOAD_SUMMON`).
 async fn load_summons(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<SummonRow>, DbErr> {
@@ -473,13 +464,15 @@ async fn load_summon_effects(
     }
     Ok(out)
 }
+/// Every pet this character owns (Java `Pet.restore`, hoisted from per-summon
+/// to per-login — see `PlayerPets`). Java reads one row by collar object id at
+/// summon time; loading the whole set here keeps the summon path off the DB
+/// thread and costs one extra query per login.
 async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<PetRow>, DbErr> {
-    Ok(entity::pets::Entity::find()
-        .filter(entity::pets::Column::OwnerId.eq(owner_id))
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|row| PetRow {
+    load(
+        db,
+        entity::pets::Entity::find().filter(entity::pets::Column::OwnerId.eq(owner_id)),
+        |row| PetRow {
             collar_object_id: row.item_obj_id,
             name: row.name,
             level: row.level,
@@ -489,8 +482,9 @@ async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<PetRow>
             sp: row.sp.unwrap_or(0),
             fed: row.fed.unwrap_or(0),
             restore: row.restore == "true",
-        })
-        .collect())
+        },
+    )
+    .await
 }
 /// A character's `character_item_reuse_save` rows (Java `restoreItemReuse`'s
 /// query). Expired rows are dropped on restore, not here.
@@ -498,18 +492,18 @@ async fn load_item_reuses(
     db: &DatabaseConnection,
     owner_id: i32,
 ) -> Result<Vec<data::model::rows::ItemReuseRow>, DbErr> {
-    Ok(entity::character_item_reuse_save::Entity::find()
-        .filter(entity::character_item_reuse_save::Column::CharId.eq(owner_id))
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|row| data::model::rows::ItemReuseRow {
+    load(
+        db,
+        entity::character_item_reuse_save::Entity::find()
+            .filter(entity::character_item_reuse_save::Column::CharId.eq(owner_id)),
+        |row| data::model::rows::ItemReuseRow {
             item_id: row.item_id,
             item_object_id: row.item_obj_id,
             reuse_delay: row.reuse_delay,
             systime_ms: row.systime,
-        })
-        .collect())
+        },
+    )
+    .await
 }
 
 /// The cooldowns in a character's `character_skills_save` rows for the **active**
@@ -670,14 +664,14 @@ async fn load_friends(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<Frie
     // The join is two reads instead of one: `character_friends` declares no
     // foreign key, so there is no relation to traverse — and a friend list is a
     // handful of rows.
-    let ids: Vec<i32> = entity::character_friends::Entity::find()
-        .filter(entity::character_friends::Column::CharId.eq(owner_id))
-        .filter(entity::character_friends::Column::Relation.eq(FRIEND_RELATION))
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|row| row.friend_id)
-        .collect();
+    let ids: Vec<i32> = load(
+        db,
+        entity::character_friends::Entity::find()
+            .filter(entity::character_friends::Column::CharId.eq(owner_id))
+            .filter(entity::character_friends::Column::Relation.eq(FRIEND_RELATION)),
+        |row| row.friend_id,
+    )
+    .await?;
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -708,20 +702,6 @@ async fn load_friend_memos(
             let memo = data::model::components::social::FriendMemos::filter(row.memo.as_deref()?);
             (!memo.is_empty()).then_some((row.friend_id, memo))
         })
-        .collect())
-}
-
-/// Java `Player.loadPremiumItemList`.
-async fn load_premium_items(
-    db: &DatabaseConnection,
-    owner_id: i32,
-) -> Result<Vec<(i32, i32, i64, String)>, DbErr> {
-    Ok(entity::character_premium_items::Entity::find()
-        .filter(entity::character_premium_items::Column::CharId.eq(owner_id))
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|r| (r.item_num, r.item_id, r.item_count, r.item_sender))
         .collect())
 }
 
@@ -810,12 +790,11 @@ async fn load_bookmarks(
     db: &DatabaseConnection,
     owner_id: i32,
 ) -> Result<Vec<data::model::TeleportBookmark>, DbErr> {
-    Ok(entity::character_tpbookmark::Entity::find()
-        .filter(entity::character_tpbookmark::Column::CharId.eq(owner_id))
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|r| data::model::TeleportBookmark {
+    load(
+        db,
+        entity::character_tpbookmark::Entity::find()
+            .filter(entity::character_tpbookmark::Column::CharId.eq(owner_id)),
+        |r| data::model::TeleportBookmark {
             id: r.id,
             x: r.x,
             y: r.y,
@@ -823,8 +802,9 @@ async fn load_bookmarks(
             icon: r.icon,
             tag: r.tag.unwrap_or_default(),
             name: r.name,
-        })
-        .collect())
+        },
+    )
+    .await
 }
 /// A character's `character_macroses` rows (Java `MacroList.restoreMe`),
 /// commands decoded from the `type,d1,d2[,cmd];…` column encoding.
@@ -832,12 +812,11 @@ async fn load_macros(
     db: &DatabaseConnection,
     owner_id: i32,
 ) -> Result<Vec<data::model::shortcut::Macro>, DbErr> {
-    Ok(entity::character_macroses::Entity::find()
-        .filter(entity::character_macroses::Column::CharId.eq(owner_id))
-        .all(db)
-        .await?
-        .into_iter()
-        .map(|r| data::model::shortcut::Macro {
+    load(
+        db,
+        entity::character_macroses::Entity::find()
+            .filter(entity::character_macroses::Column::CharId.eq(owner_id)),
+        |r| data::model::shortcut::Macro {
             id: r.id,
             icon: r.icon.unwrap_or(0),
             name: r.name.unwrap_or_default(),
@@ -846,8 +825,9 @@ async fn load_macros(
             commands: data::model::shortcut::decode_commands(
                 r.commands.as_deref().unwrap_or_default(),
             ),
-        })
-        .collect())
+        },
+    )
+    .await
 }
 /// A character's `items` rows (Java: `PlayerInventory.restore`, called for
 /// every row shown in `CharSelectionInfo`, not just the entered character).
@@ -874,14 +854,14 @@ pub(super) async fn with_extras(
     rows: Vec<entity::items::Model>,
 ) -> Result<Vec<ItemRow>, DbErr> {
     // Augmentations (Java `Item.restoreAttributes`): object_id → (mineral, o1, o2).
-    let variations: rustc_hash::FxHashMap<i32, (i32, i32, i32)> =
-        entity::item_variations::Entity::find()
-            .filter(entity::item_variations::Column::ItemId.is_in(rows.iter().map(|r| r.object_id)))
-            .all(db)
-            .await?
-            .into_iter()
-            .map(|r| (r.item_id, (r.mineral_id, r.option1, r.option2)))
-            .collect();
+    let variations: rustc_hash::FxHashMap<i32, (i32, i32, i32)> = load(
+        db,
+        entity::item_variations::Entity::find().filter(
+            entity::item_variations::Column::ItemId.is_in(rows.iter().map(|r| r.object_id)),
+        ),
+        |r| (r.item_id, (r.mineral_id, r.option1, r.option2)),
+    )
+    .await?;
     // Soul crystal options (Java `Item.restoreSpecialAbilities`), filed by
     // `addSpecialAbility`'s slot bounds in `ORDER BY position`. The bounds that
     // need the datapack — the option exists, the template has the slot, the

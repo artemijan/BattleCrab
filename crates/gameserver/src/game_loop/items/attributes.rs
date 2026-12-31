@@ -117,13 +117,7 @@ pub(crate) fn open_stone(world: &mut World, client_id: u32, player: i32, stone_o
         .map(|inv| {
             inv.items()
                 .iter()
-                .filter(|it| {
-                    world
-                        .data
-                        .item_data
-                        .get(it.item_id)
-                        .is_some_and(|t| t.elementable)
-                })
+                .filter(|it| world.item_is(it.item_id, |t| t.elementable))
                 .map(|it| it.object_id)
                 .collect()
         })

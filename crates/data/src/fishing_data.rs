@@ -10,7 +10,7 @@ use rustc_hash::FxHashMap;
 use crate::xml;
 use crate::xml::attr_str;
 use quick_xml::events::Event;
-use tracing::{info, warn};
+use tracing::info;
 
 const FISHING_FILE: &str = "data/Fishing.xml";
 
@@ -95,11 +95,7 @@ impl Default for FishingData {
 impl FishingData {
     pub fn load_from(file_path: &str) -> Self {
         let mut data = Self::default();
-        let path = format!("{file_path}{FISHING_FILE}");
-        match std::fs::read_to_string(&path) {
-            Ok(content) => data.parse(&content),
-            Err(e) => warn!("FishingData: cannot read {path}: {e}"),
-        }
+        data.parse(&xml::read_or_warn("FishingData", file_path, FISHING_FILE));
         info!(
             "FishingData: Loaded {} baits, {} rods.",
             data.baits.len(),

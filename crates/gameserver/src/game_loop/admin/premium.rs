@@ -264,17 +264,7 @@ pub(crate) fn handle_expire(world: &mut World, object_id: i32, end: i64) {
 /// The first in-game character of `account` (Java's `World.getPlayers()`
 /// walk with `equalsIgnoreCase` and `break`).
 fn online_player_of(world: &World, account: &str) -> Option<i32> {
-    world.clients.values().find_map(|cs| match cs {
-        crate::game_loop::session::ClientSession::InGame(s) => {
-            let oid = s.player_object_id();
-            world
-                .objects
-                .get_component::<data::model::Player>(&oid)
-                .filter(|p| p.account.eq_ignore_ascii_case(account))
-                .map(|_| oid)
-        }
-        _ => None,
-    })
+    super::lookup::online_player_where(world, |p| p.account.eq_ignore_ascii_case(account))
 }
 
 /// `Player.setPremiumStatus` → `ExBrPremiumState` to the player.

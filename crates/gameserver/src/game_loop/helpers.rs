@@ -17,16 +17,16 @@ pub(crate) use html::{html_text, read_htm_for, read_htm_for_client};
 pub(crate) use lookup::{
     account_var, allows_transaction, client_for_player, format_amount, get_others_in_matching_room,
     has_item_request, instance_of, is_gm, is_npc, is_playable, is_teleporting, level_of,
-    maybe_object_name, nth_arg, object_name, player, player_name, player_name_or_empty, player_of,
-    player_or_npc_name, player_race, player_race_or_human, player_var, player_var_int, reuses_mut,
-    set_account_var, set_player_var, set_player_var_int, shown_name_or_empty, unset_account_var,
-    unset_player_var, update_admin_flags,
+    maybe_object_name, nth_arg, object_name, player, player_ip, player_name, player_name_or_empty,
+    player_of, player_or_npc_name, player_race, player_race_or_human, player_var, player_var_int,
+    reuses_mut, set_account_var, set_player_var, set_player_var_int, shown_name_or_empty,
+    unset_account_var, unset_player_var, update_admin_flags,
 };
 pub(crate) use send::{
     announce_to_all_online, disconnect_player, kick_client, send_action_failed,
     send_etc_status_update, send_html_unvalidated, send_message, send_sm_and_action_failed,
     send_sm_bare_to_client, send_sm_bare_to_player, send_sm_to_client, send_sm_to_player,
-    send_text, send_to_client, send_to_player, skill_list_packet, skill_list_rows,
+    send_text, send_to_client, send_to_each, send_to_player, skill_list_packet, skill_list_rows,
 };
 pub(crate) use vitals::{
     absorb_into_hp, current_hp_percent, get_value, hp_fraction, hp_pair, in_zone, is_alike_dead,

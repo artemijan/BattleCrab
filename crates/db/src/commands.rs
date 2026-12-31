@@ -15,13 +15,10 @@ use super::load_next_id;
 use super::reload;
 use super::send_boot_events;
 use super::verify_schema;
-use super::warn_err;
+use super::{item_row_model, store_item_extras, upsert, warn_err};
 use boot::GroundItemBootConfig;
-use entities::entity;
-
+use data::model::char_data::ItemRow;
 use entities::sea_orm::DatabaseConnection;
-use entities::sea_orm::sea_query::SimpleExpr;
-use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use std::ops::ControlFlow;
 use tracing::error;
 use tracing::info;
@@ -374,106 +371,18 @@ async fn handle(
     ControlFlow::Continue(())
 }
 
-/// Drop every item attached to a mail message.
-///
-/// `loc = 'MAIL'` **and** `loc_data = <message id>` together: `loc_data` is a
-/// generic slot number reused by every storage kind, so filtering on it alone
-/// would take warehouse and paperdoll rows with it.
-///
-/// Both the delete of a message and the store of one begin here — the store
-/// because it rewrites the attachment set wholesale, and re-inserting over a
-/// stale row would leave items the sender has already taken back.
-async fn clear_mail_items(db: &DatabaseConnection, message_id: i32) {
-    warn_err(
-        entity::items::Entity::delete_many()
-            .filter(entity::items::Column::Loc.eq("MAIL"))
-            .filter(entity::items::Column::LocData.eq(message_id))
-            .exec(db)
-            .await,
-    );
-}
-
-/// `UPDATE <E> SET … WHERE key = id` — the shape most of the `DbCommand` arms
-/// in the area modules reduce to. **One statement**, however many columns are passed: the
-/// arms that set several fields set them together, and issuing a statement per
-/// column would make a half-applied write visible.
-///
-/// `update_many` rather than a loaded `ActiveModel`: the game thread already
-/// holds the authoritative value, so re-reading the row first would be a round
-/// trip to learn something we are about to overwrite. Failures are logged and
-/// swallowed by [`warn_err`], like every other write on this thread — the DB
-/// mirrors live state rather than owning it, so a lost write must not take the
-/// server down with it.
-async fn set_cols<E: EntityTrait>(
+/// Stores `items` under `owner_id` at one `(loc, loc_data)`: a warehouse, a
+/// letter or the auction house. An item that kept its object id may still have
+/// the row of where it was before, the `INVENTORY` one above all: that row is
+/// written over.
+async fn store_items_at(
     db: &DatabaseConnection,
-    key: E::Column,
-    id: i32,
-    cols: Vec<(E::Column, SimpleExpr)>,
+    owner_id: i32,
+    place: (&str, i32),
+    items: &[ItemRow],
 ) {
-    let mut q = E::update_many();
-    for (col, val) in cols {
-        q = q.col_expr(col, val);
+    for it in items {
+        warn_err(upsert(db, item_row_model(owner_id, it, Some(place))).await);
     }
-    warn_err(q.filter(key.eq(id)).exec(db).await);
-}
-
-/// [`set_cols`] for the one-column case, which is most of them.
-async fn set_col<E: EntityTrait>(
-    db: &DatabaseConnection,
-    key: E::Column,
-    id: i32,
-    col: E::Column,
-    val: SimpleExpr,
-) {
-    set_cols::<E>(db, key, id, vec![(col, val)]).await;
-}
-
-/// [`set_col`] on `characters`, keyed by `char_id`.
-async fn set_char_col(
-    db: &DatabaseConnection,
-    char_id: i32,
-    col: entity::characters::Column,
-    val: SimpleExpr,
-) {
-    set_char_cols(db, char_id, vec![(col, val)]).await;
-}
-
-/// [`set_cols`] on `characters`, keyed by `char_id`.
-async fn set_char_cols(
-    db: &DatabaseConnection,
-    char_id: i32,
-    cols: Vec<(entity::characters::Column, SimpleExpr)>,
-) {
-    set_cols::<entity::characters::Entity>(db, entity::characters::Column::CharId, char_id, cols)
-        .await;
-}
-
-/// [`set_cols`] on `clan_data`, keyed by `clan_id`.
-async fn set_clan_cols(
-    db: &DatabaseConnection,
-    clan_id: i32,
-    cols: Vec<(entity::clan_data::Column, SimpleExpr)>,
-) {
-    set_cols::<entity::clan_data::Entity>(db, entity::clan_data::Column::ClanId, clan_id, cols)
-        .await;
-}
-
-/// [`set_col`] on `clan_data`, keyed by `clan_id`.
-async fn set_clan_col(
-    db: &DatabaseConnection,
-    clan_id: i32,
-    col: entity::clan_data::Column,
-    val: SimpleExpr,
-) {
-    set_clan_cols(db, clan_id, vec![(col, val)]).await;
-}
-
-/// [`set_col`] on `castle`, keyed by `castle_id`.
-async fn set_castle_col(
-    db: &DatabaseConnection,
-    castle_id: i32,
-    col: entity::castle::Column,
-    val: SimpleExpr,
-) {
-    set_col::<entity::castle::Entity>(db, entity::castle::Column::Id, castle_id, col, val).await;
+    warn_err(store_item_extras(db, items).await);
 }

@@ -5,6 +5,10 @@
 //! eight masters (cond 4–11). Any of the eight pays at cond 4–11; each
 //! master's page for the player's race decides whether it offers the reward.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Levels, NotRace},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -59,6 +63,25 @@ const MASTER_PAGES: [(i32, [u8; 8]); 8] = [
     (ELLENIA, [1, 2, 3, 4, 5, 6, 7, 8]),
 ];
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "31795-09.htm"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "31795-08.htm"),
+];
+
+const TALK_NPCS: &[i32] = &[
+    ADVENTURER_GUIDE,
+    FRED,
+    RAYMOND,
+    RAINS,
+    TOBIAS,
+    DRIKUS,
+    MENDIO,
+    GERSHWIN,
+    ESRANDELL,
+    ELLENIA,
+];
+
 pub struct Q10359TracesOfEvil;
 
 impl QuestScript for Q10359TracesOfEvil {
@@ -75,18 +98,7 @@ impl QuestScript for Q10359TracesOfEvil {
         &[ADVENTURER_GUIDE]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            ADVENTURER_GUIDE,
-            FRED,
-            RAYMOND,
-            RAINS,
-            TOBIAS,
-            DRIKUS,
-            MENDIO,
-            GERSHWIN,
-            ESRANDELL,
-            ELLENIA,
-        ]
+        TALK_NPCS
     }
     fn kill_npcs(&self) -> &[i32] {
         &MONSTERS
@@ -95,11 +107,8 @@ impl QuestScript for Q10359TracesOfEvil {
         &[FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("31795-09.htm".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "31795-08.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -111,14 +120,7 @@ impl QuestScript for Q10359TracesOfEvil {
             | "30289-09.html" | "30288-09.html" | "30505-09.html" | "30504-09.html"
             | "30158-09.html" | "32196-09.html" | "30155-09.html" => Some(event.to_string()),
             "31795-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 Some(event.to_string())
             }
             "33179-03.htm" if ctx.is_cond(1) => {

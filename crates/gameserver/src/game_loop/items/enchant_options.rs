@@ -19,6 +19,7 @@
 //! options twice until it comes off. Here, as for augments, an option applies
 //! once.
 
+use crate::game_loop::character::inventory;
 use rustc_hash::FxHashMap;
 
 use bevy_ecs::component::Component;
@@ -102,12 +103,5 @@ pub(crate) fn on_enchant_change(world: &mut World, player_oid: i32, item_oid: i3
 
 /// `applyItemSkills`' `applyEnchantStats` for every worn item at enter-world.
 pub(crate) fn apply_equipped(world: &mut World, player_oid: i32) {
-    let worn = world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .map(|inv| inv.equipped_object_ids())
-        .unwrap_or_default();
-    for item_oid in worn {
-        apply(world, player_oid, item_oid);
-    }
+    inventory::for_each_equipped(world, player_oid, apply);
 }

@@ -3,10 +3,13 @@
 //! `ExClosePartyRoom` (0xFE 0x09), `ExAskJoinPartyRoom` (0xFE 0x35) and
 //! `ExListPartyMatchingWaitingRoom` (0xFE 0x36).
 
-use commons::network::PacketWriter;
-
-use super::ex;
 use super::opcodes;
+use commons::network::{
+    Field::{self, I32, Str},
+    Opcode, PacketWriter,
+};
+
+use data::model::matching_room::MatchingRoom;
 
 /// Java's page size for both matching lists (`NUM_PER_PAGE`).
 pub const ROOMS_PER_PAGE: usize = 64;
@@ -67,8 +70,7 @@ pub fn list_party_waiting(
     party_count: i32,
     party_member_count: i32,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::LIST_PARTY_WAITING);
+    let mut w = opcodes::LIST_PARTY_WAITING.writer();
     w.write_i32(total as i32);
     w.write_i32(rooms.len() as i32);
     for room in rooms {
@@ -90,27 +92,23 @@ pub fn list_party_waiting(
     w.into_bytes()
 }
 
-/// `PartyRoomInfo` (0x9D) — the room's own settings panel.
-#[allow(clippy::too_many_arguments)]
-pub fn party_room_info(
-    room_id: i32,
-    max_members: i32,
-    min_level: i32,
-    max_level: i32,
-    loot_type: i32,
-    location: i32,
-    title: &str,
-) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PARTY_ROOM_INFO);
-    w.write_i32(room_id);
-    w.write_i32(max_members);
-    w.write_i32(min_level);
-    w.write_i32(max_level);
-    w.write_i32(loot_type);
-    w.write_i32(location);
-    w.write_string(title);
-    w.into_bytes()
+/// The settings of a room, as `PartyRoomInfo` and `ExMPCCRoomInfo` write them.
+pub(super) fn room_settings(room: &MatchingRoom, location: i32) -> [Field<'_>; 7] {
+    [
+        I32(room.id),
+        I32(room.max_members),
+        I32(room.min_level),
+        I32(room.max_level),
+        I32(room.loot),
+        I32(location),
+        Str(&room.title),
+    ]
+}
+
+/// `PartyRoomInfo` (0x9D) — the room's own settings panel. `location` is its
+/// leader's community-board region.
+pub fn party_room_info(room: &MatchingRoom, location: i32) -> Vec<u8> {
+    opcodes::PARTY_ROOM_INFO.packet(&room_settings(room, location))
 }
 
 /// `ExPartyRoomMember` (0xFE 0x08) — the full member list. `recipient_type` is
@@ -120,7 +118,7 @@ pub fn party_room_info(
 /// every recipient is told the leaver's type; the port passes the recipient's
 /// own type, which is what the field means.
 pub fn ex_party_room_member(recipient_type: i32, members: &[RoomMemberView]) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_PARTY_ROOM_MEMBER);
+    let mut w = opcodes::EX_PARTY_ROOM_MEMBER.writer();
     w.write_i32(recipient_type);
     w.write_i32(members.len() as i32);
     for m in members {
@@ -137,20 +135,17 @@ pub fn ex_party_room_member(recipient_type: i32, members: &[RoomMemberView]) -> 
 
 /// `ExClosePartyRoom` (0xFE 0x09) — close the room window. No body.
 pub fn ex_close_party_room() -> Vec<u8> {
-    ex(opcodes::EX_CLOSE_PARTY_ROOM).into_bytes()
+    opcodes::EX_CLOSE_PARTY_ROOM.packet(&[])
 }
 
 /// `ExAskJoinPartyRoom` (0xFE 0x35) — the invite confirmation dialog.
 pub fn ex_ask_join_party_room(inviter_name: &str, room_title: &str) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_ASK_JOIN_PARTY_ROOM);
-    w.write_string(inviter_name);
-    w.write_string(room_title);
-    w.into_bytes()
+    opcodes::EX_ASK_JOIN_PARTY_ROOM.packet(&[Str(inviter_name), Str(room_title)])
 }
 
 /// `ExListPartyMatchingWaitingRoom` (0xFE 0x36) — the looking-for-party list.
 pub fn ex_list_party_matching_waiting_room(total: usize, players: &[WaitingPlayerView]) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_LIST_PARTY_MATCHING_WAITING_ROOM);
+    let mut w = opcodes::EX_LIST_PARTY_MATCHING_WAITING_ROOM.writer();
     w.write_i32(total as i32);
     w.write_i32(players.len() as i32);
     for p in players {

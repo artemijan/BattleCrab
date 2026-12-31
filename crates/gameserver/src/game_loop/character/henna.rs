@@ -62,19 +62,11 @@ fn empty_slots_for(class_id: i32, slots: &components::skills::HennaSlots) -> i32
 }
 
 fn slots_of(world: &World, oid: i32) -> [Option<i32>; 4] {
-    world
-        .objects
-        .get_component::<components::skills::HennaSlots>(&oid)
-        .map(|h| h.0)
-        .unwrap_or_default()
+    world.comp_or(oid, Default::default(), |h: &HennaSlots| h.0)
 }
 
 fn class_id_of(world: &World, oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&oid)
-        .map(|p| p.class_id)
-        .unwrap_or(0)
+    world.comp_or(oid, 0, |p: &Player| p.class_id)
 }
 
 // --- windows (SymbolMaker "Draw"/"Remove") --------------------------------

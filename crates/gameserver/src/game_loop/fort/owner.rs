@@ -11,7 +11,6 @@ use data::model::fort::{FortRole, STATE_CONTRACTED, STATE_INDEPENDENT, STATE_UND
 use db::DbCommand;
 use network::server_packets::{self, SmParam, sm_ids};
 
-const ADENA: i32 = data::item_data::ADENA_ID;
 const HOUR_MS: i64 = 3_600_000;
 
 /// `Clan.getFortId()`: the fortress the clan holds, 0 for none.
@@ -106,7 +105,7 @@ pub(crate) fn set_owner(world: &mut World, fort_id: i32, clan_id: i32, reputatio
     let frequency = update_ms(world);
     start_updater(world, fort_id, frequency, HOUR_MS);
     super::end_siege(world, fort_id);
-    clans::grant_residential_skills_to_clan(world, clan_id, fort_id);
+    clans::set_residential_skills_of_clan(world, clan_id, fort_id, true);
     true
 }
 
@@ -122,7 +121,7 @@ pub(crate) fn remove_owner(world: &mut World, fort_id: i32) {
     if is_under_siege(world, fort_id) {
         super::leave_side(world, fort_id, clan_id);
     }
-    clans::strip_residential_skills_from_clan(world, clan_id, fort_id);
+    clans::set_residential_skills_of_clan(world, clan_id, fort_id, false);
     let mut functions = Vec::new();
     if let Some(fort) = world.forts.get_mut(&fort_id) {
         fort.owner_id = 0;
@@ -265,15 +264,11 @@ pub(crate) fn seconds_till_next_update(world: &World, fort_id: i32) -> i64 {
 }
 
 fn take_from_warehouse(world: &mut World, clan_id: i32, amount: i64) -> bool {
-    let Some(clan) = world.clans.get_mut(&clan_id) else {
-        return false;
-    };
-    if clan.warehouse.0.count_of(ADENA) < amount {
-        return false;
+    let taken = clans::hall_auction::take_clan_adena(world, clan_id, amount);
+    if taken {
+        crate::game_loop::commerce::warehouse::persist_clan_warehouse(world, clan_id);
     }
-    clan.warehouse.0.remove_item(ADENA, amount);
-    crate::game_loop::commerce::warehouse::persist_clan_warehouse(world, clan_id);
-    true
+    taken
 }
 
 /// `Fort.removeFunction`.

@@ -7,6 +7,7 @@
 use crate::game_loop::character::certification;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
+use data::skill_tree::AcquireSkillType;
 
 const TRANDON: i32 = 33490;
 const SUB_CERTIFICATE: i32 = 10280;
@@ -198,7 +199,7 @@ impl QuestScript for Trandon {
                 } else if s.sub_active || ctx.quest_items_count(SUB_CERTIFICATE) == 0 {
                     Some("33490-21.html".to_string())
                 } else {
-                    acquire::show_sub_skill_list(ctx.world, ctx.player);
+                    acquire::show_list_of(ctx.world, ctx.player, AcquireSkillType::Subclass);
                     None
                 }
             }
@@ -279,7 +280,7 @@ impl QuestScript for Trandon {
                 } else if s.level < DUAL_SKILL_LEVELS[0] || s.base_level < DUAL_SKILL_LEVELS[0] {
                     None
                 } else {
-                    acquire::show_dual_skill_list(ctx.world, ctx.player);
+                    acquire::show_list_of(ctx.world, ctx.player, AcquireSkillType::Dualclass);
                     None
                 }
             }

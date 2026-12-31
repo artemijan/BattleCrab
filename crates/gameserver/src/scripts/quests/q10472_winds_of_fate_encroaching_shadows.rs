@@ -9,7 +9,12 @@
 //! `teleport`, which no page has, took anyone with the quest to Talking
 //! Island; it is gone.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Category, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use network::server_packets::quest_sounds;
 
@@ -59,6 +64,23 @@ const FERINS_CURE: i32 = 16399;
 const MIN_LEVEL: i32 = 85;
 const ERTHEIA: i32 = 6;
 const QUEEN_NAVARI_HAS_SENT_A_LETTER: i32 = 575500;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33931-00.htm"),
+    (Category("ERTHEIA_FOURTH_CLASS_GROUP"), "33931-00.htm"),
+];
+
+const TALK_NPCS: &[i32] = &[
+    NAVARI,
+    ZEPHYRA,
+    MOMET,
+    BLACK_MARKETEER_MAMMON,
+    BLACKSMITH_OF_MAMMON,
+    HARDIN,
+    KARLA,
+    RAINA,
+];
 
 pub struct Q10472WindsOfFateEncroachingShadows;
 
@@ -121,16 +143,7 @@ impl QuestScript for Q10472WindsOfFateEncroachingShadows {
         &[NAVARI]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            NAVARI,
-            ZEPHYRA,
-            MOMET,
-            BLACK_MARKETEER_MAMMON,
-            BLACKSMITH_OF_MAMMON,
-            HARDIN,
-            KARLA,
-            RAINA,
-        ]
+        TALK_NPCS
     }
     fn kill_npcs(&self) -> &[i32] {
         &MOBS
@@ -142,9 +155,8 @@ impl QuestScript for Q10472WindsOfFateEncroachingShadows {
         true
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_race() != ERTHEIA || !ctx.is_in_category("ERTHEIA_FOURTH_CLASS_GROUP"))
-            .then(|| "33931-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -166,14 +178,7 @@ impl QuestScript for Q10472WindsOfFateEncroachingShadows {
             | "33870-08.html" | "33978-06.html" | "33933-02.html" | "33491-02.html"
             | "33491-03.html" | "33491-04.html" => true,
             "33931-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 true
             }
             "33978-03.html" if cond == 1 => {
@@ -270,11 +275,12 @@ impl QuestScript for Q10472WindsOfFateEncroachingShadows {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.is_cond(4)
-            && ctx.give_item_randomly(DARK_FRAGMENT, 1, DARK_FRAGMENT_COUNT, DROP_CHANCE, true)
-        {
-            ctx.set_cond(5, false);
-        }
+        kills::collect(
+            ctx,
+            4,
+            (DARK_FRAGMENT, DARK_FRAGMENT_COUNT, DROP_CHANCE),
+            false,
+        );
     }
 
     fn on_level_changed(&self, ctx: &mut QuestCtx, old_level: i32, new_level: i32) {

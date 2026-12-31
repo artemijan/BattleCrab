@@ -74,11 +74,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // Field 1425 (DEBUFF, rate 100, max 10). `slot` defaults
         // to BUFF (Java's `DispelSlotType` default) when absent.
         "DispelByCategory" | "StealAbnormal" => {
-            let slot = match value_at(params, "slot", level) {
-                Some("DEBUFF") => skill::effects::DispelSlot::Debuff,
-                Some("ALL") => skill::effects::DispelSlot::All,
-                _ => skill::effects::DispelSlot::Buff,
-            };
+            let slot = cx
+                .parsed("slot")
+                .unwrap_or(skill::effects::DispelSlot::Buff);
             let rate = cx.int_param("rate", 0);
             let max = cx.int_param("max", 0);
             vec![if xml_name == "StealAbnormal" {

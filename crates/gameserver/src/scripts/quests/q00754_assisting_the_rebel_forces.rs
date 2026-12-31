@@ -4,7 +4,9 @@
 //! Tauti asks for. F176 on the start button. F227: it could be done once and
 //! never again, though the page says once a day.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::model::quest::state;
 
 const SIZRAK: i32 = 33669;
@@ -18,6 +20,9 @@ const KUNDAS: [i32; 3] = [
 ];
 const OF_EACH: i32 = 5;
 const MIN_LEVEL: i32 = 97;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "sofa_sizraku_q0754_05.html")];
 
 pub struct Q00754AssistingTheRebelForces;
 
@@ -41,8 +46,8 @@ impl QuestScript for Q00754AssistingTheRebelForces {
         &KUNDAS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "sofa_sizraku_q0754_05.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -52,12 +57,7 @@ impl QuestScript for Q00754AssistingTheRebelForces {
         match event {
             "sofa_sizraku_q0754_03.html" => Some(event.to_string()),
             "quest_accpted.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 Some("sofa_sizraku_q0754_04.html".to_string())
             }
             _ => None,
@@ -91,30 +91,10 @@ impl QuestScript for Q00754AssistingTheRebelForces {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.retarget_random_party_member(1, 3) {
-            return;
-        }
-        let kunda = ctx.npc_id.to_string();
-        let killed = ctx.get_int(&kunda);
-        if killed < OF_EACH {
-            ctx.set_var(&kunda, (killed + 1).to_string());
-        }
-        ctx.send_npc_log_list();
-        if KUNDAS
-            .iter()
-            .all(|id| ctx.get_int(&id.to_string()) >= OF_EACH)
-        {
-            ctx.set_cond(2, false);
-        }
+        kills::advance_by_one_of(ctx, 1, (&KUNDAS, OF_EACH), false);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        KUNDAS
-            .iter()
-            .map(|&id| (id, false, ctx.get_int(&id.to_string())))
-            .collect()
+        kills::log_each(ctx, 1, &KUNDAS)
     }
 }

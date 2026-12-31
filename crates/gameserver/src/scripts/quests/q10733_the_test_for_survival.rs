@@ -6,6 +6,10 @@
 //! Java answers any event it does not know with the event itself (it has no
 //! `default` arm), which shows the quest-folder page of that name; kept.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MaxLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10733_TheTestForSurvival";
@@ -16,6 +20,15 @@ const KATALIN: i32 = 33943;
 const AYANTHE: i32 = 33942;
 const GERETH_RECOMMENDATION: i32 = 39519;
 const MAX_LEVEL: i32 = 20;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MaxLevel(MAX_LEVEL), "33932-04.htm"),
+    (
+        Finished(super::q10732_a_foreign_land::QUEST_NAME),
+        "33932-04.htm",
+    ),
+];
 
 pub struct Q10733TheTestForSurvival;
 
@@ -39,13 +52,8 @@ impl QuestScript for Q10733TheTestForSurvival {
         &[GERETH_RECOMMENDATION]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() > MAX_LEVEL
-            || !ctx.other_quest_completed(crate::scripts::quests::q10732_a_foreign_land::QUEST_NAME)
-        {
-            return Some("33932-04.htm".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

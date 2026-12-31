@@ -1,23 +1,22 @@
 //! Ports of `loginserver/network/serverpackets/*` of the login flow. Each returns the packet body (opcode +
 //! payload) — framing happens in the connection task.
 
-use commons::network::PacketWriter;
+use commons::network::{
+    Field::{I32, U8},
+    Opcode,
+};
 
 use crate::enums::{AccountKickedReason, LoginFailReason, PlayFailReason};
 use crate::session::SessionKey;
 
 /// `LoginFail.java`.
 pub fn login_fail(reason: LoginFailReason) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x01);
-    w.write_u8(reason as u8);
-    w.into_bytes()
+    0x01_u8.packet(&[U8(reason as u8)])
 }
 
 /// `LoginOk.java` — the loginOk half of the session key.
 pub fn login_ok(key: &SessionKey) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x03);
+    let mut w = 0x03_u8.writer();
     w.write_i32(key.login_ok1);
     w.write_i32(key.login_ok2);
     w.write_i32(0x00);
@@ -32,10 +31,7 @@ pub fn login_ok(key: &SessionKey) -> Vec<u8> {
 
 /// `AccountKicked.java`.
 pub fn account_kicked(reason: AccountKickedReason) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x02);
-    w.write_i32(reason as i32);
-    w.into_bytes()
+    0x02_u8.ints(&[reason as i32])
 }
 
 /// `ServerList.java`. `chars_on_servers` is written only when present
@@ -45,8 +41,7 @@ pub fn server_list(
     last_server: i32,
     chars_on_servers: Option<&std::collections::HashMap<i32, i32>>,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x04);
+    let mut w = 0x04_u8.writer();
     w.write_u8(servers.len() as u8);
     w.write_u8(last_server as u8);
     for s in servers {
@@ -73,35 +68,20 @@ pub fn server_list(
 
 /// `PlayOk.java` — the playOk half of the session key.
 pub fn play_ok(key: &SessionKey) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x07);
-    w.write_i32(key.play_ok1);
-    w.write_i32(key.play_ok2);
-    w.into_bytes()
+    0x07_u8.ints(&[key.play_ok1, key.play_ok2])
 }
 
 /// `PIAgreementCheck.java`.
 pub fn pi_agreement_check(account_id: i32, status: u8) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x11);
-    w.write_i32(account_id);
-    w.write_u8(status);
-    w.into_bytes()
+    0x11_u8.packet(&[I32(account_id), U8(status)])
 }
 
 /// `PIAgreementAck.java`.
 pub fn pi_agreement_ack(account_id: i32, status: u8) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x12);
-    w.write_i32(account_id);
-    w.write_u8(status);
-    w.into_bytes()
+    0x12_u8.packet(&[I32(account_id), U8(status)])
 }
 
 /// `PlayFail.java`.
 pub fn play_fail(reason: PlayFailReason) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0x06);
-    w.write_u8(reason as u8);
-    w.into_bytes()
+    0x06_u8.packet(&[U8(reason as u8)])
 }

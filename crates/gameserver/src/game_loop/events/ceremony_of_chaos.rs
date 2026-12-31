@@ -577,9 +577,8 @@ pub(crate) fn is_challenger(world: &World, player: i32) -> bool {
 }
 
 fn challengers(world: &World, id: u32) -> Vec<Challenger> {
-    match_of(world, id)
-        .map(|m| m.challengers.clone())
-        .unwrap_or_default()
+    let fight = match_of(world, id);
+    fight.map_or(Vec::new(), |m| m.challengers.clone())
 }
 
 fn tell(world: &World, id: u32, message: i16, params: &[SmParam]) {

@@ -6,6 +6,7 @@
 
 use super::*;
 use data::model::components::combat::TargetRef;
+use data::model::components::player::AdminFlags;
 use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
@@ -27,10 +28,7 @@ fn world() -> World {
 }
 
 fn hidden(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::player::AdminFlags>(&oid)
-        .is_some_and(|f| f.hidden)
+    world.comp_is::<AdminFlags>(oid, |f| f.hidden)
 }
 
 /// Hide: invisible while it is up; a player targeting the hider loses the

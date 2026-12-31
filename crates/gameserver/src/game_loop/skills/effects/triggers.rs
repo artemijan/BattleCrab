@@ -3,7 +3,7 @@
 //! started effects live in the child modules.
 
 use crate::game_loop::combat::DamageHit;
-use crate::game_loop::skills::skill_by_id;
+use crate::game_loop::skills::{has_effect, skill_by_id};
 use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
 use data::model::components::stats::Vitals;
@@ -920,13 +920,7 @@ pub(crate) fn fire_hp_change_triggers(world: &mut World, oid: i32) {
 /// checking passive conditions. The cheap gate for the per-event hooks.
 fn holds_effect(world: &World, oid: i32, pred: fn(&SkillEffect) -> bool) -> bool {
     use data::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
-    let carries = |id: i32, level: i32| {
-        world
-            .data
-            .skill_data
-            .get(id, level)
-            .is_some_and(|s| s.effects.iter().any(pred))
-    };
+    let carries = |id: i32, level: i32| has_effect(world, id, level, pred);
     let in_map = |m: Option<&rustc_hash::FxHashMap<i32, i32>>| {
         m.is_some_and(|m| m.iter().any(|(&id, &level)| carries(id, level)))
     };

@@ -4,7 +4,7 @@
 //! over-hit, daily, from 82. F176 on the start button.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 const KELLEYIA: i32 = 32768;
@@ -75,14 +75,7 @@ impl QuestScript for Q00458PerfectForm {
             "32768-02.html" | "32768-03.html" | "32768-04.html" | "32768-05.html"
             | "32768-06.htm" | "32768-07.htm" | "32768-08.htm" | "32768-09.htm" => {}
             "32768-10.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "results1" if ctx.is_cond(2) => {
                 return Some(verdict(ctx, "overhitsTotal", 14, 35, 10));
@@ -114,14 +107,8 @@ impl QuestScript for Q00458PerfectForm {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("32768-18.htm".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today("32768-18.htm") {
+            return Some(answer);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (_, _) if ctx.is_created() => "32768-01.htm",
@@ -172,12 +159,6 @@ impl QuestScript for Q00458PerfectForm {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        ANIMALS
-            .iter()
-            .map(|&id| (id, false, ctx.get_int(&id.to_string())))
-            .collect()
+        kills::log_each(ctx, 1, &ANIMALS)
     }
 }

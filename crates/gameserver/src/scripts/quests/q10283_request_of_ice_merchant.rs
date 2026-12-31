@@ -6,6 +6,11 @@
 //! she vanished on the spot instead of walking off, and her and Rafforty's
 //! buttons worked at any step, after the quest was done too.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10283_RequestOfIceMerchant";
@@ -21,6 +26,25 @@ const MIN_LEVEL: i32 = 82;
 const JINIA_VAR: &str = "jinia";
 /// Jinia's script value once she has answered and is on her way.
 const LEAVING: i32 = 1;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32020-00.htm"),
+    (
+        Finished(super::q00115_the_other_side_of_truth::QUEST_NAME),
+        "32020-00.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (RAFFORTY, Created, "32020-01.htm"),
+    (RAFFORTY, At(1), "32020-04.htm"),
+    (RAFFORTY, At(2), "32020-08.htm"),
+    (RAFFORTY, Completed, "32020-09.htm"),
+    (KIER, At(2), "32022-01.html"),
+    (JINIA, At(2), "32760-02.html"),
+];
 
 pub struct Q10283RequestOfIceMerchant;
 
@@ -44,12 +68,8 @@ impl QuestScript for Q10283RequestOfIceMerchant {
         &[JINIA]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q00115_the_other_side_of_truth::QUEST_NAME,
-            ))
-        .then(|| "32020-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -60,14 +80,7 @@ impl QuestScript for Q10283RequestOfIceMerchant {
             "32020-02.htm" | "32020-04.htm" | "32020-05.htm" | "32020-06.htm" | "32760-03.html" => {
             }
             "32020-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32020-07.htm" => {
                 if !ctx.is_cond(1) {
@@ -121,17 +134,7 @@ impl QuestScript for Q10283RequestOfIceMerchant {
         (ctx.has_qs() && ctx.is_cond(2)).then(|| "32760-01.html".to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match ctx.npc_id {
-            RAFFORTY if ctx.is_created() => "32020-01.htm",
-            RAFFORTY if ctx.is_completed() => "32020-09.htm",
-            RAFFORTY if ctx.is_cond(1) => "32020-04.htm",
-            RAFFORTY if ctx.is_cond(2) => "32020-08.htm",
-            KIER if ctx.is_cond(2) => "32022-01.html",
-            JINIA if ctx.is_cond(2) => "32760-02.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

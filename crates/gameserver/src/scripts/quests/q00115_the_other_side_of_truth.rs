@@ -18,7 +18,9 @@
 //! Rafforty offers the quest. F176: the start button checks nothing; the
 //! port checks the level. Round 22: every page answers at its own NPC.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::lookup;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00115_TheOtherSideOfTruth";
@@ -40,18 +42,28 @@ const REPORT_PIECE: i32 = 8082;
 const MIN_LEVEL: i32 = 53;
 const EX: &str = "ex";
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32020-03.htm")];
+
+const TALK_NPCS: &[i32] = &[
+    RAFFORTY,
+    MISA,
+    KIER,
+    ICE_SCULPTURE1,
+    ICE_SCULPTURE2,
+    ICE_SCULPTURE3,
+    ICE_SCULPTURE4,
+];
+
 pub struct Q00115TheOtherSideOfTruth;
 
-/// The sculpture's bit in `ex`.
-fn sculpture_bit(npc_id: i32) -> Option<i32> {
-    match npc_id {
-        ICE_SCULPTURE1 => Some(1),
-        ICE_SCULPTURE2 => Some(2),
-        ICE_SCULPTURE3 => Some(4),
-        ICE_SCULPTURE4 => Some(8),
-        _ => None,
-    }
-}
+/// The bit each sculpture sets.
+const SCULPTURE_BITS: [(i32, i32); 4] = [
+    (ICE_SCULPTURE1, 1),
+    (ICE_SCULPTURE2, 2),
+    (ICE_SCULPTURE3, 4),
+    (ICE_SCULPTURE4, 8),
+];
 
 /// `ex` names this sculpture as the third of four: it is unseen and exactly
 /// two others are seen.
@@ -83,15 +95,7 @@ impl QuestScript for Q00115TheOtherSideOfTruth {
         &[RAFFORTY]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            RAFFORTY,
-            MISA,
-            KIER,
-            ICE_SCULPTURE1,
-            ICE_SCULPTURE2,
-            ICE_SCULPTURE3,
-            ICE_SCULPTURE4,
-        ]
+        TALK_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[
@@ -102,8 +106,8 @@ impl QuestScript for Q00115TheOtherSideOfTruth {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "32020-03.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -183,7 +187,7 @@ impl QuestScript for Q00115TheOtherSideOfTruth {
                 ctx.set_cond(9, true);
             }
             "32021-02.html" | "32021-03.html" => {
-                let bit = sculpture_bit(ctx.npc_id)?;
+                let bit = lookup(&SCULPTURE_BITS, ctx.npc_id)?;
                 if cond != 7 || !is_third(ex, bit) {
                     return None;
                 }
@@ -193,7 +197,7 @@ impl QuestScript for Q00115TheOtherSideOfTruth {
                 }
             }
             "32021-06.html" => {
-                let bit = sculpture_bit(ctx.npc_id)?;
+                let bit = lookup(&SCULPTURE_BITS, ctx.npc_id)?;
                 if cond != 7 || ex != 15 - bit {
                     return None;
                 }
@@ -271,7 +275,7 @@ impl QuestScript for Q00115TheOtherSideOfTruth {
                 _ => None,
             },
             _ => {
-                let bit = sculpture_bit(npc)?;
+                let bit = lookup(&SCULPTURE_BITS, npc)?;
                 match cond {
                     7 => {
                         let ex = ctx.get_int(EX);

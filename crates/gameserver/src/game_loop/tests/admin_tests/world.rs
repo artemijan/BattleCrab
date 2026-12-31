@@ -3,6 +3,7 @@
 //! instance panel, the geo and debug overlays.
 
 use super::*;
+use commons::config::IniSection;
 
 /// A command that opens a window answers with its page and no chat line:
 /// `//serverinfo` with Java's `serverinfo.htm`, tokens filled; `//tele` with

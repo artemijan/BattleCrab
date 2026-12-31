@@ -4,7 +4,15 @@
 //!
 //! F176: Andy's start button checks nothing; the port checks his offer.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Levels, Race},
+    Press::{Accept, Show, ShowAndDo},
+    StartRule,
+    Step::{ExpSp, Finish, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10398_a_suspicious_badge::SEA_OF_SPORES_MONSTERS;
 
 pub const QUEST_NAME: &str = "Q10780_AWeakenedBarrier";
@@ -16,7 +24,24 @@ const MIN_LEVEL: i32 = 52;
 const MAX_LEVEL: i32 = 58;
 const ERTHEIA: i32 = 6;
 const KILL_COUNT_VAR: &str = "KillCount";
-const KILL_MONSTERS_NEAR_THE_SEA_OF_SPORES: i32 = 578011;
+const KILL_MONSTERS_NEAR_THE_SEA_OF_SPORES: (i32, bool) = (578011, true);
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33845-01.htm"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33845-02.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33845-04.htm", Show),
+    ("33845-05.htm", Show),
+    ("33845-06.htm", Accept),
+    (
+        "33846-03.html",
+        ShowAndDo(2, &[StoryReward, ExpSp(15108843, 914), Finish]),
+    ),
+];
 
 pub struct Q10780AWeakenedBarrier;
 
@@ -40,39 +65,12 @@ impl QuestScript for Q10780AWeakenedBarrier {
         &SEA_OF_SPORES_MONSTERS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some("33845-01.htm".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33845-02.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33845-04.htm" | "33845-05.htm" => {}
-            "33845-06.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33846-03.html" => {
-                if ctx.is_cond(2) {
-                    ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(15108843, 914);
-                    ctx.exit_quest(false, true);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -111,14 +109,6 @@ impl QuestScript for Q10780AWeakenedBarrier {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        let count = ctx.get_int(KILL_COUNT_VAR);
-        if count > 0 {
-            vec![(KILL_MONSTERS_NEAR_THE_SEA_OF_SPORES, true, count)]
-        } else {
-            Vec::new()
-        }
+        kills::log_begun(ctx, 1, KILL_MONSTERS_NEAR_THE_SEA_OF_SPORES, KILL_COUNT_VAR)
     }
 }

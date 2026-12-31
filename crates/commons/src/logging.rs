@@ -49,7 +49,7 @@ use tracing_subscriber::registry::Registry;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer, fmt};
 
-use crate::config::PropertiesParser;
+use crate::config::{IniSection, PropertiesParser};
 
 /// Datapack-relative location of the logging config, alongside every other
 /// `.ini` the servers read.
@@ -100,20 +100,8 @@ impl Default for LoggingConfig {
     }
 }
 
-impl LoggingConfig {
-    /// Reads `{root}config/Logging.ini`, falling back to [`Default`] per key.
-    pub fn load(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, LOGGING_CONFIG_FILE))
-    }
-
-    /// Parses an in-memory ini body — for tests and for callers that assemble
-    /// config without a file on disk.
-    pub fn from_content(content: &str) -> Self {
-        Self::from_parser(&PropertiesParser::from_content(
-            LOGGING_CONFIG_FILE,
-            content,
-        ))
-    }
+impl IniSection for LoggingConfig {
+    const FILE: &'static str = LOGGING_CONFIG_FILE;
 
     fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
@@ -248,7 +236,7 @@ pub fn init(root: &str, service: &str) -> LogGuard {
     // absent Logging.ini is a supported configuration, not an error.
     let present = Path::new(&path).exists();
     let config = if present {
-        LoggingConfig::load(root)
+        LoggingConfig::load_from(root)
     } else {
         LoggingConfig::default()
     };

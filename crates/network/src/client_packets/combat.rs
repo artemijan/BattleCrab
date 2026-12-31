@@ -89,6 +89,14 @@ impl RequestAcquireSkill {
     }
 }
 
+/// The body `Action` and `AttackRequest` share: the object clicked, the
+/// client's own position, which nothing uses, and a closing byte.
+fn read_click(body: &[u8]) -> Option<(i32, u8)> {
+    let mut r = PacketReader::new(body);
+    let [object_id, _origin_x, _origin_y, _origin_z] = r.read_i32_array()?;
+    Some((object_id, r.read_u8()?))
+}
+
 /// Port of `clientpackets/Action` (`cdddc`). Origin x/y/z are the client's own
 /// echoed position — Java reads them but never uses them (`@SuppressWarnings
 /// ("unused")` on all three), so they're dropped here too.
@@ -99,12 +107,7 @@ pub struct Action {
 
 impl Action {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        let object_id = r.read_i32()?;
-        r.read_i32()?; // origin_x — unused
-        r.read_i32()?; // origin_y — unused
-        r.read_i32()?; // origin_z — unused
-        let action_id = r.read_u8()?;
+        let (object_id, action_id) = read_click(body_after_opcode)?;
         Some(Self {
             object_id,
             action_id,
@@ -124,12 +127,8 @@ pub struct AttackRequest {
 
 impl AttackRequest {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        let object_id = r.read_i32()?;
-        r.read_i32()?; // origin_x — unused
-        r.read_i32()?; // origin_y — unused
-        r.read_i32()?; // origin_z — unused
-        let shift = r.read_u8()? == 1;
+        let (object_id, attack_id) = read_click(body_after_opcode)?;
+        let shift = attack_id == 1;
         Some(Self { object_id, shift })
     }
 }
@@ -143,8 +142,7 @@ pub struct RequestRestartPoint {
 
 impl RequestRestartPoint {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        let point_type = r.read_i32()?;
+        let [point_type] = PacketReader::new(body_after_opcode).read_i32_array()?;
         Some(Self { point_type })
     }
 }

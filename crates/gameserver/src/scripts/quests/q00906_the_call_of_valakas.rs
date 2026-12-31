@@ -3,8 +3,16 @@
 //! the alpha lavasaurus for Klein, who makes a call to Valakas of it, daily,
 //! from 85 with a floating stone. F176 on the start button.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::{Holds, MinLevel},
+    Press::{Accept, Show},
+    StartRule,
+    Step::{FinishDaily, Give, ItemSound},
+    TalkPage, TalkSteps,
+    When::{At, Created, DoneToday, Started},
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
 const KLEIN: i32 = 31540;
@@ -13,6 +21,29 @@ const LAVASAURUS_ALPHA_FRAGMENT: i32 = 21993;
 const SCROLL_VALAKAS_CALL: i32 = 21895;
 const VACUALITE_FLOATING_STONE: i32 = 7267;
 const MIN_LEVEL: i32 = 85;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "31540-03.html"),
+    (Holds(VACUALITE_FLOATING_STONE, 1), "31540-04.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[("31540-05.htm", Show), ("31540-06.html", Accept)];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, "31540-02.html"),
+    (ANY, Created, "31540-01.htm"),
+    (ANY, At(1), "31540-07.html"),
+    (ANY, Started, "31540-08.html"),
+];
+
+/// What else happens as a page of the talk is shown.
+const TALK_STEPS: &[TalkSteps] = &[(
+    "31540-08.html",
+    &[Give(SCROLL_VALAKAS_CALL, 1), ItemSound, FinishDaily],
+)];
 
 pub struct Q00906TheCallOfValakas;
 
@@ -45,60 +76,19 @@ impl QuestScript for Q00906TheCallOfValakas {
         &[LAVASAURUS_ALPHA_FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("31540-03.html".to_string())
-        } else if !(ctx.quest_items_count(VACUALITE_FLOATING_STONE) > 0) {
-            Some("31540-04.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "31540-05.htm" => {}
-            "31540-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("31540-02.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "31540-01.htm",
-            (_, 1) if ctx.is_started() => "31540-07.html",
-            (_, _) if ctx.is_started() => {
-                ctx.give_items(SCROLL_VALAKAS_CALL, 1);
-                ctx.play_sound(quest_sounds::ITEMGET);
-                ctx.exit_quest_type(QuestType::Daily, true);
-                "31540-08.html"
-            }
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
+    }
+    fn talk_steps(&self) -> &[TalkSteps] {
+        TALK_STEPS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

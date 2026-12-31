@@ -64,12 +64,7 @@ pub(super) fn admin_remove_exp_sp(
     client_id: u32,
     object_id: i32,
     args: &[&str],
-) {
-    let result = remove_exp_sp(world, client_id, object_id, args);
-    guard::finish(world, client_id, result);
-}
-
-fn remove_exp_sp(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) -> Guard<()> {
+) -> Guard<()> {
     let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
     // Java reads the sp with `Integer.parseInt` here (the add reads a long).
     match (

@@ -6,6 +6,10 @@
 //! [`crate::scripts::instances::evas_hidden_space`]. F237: at 75 itself the quest could be taken
 //! but never moved on; the party's luck fell on members at another step.
 
+use crate::game_loop::quests::tables::{
+    Cond::{MinLevel, Subclass},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -68,6 +72,48 @@ fn call_lanya(ctx: &QuestCtx) {
         5000,
     );
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    // `addCondIsSubClassActive("")`: an empty page, so the quest is
+    // not listed for a main class and a click on it shows nothing.
+    (MinLevel(MIN_LEVEL), "31281-13.htm"),
+    (Subclass, ""),
+];
+
+const KILL_NPCS: &[i32] = &[
+    ONE_WHO_EATS_PROPHECIES,
+    21320,
+    21322,
+    21323,
+    21314,
+    22261,
+    22262,
+    22263,
+    22264,
+    22265,
+    22266,
+];
+
+const QUEST_ITEMS: &[i32] = &[
+    SUMMONING_STONE,
+    NOVELLA_PROPHECY,
+    EMPTY_HOT_SPRINGS_WATER_BOTTLE,
+    HOT_SPRINGS_WATER_BOTTLE,
+    DURABLE_LEATHER,
+    TROWEL,
+    FIRE_ENERGY,
+    HARD_FOSSIL_CONTAINING_WATER_ENERGY,
+    HELPING_SEED,
+    ASHES_OF_REMNANTS,
+    SOE_HOT_SPRINGS,
+    SOE_ADEN_CASTLE,
+    SOE_RUNE_CASTLE,
+    SOE_ISLE_OF_PRAYER,
+    SOE_FORGE_OF_GODS,
+    SOE_SECRET_ROOM,
+];
+
 pub struct Q10369NoblesseSoulTesting;
 
 impl QuestScript for Q10369NoblesseSoulTesting {
@@ -92,19 +138,7 @@ impl QuestScript for Q10369NoblesseSoulTesting {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            ONE_WHO_EATS_PROPHECIES,
-            21320,
-            21322,
-            21323,
-            21314,
-            22261,
-            22262,
-            22263,
-            22264,
-            22265,
-            22266,
-        ]
+        KILL_NPCS
     }
 
     fn first_talk_npcs(&self) -> &[i32] {
@@ -128,36 +162,11 @@ impl QuestScript for Q10369NoblesseSoulTesting {
     }
 
     fn quest_items(&self) -> &[i32] {
-        &[
-            SUMMONING_STONE,
-            NOVELLA_PROPHECY,
-            EMPTY_HOT_SPRINGS_WATER_BOTTLE,
-            HOT_SPRINGS_WATER_BOTTLE,
-            DURABLE_LEATHER,
-            TROWEL,
-            FIRE_ENERGY,
-            HARD_FOSSIL_CONTAINING_WATER_ENERGY,
-            HELPING_SEED,
-            ASHES_OF_REMNANTS,
-            SOE_HOT_SPRINGS,
-            SOE_ADEN_CASTLE,
-            SOE_RUNE_CASTLE,
-            SOE_ISLE_OF_PRAYER,
-            SOE_FORGE_OF_GODS,
-            SOE_SECRET_ROOM,
-        ]
+        QUEST_ITEMS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("31281-13.htm".to_string())
-        } else if !ctx.is_subclass_active() {
-            // `addCondIsSubClassActive("")`: an empty page, so the quest is
-            // not listed for a main class and a click on it shows nothing.
-            Some(String::new())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

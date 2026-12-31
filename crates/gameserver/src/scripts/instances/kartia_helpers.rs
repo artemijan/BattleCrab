@@ -20,6 +20,7 @@
 use crate::game_loop::helpers::is_playable;
 use crate::game_loop::npc::{npc_id_of, npc_template};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use data::instance_data::TemplateParam;
 
 pub const NAME: &str = "KartiaHelpers";
 /// The event that sets a helper or a support troop to work.
@@ -227,10 +228,10 @@ fn heal(ctx: &mut QuestCtx, world: i32) {
         })
         .collect();
     let cast = |ctx: &mut QuestCtx, key: &str, target: i32, line: i32| {
-        let Some(skill) = ctx.instance_template_skill(world, key) else {
+        let Some(&TemplateParam::Skill(id, level)) = ctx.instance_template_param(world, key) else {
             return false;
         };
-        let cast = ctx.npc_do_cast(npc, target, skill);
+        let cast = ctx.npc_do_cast(npc, target, (id, level));
         if cast {
             ctx.npc_say(line);
         }
@@ -268,9 +269,10 @@ fn use_skill(ctx: &mut QuestCtx, world: i32, role: Role) {
         return;
     }
     if role == Role::Adolph && ctx.hp_fraction_of(npc) < 0.5 {
-        if let Some(skill) = ctx.instance_template_skill(world, "adolphUltimate")
-            && !ctx.is_affected_by_skill(npc, skill.0)
-            && ctx.npc_do_cast(npc, npc, skill)
+        if let Some(&TemplateParam::Skill(id, level)) =
+            ctx.instance_template_param(world, "adolphUltimate")
+            && !ctx.is_affected_by_skill(npc, id)
+            && ctx.npc_do_cast(npc, npc, (id, level))
         {
             ctx.npc_say(IT_S_NOT_OVER);
         }
@@ -282,10 +284,10 @@ fn use_skill(ctx: &mut QuestCtx, world: i32, role: Role) {
     }
     let pick = (ctx.roll(skills.len() as i32 + 1) - 1).max(0) as usize;
     let (key, line) = skills[pick];
-    let Some(skill) = ctx.instance_template_skill(world, key) else {
+    let Some(&TemplateParam::Skill(id, level)) = ctx.instance_template_param(world, key) else {
         return;
     };
-    if !ctx.npc_do_cast(npc, prey, skill) {
+    if !ctx.npc_do_cast(npc, prey, (id, level)) {
         return;
     }
     if line != 0 {
@@ -394,9 +396,10 @@ impl QuestScript for KartiaHelpers {
             _ => {
                 ctx.npc_attack_desire(npc, attacker);
                 if role == Role::Adolph
-                    && let Some(skill) = ctx.instance_template_skill(world, "adolphHate")
+                    && let Some(&TemplateParam::Skill(id, level)) =
+                        ctx.instance_template_param(world, "adolphHate")
                 {
-                    ctx.npc_do_cast(npc, attacker, skill);
+                    ctx.npc_do_cast(npc, attacker, (id, level));
                 }
             }
         }

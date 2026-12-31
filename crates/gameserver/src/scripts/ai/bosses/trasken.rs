@@ -473,6 +473,11 @@ fn watch(ctx: &mut QuestCtx) {
 
 const SCRIPT: &str = "Trasken";
 
+const KILL_NPCS: &[i32] = &[
+    TRASKEN, TAIL, TIE, BIG_TIE, VICTIM_1, VICTIM_2, VICTIM_3, LARVA_1, LARVA_2, LARVA_3, GLAND,
+    TEREDOR, HEART,
+];
+
 pub struct Trasken;
 
 impl QuestScript for Trasken {
@@ -499,10 +504,7 @@ impl QuestScript for Trasken {
         &[TRASKEN]
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            TRASKEN, TAIL, TIE, BIG_TIE, VICTIM_1, VICTIM_2, VICTIM_3, LARVA_1, LARVA_2, LARVA_3,
-            GLAND, TEREDOR, HEART,
-        ]
+        KILL_NPCS
     }
     fn creature_see_npcs(&self) -> &[i32] {
         &[LARVA_1, LARVA_2, LARVA_3, TEREDOR, TIE, BIG_TIE]

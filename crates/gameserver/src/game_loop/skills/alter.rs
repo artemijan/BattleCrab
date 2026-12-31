@@ -59,23 +59,15 @@ pub(crate) fn offer_chain_skill(
     chain_of: fn(i32) -> Option<i32>,
     alter_time: i32,
 ) {
-    let Some(origin) = crate::game_loop::space::position::maybe_position(world, effected) else {
+    if crate::game_loop::space::position::maybe_position(world, effected).is_none() {
         return;
-    };
+    }
     let mut offers: Vec<(i32, i32)> = Vec::new();
     for oid in crate::game_loop::space::visibility::visible_creatures(world, effected) {
         let Some(p) = world.objects.get_component::<Player>(&oid) else {
             continue;
         };
-        let in_range =
-            crate::game_loop::space::position::maybe_position(world, oid).is_some_and(|at| {
-                let (dx, dy, dz) = (
-                    f64::from(at.x - origin.x),
-                    f64::from(at.y - origin.y),
-                    f64::from(at.z - origin.z),
-                );
-                (dx * dx + dy * dy + dz * dz).sqrt() <= 1200.0
-            });
+        let in_range = crate::game_loop::space::distance::within_3d(world, effected, oid, 1200.0);
         let targets_it = world
             .objects
             .get_component::<TargetRef>(&oid)

@@ -666,10 +666,8 @@ fn update_danger_and_compass(world: &mut World, object_id: i32, mask: u8, pos: (
         f.last_compass = compass;
         f.danger_area = danger;
     }
-    if danger != flags.danger_area
-        && let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id)
-    {
-        crate::game_loop::helpers::send_etc_status_update(world, client_id, object_id);
+    if danger != flags.danger_area {
+        crate::game_loop::helpers::send_etc_status_update(world, object_id);
     }
     if compass != flags.last_compass {
         send_to_player(
@@ -891,6 +889,13 @@ pub(crate) fn is_inside_peace_zone(world: &World, attacker_oid: i32, target_oid:
         || in_no_pvp(world, attacker_oid)
 }
 
+/// [`players_in_zone`], without those in an instance of their own.
+pub(crate) fn open_world_players_in_zone(world: &World, zone_id: i32) -> Vec<i32> {
+    let mut players = players_in_zone(world, zone_id);
+    players.retain(|&player| crate::game_loop::helpers::instance_of(world, player) == 0);
+    players
+}
+
 /// Object ids of the in-game players standing inside zone `zone_id`. Empty
 /// when the zone isn't in the table (minimal test worlds fall open).
 pub(crate) fn players_in_zone(world: &World, zone_id: i32) -> Vec<i32> {
@@ -924,10 +929,7 @@ pub(crate) fn broadcast_to_zone(world: &World, zone_id: i32, pkt: &[u8]) {
 /// path maintains for this exact position, rather than walking the zone grid a
 /// second time like [`in_zone`]. `false` for an object with no flags yet.
 pub(crate) fn has_zone_flag(world: &World, object_id: i32, kind: ZoneKind) -> bool {
-    world
-        .objects
-        .get_component::<ZoneFlags>(&object_id)
-        .is_some_and(|f| f.contains(kind))
+    world.comp_is::<ZoneFlags>(object_id, |f| f.contains(kind))
 }
 
 /// `Player.isInsideZone(PEACE)`: the peace-zone gate several actions share

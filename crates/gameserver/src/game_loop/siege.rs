@@ -66,6 +66,12 @@ pub(crate) use schedule::run_auto_task;
 pub(crate) use schedule::start_auto_task;
 pub(crate) use schedule::{handle_scheduled_siege_start, next_siege_millis, schedule_all_at_boot};
 
+/// Whether the castle's siege is running with the clan among its attackers.
+pub(crate) fn is_attacking(world: &World, castle_id: i32, clan_id: i32) -> bool {
+    let siege = world.sieges.get(&castle_id);
+    siege.is_some_and(|s| s.in_progress && s.is_attacker(clan_id))
+}
+
 /// `Player.setFame`: every fame write is clamped to
 /// `[0, MaxPersonalFamePoints]`.
 ///

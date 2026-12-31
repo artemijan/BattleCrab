@@ -1,10 +1,10 @@
 use super::creature_level;
 use crate::game_loop::npc::npc_name_or_empty;
 use crate::game_loop::npc::npc_template;
+use crate::game_loop::skills::abnormal::find_buff;
 use crate::game_loop::world::World;
 use data::model::components::skills::Buffs;
-use data::model::components::stats::BaseStats;
-use data::model::components::stats::StatModifiers;
+use data::model::components::stats::{AttackTraits, BaseStats};
 use data::model::formulas;
 use data::model::skill::BuffSlot;
 use data::model::skill::Skill;
@@ -179,11 +179,7 @@ pub(crate) fn calc_general_trait_bonus(
 /// buff (the table's identity), which is what makes the group-3 case read as
 /// the plain `1 − defence`.
 fn attack_trait(world: &World, oid: i32, trait_type: data::model::skill::traits::TraitType) -> f64 {
-    world
-        .objects
-        .get_component::<data::model::components::stats::AttackTraits>(&oid)
-        .and_then(|at| at.values.get(&trait_type).copied())
-        .unwrap_or(1.0)
+    world.comp_or(oid, 1.0, |t: &AttackTraits| t.of(trait_type))
 }
 
 /// Java `hasAttackTrait` — membership, which is a *different* question from the
@@ -270,13 +266,7 @@ pub(crate) fn pvp_pve_bonus(
 ) -> f64 {
     use data::model::stats::Stat;
 
-    let mul = |oid: i32, stat: Stat| -> f64 {
-        world
-            .objects
-            .get_component::<StatModifiers>(&oid)
-            .map(|m| data::model::stat_finalize::finalize(m, stat, 1.0))
-            .unwrap_or(1.0)
-    };
+    let mul = |oid: i32, stat: Stat| crate::game_loop::helpers::stat_value(world, oid, stat, 1.0);
 
     // `isPlayable()` — a player or their summon (Java's `Playable` subtree).
     let is_playable = |oid: i32| crate::game_loop::helpers::is_playable(world, oid);
@@ -744,12 +734,5 @@ fn skill_rate(world: &World, caster_oid: i32, skill: &Skill, kind: RateKind) -> 
 
 /// The level a live buff was cast at (its first `BuffInfo`'s).
 pub(crate) fn maybe_buff_level(world: &World, object_id: i32, skill_id: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<Buffs>(&object_id)
-        .and_then(|b| {
-            b.0.iter()
-                .find(|x| x.skill_id == skill_id)
-                .map(|x| x.skill_level)
-        })
+    find_buff(world, object_id, |b| b.skill_id == skill_id).map(|b| b.skill_level)
 }

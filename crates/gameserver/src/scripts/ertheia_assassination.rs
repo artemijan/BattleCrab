@@ -13,6 +13,7 @@
 //! The pages are named `<npc id>-<page>`; the refusals are fields, as the
 //! two camps' pages for them do not match.
 
+use super::embryo_supporters::talk;
 use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -98,12 +99,7 @@ impl QuestScript for ErtheiaAssassination {
         match event.strip_prefix(&self.page(""))? {
             "02.htm" | "03.htm" => {}
             "04.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "07.html" if ctx.is_started() && ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {
@@ -118,19 +114,7 @@ impl QuestScript for ErtheiaAssassination {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            Some("01.htm")
-        } else if ctx.is_started() {
-            match ctx.cond() {
-                1 => Some("05.html"),
-                2 => Some("06.html"),
-                _ => None,
-            }
-        } else {
-            return Some(ctx.already_completed_html());
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), |page| self.page(page)))
+        talk(ctx, self.npc)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

@@ -4,19 +4,18 @@
 //! daily, from 100. F176 on the start button. F237: the larger missions could
 //! be taken by a forged button, or changed for another once under way.
 
+use crate::game_loop::quests::tables::StartRule;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::faction_daily::{SHUMADRIBA, ShumadribaDaily};
+use crate::scripts::quest_kinds::faction_daily::{
+    Missions, SHUMADRIBA, SHUMADRIBA_START, shumadriba,
+};
 
 const MONSTERS: [i32; 12] = [
     23748, 23733, 23734, 23746, 23747, 23739, 23740, 23741, 23742, 23743, 23744, 23745,
 ];
 const SHINING_DUST: i32 = 46747;
 
-const DAILY: ShumadribaDaily = ShumadribaDaily {
-    basic_box: 47184,
-    intermediate_box: 47185,
-    advanced_box: 47186,
-};
+const MISSIONS: Missions = shumadriba([47184, 47185, 47186]);
 pub struct Q00923ShinedustExtraction;
 
 impl QuestScript for Q00923ShinedustExtraction {
@@ -48,31 +47,19 @@ impl QuestScript for Q00923ShinedustExtraction {
         &[SHINING_DUST]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        DAILY.start_condition_html(ctx)
+    fn start_rules(&self) -> &[StartRule] {
+        SHUMADRIBA_START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        DAILY.on_event(ctx, event)
+        MISSIONS.on_event(ctx, event)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        DAILY.on_talk(self, ctx)
+        MISSIONS.on_talk(ctx)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, true) {
-                continue;
-            }
-            ctx.retarget(player);
-            let cond = ctx.cond();
-            if (2..=4).contains(&cond)
-                && ctx.give_item_randomly(SHINING_DUST, 1, i64::from(cond - 1) * 200, 1.0, true)
-            {
-                ctx.set_cond(cond + 3, true);
-            }
-        }
+        MISSIONS.collect(ctx, SHINING_DUST, 200, 1.0);
     }
 }

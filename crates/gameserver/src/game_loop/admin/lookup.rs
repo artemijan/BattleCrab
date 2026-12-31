@@ -1,9 +1,9 @@
 //! Target and name lookups the admin commands share.
 
 use crate::game_loop::helpers::maybe_object_name;
+use crate::game_loop::session::ClientSession;
 
 use crate::game_loop::combat::target;
-use crate::game_loop::session::ClientSession;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
 use data::model::Player;
@@ -101,17 +101,14 @@ pub(super) fn target_display_name(world: &World, gm_object_id: i32) -> String {
 
 /// `World.getPlayer(name)` — case-insensitive scan over in-game players.
 pub(in crate::game_loop) fn find_online_player(world: &World, name: &str) -> Option<i32> {
-    world.clients.values().find_map(|cs| match cs {
-        ClientSession::InGame(s) => {
-            let oid = s.player_object_id();
-            world
-                .objects
-                .get_component::<Player>(&oid)
-                .filter(|p| p.name.eq_ignore_ascii_case(name))
-                .map(|_| oid)
-        }
-        _ => None,
-    })
+    online_player_where(world, |p| p.name.eq_ignore_ascii_case(name))
+}
+
+/// The first in-game player that passes `test`.
+pub(super) fn online_player_where(world: &World, test: impl Fn(&Player) -> bool) -> Option<i32> {
+    world
+        .in_game_player_oids()
+        .find(|&oid| world.comp_is::<Player>(oid, &test))
 }
 
 /// Java `World.forEachVisibleObjectInRange(center, …, radius, …)`, narrowed to

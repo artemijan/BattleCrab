@@ -294,15 +294,22 @@ pub enum SkillCondition {
 
 /// `enums/ResidenceType` — [`SkillCondition::Home`]'s parameter. One
 /// skill declares `FORTRESS`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum ResidenceType {
     Castle,
+    #[strum(serialize = "CLANHALL")]
     ClanHall,
     Fortress,
 }
 
 /// `enums/SkillConditionCompanionType` — [`SkillCondition::Companion`]'s kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum CompanionKind {
     /// `PET` — `target.isPet()`: a collar pet, not a summoner's servitor.
     Pet,

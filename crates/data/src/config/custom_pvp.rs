@@ -6,11 +6,8 @@
 
 use rustc_hash::FxHashSet;
 
-use commons::config::PropertiesParser;
+use commons::config::{IniSection, PropertiesParser};
 
-pub const PVP_REWARD_ITEM_CONFIG_FILE: &str = "config/Custom/PvpRewardItem.ini";
-pub const PVP_TITLE_COLOR_CONFIG_FILE: &str = "config/Custom/PvpTitleColor.ini";
-pub const RANDOM_SPAWNS_CONFIG_FILE: &str = "config/Custom/RandomSpawns.ini";
 pub const CHAT_MODERATION_CONFIG_FILE: &str = "config/Custom/ChatModeration.ini";
 pub const NOBLESS_MASTER_CONFIG_FILE: &str = "config/Custom/NoblessMaster.ini";
 
@@ -54,15 +51,10 @@ impl Default for PvpRewardConfig {
     }
 }
 
-impl PvpRewardConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(
-            root,
-            PVP_REWARD_ITEM_CONFIG_FILE,
-        ))
-    }
+impl IniSection for PvpRewardConfig {
+    const FILE: &'static str = "config/Custom/PvpRewardItem.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             reward_pvp: p.get_bool("RewardPvpItem", d.reward_pvp),
@@ -101,14 +93,23 @@ pub struct PvpTitleColorConfig {
 }
 
 impl PvpTitleColorConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(
-            root,
-            PVP_TITLE_COLOR_CONFIG_FILE,
-        ))
+    /// The rung `pvp_kills` earns, or `None` below the first. Java's chain of
+    /// `>= amountN && < amountN+1` tests, with the last one open-ended.
+    pub fn rank_for(&self, pvp_kills: i32) -> Option<&PvpRank> {
+        if !self.enabled {
+            return None;
+        }
+        self.ranks
+            .iter()
+            .rev()
+            .find(|r| pvp_kills >= r.kills && r.kills != i32::MAX)
     }
+}
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+impl IniSection for PvpTitleColorConfig {
+    const FILE: &'static str = "config/Custom/PvpTitleColor.ini";
+
+    fn from_parser(p: &PropertiesParser) -> Self {
         let ranks = (1..=5)
             .map(|i| PvpRank {
                 kills: p.get_int(&format!("PvpAmount{i}"), i32::MAX),
@@ -120,18 +121,6 @@ impl PvpTitleColorConfig {
             enabled: p.get_bool("EnablePvPColorSystem", false),
             ranks,
         }
-    }
-
-    /// The rung `pvp_kills` earns, or `None` below the first. Java's chain of
-    /// `>= amountN && < amountN+1` tests, with the last one open-ended.
-    pub fn rank_for(&self, pvp_kills: i32) -> Option<&PvpRank> {
-        if !self.enabled {
-            return None;
-        }
-        self.ranks
-            .iter()
-            .rev()
-            .find(|r| pvp_kills >= r.kills && r.kills != i32::MAX)
     }
 }
 
@@ -154,20 +143,14 @@ pub struct RandomSpawnsConfig {
     pub never_random: FxHashSet<i32>,
 }
 
-impl RandomSpawnsConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, RANDOM_SPAWNS_CONFIG_FILE))
-    }
+impl IniSection for RandomSpawnsConfig {
+    const FILE: &'static str = "config/Custom/RandomSpawns.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         Self {
             enabled: p.get_bool("EnableRandomMonsterSpawns", false),
             max_range: p.get_int("MaxSpawnMobRange", 150),
-            never_random: p
-                .get_string("MobsSpawnNotRandom", "")
-                .split(',')
-                .filter_map(|id| id.trim().parse().ok())
-                .collect(),
+            never_random: p.get_list("MobsSpawnNotRandom", "", ','),
         }
     }
 }

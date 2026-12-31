@@ -259,7 +259,7 @@ fn use_charm_of_courage(
     world
         .objects
         .add_components(&object_id, data::model::components::player::CharmOfCourage);
-    helpers::send_etc_status_update(world, client_id, object_id);
+    helpers::send_etc_status_update(world, object_id);
     true
 }
 

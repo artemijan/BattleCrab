@@ -4,6 +4,13 @@
 //! five altars. F176: the start button checks nothing, and gave five more
 //! beads on every press; the port checks level and starts once.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{AcceptWith, Show},
+    StartRule,
+    Step::Give,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::model::quest::state;
 use network::server_packets::quest_sounds;
@@ -16,6 +23,16 @@ const TALK_NPCS: [i32; 6] = [32706, 32707, 32708, 32709, 32710, DAICHIR];
 const REPLENISHED_BEAD: i32 = 14877;
 const DISCHARGED_BEAD: i32 = 14878;
 const MIN_LEVEL: i32 = 80;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30537-02.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("30537-04.htm", Show),
+    // J, fixed: Java's re-press gives five more beads.
+    ("30537-05.htm", AcceptWith(&[Give(REPLENISHED_BEAD, 5)])),
+];
 
 pub struct Q00451LuciensAltar;
 
@@ -39,29 +56,12 @@ impl QuestScript for Q00451LuciensAltar {
         &[REPLENISHED_BEAD, DISCHARGED_BEAD]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "30537-02.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "30537-04.htm" => {}
-            "30537-05.htm" => {
-                // J, fixed: Java's re-press gives five more beads.
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                    ctx.give_items(REPLENISHED_BEAD, 5);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

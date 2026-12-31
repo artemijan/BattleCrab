@@ -211,10 +211,7 @@ impl QuestScript for BalokWarzone {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if event == "enterInstance" && ctx.npc_id == ENTRANCE_PORTAL {
-            ctx.enter_instance(TEMPLATE);
-        }
-        None
+        ctx.enter_by_button(event, ENTRANCE_PORTAL, TEMPLATE)
     }
 
     fn on_instance_enter(&self, ctx: &mut QuestCtx, _world: i32, _first_enter: bool) {

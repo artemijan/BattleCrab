@@ -160,53 +160,6 @@ pub(crate) async fn load_grandboss_data(
         }
     }
 }
-/// `CastleManager.load`: every `castle` row (id/name/side).
-/// `AirShipManager.load` — every licence and its fuel.
-pub(crate) async fn load_air_ships(db: &DatabaseConnection) -> Vec<(i32, i32)> {
-    entity::airships::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| (r.owner_id, r.fuel))
-        .collect()
-}
-/// `GlobalVariablesManager.restoreMe` — the whole `global_variables` table.
-pub(crate) async fn load_global_variables(db: &DatabaseConnection) -> Vec<(String, String)> {
-    entity::global_variables::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| (r.var, r.value.unwrap_or_default()))
-        .collect()
-}
-/// `AnnouncementsTable.load()`'s `SELECT * FROM announcements`, by id.
-pub(crate) async fn load_announcements(
-    db: &DatabaseConnection,
-) -> Vec<(i32, i32, i64, i64, i32, String, String)> {
-    entity::announcements::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| {
-            (
-                r.id, r.r#type, r.initial, r.delay, r.repeat, r.author, r.content,
-            )
-        })
-        .collect()
-}
-/// `UndergroundColiseumManager.restoreBestTeams`.
-pub(crate) async fn load_underground_coliseum(db: &DatabaseConnection) -> Vec<(i32, String, i32)> {
-    entity::underground_coliseum::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| (r.arena_id, r.leader, r.wins))
-        .collect()
-}
 /// `ItemsOnGroundManager.load()`'s `SELECT` — every persisted ground item.
 pub(crate) async fn load_ground_items(db: &DatabaseConnection) -> Vec<GroundItemRow> {
     match entity::itemsonground::Entity::find().all(db).await {

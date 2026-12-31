@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::game_loop::character::inventory;
+use commons::config::IniSection;
 
 use data::model::inventory::Inventory;
 use data::model::mail::{MailType, Message};

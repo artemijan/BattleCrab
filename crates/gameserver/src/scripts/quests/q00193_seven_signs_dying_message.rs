@@ -13,6 +13,10 @@
 //! Cain's fight: he is busy while the monster he called lives.
 
 use crate::game_loop::npc::say::npc_say_param;
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -53,6 +57,15 @@ fn heal_delay(ctx: &QuestCtx) -> u64 {
     (30000 - ctx.roll(20000)) as u64
 }
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "30191-03.html"),
+    (
+        Finished(super::q00192_seven_signs_series_of_doubt::QUEST_NAME),
+        "30191-03.html",
+    ),
+];
+
 pub struct Q00193SevenSignsDyingMessage;
 
 impl QuestScript for Q00193SevenSignsDyingMessage {
@@ -78,12 +91,8 @@ impl QuestScript for Q00193SevenSignsDyingMessage {
         &[JACOBS_NECKLACE, DEADMANS_HERB, SCULPTURE_OF_DOUBT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let refused = ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q00192_seven_signs_series_of_doubt::QUEST_NAME,
-            );
-        refused.then(|| "30191-03.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {

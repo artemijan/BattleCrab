@@ -26,9 +26,9 @@ pub(crate) struct ScriptHooks {
     // --- Boot ---
     /// The scripts whose boot reads `global_variables`, once that table has
     /// loaded (`DbEvent::GlobalVariablesLoaded`).
-    pub on_global_vars_loaded: fn(&mut World),
+    pub on_global_vars_loaded: &'static [fn(&mut World)],
     /// The area scripts' boot spawns (`npc::area::spawn_at_boot`).
-    pub spawn_at_boot: fn(&mut World),
+    pub spawn_at_boot: &'static [fn(&mut World)],
 
     // --- Scheduled tasks ---
     /// `ScheduledTask::SinEaterTalk`.
@@ -111,8 +111,8 @@ impl ScriptHooks {
     /// questions get the answer the engine would give with no script there
     /// (the spawn's own NPC, the zone's own mask, no weekly boss, …).
     pub(crate) const NONE: Self = Self {
-        on_global_vars_loaded: |_| {},
-        spawn_at_boot: |_| {},
+        on_global_vars_loaded: &[],
+        spawn_at_boot: &[],
         sin_eater_talk_beat: |_, _| {},
         sprigant_trap: |_, _| {},
         trex_attack: |_, _, _| {},

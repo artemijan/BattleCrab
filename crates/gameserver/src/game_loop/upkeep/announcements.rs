@@ -27,39 +27,30 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
+    /// Every kind and its name, in the order of the ids.
+    const NAMES: [(Self, &str); 5] = [
+        (Self::Normal, "NORMAL"),
+        (Self::Critical, "CRITICAL"),
+        (Self::Event, "EVENT"),
+        (Self::AutoNormal, "AUTO_NORMAL"),
+        (Self::AutoCritical, "AUTO_CRITICAL"),
+    ];
+
     /// `findById`: an unknown id is NORMAL.
     pub(crate) fn from_id(id: i32) -> Self {
-        match id {
-            1 => Self::Critical,
-            2 => Self::Event,
-            3 => Self::AutoNormal,
-            4 => Self::AutoCritical,
-            _ => Self::Normal,
-        }
+        let kind = usize::try_from(id).ok().and_then(|i| Self::NAMES.get(i));
+        kind.map_or(Self::Normal, |k| k.0)
     }
 
     /// `findByName`, case ignored: an unknown name is NORMAL.
     pub(crate) fn from_name(name: &str) -> Self {
-        [
-            Self::Normal,
-            Self::Critical,
-            Self::Event,
-            Self::AutoNormal,
-            Self::AutoCritical,
-        ]
-        .into_iter()
-        .find(|k| k.name().eq_ignore_ascii_case(name))
-        .unwrap_or(Self::Normal)
+        let mut kinds = Self::NAMES.iter();
+        let kind = kinds.find(|k| k.1.eq_ignore_ascii_case(name));
+        kind.map_or(Self::Normal, |k| k.0)
     }
 
     pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Normal => "NORMAL",
-            Self::Critical => "CRITICAL",
-            Self::Event => "EVENT",
-            Self::AutoNormal => "AUTO_NORMAL",
-            Self::AutoCritical => "AUTO_CRITICAL",
-        }
+        Self::NAMES[self as usize].1
     }
 
     pub(crate) fn is_auto(self) -> bool {
@@ -97,13 +88,12 @@ pub(crate) struct Announcements {
     pub by_id: BTreeMap<i32, Announcement>,
 }
 
-/// `AnnouncementsTable.load()`, from the boot rows `(id, type, initial,
-/// delay, repeat, author, content)`. Java's `default: continue` drops the
-/// EVENT rows: those belong to the long-time events.
-pub(crate) fn load(world: &mut World, rows: Vec<(i32, i32, i64, i64, i32, String, String)>) {
+/// `AnnouncementsTable.load()`, from the boot rows. Java's `default: continue`
+/// drops the EVENT rows: those belong to the long-time events.
+pub(crate) fn load(world: &mut World, rows: Vec<db::AnnouncementRow>) {
     world.announcements.by_id.clear();
-    for (id, kind, initial, delay, repeat, author, content) in rows {
-        let kind = Kind::from_id(kind);
+    for row in rows {
+        let (id, kind) = (row.id, Kind::from_id(row.r#type));
         if kind == Kind::Event {
             continue;
         }
@@ -112,12 +102,12 @@ pub(crate) fn load(world: &mut World, rows: Vec<(i32, i32, i64, i64, i32, String
             Announcement {
                 id,
                 kind,
-                content,
-                author,
-                initial,
-                delay,
-                repeat,
-                left: repeat,
+                content: row.content,
+                author: row.author,
+                initial: row.initial,
+                delay: row.delay,
+                repeat: row.repeat,
+                left: row.repeat,
                 run: 0,
             },
         );

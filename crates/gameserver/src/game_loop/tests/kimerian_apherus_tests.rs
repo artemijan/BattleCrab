@@ -28,10 +28,7 @@ fn teleport_onto(world: &mut World, npc: i32) {
 }
 
 fn untargetable(world: &World, npc: i32) -> bool {
-    world
-        .objects
-        .get_component::<AdminFlags>(&npc)
-        .is_some_and(|f| f.untargetable)
+    world.comp_is::<AdminFlags>(npc, |f| f.untargetable)
 }
 
 /// In, as the quest's button sends the player.

@@ -104,11 +104,7 @@ fn siege_towers(p: &PropertiesParser) -> FxHashMap<i32, Vec<SiegeSpawn>> {
                 if !p.contains_key(&key) {
                     break; // towers are numbered contiguously from 1
                 }
-                let nums: Vec<i32> = p
-                    .get_string(&key, "")
-                    .split(',')
-                    .filter_map(|s| s.trim().parse().ok())
-                    .collect();
+                let nums: Vec<i32> = p.get_list(&key, "", ',');
                 if let [x, y, z, npc_id, ..] = nums[..] {
                     let tower = SiegeSpawn::tower(npc_id, (x, y, z));
                     out.entry(castle_id).or_default().push(tower);

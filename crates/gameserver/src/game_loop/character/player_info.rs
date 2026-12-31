@@ -85,12 +85,7 @@ pub(crate) fn relation_to(world: &World, subject_oid: i32, viewer_oid: i32) -> i
         relation |= RELATION_LEADER;
     }
     // Java: `(party != null) && (party == target.getParty())`.
-    let party_of = |oid: i32| {
-        world
-            .objects
-            .get_component::<PartyRef>(&oid)
-            .map(|PartyRef(pid)| *pid)
-    };
+    let party_of = |oid: i32| world.comp_opt::<PartyRef>(oid).map(|PartyRef(pid)| *pid);
     if let Some(pid) = party_of(subject_oid)
         && party_of(viewer_oid) == Some(pid)
         && let Some(party) = world.parties.get(&pid)

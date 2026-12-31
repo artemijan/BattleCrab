@@ -751,19 +751,7 @@ fn knocked_down_by_other(world: &World, target_oid: i32, skill: &Skill) -> bool 
         (!replaced).then_some((b.skill_id, b.skill_level))
     })
     .into_iter()
-    .any(|(id, level)| {
-        world.data.skill_data.get(id, level).is_some_and(|s| {
-            s.effects.iter().any(|e| {
-                matches!(
-                    e,
-                    SkillEffect::KnockBack {
-                        knock_down: true,
-                        ..
-                    }
-                )
-            })
-        })
-    })
+    .any(|(id, level)| super::control::knocks_down(world, id, level))
 }
 
 /// The `onStart`/`continuousInstant` hooks that run as the buff lands, for

@@ -8,6 +8,13 @@
 //! clicking it again ground more fragments and called more eaters from the
 //! one crusher. The port's crusher works once.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, MinLevel, Race},
+    Press::{AcceptWith, Show, ShowAndDo},
+    StartRule,
+    Step::{ExpSp, Finish, Give, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use network::server_packets::quest_sounds;
@@ -30,6 +37,31 @@ const S1_OBJECT_S_DESTROYED: i32 = 1802537;
 const THE_DEVICE_RAN_OUT_OF_MAGIC: i32 = 1802538;
 const THE_DEVICE_RAN_OUT_OF_MAGIC_TRY_LOOKING_FOR_ANOTHER: i32 = 1802539;
 const KILL_THEM_DONT_LET_THEM_GET_AWAY: i32 = 1802540;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "30484-00.htm"),
+    (MinLevel(MIN_LEVEL), "30484-00.htm"),
+    (
+        Finished(super::q10770_in_search_of_the_grail::QUEST_NAME),
+        "30484-00.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("30484-02.htm", Show),
+    ("30484-03.htm", Show),
+    ("30484-04.htm", Show),
+    (
+        "30484-05.htm",
+        AcceptWith(&[Give(SHINING_MYSTERIOUS_FRAGMENT, 20)]),
+    ),
+    (
+        "30484-08.html",
+        ShowAndDo(3, &[StoryReward, ExpSp(4150144, 650), Finish]),
+    ),
+];
 
 pub struct Q10771VolatilePower;
 
@@ -56,44 +88,12 @@ impl QuestScript for Q10771VolatilePower {
         &[SHINING_MYSTERIOUS_FRAGMENT, NORMAL_FRAGMENT_DUST]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let refused = ctx.player_race() != ERTHEIA
-            || ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10770_in_search_of_the_grail::QUEST_NAME,
-            );
-        refused.then(|| "30484-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "30484-02.htm" | "30484-03.htm" | "30484-04.htm" => {}
-            "30484-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                    ctx.give_items(SHINING_MYSTERIOUS_FRAGMENT, 20);
-                }
-            }
-            "30484-08.html" => {
-                if ctx.is_cond(3) {
-                    ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(4150144, 650);
-                    ctx.exit_quest(false, true);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {

@@ -3,17 +3,18 @@
 //! `RecipeShopItemInfo`, `RecipeShopMsg`. The runtime flow lives in
 //! `game_loop/commerce/crafting.rs`.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, I64, Str, U8},
+    Opcode,
+};
 
 /// Port of `serverpackets/RecipeBookItemList` — the recipe window contents for
 /// one craft type. `is_dwarven` selects the book (Java `_isDwarvenCraft`); the
 /// wire flag is its negation (`0` = Dwarven, `1` = Common). `recipes` are
 /// recipe-*list* ids in book order.
 pub fn recipe_book_item_list(is_dwarven: bool, max_mp: i32, recipes: &[i32]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::RECIPE_BOOK_ITEM_LIST);
+    let mut w = opcodes::RECIPE_BOOK_ITEM_LIST.writer();
     w.write_i32((!is_dwarven) as i32); // 0 = Dwarven, 1 = Common
     w.write_i32(max_mp);
     w.write_i32(recipes.len() as i32);
@@ -37,16 +38,15 @@ pub fn recipe_item_make_info(
     success: Option<bool>,
     offering_max: i64,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::RECIPE_ITEM_MAKE_INFO);
-    w.write_i32(id);
-    w.write_i32((!is_dwarven) as i32); // 0 = Dwarven, 1 = Common
-    w.write_i32(cur_mp);
-    w.write_i32(max_mp);
-    w.write_i32(success.map_or(-1, i32::from));
-    w.write_u8(u8::from(offering_max > 0));
-    w.write_i64(offering_max);
-    w.into_bytes()
+    opcodes::RECIPE_ITEM_MAKE_INFO.packet(&[
+        I32(id),
+        I32((!is_dwarven) as i32), // 0 = Dwarven, 1 = Common
+        I32(cur_mp),
+        I32(max_mp),
+        I32(success.map_or(-1, i32::from)),
+        U8(u8::from(offering_max > 0)),
+        I64(offering_max),
+    ])
 }
 
 /// Port of `serverpackets/RecipeShopManageList` — the manufacture-store setup
@@ -61,8 +61,7 @@ pub fn recipe_shop_manage_list(
     recipes: &[i32],
     store: &[(i32, i64)],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::RECIPE_SHOP_MANAGE_LIST);
+    let mut w = opcodes::RECIPE_SHOP_MANAGE_LIST.writer();
     w.write_i32(seller_oid);
     w.write_i32(adena);
     w.write_i32((!is_dwarven) as i32);
@@ -89,18 +88,12 @@ pub fn recipe_shop_sell_list(
     buyer_adena: i64,
     store: &[(i32, i64)],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::RECIPE_SHOP_SELL_LIST);
-    w.write_i32(manufacturer_oid);
-    w.write_i32(cur_mp);
-    w.write_i32(max_mp);
+    let mut w = opcodes::RECIPE_SHOP_SELL_LIST.writer();
+    w.write_i32s(&[manufacturer_oid, cur_mp, max_mp]);
     w.write_i64(buyer_adena);
-    w.write_i32(store.len() as i32);
-    for &(recipe_id, cost) in store {
-        w.write_i32(recipe_id);
-        w.write_i32(0);
-        w.write_i64(cost);
-    }
+    w.write_rows(store, |&(recipe_id, cost)| {
+        [I32(recipe_id), I32(0), I64(cost)]
+    });
     w.into_bytes()
 }
 
@@ -117,25 +110,20 @@ pub fn recipe_shop_item_info(
     price: i64,
     offering_max: i64,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::RECIPE_SHOP_ITEM_INFO);
-    w.write_i32(manufacturer_oid);
-    w.write_i32(recipe_id);
-    w.write_i32(cur_mp);
-    w.write_i32(max_mp);
-    w.write_i32(success.map_or(-1, i32::from));
-    w.write_i64(price);
-    w.write_u8(u8::from(offering_max > 0));
-    w.write_i64(offering_max);
-    w.into_bytes()
+    opcodes::RECIPE_SHOP_ITEM_INFO.packet(&[
+        I32(manufacturer_oid),
+        I32(recipe_id),
+        I32(cur_mp),
+        I32(max_mp),
+        I32(success.map_or(-1, i32::from)),
+        I64(price),
+        U8(u8::from(offering_max > 0)),
+        I64(offering_max),
+    ])
 }
 
 /// Port of `serverpackets/RecipeShopMsg` — the manufacture store's title,
 /// broadcast to nearby players (empty string clears it).
 pub fn recipe_shop_msg(player_oid: i32, title: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::RECIPE_SHOP_MSG);
-    w.write_i32(player_oid);
-    w.write_string(title);
-    w.into_bytes()
+    opcodes::RECIPE_SHOP_MSG.packet(&[I32(player_oid), Str(title)])
 }

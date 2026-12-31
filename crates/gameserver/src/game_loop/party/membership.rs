@@ -115,7 +115,8 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
 
     // A member joining a channelled party gets the CC window opened (Java
     // `addPartyMember`'s `ExOpenMPCC` tail).
-    super::command_channel::on_party_member_added(world, party_id, new_member);
+    let open = server_packets::ex_open_mpcc();
+    super::command_channel::send_if_in_cc(world, party_id, new_member, open);
 
     // The 12 s position broadcast starts with the first real member add
     // (Java: `_positionBroadcastTask == null`), initial delay = period / 2.
@@ -384,7 +385,8 @@ pub(crate) fn remove_party_member(
     // The leaver's CC window closes (Java `removePartyMember`'s `ExCloseMPCC`
     // tail). Java also leaves `CommandChannel._commandLeader` stale when the
     // CC leader disconnects but their party survives — kept.
-    super::command_channel::on_party_member_removed(world, party_id, leaver);
+    let close = server_packets::ex_close_mpcc();
+    super::command_channel::send_if_in_cc(world, party_id, leaver, close);
 
     // `applyTacticalSigns(player, true)` — the leaver's client drops the
     // markers; the party keeps the signs themselves for whoever stays.

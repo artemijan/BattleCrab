@@ -512,8 +512,7 @@ fn load_chat_window_html(
             return read(format!("{root}data/html/{page}"));
         }
         "UCManager" | "UCHelper" => {
-            let page = crate::game_loop::events::underground_coliseum::page(npc_id, value);
-            return read(format!("{root}data/html/{page}"));
+            return read(format!("{root}data/html/undergroundColiseum/{pom}.htm"));
         }
         _ => {}
     }

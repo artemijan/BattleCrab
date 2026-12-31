@@ -12,6 +12,10 @@
 //! it).
 
 use crate::game_loop::npc::say::npc_say_param;
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -39,6 +43,15 @@ fn alive(ctx: &QuestCtx, monster: i32) -> bool {
     monster != 0 && ctx.npc_location(monster).is_some() && !ctx.is_oid_dead(monster)
 }
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32593-05.html"),
+    (
+        Finished(super::q00196_seven_signs_seal_of_the_emperor::QUEST_NAME),
+        "32593-05.html",
+    ),
+];
+
 pub struct Q00197SevenSignsTheSacredBookOfSeal;
 
 impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
@@ -64,12 +77,8 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
         &[MYSTERIOUS_HAND_WRITTEN_TEXT, SCULPTURE_OF_DOUBT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let refused = ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q00196_seven_signs_seal_of_the_emperor::QUEST_NAME,
-            );
-        refused.then(|| "32593-05.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
@@ -92,14 +101,7 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
         let shown = match event {
             "32593-02.htm" | "32593-03.htm" => true,
             "32593-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 true
             }
             "32593-08.html" => cond == 6 && sculpture && has(ctx, MYSTERIOUS_HAND_WRITTEN_TEXT),

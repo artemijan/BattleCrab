@@ -227,7 +227,7 @@ pub(crate) fn refresh_expertise_penalty(world: &mut World, object_id: i32) {
             crate::game_loop::helpers::send_to_client(world, client_id, packet);
             crate::game_loop::character::subclass::send_acquire_skill_list(world, object_id);
         }
-        crate::game_loop::helpers::send_etc_status_update(world, client_id, object_id);
+        crate::game_loop::helpers::send_etc_status_update(world, object_id);
     }
 }
 

@@ -3,6 +3,12 @@
 //! a citrine pendant made by a Warsmith for Maestro Ishuma's certificate,
 //! once, from 99 while Lionel's second test is on. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Begun, MinLevel},
+    StartRule, TalkPage,
+    When::{Completed, Created, Holding, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ISHUMA: i32 = 32615;
@@ -17,6 +23,21 @@ const ETERNAL_ARMOR_CRAFTING_PACK: i32 = 39324;
 const MIN_LEVEL: i32 = 99;
 
 const MAIN: &str = "Q10817_ExaltedOneWhoOvercomesTheLimit";
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32615-02.html"),
+    (Begun(MAIN), "32615-03.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "32615-01.htm"),
+    (ANY, Holding(CITRINE_PENDANT, 1), "32615-11.html"),
+    (ANY, Started, "32615-08.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10820RelationshipsBefittingOfTheStatus;
 
 impl QuestScript for Q10820RelationshipsBefittingOfTheStatus {
@@ -48,14 +69,8 @@ impl QuestScript for Q10820RelationshipsBefittingOfTheStatus {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("32615-02.html".to_string())
-        } else if ctx.other_quest_cond(MAIN) == 0 {
-            Some("32615-03.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -65,15 +80,7 @@ impl QuestScript for Q10820RelationshipsBefittingOfTheStatus {
         match event {
             "32615-04.htm" => {}
             "32615-07.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(CITRINE_PENDANT_RECIPE, 1);
                     ctx.give_items(CITRINE_PENDANT_FRAGMENT, 10);
                 }
@@ -113,19 +120,7 @@ impl QuestScript for Q10820RelationshipsBefittingOfTheStatus {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "32615-01.htm",
-            (_, _) if ctx.is_started() && (ctx.quest_items_count(CITRINE_PENDANT) > 0) => {
-                "32615-11.html"
-            }
-            (_, _) if ctx.is_started() => "32615-08.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

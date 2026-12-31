@@ -203,6 +203,17 @@ const KILLED: [i32; 34] = [
     22264, 22265, 22266, 22267, 22268, 22269, 22270, 22271,
 ];
 
+const CREATURE_SEE_NPCS: &[i32] = &[
+    WISP,
+    LARGE_WISP,
+    GENESIS_TRAPS[0],
+    GENESIS_TRAPS[1],
+    MERCENARY_CAPTAIN,
+    RAKUN,
+    NAMO,
+    MASA,
+];
+
 pub struct AreaMonsters;
 
 impl QuestScript for AreaMonsters {
@@ -239,16 +250,7 @@ impl QuestScript for AreaMonsters {
     }
 
     fn creature_see_npcs(&self) -> &[i32] {
-        &[
-            WISP,
-            LARGE_WISP,
-            GENESIS_TRAPS[0],
-            GENESIS_TRAPS[1],
-            MERCENARY_CAPTAIN,
-            RAKUN,
-            NAMO,
-            MASA,
-        ]
+        CREATURE_SEE_NPCS
     }
 
     fn spawn_npcs(&self) -> &[i32] {

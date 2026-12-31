@@ -12,6 +12,10 @@
 //! From level 38, the login and the level-up show question mark 10360, whose
 //! click opens the race's popup.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel, NotRace},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::class_names;
 use network::server_packets::quest_sounds;
@@ -64,6 +68,21 @@ const ORC: i32 = 3;
 const DWARF: i32 = 4;
 const KAMAEL: i32 = 5;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), ""),
+    (MinLevel(MIN_LEVEL), ""),
+    (
+        Finished(super::q10331_start_of_fate::QUEST_NAME),
+        "restriction.html",
+    ),
+];
+
+const TALK_NPCS: &[i32] = &[
+    RAYMOND, RAINS, TOBIAS, DRIKUS, MENDIO, GERSHWIN, ESRANDELL, ELLENIA, RENFAD, JOEL, SCHUAZEN,
+    SELON,
+];
 
 pub struct Q10360CertificationOfFate;
 
@@ -230,10 +249,7 @@ impl QuestScript for Q10360CertificationOfFate {
         &MASTERS
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            RAYMOND, RAINS, TOBIAS, DRIKUS, MENDIO, GERSHWIN, ESRANDELL, ELLENIA, RENFAD, JOEL,
-            SCHUAZEN, SELON,
-        ]
+        TALK_NPCS
     }
     fn first_talk_npcs(&self) -> &[i32] {
         &[JOEL, SCHUAZEN]
@@ -250,14 +266,8 @@ impl QuestScript for Q10360CertificationOfFate {
 
     /// `addCondNotRace(ERTHEIA, "")`, `addCondMinLevel(38, "")` and
     /// `addCondCompletedQuest(Q10331, "restriction.html")`, in that order.
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA || ctx.player_level() < MIN_LEVEL {
-            return Some(String::new());
-        }
-        if !ctx.other_quest_completed(crate::scripts::quests::q10331_start_of_fate::QUEST_NAME) {
-            return Some("restriction.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -274,14 +284,7 @@ impl QuestScript for Q10360CertificationOfFate {
                 if ctx.is_subclass_active() {
                     return None;
                 }
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 Some(event.to_string())
             }
             "teleport" => {

@@ -3,6 +3,7 @@
 use crate::game_loop::world::World;
 use data::model;
 use data::model::Player;
+use data::model::components::social::Friends;
 use data::model::components::stats::StatModifiers;
 use data::model::components::stats::Vitals;
 use data::model::inventory::Inventory;
@@ -90,10 +91,7 @@ pub(crate) fn current_hp_percent(world: &World, object_id: i32) -> i32 {
 /// "may I still act on this target?" guard, and for those, an object that
 /// isn't there must answer the same way a corpse does.
 pub(crate) fn is_dead(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Vitals>(&object_id)
-        .is_none_or(|v| v.dead)
+    world.comp_opt::<Vitals>(object_id).is_none_or(|v| v.dead)
 }
 /// Java `Creature.isAlikeDead()` — really dead, or playing dead.
 pub(crate) fn is_alike_dead(world: &World, object_id: i32) -> bool {
@@ -107,10 +105,7 @@ pub(crate) fn is_fake_death(world: &World, object_id: i32) -> bool {
 }
 
 pub(crate) fn is_friend(world: &World, owner_oid: i32, target_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<model::components::social::Friends>(&owner_oid)
-        .is_some_and(|fl| fl.0.iter().any(|f| f.char_id == target_oid))
+    world.comp_is::<Friends>(owner_oid, |fl| fl.0.iter().any(|f| f.char_id == target_oid))
 }
 
 /// Charge a creature's MP, floored at zero — the write half of every "does it
@@ -231,22 +226,14 @@ pub(crate) fn absorb_into_hp(world: &mut World, attacker: i32, absorbed: f64) {
 /// identity. Nothing with no [`StatModifiers`] has been buffed, so "absent"
 /// and "zero" are the same answer.
 pub(crate) fn stat_add(world: &World, object_id: i32, stat: Stat) -> f64 {
-    world
-        .objects
-        .get_component::<StatModifiers>(&object_id)
-        .and_then(|m| m.add.get(&stat).copied())
-        .unwrap_or(0.0)
+    world.comp_or(object_id, 0.0, |m: &StatModifiers| m.add_of(stat))
 }
 
 /// The multiplicative modifier standing on `stat`, defaulting to the
 /// multiplicative identity — the [`stat_add`] counterpart, and the reason the
 /// two cannot share one function: 0.0 and 1.0 are not interchangeable defaults.
 pub(crate) fn stat_mul(world: &World, object_id: i32, stat: Stat) -> f64 {
-    world
-        .objects
-        .get_component::<StatModifiers>(&object_id)
-        .and_then(|m| m.mul.get(&stat).copied())
-        .unwrap_or(1.0)
+    world.comp_or(object_id, 1.0, |m: &StatModifiers| m.mul_of(stat))
 }
 
 /// Java `getStat().getValue(stat)`, with no base: the finished value of a

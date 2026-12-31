@@ -7,7 +7,7 @@ use rustc_hash::FxHashMap;
 
 use crate::spawn_data::{PendingTerritory, SpawnMinion, Territory, parse_duration_secs};
 use crate::xml;
-use crate::xml::{attr_i32_trimmed as attr_i32, attr_str};
+use crate::xml::{attr_i32_trimmed as attr_i32, attr_parse, attr_str};
 use quick_xml::events::{BytesStart, Event};
 use tracing::{info, warn};
 
@@ -61,7 +61,18 @@ pub enum ExitType {
 }
 
 /// `InstanceTeleportType` of the `<enter>` block.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum EnterType {
     /// No enter location (Java warns and leaves the player where they are).
     #[default]
@@ -104,7 +115,18 @@ pub enum ReenterReset {
 }
 
 /// `InstanceReenterType`: when the re-entry penalty is set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum ReenterType {
     /// Only by a script's `setReenterTime()`.
     #[default]
@@ -507,11 +529,7 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             *p.remove_buffs = attr_str(e, "type").as_deref() == Some("ALL");
         }
         "reenter" => {
-            *p.reenter_type = match attr_str(e, "apply").as_deref() {
-                Some("ON_ENTER") => ReenterType::OnEnter,
-                Some("ON_FINISH") => ReenterType::OnFinish,
-                _ => ReenterType::None,
-            };
+            *p.reenter_type = attr_parse(e, "apply").unwrap_or_default();
         }
         "reset" => {
             if let Some(time) = attr_i32(e, "time").filter(|&t| t > 0) {
@@ -540,11 +558,7 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
         }
         "enter" => {
             *p.in_enter = true;
-            *p.enter_type = match attr_str(e, "type").as_deref() {
-                Some("FIXED") => EnterType::Fixed,
-                Some("RANDOM") => EnterType::Random,
-                _ => EnterType::None,
-            };
+            *p.enter_type = attr_parse(e, "type").unwrap_or_default();
         }
         "exit" => {
             *p.in_exit = true;

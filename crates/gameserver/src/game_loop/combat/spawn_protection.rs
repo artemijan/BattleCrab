@@ -55,18 +55,12 @@ pub(crate) fn arm_teleport(world: &mut World, player_oid: i32) {
 
 /// `Player.isTeleportProtected()` — set, and not yet expired.
 pub(crate) fn is_teleport_protected(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.teleport_protect_end_tick > world.tick)
+    world.comp_is::<Player>(object_id, |p| p.teleport_protect_end_tick > world.tick)
 }
 
 /// `Player.isSpawnProtected()` — set, and not yet expired.
 pub(crate) fn is_protected(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.spawn_protect_end_tick > world.tick)
+    world.comp_is::<Player>(object_id, |p| p.spawn_protect_end_tick > world.tick)
 }
 
 /// `Player.onActionRequest()` — the first deliberate action ends both

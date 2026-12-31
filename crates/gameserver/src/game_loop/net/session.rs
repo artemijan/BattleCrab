@@ -518,7 +518,7 @@ pub(crate) fn handle_player_auth_response(
             s.send(server_packets::login_success());
             info!(
                 "GameLoop: client {} authenticated as '{}'.",
-                s.client_id,
+                s.conn.client_id,
                 s.account()
             );
             world

@@ -233,9 +233,8 @@ pub(crate) fn on_orfen_killed(world: &mut World) {
 }
 
 pub(crate) fn handle_despawn_guards(world: &mut World) {
-    for guard in guards(world) {
-        crate::game_loop::npc::death::despawn_npc_by_oid(world, guard);
-    }
+    let guards = guards(world);
+    crate::game_loop::npc::death::despawn_npcs(world, guards);
 }
 
 /// `onSkillSee`: a skill with a positive effect point seen within 1000, one

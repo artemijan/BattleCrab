@@ -3,11 +3,17 @@
 //! the player to Horpina, who wants ten each of five of the Garden of
 //! Genesis' creatures dead. F216.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10302_unsettling_shadow_and_rumors::{
     QUEST_NAME as SHADOW_AND_RUMORS, chosen_stone,
 };
-use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10310_TwistedCreationTree";
 
@@ -17,6 +23,23 @@ const HORPINA: i32 = 33031;
 const CREATURES: [i32; 5] = [22947, 22948, 22949, 22950, 22951];
 const KILLS_NEEDED: i32 = 10;
 const MIN_LEVEL: i32 = 90;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33032-00.htm"),
+    (Finished(SHADOW_AND_RUMORS), "33032-00.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (SELINA, Created, "33032-01.htm"),
+    (SELINA, At(1), "33032-05.html"),
+    (SELINA, Started, "33032-06.html"),
+    (HORPINA, At(1), "33031-01.html"),
+    (HORPINA, At(2), "33031-04.html"),
+    (HORPINA, At(3), "33031-05.html"),
+    (ANY, Completed, "complete.html"),
+];
 
 pub struct Q10310TwistedCreationTree;
 
@@ -40,9 +63,8 @@ impl QuestScript for Q10310TwistedCreationTree {
         &CREATURES
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed(SHADOW_AND_RUMORS))
-            .then(|| "33032-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -53,14 +75,7 @@ impl QuestScript for Q10310TwistedCreationTree {
             "33032-02.htm" | "33032-03.htm" | "33032-07.html" | "33031-02.html"
             | "33031-06.html" => {}
             "33032-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33031-03.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             _ => {
@@ -78,46 +93,15 @@ impl QuestScript for Q10310TwistedCreationTree {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match (ctx.npc_id, ctx.cond()) {
-            _ if ctx.is_completed() => "complete.html",
-            (SELINA, _) if ctx.is_created() => "33032-01.htm",
-            (SELINA, 1) => "33032-05.html",
-            (SELINA, _) => "33032-06.html",
-            (HORPINA, 1) => "33031-01.html",
-            (HORPINA, 2) => "33031-04.html",
-            (HORPINA, 3) => "33031-05.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.retarget_random_party_member(2, 3) {
-            return;
-        }
-        let key = ctx.npc_id.to_string();
-        let kills = ctx.get_int(&key);
-        if kills < KILLS_NEEDED {
-            ctx.set_var(&key, (kills + 1).to_string());
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
-        ctx.send_npc_log_list();
-        if CREATURES
-            .iter()
-            .all(|id| ctx.get_int(&id.to_string()) >= KILLS_NEEDED)
-        {
-            ctx.set_cond(3, true);
-        }
+        kills::advance_by_one_of(ctx, 2, (&CREATURES, KILLS_NEEDED), true);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(2) {
-            return Vec::new();
-        }
-        CREATURES
-            .map(|id| (id, false, ctx.get_int(&id.to_string())))
-            .to_vec()
+        kills::log_each(ctx, 2, &CREATURES)
     }
 }

@@ -12,6 +12,10 @@
 //! again it re-rolls the cave and sends another Ricky down the route. The
 //! port answers it only while the quest is new.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Levels, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10742_AFurryFriend";
@@ -34,6 +38,12 @@ const TAKE_RICKY_TO_LEIRA_IN_UNDER_2_MINUTES: i32 = 574207;
 const REMAINING_TIME: i32 = 1811302;
 const YOU_ARE_FAR_FROM_RICKY: i32 = 574205;
 const RICKY_HAS_FOUND_LEIRA: i32 = 1802644;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), ""),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33952-00.htm"),
+];
 
 pub struct Q10742AFurryFriend;
 
@@ -83,11 +93,8 @@ impl QuestScript for Q10742AFurryFriend {
         &[RICKY]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some(String::new());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33952-00.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

@@ -5,6 +5,10 @@
 //! F176 on the start button. F223: the buttons worked at any step, the reward
 //! among them, and this third lesson was open to who had not had the second.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, LevelIn},
+    NO_QUEST, StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10560_way_of_wandering_knight::{
     BLESSED_SPIRITSHOT_R, HERPHAH, LEVELS, PA_ART_OF_SEDUCTION, PENNY, SOULSHOT_R,
@@ -16,6 +20,12 @@ pub const QUEST_NAME: &str = "Q10562_TakeUpArms";
 
 const LA_VIE_EN_ROSES_NOBLE_BROOCH: i32 = 38767;
 const EMERALD: i32 = 38880;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (LevelIn(LEVELS), "noLevel.html"),
+    (Finished(DEATH_LINE), NO_QUEST),
+];
 
 pub struct Q10562TakeUpArms;
 
@@ -36,11 +46,8 @@ impl QuestScript for Q10562TakeUpArms {
         &[HERPHAH, PENNY]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if !LEVELS.contains(&ctx.player_level()) {
-            return Some("noLevel.html".to_string());
-        }
-        (!ctx.other_quest_completed(DEATH_LINE)).then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -50,14 +57,7 @@ impl QuestScript for Q10562TakeUpArms {
         match (event, ctx.cond()) {
             ("34362-02.htm" | "34362-03.htm", _) => {}
             ("34362-04.htm", _) => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             ("34413-02.html", 1) => ctx.set_cond(2, true),
             ("34362-06.html", 3) => {

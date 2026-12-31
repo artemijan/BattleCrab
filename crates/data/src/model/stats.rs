@@ -4,16 +4,25 @@
 //! grow both as later milestones need more names, exactly like the existing
 //! `UserInfoType`/`InventorySlot` enums in `enums.rs`.
 
+use commons::util::lookup;
 use enum_ordinalize::Ordinalize;
 
 /// The eight primary stats (Java `BaseStat`).
 ///
 /// `SkillMastery` round-trips a stat through a stored number, so this enum
-/// needs an ordinal both ways — but **this enum's**, not Java's (see
-/// [`from_name`](Self::from_name)). `Ordinalize` derives the pair from the
-/// declaration, which is what keeps the two halves of that round trip from
-/// disagreeing if a variant is ever inserted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Ordinalize)]
+/// needs an ordinal both ways — but **this enum's**, not Java's. `Ordinalize`
+/// derives the pair from the declaration, which is what keeps the two halves
+/// of that round trip from disagreeing if a variant is ever inserted.
+///
+/// A `SkillMastery` effect's `<stat>` is read **by name, never by ordinal**:
+/// Java's `BaseStat` is `STR, INT, DEX, WIT, CON, MEN, CHA, LUC`, and
+/// `calcSkillMastery` reads the stored one back with `BaseStat.values()[val]`,
+/// so copying Java's number across would silently select the wrong stat —
+/// Skill Mastery 331 (INT) would come out as DEX.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Ordinalize, strum::EnumString, strum::IntoStaticStr,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE", const_into_str)]
 #[repr(i32)]
 #[ordinalize(ordinal(pub const fn ordinal, doc = "This enum's discriminant — the value `SkillMastery` stores. **Not** Java's `BaseStat.ordinal()`."))]
 #[ordinalize(from_ordinal(pub const fn from_ordinal, doc = "Inverse of [`BaseStat::ordinal`] — `None` for a number no stat has."))]
@@ -29,56 +38,68 @@ pub enum BaseStat {
 }
 
 impl BaseStat {
-    /// Java's `BaseStat.values()[ordinal]`, in Java's order (`STR, INT, DEX,
-    /// WIT, CON, MEN, CHA, LUC`); `None` outside it.
+    /// Java's `BaseStat.values()`.
+    const JAVA_ORDER: [BaseStat; 8] = [
+        BaseStat::Str,
+        BaseStat::Int,
+        BaseStat::Dex,
+        BaseStat::Wit,
+        BaseStat::Con,
+        BaseStat::Men,
+        BaseStat::Cha,
+        BaseStat::Luc,
+    ];
+
+    /// Java's `BaseStat.values()[ordinal]`; `None` outside it.
     pub fn from_java_ordinal(ordinal: i32) -> Option<BaseStat> {
-        Some(match ordinal {
-            0 => BaseStat::Str,
-            1 => BaseStat::Int,
-            2 => BaseStat::Dex,
-            3 => BaseStat::Wit,
-            4 => BaseStat::Con,
-            5 => BaseStat::Men,
-            6 => BaseStat::Cha,
-            7 => BaseStat::Luc,
-            _ => return None,
-        })
+        let index = usize::try_from(ordinal).ok()?;
+        Self::JAVA_ORDER.get(index).copied()
     }
 
-    /// Parse the `<stat>` name a `SkillMastery` effect declares.
-    ///
-    /// **Deliberately by name, never by ordinal.** Java's `BaseStat` is
-    /// `STR, INT, DEX, WIT, CON, MEN, CHA, LUC`; this enum is
-    /// `Str, Dex, Con, Int, Wit, Men, Cha, Luc`. `SkillMastery` stores the *ordinal* and
-    /// `calcSkillMastery` reads it back with `BaseStat.values()[val]`, so
-    /// copying Java's number across would silently select the wrong stat —
-    /// Skill Mastery 331 (INT) would come out as DEX.
-    pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "STR" => Self::Str,
-            "DEX" => Self::Dex,
-            "CON" => Self::Con,
-            "INT" => Self::Int,
-            "WIT" => Self::Wit,
-            "MEN" => Self::Men,
-            "CHA" => Self::Cha,
-            "LUC" => Self::Luc,
-            _ => return None,
-        })
+    /// Java's `BaseStat.ordinal()`.
+    pub(crate) fn java_ordinal(self) -> Option<usize> {
+        Self::JAVA_ORDER.iter().position(|&stat| stat == self)
     }
+}
 
-    /// The `<TAG>` block name in `data/stats/statBonus.xml`.
-    pub fn xml_tag(self) -> &'static str {
-        match self {
-            BaseStat::Str => "STR",
-            BaseStat::Dex => "DEX",
-            BaseStat::Con => "CON",
-            BaseStat::Int => "INT",
-            BaseStat::Wit => "WIT",
-            BaseStat::Men => "MEN",
-            BaseStat::Cha => "CHA",
-            BaseStat::Luc => "LUC",
+/// One value for each base stat: a creature's own, or what an item adds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BaseStatValues<T> {
+    pub str_: T,
+    pub dex: T,
+    pub con: T,
+    pub int_: T,
+    pub wit: T,
+    pub men: T,
+    pub cha: T,
+    pub luc: T,
+}
+
+impl<T: Copy> BaseStatValues<T> {
+    pub fn get(&self, stat: BaseStat) -> T {
+        match stat {
+            BaseStat::Str => self.str_,
+            BaseStat::Dex => self.dex,
+            BaseStat::Con => self.con,
+            BaseStat::Int => self.int_,
+            BaseStat::Wit => self.wit,
+            BaseStat::Men => self.men,
+            BaseStat::Cha => self.cha,
+            BaseStat::Luc => self.luc,
         }
+    }
+}
+
+impl<T: std::ops::AddAssign> std::ops::AddAssign for BaseStatValues<T> {
+    fn add_assign(&mut self, o: Self) {
+        self.str_ += o.str_;
+        self.dex += o.dex;
+        self.con += o.con;
+        self.int_ += o.int_;
+        self.wit += o.wit;
+        self.men += o.men;
+        self.cha += o.cha;
+        self.luc += o.luc;
     }
 }
 
@@ -589,7 +610,19 @@ pub enum Stat {
 
 /// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the
 /// six combat elements. Order matches the client ids (`findByClientId`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE", const_into_str)]
 pub enum Element {
     Fire,
     Water,
@@ -609,30 +642,6 @@ impl Element {
         Element::Dark,
     ];
 
-    pub fn from_xml(name: &str) -> Option<Self> {
-        Some(match name {
-            "FIRE" => Element::Fire,
-            "WATER" => Element::Water,
-            "WIND" => Element::Wind,
-            "EARTH" => Element::Earth,
-            "HOLY" => Element::Holy,
-            "DARK" => Element::Dark,
-            _ => return None,
-        })
-    }
-
-    /// `AttributeType.name()`, the inverse of [`Element::from_xml`].
-    pub fn xml_name(self) -> &'static str {
-        match self {
-            Element::Fire => "FIRE",
-            Element::Water => "WATER",
-            Element::Wind => "WIND",
-            Element::Earth => "EARTH",
-            Element::Holy => "HOLY",
-            Element::Dark => "DARK",
-        }
-    }
-
     /// `AttributeType.findByClientId` for the six elements.
     pub fn from_index(index: i32) -> Option<Self> {
         usize::try_from(index)
@@ -649,14 +658,7 @@ impl Element {
 
     /// Index into per-element arrays (client-id order).
     pub fn index(self) -> usize {
-        match self {
-            Element::Fire => 0,
-            Element::Water => 1,
-            Element::Wind => 2,
-            Element::Earth => 3,
-            Element::Holy => 4,
-            Element::Dark => 5,
-        }
+        self as usize
     }
 
     /// `Stat.valueOf(attribute + (defence ? "_RES" : "_POWER"))` — every caller
@@ -684,23 +686,23 @@ impl Stat {
     /// Java's own behaviour on an unknown enum constant (`getEnum` throws and
     /// the handler is skipped with a log).
     pub fn from_xml(name: &str) -> Option<Self> {
-        Some(match name {
-            "REGENERATE_HP_RATE" => Stat::RegenerateHpRate,
-            "REGENERATE_MP_RATE" => Stat::RegenerateMpRate,
-            "REGENERATE_CP_RATE" => Stat::RegenerateCpRate,
-            "EVASION_RATE" => Stat::EvasionRate,
-            "MAX_HP" => Stat::MaxHp,
-            "PHYSICAL_ATTACK" => Stat::PhysicalAttack,
-            "PHYSICAL_DEFENCE" => Stat::PhysicalDefence,
-            "MAGIC_ATTACK" => Stat::MagicalAttack,
-            "MAGICAL_DEFENCE" => Stat::MagicalDefence,
-            "MAX_MP" => Stat::MaxMp,
-            "PHYSICAL_ATTACK_SPEED" => Stat::PhysicalAttackSpeed,
-            "MAGIC_ATTACK_SPEED" => Stat::MagicAttackSpeed,
-            "CRITICAL_RATE" => Stat::CriticalRate,
-            "CRITICAL_DAMAGE" => Stat::CriticalDamage,
-            _ => return None,
-        })
+        const NAMES: [(&str, Stat); 14] = [
+            ("REGENERATE_HP_RATE", Stat::RegenerateHpRate),
+            ("REGENERATE_MP_RATE", Stat::RegenerateMpRate),
+            ("REGENERATE_CP_RATE", Stat::RegenerateCpRate),
+            ("EVASION_RATE", Stat::EvasionRate),
+            ("MAX_HP", Stat::MaxHp),
+            ("PHYSICAL_ATTACK", Stat::PhysicalAttack),
+            ("PHYSICAL_DEFENCE", Stat::PhysicalDefence),
+            ("MAGIC_ATTACK", Stat::MagicalAttack),
+            ("MAGICAL_DEFENCE", Stat::MagicalDefence),
+            ("MAX_MP", Stat::MaxMp),
+            ("PHYSICAL_ATTACK_SPEED", Stat::PhysicalAttackSpeed),
+            ("MAGIC_ATTACK_SPEED", Stat::MagicAttackSpeed),
+            ("CRITICAL_RATE", Stat::CriticalRate),
+            ("CRITICAL_DAMAGE", Stat::CriticalDamage),
+        ];
+        lookup(&NAMES, name)
     }
 }
 
@@ -710,7 +712,10 @@ impl Stat {
 /// Derived, not stored: Java computes it fresh in `Creature.getMoveType`
 /// (`isMoving() && isRunning()` → `Running`, `isMoving()` → `Walking`, else
 /// `Standing`), with `Player` overriding it to return `Sitting` while seated.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum MoveType {
     Walking,
     Running,
@@ -720,18 +725,6 @@ pub enum MoveType {
     /// seated regen bonus, which every character gets.
     Sitting,
     Standing,
-}
-
-impl MoveType {
-    pub fn from_xml(name: &str) -> Option<Self> {
-        Some(match name {
-            "WALKING" => MoveType::Walking,
-            "RUNNING" => MoveType::Running,
-            "SITTING" => MoveType::Sitting,
-            "STANDING" => MoveType::Standing,
-            _ => return None,
-        })
-    }
 }
 
 /// A condition narrowing *when* a [`StatModifierEffect`](crate::model::skill::effects::StatModifierEffect)
@@ -777,11 +770,11 @@ mod tests {
 
     /// `SkillMastery` stores a `BaseStat` as a number and `calc_skill_mastery`
     /// reads it back, so the two halves must agree. The numbers are **this**
-    /// enum's, deliberately not Java's — see [`BaseStat::from_name`].
+    /// enum's, deliberately not Java's — see [`BaseStat`].
     #[test]
     fn base_stat_ordinals_round_trip() {
         for name in ["STR", "DEX", "CON", "INT", "WIT", "MEN", "CHA", "LUC"] {
-            let stat = BaseStat::from_name(name).expect(name);
+            let stat = name.parse::<BaseStat>().expect(name);
             assert_eq!(BaseStat::from_ordinal(stat.ordinal()), Some(stat), "{name}");
         }
         // Java's order is STR, INT, DEX, WIT, CON, MEN — if it were ever copied

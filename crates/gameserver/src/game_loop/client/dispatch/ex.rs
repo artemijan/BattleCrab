@@ -4,6 +4,7 @@ use crate::game_loop::client::lobby;
 use crate::game_loop::party;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
+use data::model::components::space::Position;
 use network::client_packets::{self as cp, ex_opcodes as exop};
 use network::server_packets;
 
@@ -413,10 +414,10 @@ pub(super) fn dispatch_social_ex_packet(
             crate::game_loop::mail::handle_post_item_list(world, client_id)
         }
         exop::REQUEST_RECEIVED_POST_LIST => {
-            crate::game_loop::mail::handle_received_post_list(world, client_id)
+            crate::game_loop::mail::handle_post_list(world, client_id, false)
         }
         exop::REQUEST_SENT_POST_LIST => {
-            crate::game_loop::mail::handle_sent_post_list(world, client_id)
+            crate::game_loop::mail::handle_post_list(world, client_id, true)
         }
         exop::REQUEST_SEND_POST => {
             crate::game_loop::mail::handle_send_post(world, client_id, ex_body)
@@ -472,9 +473,9 @@ pub(super) fn dispatch_social_ex_packet(
             )
         }
         exop::REQUEST_MENTOR_LIST => {
-            crate::game_loop::social::mentoring::handle_request_mentor_list(
-                world, client_id, ex_body,
-            )
+            if let Some(player) = world.player_oid(client_id) {
+                crate::game_loop::social::mentoring::send_mentor_list(world, player);
+            }
         }
         exop::REQUEST_MENTEE_ADD => crate::game_loop::social::mentoring::handle_request_mentee_add(
             world, client_id, ex_body,
@@ -629,12 +630,7 @@ pub(super) fn dispatch_clan_siege_ex_packet(
                     let locations: Vec<(i32, i32, i32, i32)> = party
                         .members
                         .iter()
-                        .filter_map(|&m| {
-                            world
-                                .objects
-                                .get_component::<data::model::components::space::Position>(&m)
-                                .map(|p| (m, p.x, p.y, p.z))
-                        })
+                        .filter_map(|&m| world.comp_opt::<Position>(m).map(|p| (m, p.x, p.y, p.z)))
                         .collect();
                     cs.send(server_packets::party_member_position(&locations));
                 }

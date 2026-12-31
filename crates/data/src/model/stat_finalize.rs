@@ -85,7 +85,7 @@ pub(super) fn finalize_speed(mods: &StatModifiers, stat: Stat, base: f64) -> f64
 /// the cast is exact rather than lossy.
 pub fn compose_base_stats_from(
     t: &crate::player_template::PlayerTemplate,
-    hs: &crate::henna_data::HennaStatSums,
+    hs: &crate::henna_data::HennaStats,
     sets: &crate::armor_set_data::ArmorSetStats,
 ) -> BaseStats {
     BaseStats::composed([

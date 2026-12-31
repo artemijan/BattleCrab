@@ -19,8 +19,26 @@ use crate::game_loop::script_hooks::ScriptHooks;
 use crate::game_loop::world::World;
 
 pub(crate) static HOOKS: ScriptHooks = ScriptHooks {
-    on_global_vars_loaded,
-    spawn_at_boot,
+    on_global_vars_loaded: &[
+        provisional_halls::restore_resets,
+        energy_seeds::start,
+        ramona::start,
+        beleth::restore_coffin,
+        queen_shyeed::start,
+        seed_of_annihilation::start,
+        enchanted_megaliths::start,
+        venom::start,
+    ],
+    spawn_at_boot: &[
+        nerva_prison::spawn_at_boot,
+        fantasy_isle::start,
+        arcan_city::start,
+        four_sepulchers::start,
+        gainak_siege::start,
+        area_scenes::await_lindvior,
+        forge_of_the_gods::spawn_rooney,
+        faction_system::spawn_at_boot,
+    ],
     sin_eater_talk_beat: sin_eater::handle_talk_beat,
     sprigant_trap: primeval_isle::handle_sprigant_trap,
     trex_attack: primeval_isle::handle_trex_attack,
@@ -53,30 +71,6 @@ pub(crate) static HOOKS: ScriptHooks = ScriptHooks {
     long_time_event_started,
     on_faction_call,
 };
-
-/// `global_variables` has loaded: the scripts that boot from it.
-fn on_global_vars_loaded(world: &mut World) {
-    provisional_halls::restore_resets(world);
-    energy_seeds::start(world);
-    ramona::start(world);
-    beleth::restore_coffin(world);
-    queen_shyeed::start(world);
-    seed_of_annihilation::start(world);
-    enchanted_megaliths::start(world);
-    venom::start(world);
-}
-
-/// The area scripts' boot spawns.
-fn spawn_at_boot(world: &mut World) {
-    nerva_prison::spawn_at_boot(world);
-    fantasy_isle::start(world);
-    arcan_city::start(world);
-    four_sepulchers::start(world);
-    gainak_siege::start(world);
-    area_scenes::await_lindvior(world);
-    forge_of_the_gods::spawn_rooney(world);
-    faction_system::spawn_at_boot(world);
-}
 
 fn on_pet_summoned(world: &mut World, pet_oid: i32) {
     // `ai/others/Servitors/SinEater.onSummonSpawn` — the one pet with a voice.

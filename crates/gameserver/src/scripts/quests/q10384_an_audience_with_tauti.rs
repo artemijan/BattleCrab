@@ -3,6 +3,11 @@
 //! the extreme Tauti for Fergason. F176 on the start button. F226: it paid at
 //! any step, Aku's button set it back, and only the killer got a fragment.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{Between, Completed, Created, HoldingAt, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10383_fergasons_offer;
 
@@ -14,6 +19,28 @@ const TAUTI: i32 = 29237;
 const TAUTIS_FRAGMENT: i32 = 34960;
 const BOTTLE_OF_TAUTIS_SOUL: i32 = 35295;
 const MIN_LEVEL: i32 = 97;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "maestro_ferguson_q10384_05.html"),
+    (
+        Finished(q10383_fergasons_offer::QUEST_NAME),
+        "maestro_ferguson_q10384_06.html",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (FERGASON, Created, "maestro_ferguson_q10384_01.htm"),
+    (
+        FERGASON,
+        HoldingAt(3, TAUTIS_FRAGMENT, 1),
+        "maestro_ferguson_q10384_09.html",
+    ),
+    (FERGASON, Between(1, 2), "maestro_ferguson_q10384_08.html"),
+    (FERGASON, Completed, "maestro_ferguson_q10384_07.html"),
+    (AKU, Started, "sofa_aku_q10384_01.html"),
+];
 
 pub struct Q10384AnAudienceWithTauti;
 
@@ -40,15 +67,8 @@ impl QuestScript for Q10384AnAudienceWithTauti {
         &[TAUTIS_FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let page = if ctx.player_level() < MIN_LEVEL {
-            "maestro_ferguson_q10384_05.html"
-        } else if !ctx.other_quest_completed(q10383_fergasons_offer::QUEST_NAME) {
-            "maestro_ferguson_q10384_06.html"
-        } else {
-            return None;
-        };
-        Some(page.to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -60,14 +80,7 @@ impl QuestScript for Q10384AnAudienceWithTauti {
             | "maestro_ferguson_q10384_03.htm"
             | "maestro_ferguson_q10384_10.html" => {}
             "maestro_ferguson_q10384_04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "sofa_aku_q10384_02.html" if ctx.is_started() => {
                 if ctx.is_cond(1) {
@@ -89,20 +102,8 @@ impl QuestScript for Q10384AnAudienceWithTauti {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (FERGASON, _) if ctx.is_created() => "maestro_ferguson_q10384_01.htm",
-            (FERGASON, _) if ctx.is_completed() => "maestro_ferguson_q10384_07.html",
-            _ if !ctx.is_started() => return Some(ctx.no_quest_html()),
-            (FERGASON, 1 | 2) => "maestro_ferguson_q10384_08.html",
-            (FERGASON, 3) if ctx.quest_items_count(TAUTIS_FRAGMENT) > 0 => {
-                "maestro_ferguson_q10384_09.html"
-            }
-            (FERGASON, _) => return Some(ctx.no_quest_html()),
-            _ => "sofa_aku_q10384_01.html",
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

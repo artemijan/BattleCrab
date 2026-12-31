@@ -1,17 +1,11 @@
 use super::DbEvent;
 use super::EventTx;
 use super::clear_ground_items;
-use super::load_air_ships;
 use super::load_all_block_lists;
-use super::load_announcements;
-use super::load_bot_reports;
 use super::load_buffer_schemes;
-use super::load_buy_list_stock;
 use super::load_castle_functions;
 use super::load_castles;
 use super::load_char_ids_by_name;
-use super::load_clan_hall_bidders;
-use super::load_clan_hall_owners;
 use super::load_clan_notices;
 use super::load_clan_wars;
 use super::load_clans;
@@ -19,7 +13,6 @@ use super::load_crests;
 use super::load_cursed_weapons;
 use super::load_favorites;
 use super::load_forts;
-use super::load_global_variables;
 use super::load_grandboss_data;
 use super::load_ground_items;
 use super::load_hero_diary;
@@ -29,14 +22,13 @@ use super::load_hired_siege_guards;
 use super::load_instance_times;
 use super::load_item_auctions;
 use super::load_mail;
-use super::load_manor_procure;
-use super::load_manor_production;
-use super::load_mdt_bets;
+use super::load_manor;
 use super::load_mdt_history;
 use super::load_mentees;
 use super::load_npc_respawns;
 use super::load_offline_traders;
 use super::load_olympiad;
+use super::load_or_empty;
 use super::load_premium;
 use super::load_punishments;
 use super::load_recruit_applicants;
@@ -45,8 +37,11 @@ use super::load_recruit_waiting;
 use super::load_residence_functions;
 use super::load_siege_clans;
 use super::load_siege_guards;
-use super::load_underground_coliseum;
-use entities::sea_orm::{DatabaseConnection, DbErr};
+use entities::entity::{
+    airships, announcements, bot_reported_char_data, buylists, clanhall, clanhall_auctions_bidders,
+    global_variables, mdt_bets, underground_coliseum,
+};
+use entities::sea_orm::{DatabaseConnection, DbErr, EntityTrait};
 use tracing::info;
 use tracing::warn;
 /// The three `General.ini` keys `ItemsOnGroundManager`'s constructor reads.
@@ -95,22 +90,28 @@ pub(crate) async fn send_boot_events(
     // `GlobalVariablesManager.restoreMe()` — small, and read by boot code that
     // runs before the world is up, so it goes first.
     let _ = event_tx.send(DbEvent::GlobalVariablesLoaded {
-        entries: load_global_variables(db).await,
+        entries: load_or_empty(db, global_variables::Entity::find(), |r| {
+            (r.var, r.value.unwrap_or_default())
+        })
+        .await,
     });
 
     // `AnnouncementsTable.getInstance()`.
     let _ = event_tx.send(DbEvent::AnnouncementsLoaded {
-        rows: load_announcements(db).await,
+        rows: load_or_empty(db, announcements::Entity::find(), |r| r).await,
     });
 
     // `AirShipManager.load()`.
     let _ = event_tx.send(DbEvent::AirShipLicensesLoaded {
-        entries: load_air_ships(db).await,
+        entries: load_or_empty(db, airships::Entity::find(), |r| (r.owner_id, r.fuel)).await,
     });
 
     // `UndergroundColiseumManager.restoreBestTeams`.
     let _ = event_tx.send(DbEvent::UndergroundColiseumLoaded {
-        best_teams: load_underground_coliseum(db).await,
+        best_teams: load_or_empty(db, underground_coliseum::Entity::find(), |r| {
+            (r.arena_id, r.leader, r.wins)
+        })
+        .await,
     });
 
     // `ItemsOnGroundManager` construction, in Java's own order: the
@@ -145,7 +146,10 @@ pub(crate) async fn send_boot_events(
     // likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::MdtLoaded {
         history: load_mdt_history(db).await,
-        bets: load_mdt_bets(db).await,
+        bets: load_or_empty(db, mdt_bets::Entity::find(), |r| {
+            (r.lane_id, r.bet.unwrap_or(0))
+        })
+        .await,
     });
 
     // Item auctions + bids (Java `ItemAuctionManager` boot load, G30.5) —
@@ -185,7 +189,10 @@ pub(crate) async fn send_boot_events(
 
     // Java `BotReportTable`'s constructor load — likewise unprompted.
     let _ = event_tx.send(DbEvent::BotReportsLoaded {
-        rows: load_bot_reports(db).await,
+        rows: load_or_empty(db, bot_reported_char_data::Entity::find(), |r| {
+            (r.bot_id, r.reporter_id, r.report_date)
+        })
+        .await,
     });
 
     // `PartyMatchingHistoryTable`'s constructor load — likewise unprompted.
@@ -230,19 +237,20 @@ pub(crate) async fn send_boot_events(
     });
 
     // `CastleManorManager.loadDb` — the manor production/procure state.
+    let (production, procure) = load_manor(db).await;
     let _ = event_tx.send(DbEvent::ManorLoaded {
-        production: load_manor_production(db).await,
-        procure: load_manor_procure(db).await,
+        production,
+        procure,
     });
 
     // Clan-hall ownership — overlaid onto the static hall defs at boot.
     let _ = event_tx.send(DbEvent::ClanHallsLoaded {
-        rows: load_clan_hall_owners(db).await,
+        rows: load_or_empty(db, clanhall::Entity::find(), |r| r).await,
     });
 
     // Clan-hall auction bids — restored so escrowed adena stays accounted for.
     let _ = event_tx.send(DbEvent::ClanHallBiddersLoaded {
-        rows: load_clan_hall_bidders(db).await,
+        rows: load_or_empty(db, clanhall_auctions_bidders::Entity::find(), |r| r).await,
     });
 
     // Active clan-hall function upgrades.
@@ -264,9 +272,14 @@ pub(crate) async fn send_boot_events(
     });
 
     // `BuyListData.load`'s second half: the merchant stock that survived the
-    // last shutdown, and how long each has left before it refills.
+    // last shutdown, and how long each has left before it refills. Rows for
+    // lists or items the datapack no longer declares are dropped on the game
+    // thread, where the lists are.
     let _ = event_tx.send(DbEvent::BuyListStockLoaded {
-        rows: load_buy_list_stock(db).await,
+        rows: load_or_empty(db, buylists::Entity::find(), |r| {
+            (r.buylist_id, r.item_id, r.count, r.next_restock_time)
+        })
+        .await,
     });
 
     // `SiegeGuardManager` — the stationed siege guards, spawned at siege start,

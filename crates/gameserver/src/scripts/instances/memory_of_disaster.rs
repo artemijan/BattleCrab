@@ -137,6 +137,31 @@ const TALK: &str = "talkId";
 const BLOWS: &str = "attackCount";
 const LEADER_KILLER: &str = "isLeaderKiller";
 
+const CREATURE_SEE_NPCS: &[i32] = &[
+    TENTACLE,
+    SOLDIER,
+    SOLDIER2,
+    TEREDOR,
+    INVISIBLE_NPC,
+    CONTROL_DARKELF_AWAKE,
+];
+
+const DAMAGE_RECEIVED_NPCS: &[i32] = &[
+    BRONK,
+    TENTACLE,
+    SOLDIER,
+    SOLDIER2,
+    TEREDOR,
+    SIEGE_GOLEM,
+    WIRPHY,
+    SILVERA,
+];
+
+const MOVE_FINISHED_NPCS: &[i32] = &[
+    SOLDIER, WIRPHY, SILVERA, 19191, BRONK, ROGIN, TOROCCO, 19199, 19200, 19201, 19202, 19203,
+    19204, 19205, 19206, 19207, 19208, 19209, 19210, 19211, 19212, 19213, 19214, 19215,
+];
+
 pub struct MemoryOfDisaster;
 
 fn in_memory(ctx: &QuestCtx) -> Option<i32> {
@@ -262,11 +287,7 @@ impl QuestScript for MemoryOfDisaster {
         &[]
     }
     fn move_finished_npcs(&self) -> &[i32] {
-        &[
-            SOLDIER, WIRPHY, SILVERA, 19191, BRONK, ROGIN, TOROCCO, 19199, 19200, 19201, 19202,
-            19203, 19204, 19205, 19206, 19207, 19208, 19209, 19210, 19211, 19212, 19213, 19214,
-            19215,
-        ]
+        MOVE_FINISHED_NPCS
     }
     fn spell_finished_npcs(&self) -> &[i32] {
         &[
@@ -278,29 +299,13 @@ impl QuestScript for MemoryOfDisaster {
         ]
     }
     fn creature_see_npcs(&self) -> &[i32] {
-        &[
-            TENTACLE,
-            SOLDIER,
-            SOLDIER2,
-            TEREDOR,
-            INVISIBLE_NPC,
-            CONTROL_DARKELF_AWAKE,
-        ]
+        CREATURE_SEE_NPCS
     }
     fn creature_death_npcs(&self) -> &[i32] {
         &[BRONK, SILVERA]
     }
     fn damage_received_npcs(&self) -> &[i32] {
-        &[
-            BRONK,
-            TENTACLE,
-            SOLDIER,
-            SOLDIER2,
-            TEREDOR,
-            SIEGE_GOLEM,
-            WIRPHY,
-            SILVERA,
-        ]
+        DAMAGE_RECEIVED_NPCS
     }
     fn handles_global_events(&self) -> bool {
         true

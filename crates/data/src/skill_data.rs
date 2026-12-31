@@ -30,8 +30,10 @@
 
 use std::cell::RefCell;
 
+use commons::util::lookup;
 use rustc_hash::FxHashMap;
 use std::collections::{BTreeMap, BTreeSet};
+use std::str::FromStr;
 
 use tracing::info;
 
@@ -174,10 +176,7 @@ pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[];
 /// [`RECORDED_OUT_OF_SCOPE`]. A linear scan over ten entries, called once per
 /// learnable carrier of a reachable gap at boot.
 pub fn recorded_reason(id: i32) -> Option<&'static str> {
-    RECORDED_OUT_OF_SCOPE
-        .iter()
-        .find(|(recorded, _)| *recorded == id)
-        .map(|(_, reason)| *reason)
+    lookup(RECORDED_OUT_OF_SCOPE, id)
 }
 
 /// Is a reachable gap name a recorded *decision* rather than an alarm?
@@ -453,14 +452,18 @@ pub(crate) fn value_at<'a>(values: &'a LeveledValues, field: &str, level: i32) -
         .map(String::as_str)
 }
 
+/// [`value_at`] as a number or as an enum's datapack name; `None` when absent
+/// or not one.
+pub(crate) fn parsed_at<T: FromStr>(values: &LeveledValues, field: &str, level: i32) -> Option<T> {
+    value_at(values, field, level)?.parse().ok()
+}
+
 /// The `<magicType>` **param of an effect** — Java's
 /// `params.getInt("magicType", 0)`, the bucket a `MagicMpCost`/`Reuse` rate
 /// applies to. Not to be confused with the *skill's* `<isMagic>`, which is
 /// what picks the bucket at cast time.
 pub(crate) fn effect_magic_type(values: &LeveledValues, level: i32) -> i32 {
-    value_at(values, "magicType", level)
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0)
+    parsed_at(values, "magicType", level).unwrap_or(0)
 }
 
 fn parse_file(path: &std::path::Path, out: &mut ParsedSkills) {
@@ -527,14 +530,9 @@ pub(crate) fn ranged_bounds(e: &quick_xml::events::BytesStart) -> Option<RangedR
 /// builder rather than to the parse is what makes the census shrink when a
 /// condition lands: there is no second list of "ported names" to keep in step.
 pub(crate) fn record_unported_condition(gaps: &mut SkillGaps, c: &ParsedCondition, skill_id: i32) {
-    let block = match c.scope {
-        CondScope::General => "conditions",
-        CondScope::Target => "targetConditions",
-        CondScope::Passive => "passiveConditions",
-    };
     SkillGaps::record(
         &mut gaps.conditions,
-        &format!("{block}/{}", c.name),
+        &format!("{}/{}", c.scope.into_str(), c.name),
         skill_id,
     );
 }
@@ -569,51 +567,37 @@ pub(crate) fn record_dropped_scope(
 /// (`SkillCaster.startCasting`): the Imprint skills' siege announcement.
 /// `CHANNELING` feeds `Skill.channeling_effects`,
 /// applied per `ChannelingTick` (PLAN_G19_GROUND_CHANNELING.md).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumString)]
 pub(crate) enum EffectScope {
+    #[strum(serialize = "effects")]
     General,
+    #[strum(serialize = "selfEffects")]
     SelfScope,
+    #[strum(serialize = "pveEffects")]
     Pve,
+    #[strum(serialize = "pvpEffects")]
     Pvp,
+    #[strum(serialize = "channelingEffects")]
     Channeling,
+    #[strum(serialize = "startEffects")]
     Start,
+    #[strum(serialize = "endEffects")]
     End,
+    #[strum(disabled)]
     Other,
-}
-
-impl EffectScope {
-    fn from_xml(node: &str) -> Self {
-        match node {
-            "effects" => Self::General,
-            "selfEffects" => Self::SelfScope,
-            "pveEffects" => Self::Pve,
-            "pvpEffects" => Self::Pvp,
-            "channelingEffects" => Self::Channeling,
-            "startEffects" => Self::Start,
-            "endEffects" => Self::End,
-            _ => Self::Other,
-        }
-    }
 }
 
 /// Java `SkillConditionScope` — which `<*onditions>` block a condition was
 /// declared in. Java keys `Skill._conditionLists` by this.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumString, strum::IntoStaticStr)]
+#[strum(const_into_str)]
 pub(crate) enum CondScope {
+    #[strum(serialize = "conditions")]
     General,
+    #[strum(serialize = "targetConditions")]
     Target,
+    #[strum(serialize = "passiveConditions")]
     Passive,
-}
-
-impl CondScope {
-    fn from_xml(node: &str) -> Option<Self> {
-        match node {
-            "conditions" => Some(Self::General),
-            "targetConditions" => Some(Self::Target),
-            "passiveConditions" => Some(Self::Passive),
-            _ => None,
-        }
-    }
 }
 
 /// One `<condition name="…">` element as parsed. Structurally the same shape as

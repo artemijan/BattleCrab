@@ -5,7 +5,8 @@ use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
 use data::model;
 use data::model::Player;
-use network::server_packets;
+use network::server_packets::{self, SmParam, sm_ids, system_message_with};
+
 /// Send one packet to a connected client — Java `GameClient.sendPacket`.
 ///
 /// A direct `clients` lookup. Prefer this over [`send_to_player`] whenever the
@@ -56,34 +57,24 @@ pub(crate) fn send_to_player(world: &World, player_object_id: i32, packet: Vec<u
         send_to_client(world, cid, packet);
     }
 }
+
+/// [`send_to_player`] to each of `players`.
+pub(crate) fn send_to_each(world: &World, players: impl IntoIterator<Item = i32>, packet: &[u8]) {
+    for player in players {
+        send_to_player(world, player, packet.to_vec());
+    }
+}
+
 /// `SystemMessage` to a connected client. Pass `&[]` for a message with no
 /// substitution parameters.
-pub(crate) fn send_sm_to_client(
-    world: &World,
-    client_id: u32,
-    message_id: i16,
-    params: &[server_packets::SmParam],
-) {
-    send_to_client(
-        world,
-        client_id,
-        server_packets::system_message_with(message_id, params),
-    );
+pub(crate) fn send_sm_to_client(world: &World, client_id: u32, id: i16, params: &[SmParam]) {
+    send_to_client(world, client_id, system_message_with(id, params));
 }
 
 /// `SystemMessage` to a player by object id — the scanning counterpart of
 /// [`send_sm_to_client`]. Pass `&[]` when the message takes no parameters.
-pub(crate) fn send_sm_to_player(
-    world: &World,
-    player_object_id: i32,
-    message_id: i16,
-    params: &[server_packets::SmParam],
-) {
-    send_to_player(
-        world,
-        player_object_id,
-        server_packets::system_message_with(message_id, params),
-    );
+pub(crate) fn send_sm_to_player(world: &World, player: i32, id: i16, params: &[SmParam]) {
+    send_to_player(world, player, system_message_with(id, params));
 }
 
 /// A **bare** `SystemMessage` — one that takes no substitution parameters — to
@@ -103,22 +94,14 @@ pub(crate) fn send_sm_bare_to_player(world: &World, player_object_id: i32, messa
 /// message, the only way the client renders an arbitrary string as a message
 /// line.
 pub(crate) fn send_message(world: &World, client_id: u32, text: &str) {
-    send_sm_to_client(
-        world,
-        client_id,
-        server_packets::sm_ids::S1_2,
-        &[server_packets::SmParam::Text(text.to_string())],
-    );
+    let text = SmParam::Text(text.to_string());
+    send_sm_to_client(world, client_id, sm_ids::S1_2, &[text]);
 }
 
 /// [`send_message`] by player object id.
 pub(crate) fn send_text(world: &World, player_object_id: i32, text: &str) {
-    send_sm_to_player(
-        world,
-        player_object_id,
-        server_packets::sm_ids::S1_2,
-        &[server_packets::SmParam::Text(text.to_string())],
-    );
+    let text = SmParam::Text(text.to_string());
+    send_sm_to_player(world, player_object_id, sm_ids::S1_2, &[text]);
 }
 
 /// Java `Broadcast.toAllOnlinePlayers(text, false)` — a yellow announcement
@@ -249,7 +232,10 @@ pub(crate) fn skill_list_rows(
 /// (expertise grade penalties + silence/message-refusal), mirroring Java's
 /// `sendPacket(new EtcStatusUpdate(this))` which reads it all off the player.
 /// This is what redraws the grade-penalty and chat-block icons.
-pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i32) {
+pub(crate) fn send_etc_status_update(world: &World, object_id: i32) {
+    let Some(client_id) = client_for_player(world, object_id) else {
+        return;
+    };
     use data::model::components::player::AdminFlags;
     use data::model::components::stats::ExpertisePenalty;
     let ep = world

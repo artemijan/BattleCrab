@@ -10,11 +10,16 @@
 //! Gereth into the Chamber of Prophecies (`super::chamber_of_prophecies`,
 //! cond 16 → 17), and Queen Navari offers Eviscerator or Sayha's Seer.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Category, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10751_winds_of_fate_encounters::{
     ERTHEIA, is_child_of_current, tutorial_bypass,
 };
-use crate::scripts::quests::q10752_winds_of_fate_a_promise::{show_side_letter, show_side_popup};
+use crate::scripts::quests::q10752_winds_of_fate_a_promise::{popup_by_mark, show_side_letter};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10753_WindsOfFateChoices";
@@ -89,6 +94,36 @@ const REMAINING_TIME: i32 = 1811302;
 const NEBULITE_EYE_CRYSTAL_EYE: i32 = 575311;
 const NEBULITE_WATCH_BROKEN_STONE_OF_PURITY: i32 = 575312;
 const NEBULITE_GOLEM_MIRACLE_DRUG_OF_ENCHANTMENT: i32 = 575313;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(Race(ERTHEIA), ""), (Category("FOURTH_CLASS_GROUP"), "")];
+
+const QUEST_ITEMS: &[i32] = &[
+    PROPHECY_MACHINE,
+    CRYSTAL_EYE,
+    BROKEN_STONE_OF_PURITY,
+    MIRACLE_DRUG_OF_ENCHANTMENT,
+    CRUDE_PHILOPERS_STONE,
+    EMPTY_REGEANT_FLASK,
+    RESTORATION_REGEANT,
+    WHITE_ROSE,
+    ATHREAS_BELONGINGS,
+    CRIMSON_ROSE,
+    ATELIA,
+];
+
+const TALK_NPCS: &[i32] = &[
+    KATALIN,
+    AYANTHE,
+    ARKENIAS,
+    ALCHEMISTS_MIXING_URN,
+    HARDIN,
+    ICARUS,
+    ATHREA,
+    ATHREAS_BOX,
+    GERETH,
+    QUEEN_NAVARI,
+];
 
 pub struct Q10753WindsOfFateChoices;
 
@@ -167,18 +202,7 @@ impl QuestScript for Q10753WindsOfFateChoices {
         &[KATALIN, AYANTHE]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            KATALIN,
-            AYANTHE,
-            ARKENIAS,
-            ALCHEMISTS_MIXING_URN,
-            HARDIN,
-            ICARUS,
-            ATHREA,
-            ATHREAS_BOX,
-            GERETH,
-            QUEEN_NAVARI,
-        ]
+        TALK_NPCS
     }
     fn first_talk_npcs(&self) -> &[i32] {
         &[ATHREAS_BOX]
@@ -191,19 +215,7 @@ impl QuestScript for Q10753WindsOfFateChoices {
         ]
     }
     fn quest_items(&self) -> &[i32] {
-        &[
-            PROPHECY_MACHINE,
-            CRYSTAL_EYE,
-            BROKEN_STONE_OF_PURITY,
-            MIRACLE_DRUG_OF_ENCHANTMENT,
-            CRUDE_PHILOPERS_STONE,
-            EMPTY_REGEANT_FLASK,
-            RESTORATION_REGEANT,
-            WHITE_ROSE,
-            ATHREAS_BELONGINGS,
-            CRIMSON_ROSE,
-            ATELIA,
-        ]
+        QUEST_ITEMS
     }
 
     fn item_add_items(&self) -> &[i32] {
@@ -213,9 +225,7 @@ impl QuestScript for Q10753WindsOfFateChoices {
     /// Java's `ON_PLAYER_ITEM_ADD` on the belongings, for one got any other
     /// way than the bypass that gives it (which moves the step itself).
     fn on_item_add(&self, ctx: &mut QuestCtx, _item_id: i32) {
-        if ctx.has_qs() && ctx.is_cond(9) && ctx.quest_items_count(ATHREAS_BELONGINGS) >= 4 {
-            ctx.set_cond(10, true);
-        }
+        kills::advance_holding(ctx, 9, ATHREAS_BELONGINGS, 4);
     }
     fn handles_global_events(&self) -> bool {
         true
@@ -223,11 +233,8 @@ impl QuestScript for Q10753WindsOfFateChoices {
 
     /// `addCondRace(ERTHEIA, "")` and
     /// `addCondInCategory(FOURTH_CLASS_GROUP, "")`.
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA || !ctx.is_in_category("FOURTH_CLASS_GROUP") {
-            return Some(String::new());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -513,9 +520,7 @@ impl QuestScript for Q10753WindsOfFateChoices {
     }
 
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
-        if mark_id == self.id() && !ctx.has_qs() {
-            show_side_popup(ctx, "Npcdialog1.aris_quest_2", "Npcdialog1.katrina_quest_2");
-        }
+        popup_by_mark(ctx, self.id(), mark_id, 2);
     }
 
     fn on_player_bypass(&self, ctx: &mut QuestCtx, command: &str) {

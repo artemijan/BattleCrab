@@ -16,7 +16,7 @@
 use rustc_hash::FxHashMap;
 
 /// Java `model/SeedProduction` — one seed line the manor offers for sale.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct SeedProduction {
     /// Java `_seedId`.
     pub seed_id: i32,
@@ -27,27 +27,21 @@ pub struct SeedProduction {
     pub start_amount: i64,
 }
 
-impl SeedProduction {
-    /// Java `decreaseAmount`: subtract `value`, refusing (returning `false`)
-    /// if it would go negative.
-    pub fn decrease_amount(&mut self, value: i64) -> bool {
-        decrease_amount(&mut self.amount, value)
+impl ManorLine for SeedProduction {
+    fn item_id(&self) -> i32 {
+        self.seed_id
     }
-}
-
-/// The body Java's `SeedProduction.decreaseAmount` and `CropProcure.decreaseAmount`
-/// share: subtract `value`, refusing (returning `false`) if it would go negative.
-fn decrease_amount(amount: &mut i64, value: i64) -> bool {
-    if *amount - value < 0 {
-        return false;
+    fn amount(&mut self) -> &mut i64 {
+        &mut self.amount
     }
-    *amount -= value;
-    true
+    fn start_amount(&self) -> i64 {
+        self.start_amount
+    }
 }
 
 /// Java `model/CropProcure` (a `SeedProduction` plus a reward type) — one crop
 /// line the manor buys back. The `id` here is the **crop** id.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct CropProcure {
     pub crop_id: i32,
     /// Quantity left to buy (mutated as players sell crops).
@@ -58,9 +52,89 @@ pub struct CropProcure {
     pub reward_type: i32,
 }
 
-impl CropProcure {
-    pub fn decrease_amount(&mut self, value: i64) -> bool {
-        decrease_amount(&mut self.amount, value)
+impl ManorLine for CropProcure {
+    fn item_id(&self) -> i32 {
+        self.crop_id
+    }
+    fn amount(&mut self) -> &mut i64 {
+        &mut self.amount
+    }
+    fn start_amount(&self) -> i64 {
+        self.start_amount
+    }
+}
+
+/// What a seed line and a crop line have in common (Java's `CropProcure`
+/// extends `SeedProduction`).
+trait ManorLine: Clone {
+    fn item_id(&self) -> i32;
+    fn amount(&mut self) -> &mut i64;
+    fn start_amount(&self) -> i64;
+
+    /// Java `decreaseAmount`: subtract `value`, refusing (returning `false`)
+    /// if it would go negative.
+    fn decrease_amount(&mut self, value: i64) -> bool {
+        let left = *self.amount() - value;
+        if left < 0 {
+            return false;
+        }
+        *self.amount() = left;
+        true
+    }
+}
+
+/// Every castle's lines of one kind, for the current and the next period.
+#[derive(Debug, Default)]
+struct Periods<T> {
+    current: FxHashMap<i32, Vec<T>>,
+    next: FxHashMap<i32, Vec<T>>,
+}
+
+impl<T: ManorLine> Periods<T> {
+    fn list(&self, castle: i32, next: bool) -> &[T] {
+        let period = if next { &self.next } else { &self.current };
+        period.get(&castle).map_or(&[], Vec::as_slice)
+    }
+
+    fn line(&self, castle: i32, item_id: i32, next: bool) -> Option<&T> {
+        self.list(castle, next)
+            .iter()
+            .find(|line| line.item_id() == item_id)
+    }
+
+    fn set(&mut self, castle: i32, next: bool, list: Vec<T>) {
+        let period = if next {
+            &mut self.next
+        } else {
+            &mut self.current
+        };
+        period.insert(castle, list);
+    }
+
+    /// Takes `value` off a current line; `false`, and no change, when there is
+    /// no such line or it holds less.
+    fn decrease(&mut self, castle: i32, item_id: i32, value: i64) -> bool {
+        self.current
+            .get_mut(&castle)
+            .and_then(|list| list.iter_mut().find(|line| line.item_id() == item_id))
+            .is_some_and(|line| line.decrease_amount(value))
+    }
+
+    fn remove(&mut self, castle: i32) {
+        self.current.remove(&castle);
+        self.next.remove(&castle);
+    }
+
+    /// The next period becomes the current one, carrying whatever amounts the
+    /// owner set up, and is itself filled up to the start amounts again.
+    fn roll(&mut self, castle: i32) {
+        let lines = self.list(castle, true).to_vec();
+        let mut fresh = lines.clone();
+        for line in &mut fresh {
+            *line.amount() = line.start_amount();
+        }
+        self.set(castle, false, lines);
+        self.set(castle, true, fresh);
     }
 }
 
@@ -84,10 +158,8 @@ pub enum ManorMode {
 #[derive(Debug, Default)]
 pub struct ManorState {
     mode: ManorMode,
-    production: FxHashMap<i32, Vec<SeedProduction>>,
-    production_next: FxHashMap<i32, Vec<SeedProduction>>,
-    procure: FxHashMap<i32, Vec<CropProcure>>,
-    procure_next: FxHashMap<i32, Vec<CropProcure>>,
+    seeds: Periods<SeedProduction>,
+    crops: Periods<CropProcure>,
 }
 
 impl ManorState {
@@ -118,114 +190,65 @@ impl ManorState {
     }
 
     /// Java `getSeedProduction(castleId, nextPeriod)`.
-    pub fn seed_production(&self, castle_id: i32, next_period: bool) -> &[SeedProduction] {
-        let map = if next_period {
-            &self.production_next
-        } else {
-            &self.production
-        };
-        map.get(&castle_id).map(Vec::as_slice).unwrap_or(&[])
+    pub fn seed_production(&self, castle: i32, next: bool) -> &[SeedProduction] {
+        self.seeds.list(castle, next)
     }
 
     /// Java `getSeedProduct(castleId, seedId, nextPeriod)`.
-    pub fn seed_product(
-        &self,
-        castle_id: i32,
-        seed_id: i32,
-        next_period: bool,
-    ) -> Option<&SeedProduction> {
-        self.seed_production(castle_id, next_period)
-            .iter()
-            .find(|s| s.seed_id == seed_id)
+    pub fn seed_product(&self, castle: i32, seed_id: i32, next: bool) -> Option<&SeedProduction> {
+        self.seeds.line(castle, seed_id, next)
     }
 
     /// Java `getCropProcure(castleId, nextPeriod)`.
-    pub fn crop_procure(&self, castle_id: i32, next_period: bool) -> &[CropProcure] {
-        let map = if next_period {
-            &self.procure_next
-        } else {
-            &self.procure
-        };
-        map.get(&castle_id).map(Vec::as_slice).unwrap_or(&[])
+    pub fn crop_procure(&self, castle: i32, next: bool) -> &[CropProcure] {
+        self.crops.list(castle, next)
     }
 
     /// Java `getCropProcure(castleId, cropId, nextPeriod)`.
-    pub fn crop_procure_for(
-        &self,
-        castle_id: i32,
-        crop_id: i32,
-        next_period: bool,
-    ) -> Option<&CropProcure> {
-        self.crop_procure(castle_id, next_period)
-            .iter()
-            .find(|c| c.crop_id == crop_id)
+    pub fn crop_procure_for(&self, castle: i32, crop_id: i32, next: bool) -> Option<&CropProcure> {
+        self.crops.line(castle, crop_id, next)
     }
 
     /// Install a castle's seed-production list for a period (boot load / setup).
-    pub fn set_seed_production(
-        &mut self,
-        castle_id: i32,
-        next_period: bool,
-        list: Vec<SeedProduction>,
-    ) {
-        let map = if next_period {
-            &mut self.production_next
-        } else {
-            &mut self.production
-        };
-        map.insert(castle_id, list);
+    pub fn set_seed_production(&mut self, castle: i32, next: bool, list: Vec<SeedProduction>) {
+        self.seeds.set(castle, next, list);
     }
 
     /// Install a castle's crop-procure list for a period (boot load / setup).
-    pub fn set_crop_procure(&mut self, castle_id: i32, next_period: bool, list: Vec<CropProcure>) {
-        let map = if next_period {
-            &mut self.procure_next
-        } else {
-            &mut self.procure
-        };
-        map.insert(castle_id, list);
+    pub fn set_crop_procure(&mut self, castle: i32, next: bool, list: Vec<CropProcure>) {
+        self.crops.set(castle, next, list);
     }
 
     /// Java `setNextSeedProduction(list, castleId)` — replace the castle's
     /// next-period seed setup (the owner's `RequestSetSeed`).
-    pub fn set_next_seed_production(&mut self, castle_id: i32, list: Vec<SeedProduction>) {
-        self.set_seed_production(castle_id, true, list);
+    pub fn set_next_seed_production(&mut self, castle: i32, list: Vec<SeedProduction>) {
+        self.set_seed_production(castle, true, list);
     }
 
     /// Java `setNextCropProcure(list, castleId)` — replace the castle's
     /// next-period crop setup (the owner's `RequestSetCrop`).
-    pub fn set_next_crop_procure(&mut self, castle_id: i32, list: Vec<CropProcure>) {
-        self.set_crop_procure(castle_id, true, list);
+    pub fn set_next_crop_procure(&mut self, castle: i32, list: Vec<CropProcure>) {
+        self.set_crop_procure(castle, true, list);
     }
 
     /// Decrease a current-period seed's remaining amount (a player bought
     /// `value` of it). Returns `false` — leaving the amount unchanged — when the
     /// seed is absent or the buy would overdraw (Java `SeedProduction.decreaseAmount`).
-    pub fn decrease_seed_amount(&mut self, castle_id: i32, seed_id: i32, value: i64) -> bool {
-        self.production
-            .get_mut(&castle_id)
-            .and_then(|list| list.iter_mut().find(|s| s.seed_id == seed_id))
-            .is_some_and(|sp| sp.decrease_amount(value))
+    pub fn decrease_seed_amount(&mut self, castle: i32, seed_id: i32, value: i64) -> bool {
+        self.seeds.decrease(castle, seed_id, value)
     }
 
     /// Decrease a current-period crop's remaining amount (a player sold `value`
     /// of it). Same semantics as [`Self::decrease_seed_amount`].
-    pub fn decrease_crop_amount(&mut self, castle_id: i32, crop_id: i32, value: i64) -> bool {
-        self.procure
-            .get_mut(&castle_id)
-            .and_then(|list| list.iter_mut().find(|c| c.crop_id == crop_id))
-            .is_some_and(|cp| cp.decrease_amount(value))
+    pub fn decrease_crop_amount(&mut self, castle: i32, crop_id: i32, value: i64) -> bool {
+        self.crops.decrease(castle, crop_id, value)
     }
 
     /// Java `resetManorData(castleId)`: drop every period list of the castle
     /// (its owner is gone).
-    pub fn reset(&mut self, castle_id: i32) {
-        for map in [&mut self.production, &mut self.production_next] {
-            map.remove(&castle_id);
-        }
-        for map in [&mut self.procure, &mut self.procure_next] {
-            map.remove(&castle_id);
-        }
+    pub fn reset(&mut self, castle: i32) {
+        self.seeds.remove(castle);
+        self.crops.remove(castle);
     }
 
     /// The daily production rollover (the data half of Java `changeMode`'s
@@ -238,39 +261,9 @@ impl ManorState {
     /// `amount == startAmount` and only the *current* lists are decremented by
     /// players. The economic settlement around this call (crop payout, treasury
     /// refund/charge, affordability gating) lives at the caller.
-    pub fn roll_period(&mut self, castle_id: i32) {
-        let next_prod = self
-            .production_next
-            .get(&castle_id)
-            .cloned()
-            .unwrap_or_default();
-        let next_proc = self
-            .procure_next
-            .get(&castle_id)
-            .cloned()
-            .unwrap_or_default();
-
-        // Next → current (carrying whatever amounts the owner set up).
-        self.production.insert(castle_id, next_prod.clone());
-        self.procure.insert(castle_id, next_proc.clone());
-
-        // Re-seed next period, amounts reset to their start (full).
-        let fresh_prod = next_prod
-            .into_iter()
-            .map(|mut sp| {
-                sp.amount = sp.start_amount;
-                sp
-            })
-            .collect();
-        let fresh_proc = next_proc
-            .into_iter()
-            .map(|mut cp| {
-                cp.amount = cp.start_amount;
-                cp
-            })
-            .collect();
-        self.production_next.insert(castle_id, fresh_prod);
-        self.procure_next.insert(castle_id, fresh_proc);
+    pub fn roll_period(&mut self, castle: i32) {
+        self.seeds.roll(castle);
+        self.crops.roll(castle);
     }
 }
 

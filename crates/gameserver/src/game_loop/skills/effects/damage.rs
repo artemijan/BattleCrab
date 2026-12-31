@@ -9,7 +9,7 @@ use super::rolls::skill_power_add;
 use super::rolls::skill_power_mul;
 use crate::game_loop::{helpers, npc, skills};
 use data::model::components;
-use data::model::components::stats::Vitals;
+use data::model::components::stats::{CombatStats, Vitals};
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
@@ -176,7 +176,7 @@ pub(crate) fn element_readout(world: &World, oid: i32) -> (&'static str, i32, [i
     let attack = attack_element(world, oid);
     let defence = Element::ALL.map(|el| element_stat(world, oid, el, true) as i32);
     (
-        attack.map_or("NONE", Element::xml_name),
+        attack.map_or("NONE", |el| el.into_str()),
         attack.map_or(0, |el| element_stat(world, oid, el, false) as i32),
         defence,
     )
@@ -249,11 +249,7 @@ pub(crate) fn npc_buff_stat(world: &World, oid: i32, stat: data::model::stats::S
 /// a caster that has left the world contributes nothing rather than panicking
 /// mid-cast. The [`target_m_def`] counterpart.
 pub(crate) fn caster_m_atk(world: &World, caster_oid: i32) -> f64 {
-    world
-        .objects
-        .get_component::<components::stats::CombatStats>(&caster_oid)
-        .map(|c| c.m_atk)
-        .unwrap_or(0.0)
+    world.comp_or(caster_oid, 0.0, |c: &CombatStats| c.m_atk)
 }
 
 pub(crate) fn target_m_def(world: &World, target_oid: i32) -> f64 {

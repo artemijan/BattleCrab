@@ -8,7 +8,12 @@
 //! quest or never reached the guide gets the guide's buffs from the button.
 //! Here it answers only at cond 3.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MaxLevel, NotRace},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10541_TrainLikeTheRealThing";
@@ -44,7 +49,17 @@ const GROUP_BUFFS: [(i32, i32); 7] = [
 // NpcStringIds
 const ATTACK_THE_TRAINING_DUMMY: i32 = 1802511;
 const SPEAK_WITH_THE_ADVENTURERS_GUIDE_FOR_TRAINING: i32 = 1803329;
-const DEFEATING_THE_SCARECROW: i32 = 554107;
+const DEFEATING_THE_SCARECROW: (i32, bool) = (554107, true);
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "noRace.html"),
+    (MaxLevel(MAX_LEVEL), "noLevel.html"),
+    (
+        Finished(super::q10321_qualifications_of_the_seeker::QUEST_NAME),
+        "noLevel.html",
+    ),
+];
 
 pub struct Q10541TrainLikeTheRealThing;
 
@@ -68,18 +83,8 @@ impl QuestScript for Q10541TrainLikeTheRealThing {
         &[DUMMY]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("noRace.html".to_string());
-        }
-        if ctx.player_level() > MAX_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10321_qualifications_of_the_seeker::QUEST_NAME,
-            )
-        {
-            return Some("noLevel.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -93,14 +98,7 @@ impl QuestScript for Q10541TrainLikeTheRealThing {
                 Some(event.to_string())
             }
             "32974-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
                 ctx.send_screen_message_npc_string(ATTACK_THE_TRAINING_DUMMY, TOP_CENTER, 8000);
                 Some(event.to_string())
             }
@@ -190,10 +188,6 @@ impl QuestScript for Q10541TrainLikeTheRealThing {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        let kills = ctx.get_int(KILL_COUNT_VAR);
-        if ctx.is_cond(1) && kills > 0 {
-            return vec![(DEFEATING_THE_SCARECROW, true, kills)];
-        }
-        Vec::new()
+        kills::log_begun(ctx, 1, DEFEATING_THE_SCARECROW, KILL_COUNT_VAR)
     }
 }

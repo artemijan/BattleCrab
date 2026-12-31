@@ -1,6 +1,7 @@
 //! Per-account and per-player settings: account variables, premium, buffer
 //! schemes and community-board favorites.
 
+use super::load_or_empty;
 use entities::entity;
 
 use entities::sea_orm::DatabaseConnection;
@@ -30,46 +31,37 @@ pub(super) async fn load_account_vars(
     account: &str,
 ) -> Vec<(String, String)> {
     use entities::sea_orm::{ColumnTrait, QueryFilter};
-    entity::account_gsdata::Entity::find()
-        .filter(entity::account_gsdata::Column::AccountName.eq(account))
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|row| (row.var, row.value))
-        .collect()
+    load_or_empty(
+        db,
+        entity::account_gsdata::Entity::find()
+            .filter(entity::account_gsdata::Column::AccountName.eq(account)),
+        |row| (row.var, row.value),
+    )
+    .await
 }
 /// Best-effort boot load of the whole `account_premium` table (Java
 /// `PremiumManager` has no table-wide load; this port caches all rows so the
 /// admin `//premium_*` commands work for offline accounts). Missing table → empty.
 pub(crate) async fn load_premium(db: &DatabaseConnection) -> Vec<(String, i64)> {
-    entity::account_premium::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|row| (row.account_name.to_lowercase(), row.enddate))
-        .collect()
+    load_or_empty(db, entity::account_premium::Entity::find(), |row| {
+        (row.account_name.to_lowercase(), row.enddate)
+    })
+    .await
 }
 /// Boot load of the whole `buffer_schemes` table (Java `SchemeBufferTable.load`).
 /// `skills` is stored comma-joined; parse it here, drop empties. Availability
 /// filtering (skills still in the buffer table) happens on the game thread,
 /// where the datapack lives. Missing table → empty.
 pub(crate) async fn load_buffer_schemes(db: &DatabaseConnection) -> Vec<(i32, String, Vec<i32>)> {
-    entity::buffer_schemes::Entity::find()
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|row| {
-            let skills = row
-                .skills
-                .split(',')
-                .filter_map(|s| s.trim().parse::<i32>().ok())
-                .collect();
-            (row.object_id, row.scheme_name, skills)
-        })
-        .collect()
+    load_or_empty(db, entity::buffer_schemes::Entity::find(), |row| {
+        let skills = row
+            .skills
+            .split(',')
+            .filter_map(|s| s.trim().parse::<i32>().ok())
+            .collect();
+        (row.object_id, row.scheme_name, skills)
+    })
+    .await
 }
 /// Boot load of the whole `bbs_favorites` table (Java `FavoriteBoard` loads it
 /// per-player on `_bbsgetfav`; this port caches all rows at boot like the
@@ -78,13 +70,11 @@ pub(crate) async fn load_buffer_schemes(db: &DatabaseConnection) -> Vec<(i32, St
 pub(crate) async fn load_favorites(
     db: &DatabaseConnection,
 ) -> Vec<(i32, i32, String, String, String)> {
-    entity::bbs_favorites::Entity::find()
-        .order_by_desc(entity::bbs_favorites::Column::FavAddDate)
-        .all(db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|row| {
+    load_or_empty(
+        db,
+        entity::bbs_favorites::Entity::find()
+            .order_by_desc(entity::bbs_favorites::Column::FavAddDate),
+        |row| {
             (
                 row.player_id,
                 row.fav_id,
@@ -92,6 +82,7 @@ pub(crate) async fn load_favorites(
                 row.fav_bypass,
                 row.fav_add_date,
             )
-        })
-        .collect()
+        },
+    )
+    .await
 }

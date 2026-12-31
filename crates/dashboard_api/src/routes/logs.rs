@@ -23,7 +23,7 @@ use commons::logsearch::{self, SearchRequest, StreamInfo};
 use crate::error::{ApiError, ApiResult};
 use crate::logsearch::{DASHBOARD_SERVICE, LogSearch};
 use crate::monitor::TargetAnswer;
-use crate::routes::require_admin;
+use crate::routes::{audit_admin, require_admin};
 use crate::state::AppState;
 
 const DEFAULT_RANGE_MS: i64 = 86_400_000;
@@ -149,12 +149,10 @@ async fn search(
         .map_err(|_| ApiError::RateLimited)?;
 
     // Before the scan, so a search that is cut short is still on record.
-    commons::audit::record(
-        commons::audit::Category::GmAudit,
+    audit_admin(
+        "log_search",
+        &actor,
         serde_json::json!({
-            "event": "log_search",
-            "source": "dashboard",
-            "admin": actor.subject(),
             "service": service,
             "stream": request.stream,
             "q": request.q,

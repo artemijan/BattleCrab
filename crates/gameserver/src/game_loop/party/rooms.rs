@@ -15,7 +15,7 @@ use crate::game_loop::helpers::{
     get_others_in_matching_room, send_sm_to_player as send_sm, send_to_player as send,
 };
 use data::model::components;
-use data::model::components::social::TransactionKind;
+use data::model::components::social::{PartyRef, TransactionKind};
 // Called on every room membership change, because Java's
 // `broadcastUserInfo(UserInfoType.CLAN)` carries the `isInMatchingRoom` flag in
 // the CLAN block.
@@ -45,10 +45,7 @@ pub(crate) fn location_of(world: &World, object_id: i32) -> i32 {
 }
 
 fn level_of(world: &World, object_id: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map_or(0, |p| p.level)
+    world.comp_or(object_id, 0, |p: &Player| p.level)
 }
 
 /// `PartyMatchingRoom.getMemberType` — a member is a `PARTY_MEMBER` only when
@@ -62,8 +59,7 @@ fn member_type(world: &World, room_id: i32, object_id: i32) -> MatchingMemberTyp
     }
     let party_of = |oid: i32| {
         world
-            .objects
-            .get_component::<components::social::PartyRef>(&oid)
+            .comp_opt::<PartyRef>(oid)
             .map(|components::social::PartyRef(id)| *id)
     };
     match (party_of(room.leader), party_of(object_id)) {
@@ -96,15 +92,8 @@ fn member_views(world: &mut World, room_id: i32) -> Vec<RoomMemberView> {
 
 fn room_info_packet(world: &World, room_id: i32) -> Option<Vec<u8>> {
     let room = world.matching_rooms.get(room_id)?;
-    Some(server_packets::party_room_info(
-        room.id,
-        room.max_members,
-        room.min_level,
-        room.max_level,
-        room.loot,
-        location_of(world, room.leader),
-        &room.title,
-    ))
+    let location = location_of(world, room.leader);
+    Some(server_packets::party_room_info(room, location))
 }
 
 /// Re-send the member list to everyone in the room. Each recipient gets their
@@ -155,7 +144,7 @@ pub(crate) fn handle_request_party_match_config(world: &mut World, client_id: u3
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
-    let Some(pkt) = cp::party::RequestPartyMatchConfig::read(body) else {
+    let Some([page, location, level_filter]) = cp::party::read_room_list_request(body) else {
         return;
     };
 
@@ -209,9 +198,9 @@ pub(crate) fn handle_request_party_match_config(world: &mut World, client_id: u3
     send_room_list(
         world,
         player,
-        RoomLevelFilter::from_wire(pkt.level_filter),
-        pkt.location,
-        pkt.page,
+        RoomLevelFilter::from_wire(level_filter),
+        location,
+        page,
     );
 }
 
@@ -570,12 +559,24 @@ fn remove_member_party(world: &mut World, room_id: i32, player: i32, kicked: boo
 
 /// Java `PartyMatchingRoom.disbandRoom`.
 fn disband(world: &mut World, room_id: i32) {
+    let close = server_packets::ex_close_party_room();
+    disband_room(
+        world,
+        room_id,
+        sm_ids::THE_PARTY_ROOM_HAS_BEEN_DISBANDED,
+        close,
+    );
+}
+
+/// `disbandRoom` of both kinds of matching room: everyone in it reads `line`,
+/// has the window shut by `close`, and goes back on the waiting list.
+pub(super) fn disband_room(world: &mut World, room_id: i32, line: i16, close: Vec<u8>) {
     let Some(room) = world.matching_rooms.remove_room(room_id) else {
         return;
     };
     for oid in room.all_members() {
-        send_sm(world, oid, sm_ids::THE_PARTY_ROOM_HAS_BEEN_DISBANDED, &[]);
-        send(world, oid, server_packets::ex_close_party_room());
+        send_sm(world, oid, line, &[]);
+        send(world, oid, close.clone());
         set_in_room_flag(world, oid, false);
         player_info::broadcast_user_info_of(world, oid, &[data::enums::UserInfoType::Clan]);
         world.matching_rooms.add_to_waiting_list(oid);
@@ -590,24 +591,24 @@ pub(crate) fn handle_request_party_match_detail(world: &mut World, client_id: u3
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
-    let Some(pkt) = cp::party::RequestPartyMatchDetail::read(body) else {
+    let Some([room_id, location, level]) = cp::party::read_party_match_detail(body) else {
         return;
     };
     if world.matching_rooms.room_id_of(player).is_some() {
         return;
     }
-    let room_id = if pkt.room_id > 0 {
+    let room_id = if room_id > 0 {
         // Only party rooms are joinable through the party window (the CC
         // browser joins via `RequestExJoinMpccRoom`).
         world
             .matching_rooms
-            .get(pkt.room_id)
+            .get(room_id)
             .filter(|r| r.kind == RoomKind::Party)
             .map(|r| r.id)
     } else {
         world
             .matching_rooms
-            .find_room_at(pkt.location, pkt.level, |leader| location_of(world, leader))
+            .find_room_at(location, level, |leader| location_of(world, leader))
     };
     if let Some(room_id) = room_id {
         add_member(world, room_id, player);

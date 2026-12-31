@@ -2,9 +2,7 @@
 //! is shown a picture and has to type what it says
 //! (`game_loop::moderation::captcha`). Off on this dist.
 
-use commons::config::PropertiesParser;
-
-pub const CAPTCHA_CONFIG_FILE: &str = "config/Custom/Captcha.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone)]
 pub struct CaptchaConfig {
@@ -49,12 +47,10 @@ impl Default for CaptchaConfig {
     }
 }
 
-impl CaptchaConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, CAPTCHA_CONFIG_FILE))
-    }
+impl IniSection for CaptchaConfig {
+    const FILE: &'static str = "config/Custom/Captcha.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         Self {
             enabled: p.get_bool("EnableCaptcha", false),
             kill_counter: p.get_int("KillCounter", 100),

@@ -5,6 +5,12 @@
 //! on the start button. F237: Leona's last page led back to itself, and the
 //! camp's buttons worked at any step.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{FactionLevel, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 
@@ -19,6 +25,31 @@ const SPELLBOOK_HELL_HOUND: i32 = 47148;
 const RUNE_STONE: i32 = 39738;
 const MIN_LEVEL: i32 = 99;
 const ITEM_COUNT: i32 = 500;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (
+        FactionLevel(Faction::BlackbirdClan, 6),
+        "lionna_blackbird_q10848_02a.htm",
+    ),
+    (MinLevel(MIN_LEVEL), "lionna_blackbird_q10848_02.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (LEONA, Created, "lionna_blackbird_q10848_01.htm"),
+    (LEONA, At(1), "lionna_blackbird_q10848_07.htm"),
+    (LEONA, At(2), "lionna_blackbird_q10848_08.htm"),
+    (LEONA, At(3), "lionna_blackbird_q10848_10.htm"),
+    (LEONA, At(6), "lionna_blackbird_q10848_11.htm"),
+    (DEVIANNE, At(3), "truthseeker_devianne_q10848_01.htm"),
+    (DEVIANNE, At(4), "truthseeker_devianne_q10848_04.htm"),
+    (ERICA, At(4), "erica_ken_weber_q10848_01.htm"),
+    (ERICA, At(5), "erica_ken_weber_q10848_04.htm"),
+    (SPORCHA, At(5), "blackbird_sporcha_q10848_01.htm"),
+    (SPORCHA, At(6), "blackbird_sporcha_q10848_04.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10848TrialsBeforeTheBattle;
 
@@ -51,14 +82,8 @@ impl QuestScript for Q10848TrialsBeforeTheBattle {
         &[PROOFS_OF_BATTLE_READINESS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.faction_level(Faction::BlackbirdClan) < 6 {
-            Some("lionna_blackbird_q10848_02a.htm".to_string())
-        } else if ctx.player_level() < MIN_LEVEL {
-            Some("lionna_blackbird_q10848_02.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -72,14 +97,7 @@ impl QuestScript for Q10848TrialsBeforeTheBattle {
             | "erica_ken_weber_q10848_02.htm"
             | "blackbird_sporcha_q10848_02.htm" => {}
             "lionna_blackbird_q10848_06.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "lionna_blackbird_q10848_09.htm" if ctx.is_cond(2) => {
                 ctx.set_cond(3, true);
@@ -110,26 +128,8 @@ impl QuestScript for Q10848TrialsBeforeTheBattle {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (LEONA, _) if ctx.is_created() => "lionna_blackbird_q10848_01.htm",
-            (LEONA, 1) if ctx.is_started() => "lionna_blackbird_q10848_07.htm",
-            (LEONA, 2) if ctx.is_started() => "lionna_blackbird_q10848_08.htm",
-            (LEONA, 3) if ctx.is_started() => "lionna_blackbird_q10848_10.htm",
-            (LEONA, 6) if ctx.is_started() => "lionna_blackbird_q10848_11.htm",
-            (DEVIANNE, 3) if ctx.is_started() => "truthseeker_devianne_q10848_01.htm",
-            (DEVIANNE, 4) if ctx.is_started() => "truthseeker_devianne_q10848_04.htm",
-            (ERICA, 4) if ctx.is_started() => "erica_ken_weber_q10848_01.htm",
-            (ERICA, 5) if ctx.is_started() => "erica_ken_weber_q10848_04.htm",
-            (SPORCHA, 5) if ctx.is_started() => "blackbird_sporcha_q10848_01.htm",
-            (SPORCHA, 6) if ctx.is_started() => "blackbird_sporcha_q10848_04.htm",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

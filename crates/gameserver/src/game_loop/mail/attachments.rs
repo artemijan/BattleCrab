@@ -287,7 +287,7 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
         server_packets::ex_change_post_state(true, &[message_id], data::model::mail::STATE_READ),
     );
     send_sm(world, player, sm_ids::MAIL_SUCCESSFULLY_RECEIVED, &[]);
-    super::handle_received_post_list(world, client_id);
+    super::handle_post_list(world, client_id, false);
 }
 
 /// ex 0x6C `RequestCancelPostAttachment` — the sender takes it all back.

@@ -25,6 +25,7 @@
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use data::model::Player;
+use data::model::components::player::PlayerVariables;
 use data::model::mentoring::MemberInfo;
 use db::DbCommand;
 use network::server_packets::{self as sp, SmParam, sm_ids};
@@ -154,9 +155,8 @@ fn penalty_var(mentor: i32) -> String {
 /// `MentorManager.getMentorPenalty`, for an online mentor (the only one it is
 /// ever asked about).
 fn mentor_penalty(world: &World, mentor: i32) -> i64 {
-    helpers::player_var(world, mentor, &penalty_var(mentor))
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0)
+    let key = penalty_var(mentor);
+    world.comp_or(mentor, 0, |v: &PlayerVariables| v.get_long(&key, 0))
 }
 
 /// `MentorManager.setPenalty`. Java builds a fresh `PlayerVariables` for an
@@ -271,7 +271,7 @@ fn mentor_list(world: &World, object_id: i32) -> Vec<u8> {
     sp::ex_mentor_list(kind, &rows)
 }
 
-fn send_mentor_list(world: &World, object_id: i32) {
+pub(crate) fn send_mentor_list(world: &World, object_id: i32) {
     if is_online(world, object_id) {
         helpers::send_to_player(world, object_id, mentor_list(world, object_id));
     }
@@ -496,13 +496,6 @@ pub(crate) fn handle_request_mentor_cancel(world: &mut World, client_id: u32, bo
     }
 }
 
-/// `RequestMentorList` (ex 0xB6).
-pub(crate) fn handle_request_mentor_list(world: &mut World, client_id: u32, _body: &[u8]) {
-    if let Some(oid) = world.player_oid(client_id) {
-        send_mentor_list(world, oid);
-    }
-}
-
 /// `RequestMenteeWaitingList` (ex 0xB8): players in a level range who could
 /// take a mentor, one page of them (F107).
 pub(crate) fn handle_request_mentee_waiting_list(world: &mut World, client_id: u32, body: &[u8]) {
@@ -610,24 +603,28 @@ fn on_mentee_added(world: &mut World, mentor: i32, mentee: i32) {
 
 /// Enter-world: `OnPlayerMenteeStatus(true)` or `OnPlayerMentorStatus(true)`.
 pub(crate) fn on_enter_world(world: &mut World, oid: i32) {
-    if is_mentee(world, oid) {
-        remember(world, oid);
-        on_mentee_online(world, oid);
-    } else if is_mentor(world, oid) {
-        remember(world, oid);
-        on_mentor_online(world, oid);
-    }
+    on_status(world, oid, on_mentee_online, on_mentor_online);
 }
 
 /// Logout: `OnPlayerMenteeStatus(false)` or `OnPlayerMentorStatus(false)`,
 /// while the player is still in the world.
 pub(crate) fn on_logout(world: &mut World, oid: i32) {
+    on_status(world, oid, on_mentee_offline, on_mentor_offline);
+}
+
+/// Runs the change for what `oid` is, a mentee or a mentor.
+fn on_status(
+    world: &mut World,
+    oid: i32,
+    mentee: fn(&mut World, i32),
+    mentor: fn(&mut World, i32),
+) {
     if is_mentee(world, oid) {
         remember(world, oid);
-        on_mentee_offline(world, oid);
+        mentee(world, oid);
     } else if is_mentor(world, oid) {
         remember(world, oid);
-        on_mentor_offline(world, oid);
+        mentor(world, oid);
     }
 }
 

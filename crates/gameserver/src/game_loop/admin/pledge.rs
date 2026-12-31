@@ -2,7 +2,7 @@
 //! `AdminClan` (`//clan_info`, `//clan_changeleader`, `//clan_show_pending`,
 //! `//clan_force_pending`), plus `AdminSkill`'s `//add_clan_skill`.
 
-use super::guard::{self, Guard, OrReject, Reject};
+use super::guard::{Guard, OrReject, Reject};
 use crate::game_loop::clans::clan_name_or_empty;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::helpers::send_to_client;
@@ -392,12 +392,7 @@ pub(super) fn admin_add_clan_skill(
     client_id: u32,
     object_id: i32,
     args: &[&str],
-) {
-    let result = add_clan_skill(world, client_id, object_id, args);
-    guard::finish(world, client_id, result);
-}
-
-fn add_clan_skill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) -> Guard<()> {
+) -> Guard<()> {
     // `Integer.parseInt(val[1])`, `Integer.parseInt(val[2])`: anything missing
     // or non-numeric is the usage line.
     let (Some(skill_id), Some(level)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {

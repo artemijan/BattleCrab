@@ -227,12 +227,7 @@ pub(crate) fn handle_confirm_refiner(world: &mut World, client_id: u32, body: &[
         send_sm_bare_to_client(world, client_id, sm_ids::THIS_IS_NOT_A_SUITABLE_ITEM);
         return;
     };
-    let packet = sp::ex_put_intensive_result_for_variation_make(
-        refiner_obj,
-        refiner.item_id,
-        fee.item_id,
-        fee.item_count,
-    );
+    let packet = sp::ex_put_intensive_result_for_variation_make(&refiner, &fee);
     send_to_client(world, client_id, packet);
 }
 
@@ -416,13 +411,7 @@ pub(crate) fn handle_confirm_cancel_item(world: &mut World, client_id: u32, body
     send_to_client(
         world,
         client_id,
-        sp::ex_put_item_result_for_variation_cancel(
-            target_obj,
-            target.item_id,
-            target.augment_option1,
-            target.augment_option2,
-            price,
-        ),
+        sp::ex_put_item_result_for_variation_cancel(&target, price),
     );
 }
 

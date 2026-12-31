@@ -6,7 +6,15 @@
 //! only the killer's party counted, though Beleth takes 49 players.
 
 use crate::game_loop::npc::bosses::grand_boss::BELETH;
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10455_elikias_letter;
 
 const LEONA_BLACKBIRD: i32 = 31595;
@@ -14,6 +22,26 @@ const LEONA_IN_THE_FIELD: i32 = 33899;
 const DARION: i32 = 25603;
 const SP_RUNE_PACK: i32 = 37903;
 const MIN_LEVEL: i32 = 99;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "31595-00.htm"),
+    (Finished(q10455_elikias_letter::QUEST_NAME), "31595-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("31595-02.htm", Show),
+    ("31595-03.htm", Show),
+    ("31595-04.htm", Accept),
+    (
+        "33899-02.html",
+        Do(
+            2,
+            &[Give(SP_RUNE_PACK, 1), ExpSp(555_716_700, 2_133_952), Finish],
+        ),
+    ),
+];
 
 pub struct Q10459ASickAmbition;
 
@@ -37,36 +65,12 @@ impl QuestScript for Q10459ASickAmbition {
         &[DARION, BELETH]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let ready = ctx.player_level() >= MIN_LEVEL
-            && ctx.other_quest_completed(q10455_elikias_letter::QUEST_NAME);
-        (!ready).then(|| "31595-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "31595-02.htm" | "31595-03.htm" => {}
-            "31595-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33899-02.html" if ctx.is_cond(2) => {
-                ctx.give_items(SP_RUNE_PACK, 1);
-                ctx.add_exp_and_sp(555_716_700, 2_133_952);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -90,14 +94,6 @@ impl QuestScript for Q10459ASickAmbition {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, true) {
-            if ctx.check_if_in_range(player, range, false) {
-                ctx.retarget(player);
-                if ctx.is_cond(1) {
-                    ctx.set_cond(2, true);
-                }
-            }
-        }
+        kills::advance_party_within_reach(ctx, true);
     }
 }

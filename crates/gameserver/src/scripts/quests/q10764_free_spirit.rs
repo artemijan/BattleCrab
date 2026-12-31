@@ -5,6 +5,10 @@
 //! chained one leaves, to come back after its spawn line's respawn time. Ten
 //! chains finish the hunt, and Vorbos's reward brings out a Sylph for 4 s.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use network::server_packets::quest_sounds;
@@ -26,6 +30,16 @@ const SYLPH_LOCATION: (i32, i32, i32, i32) = (-85001, 106057, -3592, 0);
 const MIN_LEVEL: i32 = 38;
 const THANK_YOU_YOU_ARE_KIND: i32 = 1802502;
 const THANK_YOU_THANK_YOU_FOR_HELPING: i32 = 1802501;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33966-00.htm"),
+    (MinLevel(MIN_LEVEL), "33966-00.htm"),
+    (
+        Finished(super::q10763_terrifying_chertuba::QUEST_NAME),
+        "33966-00.htm",
+    ),
+];
 
 pub struct Q10764FreeSpirit;
 
@@ -52,16 +66,8 @@ impl QuestScript for Q10764FreeSpirit {
         &[MAGIC_CHAIN_KEY_BUNDLE, LOOSENED_CHAIN]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA
-            || ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10763_terrifying_chertuba::QUEST_NAME,
-            )
-        {
-            return Some("33966-00.htm".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     /// As in Java, the reward page shows even when its cond is not met.
@@ -72,15 +78,7 @@ impl QuestScript for Q10764FreeSpirit {
         match event {
             "33966-02.htm" => {}
             "33966-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(MAGIC_CHAIN_KEY_BUNDLE, 10);
                 }
             }

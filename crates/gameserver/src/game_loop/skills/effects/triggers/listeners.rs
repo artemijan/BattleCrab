@@ -108,18 +108,17 @@ pub(crate) fn absorb_damage(
 /// blow lands: present, and the bearer is under neither `BLOCK_RESURRECTION`
 /// nor `RESIST_CHEAT_DEATH`.
 pub(crate) fn can_cheat_death(world: &World, player: i32) -> bool {
-    started_skills(world, player).iter().any(|s| {
-        s.effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::CheatDeath { .. }))
-    }) && !crate::game_loop::skills::effects::damage::has_any_abnormal(
-        world,
-        player,
-        &[
-            "BLOCK_RESURRECTION".to_string(),
-            "RESIST_CHEAT_DEATH".to_string(),
-        ],
-    )
+    started_skills(world, player)
+        .iter()
+        .any(|s| s.has_effect(|e| matches!(e, SkillEffect::CheatDeath { .. })))
+        && !crate::game_loop::skills::effects::damage::has_any_abnormal(
+            world,
+            player,
+            &[
+                "BLOCK_RESURRECTION".to_string(),
+                "RESIST_CHEAT_DEATH".to_string(),
+            ],
+        )
 }
 
 /// `CheatDeath.onPlayerCheatDeath` for every listener on the player.
@@ -182,19 +181,19 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
             .objects
             .get_component::<data::model::components::stats::PlayerVitals>(&player)
             .map_or(0.0, |p| f64::from(p.max_cp));
-        let max_hp = crate::game_loop::skills::effects::max_recoverable(
+        let max_hp = crate::game_loop::helpers::stat_value(
             world,
             player,
             data::model::stats::Stat::MaxRecoverableHp,
             max_hp,
         );
-        let max_cp = crate::game_loop::skills::effects::max_recoverable(
+        let max_cp = crate::game_loop::helpers::stat_value(
             world,
             player,
             data::model::stats::Stat::MaxRecoverableCp,
             max_cp,
         );
-        let max_mp = crate::game_loop::skills::effects::max_recoverable(
+        let max_mp = crate::game_loop::helpers::stat_value(
             world,
             player,
             data::model::stats::Stat::MaxRecoverableMp,
@@ -256,9 +255,7 @@ pub(crate) fn is_ignoring_skill_effects(world: &World, oid: i32, id: i32, level:
 /// restriction sweep, neither of which runs during the restore.
 pub(crate) fn can_equip_cloak(world: &World, oid: i32) -> bool {
     holds_effect(world, oid, |e| matches!(e, SkillEffect::EnableCloak))
-        && started_skills(world, oid).iter().any(|s| {
-            s.effects
-                .iter()
-                .any(|e| matches!(e, SkillEffect::EnableCloak))
-        })
+        && started_skills(world, oid)
+            .iter()
+            .any(|s| s.has_effect(|e| matches!(e, SkillEffect::EnableCloak)))
 }

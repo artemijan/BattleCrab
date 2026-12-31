@@ -3,6 +3,14 @@
 //! nimble fish for the fishing guild, again and again, from 85. F176 on the
 //! start button.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{Accept, DoWhen, Show},
+    StartRule,
+    Step::{FactionPoints, FinishRepeatable, Give, Take},
+    When::HoldingAt,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::talk;
 use crate::scripts::quests::q00937_to_revive_the_fishing_guild::FISHERMEN;
@@ -14,6 +22,29 @@ const MIN_LEVEL: i32 = 85;
 const NIMBLE_FISH: i32 = 47551;
 
 const NIMBLE_FISH_NEEDED: i64 = 40;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "noLevel.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("Guild-02.htm", Show),
+    ("Guild-03.htm", Show),
+    ("Guild-04.htm", Accept),
+    (
+        "Guild-07.html",
+        DoWhen(
+            HoldingAt(2, NIMBLE_FISH, NIMBLE_FISH_NEEDED),
+            &[
+                Take(NIMBLE_FISH, NIMBLE_FISH_NEEDED),
+                Give(SANTIAGOS_REEL_FRAGMENT, 2),
+                FactionPoints(Faction::FishingGuild, 100),
+                FinishRepeatable,
+            ],
+        ),
+    ),
+];
+
 pub struct Q00938TheFishermansOtherHobby;
 
 impl QuestScript for Q00938TheFishermansOtherHobby {
@@ -37,37 +68,12 @@ impl QuestScript for Q00938TheFishermansOtherHobby {
         &FISHERMEN
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "noLevel.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "Guild-02.htm" | "Guild-03.htm" => {}
-            "Guild-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "Guild-07.html"
-                if ctx.is_cond(2) && ctx.quest_items_count(NIMBLE_FISH) >= NIMBLE_FISH_NEEDED =>
-            {
-                ctx.take_items(NIMBLE_FISH, NIMBLE_FISH_NEEDED);
-                ctx.give_items(SANTIAGOS_REEL_FRAGMENT, 2);
-                ctx.add_faction_points(Faction::FishingGuild, 100);
-                ctx.exit_quest(true, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

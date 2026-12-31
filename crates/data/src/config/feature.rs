@@ -2,9 +2,7 @@
 //! riding gates so far (the siege calendar and clan-hall data come from their
 //! own sources); the rest of the file lands with the subsystems that read it.
 
-use commons::config::PropertiesParser;
-
-pub const FEATURE_CONFIG_FILE: &str = "config/Feature.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone)]
 pub struct FeatureConfig {
@@ -219,12 +217,10 @@ impl Default for FeatureConfig {
     }
 }
 
-impl FeatureConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, FEATURE_CONFIG_FILE))
-    }
+impl IniSection for FeatureConfig {
+    const FILE: &'static str = "config/Feature.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             allow_ride_wyvern_always: p
@@ -300,11 +296,7 @@ impl FeatureConfig {
                 p.get_int("TrapUpgradePriceLvl4", 6_000_000) as i64,
             ],
             siege_hour_list: {
-                let raw = p.get_string("SiegeHourList", "");
-                let hrs: Vec<u32> = raw
-                    .split(',')
-                    .filter_map(|h| h.trim().parse().ok())
-                    .collect();
+                let hrs: Vec<u32> = p.get_list("SiegeHourList", "", ',');
                 if hrs.is_empty() {
                     d.siege_hour_list.clone()
                 } else {

@@ -81,11 +81,7 @@ pub(crate) fn handle_tax_payment(world: &mut World, npc_oid: i32, amount: i64) {
 
 /// Java `Castle.getTreasury()`; 0 for an unknown castle.
 pub(crate) fn treasury(world: &World, castle_id: i32) -> i64 {
-    world
-        .castles
-        .iter()
-        .find(|c| c.id == castle_id)
-        .map_or(0, |c| c.treasury)
+    world.castle(castle_id).map_or(0, |c| c.treasury)
 }
 
 /// Java `Castle.addToTreasury(amount)` — credit tax income, paying the castle's

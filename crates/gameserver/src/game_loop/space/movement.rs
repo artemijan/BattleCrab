@@ -3,6 +3,7 @@
 //! step context (the attack target's collision radius, flying, water), the
 //! sweep itself, and the Attackable layer-jump guard.
 
+use crate::game_loop::space::distance::collision_radius;
 use data::model::movement::{MoveData, advance_route};
 
 /// What a mover's step needs from outside its own components: the collision
@@ -18,15 +19,11 @@ struct StepContext {
 /// is attacking a creature, its own otherwise. An NPC's or summon's target is
 /// its AI's (`NpcAi.target`), which a plain `moveTo` keeps.
 fn step_context(world: &crate::game_loop::world::World, id: i32) -> StepContext {
-    use data::model::components::space::Collision;
     let radius = |oid: i32| -> f64 {
         if let Some(door) = world.objects.get_component::<data::model::door::Door>(&oid) {
             return crate::game_loop::combat::door_collision_radius(world, door.door_id);
         }
-        world
-            .objects
-            .get_component::<Collision>(&oid)
-            .map_or(0.0, |c| c.radius)
+        collision_radius(world, oid)
     };
     use data::model::components::combat::{Intent, TargetRef};
     let attack_target = if world.objects.has_component::<data::model::Player>(&id) {

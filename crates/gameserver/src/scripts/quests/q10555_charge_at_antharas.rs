@@ -6,7 +6,9 @@
 //! the fight were there for the asking at any step. `AntharasNest` and its
 //! Antharas carry the quest from step 3 to 16.
 
+use crate::game_loop::quests::tables::{Cond::Finished, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quests::q10553_what_matters_more_than_ability::accept_with_hint;
 
 const STIG: i32 = 34361;
 const STIG_MACH_FRIEND: i32 = 34366;
@@ -21,7 +23,7 @@ const ULTRIAN: i32 = 34380;
 const NARITA: i32 = 34381;
 const KAYLEEN: i32 = 34382;
 const GEM_DRAGON_ANTHARAS: i32 = 24091;
-const USE_THE_ITEM_SKILL_ANTHARAS_BREATH_ON_ANTHARAS: i32 = 1718009;
+const USE_ANTHARAS_BREATH: i32 = 1718009;
 const THIS_WEAPON_WILL_GIVE_YOU_STRENGTH: i32 = 1717928;
 const EQUIP_AN_ANTHARAS_CUTTER: i32 = 1718005;
 const EQUIP_AN_ANTHARAS_SLASHER: i32 = 1718002;
@@ -109,6 +111,25 @@ const FRIENDS: [(i32, i32, i32, &str, i32); 10] = [
         EQUIP_AN_ANTHARAS_THROWER,
     ),
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(Finished("Q10554_GiftForYou"), "stig_q10555_02.htm")];
+
+const MENU_SELECT_NPCS: &[i32] = &[
+    STIG,
+    STIG_MACH_FRIEND,
+    ROIEN,
+    BROME,
+    MION,
+    TAKHUN,
+    TARIAH,
+    ELIAS,
+    ELENA,
+    ULTRIAN,
+    NARITA,
+    KAYLEEN,
+];
+
 pub struct Q10555ChargeAtAntharas;
 
 impl QuestScript for Q10555ChargeAtAntharas {
@@ -137,47 +158,15 @@ impl QuestScript for Q10555ChargeAtAntharas {
     }
 
     fn menu_select_npcs(&self) -> &[i32] {
-        &[
-            STIG,
-            STIG_MACH_FRIEND,
-            ROIEN,
-            BROME,
-            MION,
-            TAKHUN,
-            TARIAH,
-            ELIAS,
-            ELENA,
-            ULTRIAN,
-            NARITA,
-            KAYLEEN,
-        ]
+        MENU_SELECT_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (!ctx.other_quest_completed("Q10554_GiftForYou")).then(|| "stig_q10555_02.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "quest_accept" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-                ctx.send_screen_message_npc_string(
-                    USE_THE_ITEM_SKILL_ANTHARAS_BREATH_ON_ANTHARAS,
-                    2,
-                    10000,
-                );
-                Some("stig_q10555_05.htm".to_string())
-            }
-            _ => None,
-        }
+        accept_with_hint(ctx, event, "stig_q10555_05.htm", USE_ANTHARAS_BREATH)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -263,11 +252,7 @@ impl QuestScript for Q10555ChargeAtAntharas {
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
         if name == LEAVE {
             ctx.delete_npc();
-            ctx.send_screen_message_npc_string(
-                USE_THE_ITEM_SKILL_ANTHARAS_BREATH_ON_ANTHARAS,
-                2,
-                5000,
-            );
+            ctx.send_screen_message_npc_string(USE_ANTHARAS_BREATH, 2, 5000);
         }
     }
 }

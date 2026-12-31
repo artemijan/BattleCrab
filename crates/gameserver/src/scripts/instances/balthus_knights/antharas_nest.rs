@@ -163,7 +163,7 @@ const STIG_SPEAKS: &str = "stigSpeaks";
 pub const TARTI_SPEAKS: &str = "tartiSpeaks";
 const ENDS: &str = "ends";
 
-fn banner(ctx: &QuestCtx, world: i32, words: i32, ms: i32) {
+fn banner(ctx: &mut QuestCtx, world: i32, words: i32, ms: i32) {
     ctx.instance_screen_message_npc_string(world, words, TOP_CENTER, ms, false, &[]);
 }
 
@@ -792,6 +792,10 @@ fn helper(ctx: &mut QuestCtx, event: &str, npc: i32, world: i32) {
     }
 }
 
+const FIRST_TALK_NPCS: &[i32] = &[
+    STIG, HERPHAH, 34373, 34374, 34375, TAKHUN, 34377, 34378, ELENA, 34380, 34381, 34382,
+];
+
 pub struct AntharasNest;
 
 impl QuestScript for AntharasNest {
@@ -816,9 +820,7 @@ impl QuestScript for AntharasNest {
     }
 
     fn first_talk_npcs(&self) -> &[i32] {
-        &[
-            STIG, HERPHAH, 34373, 34374, 34375, TAKHUN, 34377, 34378, ELENA, 34380, 34381, 34382,
-        ]
+        FIRST_TALK_NPCS
     }
 
     fn kill_npcs(&self) -> &[i32] {

@@ -2,6 +2,13 @@
 //! `dist/game/data/scripts/quests/Q10757_QuietingTheStorm/`: Pio wants five
 //! Wind Vortexes and one Giant or Immense Windima.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, MinLevel, Race},
+    Press::{Accept, Show, ShowAndDo},
+    StartRule,
+    Step::{ExpSp, Finish, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::talk;
 use crate::scripts::quests::q10751_winds_of_fate_encounters::ERTHEIA;
@@ -19,6 +26,29 @@ const MIN_LEVEL: i32 = 24;
 const VORTEX_COUNT_VAR: &str = "VortexKillCount";
 const WINDIMA_COUNT_VAR: &str = "WindimaKillCount";
 const IMMENSE_WINDIMA_OR_GIANT_WINDIMA: i32 = 575711;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33963-00.htm"),
+    (MinLevel(MIN_LEVEL), "33963-00.htm"),
+    (
+        Finished(super::q10756_an_interdimensional_draft::QUEST_NAME),
+        "33963-00.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33963-01.htm", Show),
+    ("33963-02.htm", Show),
+    ("33963-03.htm", Show),
+    ("33963-04.htm", Show),
+    ("33963-05.htm", Accept),
+    (
+        "33963-08.html",
+        ShowAndDo(2, &[StoryReward, ExpSp(808754, 151), Finish]),
+    ),
+];
 
 pub struct Q10757QuietingTheStorm;
 
@@ -42,45 +72,13 @@ impl QuestScript for Q10757QuietingTheStorm {
         &[VORTEX, GIANT_WINDIMA, IMMENSE_WINDIMA]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA
-            || ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed(
-                crate::scripts::quests::q10756_an_interdimensional_draft::QUEST_NAME,
-            )
-        {
-            return Some("33963-00.htm".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     /// As in Java, the reward page shows even when its cond is not met.
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33963-01.htm" | "33963-02.htm" | "33963-03.htm" | "33963-04.htm" => {}
-            "33963-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33963-08.html" => {
-                if ctx.is_cond(2) {
-                    ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(808754, 151);
-                    ctx.exit_quest(false, true);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     /// Any Windima after the first only re-sets the count to 1.

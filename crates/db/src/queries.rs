@@ -16,26 +16,123 @@ use commons::util::now_millis;
 use data::model::char_data::ItemRow;
 use entities::entity;
 
-use entities::sea_orm::ActiveModelTrait;
 use entities::sea_orm::ActiveValue::Set;
-use entities::sea_orm::DatabaseConnection;
-use entities::sea_orm::DbErr;
+use entities::sea_orm::sea_query::{Expr, OnConflict};
+use entities::sea_orm::{
+    ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, DbErr,
+    EntityTrait, Insert, IntoActiveModel, Iterable, PrimaryKeyToColumn, QueryFilter, Select,
+};
+
+type PrimaryKey<A> = <<A as ActiveModelTrait>::Entity as EntityTrait>::PrimaryKey;
+type Column<A> = <<A as ActiveModelTrait>::Entity as EntityTrait>::Column;
 
 /// `characters.createDate` is a `date` column SQLite fills with `date('now')`;
 /// the entity carries it as text, so the value is formatted here.
 pub(super) fn today() -> String {
     commons::util::format_date(now_millis())
 }
-/// Runs an insert that the caller treats as best-effort, logging a failure the
-/// way the old `exec` helper did.
-pub(super) async fn insert_or_warn<A: ActiveModelTrait>(
+
+/// The rows `query` finds, each through `map`.
+pub(crate) async fn load<E: EntityTrait, R, C: FromIterator<R>>(
     db: &DatabaseConnection,
-    insert: entities::sea_orm::Insert<A>,
-) {
-    if let Err(e) = insert.exec(db).await {
-        crate::health::write_failed("insert", &e);
-    }
+    query: Select<E>,
+    map: impl FnMut(E::Model) -> R,
+) -> Result<C, DbErr> {
+    Ok(query.all(db).await?.into_iter().map(map).collect())
 }
+
+/// [`load`], empty when the table cannot be read (a minimal schema may lack
+/// it).
+pub(crate) async fn load_or_empty<E: EntityTrait, R, C: FromIterator<R> + Default>(
+    db: &DatabaseConnection,
+    query: Select<E>,
+    map: impl FnMut(E::Model) -> R,
+) -> C {
+    load(db, query, map).await.unwrap_or_default()
+}
+
+/// Inserts `row`, a `Model` or, when some columns keep their defaults, an
+/// `ActiveModel`.
+pub(crate) async fn insert<A: ActiveModelTrait>(
+    c: &impl ConnectionTrait,
+    row: impl IntoActiveModel<A>,
+) -> Result<(), DbErr> {
+    let insert = Insert::one(row.into_active_model());
+    insert.exec(c).await.map(drop)
+}
+
+/// Inserts `row`, or writes its values over the row that has its primary key.
+/// Columns that `row` leaves unset keep what they hold.
+pub(crate) async fn upsert<A: ActiveModelTrait>(
+    c: &impl ConnectionTrait,
+    row: impl IntoActiveModel<A>,
+) -> Result<(), DbErr> {
+    let row = row.into_active_model();
+    let keys = || PrimaryKey::<A>::iter().map(PrimaryKeyToColumn::into_column);
+    let values = Column::<A>::iter()
+        .filter(|&col| !row.get(col).is_not_set() && PrimaryKey::<A>::from_column(col).is_none());
+    let conflict = OnConflict::columns(keys())
+        .update_columns(values)
+        .to_owned();
+    let insert = Insert::one(row).on_conflict(conflict);
+    insert.exec(c).await.map(drop)
+}
+
+/// Inserts those of `rows` whose primary key is not taken yet.
+pub(crate) async fn insert_new<A: ActiveModelTrait>(
+    c: &impl ConnectionTrait,
+    rows: impl IntoIterator<Item = A>,
+) -> Result<(), DbErr> {
+    let conflict =
+        OnConflict::columns(PrimaryKey::<A>::iter().map(PrimaryKeyToColumn::into_column))
+            .do_nothing()
+            .to_owned();
+    let insert = Insert::many(rows).on_conflict(conflict);
+    insert.exec_without_returning(c).await.map(drop)
+}
+
+/// `UPDATE … SET cols WHERE` all of `conds`. One statement however many
+/// columns: a statement per column would make a half-applied write visible.
+///
+/// The row is not read first: the game thread holds the authoritative values,
+/// so that would be a round trip to learn what is about to be overwritten.
+pub(crate) async fn update<E: EntityTrait>(
+    c: &impl ConnectionTrait,
+    cols: impl IntoIterator<Item = (E::Column, Expr)>,
+    conds: impl IntoIterator<Item = Expr>,
+) -> Result<(), DbErr> {
+    let mut update = E::update_many();
+    for (col, value) in cols {
+        update = update.col_expr(col, value);
+    }
+    for cond in conds {
+        update = update.filter(cond);
+    }
+    update.exec(c).await.map(drop)
+}
+
+/// [`update`] on the row of a table with a one-column key.
+pub(crate) async fn update_by_id<E: EntityTrait>(
+    c: &impl ConnectionTrait,
+    id: i32,
+    cols: impl IntoIterator<Item = (E::Column, Expr)>,
+) -> Result<(), DbErr> {
+    let key = E::PrimaryKey::iter().map(|key| key.into_column().eq(id));
+    update::<E>(c, cols, key).await
+}
+
+/// `DELETE … WHERE` all of `conds`.
+pub(crate) async fn delete<E: EntityTrait>(
+    c: &impl ConnectionTrait,
+    conds: impl IntoIterator<Item = Expr>,
+) -> Result<(), DbErr> {
+    let mut delete = E::delete_many();
+    for cond in conds {
+        delete = delete.filter(cond);
+    }
+    delete.exec(c).await.map(drop)
+}
+
 /// Logs a failed fire-and-forget write, the way the old `exec` helper did.
 ///
 /// The DB thread must not stop for one bad statement: the game thread has
@@ -78,113 +175,77 @@ pub(crate) fn item_row_model(
 /// `COMMISSION` (a listing). The character load reads exactly these and the
 /// character save replaces exactly these; the other two belong to the mail
 /// and the auction house.
-pub(crate) fn character_item_rows() -> entities::sea_orm::Condition {
-    use entities::sea_orm::ColumnTrait;
-    entities::sea_orm::Condition::any()
+pub(crate) fn character_item_rows() -> Condition {
+    Condition::any()
         .add(entity::items::Column::Loc.is_null())
         .add(entity::items::Column::Loc.is_not_in(["MAIL", "COMMISSION"]))
-}
-
-/// The `ON CONFLICT (object_id)` that lets an [`item_row_model`] insert take
-/// over a row the item still has from where it was before: every column the
-/// model sets is overwritten.
-pub(crate) fn item_row_upsert() -> entities::sea_orm::sea_query::OnConflict {
-    entities::sea_orm::sea_query::OnConflict::column(entity::items::Column::ObjectId)
-        .update_columns([
-            entity::items::Column::OwnerId,
-            entity::items::Column::ItemId,
-            entity::items::Column::Count,
-            entity::items::Column::EnchantLevel,
-            entity::items::Column::Loc,
-            entity::items::Column::LocData,
-            entity::items::Column::CustomType1,
-            entity::items::Column::CustomType2,
-            entity::items::Column::ManaLeft,
-            entity::items::Column::Time,
-        ])
-        .to_owned()
 }
 
 /// The per-object rows that ride with an item wherever it is stored (Java
 /// writes them against the object id whatever the container): its
 /// augmentation, soul crystal options, elemental attributes and appearance.
 /// Each container's store replaces them for the items it writes.
-pub(crate) async fn store_item_extras<C: entities::sea_orm::ConnectionTrait>(
-    db: &C,
+pub(crate) async fn store_item_extras(
+    c: &impl ConnectionTrait,
     items: &[ItemRow],
 ) -> Result<(), DbErr> {
-    use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+    use entity::{item_elementals, item_special_abilities, item_variables, item_variations};
+    let ids = || items.iter().map(|it| it.object_id);
     // Augmentations, keyed to the item rows just written (the old statement
     // sub-selected the same set).
-    entity::item_variations::Entity::delete_many()
-        .filter(entity::item_variations::Column::ItemId.is_in(items.iter().map(|it| it.object_id)))
-        .exec(db)
-        .await?;
+    delete::<item_variations::Entity>(c, [item_variations::Column::ItemId.is_in(ids())]).await?;
     for it in items
         .iter()
         .filter(|it| it.augment_option1 != 0 || it.augment_option2 != 0)
     {
-        entity::item_variations::Entity::insert(entity::item_variations::ActiveModel {
-            item_id: Set(it.object_id),
-            mineral_id: Set(it.augment_mineral),
-            option1: Set(it.augment_option1),
-            option2: Set(it.augment_option2),
-        })
-        .exec(db)
-        .await?;
+        let row = item_variations::Model {
+            item_id: it.object_id,
+            mineral_id: it.augment_mineral,
+            option1: it.augment_option1,
+            option2: it.augment_option2,
+        };
+        insert(c, row).await?;
     }
 
     // Soul crystal options, the same way (Java `Item.updateSpecialAbilities`).
-    entity::item_special_abilities::Entity::delete_many()
-        .filter(
-            entity::item_special_abilities::Column::ObjectId
-                .is_in(items.iter().map(|it| it.object_id)),
-        )
-        .exec(db)
-        .await?;
+    let abilities = item_special_abilities::Column::ObjectId.is_in(ids());
+    delete::<item_special_abilities::Entity>(c, [abilities]).await?;
     for it in items {
         for (option_id, (r#type, position)) in ensoul_rows(it) {
-            entity::item_special_abilities::Entity::insert(
-                entity::item_special_abilities::ActiveModel {
-                    object_id: Set(it.object_id),
-                    r#type: Set(r#type),
-                    option_id: Set(option_id),
-                    position: Set(position),
-                },
-            )
-            .exec(db)
-            .await?;
+            let row = item_special_abilities::Model {
+                object_id: it.object_id,
+                r#type,
+                option_id,
+                position,
+            };
+            insert(c, row).await?;
         }
     }
 
     // Elemental attributes, the same way (Java `Item.updateItemElementals`).
-    entity::item_elementals::Entity::delete_many()
-        .filter(entity::item_elementals::Column::ItemId.is_in(items.iter().map(|it| it.object_id)))
-        .exec(db)
-        .await?;
+    delete::<item_elementals::Entity>(c, [item_elementals::Column::ItemId.is_in(ids())]).await?;
     for it in items {
-        for (element, value) in it.attributes.iter() {
-            entity::item_elementals::Entity::insert(entity::item_elementals::ActiveModel {
-                item_id: Set(it.object_id),
-                elem_type: Set(element.index() as i32),
-                elem_value: Set(value),
-            })
-            .exec(db)
-            .await?;
+        for (element, elem_value) in it.attributes.iter() {
+            let row = item_elementals::Model {
+                item_id: it.object_id,
+                elem_type: element.index() as i32,
+                elem_value,
+            };
+            insert(c, row).await?;
         }
     }
 
     // Appearance variables (Java `ItemVariables.storeMe`), the three this
     // port keeps; a zero value is not written, which reads back the same.
-    entity::item_variables::Entity::delete_many()
-        .filter(entity::item_variables::Column::Id.is_in(items.iter().map(|it| it.object_id)))
-        .filter(entity::item_variables::Column::Var.is_in([
+    let ours = [
+        item_variables::Column::Id.is_in(ids()),
+        item_variables::Column::Var.is_in([
             crate::ITEM_VAR_VISUAL_ID,
             crate::ITEM_VAR_APPEARANCE_STONE_ID,
             crate::ITEM_VAR_APPEARANCE_LIFE_TIME,
-        ]))
-        .exec(db)
-        .await?;
+        ]),
+    ];
+    delete::<item_variables::Entity>(c, ours).await?;
     for it in items {
         let a = it.appearance;
         for (var, val) in [
@@ -195,13 +256,12 @@ pub(crate) async fn store_item_extras<C: entities::sea_orm::ConnectionTrait>(
             if val == 0 {
                 continue;
             }
-            entity::item_variables::Entity::insert(entity::item_variables::ActiveModel {
-                id: Set(it.object_id),
-                var: Set(var.to_string()),
-                val: Set(val.to_string()),
-            })
-            .exec(db)
-            .await?;
+            let row = item_variables::Model {
+                id: it.object_id,
+                var: var.to_string(),
+                val: val.to_string(),
+            };
+            insert(c, row).await?;
         }
     }
     Ok(())

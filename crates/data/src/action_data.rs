@@ -111,23 +111,25 @@ impl ActionData {
         self.skill_actions.get(&skill_id).copied().unwrap_or(-1)
     }
 
+    /// The skill `action_id` is bound to, if the row's handler is `handler`.
+    fn bound_skill(&self, action_id: i32, handler: &str) -> Option<i32> {
+        let row = self.row(action_id)?;
+        (row.handler == handler).then_some(row.option)
+    }
+
     /// The skill an action id tells the servitor to cast, if it is one of the
     /// `ServitorSkillUse` bindings. 105 rows ship on this dist; 13 name a skill
     /// one of the six summonable servitors actually has, which is what makes
     /// them reachable.
     pub fn servitor_skill(&self, action_id: i32) -> Option<i32> {
-        self.row(action_id)
-            .filter(|r| r.handler == "ServitorSkillUse")
-            .map(|r| r.option)
+        self.bound_skill(action_id, "ServitorSkillUse")
     }
 
     /// The skill an action id tells the **pet** to cast (`PetSkillUse`, 57
     /// rows). Unlike the servitor bindings the option is a skill id whose
     /// *level* comes from the pet's own `PetData`, not from the row.
     pub fn pet_skill(&self, action_id: i32) -> Option<i32> {
-        self.row(action_id)
-            .filter(|r| r.handler == "PetSkillUse")
-            .map(|r| r.option)
+        self.bound_skill(action_id, "PetSkillUse")
     }
 
     #[cfg(any(test, feature = "test-support"))]

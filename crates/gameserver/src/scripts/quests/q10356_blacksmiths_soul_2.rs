@@ -6,6 +6,10 @@
 //! a quest item when the quest ended or was dropped, and the buttons worked at
 //! any step.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    NO_QUEST, StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const BLACKSMITH_MAMMON: i32 = 31126;
@@ -31,6 +35,13 @@ fn weapon(event: &str) -> Option<i32> {
     let n: usize = event.strip_prefix("SHADOW_WEAPON_")?.parse().ok()?;
     SHADOW_WEAPONS.get(n.checked_sub(1)?).copied()
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Finished("Q10355_BlacksmithsSoul1"), "31126-02.htm"),
+    (MinLevel(MAIN_LEVEL), NO_QUEST),
+];
+
 pub struct Q10356BlacksmithsSoul2;
 
 impl QuestScript for Q10356BlacksmithsSoul2 {
@@ -58,14 +69,8 @@ impl QuestScript for Q10356BlacksmithsSoul2 {
         &[IMPROVED_SHADOW_INGOT, RESEARCH_SHADOW_WEAPON]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if !ctx.other_quest_completed("Q10355_BlacksmithsSoul1") {
-            Some("31126-02.htm".to_string())
-        } else if ctx.player_level() < MAIN_LEVEL {
-            Some(ctx.no_quest_html())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -74,14 +79,7 @@ impl QuestScript for Q10356BlacksmithsSoul2 {
         }
         match event {
             "31126-01.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "31126-04.htm" if ctx.is_cond(1) => {
                 if !(ctx.quest_items_count(IMPROVED_SHADOW_INGOT) > 0) {

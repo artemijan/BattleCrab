@@ -2,6 +2,7 @@
 //! cast, retiring an exhausted stack, and the owner's weapon bonus.
 
 use super::*;
+use data::model::components::combat::ChargedShots;
 
 /// A servitor with no upkeep item is never charged.
 #[test]
@@ -149,10 +150,7 @@ fn set_template_shots(world: &mut World, npc_id: i32, soul: i32, spirit: i32) {
 }
 
 fn soulshot_charged(world: &World, summon_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<model::components::combat::ChargedShots>(&summon_oid)
-        .is_some_and(|c| c.soulshot)
+    world.comp_is::<ChargedShots>(summon_oid, |c| c.soulshot)
 }
 
 /// `Summon.getSoulShotsPerHit()` / `getSpiritShotsPerHit()`: a servitor's

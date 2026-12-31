@@ -279,16 +279,21 @@ pub fn spawn(
 }
 
 impl ControllerHandle {
+    pub(crate) async fn tell(&self, msg: Msg) {
+        let _ = self.tx.send(msg).await;
+    }
+
+    /// The controller's reply to the message `msg` builds around the reply
+    /// channel; `gone` when there is no controller to give one.
+    pub(crate) async fn ask<T>(&self, gone: T, msg: impl FnOnce(oneshot::Sender<T>) -> Msg) -> T {
+        let (reply, answer) = oneshot::channel();
+        self.tell(msg(reply)).await;
+        answer.await.unwrap_or(gone)
+    }
+
     pub async fn is_banned(&self, ip: &str) -> bool {
-        let (reply, rx) = oneshot::channel();
-        let _ = self
-            .tx
-            .send(Msg::IsBanned {
-                ip: ip.to_string(),
-                reply,
-            })
-            .await;
-        rx.await.unwrap_or(false)
+        let ip = ip.to_string();
+        self.ask(false, |reply| Msg::IsBanned { ip, reply }).await
     }
 
     /// Checks the password, then has the controller log the account in, and
@@ -361,18 +366,19 @@ impl ControllerHandle {
                     return AuthOutcome::AccessFailed;
                 }
             };
-            let (reply, rx) = oneshot::channel();
-            let _ = self
-                .tx
-                .send(Msg::TryAuthLogin {
-                    login: login.to_string(),
-                    password: CheckedPassword::new(password, stored, may_create).await,
-                    ip: ip.to_string(),
-                    kick: kick.clone(),
-                    reply,
+            let password = CheckedPassword::new(password, stored, may_create).await;
+            let outcome = self
+                .ask(Some(AuthOutcome::InvalidPassword), |reply| {
+                    Msg::TryAuthLogin {
+                        login: login.to_string(),
+                        password,
+                        ip: ip.to_string(),
+                        kick: kick.clone(),
+                        reply,
+                    }
                 })
                 .await;
-            if let Some(outcome) = rx.await.unwrap_or(Some(AuthOutcome::InvalidPassword)) {
+            if let Some(outcome) = outcome {
                 return outcome;
             }
         }
@@ -382,25 +388,17 @@ impl ControllerHandle {
     /// The connection that logged in with `key` is gone. A newer login on the
     /// account has another key and stays.
     pub async fn remove_authed_client(&self, account: &str, key: SessionKey) {
-        let _ = self
-            .tx
-            .send(Msg::RemoveAuthedClient {
-                account: account.to_string(),
-                key,
-            })
-            .await;
+        self.tell(Msg::RemoveAuthedClient {
+            account: account.to_string(),
+            key,
+        })
+        .await;
     }
 
     pub async fn session_key(&self, account: &str) -> Option<SessionKey> {
-        let (reply, rx) = oneshot::channel();
-        let _ = self
-            .tx
-            .send(Msg::GetSessionKey {
-                account: account.to_string(),
-                reply,
-            })
-            .await;
-        rx.await.ok().flatten()
+        let account = account.to_string();
+        self.ask(None, |reply| Msg::GetSessionKey { account, reply })
+            .await
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -414,10 +412,8 @@ impl ControllerHandle {
         hosts: Vec<(String, String)>,
         link: mpsc::Sender<gs_table::GsCommand>,
     ) -> Result<GsRegistration, u8> {
-        let (reply, rx) = oneshot::channel();
-        let _ = self
-            .tx
-            .send(Msg::RegisterGameServer {
+        self.ask(Err(gs_table::login_server_fail::NOT_AUTHED), |reply| {
+            Msg::RegisterGameServer {
                 desired_id,
                 accept_alternative,
                 port,
@@ -426,60 +422,17 @@ impl ControllerHandle {
                 hosts,
                 link,
                 reply,
-            })
-            .await;
-        rx.await
-            .unwrap_or(Err(gs_table::login_server_fail::NOT_AUTHED))
-    }
-
-    pub async fn gs_disconnected(&self, server_id: i32) {
-        let _ = self.tx.send(Msg::GsDisconnected { server_id }).await;
-    }
-
-    pub async fn set_server_status(&self, server_id: i32, attributes: Vec<(i32, i32)>) {
-        let _ = self
-            .tx
-            .send(Msg::SetServerStatus {
-                server_id,
-                attributes,
-            })
-            .await;
-    }
-
-    pub async fn player_in_game(&self, server_id: i32, accounts: Vec<String>) {
-        let _ = self
-            .tx
-            .send(Msg::PlayerInGame {
-                server_id,
-                accounts,
-            })
-            .await;
-    }
-
-    pub async fn player_logout(&self, server_id: i32, account: String) {
-        let _ = self.tx.send(Msg::PlayerLogout { server_id, account }).await;
-    }
-
-    pub async fn player_auth_request(&self, account: String, key: SessionKey) -> bool {
-        let (reply, rx) = oneshot::channel();
-        let _ = self
-            .tx
-            .send(Msg::PlayerAuthRequest {
-                account,
-                key,
-                reply,
-            })
-            .await;
-        rx.await.unwrap_or(false)
+            }
+        })
+        .await
     }
 
     /// Every registered game server's live state, for the internal status
     /// channel. Unlike `Controller::server_list_data` this applies no client
     /// visibility rules.
     pub async fn status_snapshot(&self) -> Vec<GameServerStatus> {
-        let (reply, rx) = oneshot::channel();
-        let _ = self.tx.send(Msg::StatusSnapshot { reply }).await;
-        rx.await.unwrap_or_default()
+        self.ask(Vec::new(), |reply| Msg::StatusSnapshot { reply })
+            .await
     }
 
     pub async fn server_list_data(
@@ -487,16 +440,12 @@ impl ControllerHandle {
         client_ip: String,
         access_level: i32,
     ) -> Vec<ServerListEntry> {
-        let (reply, rx) = oneshot::channel();
-        let _ = self
-            .tx
-            .send(Msg::ServerListData {
-                client_ip,
-                access_level,
-                reply,
-            })
-            .await;
-        rx.await.unwrap_or_default()
+        self.ask(Vec::new(), |reply| Msg::ServerListData {
+            client_ip,
+            access_level,
+            reply,
+        })
+        .await
     }
 
     pub async fn is_login_possible(
@@ -506,55 +455,26 @@ impl ControllerHandle {
         account: String,
         last_server: i32,
     ) -> bool {
-        let (reply, rx) = oneshot::channel();
-        let _ = self
-            .tx
-            .send(Msg::IsLoginPossible {
-                server_id,
-                access_level,
-                account,
-                last_server,
-                reply,
-            })
-            .await;
-        rx.await.unwrap_or(false)
-    }
-
-    pub async fn set_characters_on_server(&self, server_id: i32, account: String, chars: i32) {
-        let _ = self
-            .tx
-            .send(Msg::SetCharactersOnServer {
-                server_id,
-                account,
-                chars,
-            })
-            .await;
+        self.ask(false, |reply| Msg::IsLoginPossible {
+            server_id,
+            access_level,
+            account,
+            last_server,
+            reply,
+        })
+        .await
     }
 
     /// `(all_expected_servers_replied, counts)` for the account. The caller
     /// (ServerList) polls this, sleeping between tries, until the first element
     /// is `true` or its own timeout elapses — then sends whatever counts it has.
     pub async fn chars_on_servers(&self, account: &str) -> (bool, Option<HashMap<i32, i32>>) {
-        let (reply, rx) = oneshot::channel();
-        let _ = self
-            .tx
-            .send(Msg::GetCharsOnServers {
-                account: account.to_string(),
-                reply,
-            })
-            .await;
-        rx.await.unwrap_or((true, None))
-    }
-
-    pub async fn temp_ban(&self, account: String, ip: String, ban_time: i64) {
-        let _ = self
-            .tx
-            .send(Msg::TempBan {
-                account,
-                ip,
-                ban_time,
-            })
-            .await;
+        let account = account.to_string();
+        self.ask((true, None), |reply| Msg::GetCharsOnServers {
+            account,
+            reply,
+        })
+        .await
     }
 
     /// `ChangePassword.java`. Runs in a task of its own: the caller is the game
@@ -841,9 +761,11 @@ impl Controller {
                     _ => false,
                 };
                 if possible && last_server != server_id {
-                    let _ =
-                        entities::repo::accounts::set_last_server(&self.db, &account, server_id)
-                            .await;
+                    let columns = [(
+                        entities::entity::accounts::Column::LastServer,
+                        server_id.into(),
+                    )];
+                    let _ = entities::repo::accounts::set(&self.db, &account, columns).await;
                 }
                 let _ = reply.send(possible);
             }

@@ -12,7 +12,6 @@ use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
 use data::model::components::space::Position;
-use data::model::components::stats::Vitals;
 use data::model::npc::AggroList;
 use data::model::npc::NpcAi;
 use data::npc_data::AiType;
@@ -86,12 +85,7 @@ pub(super) fn crowded_on(
         .npcs_visible_from(region)
         .into_iter()
         .filter(|&other| other != npc_oid && other != target_oid)
-        .filter(|&other| {
-            world
-                .objects
-                .get_component::<Vitals>(&other)
-                .is_some_and(|v| !v.dead)
-        })
+        .filter(|&other| !crate::game_loop::helpers::is_dead(world, other))
         .any(|other| {
             world
                 .objects

@@ -4,8 +4,14 @@
 //! and 102. F176 on the start button. F237: the reward button paid at any
 //! step.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{MaxLevel, MinLevel},
+    DONE_FOR_TODAY, NO_QUEST, StartRule, TalkPage,
+    When::{At, Created, DoneToday, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
+use crate::scripts::quest_kinds::kills;
 
 const BELOA: i32 = 34227;
 const WANDERING_OF_DIMENSION: i32 = 23755;
@@ -16,6 +22,20 @@ const BELOAS_SUPPLY_ITEMS: i32 = 47043;
 const REMNANT_OF_THE_RIFT: i32 = 46787;
 const MIN_LEVEL: i32 = 95;
 const MAX_LEVEL: i32 = 102;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34227-00.html"),
+    (MaxLevel(MAX_LEVEL), NO_QUEST),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, DONE_FOR_TODAY),
+    (ANY, Created, "34227-01.htm"),
+    (ANY, At(1), "34227-05.html"),
+    (ANY, Started, "34227-06.html"),
+];
 
 pub struct Q0092630DaySearchOperation;
 
@@ -52,14 +72,8 @@ impl QuestScript for Q0092630DaySearchOperation {
         &[SPIRIT_FRAGMENTS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("34227-00.html".to_string())
-        } else if ctx.player_level() > MAX_LEVEL {
-            Some(ctx.no_quest_html())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -69,14 +83,7 @@ impl QuestScript for Q0092630DaySearchOperation {
         match event {
             "34227-02.htm" | "34227-03.htm" => {}
             "34227-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "34227-07.html" if ctx.is_cond(2) && ctx.player_level() >= MIN_LEVEL => {
                 ctx.give_items(REMNANT_OF_THE_RIFT, 1);
@@ -89,32 +96,11 @@ impl QuestScript for Q0092630DaySearchOperation {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "34227-01.htm",
-            (_, 1) if ctx.is_started() => "34227-05.html",
-            (_, _) if ctx.is_started() => "34227-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() {
-            return;
-        }
-        if ctx.is_cond(1) && ctx.give_item_randomly(SPIRIT_FRAGMENTS, 1, 100, 1.0, true) {
-            ctx.set_cond(2, true);
-        }
+        kills::collect(ctx, 1, (SPIRIT_FRAGMENTS, 100, 1.0), true);
     }
 }

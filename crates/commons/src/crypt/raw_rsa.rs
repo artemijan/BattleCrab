@@ -48,14 +48,24 @@ impl RawRsaKeyPair {
 
     /// Raw block decrypt: `block^d mod n`, output zero-padded to block size.
     pub fn decrypt_raw(&self, block: &[u8]) -> Vec<u8> {
-        let c = BigUint::from_bytes_be(block);
-        let m = c.modpow(&self.d, &self.n);
-        let bytes = m.to_bytes_be();
-        let mut out = vec![0u8; self.block_size.max(bytes.len())];
-        let start = out.len() - bytes.len();
-        out[start..].copy_from_slice(&bytes);
-        out
+        modpow_padded(block, &self.d, &self.n, self.block_size)
     }
+}
+
+/// `block^exponent mod modulus`, big-endian, left-padded with zeros to
+/// `size` bytes: `RSA/ECB/nopadding` in either direction.
+pub(super) fn modpow_padded(
+    block: &[u8],
+    exponent: &BigUint,
+    modulus: &BigUint,
+    size: usize,
+) -> Vec<u8> {
+    let bytes = BigUint::from_bytes_be(block)
+        .modpow(exponent, modulus)
+        .to_bytes_be();
+    let mut out = vec![0; size.saturating_sub(bytes.len())];
+    out.extend(bytes);
+    out
 }
 
 #[cfg(test)]

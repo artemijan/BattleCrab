@@ -74,23 +74,11 @@ pub(super) fn admin_zone_build(
 }
 
 fn builder_mut(world: &mut World, object_id: i32) -> &mut ZoneBuilder {
-    if !world.objects.has_component::<ZoneBuilder>(&object_id) {
-        world
-            .objects
-            .add_components(&object_id, ZoneBuilder::default());
-    }
-    world
-        .objects
-        .get_component_mut::<ZoneBuilder>(&object_id)
-        .expect("just inserted")
+    super::gm_state(world, object_id)
 }
 
 fn points_of(world: &World, object_id: i32) -> Vec<(i32, i32, i32)> {
-    world
-        .objects
-        .get_component::<ZoneBuilder>(&object_id)
-        .map(|b| b.points.clone())
-        .unwrap_or_default()
+    world.comp_or(object_id, Vec::new(), |b: &ZoneBuilder| b.points.clone())
 }
 
 /// `AdminZoneBuild.sendHtml`.

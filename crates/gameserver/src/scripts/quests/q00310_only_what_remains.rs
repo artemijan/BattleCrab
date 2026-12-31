@@ -5,6 +5,10 @@
 //! 500 trade for a Grow Accelerator and a Multi-Colored Jewel. F176: the
 //! start button checked nothing; the port checks state, level and 240.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -38,6 +42,15 @@ const MOBS: [(i32, i32); 17] = [
     (22633, 638),
 ];
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32640-00.htm"),
+    (
+        Finished(super::q00240_im_the_only_one_you_can_trust::QUEST_NAME),
+        "32640-00.htm",
+    ),
+];
+
 pub struct Q00310OnlyWhatRemains;
 
 impl QuestScript for Q00310OnlyWhatRemains {
@@ -63,12 +76,8 @@ impl QuestScript for Q00310OnlyWhatRemains {
         &[DIRTY_BEAD]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let ready = ctx.player_level() >= MIN_LEVEL
-            && ctx.other_quest_completed(
-                crate::scripts::quests::q00240_im_the_only_one_you_can_trust::QUEST_NAME,
-            );
-        (!ready).then(|| "32640-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -77,14 +86,7 @@ impl QuestScript for Q00310OnlyWhatRemains {
         }
         match event {
             "32640-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32640-quit.html" => ctx.exit_quest(true, true),
             "32640-02.htm" | "32640-03.htm" | "32640-05.html" | "32640-06.html"

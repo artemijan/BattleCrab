@@ -1,9 +1,7 @@
 //! `CeremonyOfChaos.ini`.
 
 use crate::config::common::parse_tuples_separated_by_semicolon;
-use commons::config::PropertiesParser;
-
-const FILE: &str = "config/CeremonyOfChaos.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CeremonyOfChaosConfig {
@@ -41,12 +39,10 @@ impl Default for CeremonyOfChaosConfig {
     }
 }
 
-impl CeremonyOfChaosConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, FILE))
-    }
+impl IniSection for CeremonyOfChaosConfig {
+    const FILE: &'static str = "config/CeremonyOfChaos.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         let items = |key: &str, default: &str| -> Vec<(i32, i64)> {
             parse_tuples_separated_by_semicolon(&p.get_string(key, default))
@@ -54,9 +50,8 @@ impl CeremonyOfChaosConfig {
         let count = |key: &str, default: usize| p.get_int(key, default as i32).max(1) as usize;
         Self {
             competition_days: p
-                .get_string("CoCCompetitionDays", "3,4,5")
-                .split(',')
-                .filter_map(|day| day.trim().parse::<i64>().ok())
+                .get_list::<i64, Vec<_>>("CoCCompetitionDays", "3,4,5", ',')
+                .into_iter()
                 .map(|day| day - 1)
                 .collect(),
             start_hour: i64::from(p.get_int("CoCStartTime", d.start_hour as i32)),

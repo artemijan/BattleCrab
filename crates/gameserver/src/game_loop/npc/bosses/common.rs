@@ -1,5 +1,6 @@
-use crate::game_loop::helpers::{instance_of, is_dead, send_sm_bare_to_player};
+use crate::game_loop::helpers::{in_zone, instance_of, is_dead, send_sm_bare_to_player};
 use crate::game_loop::world::World;
+use data::model::components::space::Position;
 use network::server_packets::sm_ids;
 pub(crate) fn maybe_distance_too_far(world: &World, player_object_id: i32) {
     send_sm_bare_to_player(
@@ -44,7 +45,7 @@ pub(crate) fn npcs_in_zone(world: &World, zone_id: i32) -> Vec<i32> {
         .values()
         .flatten()
         .copied()
-        .filter(|oid| crate::game_loop::helpers::in_zone(world, *oid, zone))
+        .filter(|oid| in_zone(world, *oid, zone))
         .collect()
 }
 
@@ -52,17 +53,8 @@ pub(crate) fn npcs_in_zone(world: &World, zone_id: i32) -> Vec<i32> {
 /// loaded (minimal test worlds) — the dist always carries these zones, so the
 /// gates keyed on this never misfire in production.
 pub(crate) fn in_boss_zone(world: &World, zone_id: i32, oid: i32) -> bool {
-    let Some(pos) = world
-        .objects
-        .get_component::<data::model::components::space::Position>(&oid)
-    else {
-        return false;
-    };
-    world
-        .data
-        .zone_data
-        .by_id(zone_id)
-        .is_none_or(|z| z.contains(pos.x, pos.y, pos.z))
+    let zone = world.data.zone_data.by_id(zone_id);
+    world.has::<Position>(oid) && zone.is_none_or(|z| in_zone(world, oid, z))
 }
 
 /// The strict variant of [`in_boss_zone`]: a missing zone row counts as
@@ -70,17 +62,8 @@ pub(crate) fn in_boss_zone(world: &World, zone_id: i32, oid: i32) -> bool {
 /// where falling open would punish nobody but falling closed must not punish
 /// everybody in a world that genuinely has the zone.
 pub(crate) fn in_boss_zone_strict(world: &World, zone_id: i32, oid: i32) -> bool {
-    let Some(pos) = world
-        .objects
-        .get_component::<data::model::components::space::Position>(&oid)
-    else {
-        return false;
-    };
-    world
-        .data
-        .zone_data
-        .by_id(zone_id)
-        .is_some_and(|z| z.contains(pos.x, pos.y, pos.z))
+    let zone = world.data.zone_data.by_id(zone_id);
+    zone.is_some_and(|z| in_zone(world, oid, z))
 }
 
 /// The `npc_id`s alive in the open world (no instance).

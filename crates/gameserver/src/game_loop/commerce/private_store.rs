@@ -9,8 +9,8 @@
 //! and its title rides `ExPrivateStoreSetWholeMsg` instead of
 //! `PrivateStoreMsgSell`. Manufacture (workshop) stores belong to `crafting`.
 
-use crate::game_loop::helpers::player_of;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::helpers::{is_dead, player_of};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use data::model::components::commerce::{PrivateStore, StoreItem};
@@ -65,13 +65,10 @@ fn offered(world: &World, owner: i32, s: &StoreItem) -> ItemInstance {
 /// Java `Player.isInStoreMode()`: a private store (sell, buy, package sell or
 /// manufacture) is open.
 pub(crate) fn in_store_mode(world: &World, player: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::Player>(&player)
-        .is_some_and(|p| p.store_type != 0)
+    store_type(world, player) != 0
 }
 
-fn store_type(world: &World, owner: i32) -> u8 {
+pub(crate) fn store_type(world: &World, owner: i32) -> u8 {
     world
         .objects
         .get_component::<data::model::Player>(&owner)
@@ -90,13 +87,6 @@ fn set_store_type(world: &mut World, owner: i32, store_type: u8) {
     if store_type == 0 {
         super::offline_trade::on_store_type_cleared(world, owner);
     }
-}
-
-fn is_alike_dead(world: &World, owner: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::stats::Vitals>(&owner)
-        .is_none_or(|v| v.dead)
 }
 
 /// Java `TradeList.updateItems()` on the sell list: a line whose item left the
@@ -222,13 +212,7 @@ fn store_limit(world: &World, owner: i32, sell: bool) -> i32 {
             cfg.max_pvtstore_buy_slots_other,
         ),
     };
-    let bonus = world
-        .objects
-        .get_component::<data::model::components::stats::StatModifiers>(&owner)
-        .map_or(0, |m| {
-            data::model::stat_finalize::finalize(m, stat, 0.0) as i32
-        });
-    base + bonus
+    base + crate::game_loop::helpers::stat_value(world, owner, stat, 0.0) as i32
 }
 
 /// Java's store close (`RequestPrivateStoreQuitSell` / `QuitBuy`, a hit
@@ -369,16 +353,11 @@ fn send_purchase_messages(
     crate::game_loop::helpers::send_to_player(world, buyer_side, to_buyer);
 }
 
-/// What both store requests do once a store's list is empty: Java
-/// `setPrivateStoreType(NONE)` (which also ends an unattended shop under
+/// A store closed because its list is empty, or a workshop its owner closes:
+/// Java `setPrivateStoreType(NONE)` (which also ends an unattended shop under
 /// `OfflineDisconnectFinished`) and `broadcastUserInfo`.
-fn store_sold_out(world: &mut World, owner: i32) {
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<data::model::Player>(&owner)
-    {
-        p.store_type = 0;
-    }
+pub(crate) fn close_store(world: &mut World, owner: i32) {
+    world.comp_edit(owner, |p: &mut data::model::Player| p.store_type = 0);
     crate::game_loop::character::player_info::broadcast_user_info(world, owner);
     super::offline_trade::on_store_type_cleared(world, owner);
 }
@@ -584,7 +563,7 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
     }
     // `isInsideZone(ZoneId.NO_STORE)`: the callers send its message.
     !in_no_store_zone(world, owner)
-        && !is_alike_dead(world, owner)
+        && !is_dead(world, owner)
         && !world
             .objects
             .get_component::<data::model::Player>(&owner)

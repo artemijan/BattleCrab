@@ -307,47 +307,38 @@ pub(crate) fn handle_script_timer(
 }
 
 impl QuestCtx<'_> {
+    fn start_timer(&mut self, event: &str, ms: u64, (npc, player): (i32, i32), repeating: bool) {
+        self.act(|ctx| {
+            let script = ctx.script.name();
+            add(ctx.world, script, event, ms, npc, player, repeating);
+        });
+    }
+
     /// `getTimers().addTimer(event, time, npc, player)`.
     pub fn add_timer(&mut self, event: &str, delay_ms: u64, npc: i32, player: i32) {
-        if self.simulated {
-            return;
+        self.start_timer(event, delay_ms, (npc, player), false);
+    }
+
+    /// Several timers on one npc, for no player.
+    pub fn add_npc_timers(&mut self, npc: i32, timers: &[(&str, u64)]) {
+        for &(event, delay_ms) in timers {
+            self.add_timer(event, delay_ms, npc, 0);
         }
-        add(
-            self.world,
-            self.script.name(),
-            event,
-            delay_ms,
-            npc,
-            player,
-            false,
-        );
     }
 
     /// `getTimers().addRepeatingTimer(event, time, npc, player)`.
     pub fn add_repeating_timer(&mut self, event: &str, period_ms: u64, npc: i32, player: i32) {
-        if self.simulated {
-            return;
-        }
-        add(
-            self.world,
-            self.script.name(),
-            event,
-            period_ms,
-            npc,
-            player,
-            true,
-        );
+        self.start_timer(event, period_ms, (npc, player), true);
     }
 
     /// `getTimers().cancelTimer(event, npc, player)`.
     pub fn cancel_timer(&mut self, event: &str, npc: i32, player: i32) {
-        if self.simulated {
-            return;
-        }
-        self.world
-            .script_timers
-            .0
-            .remove(&(self.script.name(), event.to_string(), npc, player));
+        self.act(|ctx| {
+            ctx.world
+                .script_timers
+                .0
+                .remove(&(ctx.script.name(), event.to_string(), npc, player))
+        });
     }
 
     /// `getTimers().hasTimer(event, npc, player)`.

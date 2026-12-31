@@ -101,6 +101,10 @@ memmap2 = "0.9.11"
 # trait would push a `use` onto every call site for no gain — the generated
 # methods are inherent.
 enum-ordinalize = { version = "4.4.2", default-features = false, features = ["derive"] }
+# The name half of the same enums: the datapack, the config files and the
+# database store Java's `name()`. `EnumString` gives `parse()`, `IntoStaticStr`
+# with `const_into_str` gives `into_str()`, both from the declaration.
+strum = { version = "0.28.0", default-features = false, features = ["derive"] }
 # Replaces the system allocator in the game server. The game thread is
 # allocation-heavy and single-threaded, which is exactly mimalloc's shape.
 mimalloc = "0.1.52"

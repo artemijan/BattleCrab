@@ -13,31 +13,15 @@ use network::server_packets::{self, SmParam, sm_ids};
 /// `(int) getStat().getValue(Stat.MAX_SOULS, 0)` — base 0, raised only by
 /// `SoulEating`'s pump.
 pub(crate) fn max_souls(world: &World, player_oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<data::model::components::stats::StatModifiers>(&player_oid)
-        .map_or(0.0, |m| {
-            data::model::stat_finalize::finalize(m, Stat::MaxSouls, 0.0)
-        }) as i32
+    helpers::stat_value(world, player_oid, Stat::MaxSouls, 0.0) as i32
 }
 
 pub(crate) fn charged_souls(world: &World, player_oid: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .map_or(0, |p| p.souls)
+    world.comp_or(player_oid, 0, |p: &Player| p.souls)
 }
 
 fn set_souls(world: &mut World, player_oid: i32, souls: i32) {
-    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
-        p.souls = souls;
-    }
-}
-
-fn send_etc_status_update(world: &World, player_oid: i32) {
-    if let Some(client_id) = helpers::client_for_player(world, player_oid) {
-        helpers::send_etc_status_update(world, client_id, player_oid);
-    }
+    world.comp_edit(player_oid, |p: &mut Player| p.souls = souls);
 }
 
 /// `restartSoulTask` / `stopSoulTask`: the bump invalidates the pending
@@ -72,7 +56,7 @@ pub(crate) fn increase_souls(world: &mut World, player_oid: i32, count: i32) {
         );
     }
     arm_soul_decay(world, player_oid, true);
-    send_etc_status_update(world, player_oid);
+    helpers::send_etc_status_update(world, player_oid);
 }
 
 /// `Player.decreaseSouls` — floors at 0 and, unlike `decreaseCharges`, never
@@ -81,25 +65,13 @@ pub(crate) fn decrease_souls(world: &mut World, player_oid: i32, count: i32) {
     let souls = (charged_souls(world, player_oid) - count).max(0);
     set_souls(world, player_oid, souls);
     arm_soul_decay(world, player_oid, souls != 0);
-    send_etc_status_update(world, player_oid);
+    helpers::send_etc_status_update(world, player_oid);
 }
 
 /// `Player.clearSouls`.
 pub(crate) fn clear_souls(world: &mut World, player_oid: i32) {
-    set_souls(world, player_oid, 0);
-    arm_soul_decay(world, player_oid, false);
-    send_etc_status_update(world, player_oid);
-}
-
-/// `ResetSoulsTask.run` → `clearSouls`, unless a later change replaced it.
-pub(crate) fn reset_souls(world: &mut World, player_oid: i32, seq: u64) {
-    let stale = world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_none_or(|p| p.souls_seq != seq);
-    if !stale {
-        clear_souls(world, player_oid);
-    }
+    let all = charged_souls(world, player_oid);
+    decrease_souls(world, player_oid, all);
 }
 
 /// `FocusSouls.instant`: `charge` more souls, up to `MAX_SOULS`.

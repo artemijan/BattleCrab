@@ -73,13 +73,10 @@ pub(super) fn store_manor(world: &World, castle_id: i32) {
                 .manor
                 .seed_production(castle_id, next_period)
                 .iter()
-                .map(|sp| db::ManorProductionRow {
+                .map(|line| db::ManorRow {
                     castle_id,
-                    seed_id: sp.seed_id,
-                    amount: sp.amount,
-                    start_amount: sp.start_amount,
-                    price: sp.price,
                     next_period,
+                    line: line.clone(),
                 }),
         );
         procure.extend(
@@ -87,14 +84,10 @@ pub(super) fn store_manor(world: &World, castle_id: i32) {
                 .manor
                 .crop_procure(castle_id, next_period)
                 .iter()
-                .map(|cp| db::ManorProcureRow {
+                .map(|line| db::ManorRow {
                     castle_id,
-                    crop_id: cp.crop_id,
-                    amount: cp.amount,
-                    start_amount: cp.start_amount,
-                    price: cp.price,
-                    reward_type: cp.reward_type,
                     next_period,
+                    line: line.clone(),
                 }),
         );
     }

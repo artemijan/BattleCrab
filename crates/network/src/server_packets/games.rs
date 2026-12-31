@@ -1,8 +1,11 @@
 //! Packets for the "games" managers — the Monster Race board/animation
 //! (`MonRaceInfo`, G26.5).
 
-use super::{ex, opcodes};
-use commons::network::PacketWriter;
+use super::opcodes;
+use commons::network::{
+    Field::{I32, Str, U8},
+    Opcode, PacketWriter,
+};
 
 /// `ServerPackets.EX_BLOCK_UP_SET_LIST` — Handy's Block Checker lobby.
 const EX_BLOCK_UP_SET_LIST: i16 = 0x98;
@@ -17,7 +20,7 @@ pub fn ex_cube_game_team_list(
     red: &[(i32, String)],
     blue: &[(i32, String)],
 ) -> Vec<u8> {
-    let mut w = ex(EX_BLOCK_UP_SET_LIST);
+    let mut w = EX_BLOCK_UP_SET_LIST.writer();
     w.write_i32(0);
     w.write_i32(arena - 1);
     w.write_i32(-1);
@@ -33,55 +36,32 @@ pub fn ex_cube_game_team_list(
 
 /// `ExCubeGameAddPlayer`.
 pub fn ex_cube_game_add_player(oid: i32, name: &str, red: bool) -> Vec<u8> {
-    let mut w = ex(EX_BLOCK_UP_SET_LIST);
-    w.write_i32(1);
-    w.write_i32(-1);
-    w.write_i32(red as i32);
-    w.write_i32(oid);
-    w.write_string(name);
-    w.into_bytes()
+    EX_BLOCK_UP_SET_LIST.packet(&[I32(1), I32(-1), I32(red as i32), I32(oid), Str(name)])
 }
 
 /// `ExCubeGameRemovePlayer`.
 pub fn ex_cube_game_remove_player(oid: i32, red: bool) -> Vec<u8> {
-    let mut w = ex(EX_BLOCK_UP_SET_LIST);
-    w.write_i32(2);
-    w.write_i32(-1);
-    w.write_i32(red as i32);
-    w.write_i32(oid);
-    w.into_bytes()
+    EX_BLOCK_UP_SET_LIST.ints(&[2, -1, red as i32, oid])
 }
 
 /// `ExCubeGameChangeTimeToStart`.
 pub fn ex_cube_game_change_time_to_start(seconds: i32) -> Vec<u8> {
-    let mut w = ex(EX_BLOCK_UP_SET_LIST);
-    w.write_i32(3);
-    w.write_i32(seconds);
-    w.into_bytes()
+    EX_BLOCK_UP_SET_LIST.ints(&[3, seconds])
 }
 
 /// `ExCubeGameRequestReady`.
 pub fn ex_cube_game_request_ready() -> Vec<u8> {
-    let mut w = ex(EX_BLOCK_UP_SET_LIST);
-    w.write_i32(4);
-    w.into_bytes()
+    EX_BLOCK_UP_SET_LIST.ints(&[4])
 }
 
 /// `ExCubeGameChangeTeam`.
 pub fn ex_cube_game_change_team(oid: i32, from_red: bool) -> Vec<u8> {
-    let mut w = ex(EX_BLOCK_UP_SET_LIST);
-    w.write_i32(5);
-    w.write_i32(oid);
-    w.write_i32(from_red as i32);
-    w.write_i32(!from_red as i32);
-    w.into_bytes()
+    EX_BLOCK_UP_SET_LIST.ints(&[5, oid, from_red as i32, !from_red as i32])
 }
 
 /// `ExCubeGameCloseUI`.
 pub fn ex_cube_game_close_ui() -> Vec<u8> {
-    let mut w = ex(EX_BLOCK_UP_SET_LIST);
-    w.write_i32(-1);
-    w.into_bytes()
+    EX_BLOCK_UP_SET_LIST.ints(&[-1])
 }
 
 /// `ExCubeGameExtendedChangePoints`: the scores plus one player's own.
@@ -93,34 +73,25 @@ pub fn ex_cube_game_extended_change_points(
     oid: i32,
     player_points: i32,
 ) -> Vec<u8> {
-    let mut w = ex(EX_BLOCK_UP_SET_STATE);
-    w.write_i32(0);
-    w.write_i32(time_left);
-    w.write_i32(blue_points);
-    w.write_i32(red_points);
-    w.write_i32(red as i32);
-    w.write_i32(oid);
-    w.write_i32(player_points);
-    w.into_bytes()
+    EX_BLOCK_UP_SET_STATE.ints(&[
+        0,
+        time_left,
+        blue_points,
+        red_points,
+        red as i32,
+        oid,
+        player_points,
+    ])
 }
 
 /// `ExCubeGameEnd`.
 pub fn ex_cube_game_end(red_won: bool) -> Vec<u8> {
-    let mut w = ex(EX_BLOCK_UP_SET_STATE);
-    w.write_i32(1);
-    w.write_i32(red_won as i32);
-    w.write_i32(0);
-    w.into_bytes()
+    EX_BLOCK_UP_SET_STATE.ints(&[1, red_won as i32, 0])
 }
 
 /// `ExCubeGameChangePoints`.
 pub fn ex_cube_game_change_points(time_left: i32, blue_points: i32, red_points: i32) -> Vec<u8> {
-    let mut w = ex(EX_BLOCK_UP_SET_STATE);
-    w.write_i32(2);
-    w.write_i32(time_left);
-    w.write_i32(blue_points);
-    w.write_i32(red_points);
-    w.into_bytes()
+    EX_BLOCK_UP_SET_STATE.ints(&[2, time_left, blue_points, red_points])
 }
 
 /// `MonRaceInfo(code1, code2, monsters, speeds)` — the Derby Track board and
@@ -135,8 +106,7 @@ pub fn mon_race_info(
     monsters: &[(i32, i32, f64, f64); 8],
     speeds: &[[i32; 20]; 8],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::MON_RACE_INFO);
+    let mut w = opcodes::MON_RACE_INFO.writer();
     w.write_i32(code1);
     w.write_i32(code2);
     w.write_i32(8);
@@ -163,23 +133,14 @@ pub fn mon_race_info(
 /// `ExCursedWeaponList` — every cursed-weapon item id the server knows (the
 /// client's window uses it to label the entries).
 pub fn ex_cursed_weapon_list(item_ids: &[i32]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_CURSED_WEAPON_LIST);
-    w.write_i32(item_ids.len() as i32);
-    for id in item_ids {
-        w.write_i32(*id);
-    }
-    w.into_bytes()
+    opcodes::EX_CURSED_WEAPON_LIST.rows(item_ids, |&id| [I32(id)])
 }
 
 /// `ExCursedWeaponLocation` — one entry per *live* cursed weapon: its item id,
 /// whether it is currently wielded (`1`) or lying on the ground (`0`), and
 /// where. Java sends nothing at all when the list is empty.
 pub fn ex_cursed_weapon_location(entries: &[(i32, i32, i32, i32, i32)]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_CURSED_WEAPON_LOCATION);
+    let mut w = opcodes::EX_CURSED_WEAPON_LOCATION.writer();
     w.write_i32(entries.len() as i32);
     for (item_id, activated, x, y, z) in entries {
         w.write_i32(*item_id);
@@ -193,19 +154,17 @@ pub fn ex_cursed_weapon_location(entries: &[(i32, i32, i32, i32, i32)]) -> Vec<u
 
 /// `ExCuriousHouseState`: 0 idle, 1 registration, 2 registered, 3 starting.
 pub fn ex_curious_house_state(state: i32) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_STATE);
-    w.write_i32(state);
-    w.into_bytes()
+    opcodes::EX_CURIOUS_HOUSE_STATE.ints(&[state])
 }
 
 /// `ExCuriousHouseEnter`
 pub fn ex_curious_house_enter() -> Vec<u8> {
-    super::ex(opcodes::EX_CURIOUS_HOUSE_ENTER).into_bytes()
+    opcodes::EX_CURIOUS_HOUSE_ENTER.packet(&[])
 }
 
 /// `ExCuriousHouseLeave`
 pub fn ex_curious_house_leave() -> Vec<u8> {
-    super::ex(opcodes::EX_CURIOUS_HOUSE_LEAVE).into_bytes()
+    opcodes::EX_CURIOUS_HOUSE_LEAVE.packet(&[])
 }
 
 /// A challenger's bars in the Ceremony of Chaos.
@@ -229,7 +188,7 @@ impl CuriousMember {
 
 /// `ExCuriousHouseMemberList`
 pub fn ex_curious_house_member_list(max_players: i32, members: &[CuriousMember]) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_MEMBER_LIST);
+    let mut w = opcodes::EX_CURIOUS_HOUSE_MEMBER_LIST.writer();
     w.write_i32(0); // arena
     w.write_i32(max_players);
     w.write_i32(members.len() as i32);
@@ -243,7 +202,7 @@ pub fn ex_curious_house_member_list(max_players: i32, members: &[CuriousMember])
 
 /// `ExCuriousHouseMemberUpdate`
 pub fn ex_curious_house_member_update(member: &CuriousMember) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_MEMBER_UPDATE);
+    let mut w = opcodes::EX_CURIOUS_HOUSE_MEMBER_UPDATE.writer();
     w.write_i32(member.object_id);
     member.write_bars(&mut w);
     w.into_bytes()
@@ -251,9 +210,7 @@ pub fn ex_curious_house_member_update(member: &CuriousMember) -> Vec<u8> {
 
 /// `ExCuriousHouseRemainTime`, in seconds.
 pub fn ex_curious_house_remain_time(time: i32) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_REMAIN_TIME);
-    w.write_i32(time);
-    w.into_bytes()
+    opcodes::EX_CURIOUS_HOUSE_REMAIN_TIME.ints(&[time])
 }
 
 /// `ExCuriousHouseResult`: 0 a tie, 1 won, 2 lost; then the winners with
@@ -264,7 +221,7 @@ pub fn ex_curious_house_result(
     winners: &[(i32, i32, i32)],
     time: i32,
 ) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_RESULT);
+    let mut w = opcodes::EX_CURIOUS_HOUSE_RESULT.writer();
     w.write_i32(0); // arena
     w.write_i16(result);
     w.write_i32(max_players);
@@ -281,9 +238,7 @@ pub fn ex_curious_house_result(
 
 /// `ExCuriousHouseObserveMode`: the byte is 0 while watching.
 pub fn ex_curious_house_observe_mode(watching: bool) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_CURIOUS_HOUSE_OBSERVE_MODE);
-    w.write_u8(u8::from(!watching));
-    w.into_bytes()
+    opcodes::EX_CURIOUS_HOUSE_OBSERVE_MODE.packet(&[U8(u8::from(!watching))])
 }
 
 /// Port of `serverpackets/ExBrLoadEventTopRankers` — the event ranking
@@ -295,7 +250,7 @@ pub fn ex_br_load_event_top_rankers(
     best_score: i32,
     my_score: i32,
 ) -> Vec<u8> {
-    let mut w = ex(opcodes::EX_BR_LOAD_EVENT_TOP_RANKERS);
+    let mut w = opcodes::EX_BR_LOAD_EVENT_TOP_RANKERS.writer();
     for v in [event_id, day, count, best_score, my_score] {
         w.write_i32(v);
     }

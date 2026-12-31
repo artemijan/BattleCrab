@@ -32,6 +32,7 @@
 //!   that nothing outside `Config.java` reads, in Java as much as here.
 
 use commons::config::PropertiesParser;
+use commons::util::parse_list;
 
 /// Matches Java's constant, and is **datapack-relative**: `Config::load_from`
 /// joins it onto the datapack root.
@@ -173,7 +174,7 @@ impl ServerConfig {
         let db = PropertiesParser::load_rel(root, DATABASE_CONFIG_FILE);
         let threads = PropertiesParser::load_rel(root, THREADS_CONFIG_FILE);
 
-        let protocol_list = split_ints(
+        let protocol_list = parse_list(
             &p.get_string("AllowedProtocolRevisions", "603;606;607"),
             ';',
         );
@@ -182,7 +183,7 @@ impl ServerConfig {
             .split(',')
             .map(|s| s.trim().to_string())
             .collect();
-        let server_restart_days = split_ints(p.get_string("ServerRestartDays", "").trim(), ',');
+        let server_restart_days = parse_list(p.get_string("ServerRestartDays", "").trim(), ',');
 
         Self {
             gameserver_hostname: p.get_string("GameserverHostname", "0.0.0.0"),
@@ -236,14 +237,6 @@ impl ServerConfig {
             precautionary_restart_delay: p.get_int("PrecautionaryRestartDelay", 60) * 1000,
         }
     }
-}
-
-/// Split on `sep` and parse the trimmed pieces as ints, skipping non-numeric
-/// entries (mirrors Java's per-token `NumberFormatException`/`isDigit` skip).
-fn split_ints(s: &str, sep: char) -> Vec<i32> {
-    s.split(sep)
-        .filter_map(|tok| tok.trim().parse::<i32>().ok())
-        .collect()
 }
 
 /// Port of `Config.getServerTypeId` — comma-separated type names → bitmask.

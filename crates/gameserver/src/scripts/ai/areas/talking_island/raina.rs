@@ -235,7 +235,7 @@ impl QuestScript for Raina {
                 if !ctx.is_inventory_under(0.9, true) || ctx.weight_penalty() >= 2 {
                     return Some("inventoryLimit.html".into());
                 }
-                let (has_dual, on_sub) = player_flags(ctx);
+                let (has_dual, on_sub) = (ctx.has_dual_class(), ctx.is_subclass_active());
                 if has_dual || !on_sub || ctx.player_level() < 80 {
                     return Some("addDualClassWithoutQuestFailed.html".into());
                 }
@@ -683,7 +683,7 @@ fn change_gate(ctx: &QuestCtx) -> Option<&'static str> {
 /// `ertheiaDualClass`'s gate: an awakened Ertheia of 85+, without a dual
 /// class, with Q10472 done.
 fn ertheia_dual_ok(ctx: &QuestCtx) -> bool {
-    let (has_dual, _) = player_flags(ctx);
+    let has_dual = ctx.has_dual_class();
     ctx.player_race() == ERTHEIA
         && ctx.player_level() >= 85
         && ctx.is_in_category("SIXTH_CLASS_GROUP")
@@ -735,15 +735,6 @@ fn all_subclasses_leveled(ctx: &QuestCtx) -> bool {
 }
 
 // --- class lists ------------------------------------------------------------
-
-fn player_flags(ctx: &QuestCtx) -> (bool, bool) {
-    ctx.world
-        .objects
-        .get_component::<data::model::Player>(&ctx.player)
-        .map_or((false, false), |p| {
-            (p.has_dual_class(), p.is_subclass_active())
-        })
-}
 
 fn subclass_count(ctx: &QuestCtx) -> i32 {
     ctx.world
@@ -889,18 +880,20 @@ fn dual_classes(ctx: &QuestCtx, group: Option<&str>) -> Vec<i32> {
         .collect()
 }
 
-fn cloak_id(ctx: &QuestCtx) -> i32 {
+/// The cloak and the power item of the player's class group, 0 without one.
+fn class_items(ctx: &QuestCtx) -> (i32, i32) {
     CLASS_ITEMS
         .iter()
-        .find(|(g, _, _)| ctx.is_in_category(g))
-        .map_or(0, |&(_, cloak, _)| cloak)
+        .find(|(group, _, _)| ctx.is_in_category(group))
+        .map_or((0, 0), |&(_, cloak, power)| (cloak, power))
+}
+
+fn cloak_id(ctx: &QuestCtx) -> i32 {
+    class_items(ctx).0
 }
 
 fn power_item_id(ctx: &QuestCtx) -> i32 {
-    CLASS_ITEMS
-        .iter()
-        .find(|(g, _, _)| ctx.is_in_category(g))
-        .map_or(0, |&(_, _, power)| power)
+    class_items(ctx).1
 }
 
 // --- pages ------------------------------------------------------------------

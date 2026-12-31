@@ -4,7 +4,12 @@
 //! against Ron and those who serve him. F216; F221: the Konyar it waited for
 //! (25845) is not the one who stands in Fortuna (25843).
 
+use crate::game_loop::quests::tables::{
+    ANY, TalkPage,
+    When::{At, Between, Completed},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10302_unsettling_shadow_and_rumors::QUEST_NAME as SHADOW_AND_RUMORS;
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use network::server_packets::quest_sounds;
@@ -31,6 +36,18 @@ const OLD_ROLL_OF_PAPER: i32 = 34033;
 const MIN_LEVEL: i32 = 90;
 const PARTY_SIZE: usize = 7;
 const YOU_CAN_USE_THE_OLD_ROLL_OF_PAPER: i32 = 530400;
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, At(1), "32894-01.htm"),
+    (ANY, Between(2, 8), "32894-03.htm"),
+    (ANY, At(9), "32894-07.html"),
+    (ANY, Completed, "Complete.html"),
+];
+
+const KILL_NPCS: &[i32] = &[
+    YUI, KINEN, KONYAR_1, KONYAR_2, KONYAR_3, LESYINDA, MUKSHU, HORNAFI, YOENTUMAK, RON,
+];
 
 pub struct Q10304ForForgottenHeroes;
 
@@ -62,9 +79,7 @@ impl QuestScript for Q10304ForForgottenHeroes {
         &[IZAEL]
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            YUI, KINEN, KONYAR_1, KONYAR_2, KONYAR_3, LESYINDA, MUKSHU, HORNAFI, YOENTUMAK, RON,
-        ]
+        KILL_NPCS
     }
     fn item_talk_items(&self) -> &[i32] {
         &[OLD_ROLL_OF_PAPER]
@@ -130,16 +145,8 @@ impl QuestScript for Q10304ForForgottenHeroes {
         None
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = match ctx.cond() {
-            _ if ctx.is_completed() => "Complete.html",
-            1 => "32894-01.htm",
-            2..=8 => "32894-03.htm",
-            9 => "32894-07.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
@@ -172,12 +179,7 @@ impl QuestScript for Q10304ForForgottenHeroes {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.is_cond(6) {
-            return Vec::new();
-        }
-        [MUKSHU, HORNAFI]
-            .map(|boss| (boss, false, ctx.get_int(&boss.to_string())))
-            .to_vec()
+        kills::log_each(ctx, 6, &[MUKSHU, HORNAFI])
     }
 
     fn on_level_changed(&self, ctx: &mut QuestCtx, old_level: i32, new_level: i32) {
@@ -195,9 +197,7 @@ impl QuestScript for Q10304ForForgottenHeroes {
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
         if mark_id == 10304 && can_start(ctx) {
             ctx.send_screen_message_npc_string(YOU_CAN_USE_THE_OLD_ROLL_OF_PAPER, TOP_CENTER, 8000);
-            if ctx.quest_items_count(OLD_ROLL_OF_PAPER) == 0 {
-                ctx.give_items(OLD_ROLL_OF_PAPER, 1);
-            }
+            ctx.give_missing(OLD_ROLL_OF_PAPER);
         }
     }
 }

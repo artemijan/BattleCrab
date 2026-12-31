@@ -46,10 +46,7 @@ enum EndType {
 
 /// `Player.isFishing()`.
 pub(crate) fn is_fishing(world: &World, player: i32) -> bool {
-    world
-        .objects
-        .get_component::<FishingSession>(&player)
-        .is_some_and(|f| f.is_fishing)
+    world.comp_is::<FishingSession>(player, |f| f.is_fishing)
 }
 
 /// `ExRequestAutoFish`: a non-zero byte starts fishing (`startFishing`, a
@@ -63,28 +60,16 @@ pub(crate) fn request_auto_fish(world: &mut World, player: i32, start: bool) {
     }
 }
 
-/// Java `Player.getActiveWeaponInstance()` (RHand) item id, or 0.
-fn equipped_rod(world: &World, player: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Inventory>(&player)
-        .map(|inv| inv.paperdoll_item_id(PaperdollSlot::RHand))
-        .unwrap_or(0)
-}
-
-/// The bait item hooked in the off-hand (LHand), or 0.
-fn equipped_bait(world: &World, player: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Inventory>(&player)
-        .map(|inv| inv.paperdoll_item_id(PaperdollSlot::LHand))
-        .unwrap_or(0)
+/// The item id worn in `slot`, or 0: the rod in the right hand (Java
+/// `Player.getActiveWeaponInstance()`), the bait hooked in the left.
+fn equipped(world: &World, player: i32, slot: PaperdollSlot) -> i32 {
+    world.comp_or(player, 0, |inv: &Inventory| inv.paperdoll_item_id(slot))
 }
 
 /// `PlayerStat.addExpAndSp`'s "rod fishing bonus": the equipped fishing rod's
 /// XP and SP multipliers, 1 without a fishing rod.
 pub(crate) fn rod_exp_sp_multipliers(world: &World, player: i32) -> (f64, f64) {
-    let rod = equipped_rod(world, player);
+    let rod = equipped(world, player, PaperdollSlot::RHand);
     if world.data.item_data.weapon_type(rod) != WeaponType::FishingRod {
         return (1.0, 1.0);
     }
@@ -185,7 +170,11 @@ pub(crate) fn in_boat(world: &World, player: i32) -> bool {
 /// `Fishing.castLine`'s refusals after `canFish`, in Java's order; each is
 /// its message, an `ActionFailed` and `stopFishing(ERROR)`.
 fn cast_refusal(world: &World, player: i32) -> Option<i16> {
-    let Some(bait) = world.data.fishing_data.bait(equipped_bait(world, player)) else {
+    let Some(bait) = world
+        .data
+        .fishing_data
+        .bait(equipped(world, player, PaperdollSlot::LHand))
+    else {
         return Some(sm_ids::YOU_MUST_PUT_BAIT_ON_YOUR_HOOK_BEFORE_YOU_CAN_FISH);
     };
     if crate::game_loop::admin::premium::premium_system_enabled(world) {
@@ -201,7 +190,7 @@ fn cast_refusal(world: &World, player: i32) -> Option<i16> {
     if p.level < bait.min_player_level || p.level > bait.max_player_level {
         return Some(sm_ids::YOU_DO_NOT_MEET_THE_FISHING_LEVEL_REQUIREMENTS);
     }
-    let rod = equipped_rod(world, player);
+    let rod = equipped(world, player, PaperdollSlot::RHand);
     if world.data.item_data.weapon_type(rod) != WeaponType::FishingRod
         || world.data.fishing_data.rod(rod).is_none()
     {
@@ -277,8 +266,8 @@ fn cast_line(world: &mut World, player: i32) {
     {
         items::recharge_shots(world, player, false, false, true);
     }
-    let bait = equipped_bait(world, player);
-    let rod = equipped_rod(world, player);
+    let bait = equipped(world, player, PaperdollSlot::LHand);
+    let rod = equipped(world, player, PaperdollSlot::RHand);
     let Some((time_min, time_max, wait_min, wait_max)) = world
         .data
         .fishing_data
@@ -354,7 +343,7 @@ pub(crate) fn handle_cast(world: &mut World, player: i32, cast_seq: u64) {
 }
 
 fn reel_in_with_reward(world: &mut World, player: i32) {
-    let bait = equipped_bait(world, player);
+    let bait = equipped(world, player, PaperdollSlot::LHand);
     let mut chance = match world.data.fishing_data.bait(bait) {
         Some(b) => b.chance,
         None => {
@@ -379,10 +368,7 @@ fn reel_in_with_reward(world: &mut World, player: i32) {
 
 /// `_player.isChargedShot(type)`.
 fn is_charged(world: &World, player: i32, shot: ShotType) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&player)
-        .is_some_and(|p| p.is_charged_shot(shot))
+    world.comp_is::<Player>(player, |p| p.is_charged_shot(shot))
 }
 
 /// Java `Fishing.reelIn`: the outcome, then (Java's `finally`) the end
@@ -406,7 +392,7 @@ fn reel_in(world: &mut World, player: i32, reason: u8, consume_bait: bool) {
 /// The body of `reelIn`'s `try`: spend the bait, reward a win or report a
 /// loss, raise `ON_PLAYER_FISHING`. Returns the reason the end packet carries.
 fn reel_in_outcome(world: &mut World, player: i32, reason: u8, consume_bait: bool) -> u8 {
-    let bait = equipped_bait(world, player);
+    let bait = equipped(world, player, PaperdollSlot::LHand);
     let client_id = client_for_player(world, player).unwrap_or(0);
     if consume_bait && (bait == 0 || !inventory::take_items(world, client_id, player, bait, 1)) {
         // No bait — no reward.
@@ -539,11 +525,7 @@ fn set_session(world: &mut World, player: i32, f: impl FnOnce(&mut FishingSessio
 }
 
 fn current_seq(world: &World, player: i32) -> u64 {
-    world
-        .objects
-        .get_component::<FishingSession>(&player)
-        .map(|f| f.cast_seq)
-        .unwrap_or(0)
+    world.comp_or(player, 0, |f: &FishingSession| f.cast_seq)
 }
 
 fn session_seq_matches(world: &World, player: i32, seq: u64) -> bool {

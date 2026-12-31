@@ -24,7 +24,7 @@ pub(crate) fn set_side(world: &mut World, castle_id: i32, side: CastleSide) {
     castle.side = side;
     let _ = world.db.send(DbCommand::UpdateCastleSide {
         castle_id,
-        side: side.as_db().to_string(),
+        side: side.into_str().to_string(),
     });
     world.broadcast_to_all_online(&ex_castle_state(castle_id, side));
     spawn_side_npcs(world, castle_id);

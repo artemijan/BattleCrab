@@ -47,7 +47,7 @@ pub(crate) fn on_deadline(world: &mut World, client_id: u32) {
     let Some(ClientSession::Connecting(session)) = world.clients.get(&client_id) else {
         return;
     };
-    let ip = session.addr.ip();
+    let ip = session.conn.addr.ip();
     let sent_credentials = world
         .login
         .waiting

@@ -12,6 +12,7 @@
 //! (a copy-paste slip); Balu answers with his own `32120-18.html`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::lookup;
 use network::server_packets::quest_sounds;
 
 // NPCs
@@ -37,24 +38,27 @@ fn has(ctx: &QuestCtx, item: i32) -> bool {
 }
 
 /// Ornithomimus id → Claw drop chance (out of 1000), Java's `ORNITHOMIMUS` map.
-fn claw_chance(npc_id: i32) -> Option<i32> {
-    Some(match npc_id {
-        22200 | 22202 => 661,
-        22201 => 330,
-        22219 | 22224 => 327,
-        _ => return None,
-    })
-}
+const CLAW_CHANCES: [(i32, i32); 5] = [
+    (22200, 661),
+    (22202, 661),
+    (22201, 330),
+    (22219, 327),
+    (22224, 327),
+];
 
 /// Deinonychus id → Bone drop chance (out of 1000), Java's `DEINONYCHUS` map.
-fn bone_chance(npc_id: i32) -> Option<i32> {
-    Some(match npc_id {
-        22203 | 22205 => 651,
-        22204 => 326,
-        22220 | 22225 => 319,
-        _ => return None,
-    })
-}
+const BONE_CHANCES: [(i32, i32); 5] = [
+    (22203, 651),
+    (22205, 651),
+    (22204, 326),
+    (22220, 319),
+    (22225, 319),
+];
+
+const KILL_NPCS: &[i32] = &[
+    22200, 22201, 22202, 22219, 22224, // Ornithomimus
+    22203, 22204, 22205, 22220, 22225, // Deinonychus
+];
 
 pub struct Q00125TheNameOfEvil1;
 
@@ -75,10 +79,7 @@ impl QuestScript for Q00125TheNameOfEvil1 {
         &[MUSHIKA, KARAKAWEI, ULU_KAIMU, BALU_KAIMU, CHUTA_KAIMU]
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            22200, 22201, 22202, 22219, 22224, // Ornithomimus
-            22203, 22204, 22205, 22220, 22225, // Deinonychus
-        ]
+        KILL_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[
@@ -95,8 +96,12 @@ impl QuestScript for Q00125TheNameOfEvil1 {
         let html = match ctx.npc_id {
             MUSHIKA => mushika_talk(ctx, cond),
             KARAKAWEI if ctx.is_started() => karakawei_talk(ctx, cond),
-            ULU_KAIMU if ctx.is_started() => ulu_talk(ctx, cond),
-            BALU_KAIMU if ctx.is_started() => balu_talk(ctx, cond),
+            ULU_KAIMU if ctx.is_started() => {
+                riddle_talk(ctx, 5, ["T", "E", "P", "U"], ["18", "19"])
+            }
+            BALU_KAIMU if ctx.is_started() => {
+                riddle_talk(ctx, 6, ["T", "O", "O2", "N"], ["17", "18"])
+            }
             CHUTA_KAIMU if ctx.is_started() => chuta_talk(ctx, cond),
             _ => ctx.no_quest_html(),
         };
@@ -290,12 +295,12 @@ impl QuestScript for Q00125TheNameOfEvil1 {
         if !ctx.retarget_random_party_member_on_cond(3) {
             return;
         }
-        if let Some(chance) = claw_chance(ctx.npc_id) {
+        if let Some(chance) = lookup(&CLAW_CHANCES, ctx.npc_id) {
             if ctx.quest_items_count(ORNITHOMIMUS_CLAW) < 2 && ctx.roll(1000) < chance {
                 ctx.give_items(ORNITHOMIMUS_CLAW, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);
             }
-        } else if let Some(chance) = bone_chance(ctx.npc_id)
+        } else if let Some(chance) = lookup(&BONE_CHANCES, ctx.npc_id)
             && ctx.quest_items_count(DEINONYCHUS_BONE) < 2
             && ctx.roll(1000) < chance
         {
@@ -374,44 +379,32 @@ fn present_puzzle(ctx: &QuestCtx) {
     ctx.cast_visual_at(ctx.npc, ctx.player, PUZZLE_FLOURISH, 1, 1000, 0);
 }
 
-/// Ulu Kaimu (live at cond 5).
-fn ulu_talk(ctx: &mut QuestCtx, cond: i32) -> String {
-    match cond {
-        1..=4 => "32119-01.html".to_string(),
-        5 => {
-            if ctx.get_int("Memo") == 0 {
-                present_puzzle(ctx);
-                for v in ["T", "E", "P", "U"] {
-                    ctx.unset(v);
-                }
-                "32119-02.html".to_string()
-            } else {
-                "32119-09.html".to_string()
-            }
+/// The Ulu and Balu pillars: `asks` is the cond at which the riddle is
+/// presented, its answer spelled in `letters`; the pages end in `solved` and
+/// `later` once it is.
+fn riddle_talk(
+    ctx: &mut QuestCtx,
+    asks: i32,
+    letters: [&str; 4],
+    [solved, later]: [&str; 2],
+) -> String {
+    let cond = ctx.cond();
+    let page = if (1..asks).contains(&cond) {
+        "01"
+    } else if cond == asks && ctx.get_int("Memo") == 0 {
+        present_puzzle(ctx);
+        for letter in letters {
+            ctx.unset(letter);
         }
-        6 => "32119-18.html".to_string(),
-        _ => "32119-19.html".to_string(),
-    }
-}
-
-/// Balu Kaimu (live at cond 6).
-fn balu_talk(ctx: &mut QuestCtx, cond: i32) -> String {
-    match cond {
-        1..=5 => "32120-01.html".to_string(),
-        6 => {
-            if ctx.get_int("Memo") == 0 {
-                present_puzzle(ctx);
-                for v in ["T", "O", "O2", "N"] {
-                    ctx.unset(v);
-                }
-                "32120-02.html".to_string()
-            } else {
-                "32120-09.html".to_string()
-            }
-        }
-        7 => "32120-17.html".to_string(),
-        _ => "32120-18.html".to_string(),
-    }
+        "02"
+    } else if cond == asks {
+        "09"
+    } else if cond == asks + 1 {
+        solved
+    } else {
+        later
+    };
+    format!("{}-{page}.html", ctx.npc_id)
 }
 
 fn chuta_talk(ctx: &mut QuestCtx, cond: i32) -> String {

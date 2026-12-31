@@ -53,7 +53,12 @@ impl ChatScope {
     }
 }
 
-pub const GENERAL_CONFIG_FILE: &str = "config/General.ini";
+const GENERAL_CONFIG_FILE: &str = "config/General.ini";
+
+/// `General.ini`, whose keys several of the configs share out.
+pub(super) fn general_ini(root: &str) -> PropertiesParser {
+    PropertiesParser::load_rel(root, GENERAL_CONFIG_FILE)
+}
 /// Java's `DevelopmentConfig`: the developer switches and packet trace.
 pub const DEVELOPMENT_CONFIG_FILE: &str = "config/Development.ini";
 /// Java's `IdManagerConfig`.
@@ -657,7 +662,7 @@ impl GeneralConfig {
     }
 
     pub fn load_from(root: &str) -> Self {
-        let mut g = Self::from_parser(&PropertiesParser::load_rel(root, GENERAL_CONFIG_FILE));
+        let mut g = Self::from_parser(&general_ini(root));
         g.apply_development(&PropertiesParser::load_rel(root, DEVELOPMENT_CONFIG_FILE));
         let id = PropertiesParser::load_rel(root, ID_MANAGER_CONFIG_FILE);
         g.database_clean_up = id.get_bool("DatabaseCleanUp", true);
@@ -712,11 +717,7 @@ impl GeneralConfig {
             destroy_equipable_player_item: p
                 .get_bool("DestroyEquipableItem", d.destroy_equipable_player_item),
             // Java parses a comma-separated id list; the dist ships a lone `0`.
-            protected_items: p
-                .get_string("ListOfProtectedItems", "")
-                .split(',')
-                .filter_map(|s| s.trim().parse::<i32>().ok())
-                .collect(),
+            protected_items: p.get_list("ListOfProtectedItems", "", ','),
             jail_disable_transaction: p
                 .get_bool("JailDisableTransaction", d.jail_disable_transaction),
             allow_party_in_same_event: p.get_bool("AllowPartyInSameEvent", true),
@@ -850,11 +851,7 @@ impl GeneralConfig {
             log_items: p.get_bool("LogItems", d.log_items),
             log_items_small_log: p.get_bool("LogItemsSmallLog", d.log_items_small_log),
             log_items_ids_only: p.get_bool("LogItemsIdsOnly", d.log_items_ids_only),
-            log_items_ids_list: p
-                .get_string("LogItemsIdsList", "")
-                .split(',')
-                .filter_map(|s| s.trim().parse::<i32>().ok())
-                .collect(),
+            log_items_ids_list: p.get_list("LogItemsIdsList", "", ','),
             log_item_enchants: p.get_bool("LogItemEnchants", d.log_item_enchants),
             log_skill_enchants: p.get_bool("LogSkillEnchants", d.log_skill_enchants),
             gm_audit: p.get_bool("GMAudit", d.gm_audit),

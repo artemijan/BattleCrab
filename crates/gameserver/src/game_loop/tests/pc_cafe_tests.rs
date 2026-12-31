@@ -4,6 +4,7 @@
 //! the two earning modes and the guards that decide which (if either) runs.
 
 use super::*;
+use commons::config::IniSection;
 
 use crate::game_loop::character::pc_cafe;
 use network::server_packets::sm_ids;

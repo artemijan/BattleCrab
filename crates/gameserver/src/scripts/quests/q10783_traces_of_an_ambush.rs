@@ -7,6 +7,13 @@
 //! start. The port pays at the second step. F176: his start button checks
 //! nothing; the port checks his offer.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Levels, Race},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::talk;
 use crate::scripts::quests::q10402_nowhere_to_turn::FORSAKEN_PLAINS_MONSTERS;
@@ -42,6 +49,23 @@ const ERTHEIA: i32 = 6;
 const SPAWN_RATE: i32 = 70;
 const DROP_RATE: i32 = 80;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33866-00.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33866-01.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33866-03.htm", Show),
+    ("33866-04.htm", Show),
+    ("33866-05.htm", Accept),
+    (
+        "33866-08.html",
+        Do(2, &[StoryReward, ExpSp(12146608, 1315), Finish]),
+    ),
+];
+
 pub struct Q10783TracesOfAnAmbush;
 
 impl QuestScript for Q10783TracesOfAnAmbush {
@@ -67,37 +91,12 @@ impl QuestScript for Q10783TracesOfAnAmbush {
         &[MISSIVE_SCRAPS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some("33866-00.html".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33866-01.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33866-03.htm" | "33866-04.htm" => {}
-            "33866-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33866-08.html" if ctx.is_cond(2) => {
-                ctx.give_story_quest_reward();
-                ctx.add_exp_and_sp(12146608, 1315);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

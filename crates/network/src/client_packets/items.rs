@@ -57,11 +57,14 @@ pub struct RequestDestroyItem {
 
 impl RequestDestroyItem {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
-        let mut r = PacketReader::new(body_after_opcode);
-        let object_id = r.read_i32()?;
-        let count = r.read_i64()?;
+        let (object_id, count) = read_item_line(&mut PacketReader::new(body_after_opcode))?;
         Some(Self { object_id, count })
     }
+}
+
+/// An item and how many of it: the object id and the count (`dq`).
+pub(super) fn read_item_line(r: &mut PacketReader) -> Option<(i32, i64)> {
+    Some((r.read_i32()?, r.read_i64()?))
 }
 
 /// Read `count` `(object id, count)` pairs — the item-list body every
@@ -81,8 +84,7 @@ impl RequestDestroyItem {
 pub fn read_item_lines(r: &mut PacketReader, count: i32) -> Option<Vec<(i32, i64)>> {
     let mut items = Vec::with_capacity(count.clamp(0, 512) as usize);
     for _ in 0..count {
-        let object_id = r.read_i32()?;
-        let cnt = r.read_i64()?;
+        let (object_id, cnt) = read_item_line(r)?;
         if object_id < 1 || cnt < 0 {
             return None;
         }
@@ -196,11 +198,8 @@ pub struct RequestDropItem {
 impl RequestDropItem {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
-        let object_id = r.read_i32()?;
-        let count = r.read_i64()?;
-        let x = r.read_i32()?;
-        let y = r.read_i32()?;
-        let z = r.read_i32()?;
+        let (object_id, count) = read_item_line(&mut r)?;
+        let [x, y, z] = r.read_i32_array()?;
         Some(Self {
             object_id,
             count,

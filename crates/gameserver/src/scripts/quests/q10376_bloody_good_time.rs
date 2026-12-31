@@ -5,7 +5,12 @@
 //! on the start button. The instance is [`crate::scripts::instances::advent_of_delusion`]. F237:
 //! the last two pages' buttons worked at any step, and paid.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 const ZENYA: i32 = 32140;
 const CASCA: i32 = 32139;
@@ -18,6 +23,12 @@ const SP_REWARD: i32 = 29111;
 const REWARD_MAGIC_RUNE_CLIP: (i32, i64) = (32700, 1);
 const RETURN_LOC: (i32, i32, i32) = (178648, -84903, -7216);
 const WELL_DONE_I_WAS_RIGHT_TO_ENTRUST_THIS_TO_YOU: i32 = 537651;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "noLevel.html"),
+    (Finished("Q10375_SuccubusDisciples"), "restriction.html"),
+];
 
 pub struct Q10376BloodyGoodTime;
 
@@ -50,14 +61,8 @@ impl QuestScript for Q10376BloodyGoodTime {
         &[CASCA]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("noLevel.html".to_string())
-        } else if !ctx.other_quest_completed("Q10375_SuccubusDisciples") {
-            Some("restriction.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -68,14 +73,7 @@ impl QuestScript for Q10376BloodyGoodTime {
             "32140-02.htm" | "32139-03.html" | "32139-05.html" | "32139-07.html"
             | "32139-08.html" | "32139-09.html" | "31588-02.html" | "31292-02.htm" => {}
             "32140-06.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32139-02.html" if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);
@@ -132,12 +130,7 @@ impl QuestScript for Q10376BloodyGoodTime {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() {
-            return;
-        }
-        if ctx.is_cond(3) {
-            ctx.set_cond(4, true);
-        }
+        kills::advance(ctx, 3);
     }
 
     fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {

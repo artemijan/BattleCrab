@@ -1,8 +1,11 @@
 //! NPC packets: `NpcInfo`, `NpcHtmlMessage`, and the `NpcSay` chat bubble.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, Str, U8},
+    Opcode, PacketWriter,
+};
+
 use crate::masks;
 use data::enums::NpcInfoType;
 use data::model::inventory::PaperdollSlot;
@@ -23,13 +26,7 @@ pub fn npc_say_typed(
     chat_type: i32,
     npc_string_id: i32,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::NPC_SAY);
-    w.write_i32(npc_object_id);
-    w.write_i32(chat_type);
-    w.write_i32(1_000_000 + npc_id);
-    w.write_i32(npc_string_id);
-    w.into_bytes()
+    opcodes::NPC_SAY.ints(&[npc_object_id, chat_type, 1_000_000 + npc_id, npc_string_id])
 }
 
 /// The npc-string shape **with one `$s1` parameter** (Java `NpcSay` +
@@ -46,8 +43,7 @@ pub fn npc_say_params(
     npc_string_id: i32,
     params: &[&str],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::NPC_SAY);
+    let mut w = opcodes::NPC_SAY.writer();
     w.write_i32(npc_object_id);
     w.write_i32(22); // ChatType.NPC_GENERAL
     w.write_i32(1_000_000 + npc_id);
@@ -67,14 +63,13 @@ pub fn npc_say_param_typed(
     npc_string_id: i32,
     param: &str,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::NPC_SAY);
-    w.write_i32(npc_object_id);
-    w.write_i32(chat_type);
-    w.write_i32(1_000_000 + npc_id);
-    w.write_i32(npc_string_id);
-    w.write_string(param);
-    w.into_bytes()
+    opcodes::NPC_SAY.packet(&[
+        I32(npc_object_id),
+        I32(chat_type),
+        I32(1_000_000 + npc_id),
+        I32(npc_string_id),
+        Str(param),
+    ])
 }
 
 /// `NpcSay(npc, NPC_GENERAL, String)` — the **literal-text** variant: Java
@@ -82,14 +77,13 @@ pub fn npc_say_param_typed(
 /// `broadcastSay(type, "some English line")` sends (Dr. Chaos's paranoid
 /// barks are literal, not client-localized string ids).
 pub fn npc_say_text(npc_object_id: i32, npc_id: i32, text: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::NPC_SAY);
-    w.write_i32(npc_object_id);
-    w.write_i32(22); // ChatType.NPC_GENERAL
-    w.write_i32(1_000_000 + npc_id);
-    w.write_i32(-1); // literal string follows
-    w.write_string(text);
-    w.into_bytes()
+    opcodes::NPC_SAY.packet(&[
+        I32(npc_object_id),
+        I32(22), // ChatType.NPC_GENERAL
+        I32(1_000_000 + npc_id),
+        I32(-1), // literal string follows
+        Str(text),
+    ])
 }
 
 /// Java `enums/Team`: `NONE(0)`, `BLUE(1)`, `RED(2)`. Only the two the
@@ -536,13 +530,12 @@ pub fn npc_html_message(npc_object_id: i32, html: &str) -> Vec<u8> {
 /// clicked — Java's `AdminHtml` sends every admin page as
 /// `NpcHtmlMessage(0, 1)` so the GM menu survives its own buttons.
 pub fn npc_html_message_item(npc_object_id: i32, item_id: i32, html: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::NPC_HTML_MESSAGE);
-    w.write_i32(npc_object_id);
-    w.write_string(&set_html(html));
-    w.write_i32(item_id);
-    w.write_i32(0); // show common board
-    w.into_bytes()
+    opcodes::NPC_HTML_MESSAGE.packet(&[
+        I32(npc_object_id),
+        Str(&set_html(html)),
+        I32(item_id),
+        I32(0), // show common board
+    ])
 }
 
 /// Port of `AbstractHtmlPacket.setHtml`: the client *crashes* on an
@@ -740,7 +733,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     }
     b.add(T::PetEvolutionId);
     // 0x01 in combat, 0x02 dead, 0x04 targetable, 0x08 always.
-    let mut status_mask = 0x08u8;
+    let mut status_mask = 0x08_u8;
     if in_combat {
         status_mask |= 0x01;
     }
@@ -753,11 +746,9 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     b.add(T::VisualState);
 
     let mut w = if pet {
-        super::ex(opcodes::EX_PET_INFO)
+        opcodes::EX_PET_INFO.writer()
     } else {
-        let mut w = PacketWriter::new();
-        w.write_u8(opcodes::SUMMON_INFO);
-        w
+        opcodes::SUMMON_INFO.writer()
     };
     w.write_i32(object_id);
     w.write_u8(value); // 0=teleported 1=default 2=summoned
@@ -848,31 +839,19 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
 /// Port of `serverpackets/SetSummonRemainTime` — refreshes the summon's
 /// remaining-lifetime bar. Sent on every upkeep tick.
 pub fn set_summon_remain_time(max_time: i32, remaining: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SET_SUMMON_REMAIN_TIME);
-    w.write_i32(max_time);
-    w.write_i32(remaining);
-    w.into_bytes()
+    opcodes::SET_SUMMON_REMAIN_TIME.ints(&[max_time, remaining])
 }
 
 /// `serverpackets/PetDelete` (0xB7) — `Summon.unSummon` / `deleteMe` tell the
 /// owner's client to close the pet/servitor status window.
 pub fn pet_delete(summon_type: i32, object_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PET_DELETE);
-    w.write_i32(summon_type);
-    w.write_i32(object_id);
-    w.into_bytes()
+    opcodes::PET_DELETE.ints(&[summon_type, object_id])
 }
 
 /// `serverpackets/PetStatusShow` (0xB1) — `PetClick` / `SummonClick` open the
 /// summon's status window when its owner clicks it while it is the target.
 pub fn pet_status_show(summon_type: i32, object_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PET_STATUS_SHOW);
-    w.write_i32(summon_type);
-    w.write_i32(object_id);
-    w.into_bytes()
+    opcodes::PET_STATUS_SHOW.ints(&[summon_type, object_id])
 }
 
 /// What `PetStatusUpdate` writes, gathered by `game_loop::servitor`.
@@ -902,8 +881,7 @@ pub struct PetStatusView {
 /// `serverpackets/PetStatusUpdate` (0xB6) — the owner's status window, sent
 /// with every `PetSummonInfo` by `Summon.updateAndBroadcastStatus`.
 pub fn pet_status_update(v: &PetStatusView) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::PET_STATUS_UPDATE);
+    let mut w = opcodes::PET_STATUS_UPDATE.writer();
     w.write_i32(v.summon_type);
     w.write_i32(v.object_id);
     w.write_i32(v.x);
@@ -926,80 +904,32 @@ pub fn pet_status_update(v: &PetStatusView) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// The body `ExPartyPetWindowAdd` and `ExPartyPetWindowUpdate` share.
-#[allow(clippy::too_many_arguments)]
-fn ex_party_pet_window(
-    sub: i16,
-    object_id: i32,
-    display_id: i32,
-    summon_type: u8,
-    owner_object_id: i32,
-    cur_hp: i32,
-    max_hp: i32,
-    cur_mp: i32,
-    max_mp: i32,
-) -> Vec<u8> {
-    let mut w = super::ex(sub);
-    w.write_i32(object_id);
-    w.write_i32(display_id + 1_000_000);
-    w.write_u8(summon_type);
-    w.write_i32(owner_object_id);
-    w.write_i32(cur_hp);
-    w.write_i32(max_hp);
-    w.write_i32(cur_mp);
-    w.write_i32(max_mp);
-    w.into_bytes()
-}
-
 /// `serverpackets/ExPartyPetWindowAdd` (0xFE:0x18) — a party member's summon
-/// appears in the others' party window.
-#[allow(clippy::too_many_arguments)]
-pub fn ex_party_pet_window_add(
+/// appears in the others' party window — or, without `add`,
+/// `ExPartyPetWindowUpdate` (0xFE:0x19): its bars changed.
+pub fn ex_party_pet_window(
+    add: bool,
     object_id: i32,
     display_id: i32,
     summon_type: u8,
     owner_object_id: i32,
-    cur_hp: i32,
-    max_hp: i32,
-    cur_mp: i32,
-    max_mp: i32,
+    vitals: &data::model::components::stats::Vitals,
 ) -> Vec<u8> {
-    ex_party_pet_window(
-        opcodes::EX_PARTY_PET_WINDOW_ADD,
-        object_id,
-        display_id,
-        summon_type,
-        owner_object_id,
-        cur_hp,
-        max_hp,
-        cur_mp,
-        max_mp,
-    )
-}
-
-/// `serverpackets/ExPartyPetWindowUpdate` (0xFE:0x19) — its bars changed.
-#[allow(clippy::too_many_arguments)]
-pub fn ex_party_pet_window_update(
-    object_id: i32,
-    display_id: i32,
-    summon_type: u8,
-    owner_object_id: i32,
-    cur_hp: i32,
-    max_hp: i32,
-    cur_mp: i32,
-    max_mp: i32,
-) -> Vec<u8> {
-    ex_party_pet_window(
-        opcodes::EX_PARTY_PET_WINDOW_UPDATE,
-        object_id,
-        display_id,
-        summon_type,
-        owner_object_id,
-        cur_hp,
-        max_hp,
-        cur_mp,
-        max_mp,
-    )
+    let opcode = if add {
+        opcodes::EX_PARTY_PET_WINDOW_ADD
+    } else {
+        opcodes::EX_PARTY_PET_WINDOW_UPDATE
+    };
+    opcode.packet(&[
+        I32(object_id),
+        I32(display_id + 1_000_000),
+        U8(summon_type),
+        I32(owner_object_id),
+        I32(vitals.cur_hp as i32),
+        I32(vitals.max_hp),
+        I32(vitals.cur_mp as i32),
+        I32(vitals.max_mp),
+    ])
 }
 
 /// `serverpackets/ExPartyPetWindowDelete` (0xFE:0x6B) — it is gone.
@@ -1008,11 +938,11 @@ pub fn ex_party_pet_window_delete(
     summon_type: u8,
     owner_object_id: i32,
 ) -> Vec<u8> {
-    let mut w = super::ex(opcodes::EX_PARTY_PET_WINDOW_DELETE);
-    w.write_i32(object_id);
-    w.write_u8(summon_type);
-    w.write_i32(owner_object_id);
-    w.into_bytes()
+    opcodes::EX_PARTY_PET_WINDOW_DELETE.packet(&[
+        I32(object_id),
+        U8(summon_type),
+        I32(owner_object_id),
+    ])
 }
 
 /// `PetItemList` (0xB3) — the contents of the pet's own inventory.
@@ -1030,8 +960,7 @@ pub fn pet_item_list(
 ) -> Vec<u8> {
     let entries: Vec<_> = crate::enter_world::templated_items(inventory, data).collect();
 
-    let mut w = PacketWriter::new();
-    w.write_u8(0xB3);
+    let mut w = 0xB3_u8.writer();
     w.write_i16(entries.len() as i16);
     for (item, template) in &entries {
         let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
@@ -1067,31 +996,17 @@ pub fn special_camera(
     rel_angle: i32,
     unk: i32,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(0xD6);
-    w.write_i32(object_id);
-    w.write_i32(force);
-    w.write_i32(angle1);
-    w.write_i32(angle2);
-    w.write_i32(time);
-    w.write_i32(duration);
-    w.write_i32(rel_yaw);
-    w.write_i32(rel_pitch);
-    w.write_i32(is_wide);
-    w.write_i32(rel_angle);
-    w.write_i32(unk);
-    w.into_bytes()
+    0xD6_u8.ints(&[
+        object_id, force, angle1, angle2, time, duration, rel_yaw, rel_pitch, is_wide, rel_angle,
+        unk,
+    ])
 }
 
 /// Port of `serverpackets/NicknameChanged` — `object_id`'s title is now
 /// `title`. Broadcast beside a `UserInfo` so onlookers redraw the plate
 /// without a full re-spawn.
 pub fn nickname_changed(object_id: i32, title: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::NICK_NAME_CHANGED);
-    w.write_i32(object_id);
-    w.write_string(title);
-    w.into_bytes()
+    opcodes::NICK_NAME_CHANGED.packet(&[I32(object_id), Str(title)])
 }
 
 /// Port of `serverpackets/ShopPreviewInfo` — the "try on" outfit.
@@ -1106,8 +1021,7 @@ pub fn nickname_changed(object_id: i32, title: &str) -> Vec<u8> {
 /// reads a fixed 19 and this is the order it reads them in.
 pub fn shop_preview_info(slots: &rustc_hash::FxHashMap<PaperdollSlot, i32>) -> Vec<u8> {
     use PaperdollSlot as P;
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SHOP_PREVIEW_INFO);
+    let mut w = opcodes::SHOP_PREVIEW_INFO.writer();
     w.write_i32(data::model::inventory::PAPERDOLL_TOTAL_SLOTS as i32); // not the count that follows
     let at = |s: PaperdollSlot| slots.get(&s).copied().unwrap_or(0);
     for slot in [
@@ -1138,30 +1052,17 @@ pub fn shop_preview_info(slots: &rustc_hash::FxHashMap<PaperdollSlot, i32>) -> V
 
 /// `ExRequestChangeNicknameColor`: open the title-color dialog for an item.
 pub fn ex_change_nickname_ncolor(item_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_CHANGE_NICKNAME_NCOLOR);
-    w.write_i32(item_id);
-    w.into_bytes()
+    opcodes::EX_CHANGE_NICKNAME_NCOLOR.ints(&[item_id])
 }
 
 /// `ExRaidBossSpawnInfo`: the ids of the asked bosses that are alive.
 pub fn ex_raid_boss_spawn_info(ids: &[i32]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_RAID_BOSS_SPAWN_INFO);
-    w.write_i32(ids.len() as i32);
-    for id in ids {
-        w.write_i32(*id);
-    }
-    w.into_bytes()
+    opcodes::EX_RAID_BOSS_SPAWN_INFO.rows(ids, |&id| [I32(id)])
 }
 
 /// `ExGetCrystalizingEstimation`: what crystallizing an item may yield.
 pub fn ex_get_crystalizing_estimation(items: &[data::item_crystallization::ChanceItem]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_GET_CRYSTALIZING_ESTIMATION);
+    let mut w = opcodes::EX_GET_CRYSTALIZING_ESTIMATION.writer();
     w.write_i32(items.len() as i32);
     for i in items {
         w.write_i32(i.id);
@@ -1175,9 +1076,7 @@ pub fn ex_get_crystalizing_estimation(items: &[data::item_crystallization::Chanc
 pub fn ex_get_premium_item_list(
     items: &std::collections::BTreeMap<i32, data::model::components::social::PremiumItem>,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_GET_PREMIUM_ITEM_LIST);
+    let mut w = opcodes::EX_GET_PREMIUM_ITEM_LIST.writer();
     w.write_i32(items.len() as i32);
     for (num, item) in items {
         w.write_i64(i64::from(*num));
@@ -1192,7 +1091,7 @@ pub fn ex_get_premium_item_list(
 /// `ExNotifyPremiumItem`: the login notice that Dimensional Merchant items
 /// are waiting. Header only.
 pub fn ex_notify_premium_item() -> Vec<u8> {
-    super::ex(opcodes::EX_NOTIFY_PREMIUM_ITEM).into_bytes()
+    opcodes::EX_NOTIFY_PREMIUM_ITEM.packet(&[])
 }
 
 /// `ServerObjectInfo` (0x92): how a player is shown an NPC whose run speed is
@@ -1205,8 +1104,7 @@ pub fn server_object_info(
     attackable: bool,
     collision: (f64, f64),
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SERVER_OBJECT_INFO);
+    let mut w = opcodes::SERVER_OBJECT_INFO.writer();
     w.write_i32(v.npc.object_id);
     w.write_i32(t.display_id + 1_000_000);
     w.write_string(if t.server_side_name { &t.name } else { "" });
@@ -1237,8 +1135,7 @@ pub fn npc_info_abnormal_visual_effect(
     transformation_display_id: i32,
     abnormal_visuals: &[i16],
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::NPC_INFO_ABNORMAL_VISUAL_EFFECT);
+    let mut w = opcodes::NPC_INFO_ABNORMAL_VISUAL_EFFECT.writer();
     w.write_i32(object_id);
     w.write_i32(transformation_display_id);
     w.write_i16(abnormal_visuals.len() as i16);

@@ -1,9 +1,11 @@
 //! `SystemMessage` packet, its parameter types, and the `SystemMessageId`
 //! constants the handlers emit.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, Str},
+    Opcode,
+};
 
 /// The `SystemMessageId` constants the cast pipeline sends (Java's enum has
 /// ~6800 — added as handlers need them; the zero-parameter welcome message
@@ -1826,8 +1828,7 @@ pub fn obtained_item_sm(item_id: i32, count: i64) -> Vec<u8> {
 /// skipped — `MULTILANG_ENABLE` is off by default): message id, parameter
 /// count, then each parameter as a type byte + payload.
 pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SYSTEM_MESSAGE);
+    let mut w = opcodes::SYSTEM_MESSAGE.writer();
     w.write_i16(message_id);
     w.write_u8(params.len() as u8);
     for param in params {
@@ -1927,13 +1928,8 @@ pub const S1_3_MESSAGE_ID: i32 = 1987;
 /// `.offline` command uses (`new ConfirmDlg(SystemMessageId.…)`). The client
 /// echoes `message_id` back in `DlgAnswer`, which is how the reply is routed.
 pub fn confirm_dlg(message_id: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CONFIRM_DLG);
-    w.write_i32(message_id);
-    w.write_i32(0); // parameter count
-    w.write_i32(0); // time
-    w.write_i32(0); // requesterId
-    w.into_bytes()
+    // Parameter count, time and requester id: none of them.
+    opcodes::CONFIRM_DLG.ints(&[message_id, 0, 0, 0])
 }
 
 /// `serverpackets/ConfirmDlg` in full: a message id, typed parameters, an
@@ -1951,8 +1947,7 @@ pub fn confirm_dlg_with(
     time_ms: i32,
     requester_id: i32,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CONFIRM_DLG);
+    let mut w = opcodes::CONFIRM_DLG.writer();
     w.write_i32(message_id);
     w.write_i32(params.len() as i32);
     for p in params {
@@ -2053,13 +2048,12 @@ pub fn confirm_dlg_with(
 /// and the packet ends with `time` then `requesterId` (both 0 for admin
 /// confirms — no auto-decline timer, no requester object).
 pub fn confirm_dlg_text(text: &str) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::CONFIRM_DLG);
-    w.write_i32(S1_3_MESSAGE_ID);
-    w.write_i32(1); // parameter count
-    w.write_i32(0); // TYPE_TEXT
-    w.write_string(text);
-    w.write_i32(0); // time
-    w.write_i32(0); // requesterId
-    w.into_bytes()
+    opcodes::CONFIRM_DLG.packet(&[
+        I32(S1_3_MESSAGE_ID),
+        I32(1), // parameter count
+        I32(0), // TYPE_TEXT
+        Str(text),
+        I32(0), // time
+        I32(0), // requesterId
+    ])
 }

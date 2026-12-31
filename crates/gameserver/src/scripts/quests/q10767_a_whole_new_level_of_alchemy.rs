@@ -7,6 +7,10 @@
 //! was made when the player comes back, for Java fires only when a new stack
 //! is made.
 
+use crate::game_loop::quests::tables::{
+    Cond::{MinLevel, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const VERUTI: i32 = 33977;
@@ -24,6 +28,13 @@ const POTIONS: [i32; 3] = [
     SUPERIOR_WINDY_QUIK_HEALING_POTION,
     HIGH_GRADE_LOVE_POTION,
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33977-00.htm"),
+    (Race(6), "noErtheia.htm"),
+];
+
 pub struct Q10767AWholeNewLevelOfAlchemy;
 
 impl QuestScript for Q10767AWholeNewLevelOfAlchemy {
@@ -58,14 +69,8 @@ impl QuestScript for Q10767AWholeNewLevelOfAlchemy {
         &POTIONS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("33977-00.htm".to_string())
-        } else if ctx.player_race() != 6 {
-            Some("noErtheia.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -75,14 +80,7 @@ impl QuestScript for Q10767AWholeNewLevelOfAlchemy {
         match event {
             "33977-02.htm" | "33977-03.htm" => {}
             "33977-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33977-07.html" if ctx.is_cond(2) => {
                 for potion in POTIONS {

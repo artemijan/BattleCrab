@@ -7,6 +7,10 @@
 //! "Shadow Fox - 3" is done, and one closes the other. The angel is remembered
 //! by the rock, not by the server.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, NotTaken},
+    NO_QUEST, StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -33,6 +37,27 @@ const MOBS: [(i32, i32); 10] = [
     (20089, 431),
     (20090, 917),
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Finished("Q00141_ShadowFoxPart3"), NO_QUEST),
+    (NotTaken("Q00143_FallenAngelRequestOfDusk"), NO_QUEST),
+];
+
+const KILL_NPCS: &[i32] = &[
+    20079,
+    20080,
+    20081,
+    20082,
+    20084,
+    20086,
+    20087,
+    20088,
+    20089,
+    20090,
+    FALLEN_ANGEL,
+];
+
 pub struct Q00142FallenAngelRequestOfDawn;
 
 impl QuestScript for Q00142FallenAngelRequestOfDawn {
@@ -57,19 +82,7 @@ impl QuestScript for Q00142FallenAngelRequestOfDawn {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            20079,
-            20080,
-            20081,
-            20082,
-            20084,
-            20086,
-            20087,
-            20088,
-            20089,
-            20090,
-            FALLEN_ANGEL,
-        ]
+        KILL_NPCS
     }
 
     fn quest_items(&self) -> &[i32] {
@@ -80,10 +93,8 @@ impl QuestScript for Q00142FallenAngelRequestOfDawn {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (!ctx.other_quest_completed("Q00141_ShadowFoxPart3")
-            || ctx.has_other_quest_state("Q00143_FallenAngelRequestOfDusk"))
-        .then(|| ctx.no_quest_html())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -94,12 +105,7 @@ impl QuestScript for Q00142FallenAngelRequestOfDawn {
             "30289-03.html" | "30289-04.html" | "30612-03.html" | "30612-04.html"
             | "30612-06.html" | "30612-07.html" => {}
             "30894-02.html" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30894-03.html" if ctx.is_cond(1) => {
                 ctx.give_items(CRYPTOGRAM_OF_THE_ANGEL_SEARCH, 1);

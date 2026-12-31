@@ -63,11 +63,7 @@ impl FortSiegeData {
                 .chain((1..4).map(|n| format!("{name}Flag{n}")))
                 .filter(|key| p.contains_key(key))
             {
-                let numbers: Vec<i32> = p
-                    .get_string(&key, "")
-                    .split(',')
-                    .filter_map(|v| v.trim().parse().ok())
-                    .collect();
+                let numbers: Vec<i32> = p.get_list(&key, "", ',');
                 if numbers.len() >= 4 {
                     entries.push((key, numbers));
                 }

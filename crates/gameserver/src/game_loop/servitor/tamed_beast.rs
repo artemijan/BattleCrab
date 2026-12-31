@@ -15,7 +15,7 @@
 
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
-use crate::game_loop::npc::death::despawn_npc_by_oid;
+use crate::game_loop::npc::death::{despawn_npc_by_oid, despawn_npcs};
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
@@ -85,9 +85,7 @@ pub(crate) fn despawn_owned_beasts(world: &mut World, owner: i32) {
                 beasts.push(n.object_id);
             }
         });
-    for beast in beasts {
-        despawn_npc_by_oid(world, beast);
-    }
+    despawn_npcs(world, beasts);
 }
 
 /// The 60 s `CheckDuration` beat of a Freya beast: one food item from the

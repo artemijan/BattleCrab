@@ -5,6 +5,15 @@
 //! those the Unworldly Visitors trust. F176 on the start button. F237: the
 //! garden's buttons worked at any step.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{FactionLevel, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, SetCond},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
@@ -48,6 +57,78 @@ const BY_NIGHT: [i32; 8] = [
     FURY_KERBEROS_LEGER_N,
     FURY_KERBEROS_NERO_N,
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "34054-00.htm"),
+    (FactionLevel(Faction::UnworldlyVisitors, 6), "34054-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("34054-02.htm", Show),
+    ("34054-03.htm", Show),
+    ("34238-03.html", Show),
+    ("34239-03.html", Show),
+    ("34055-03.html", Show),
+    ("34056-03.html", Show),
+    ("34054-04.htm", Accept),
+    ("34054-07.html", Do(2, &[SetCond(3)])),
+    ("34238-02.html", Do(3, &[SetCond(4)])),
+    ("34239-02.html", Do(4, &[SetCond(5)])),
+    ("34055-02.html", Do(5, &[SetCond(6)])),
+    ("34056-02.html", Do(6, &[SetCond(7)])),
+    (
+        "34054-10.html",
+        Do(
+            7,
+            &[
+                Give(RUNE_STONE, 1),
+                Give(SPELLBOOK_WING_HOUND, 1),
+                ExpSp(444_428_559_000, 444_427_200),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (FERIN, Created, "34054-01.htm"),
+    (FERIN, At(1), "34054-05.html"),
+    (FERIN, At(2), "34054-06.html"),
+    (FERIN, At(3), "34054-07.html"),
+    (FERIN, At(7), "34054-09.html"),
+    (EUBINA, At(3), "34238-01.html"),
+    (EUBINA, At(4), "34238-03.html"),
+    (ROTOEH, At(4), "34239-01.html"),
+    (ROTOEH, At(5), "34239-03.html"),
+    (CYPHONA, At(5), "34055-01.html"),
+    (CYPHONA, At(6), "34055-03.html"),
+    (BELAS, At(6), "34056-01.html"),
+    (BELAS, At(7), "34056-03.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
+const KILL_NPCS: &[i32] = &[
+    KERBEROS_LAGER,
+    KERBEROS_LAGER_N,
+    KERBEROS_FORT,
+    KERBEROS_FORT_N,
+    KERBEROS_NERO,
+    KERBEROS_NERO_N,
+    FURY_SYLPH_BARRENA,
+    FURY_SYLPH_BARRENA_N,
+    FURY_SYLPH_TEMPTRESS,
+    FURY_SYLPH_TEMPTRESS_N,
+    FURY_SYLPH_PURKA,
+    FURY_SYLPH_PURKA_N,
+    FURY_KERBEROS_LEGER,
+    FURY_KERBEROS_LEGER_N,
+    FURY_KERBEROS_NERO,
+    FURY_KERBEROS_NERO_N,
+];
+
 pub struct Q10849TrialsForAdaptation;
 
 impl QuestScript for Q10849TrialsForAdaptation {
@@ -72,100 +153,23 @@ impl QuestScript for Q10849TrialsForAdaptation {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            KERBEROS_LAGER,
-            KERBEROS_LAGER_N,
-            KERBEROS_FORT,
-            KERBEROS_FORT_N,
-            KERBEROS_NERO,
-            KERBEROS_NERO_N,
-            FURY_SYLPH_BARRENA,
-            FURY_SYLPH_BARRENA_N,
-            FURY_SYLPH_TEMPTRESS,
-            FURY_SYLPH_TEMPTRESS_N,
-            FURY_SYLPH_PURKA,
-            FURY_SYLPH_PURKA_N,
-            FURY_KERBEROS_LEGER,
-            FURY_KERBEROS_LEGER_N,
-            FURY_KERBEROS_NERO,
-            FURY_KERBEROS_NERO_N,
-        ]
+        KILL_NPCS
     }
 
     fn quest_items(&self) -> &[i32] {
         &[ENERGY_LADEL_WITH_THE_DAYS, ENERGY_LADEL_WITH_THE_NIGHTS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || ctx.faction_level(Faction::UnworldlyVisitors) < 6)
-            .then(|| "34054-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "34054-02.htm" | "34054-03.htm" | "34238-03.html" | "34239-03.html"
-            | "34055-03.html" | "34056-03.html" => {}
-            "34054-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "34054-07.html" if ctx.is_cond(2) => {
-                ctx.set_cond(3, true);
-            }
-            "34238-02.html" if ctx.is_cond(3) => {
-                ctx.set_cond(4, true);
-            }
-            "34239-02.html" if ctx.is_cond(4) => {
-                ctx.set_cond(5, true);
-            }
-            "34055-02.html" if ctx.is_cond(5) => {
-                ctx.set_cond(6, true);
-            }
-            "34056-02.html" if ctx.is_cond(6) => {
-                ctx.set_cond(7, true);
-            }
-            "34054-10.html" if ctx.is_cond(7) => {
-                ctx.give_items(RUNE_STONE, 1);
-                ctx.give_items(SPELLBOOK_WING_HOUND, 1);
-                ctx.add_exp_and_sp(444_428_559_000, 444_427_200);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (FERIN, _) if ctx.is_created() => "34054-01.htm",
-            (FERIN, 1) if ctx.is_started() => "34054-05.html",
-            (FERIN, 2) if ctx.is_started() => "34054-06.html",
-            (FERIN, 3) if ctx.is_started() => "34054-07.html",
-            (FERIN, 7) if ctx.is_started() => "34054-09.html",
-            (EUBINA, 3) if ctx.is_started() => "34238-01.html",
-            (EUBINA, 4) if ctx.is_started() => "34238-03.html",
-            (ROTOEH, 4) if ctx.is_started() => "34239-01.html",
-            (ROTOEH, 5) if ctx.is_started() => "34239-03.html",
-            (CYPHONA, 5) if ctx.is_started() => "34055-01.html",
-            (CYPHONA, 6) if ctx.is_started() => "34055-03.html",
-            (BELAS, 6) if ctx.is_started() => "34056-01.html",
-            (BELAS, 7) if ctx.is_started() => "34056-03.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

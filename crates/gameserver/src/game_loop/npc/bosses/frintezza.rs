@@ -18,7 +18,6 @@ use crate::game_loop::space::position::maybe_position;
 
 use crate::game_loop::space::instances;
 use crate::game_loop::world::World;
-use data::model::components::player::AdminFlags;
 use data::model::components::space::{Movement, Position};
 use network::server_packets;
 
@@ -148,7 +147,7 @@ fn aggro_room(world: &mut World, instance_id: i32, room: &[i32], center: (i32, i
     for &mob in room {
         let players: Vec<i32> = instance_members(world, instance_id)
             .into_iter()
-            .filter(|&p| !helpers::is_dead(world, p) && !admin_flags(world, p).hidden)
+            .filter(|&p| !helpers::is_dead(world, p) && !world.admin_flags(p).hidden)
             .collect();
         if players.is_empty() {
             crate::game_loop::ai::move_npc_to(world, mob, center.0, center.1, center.2);
@@ -324,18 +323,14 @@ fn social(world: &World, instance_id: i32, oid: i32, action: i32) {
 }
 
 /// `disablePlayers` — freeze every member for the cinematic (Java also aborts
-/// their cast/attack and clears the target; the paralyze flag blocks both).
-fn disable_players(world: &mut World, instance_id: i32) {
+/// their cast/attack and clears the target; the paralyze flag blocks both) —
+/// or, with `frozen` off, `enablePlayers`: give control back once it ends.
+fn set_players_frozen(world: &mut World, instance_id: i32, frozen: bool) {
     for member in instance_members(world, instance_id) {
-        world.objects.remove_component::<Movement>(&member);
-        set_paralyzed(world, member, true);
-    }
-}
-
-/// `enablePlayers` — give control back once the cinematic ends.
-fn enable_players(world: &mut World, instance_id: i32) {
-    for member in instance_members(world, instance_id) {
-        set_paralyzed(world, member, false);
+        if frozen {
+            world.objects.remove_component::<Movement>(&member);
+        }
+        set_paralyzed(world, member, frozen);
     }
 }
 
@@ -368,25 +363,15 @@ fn spawn_frozen(
 /// `disableAllSkills` + `setInvul`). The hand-back clears both, so an actor
 /// spawned invulnerable actually becomes killable.
 fn set_frozen(world: &mut World, oid: i32, paralyzed: bool, invul: bool) {
-    let mut flags = admin_flags(world, oid);
-    flags.paralyzed = paralyzed;
-    flags.invul = invul;
-    world.objects.add_components(&oid, flags);
+    crate::game_loop::helpers::update_admin_flags(world, oid, |flags| {
+        flags.paralyzed = paralyzed;
+        flags.invul = invul;
+    });
 }
 
 fn set_paralyzed(world: &mut World, player_oid: i32, on: bool) {
-    let mut flags = admin_flags(world, player_oid);
-    flags.paralyzed = on;
-    world.objects.add_components(&player_oid, flags);
+    crate::game_loop::helpers::update_admin_flags(world, player_oid, |f| f.paralyzed = on);
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
-}
-
-fn admin_flags(world: &World, oid: i32) -> AdminFlags {
-    world
-        .objects
-        .get_component::<AdminFlags>(&oid)
-        .copied()
-        .unwrap_or_default()
 }
 
 /// Read an object-ref parameter stored as an object id (0 when unset).

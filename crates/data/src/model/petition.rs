@@ -20,7 +20,8 @@ use enum_ordinalize::Ordinalize;
 /// the `- 1` that turns the wire value into the ordinal stays in
 /// [`from_wire`](Self::from_wire), which is the only place the off-by-one
 /// belongs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Ordinalize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Ordinalize, strum::IntoStaticStr)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE", const_into_str)]
 #[repr(i32)]
 #[ordinalize(from_ordinal(const fn from_ordinal, doc = "`values()[ordinal]` — note the wire value is this **plus one**."))]
 pub enum PetitionType {
@@ -42,18 +43,8 @@ impl PetitionType {
     }
 
     /// Java `Petition.getTypeAsString` (enum name with `_`→space).
-    pub fn as_label(self) -> &'static str {
-        match self {
-            PetitionType::Immobility => "IMMOBILITY",
-            PetitionType::RecoveryRelated => "RECOVERY RELATED",
-            PetitionType::BugReport => "BUG REPORT",
-            PetitionType::QuestRelated => "QUEST RELATED",
-            PetitionType::BadUser => "BAD USER",
-            PetitionType::Suggestions => "SUGGESTIONS",
-            PetitionType::GameTip => "GAME TIP",
-            PetitionType::OperationRelated => "OPERATION RELATED",
-            PetitionType::Other => "OTHER",
-        }
+    pub fn as_label(self) -> String {
+        self.into_str().replace('_', " ")
     }
 }
 

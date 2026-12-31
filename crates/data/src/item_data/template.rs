@@ -7,8 +7,12 @@ use super::{SLOT_NONE, TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, TYPE2_WEAPON};
 use crate::item_cond::ItemCondition;
 use crate::model::stats::Stat;
 
-/// Java `ItemSkillType`: when an item's `<skill>` applies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// Java `ItemSkillType`: when an item's `<skill>` applies (`parseEnum(…,
+/// "type", NORMAL)`: a missing or unknown name is `NORMAL`).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum ItemSkillType {
     /// Granted while worn (`ItemSkillsListener`), or used (`ItemSkillsTemplate`).
     Normal,
@@ -22,20 +26,6 @@ pub enum ItemSkillType {
     OnCriticalSkill,
     /// A weapon's proc on a magic skill, at `chance` percent.
     OnMagicSkill,
-}
-
-impl ItemSkillType {
-    /// `parseEnum(…, "type", NORMAL)`: a missing or unknown name is `NORMAL`.
-    pub fn from_name(name: Option<&str>) -> Self {
-        match name {
-            Some("ON_ENCHANT") => Self::OnEnchant,
-            Some("ON_EQUIP") => Self::OnEquip,
-            Some("ON_UNEQUIP") => Self::OnUnequip,
-            Some("ON_CRITICAL_SKILL") => Self::OnCriticalSkill,
-            Some("ON_MAGIC_SKILL") => Self::OnMagicSkill,
-            _ => Self::Normal,
-        }
-    }
 }
 
 /// Java `ItemSkillHolder` for every type but `NORMAL`, whose pairs stay in
@@ -415,6 +405,11 @@ impl ItemTemplate {
             .get(&enchant_level)
             .copied()
             .unwrap_or([0; 3])
+    }
+
+    /// A weapon or a piece of armor, as opposed to an `EtcItem`.
+    pub fn is_weapon_or_armor(&self) -> bool {
+        matches!(self.kind, ItemKind::Weapon | ItemKind::Armor)
     }
 
     /// `ItemTemplate.isEquipable`: has a body part and isn't an `EtcItem`.

@@ -9,6 +9,8 @@ use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
+use data::model::Player;
+use data::model::components::summons::SummonerRef;
 use data::model::skill::Skill;
 use network::server_packets;
 /// `SummonNpc.instant` — the `EffectPoint` branch drops the symbol totems
@@ -158,10 +160,7 @@ pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
 /// with `target == effector → false`, so the caster, if in that party, stays
 /// put without a message.
 pub(crate) fn call_target_party(world: &mut World, caster_oid: i32, target_oid: i32) {
-    if !world
-        .objects
-        .has_component::<data::model::Player>(&target_oid)
-    {
+    if !world.has::<Player>(target_oid) {
         return;
     }
     call_party_to(world, caster_oid, target_oid);
@@ -508,12 +507,7 @@ pub(crate) fn teleport_to_npc(
         .npcs_with_id(npc_id)
         .iter()
         .copied()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<data::model::components::summons::SummonerRef>(oid)
-                .is_some_and(|s| s.0 == caster_oid)
-        })
+        .filter(|oid| world.comp_is::<SummonerRef>(*oid, |s| s.0 == caster_oid))
         .last()
     else {
         return;

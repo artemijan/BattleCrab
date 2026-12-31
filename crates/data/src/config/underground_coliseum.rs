@@ -1,8 +1,6 @@
 //! `UndergroundColiseum.ini`.
 
-use commons::config::PropertiesParser;
-
-const FILE: &str = "config/UndergroundColiseum.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UndergroundColiseumConfig {
@@ -30,12 +28,10 @@ impl Default for UndergroundColiseumConfig {
     }
 }
 
-impl UndergroundColiseumConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, FILE))
-    }
+impl IniSection for UndergroundColiseumConfig {
+    const FILE: &'static str = "config/UndergroundColiseum.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             start_time: p.get_string("BattleStartTime", &d.start_time),

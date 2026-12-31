@@ -25,10 +25,7 @@ pub(crate) fn shift_click(
 }
 
 pub(crate) fn target_of(world: &World, oid: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<TargetRef>(&oid)
-        .and_then(|t| t.0)
+    world.comp_opt::<TargetRef>(oid).and_then(|t| t.0)
 }
 
 /// A `%token%` left in a served page would show raw in the client.

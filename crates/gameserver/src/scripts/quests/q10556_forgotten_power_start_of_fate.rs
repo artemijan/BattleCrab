@@ -7,6 +7,12 @@
 //! calls the first gift a griffin agathion, but its number is the chaos
 //! pomander's. The eight places are those of `scripts/instances/balthus_knights/balthus_powers.rs`.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Finished, NotRace},
+    NO_QUEST, StartRule, TalkPage,
+    When::{Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::balthus_awakening;
 
@@ -141,6 +147,31 @@ const POWERS: [i32; 8] = [
     SOLTKREIG_POWER,
     LAKCIS_POWER,
 ];
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(6), NO_QUEST),
+    (Finished("Q10555_ChargeAtAntharas"), "stig_q10556_02.htm"),
+];
+
+const MENU_SELECT_NPCS: &[i32] = &[
+    STIG,
+    MASTER_DEFENDER,
+    MEELE_DAMAGE_DEALER,
+    DAGGER_MASTER,
+    BOW_MASTER,
+    BUFF_MASTER,
+    MASTER_WIZARD,
+    MASTER_SUMMONER,
+    MASTER_HEALER,
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "stig_q10556_01.htm"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10556ForgottenPowerStartOfFate;
 
 impl QuestScript for Q10556ForgottenPowerStartOfFate {
@@ -165,27 +196,11 @@ impl QuestScript for Q10556ForgottenPowerStartOfFate {
     }
 
     fn menu_select_npcs(&self) -> &[i32] {
-        &[
-            STIG,
-            MASTER_DEFENDER,
-            MEELE_DAMAGE_DEALER,
-            DAGGER_MASTER,
-            BOW_MASTER,
-            BUFF_MASTER,
-            MASTER_WIZARD,
-            MASTER_SUMMONER,
-            MASTER_HEALER,
-        ]
+        MENU_SELECT_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == 6 {
-            Some(ctx.no_quest_html())
-        } else if !ctx.other_quest_completed("Q10555_ChargeAtAntharas") {
-            Some("stig_q10556_02.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -193,18 +208,7 @@ impl QuestScript for Q10556ForgottenPowerStartOfFate {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "stig_q10556_01.htm",
-            (_, _) if ctx.is_started() => {
-                return page(ctx, "05");
-            }
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+        ctx.talk_or(TALK, |ctx| page(ctx, "05"))
     }
 
     fn on_menu_select(&self, ctx: &mut QuestCtx, ask: i32, reply: i32) {

@@ -56,7 +56,18 @@ pub const TRANSFORM_DIR: &str = "data/stats/transformations";
 /// transform's (Java `IStatFunction.calcWeaponBaseValue`, the `else if` at
 /// line 76 — note the branch reads as "weapon wins", so the forms that keep
 /// their own base are the ones the condition *excludes*).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+    strum::EnumString,
+)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum TransformKind {
     Combat,
     ModeChange,
@@ -70,19 +81,6 @@ pub enum TransformKind {
 }
 
 impl TransformKind {
-    fn parse(s: Option<&str>) -> Self {
-        match s {
-            Some("COMBAT") => Self::Combat,
-            Some("MODE_CHANGE") => Self::ModeChange,
-            Some("NON_COMBAT") => Self::NonCombat,
-            Some("RIDING_MODE") => Self::RidingMode,
-            Some("PURE_STAT") => Self::PureStat,
-            Some("FLYING") => Self::Flying,
-            Some("CURSED") => Self::Cursed,
-            _ => Self::Unknown,
-        }
-    }
-
     /// Java's `calcWeaponBaseValue` gate: `true` when the equipped weapon
     /// replaces the transform's `<base>` value rather than the other way round.
     pub fn weapon_overrides_base(self) -> bool {
@@ -462,11 +460,12 @@ fn parse(content: &str) -> Option<Transform> {
             Ok(Event::Start(e)) | Ok(Event::Empty(e)) => match e.name().as_ref() {
                 "transform" => {
                     id = attr(&e, "id").and_then(|s| s.parse().ok());
-                    let ty = attr(&e, "type");
-                    kind = TransformKind::parse(ty.as_deref());
-                    flying = ty.as_deref() == Some("FLYING");
-                    riding = ty.as_deref() == Some("RIDING_MODE");
-                    combat = ty.as_deref() == Some("COMBAT");
+                    kind = attr(&e, "type")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or_default();
+                    flying = kind == TransformKind::Flying;
+                    riding = kind == TransformKind::RidingMode;
+                    combat = kind == TransformKind::Combat;
                     // `set.getInt("can_swim", 0) == 1` — absent means "no".
                     can_swim = attr(&e, "can_swim").as_deref() == Some("1");
                     // `set.getInt("normal_attackable", 1) == 1`.

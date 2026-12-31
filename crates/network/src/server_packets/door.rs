@@ -1,8 +1,10 @@
 //! Door and static-object packets.
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, Str},
+    Opcode,
+};
 
 /// A door's siege standing, which `Door.getCastle()`/`getFort()` resolve by
 /// the residence siege zone the door stands in.
@@ -23,16 +25,15 @@ pub fn door_status_update(
     open: bool,
     siege: DoorSiege,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::DOOR_STATUS_UPDATE);
-    w.write_i32(door.object_id);
-    w.write_i32(!open as i32); // "isClosed"
-    w.write_i32(damage_grade(door.current_hp, max_hp, siege.residence)); // getDamage()
-    w.write_i32(siege.enemy as i32); // isEnemy
-    w.write_i32(door.door_id);
-    w.write_i32(door.current_hp);
-    w.write_i32(max_hp);
-    w.into_bytes()
+    opcodes::DOOR_STATUS_UPDATE.ints(&[
+        door.object_id,
+        !open as i32,                                           // "isClosed"
+        damage_grade(door.current_hp, max_hp, siege.residence), // getDamage()
+        siege.enemy as i32,                                     // isEnemy
+        door.door_id,
+        door.current_hp,
+        max_hp,
+    ])
 }
 
 /// Port of `serverpackets/StaticObjectInfo`'s door constructor (`type = 1`,
@@ -48,40 +49,38 @@ pub fn static_object_info_door(
     targetable: bool,
     siege: DoorSiege,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::STATIC_OBJECT);
-    w.write_i32(door.door_id); // staticObjectId
-    w.write_i32(door.object_id);
-    w.write_i32(1); // type: door
-    w.write_i32((t.targetable || targetable) as i32);
-    w.write_i32(1); // mesh index
-    w.write_i32(!open as i32); // isClosed
-    w.write_i32(siege.enemy as i32); // isEnemy
-    w.write_i32(door.current_hp);
-    w.write_i32(max_hp); // max HP
-    w.write_i32(t.show_hp as i32);
-    w.write_i32(damage_grade(door.current_hp, max_hp, siege.residence));
-    w.into_bytes()
+    opcodes::STATIC_OBJECT.ints(&[
+        door.door_id, // staticObjectId
+        door.object_id,
+        1, // type: door
+        (t.targetable || targetable) as i32,
+        1,                  // mesh index
+        !open as i32,       // isClosed
+        siege.enemy as i32, // isEnemy
+        door.current_hp,
+        max_hp, // max HP
+        t.show_hp as i32,
+        damage_grade(door.current_hp, max_hp, siege.residence),
+    ])
 }
 
 /// Port of `serverpackets/StaticObjectInfo`'s StaticObject constructor —
 /// Java hardcodes type 0/targetable/no HP for the decoration kind regardless
 /// of the template's `type` attribute.
 pub fn static_object_info(object: &data::model::static_object::StaticObj) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::STATIC_OBJECT);
-    w.write_i32(object.static_id);
-    w.write_i32(object.object_id);
-    w.write_i32(0); // type
-    w.write_i32(1); // targetable
-    w.write_i32(object.mesh);
-    w.write_i32(0); // isClosed
-    w.write_i32(0); // isEnemy
-    w.write_i32(0); // current HP
-    w.write_i32(0); // max HP
-    w.write_i32(0); // showHp
-    w.write_i32(0); // damage grade
-    w.into_bytes()
+    opcodes::STATIC_OBJECT.ints(&[
+        object.static_id,
+        object.object_id,
+        0, // type
+        1, // targetable
+        object.mesh,
+        0, // isClosed
+        0, // isEnemy
+        0, // current HP
+        0, // max HP
+        0, // showHp
+        0, // damage grade
+    ])
 }
 
 /// Java `Door.getDamage()`: 0 for a door of no castle or fortress, else
@@ -98,12 +97,7 @@ fn damage_grade(current_hp: i32, max_hp: i32, residence: bool) -> i32 {
 
 /// Port of `serverpackets/ShowTownMap`: a map post's picture.
 pub fn show_town_map(texture: &str, x: i32, y: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::SHOW_TOWN_MAP);
-    w.write_string(&format!("town_map.{texture}"));
-    w.write_i32(x);
-    w.write_i32(y);
-    w.into_bytes()
+    opcodes::SHOW_TOWN_MAP.packet(&[Str(&format!("town_map.{texture}")), I32(x), I32(y)])
 }
 
 /// `ExColosseumFenceInfo` (0xFE 0x03): a fence `width` by `length` around
@@ -115,7 +109,7 @@ pub fn ex_colosseum_fence_info(
     width: i32,
     length: i32,
 ) -> Vec<u8> {
-    let mut w = super::ex(0x03);
+    let mut w = 0x03_i16.writer();
     for v in [object_id, state.client_id(), x, y, z, width, length] {
         w.write_i32(v);
     }

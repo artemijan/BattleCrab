@@ -5,6 +5,7 @@
 //! likelier you instead get one of four ancient relics — and each relic goes to
 //! a specific Aden scholar (Kaien / Rodemai / Garvarentz / Orven) who trades it
 //! for a random B-grade prize. `memoState` tracks which relic is in hand.
+use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const KAIEN: i32 = 30623;
@@ -45,6 +46,13 @@ fn has_any_relic(ctx: &QuestCtx) -> bool {
         .any(|&id| ctx.quest_items_count(id) > 0)
 }
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "nolevel.html")];
+
+const KILL_NPCS: &[i32] = &[
+    20236, 20238, 20237, 20239, 20240, 20272, 20273, 20274, 20275, 20276,
+];
+
 pub struct Q003441000YearsTheEndOfLamentation;
 
 impl QuestScript for Q003441000YearsTheEndOfLamentation {
@@ -64,17 +72,15 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
         &[KAIEN, GARVARENTZ, GILMORE, RODEMAI, ORVEN]
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            20236, 20238, 20237, 20239, 20240, 20272, 20273, 20274, 20275, 20276,
-        ]
+        KILL_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[ARTICLES, OLD_KEY, OLD_HILT, TOTEM_NECKLACE, CRUCIFIX]
     }
 
     /// `addCondLevel(48, 55, "nolevel.html")`.
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "nolevel.html")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

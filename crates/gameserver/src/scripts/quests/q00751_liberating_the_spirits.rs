@@ -5,10 +5,15 @@
 //! F176 on the start button. F222: it paid at any step, and a party member's
 //! quest gave the flesh to whoever struck the last blow.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Completed, Created, DoneToday, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::ai::areas::guillotine_fortress::SCALDISECT;
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
-use data::model::quest::state;
 
 const RODERIK: i32 = 30631;
 const DEADMANS_FLESH: i32 = 34971;
@@ -17,6 +22,24 @@ const MIN_LEVEL: i32 = 95;
 const SUMMON_SCALDISECT_OF_HELLFIRE: i32 = 537921;
 /// Memo state: Scaldisect has been called.
 const CALLED: i32 = 1;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "lvl.htm")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, "30631-0.htm"),
+    (ANY, Created, "30631.htm"),
+    (ANY, At(1), "30631-3a.html"),
+    (ANY, Started, "30631-4.html"),
+    // Keeps the quest on the list after the daily reset, see `DoneToday`.
+    (ANY, Completed, "30631-4.html"),
+];
+
+const KILL_NPCS: &[i32] = &[
+    SCALDISECT, 23199, 23200, 23201, 23202, 23203, 23204, 23205, 23206, 23207, 23208, 23209, 23242,
+    23243, 23244, 23245,
+];
 
 pub struct Q00751LiberatingTheSpirits;
 
@@ -37,17 +60,14 @@ impl QuestScript for Q00751LiberatingTheSpirits {
         &[RODERIK]
     }
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            SCALDISECT, 23199, 23200, 23201, 23202, 23203, 23204, 23205, 23206, 23207, 23208,
-            23209, 23242, 23243, 23244, 23245,
-        ]
+        KILL_NPCS
     }
     fn quest_items(&self) -> &[i32] {
         &[DEADMANS_FLESH]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "lvl.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -57,14 +77,7 @@ impl QuestScript for Q00751LiberatingTheSpirits {
         match event {
             "30631-1.htm" | "30631-2.htm" => {}
             "30631-3.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "30631-5.html" if ctx.is_cond(2) => {
                 ctx.take_items(DEADMANS_FLESH, -1);
@@ -76,25 +89,8 @@ impl QuestScript for Q00751LiberatingTheSpirits {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("30631-0.htm".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = if ctx.is_created() {
-            "30631.htm"
-        } else if ctx.is_cond(1) {
-            "30631-3a.html"
-        } else {
-            "30631-4.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

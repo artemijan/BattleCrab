@@ -7,14 +7,13 @@
 //! *group* (one item is picked by chance), the `<npcFee>` an NPC crafter
 //! takes, and the `<statUse><stat name val/>` costs (`StatusUpdateType`).
 
+use crate::xml::XmlTable;
 use rustc_hash::FxHashMap;
 
 use crate::xml;
 use crate::xml::{attr_f64, attr_i32, attr_i64, attr_str};
 use quick_xml::events::Event;
-use tracing::{info, warn};
-
-const RECIPES_FILE: &str = "data/Recipes.xml";
+use tracing::warn;
 
 /// One `<product><item id count chance/>` (Java `ItemChanceHolder`).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -89,48 +88,10 @@ pub struct RecipeData {
     by_item: FxHashMap<i32, i32>,
 }
 
-impl RecipeData {
-    pub fn load_from(file_path: &str) -> Self {
-        let mut data = Self::default();
-        let path = format!("{file_path}{RECIPES_FILE}");
-        match std::fs::read_to_string(&path) {
-            Ok(content) => data.parse(&content),
-            Err(e) => warn!("RecipeData: cannot read {path}: {e}"),
-        }
-        info!("RecipeData: Loaded {} recipes.", data.recipes.len());
-        data
-    }
-
-    #[doc(hidden)]
-    pub fn empty() -> Self {
-        Self::default()
-    }
-
-    #[doc(hidden)]
-    pub fn insert_for_test(&mut self, recipe: RecipeHolder) {
-        self.by_item.insert(recipe.recipe_item_id, recipe.id);
-        self.recipes.insert(recipe.id, recipe);
-    }
-
-    /// `getRecipeList(listId)`.
-    pub fn get(&self, list_id: i32) -> Option<&RecipeHolder> {
-        self.recipes.get(&list_id)
-    }
-
-    /// `getRecipeByItemId(itemId)` — the recipe an etc-item teaches.
-    pub fn by_recipe_item_id(&self, item_id: i32) -> Option<&RecipeHolder> {
-        self.by_item
-            .get(&item_id)
-            .and_then(|id| self.recipes.get(id))
-    }
-
-    pub fn len(&self) -> usize {
-        self.recipes.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.recipes.is_empty()
-    }
+impl XmlTable for RecipeData {
+    const FILE: &'static str = "data/Recipes.xml";
+    const NAME: &'static str = "RecipeData";
+    const ENTRIES: &'static str = "recipes";
 
     fn parse(&mut self, content: &str) {
         /// Which `<item>` list the open child element feeds.
@@ -224,6 +185,46 @@ impl RecipeData {
             }
         }
         self.index_by_item(&first_seen);
+    }
+
+    fn entries(&self) -> usize {
+        self.recipes.len()
+    }
+}
+
+impl RecipeData {
+    pub fn load_from(root: &str) -> Self {
+        Self::read(root)
+    }
+
+    #[doc(hidden)]
+    pub fn empty() -> Self {
+        Self::default()
+    }
+
+    #[doc(hidden)]
+    pub fn insert_for_test(&mut self, recipe: RecipeHolder) {
+        self.by_item.insert(recipe.recipe_item_id, recipe.id);
+        self.recipes.insert(recipe.id, recipe);
+    }
+
+    /// `getRecipeList(listId)`.
+    pub fn get(&self, list_id: i32) -> Option<&RecipeHolder> {
+        self.recipes.get(&list_id)
+    }
+
+    /// `getRecipeByItemId(itemId)` — the recipe an etc-item teaches.
+    pub fn by_recipe_item_id(&self, item_id: i32) -> Option<&RecipeHolder> {
+        let id = self.by_item.get(&item_id)?;
+        self.recipes.get(id)
+    }
+
+    pub fn len(&self) -> usize {
+        self.recipes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.recipes.is_empty()
     }
 
     /// `getRecipeByItemId`'s `_recipes.values().stream()…findAny()`: the

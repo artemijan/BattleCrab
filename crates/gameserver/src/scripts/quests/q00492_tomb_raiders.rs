@@ -6,7 +6,14 @@
 //! quest ended as a daily but Zenya never offered it again, so it could be
 //! done once; the port takes it back up once the day is over.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::MinLevel,
+    Press::{Accept, Show},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::model::class_names::class_level;
 use data::model::quest::state;
 use network::server_packets::quest_sounds;
@@ -22,6 +29,12 @@ const MONSTERS: [i32; 4] = [
     23196, // Apparition Wizard
 ];
 const MIN_LEVEL: i32 = 80;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "noLevel.html")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[("32140-02.htm", Show), ("32140-03.htm", Accept)];
 
 pub struct Q00492TombRaiders;
 
@@ -48,29 +61,12 @@ impl QuestScript for Q00492TombRaiders {
         &[RELICS_OF_THE_EMPIRE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "noLevel.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32140-02.htm" => {}
-            "32140-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -105,12 +101,6 @@ impl QuestScript for Q00492TombRaiders {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_started()
-            && ctx.is_cond(1)
-            && ctx.give_item_randomly(RELICS_OF_THE_EMPIRE, 1, 50, 0.30, true)
-        {
-            ctx.set_cond(2, false);
-        }
+        kills::collect(ctx, 1, (RELICS_OF_THE_EMPIRE, 50, 0.30), false);
     }
 }

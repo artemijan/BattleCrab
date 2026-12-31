@@ -4,16 +4,57 @@
 //! class-transfer gates are the first consumer).
 
 use crate::xml;
+use crate::xml::XmlTable;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use quick_xml::events::Event;
-use tracing::info;
-
-pub const CATEGORY_FILE: &str = "data/CategoryData.xml";
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CategoryData {
     by_name: FxHashMap<String, FxHashSet<i32>>,
+}
+
+impl XmlTable for CategoryData {
+    const FILE: &'static str = "data/CategoryData.xml";
+    const NAME: &'static str = "CategoryData";
+    const ENTRIES: &'static str = "categories";
+
+    fn parse(&mut self, content: &str) {
+        let mut current: Option<String> = None;
+        let mut in_id = false;
+        for event in xml::events(content) {
+            match event {
+                Event::Start(e) => match e.name().as_ref() {
+                    "category" => {
+                        current = e
+                            .attributes()
+                            .flatten()
+                            .find(|a| a.key.as_ref() == "name")
+                            .map(|a| a.value.into_owned());
+                    }
+                    "id" => in_id = true,
+                    _ => {}
+                },
+                Event::Text(t) if in_id => {
+                    if let (Some(name), Ok(id)) =
+                        (current.as_ref(), t.into_inner().trim().parse::<i32>())
+                    {
+                        self.by_name.entry(name.clone()).or_default().insert(id);
+                    }
+                }
+                Event::End(e) => match e.name().as_ref() {
+                    "category" => current = None,
+                    "id" => in_id = false,
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+    }
+
+    fn entries(&self) -> usize {
+        self.by_name.len()
+    }
 }
 
 impl CategoryData {
@@ -21,42 +62,8 @@ impl CategoryData {
         Self::load_from("")
     }
 
-    pub fn load_from(file_path: &str) -> Self {
-        let mut by_name: FxHashMap<String, FxHashSet<i32>> = FxHashMap::default();
-        if let Ok(content) = std::fs::read_to_string(format!("{file_path}{CATEGORY_FILE}")) {
-            let mut current: Option<String> = None;
-            let mut in_id = false;
-            for event in xml::events(&content) {
-                match event {
-                    Event::Start(e) => match e.name().as_ref() {
-                        "category" => {
-                            current = e
-                                .attributes()
-                                .flatten()
-                                .find(|a| a.key.as_ref() == "name")
-                                .map(|a| a.value.into_owned());
-                        }
-                        "id" => in_id = true,
-                        _ => {}
-                    },
-                    Event::Text(t) if in_id => {
-                        if let (Some(name), Ok(id)) =
-                            (current.as_ref(), t.into_inner().trim().parse::<i32>())
-                        {
-                            by_name.entry(name.clone()).or_default().insert(id);
-                        }
-                    }
-                    Event::End(e) => match e.name().as_ref() {
-                        "category" => current = None,
-                        "id" => in_id = false,
-                        _ => {}
-                    },
-                    _ => {}
-                }
-            }
-        }
-        info!("CategoryData: Loaded {} categories.", by_name.len());
-        Self { by_name }
+    pub fn load_from(root: &str) -> Self {
+        Self::read(root)
     }
 
     #[doc(hidden)]

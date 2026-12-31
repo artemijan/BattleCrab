@@ -81,17 +81,7 @@ pub(crate) fn door_max_hp_of(world: &World, door_oid: i32) -> i32 {
 /// Java `Door.getCastle()`/`getFort()` (the residence whose siege zone holds
 /// the door) and `isEnemy()` (that zone active, and the door shows HP).
 pub(crate) fn door_siege(world: &World, door_oid: i32, show_hp: bool) -> server_packets::DoorSiege {
-    let residence = world
-        .objects
-        .get_component::<data::model::components::space::Position>(&door_oid)
-        .is_some_and(|p| {
-            world
-                .data
-                .zone_data
-                .siege_residences_at(p.x, p.y, p.z)
-                .next()
-                .is_some()
-        });
+    let residence = crate::game_loop::clans::in_siege_zone(world, door_oid);
     server_packets::DoorSiege {
         residence,
         enemy: residence
@@ -290,8 +280,7 @@ pub(crate) fn close_door(world: &mut World, door_oid: i32) {
 /// this schedule.
 pub(crate) fn handle_door_auto_close(world: &mut World, door_oid: i32, seq: u64) {
     if world
-        .objects
-        .get_component::<Door>(&door_oid)
+        .comp_opt::<Door>(door_oid)
         .is_none_or(|d| d.auto_close_seq != seq)
     {
         return;
@@ -378,13 +367,10 @@ pub(crate) fn handle_door_timer_toggle(world: &mut World, door_oid: i32) {
 /// (Java `DoorData.getDoor(id).openMe()` call sites).
 #[allow(dead_code)]
 pub(crate) fn open_close_by_door_id(world: &mut World, door_id: i32, open: bool) {
-    let mut door_oid = None;
-    world.objects.for_each_mut::<&Door>(|d| {
-        if d.door_id == door_id {
-            door_oid = Some(d.object_id);
-        }
-    });
-    let Some(oid) = door_oid else { return };
+    let mut doors = world
+        .objects
+        .filter_map::<&Door, _>(|d| (d.door_id == door_id).then_some(d.object_id));
+    let Some(oid) = doors.pop() else { return };
     if open {
         open_door(world, oid);
     } else {

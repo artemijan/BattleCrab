@@ -4,6 +4,10 @@
 //! of level 100 and the certificates of four who test in their turn
 //! (10824-10827). Who passes is one of the Exalted. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::exalted;
 
@@ -33,6 +37,16 @@ fn passed(ctx: &QuestCtx) -> bool {
             .iter()
             .all(|&item| ctx.quest_items_count(item) > 0)
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33907-07.html"),
+    (
+        Finished("Q10817_ExaltedOneWhoOvercomesTheLimit"),
+        "33907-02.html",
+    ),
+];
+
 pub struct Q10823ExaltedOneWhoShattersTheLimit;
 
 impl QuestScript for Q10823ExaltedOneWhoShattersTheLimit {
@@ -66,14 +80,8 @@ impl QuestScript for Q10823ExaltedOneWhoShattersTheLimit {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("33907-07.html".to_string())
-        } else if !ctx.other_quest_completed("Q10817_ExaltedOneWhoOvercomesTheLimit") {
-            Some("33907-02.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -83,15 +91,7 @@ impl QuestScript for Q10823ExaltedOneWhoShattersTheLimit {
         match event {
             "33907-03.htm" | "33907-04.htm" => {}
             "33907-05.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(LIONEL_MISSION_LIST_3, 1);
                 }
             }

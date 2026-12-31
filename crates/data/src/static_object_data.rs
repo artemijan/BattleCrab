@@ -4,11 +4,9 @@
 //! sign, and a flagpole is what Flag Display aims at.
 
 use crate::xml;
+use crate::xml::XmlTable;
 use crate::xml::attr_str;
 use quick_xml::events::Event;
-use tracing::info;
-
-pub const STATIC_OBJECT_FILE: &str = "data/StaticObjects.xml";
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct StaticObjectTemplate {
@@ -30,6 +28,45 @@ pub struct StaticObjectData {
     pub objects: Vec<StaticObjectTemplate>,
 }
 
+impl XmlTable for StaticObjectData {
+    const FILE: &'static str = "data/StaticObjects.xml";
+    const NAME: &'static str = "StaticObjectData";
+    const ENTRIES: &'static str = "static objects";
+
+    fn parse(&mut self, content: &str) {
+        for event in xml::events(content) {
+            let e = match event {
+                Event::Start(e) | Event::Empty(e) => e,
+                _ => continue,
+            };
+            if e.name().as_ref() != "object" {
+                continue;
+            }
+            let attr = |key: &str| attr_str(&e, key);
+            let get_i32 = |key: &str| attr(key).and_then(|v| v.parse::<i32>().ok());
+            let (Some(id), Some(x), Some(y), Some(z)) =
+                (get_i32("id"), get_i32("x"), get_i32("y"), get_i32("z"))
+            else {
+                continue;
+            };
+            self.objects.push(StaticObjectTemplate {
+                id,
+                name: attr("name").unwrap_or_default(),
+                kind: get_i32("type").unwrap_or(0),
+                texture: attr("texture").unwrap_or_else(|| "none".to_string()),
+                map: (get_i32("map_x").unwrap_or(0), get_i32("map_y").unwrap_or(0)),
+                x,
+                y,
+                z,
+            });
+        }
+    }
+
+    fn entries(&self) -> usize {
+        self.objects.len()
+    }
+}
+
 impl StaticObjectData {
     pub fn get(&self, id: i32) -> Option<&StaticObjectTemplate> {
         self.objects.iter().find(|o| o.id == id)
@@ -39,38 +76,8 @@ impl StaticObjectData {
         Self::load_from("")
     }
 
-    pub fn load_from(file_path: &str) -> Self {
-        let mut objects = Vec::new();
-        if let Ok(content) = std::fs::read_to_string(format!("{file_path}{STATIC_OBJECT_FILE}")) {
-            for event in xml::events(&content) {
-                let e = match event {
-                    Event::Start(e) | Event::Empty(e) => e,
-                    _ => continue,
-                };
-                if e.name().as_ref() != "object" {
-                    continue;
-                }
-                let attr = |key: &str| attr_str(&e, key);
-                let get_i32 = |key: &str| attr(key).and_then(|v| v.parse::<i32>().ok());
-                let (Some(id), Some(x), Some(y), Some(z)) =
-                    (get_i32("id"), get_i32("x"), get_i32("y"), get_i32("z"))
-                else {
-                    continue;
-                };
-                objects.push(StaticObjectTemplate {
-                    id,
-                    name: attr("name").unwrap_or_default(),
-                    kind: get_i32("type").unwrap_or(0),
-                    texture: attr("texture").unwrap_or_else(|| "none".to_string()),
-                    map: (get_i32("map_x").unwrap_or(0), get_i32("map_y").unwrap_or(0)),
-                    x,
-                    y,
-                    z,
-                });
-            }
-        }
-        info!("StaticObjectData: Loaded {} static objects.", objects.len());
-        Self { objects }
+    pub fn load_from(root: &str) -> Self {
+        Self::read(root)
     }
 
     #[doc(hidden)]

@@ -6,6 +6,9 @@
 //! sessions, and the login-link bookkeeping. Object registries, the region grid,
 //! and managers land in the world/enter-world milestones (G3–G5).
 
+use bevy_ecs::component::{Component, Mutable};
+use data::item_data::template::ItemTemplate;
+use data::model::components::player::AdminFlags;
 use rustc_hash::FxHashMap;
 
 use crate::game_loop::scheduler::{ScheduledTask, Scheduler};
@@ -1126,6 +1129,81 @@ impl World {
     pub fn next_pc_cafe_seq(&mut self) -> u64 {
         self.pc_cafe_seq += 1;
         self.pc_cafe_seq
+    }
+
+    /// One component of an object, or `None` when the object is gone or
+    /// lacks it.
+    pub(crate) fn comp_opt<T: Component>(&self, id: i32) -> Option<&T> {
+        self.objects.get_component(&id)
+    }
+
+    /// Whether the object has the component at all: `has::<Player>` is "is
+    /// this a player?".
+    pub(crate) fn has<T: Component>(&self, id: i32) -> bool {
+        self.objects.has_component::<T>(&id)
+    }
+
+    /// Whether the object has the component and it passes `test`.
+    /// Whether `a` and `b` both have a `T`, and the same one.
+    pub(crate) fn comp_shared<T: Component + PartialEq>(&self, a: i32, b: i32) -> bool {
+        self.comp_is::<T>(a, |of_a| self.comp_opt(b) == Some(of_a))
+    }
+
+    /// Whether there is a template for `item_id` and it passes `test`.
+    pub(crate) fn item_is(&self, item_id: i32, test: impl FnOnce(&ItemTemplate) -> bool) -> bool {
+        self.data.item_data.get(item_id).is_some_and(test)
+    }
+
+    pub(crate) fn comp_is<T: Component>(&self, id: i32, test: impl FnOnce(&T) -> bool) -> bool {
+        self.comp_opt(id).is_some_and(test)
+    }
+
+    /// A copy of the component, or the default one without it.
+    pub(crate) fn comp_or_default<T: Component + Clone + Default>(&self, id: i32) -> T {
+        self.comp_opt(id).cloned().unwrap_or_default()
+    }
+
+    /// The object's flags; without the component every one is off.
+    pub(crate) fn admin_flags(&self, id: i32) -> AdminFlags {
+        self.comp_or_default(id)
+    }
+
+    /// What `read` takes from the component, or `default` without one.
+    pub(crate) fn comp_or<T: Component, R>(
+        &self,
+        id: i32,
+        default: R,
+        read: impl FnOnce(&T) -> R,
+    ) -> R {
+        self.comp_opt(id).map_or(default, read)
+    }
+
+    /// Changes the component in place; nothing happens without one.
+    pub(crate) fn comp_edit<T: Component<Mutability = Mutable>>(
+        &mut self,
+        id: i32,
+        edit: impl FnOnce(&mut T),
+    ) {
+        if let Some(component) = self.objects.get_component_mut(&id) {
+            edit(component);
+        }
+    }
+
+    /// The component for writing, attached at its default when the object has
+    /// none yet; `None` when the object is gone.
+    pub(crate) fn comp_or_insert<T: Component<Mutability = Mutable> + Default>(
+        &mut self,
+        id: i32,
+    ) -> Option<&mut T> {
+        if !self.has::<T>(id) {
+            self.objects.add_components(&id, T::default());
+        }
+        self.objects.get_component_mut(&id)
+    }
+
+    /// Runs `task` in `ticks` ticks from now.
+    pub(crate) fn schedule_in(&mut self, ticks: u64, task: ScheduledTask) {
+        self.scheduler.schedule(self.tick + ticks, task);
     }
 
     /// The player object id behind `client_id`, or `None` when that client has

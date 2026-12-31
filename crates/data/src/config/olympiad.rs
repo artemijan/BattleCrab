@@ -18,13 +18,12 @@
 //! change at the use site, not a hunt through the ini.
 
 use crate::config::common::parse_tuples_separated_by_semicolon;
-use commons::config::PropertiesParser;
-
-pub const OLYMPIAD_CONFIG_FILE: &str = "config/Olympiad.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 /// `OlympiadPeriod` — the calendar unit `Olympiad.setNewOlympiadEnd` adds
 /// `OlympiadPeriodMultiplier` of (`DAY_OF_MONTH`, `WEEK_OF_MONTH`, `MONTH`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumString)]
+#[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum OlympiadPeriod {
     Day,
     Week,
@@ -152,19 +151,28 @@ impl Default for OlympiadConfig {
 }
 
 impl OlympiadConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, OLYMPIAD_CONFIG_FILE))
+    /// The competition window's opening time, as milliseconds past midnight.
+    pub fn comp_start_ms_of_day(&self) -> i64 {
+        (self.start_hour * 60 + self.start_minute) * 60 * 1000
     }
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    /// `OlympiadVPeriod` in whole days, for the validation-window arithmetic.
+    pub fn validation_days(&self) -> i64 {
+        (self.validation_period_ms / MILLIS_PER_DAY).max(0)
+    }
+}
+
+impl IniSection for OlympiadConfig {
+    const FILE: &'static str = "config/Olympiad.ini";
+
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         // `OlympiadCompetitionDays = 1,7` in Java's `Calendar` numbering, where
         // Sunday is 1. The season clock works 0-indexed, so shift.
         let competition_days = {
-            let raw = p.get_string("OlympiadCompetitionDays", "");
-            let days: Vec<i64> = raw
-                .split(',')
-                .filter_map(|s| s.trim().parse::<i64>().ok())
+            let days: Vec<i64> = p
+                .get_list::<i64, Vec<_>>("OlympiadCompetitionDays", "", ',')
+                .into_iter()
                 .map(|d| (d - 1).rem_euclid(7))
                 .collect();
             if days.is_empty() {
@@ -181,11 +189,7 @@ impl OlympiadConfig {
             }
             parse_tuples_separated_by_semicolon(&raw)
         };
-        let restricted_items = p
-            .get_string("OlympiadRestrictedItems", "")
-            .split(',')
-            .filter_map(|s| s.trim().parse::<i32>().ok())
-            .collect();
+        let restricted_items = p.get_list("OlympiadRestrictedItems", "", ',');
         Self {
             enabled: p.get_bool("OlympiadEnabled", d.enabled),
             start_hour: i64::from(p.get_int("OlympiadStartTime", d.start_hour as i32)),
@@ -222,12 +226,11 @@ impl OlympiadConfig {
             divider_nonclassed: p.get_int("OlympiadDividerNonClassed", d.divider_nonclassed),
             max_weekly_matches: p.get_int("OlympiadMaxWeeklyMatches", d.max_weekly_matches),
             competition_days,
-            period: match p.get_string("OlympiadPeriod", "MONTH").trim() {
-                "DAY" => OlympiadPeriod::Day,
-                "WEEK" => OlympiadPeriod::Week,
-                "MONTH" => OlympiadPeriod::Month,
-                _ => OlympiadPeriod::Unknown,
-            },
+            period: p
+                .get_string("OlympiadPeriod", "MONTH")
+                .trim()
+                .parse()
+                .unwrap_or(OlympiadPeriod::Unknown),
             period_multiplier: i64::from(
                 p.get_int("OlympiadPeriodMultiplier", d.period_multiplier as i32),
             ),
@@ -241,16 +244,6 @@ impl OlympiadConfig {
             win_reward: items_list(p.get_string("OlympiadWinReward", "none")),
             loser_reward: items_list(p.get_string("OlympiadLoserReward", "none")),
         }
-    }
-
-    /// The competition window's opening time, as milliseconds past midnight.
-    pub fn comp_start_ms_of_day(&self) -> i64 {
-        (self.start_hour * 60 + self.start_minute) * 60 * 1000
-    }
-
-    /// `OlympiadVPeriod` in whole days, for the validation-window arithmetic.
-    pub fn validation_days(&self) -> i64 {
-        (self.validation_period_ms / MILLIS_PER_DAY).max(0)
     }
 }
 

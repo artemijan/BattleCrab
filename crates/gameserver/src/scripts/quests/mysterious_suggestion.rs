@@ -13,7 +13,6 @@
 //! is here once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 
 const BUTLER: i32 = 33685;
 const MYSTERIOUS_POWER: i32 = 34904;
@@ -77,12 +76,7 @@ impl QuestScript for MysteriousSuggestion {
         match event.strip_prefix(&self.page(""))? {
             "02.htm" => {}
             "03.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             _ => return None,
         }
@@ -91,14 +85,8 @@ impl QuestScript for MysteriousSuggestion {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(self.page("05.htm"));
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if let Some(answer) = ctx.done_today(&self.page("05.htm")) {
+            return Some(answer);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (_, _) if ctx.is_created() => "01.htm",

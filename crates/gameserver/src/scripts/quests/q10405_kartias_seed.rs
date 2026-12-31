@@ -4,7 +4,15 @@
 //! other races at 61–65. F176: the start button checks nothing; the port
 //! checks the race and level.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Levels, NotRace},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSpFrom, Finish, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quest_kinds::talk;
 
 pub const QUEST_NAME: &str = "Q10405_KartiasSeed";
@@ -32,6 +40,26 @@ const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 65;
 const ERTHEIA: i32 = 6;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (NotRace(ERTHEIA), "33867-09.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33867-08.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33867-02.htm", Show),
+    ("33867-03.htm", Show),
+    ("33867-04.htm", Accept),
+    (
+        "33867-07.html",
+        Do(
+            2,
+            &[Finish, StoryReward, ExpSpFrom(MIN_LEVEL, 31303665, 1500)],
+        ),
+    ),
+];
+
 pub struct Q10405KartiasSeed;
 
 impl QuestScript for Q10405KartiasSeed {
@@ -57,39 +85,12 @@ impl QuestScript for Q10405KartiasSeed {
         &[KARTIA_SEED]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() == ERTHEIA {
-            return Some("33867-09.html".to_string());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33867-08.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33867-02.htm" | "33867-03.htm" => {}
-            "33867-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33867-07.html" if ctx.is_started() && ctx.is_cond(2) => {
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(31303665, 1500);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -97,12 +98,6 @@ impl QuestScript for Q10405KartiasSeed {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_started()
-            && ctx.is_cond(1)
-            && ctx.give_item_randomly_without_npc(KARTIA_SEED, 1, 100, 1.0, true)
-        {
-            ctx.set_cond(2, false);
-        }
+        kills::collect_without_npc(ctx, 1, (KARTIA_SEED, 100, 1.0), false);
     }
 }

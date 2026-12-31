@@ -6,6 +6,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components;
+use data::model::components::social::PartyRef;
 use data::model::equip_conditions::weapon_mask_of_id;
 use data::model::inventory::{Inventory, PaperdollSlot};
 use data::model::skill;
@@ -113,12 +114,7 @@ pub(super) fn target_in_my_party(
     } else {
         return false;
     };
-    let party_of = |oid: i32| {
-        world
-            .objects
-            .get_component::<components::social::PartyRef>(&oid)
-            .map(|p| p.0)
-    };
+    let party_of = |oid: i32| world.comp_opt::<PartyRef>(oid).map(|p| p.0);
     match party_of(caster) {
         // Java: no party → only self-targeting, and only when includeMe.
         None => include_me && caster == target,

@@ -3,14 +3,45 @@
 //! death for Kurtiz, daily, from 99. F176 on the start button. Round 6: the
 //! kill counts for the party in range only.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::MinLevel,
+    DONE_FOR_TODAY,
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{FinishDaily, Give, NeedLevel},
+    TalkPage,
+    When::{At, Created, DoneToday, Started},
+};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
-use data::model::quest::state;
 
 const KURTIZ: i32 = 30870;
 const DARK_RIDER: i32 = 26102;
 const REWARD_BOX: i32 = 46560;
 const MIN_LEVEL: i32 = 99;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30870-07.htm")];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("30870-02.htm", Show),
+    ("30870-03.htm", Show),
+    ("30870-04.html", Accept),
+    (
+        "30870-06.html",
+        Do(2, &[NeedLevel(MIN_LEVEL), FinishDaily, Give(REWARD_BOX, 1)]),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, DONE_FOR_TODAY),
+    (ANY, Created, "30870-01.htm"),
+    (ANY, At(2), "30870-05.html"),
+    (ANY, Started, "30870-04.html"),
+];
 
 pub struct Q00760BlockTheExit;
 
@@ -39,56 +70,16 @@ impl QuestScript for Q00760BlockTheExit {
         &[DARK_RIDER]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "30870-07.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "30870-02.htm" | "30870-03.htm" => {}
-            "30870-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "30870-06.html" if ctx.is_cond(2) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.exit_quest_type(QuestType::Daily, true);
-                ctx.give_items(REWARD_BOX, 1);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "30870-01.htm",
-            (_, 2) if ctx.is_started() => "30870-05.html",
-            (_, _) if ctx.is_started() => "30870-04.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

@@ -14,6 +14,7 @@
 //! Round 9: the exit marker is looked for flat, as Java's
 //! `isInsideRadius2D`; the height between Gumiel and it does not count.
 
+use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::model::quest::state;
 
@@ -36,6 +37,9 @@ const AH_I_THINK_I_REMEMBER_THIS_PLACE: i32 = 60021;
 const AH_FRESH_AIR: i32 = 60022;
 const WHAT_WERE_YOU_DOING_HERE: i32 = 60023;
 const I_GUESS_YOU_RE_THE_SILENT_TYPE: i32 = 60024;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32759-03.html")];
 
 pub struct Q00457LostAndFound;
 
@@ -115,8 +119,8 @@ impl QuestScript for Q00457LostAndFound {
         true
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "32759-03.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

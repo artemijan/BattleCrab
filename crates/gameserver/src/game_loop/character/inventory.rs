@@ -50,19 +50,26 @@ pub(crate) fn send_inventory_item_list(world: &World, player: i32) {
     }
 }
 
+/// Runs `apply(world, player, item)` for each worn item.
+pub(crate) fn for_each_equipped(
+    world: &mut World,
+    player_oid: i32,
+    apply: fn(&mut World, i32, i32),
+) {
+    let worn = world.comp_or(player_oid, Vec::new(), Inventory::equipped_object_ids);
+    for item_oid in worn {
+        apply(world, player_oid, item_oid);
+    }
+}
+
 pub(crate) fn get_inventory_items_oids(world: &World, player_oid: i32) -> Vec<i32> {
-    world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .map(|inv| inv.items().iter().map(|it| it.object_id).collect())
-        .unwrap_or_default()
+    world.comp_or(player_oid, Vec::new(), |inv: &Inventory| {
+        inv.items().iter().map(|it| it.object_id).collect()
+    })
 }
 
 pub(crate) fn count_of(world: &World, player_oid: i32, item_id: i32) -> i64 {
-    world
-        .objects
-        .get_component::<Inventory>(&player_oid)
-        .map_or(0, |inv| inv.count_of(item_id))
+    world.comp_or(player_oid, 0, |inv: &Inventory| inv.count_of(item_id))
 }
 /// A copy of the `player`'s item `object_id`, when they hold it.
 pub(crate) fn item_copy(
@@ -71,8 +78,7 @@ pub(crate) fn item_copy(
     object_id: i32,
 ) -> Option<data::model::inventory::ItemInstance> {
     world
-        .objects
-        .get_component::<Inventory>(&player)
+        .comp_opt::<Inventory>(player)
         .and_then(|inv| inv.by_object_id(object_id))
         .copied()
 }
@@ -109,8 +115,7 @@ pub(crate) fn carried_item(world: &World, player_oid: i32, item_id: i32) -> Opti
 /// callers treat alike, since both mean "not theirs to act on".
 pub(crate) fn item_id_of(world: &World, owner_object_id: i32, item_object_id: i32) -> Option<i32> {
     world
-        .objects
-        .get_component::<Inventory>(&owner_object_id)
+        .comp_opt::<Inventory>(owner_object_id)
         .and_then(|inv| inv.by_object_id(item_object_id).map(|it| it.item_id))
 }
 
@@ -571,12 +576,7 @@ pub(crate) fn drain_item_audit(world: &mut World) {
             crate::game_loop::session::ClientSession::InGame(s) => Some(s.player_object_id()),
             _ => None,
         })
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<Inventory>(oid)
-                .is_some_and(|inv| inv.has_pending_audit())
-        })
+        .filter(|oid| world.comp_is::<Inventory>(*oid, |inv| inv.has_pending_audit()))
         .collect();
 
     for oid in owners {

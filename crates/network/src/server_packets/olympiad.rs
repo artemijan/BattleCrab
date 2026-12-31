@@ -1,18 +1,12 @@
 //! Grand Olympiad packets: the mode switch, what the arena shows of the
 //! fighters, the result window, the spectators' match list and the heroes.
 
-use commons::network::PacketWriter;
-
-use super::opcodes::EX;
+use commons::network::{Field::U8, Opcode};
 
 /// `ExOlympiadMode` (`EX_OLYMPIAD_MODE`, 0xFE:0x7D): `2` for a fighter, `3`
 /// for a spectator, `0` out of either (the client swaps its HUD/camera).
 pub fn ex_olympiad_mode(mode: u8) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(EX);
-    w.write_i16(0x7D);
-    w.write_u8(mode);
-    w.into_bytes()
+    0x7D_i16.packet(&[U8(mode)])
 }
 
 /// One hero row for [`ex_hero_list`].
@@ -29,9 +23,7 @@ pub struct HeroListRow {
 /// `ExHeroList` (`EX_HERO_LIST`, 0xFE:0x7A): the roll of currently-crowned
 /// heroes shown by the Monument of Heroes / Olympiad Manager.
 pub fn ex_hero_list(heroes: &[HeroListRow]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(EX);
-    w.write_i16(0x7A);
+    let mut w = 0x7A_i16.writer();
     w.write_i32(heroes.len() as i32);
     for h in heroes {
         w.write_string(&h.name);
@@ -48,10 +40,7 @@ pub fn ex_hero_list(heroes: &[HeroListRow]) -> Vec<u8> {
 
 /// `ExOlympiadMatchEnd` (0xFE:0x2D): the arena is no longer a combat zone.
 pub fn ex_olympiad_match_end() -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(EX);
-    w.write_i16(0x2D);
-    w.into_bytes()
+    0x2D_i16.packet(&[])
 }
 
 /// `ExOlympiadUserInfo` (0xFE:0x7B): the HP/CP bar of one side (1 or 2).
@@ -64,9 +53,7 @@ pub fn ex_olympiad_user_info(
     hp: (i32, i32),
     cp: (i32, i32),
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(EX);
-    w.write_i16(0x7B);
+    let mut w = 0x7B_i16.writer();
     w.write_u8(side);
     w.write_i32(object_id);
     w.write_string(name);
@@ -85,9 +72,7 @@ pub fn ex_olympiad_spelled_info(
     buffs: &data::model::components::skills::Buffs,
     now_tick: u64,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(EX);
-    w.write_i16(0x7C);
+    let mut w = 0x7C_i16.writer();
     w.write_i32(object_id);
     let shown = buffs.0.iter().filter(|b| b.on_buff_bar());
     w.write_i32(shown.clone().count() as i32);
@@ -119,9 +104,7 @@ pub fn ex_olympiad_match_result(
     winner: Option<&OlympiadResultRow>,
     loser: Option<&OlympiadResultRow>,
 ) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(EX);
-    w.write_i16(0xD5);
+    let mut w = 0xD5_i16.writer();
     w.write_i32(1); // 0 = match list, 1 = match result
     w.write_i32(i32::from(tie));
     w.write_string(winner_name);
@@ -155,9 +138,7 @@ pub struct OlympiadMatchRow {
 /// `ExOlympiadMatchList` (`EX_RECEIVE_OLYMPIAD`, 0xFE:0xD5): the list of ongoing
 /// matches a spectator can jump between.
 pub fn ex_olympiad_match_list(games: &[OlympiadMatchRow]) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(EX);
-    w.write_i16(0xD5);
+    let mut w = 0xD5_i16.writer();
     w.write_i32(0); // 0 = match list (1 = match result)
     w.write_i32(games.len() as i32);
     w.write_i32(0);

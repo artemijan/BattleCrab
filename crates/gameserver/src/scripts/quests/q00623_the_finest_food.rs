@@ -29,13 +29,11 @@ fn drop_for(npc_id: i32) -> Option<i32> {
     }
 }
 
-/// `hasAllItems(player, true, LEAF_OF_FLAVA, BUFFALO_MEAT, HORN_OF_ANTELOPE)` —
-/// each ingredient at its required count (100).
-fn has_all(ctx: &QuestCtx) -> bool {
-    ctx.quest_items_count(LEAF_OF_FLAVA) >= REQUIRED_EACH
-        && ctx.quest_items_count(BUFFALO_MEAT) >= REQUIRED_EACH
-        && ctx.quest_items_count(HORN_OF_ANTELOPE) >= REQUIRED_EACH
-}
+const INGREDIENTS: [(i32, i64); 3] = [
+    (LEAF_OF_FLAVA, REQUIRED_EACH),
+    (BUFFALO_MEAT, REQUIRED_EACH),
+    (HORN_OF_ANTELOPE, REQUIRED_EACH),
+];
 
 pub struct Q00623TheFinestFood;
 
@@ -107,7 +105,7 @@ impl QuestScript for Q00623TheFinestFood {
                 if !ctx.is_cond(2) {
                     return None;
                 }
-                if has_all(ctx) {
+                if ctx.holds_each(&INGREDIENTS) {
                     let random = ctx.roll(1000);
                     if random < 120 {
                         ctx.give_adena(25000, true);
@@ -144,7 +142,8 @@ impl QuestScript for Q00623TheFinestFood {
         if !ctx.retarget_random_party_member(1, 3) {
             return;
         }
-        if ctx.give_item_randomly(item, 1, REQUIRED_EACH, 1.0, true) && has_all(ctx) {
+        if ctx.give_item_randomly(item, 1, REQUIRED_EACH, 1.0, true) && ctx.holds_each(&INGREDIENTS)
+        {
             ctx.set_cond(2, false);
         }
     }

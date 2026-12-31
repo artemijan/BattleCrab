@@ -4,6 +4,10 @@
 //! a party member on the quest gets it when she dies. F176: the start
 //! button checked nothing; the port checks state, level and 109.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00146_TheZeroHour";
@@ -13,6 +17,15 @@ const QUEEN_SHYEED: i32 = 25671;
 const KAHMANS_SUPPLY_BOX: i32 = 14849;
 const FANG: i32 = 14859;
 const MIN_LEVEL: i32 = 81;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "31554-02.htm"),
+    (
+        Finished(super::q00109_in_search_of_the_nest::QUEST_NAME),
+        "31554-04.html",
+    ),
+];
 
 pub struct Q00146TheZeroHour;
 
@@ -44,16 +57,8 @@ impl QuestScript for Q00146TheZeroHour {
         &[FANG]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            Some("31554-02.htm".to_string())
-        } else if !ctx
-            .other_quest_completed(crate::scripts::quests::q00109_in_search_of_the_nest::QUEST_NAME)
-        {
-            Some("31554-04.html".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

@@ -3,6 +3,12 @@
 //! Janssen's report goes to Queen Navari by a magic owl summoned in Cruma
 //! Tower.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::{Finished, MinLevel, Race},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10772_ReportsFromCrumaTowerPart1";
@@ -15,6 +21,25 @@ const OWL_TELEPORT: i32 = 2588;
 const MIN_LEVEL: i32 = 45;
 const ERTHEIA: i32 = 6;
 pub(in crate::scripts) const TO_QUEEN_NAVARI_OF_FAERON: i32 = 1802541;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "30484-00.htm"),
+    (MinLevel(MIN_LEVEL), "30484-00.htm"),
+    (
+        Finished(super::q10771_volatile_power::QUEST_NAME),
+        "30484-00.htm",
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (JANSSEN, Created, "30484-01.htm"),
+    (JANSSEN, At(1), "30484-07.html"),
+    (JANSSEN, Started, "30484-08.html"),
+    (JANSSEN, Completed, ALREADY_COMPLETED),
+    (ANY, At(1), "33991-01.html"),
+];
 
 pub struct Q10772ReportsFromCrumaTowerPart1;
 
@@ -53,12 +78,8 @@ impl QuestScript for Q10772ReportsFromCrumaTowerPart1 {
         &[JANSSEN, MAGIC_OWL]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        let refused = ctx.player_race() != ERTHEIA
-            || ctx.player_level() < MIN_LEVEL
-            || !ctx
-                .other_quest_completed(crate::scripts::quests::q10771_volatile_power::QUEST_NAME);
-        refused.then(|| "30484-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -69,14 +90,7 @@ impl QuestScript for Q10772ReportsFromCrumaTowerPart1 {
             "30484-02.htm" | "30484-03.htm" | "30484-04.htm" | "30484-05.htm" | "33991-02.html" => {
             }
             "30484-06.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "spawn_owl" => {
                 if ctx.is_cond(1) && no_owl_near(ctx) {
@@ -108,26 +122,8 @@ impl QuestScript for Q10772ReportsFromCrumaTowerPart1 {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.npc_id == JANSSEN {
-            if ctx.is_created() {
-                "30484-01.htm"
-            } else if ctx.is_started() {
-                if ctx.is_cond(1) {
-                    "30484-07.html"
-                } else {
-                    "30484-08.html"
-                }
-            } else {
-                return Some(ctx.already_completed_html());
-            }
-        } else if ctx.is_started() && ctx.is_cond(1) {
-            "33991-01.html"
-        } else {
-            return Some(ctx.no_quest_html());
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {

@@ -12,6 +12,7 @@
 //! here once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::kills;
 use data::model::quest::state;
 
 pub(in crate::scripts) const ADVENTURER: i32 = 32327;
@@ -134,12 +135,8 @@ impl QuestScript for AdventurerDailyHunt {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_started()
-            && ctx.is_cond(1)
-            && ctx.give_item_randomly_without_npc(self.item, 1, self.needed, 0.4, true)
-        {
-            ctx.set_cond(2, true);
-        }
+        kills::without_npc(ctx, |ctx| {
+            kills::collect(ctx, 1, (self.item, self.needed, 0.4), true)
+        });
     }
 }

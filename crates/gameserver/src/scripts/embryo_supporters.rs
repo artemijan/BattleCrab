@@ -9,7 +9,7 @@
 //! The pages are named `<npc id>-<page>`; the level and class refusal is a
 //! field, as the two camps' pages for it do not match.
 
-use super::quest_kinds::talk;
+use super::quest_kinds::{kills, talk};
 use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
@@ -104,31 +104,8 @@ impl QuestScript for EmbryoSupporters {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event.strip_prefix(&self.page(""))? {
-            "02.htm" | "03.htm" => {}
-            "04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "07.html" if ctx.is_started() && ctx.is_cond(2) => {
-                ctx.exit_quest(false, true);
-                ctx.give_story_quest_reward();
-                if !self.wrong_level(ctx) {
-                    ctx.add_exp_and_sp(492760460, 5519);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+        let exp = (!self.wrong_level(ctx)).then_some((492760460, 5519));
+        talk::press_story(ctx, self.npc, event, exp)
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -173,12 +150,7 @@ impl QuestScript for EmbryoSupporters {
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return Vec::new();
-        }
-        [self.embryo_shooter, self.embryo_wizard]
-            .iter()
-            .map(|&e| (e, false, ctx.get_int(&counter(e))))
-            .collect()
+        let monsters = [self.embryo_shooter, self.embryo_wizard];
+        kills::log_counted(ctx, 1, "KillCount_", &monsters)
     }
 }

@@ -56,10 +56,7 @@ fn npc_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 }
 
 fn running(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Speeds>(&oid)
-        .is_some_and(|s| s.running)
+    world.comp_is::<Speeds>(oid, |s| s.running)
 }
 
 fn set_running(world: &mut World, oid: i32) {

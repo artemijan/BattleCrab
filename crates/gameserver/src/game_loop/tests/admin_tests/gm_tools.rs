@@ -175,16 +175,16 @@ fn region_draws_the_surrounding_boxes_and_clear_erases() {
 /// One Start and one Stop button for every event the engine registers.
 #[test]
 fn event_menu_lists_start_and_stop_per_event() {
-    use crate::game_loop::events::EVENT_NAMES;
+    use crate::game_loop::events::{EVENTS, Event};
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     let mut rx = gm_in_game(&mut world, 1, 9607);
     gm(&mut world, 1, "event_menu");
     let html = last_admin_html(&drain(&mut rx)).unwrap();
-    assert!(!EVENT_NAMES.is_empty());
+    assert!(!EVENTS.is_empty());
     for button in ["admin_event_start_menu", "admin_event_stop_menu"] {
-        assert_eq!(html.matches(button).count(), EVENT_NAMES.len(), "{button}");
-        for name in EVENT_NAMES {
+        assert_eq!(html.matches(button).count(), EVENTS.len(), "{button}");
+        for Event { name, .. } in EVENTS {
             assert!(html.contains(&format!("{button} {name}\"")), "{name}");
         }
     }

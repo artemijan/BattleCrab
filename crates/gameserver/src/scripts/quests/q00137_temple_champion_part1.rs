@@ -3,8 +3,12 @@
 //! the Temple of Einhasad in Giran, wants thirty Fragments, then the
 //! Executor's and Missionary's badges from 134 and 135.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q00137_TempleChampionPart1";
 
@@ -26,6 +30,13 @@ const MISSIONARY: i32 = 10339;
 
 const MIN_LEVEL: i32 = 35;
 const MAX_LEVEL: i32 = 41;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "30070-17.html"),
+    (Finished("Q00134_TempleMissionary"), "30070-18.html"),
+    (Finished("Q00135_TempleExecutor"), "30070-18.html"),
+];
 
 pub struct Q00137TempleChampionPart1;
 
@@ -52,16 +63,8 @@ impl QuestScript for Q00137TempleChampionPart1 {
         &[FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            return Some("30070-17.html".to_string());
-        }
-        if !ctx.other_quest_completed("Q00134_TempleMissionary")
-            || !ctx.other_quest_completed("Q00135_TempleExecutor")
-        {
-            return Some("30070-18.html".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -70,14 +73,7 @@ impl QuestScript for Q00137TempleChampionPart1 {
         }
         match event {
             "30070-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             // Round 5: Java sets the step at any cond, which at cond 3 skips
             // the hand-in; the pages belong to cond 1.
@@ -111,14 +107,8 @@ impl QuestScript for Q00137TempleChampionPart1 {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_cond(2) || ctx.quest_items_count(FRAGMENT) >= 30 {
-            return;
-        }
-        ctx.give_items(FRAGMENT, 1);
-        if ctx.quest_items_count(FRAGMENT) >= 30 {
+        if ctx.has_qs() && ctx.is_cond(2) && kills::one_more(ctx, FRAGMENT, 30) {
             ctx.set_cond(3, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
         }
     }
 

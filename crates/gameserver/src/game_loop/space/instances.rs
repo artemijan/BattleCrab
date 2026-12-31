@@ -670,9 +670,7 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
         .get(instance_id)
         .map(|i| i.npcs.clone())
         .unwrap_or_default();
-    for npc_oid in npcs {
-        crate::game_loop::npc::death::despawn_npc_by_oid(world, npc_oid);
-    }
+    crate::game_loop::npc::death::despawn_npcs(world, npcs);
     let doors = world
         .instances
         .get(instance_id)
@@ -701,9 +699,7 @@ pub(crate) fn remove_npcs(world: &mut World, instance_id: i32) {
         .get_mut(instance_id)
         .map(|i| std::mem::take(&mut i.npcs))
         .unwrap_or_default();
-    for npc_oid in npcs {
-        crate::game_loop::npc::death::despawn_npc_by_oid(world, npc_oid);
-    }
+    crate::game_loop::npc::death::despawn_npcs(world, npcs);
 }
 
 /// Remove one instance door copy: DeleteObject to the instance, drop it from the

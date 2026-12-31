@@ -12,6 +12,7 @@
 //! went blank; the reminder page is `31292-04.htm`. Round 22: Andrei's
 //! reward button answers at him only.
 
+use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use data::model::quest::state;
@@ -45,6 +46,9 @@ const MIN_LEVEL: i32 = 70;
 const MAX_LEVEL: i32 = 75;
 const YOU_CAN_GATHER_MORE_POWERFUL_DARK_MALICE: i32 = 1802545;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "noLevel.html")];
+
 pub struct Q00763ADauntingTask;
 
 impl QuestScript for Q00763ADauntingTask {
@@ -70,8 +74,8 @@ impl QuestScript for Q00763ADauntingTask {
         &[EYE, MALICE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "noLevel.html")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -81,14 +85,7 @@ impl QuestScript for Q00763ADauntingTask {
         match event {
             "31292-02.htm" | "31292-03.htm" | "33851-02.html" => {}
             "31292-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33851-03.html" if ctx.npc_id == JANITT && ctx.is_started() && ctx.is_cond(1) => {
                 ctx.set_cond(2, true);

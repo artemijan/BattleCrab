@@ -25,6 +25,7 @@ mod shots;
 mod stats;
 pub(crate) mod tamed_beast;
 
+use crate::game_loop::combat::pvp::flag_of;
 use crate::game_loop::helpers::restore_hp_mp;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::space::position::maybe_position;
@@ -168,11 +169,8 @@ pub(crate) fn first_servitor(world: &World, owner_oid: i32) -> Option<i32> {
 /// `canStart` (`effected.isSummon()`) expressible: no component, not a
 /// servitor, no owner.
 pub(crate) fn owner_of(world: &World, servitor_oid: i32) -> Option<i32> {
-    world
-        .objects
-        .get_component::<ServitorOf>(&servitor_oid)
-        .map(|s| s.owner_object_id)
-        .filter(|&owner| owner != 0)
+    let servitor = world.comp_opt::<ServitorOf>(servitor_oid);
+    servitor.map(|s| s.owner_object_id)
 }
 
 /// `Summon.instant` — spawn a servitor for `owner_oid`.
@@ -416,7 +414,7 @@ pub(crate) fn send_spawn_relations(world: &World, owner_oid: i32, summon_oid: i3
         return;
     };
     let reputation = owner.reputation;
-    let pvp_flag = owner_pvp_flag(world, owner_oid);
+    let pvp_flag = flag_of(world, owner_oid);
     // `new RelationChanged(this, _owner.getRelation(_owner), false)`.
     send_to_player(
         world,
@@ -465,14 +463,6 @@ pub(crate) fn send_spawn_relations(world: &World, owner_oid: i32, summon_oid: i3
     }
 }
 
-/// `Summon.getPvpFlag()` — the owner's.
-fn owner_pvp_flag(world: &World, owner_oid: i32) -> u8 {
-    world
-        .objects
-        .get_component::<data::model::components::combat::PvpState>(&owner_oid)
-        .map_or(0, |s| s.flag)
-}
-
 /// `ExPartyPetWindowAdd` (`add`) or `ExPartyPetWindowUpdate` for one summon.
 fn party_pet_window(world: &World, owner_oid: i32, summon_oid: i32, add: bool) -> Option<Vec<u8>> {
     let display_id = world
@@ -482,30 +472,14 @@ fn party_pet_window(world: &World, owner_oid: i32, summon_oid: i32, add: bool) -
         .display_id;
     let v = world.objects.get_component::<Vitals>(&summon_oid)?;
     let summon_type = summon_type(world, summon_oid);
-    let (hp, max_hp, mp, max_mp) = (v.cur_hp as i32, v.max_hp, v.cur_mp as i32, v.max_mp);
-    Some(if add {
-        server_packets::ex_party_pet_window_add(
-            summon_oid,
-            display_id,
-            summon_type,
-            owner_oid,
-            hp,
-            max_hp,
-            mp,
-            max_mp,
-        )
-    } else {
-        server_packets::ex_party_pet_window_update(
-            summon_oid,
-            display_id,
-            summon_type,
-            owner_oid,
-            hp,
-            max_hp,
-            mp,
-            max_mp,
-        )
-    })
+    Some(server_packets::ex_party_pet_window(
+        add,
+        summon_oid,
+        display_id,
+        summon_type,
+        owner_oid,
+        v,
+    ))
 }
 
 /// The summon-type discriminator every summon packet carries
@@ -956,7 +930,7 @@ fn build_pet_info(
     w.write_i32(-1); // NPCString id
     w.write_string(&owner_name); // the title slot carries the owner's name
     // `Summon.getPvpFlag()` / `getReputation()`: the owner's.
-    w.write_u8(owner_pvp_flag(world, owner_oid));
+    w.write_u8(flag_of(world, owner_oid));
     w.write_i32(owner_reputation);
     w.write_i32(cur_fed);
     w.write_i32(max_fed);

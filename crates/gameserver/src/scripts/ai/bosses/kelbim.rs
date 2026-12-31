@@ -19,7 +19,7 @@ use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::grand_boss::{KELBIM, KELBIM_CASTLE};
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::game_loop::space::zones::players_in_zone;
+use crate::game_loop::space::zones::open_world_players_in_zone;
 use crate::game_loop::world::World;
 use network::server_packets as sp;
 
@@ -67,9 +67,7 @@ const TASKS: [&str; 5] = [BEGINS, COMES, WATCH, SHAKE, END];
 const SCRIPT: &str = "Kelbim";
 
 fn raid(world: &World) -> Vec<i32> {
-    let mut players = players_in_zone(world, KELBIM_CASTLE);
-    players.retain(|&p| instance_of(world, p) == 0);
-    players
+    open_world_players_in_zone(world, KELBIM_CASTLE)
 }
 
 fn cancel(world: &mut World) {

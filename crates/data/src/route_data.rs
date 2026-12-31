@@ -15,13 +15,19 @@ use rustc_hash::FxHashMap;
 use tracing::info;
 
 /// Java `WalkingManager.REPEAT_*`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
+)]
+#[strum(serialize_all = "lowercase")]
 pub enum RepeatStyle {
     /// `back` — walk to the last node, then retrace to the first.
+    #[strum(serialize = "back")]
     GoBack,
     /// `cycle` — walk to the last node, then head straight for the first.
+    #[strum(serialize = "cycle")]
     GoFirst,
     /// `conveyor` — like `cycle`, but *teleport* back to the first node.
+    #[strum(serialize = "conveyor")]
     TeleportFirst,
     /// `random` — hop between nodes in no order.
     Random,
@@ -107,13 +113,9 @@ impl RouteData {
             match e.name().as_ref() {
                 "route" => {
                     let repeat = crate::xml::attr_str_ci(&e, "repeat").as_deref() == Some("true");
-                    let repeat_style = match crate::xml::attr_str_ci(&e, "repeatStyle").as_deref() {
-                        Some("back") => RepeatStyle::GoBack,
-                        Some("cycle") => RepeatStyle::GoFirst,
-                        Some("conveyor") => RepeatStyle::TeleportFirst,
-                        Some("random") => RepeatStyle::Random,
-                        _ => RepeatStyle::None,
-                    };
+                    let repeat_style = crate::xml::attr_str_ci(&e, "repeatStyle")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(RepeatStyle::None);
                     cur = Some(WalkRoute {
                         name: crate::xml::attr_str_ci(&e, "name").unwrap_or_default(),
                         repeat,

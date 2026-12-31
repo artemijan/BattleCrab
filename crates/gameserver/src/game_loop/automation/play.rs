@@ -11,12 +11,14 @@ use crate::game_loop::helpers::is_alike_dead;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::is_playable;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AutoPlaySettings;
-use data::model::components::space::Position;
+use data::model::components::space::{Movement, Position};
+use data::model::components::stats::Vitals;
 
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::client_for_player;
@@ -126,10 +128,7 @@ fn apply_toggle(world: &mut World, player_oid: i32, parts: &[&str]) {
 
 /// Java `Player.isAutoPlaying()`.
 pub(crate) fn is_auto_playing(world: &World, player_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<AutoPlaySettings>(&player_oid)
-        .is_some_and(|s| s.active)
+    world.comp_is::<AutoPlaySettings>(player_oid, |s| s.active)
 }
 
 /// `AutoPlayTaskManager.startAutoPlay`: join the loop. It counts as the
@@ -424,7 +423,7 @@ fn run_for_player(world: &mut World, player_oid: i32) {
             if try_sweep(world, player_oid, target) {
                 return;
             }
-            clear_target(world, player_oid);
+            set_target(world, player_oid, None);
         } else if target::current(world, target).is_none_or(|t| t == player_oid) {
             // The target is on the player, or on nobody: keep at it.
             engage(world, player_oid, target, &s);
@@ -443,7 +442,7 @@ fn run_for_player(world: &mut World, player_oid: i32) {
         return; // Java `continue PLAY` — one action per pass.
     }
     if let Some(found) = find_target(world, player_oid, &s) {
-        set_target(world, player_oid, found);
+        set_target(world, player_oid, Some(found));
         // `isMageCaster` is a misnomer: it means auto-attack is **off**, so an
         // unticked box acquires a target and leaves the swinging to the skills.
         if s.auto_attack {
@@ -549,7 +548,7 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
     };
     // `GeoEngine.canSeeTarget(player, creature)`, else drop it.
     if !crate::game_loop::space::position::can_see_object(world, player_oid, &p, target, &t) {
-        clear_target(world, player_oid);
+        set_target(world, player_oid, None);
         return;
     }
     assist_with_servitors(world, player_oid, target);
@@ -627,16 +626,10 @@ fn nudge(world: &mut World, player_oid: i32, target: i32, ranged: bool) {
     ) else {
         return;
     };
-    let radius_of = |oid: i32| {
-        world
-            .objects
-            .get_component::<data::model::components::space::Collision>(&oid)
-            .map_or(0.0, |c| c.radius)
-    };
     let distance = if ranged {
-        radius_of(player_oid)
+        collision_radius(world, player_oid)
     } else {
-        radius_of(player_oid) + radius_of(target)
+        collision_radius(world, player_oid) + collision_radius(world, target)
     } * 2.0;
     let angle = (t.y as f64 - p.y as f64).atan2(t.x as f64 - p.x as f64);
     let (x1, y1) = (
@@ -911,15 +904,11 @@ fn npc_is_invul(world: &World, oid: i32, t: &data::npc_data::NpcTemplate) -> boo
 }
 
 fn is_creature(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<data::model::components::stats::Vitals>(&oid)
+    world.has::<Vitals>(oid)
 }
 
 fn is_moving(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .has_component::<data::model::components::space::Movement>(&oid)
+    world.has::<Movement>(oid)
 }
 
 // --- small helpers ---------------------------------------------------------
@@ -929,15 +918,9 @@ fn distance_2d(a: &Position, b: &Position) -> f64 {
     (dx * dx + dy * dy).sqrt()
 }
 
-fn set_target(world: &mut World, player_oid: i32, target: i32) {
+fn set_target(world: &mut World, player_oid: i32, target: Option<i32>) {
     if let Some(cid) = client_for_player(world, player_oid) {
-        crate::game_loop::combat::target::set_target(world, cid, player_oid, Some(target));
-    }
-}
-
-fn clear_target(world: &mut World, player_oid: i32) {
-    if let Some(cid) = client_for_player(world, player_oid) {
-        crate::game_loop::combat::target::set_target(world, cid, player_oid, None);
+        crate::game_loop::combat::target::set_target(world, cid, player_oid, target);
     }
 }
 

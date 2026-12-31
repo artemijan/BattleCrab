@@ -1042,11 +1042,7 @@ fn choose_enchanted_body(list_id: i32, entry_id: i32, amount: i64, enchant: i16)
 }
 
 fn rows_of(world: &World, player: i32) -> Vec<model::components::commerce::PreparedRow> {
-    world
-        .objects
-        .get_component::<ActiveMultisell>(&player)
-        .map(|a| a.rows.clone())
-        .unwrap_or_default()
+    world.comp_or(player, Vec::new(), |a: &ActiveMultisell| a.rows.clone())
 }
 
 /// Pinter (Blacksmith) and his unsealing exchange list.

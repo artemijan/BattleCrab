@@ -5,6 +5,13 @@
 //! F176 on the start button. F237: each kill was written to the next monster's
 //! count, so the hunt could not be finished.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{FactionLevel, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish, Give, NeedLevel},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
@@ -34,6 +41,46 @@ fn hunt(ctx: &QuestCtx) -> Option<(&'static [i32], i32, i32)> {
         _ => None,
     }
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (
+        FactionLevel(Faction::GiantTrackers, 6),
+        "giantchaser_officer_q10853_03.htm",
+    ),
+    (MinLevel(MIN_LEVEL), "giantchaser_officer_q10853_02.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("giantchaser_officer_q10853_04.htm", Show),
+    ("giantchaser_officer_q10853_05.htm", Show),
+    ("giantchaser_officer_q10853_06.htm", Accept),
+    (
+        "leader_kekrops_q10853_02.htm",
+        Do(
+            6,
+            &[
+                NeedLevel(MIN_LEVEL),
+                Finish,
+                Give(SPELLBOOK_GRIFFIN, 1),
+                Give(RUNE_STONE, 25),
+                ExpSp(3_364_697_600, 265_771_800),
+            ],
+        ),
+    ),
+];
+
+const KILL_NPCS: &[i32] = &[
+    MIMILLION_BATHUS,
+    MIMILLION_CARCASS,
+    MIMILLION_KSHANA,
+    MIMIR,
+    DELTA_BATHUS,
+    DELTA_CARCASS,
+    DELTA_KSHANA,
+];
+
 pub struct Q10853ToWeakenTheGiants;
 
 impl QuestScript for Q10853ToWeakenTheGiants {
@@ -58,55 +105,15 @@ impl QuestScript for Q10853ToWeakenTheGiants {
     }
 
     fn kill_npcs(&self) -> &[i32] {
-        &[
-            MIMILLION_BATHUS,
-            MIMILLION_CARCASS,
-            MIMILLION_KSHANA,
-            MIMIR,
-            DELTA_BATHUS,
-            DELTA_CARCASS,
-            DELTA_KSHANA,
-        ]
+        KILL_NPCS
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.faction_level(Faction::GiantTrackers) < 6 {
-            Some("giantchaser_officer_q10853_03.htm".to_string())
-        } else if ctx.player_level() < MIN_LEVEL {
-            Some("giantchaser_officer_q10853_02.htm".to_string())
-        } else {
-            None
-        }
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "giantchaser_officer_q10853_04.htm" | "giantchaser_officer_q10853_05.htm" => {}
-            "giantchaser_officer_q10853_06.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "leader_kekrops_q10853_02.htm" if ctx.is_cond(6) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.exit_quest(false, true);
-                ctx.give_items(SPELLBOOK_GRIFFIN, 1);
-                ctx.give_items(RUNE_STONE, 25);
-                ctx.add_exp_and_sp(3_364_697_600, 265_771_800);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

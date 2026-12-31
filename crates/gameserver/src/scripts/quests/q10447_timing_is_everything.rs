@@ -8,6 +8,15 @@
 //! `giveItemRandomly` (drop rate, champion, a key already held); the stray key
 //! is 3 %, not Java's 1 % (J, fixed: `getRandom(100) < 0.03` meant three in a hundred).
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Finished, MinLevel},
+    Press::{AcceptOnce, Do, Show},
+    StartRule,
+    Step::{ExpSp, Finish},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const BRUENER: i32 = 33840;
@@ -19,6 +28,30 @@ const NARVAS_PRISON_KEY: i32 = 36665;
 const MIN_LEVEL: i32 = 99;
 const YOU_TOOK_DOWN_THE_NERVA_ORCS_AND_GOT_THEIR_TEMPORARY_PRISON_KEY: i32 = 1802328;
 const YOU_HAVE_OBTAINED_NERVA_S_TEMPORARY_PRISON_KEY: i32 = 1802304;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33840-00.htm"),
+    (Finished("Q10445_AnImpendingThreat"), "33840-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33840-02.htm", Show),
+    ("33840-03.htm", AcceptOnce(&[])),
+    (
+        "33840-06.html",
+        Do(2, &[ExpSp(2_147_483_647, 515_396), Finish]),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33840-01.htm"),
+    (ANY, At(1), "33840-04.html"),
+    (ANY, At(2), "33840-05.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10447TimingIsEverything;
 
@@ -51,44 +84,16 @@ impl QuestScript for Q10447TimingIsEverything {
         &[NARVAS_PRISON_KEY]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed("Q10445_AnImpendingThreat"))
-            .then(|| "33840-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33840-02.htm" => {}
-            "33840-03.htm" => {
-                if !ctx.is_created() || self.start_condition_html(ctx).is_some() {
-                    return None;
-                }
-                ctx.start_quest();
-            }
-            "33840-06.html" if ctx.is_cond(2) => {
-                ctx.add_exp_and_sp(2_147_483_647, 515_396);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33840-01.htm",
-            (_, 1) if ctx.is_started() => "33840-04.html",
-            (_, 2) if ctx.is_started() => "33840-05.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

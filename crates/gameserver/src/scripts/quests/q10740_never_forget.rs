@@ -3,6 +3,10 @@
 //! Relics from the Keen Floatos and Ratels to the Remembrance Tower, which
 //! lights up, then Sivanthe's ring and potions.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Levels, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10740_NeverForget";
@@ -21,6 +25,12 @@ const MAX_LEVEL: i32 = 20;
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1802620;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), ""),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33951-07.htm"),
+];
 
 pub struct Q10740NeverForget;
 
@@ -47,11 +57,8 @@ impl QuestScript for Q10740NeverForget {
         &[UNNAMED_RELICS]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some(String::new());
-        }
-        ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33951-07.htm")
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -61,14 +68,7 @@ impl QuestScript for Q10740NeverForget {
         match event {
             "33951-02.htm" => {}
             "33951-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33989-02.html" => {
                 if ctx.is_cond(2) && ctx.quest_items_count(UNNAMED_RELICS) >= 20 {

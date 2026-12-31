@@ -393,9 +393,7 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     crate::game_loop::social::mentoring::on_profession_change(world, player_oid);
     super::skill_transfer::on_profession_change(world, player_oid);
     // `sendPacket(new EtcStatusUpdate(this))`.
-    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
-        crate::game_loop::helpers::send_etc_status_update(world, cid, player_oid);
-    }
+    crate::game_loop::helpers::send_etc_status_update(world, player_oid);
     super::player_info::broadcast_user_info(world, player_oid);
     // The tail of Java's switch: `ShortcutInit` for the restored panel, the
     // level-up animation to everyone around, `SkillCoolTime` (the incoming
@@ -815,18 +813,11 @@ pub(crate) fn modify_subclass(
     new_class_id: i32,
     dual: bool,
 ) -> bool {
-    let Some((old_class_id, old_dual)) = world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .and_then(|p| {
-            p.subclasses
-                .iter()
-                .find(|s| s.class_index == class_index)
-                .map(|s| (s.class_id, s.dual))
-        })
-    else {
+    let subs = world.comp_opt::<Player>(player_oid).map(|p| &p.subclasses);
+    let Some(old) = subs.and_then(|s| s.iter().find(|s| s.class_index == class_index)) else {
         return false;
     };
+    let (old_class_id, old_dual) = (old.class_id, old.dual);
     // `OnPlayerProfessionCancel`, before the class goes: SkillTransfer.
     super::skill_transfer::on_profession_cancel(world, player_oid, old_class_id);
     // A dual class takes its ability points and revelation skills with it.

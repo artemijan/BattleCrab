@@ -4,6 +4,15 @@
 //!
 //! F176: Bacon's start button checks nothing; the port checks his offer.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Finished, Levels, Race},
+    Press::{Accept, Show, ShowAndDo},
+    StartRule,
+    Step::{ExpSp, Finish, StoryReward},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10399_the_alphabet_of_the_giants::STAKATO_AND_LAIKEL;
 use network::server_packets::quest_sounds;
@@ -16,6 +25,35 @@ const WIND_SPIRIT_FRAGMENT: i32 = 39721;
 const MIN_LEVEL: i32 = 52;
 const MAX_LEVEL: i32 = 58;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33846-00.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33846-01.htm"),
+    (
+        Finished(super::q10780_a_weakened_barrier::QUEST_NAME),
+        "33846-01.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33846-03.htm", Show),
+    ("33846-04.htm", Show),
+    ("33846-05.htm", Accept),
+    (
+        "33846-08.html",
+        ShowAndDo(2, &[StoryReward, ExpSp(19688585, 914), Finish]),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33846-02.htm"),
+    (ANY, At(1), "33846-06.html"),
+    (ANY, Started, "33846-07.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q10781IngredientsToEnforcements;
 
@@ -42,59 +80,16 @@ impl QuestScript for Q10781IngredientsToEnforcements {
         &[WIND_SPIRIT_FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some("33846-00.html".to_string());
-        }
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33846-01.htm") {
-            return Some(html);
-        }
-        (!ctx.other_quest_completed(crate::scripts::quests::q10780_a_weakened_barrier::QUEST_NAME))
-            .then(|| "33846-01.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33846-03.htm" | "33846-04.htm" => {}
-            "33846-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33846-08.html" => {
-                if ctx.is_cond(2) {
-                    ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(19688585, 914);
-                    ctx.exit_quest(false, true);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        Some(if ctx.is_created() {
-            "33846-02.htm".to_string()
-        } else if ctx.is_started() {
-            if ctx.is_cond(1) {
-                "33846-06.html"
-            } else {
-                "33846-07.html"
-            }
-            .to_string()
-        } else {
-            ctx.already_completed_html()
-        })
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

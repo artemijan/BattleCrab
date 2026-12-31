@@ -152,11 +152,9 @@ fn live_timestamp<'w>(
     object_id: i32,
     skill: &Skill,
 ) -> Option<&'w data::model::SkillReuse> {
-    world
-        .objects
-        .get_component::<data::model::components::skills::Reuses>(&object_id)
-        .and_then(|r| r.0.get(&skill.reuse_key()))
-        .filter(|r| r.until_tick > world.tick)
+    let reuses = world.comp_opt::<data::model::components::skills::Reuses>(object_id)?;
+    let reuse = reuses.0.get(&skill.reuse_key())?;
+    (reuse.until_tick > world.tick).then_some(reuse)
 }
 
 /// Java `Creature.hasSkillReuse` — a live reuse timestamp, not counting a
@@ -184,8 +182,7 @@ pub(crate) fn add_time_stamp(world: &mut World, object_id: i32, skill: &Skill, d
 /// A live `_disabledSkills` lock (see [`disable_skill`]).
 fn disable_locked(world: &World, object_id: i32, skill: &Skill) -> bool {
     world
-        .objects
-        .get_component::<data::model::components::skills::DisabledSkills>(&object_id)
+        .comp_opt::<data::model::components::skills::DisabledSkills>(object_id)
         .and_then(|d| d.0.get(&skill.reuse_key()))
         .is_some_and(|&until| until > world.tick)
 }

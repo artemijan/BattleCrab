@@ -275,7 +275,7 @@ pub(crate) fn handle_check(world: &mut World, ship_oid: i32) {
     let Some(docked) = ship(world, ship_oid).map(|a| a.dock_id > 0) else {
         return;
     };
-    if !docked && airships::riders(world, ship_oid).is_empty() {
+    if !docked && crate::game_loop::space::boats::riders(world, ship_oid).is_empty() {
         airships::delete_ship(world, ship_oid);
         return;
     }
@@ -331,7 +331,7 @@ fn set_fuel(world: &mut World, ship_oid: i32, fuel: i32) {
     } else {
         return;
     };
-    for rider in airships::riders(world, ship_oid) {
+    for rider in crate::game_loop::space::boats::riders(world, ship_oid) {
         helpers::send_sm_bare_to_player(world, rider, sm);
     }
 }
@@ -512,7 +512,7 @@ pub(crate) fn on_enter_dock(world: &mut World, dock: usize, ship_oid: i32) {
     if speed(world, ship_oid) != before {
         airships::retime(world, ship_oid);
     }
-    let riders = airships::riders(world, ship_oid);
+    let riders = crate::game_loop::space::boats::riders(world, ship_oid);
     if riders.is_empty() {
         let d = &mut world.air_ship_docks[dock];
         d.depart_seq += 1;
@@ -644,9 +644,7 @@ fn helm_refusal(world: &World, player: i32, too_far: bool) -> Option<i16> {
 
 /// `setCaptain(null)`.
 fn leave_helm(world: &mut World, ship_oid: i32) {
-    if let Some(a) = world.objects.get_component_mut::<AirShip>(&ship_oid) {
-        a.captain = 0;
-    }
+    world.comp_edit(ship_oid, |a: &mut AirShip| a.captain = 0);
     airships::broadcast_info(world, ship_oid);
 }
 

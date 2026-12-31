@@ -43,6 +43,15 @@ const MIN_LEVEL: i32 = 35;
 const ITEM_COUNT: i64 = 10;
 const MAX_REWARD_LEVEL: i32 = 41;
 
+const QUEST_ITEMS: &[i32] = &[
+    STOLEN_CARGO,
+    HATE_CRYSTAL,
+    OLD_TREASURE_MAP,
+    SONINS_CREDENTIALS,
+    PANOS_CREDENTIALS,
+    ALEXS_CREDENTIALS,
+];
+
 pub struct Q00135TempleExecutor;
 
 impl QuestScript for Q00135TempleExecutor {
@@ -65,14 +74,7 @@ impl QuestScript for Q00135TempleExecutor {
         &MOB_IDS
     }
     fn quest_items(&self) -> &[i32] {
-        &[
-            STOLEN_CARGO,
-            HATE_CRYSTAL,
-            OLD_TREASURE_MAP,
-            SONINS_CREDENTIALS,
-            PANOS_CREDENTIALS,
-            ALEXS_CREDENTIALS,
-        ]
+        QUEST_ITEMS
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

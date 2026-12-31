@@ -128,11 +128,7 @@ pub(super) fn is_busy(world: &World, object_id: i32) -> bool {
 }
 
 pub(super) fn reputation(world: &World, object_id: i32) -> i32 {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| p.reputation)
-        .unwrap_or(0)
+    world.comp_or(object_id, 0, |p: &Player| p.reputation)
 }
 
 /// The account name behind a client (Java `player.getAccountName()`), for the
@@ -181,7 +177,7 @@ pub(super) fn charge_item(
 /// `GMDebugHtmlPaths`. The datapack root comes off `world` rather than being
 /// threaded separately; the old `(root, rel)` signature had no recipient to
 /// give the debug line to.
-pub(super) fn read_html(world: &World, client_id: u32, rel: &str) -> Option<String> {
+pub(crate) fn read_html(world: &World, client_id: u32, rel: &str) -> Option<String> {
     crate::game_loop::helpers::read_htm_for_client(
         world,
         client_id,

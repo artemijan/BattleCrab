@@ -2,7 +2,14 @@
 //! `dist/game/data/scripts/quests/Q10306_TheCorruptedLeader/`: Naomi Kasheron
 //! goes against Kimerian, and the player with her. F216.
 
+use crate::game_loop::quests::tables::{
+    ANY,
+    Cond::{Finished, MinLevel},
+    StartRule, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10305_unstoppable_futile_efforts::QUEST_NAME as FUTILE_EFFORTS;
 
 pub const QUEST_NAME: &str = "Q10306_TheCorruptedLeader";
@@ -13,6 +20,20 @@ const ENCHANT_ARMOR_R: i32 = 17527;
 /// The six attribute crystals, 9552 to 9557.
 const FIRST_CRYSTAL: i32 = 9552;
 const MIN_LEVEL: i32 = 90;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32896-08.htm"),
+    (Finished(FUTILE_EFFORTS), "32896-08.htm"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "32896-01.htm"),
+    (ANY, At(1), "32896-04.html"),
+    (ANY, Started, "32896-05.html"),
+    (ANY, Completed, "32896-07.html"),
+];
 
 pub struct Q10306TheCorruptedLeader;
 
@@ -36,9 +57,8 @@ impl QuestScript for Q10306TheCorruptedLeader {
         &[KIMERIAN]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed(FUTILE_EFFORTS))
-            .then(|| "32896-08.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -48,14 +68,7 @@ impl QuestScript for Q10306TheCorruptedLeader {
         match event {
             "32896-02.htm" => {}
             "32896-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "32896-06.html" if ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {
@@ -71,23 +84,11 @@ impl QuestScript for Q10306TheCorruptedLeader {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            "32896-01.htm"
-        } else if ctx.is_completed() {
-            "32896-07.html"
-        } else if ctx.is_cond(1) {
-            "32896-04.html"
-        } else {
-            "32896-05.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.is_cond(1) {
-            ctx.set_cond(2, true);
-        }
+        kills::advance(ctx, 1);
     }
 }

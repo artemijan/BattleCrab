@@ -4,6 +4,7 @@
 
 use crate::xml;
 use crate::xml::attr_str;
+use commons::util::parse_list;
 use quick_xml::events::{BytesStart, Event};
 use tracing::{info, warn};
 
@@ -84,11 +85,7 @@ fn place(e: &BytesStart) -> (i32, i32, i32) {
 }
 
 fn list(e: &BytesStart, key: &str) -> Vec<i32> {
-    attr_str(e, key)
-        .unwrap_or_default()
-        .split(',')
-        .filter_map(|v| v.trim().parse().ok())
-        .collect()
+    parse_list(&attr_str(e, key).unwrap_or_default(), ',')
 }
 
 fn reward(e: &BytesStart) -> ArenaReward {

@@ -49,10 +49,7 @@ fn sitting_in_progress(world: &World, object_id: i32) -> bool {
 
 /// Java `Player.isSitting()`.
 pub(crate) fn is_sitting(world: &World, object_id: i32) -> bool {
-    world
-        .objects
-        .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.sitting)
+    world.comp_is::<Player>(object_id, |p| p.sitting)
 }
 
 /// Java's `AI_INTENTION_REST` gate — true while the player's AI intention is
@@ -308,25 +305,19 @@ pub(crate) fn stand_up(world: &mut World, object_id: i32) {
 /// The port has no effect-flag index over live buffs, so membership is decided
 /// the same way the tick does: by looking for the effect on the buff's skill.
 fn stop_relaxing(world: &mut World, object_id: i32) {
+    use data::model::skill::effects::SkillEffect;
+    // Java stops everything carrying `EffectFlag.RELAXING`, which is `Relax`
+    // and `ChameleonRest` — the latter also carries SILENT_MOVE, but it is the
+    // RELAXING half that standing up cancels.
+    let relaxes = |e: &SkillEffect| {
+        matches!(
+            e,
+            SkillEffect::Relax { .. } | SkillEffect::ChameleonRest { .. }
+        )
+    };
     crate::game_loop::skills::effects::expire_buffs_where(world, object_id, |world, buff| {
         !buff.passive
-            && world
-                .data
-                .skill_data
-                .get(buff.skill_id, buff.skill_level)
-                .is_some_and(|s| {
-                    s.effects.iter().any(|e| {
-                        // Java stops everything carrying `EffectFlag.RELAXING`,
-                        // which is `Relax` and `ChameleonRest` — the latter also
-                        // carries SILENT_MOVE, but it is the RELAXING half that
-                        // standing up cancels.
-                        matches!(
-                            e,
-                            data::model::skill::effects::SkillEffect::Relax { .. }
-                                | data::model::skill::effects::SkillEffect::ChameleonRest { .. }
-                        )
-                    })
-                })
+            && crate::game_loop::skills::has_effect(world, buff.skill_id, buff.skill_level, relaxes)
     });
 }
 

@@ -3,7 +3,17 @@
 //! an Ertheia after twenty Mysterious Fragments in Cruma Marshlands, for
 //! Janssen in Dion.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, Button,
+    Cond::{MinLevel, Race},
+    Press::{Accept, Show, ShowAndDo},
+    StartRule,
+    Step::{ExpSp, Finish, SetCond, StoryReward, Take},
+    TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10770_InSearchOfTheGrail";
 
@@ -22,6 +32,38 @@ const MYSTERIOUS_FRAGMENT: i32 = 39711;
 const MIN_LEVEL: i32 = 40;
 const DROP_RATE: f64 = 0.4;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "30673-00.htm"),
+    (MinLevel(MIN_LEVEL), "30673-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("30673-02.htm", Show),
+    ("30673-03.htm", Show),
+    ("30673-04.htm", Show),
+    ("30673-05.htm", Accept),
+    (
+        "30484-02.html",
+        ShowAndDo(2, &[Take(MYSTERIOUS_FRAGMENT, -1), SetCond(3)]),
+    ),
+    (
+        "30484-04.html",
+        ShowAndDo(3, &[StoryReward, ExpSp(4175045, 562), Finish]),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (LORAIN, Created, "30673-01.htm"),
+    (LORAIN, At(1), "30673-06.html"),
+    (LORAIN, At(2), "30673-07.html"),
+    (LORAIN, Completed, ALREADY_COMPLETED),
+    (JANSSEN, At(2), "30484-01.html"),
+    (JANSSEN, At(3), "30484-03.html"),
+];
 
 pub struct Q10770InSearchOfTheGrail;
 
@@ -48,77 +90,19 @@ impl QuestScript for Q10770InSearchOfTheGrail {
         &[MYSTERIOUS_FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_race() != ERTHEIA || ctx.player_level() < MIN_LEVEL)
-            .then(|| "30673-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "30673-02.htm" | "30673-03.htm" | "30673-04.htm" => {}
-            "30673-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "30484-02.html" => {
-                if ctx.is_cond(2) {
-                    ctx.take_items(MYSTERIOUS_FRAGMENT, -1);
-                    ctx.set_cond(3, true);
-                }
-            }
-            "30484-04.html" => {
-                if ctx.is_cond(3) {
-                    ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(4175045, 562);
-                    ctx.exit_quest(false, true);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_cond(1)
-            && ctx.give_item_randomly_without_npc(MYSTERIOUS_FRAGMENT, 1, 20, DROP_RATE, true)
-        {
-            ctx.set_cond(2, true);
-        }
+        kills::collect_without_npc(ctx, 1, (MYSTERIOUS_FRAGMENT, 20, DROP_RATE), true);
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.npc_id == LORAIN {
-            if ctx.is_created() {
-                Some("30673-01.htm")
-            } else if ctx.is_started() {
-                match ctx.cond() {
-                    1 => Some("30673-06.html"),
-                    2 => Some("30673-07.html"),
-                    _ => None,
-                }
-            } else {
-                return Some(ctx.already_completed_html());
-            }
-        } else if ctx.is_started() {
-            match ctx.cond() {
-                2 => Some("30484-01.html"),
-                3 => Some("30484-03.html"),
-                _ => None,
-            }
-        } else {
-            None
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

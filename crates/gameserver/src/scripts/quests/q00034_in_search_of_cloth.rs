@@ -12,7 +12,7 @@
 //! the picked member.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills::{self, PartyDrop};
 
 // NPCs
 const RADIA: i32 = 30088;
@@ -33,10 +33,19 @@ const SPINNERET_COUNT: i64 = 10;
 const ARMOR_FRAGMENT_COUNT: i64 = 420;
 const ACCESSORY_GEM_COUNT: i64 = 750;
 
-fn has_materials(ctx: &QuestCtx) -> bool {
-    ctx.quest_items_count(ARMOR_FRAGMENT) >= ARMOR_FRAGMENT_COUNT
-        && ctx.quest_items_count(ACCESSORY_GEM) >= ACCESSORY_GEM_COUNT
-}
+/// A coin flip decides (F58: for the member picked).
+const DROPS: &[PartyDrop] = &[PartyDrop {
+    from: &[CORPSE_SPIDER, EXPLOSIVE_SPIDER],
+    cond: 4,
+    item: SPINNERET,
+    needed: SPINNERET_COUNT,
+    odds: Some((1, 2)),
+}];
+
+const MATERIALS: [(i32, i64); 2] = [
+    (ARMOR_FRAGMENT, ARMOR_FRAGMENT_COUNT),
+    (ACCESSORY_GEM, ACCESSORY_GEM_COUNT),
+];
 
 pub struct Q00034InSearchOfCloth;
 
@@ -81,7 +90,7 @@ impl QuestScript for Q00034InSearchOfCloth {
                         1 => "30088-04.html".to_string(),
                         2 => "30088-05.html".to_string(),
                         3 => "30088-07.html".to_string(),
-                        6 if has_materials(ctx) => "30088-08.html".to_string(),
+                        6 if ctx.holds_each(&MATERIALS) => "30088-08.html".to_string(),
                         6 => "30088-09.html".to_string(),
                         _ => ctx.no_quest_html(),
                     }
@@ -131,7 +140,7 @@ impl QuestScript for Q00034InSearchOfCloth {
                 ctx.set_cond(6, true);
             }
             "30088-10.html" => {
-                if has_materials(ctx) && ctx.quest_items_count(SKEIN_OF_YARN) > 0 {
+                if ctx.holds_each(&MATERIALS) && ctx.quest_items_count(SKEIN_OF_YARN) > 0 {
                     ctx.take_items(SKEIN_OF_YARN, 1);
                     ctx.take_items(ARMOR_FRAGMENT, ARMOR_FRAGMENT_COUNT);
                     ctx.take_items(ACCESSORY_GEM, ACCESSORY_GEM_COUNT);
@@ -147,16 +156,6 @@ impl QuestScript for Q00034InSearchOfCloth {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 4)`, then a coin flip (F58: to the
-        // member picked).
-        if !ctx.retarget_random_party_member_on_cond(4) || ctx.roll(2) != 0 {
-            return;
-        }
-        ctx.give_items(SPINNERET, 1);
-        if ctx.quest_items_count(SPINNERET) >= SPINNERET_COUNT {
-            ctx.set_cond(5, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::collect_for_one(ctx, DROPS);
     }
 }

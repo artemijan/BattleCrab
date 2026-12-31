@@ -9,6 +9,10 @@
 //! Each quest file holds its `DimensionalWarp` as `QUEST`; the logic is
 //! here once.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -16,6 +20,14 @@ const RESED: i32 = 33974;
 const MIN_LEVEL: i32 = 99;
 const WARP_CRYSTAL: i32 = 39597;
 const NEEDED: i32 = 100;
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33974-01.htm"),
+    (ANY, At(1), "33974-05.html"),
+    (ANY, Started, "33974-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 /// What one part differs from the others in.
 pub(in crate::scripts) struct DimensionalWarp {
@@ -78,12 +90,7 @@ impl QuestScript for DimensionalWarp {
         match event {
             "33974-02.htm" | "33974-03.htm" => {}
             "33974-04.htm" => {
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
+                ctx.accept_quest()?;
             }
             "33974-07.html" if ctx.is_cond(2) => {
                 if ctx.player_level() < MIN_LEVEL {
@@ -101,18 +108,8 @@ impl QuestScript for DimensionalWarp {
         Some(event.to_string())
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33974-01.htm",
-            (_, 1) if ctx.is_started() => "33974-05.html",
-            (_, _) if ctx.is_started() => "33974-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

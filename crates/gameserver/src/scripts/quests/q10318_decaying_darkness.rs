@@ -3,7 +3,17 @@
 //! eight Curse Residues. One of the Orbis Temple's own, struck, now and then
 //! gives way to its cursed self, which leaves them. F217.
 
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::{Finished, MinLevel},
+    Press::{Accept, Do, Show},
+    StartRule,
+    Step::{AdenaExact, ExpSp, Finish},
+    TalkPage,
+    When::{At, Completed, Created, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10317_orbis_witch::QUEST_NAME as ORBIS_WITCH;
 
 pub const QUEST_NAME: &str = "Q10318_DecayingDarkness";
@@ -16,6 +26,35 @@ const CURSED: [i32; 6] = [18978, 18979, 18980, 18981, 18982, 18983];
 const CURSE_RESIDUE: i32 = 17733;
 const RESIDUES_NEEDED: i64 = 8;
 const MIN_LEVEL: i32 = 95;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "32892-09.html"),
+    (Finished(ORBIS_WITCH), "32892-09.html"),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "32892-01.htm"),
+    (ANY, At(1), "32892-06.html"),
+    (ANY, Started, "32892-06a.html"),
+    (ANY, Completed, "32892-08.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("32892-02.htm", Show),
+    ("32892-03.htm", Show),
+    ("32892-04.htm", Show),
+    ("32892-05.htm", Accept),
+    (
+        "32892-07.html",
+        Do(
+            2,
+            &[AdenaExact(5_427_900), ExpSp(79_260_650, 19_022), Finish],
+        ),
+    ),
+];
 
 pub struct Q10318DecayingDarkness;
 
@@ -45,49 +84,16 @@ impl QuestScript for Q10318DecayingDarkness {
         &[CURSE_RESIDUE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL || !ctx.other_quest_completed(ORBIS_WITCH))
-            .then(|| "32892-09.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "32892-02.htm" | "32892-03.htm" | "32892-04.htm" => {}
-            "32892-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "32892-07.html" if ctx.is_cond(2) => {
-                ctx.give_adena(5_427_900, false);
-                ctx.add_exp_and_sp(79_260_650, 19_022);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            "32892-01.htm"
-        } else if ctx.is_completed() {
-            "32892-08.html"
-        } else if ctx.is_cond(1) {
-            "32892-06.html"
-        } else {
-            "32892-06a.html"
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
@@ -107,10 +113,6 @@ impl QuestScript for Q10318DecayingDarkness {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.retarget_random_party_member(1, 3)
-            && ctx.give_item_randomly_without_npc(CURSE_RESIDUE, 1, RESIDUES_NEEDED, 0.7, true)
-        {
-            ctx.set_cond(2, true);
-        }
+        kills::collect_by_one(ctx, (1, 3), (CURSE_RESIDUE, RESIDUES_NEEDED, 0.7));
     }
 }

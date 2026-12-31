@@ -1,8 +1,6 @@
 //! `BalthusKnights.ini` — characters who start as Balthus Knights.
 
-use commons::config::PropertiesParser;
-
-pub const BALTHUS_KNIGHTS_CONFIG_FILE: &str = "config/BalthusKnights.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BalthusKnightsConfig {
@@ -22,9 +20,10 @@ impl Default for BalthusKnightsConfig {
     }
 }
 
-impl BalthusKnightsConfig {
-    pub fn load_from(root: &str) -> Self {
-        let p = PropertiesParser::load_rel(root, BALTHUS_KNIGHTS_CONFIG_FILE);
+impl IniSection for BalthusKnightsConfig {
+    const FILE: &'static str = "config/BalthusKnights.ini";
+
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             enabled: p.get_int("BalthusKnightsEnabled", d.enabled),

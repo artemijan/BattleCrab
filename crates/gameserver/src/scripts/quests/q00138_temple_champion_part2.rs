@@ -6,7 +6,12 @@
 //! F170: Sylvain's reward button pays at any step; here only at cond 7.
 //! Round 22: every page answers at its own NPC.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, MinLevel},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00138_TempleChampionPart2";
@@ -30,6 +35,15 @@ const PUPINAS_RECOMMENDATION: i32 = 10344;
 
 const MIN_LEVEL: i32 = 36;
 const MAX_LEVEL: i32 = 42;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "30070-10.htm"),
+    (
+        Finished(super::q00137_temple_champion_part1::QUEST_NAME),
+        "30070-11.htm",
+    ),
+];
 
 pub struct Q00138TempleChampionPart2;
 
@@ -61,16 +75,8 @@ impl QuestScript for Q00138TempleChampionPart2 {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL {
-            return Some("30070-10.htm".to_string());
-        }
-        if !ctx
-            .other_quest_completed(crate::scripts::quests::q00137_temple_champion_part1::QUEST_NAME)
-        {
-            return Some("30070-11.htm".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -84,15 +90,7 @@ impl QuestScript for Q00138TempleChampionPart2 {
         }
         match event {
             "30070-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.give_items(TEMPLE_MANIFESTO, 1);
                 }
             }
@@ -132,17 +130,12 @@ impl QuestScript for Q00138TempleChampionPart2 {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs()
-            || !ctx.is_cond(4)
-            || ctx.quest_items_count(RELICS_OF_THE_DARK_ELF_TRAINEE) >= 10
-        {
+        let gathered = ctx.quest_items_count(RELICS_OF_THE_DARK_ELF_TRAINEE);
+        if !ctx.has_qs() || !ctx.is_cond(4) || gathered >= 10 {
             return;
         }
-        ctx.give_items(RELICS_OF_THE_DARK_ELF_TRAINEE, 1);
-        if ctx.quest_items_count(RELICS_OF_THE_DARK_ELF_TRAINEE) >= 10 {
+        if kills::one_more(ctx, RELICS_OF_THE_DARK_ELF_TRAINEE, 10) {
             ctx.play_sound(quest_sounds::MIDDLE);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
         }
     }
 

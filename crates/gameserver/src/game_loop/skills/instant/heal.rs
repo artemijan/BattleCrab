@@ -4,10 +4,11 @@
 use super::CastCtx;
 use super::magic::{apply_magic_hit, magic_damage};
 use crate::game_loop::net::broadcast;
-use crate::game_loop::skills::effects;
+use crate::game_loop::skills::{abnormal, effects};
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
 use data::model::components::stats::Vitals;
+use data::model::door::Door;
 use data::model::formulas;
 use data::model::skill::Skill;
 use network::server_packets;
@@ -120,7 +121,7 @@ fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) 
         return;
     };
     let max_cp = cp.max_cp as f64;
-    let ceiling = effects::max_recoverable(
+    let ceiling = crate::game_loop::helpers::stat_value(
         world,
         target_oid,
         data::model::stats::Stat::MaxRecoverableCp,
@@ -388,7 +389,7 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
     let Some(vitals) = world.objects.get_component::<Vitals>(&target_oid).copied() else {
         return;
     };
-    let max_hp = effects::max_recoverable(
+    let max_hp = crate::game_loop::helpers::stat_value(
         world,
         target_oid,
         Stat::MaxRecoverableHp,
@@ -447,8 +448,12 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
         .get_component::<PlayerVitals>(&target_oid)
         .copied()
     {
-        let max_cp =
-            effects::max_recoverable(world, target_oid, Stat::MaxRecoverableCp, cp.max_cp as f64);
+        let max_cp = crate::game_loop::helpers::stat_value(
+            world,
+            target_oid,
+            Stat::MaxRecoverableCp,
+            cp.max_cp as f64,
+        );
         let cp_amount = (amount - heal_amount).min(max_cp - cp.cur_cp).max(0.0);
         if cp_amount != 0.0 {
             let new_cp = cp_amount + cp.cur_cp;
@@ -523,7 +528,7 @@ pub(in crate::game_loop::skills) fn heal(
             .get_component::<Vitals>(&target_oid)
             .map(|v| v.max_hp as f64)
             .unwrap_or(0.0);
-        effects::max_recoverable(
+        crate::game_loop::helpers::stat_value(
             world,
             target_oid,
             data::model::stats::Stat::MaxRecoverableHp,
@@ -608,7 +613,8 @@ pub(in crate::game_loop::skills) fn heal_percent(
         heal_npc(world, target_oid, amount);
         return;
     }
-    let ceiling = effects::max_recoverable(world, target_oid, Stat::MaxRecoverableHp, max_hp);
+    let ceiling =
+        crate::game_loop::helpers::stat_value(world, target_oid, Stat::MaxRecoverableHp, max_hp);
     let healed = {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
             return;
@@ -660,7 +666,7 @@ pub(in crate::game_loop::skills) fn hp(
     } else {
         f64::from(basic_amount)
     };
-    let ceiling = effects::max_recoverable(
+    let ceiling = crate::game_loop::helpers::stat_value(
         world,
         target_oid,
         data::model::stats::Stat::MaxRecoverableHp,
@@ -695,11 +701,11 @@ fn hp_effect_refused(world: &World, target_oid: i32) -> bool {
 /// `effected.isDead() || effected.isDoor() || effected.isHpBlocked()` (the CP
 /// effects read the *HP* block too).
 pub(crate) fn heal_refused(world: &World, target_oid: i32) -> bool {
-    helpers::is_dead(world, target_oid)
-        || world
-            .objects
-            .has_component::<data::model::door::Door>(&target_oid)
-        || crate::game_loop::skills::abnormal::is_hp_blocked(world, target_oid)
+    is_dead_or_door(world, target_oid) || abnormal::is_hp_blocked(world, target_oid)
+}
+
+pub(crate) fn is_dead_or_door(world: &World, target_oid: i32) -> bool {
+    helpers::is_dead(world, target_oid) || world.has::<Door>(target_oid)
 }
 
 /// `Hp`/`HealPercent`'s negative branch: `effected.reduceCurrentHp(damage,

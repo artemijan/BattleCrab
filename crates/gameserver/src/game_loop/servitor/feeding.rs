@@ -16,16 +16,15 @@ use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
+use data::model::components::summons::PetOf;
 use network::server_packets;
 /// Java `Pet.FeedTask`'s fixed period: `scheduleAtFixedRate(..., 10000, 10000)`.
 const FEED_TICK_SECS: u64 = 10;
 
 /// Arm the feed chain for a freshly summoned pet (Java `startFeed`).
 pub(crate) fn start_feed(world: &mut World, pet_oid: i32) {
-    world.scheduler.schedule(
-        world.tick + FEED_TICK_SECS * TICKS_PER_SECOND,
-        crate::game_loop::scheduler::ScheduledTask::PetFeedTick { pet_oid },
-    );
+    let task = crate::game_loop::scheduler::ScheduledTask::PetFeedTick { pet_oid };
+    world.schedule_in(FEED_TICK_SECS * TICKS_PER_SECOND, task);
 }
 
 /// Java `Pet.isHungry()` — below `hungryLimit`% of the level's `maxMeal`.
@@ -47,10 +46,7 @@ pub(crate) fn is_hungry(world: &World, pet_oid: i32) -> bool {
 
 /// Java `Pet.isUncontrollable()` — a starving (empty-bar) pet stops obeying.
 pub(crate) fn is_uncontrollable(world: &World, pet_oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .is_some_and(|p| p.fed <= 0)
+    world.comp_is::<PetOf>(pet_oid, |p| p.fed <= 0)
 }
 
 pub(super) fn npc_template_id(world: &World, oid: i32) -> Option<i32> {

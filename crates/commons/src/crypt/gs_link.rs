@@ -8,6 +8,7 @@
 use num_bigint_dig::BigUint;
 
 use super::NewCrypt;
+use super::raw_rsa::modpow_padded;
 
 /// Initial GS-link Blowfish key (`_;v.]05-31!|+-%xT!^[$` + NUL).
 pub const GS_STATIC_BLOWFISH_KEY: &[u8] = b"_;v.]05-31!|+-%xT!^[$\x00";
@@ -54,13 +55,7 @@ impl RsaPublicModulus {
     /// `data^F4 mod n`, big-endian, left-padded to the modulus byte length —
     /// exactly Java's `RSA/ECB/nopadding` ENCRYPT of `data`.
     pub fn encrypt_raw(&self, data: &[u8]) -> Vec<u8> {
-        let m = BigUint::from_bytes_be(data);
-        let c = m.modpow(&BigUint::from(65537u32), &self.n);
-        let cb = c.to_bytes_be();
-        let mut out = vec![0u8; self.block_size.max(cb.len())];
-        let start = out.len() - cb.len();
-        out[start..].copy_from_slice(&cb);
-        out
+        modpow_padded(data, &BigUint::from(65537u32), &self.n, self.block_size)
     }
 }
 

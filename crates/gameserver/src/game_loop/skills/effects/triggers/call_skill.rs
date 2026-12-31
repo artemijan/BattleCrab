@@ -6,7 +6,6 @@ use crate::game_loop::skills::effects::apply_skill_effects;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::world::World;
 use data::model::Player;
-use data::model::components::skills::Buffs;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 
@@ -182,11 +181,9 @@ pub(crate) fn skill_use_blocked(world: &World, caster: i32, skill: &Skill) -> bo
 /// `isAffected(EffectFlag.CHEAPSHOT)`, over the bearer's buffs and started
 /// passives (Silent Mind 946 is a passive, whose flags no buff carries).
 pub(crate) fn is_cheap_shot(world: &World, oid: i32) -> bool {
-    started_skills(world, oid).iter().any(|s| {
-        s.effects
-            .iter()
-            .any(|e| matches!(e, SkillEffect::CheapShot))
-    })
+    started_skills(world, oid)
+        .iter()
+        .any(|s| s.has_effect(|e| matches!(e, SkillEffect::CheapShot)))
 }
 
 /// Java `SkillData.getSkill(id, level, subLevel)`: the exact skill, else the
@@ -304,14 +301,10 @@ pub(crate) fn synergy_tick(
     .filter(|&t| crate::game_loop::npc::is_creature(world, t)) else {
         return true;
     };
-    let current_level = world
-        .objects
-        .get_component::<Buffs>(&effector)
-        .and_then(|b| {
-            b.0.iter()
-                .find(|x| x.abnormal_type == party_buff.abnormal_type)
-                .map(|x| x.abnormal_level)
-        });
+    let current_level = crate::game_loop::skills::abnormal::find_buff(world, effector, |b| {
+        b.abnormal_type == party_buff.abnormal_type
+    })
+    .map(|b| b.abnormal_level);
     if current_level.is_some_and(|l| l != count - 1) {
         crate::game_loop::skills::effects::handle_buff_expire(world, effector, party_buff_skill_id);
     } else {

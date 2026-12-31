@@ -142,9 +142,8 @@ impl QuestScript for PailakaSongOfIceAndFire {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        let npc = ctx.npc;
-        ctx.npc_set_invisible(npc, true);
-        ctx.add_timer("BLOOM_TIMER", 1000, npc, 0);
+        ctx.npc_set_invisible(ctx.npc, true);
+        ctx.add_timer("BLOOM_TIMER", 1000, ctx.npc, 0);
     }
 }
 

@@ -5,9 +5,7 @@
 //! **Enabled on this dist** (`AutoPotionsEnabled = True`), which is what pulls
 //! it inside the scope gate. See `docs/SCOPE.md`.
 
-use commons::config::PropertiesParser;
-
-pub const AUTO_POTIONS_CONFIG_FILE: &str = "config/Custom/AutoPotions.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 /// One of the three pools the loop watches.
 #[derive(Debug, Clone, Default)]
@@ -25,11 +23,7 @@ impl AutoPotionPool {
         Self {
             enabled: p.get_bool(enable_key, false),
             percentage: p.get_int(pct_key, 0),
-            item_ids: p
-                .get_string(ids_key, "")
-                .split(',')
-                .filter_map(|id| id.trim().parse().ok())
-                .collect(),
+            item_ids: p.get_list(ids_key, "", ','),
         }
     }
 }
@@ -50,12 +44,10 @@ pub struct AutoPotionsConfig {
     pub mp: AutoPotionPool,
 }
 
-impl AutoPotionsConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, AUTO_POTIONS_CONFIG_FILE))
-    }
+impl IniSection for AutoPotionsConfig {
+    const FILE: &'static str = "config/Custom/AutoPotions.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         Self {
             enabled: p.get_bool("AutoPotionsEnabled", false),
             in_olympiad: p.get_bool("AutoPotionsInOlympiad", false),

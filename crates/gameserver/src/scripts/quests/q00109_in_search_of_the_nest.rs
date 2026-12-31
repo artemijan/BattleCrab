@@ -7,6 +7,12 @@
 //! steps shows its page (the accept text, the note, Pierce's thanks,
 //! Kahman's payout). Each step here shows its page when it applies.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY,
+    Cond::MinLevel,
+    StartRule, TalkPage,
+    When::{At, Completed, Created},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00109_InSearchOfTheNest";
@@ -16,6 +22,21 @@ const SCOUTS_CORPSE: i32 = 32015;
 const KAHMAN: i32 = 31554;
 const SCOUTS_NOTE: i32 = 14858;
 const MIN_LEVEL: i32 = 81;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31553-04.htm")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (PIERCE, Created, "31553-01.htm"),
+    (PIERCE, At(1), "31553-03.html"),
+    (PIERCE, At(2), "31553-05.html"),
+    (PIERCE, At(3), "31553-07.html"),
+    (SCOUTS_CORPSE, At(1), "32015-01.html"),
+    (SCOUTS_CORPSE, At(2), "32015-03.html"),
+    (KAHMAN, At(3), "31554-01.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
 
 pub struct Q00109InSearchOfTheNest;
 
@@ -40,30 +61,12 @@ impl QuestScript for Q00109InSearchOfTheNest {
     }
 
     /// `addCondMinLevel(81, "31553-04.htm")`.
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "31553-04.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        let page = if ctx.is_created() {
-            (ctx.npc_id == PIERCE).then_some("31553-01.htm")
-        } else if ctx.is_started() {
-            match (ctx.npc_id, ctx.cond()) {
-                (PIERCE, 1) => Some("31553-03.html"),
-                (PIERCE, 2) => Some("31553-05.html"),
-                (PIERCE, 3) => Some("31553-07.html"),
-                (SCOUTS_CORPSE, 1) => Some("32015-01.html"),
-                (SCOUTS_CORPSE, 2) => Some("32015-03.html"),
-                (KAHMAN, 3) => Some("31554-01.html"),
-                _ => None,
-            }
-        } else if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        } else {
-            None
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

@@ -6,15 +6,11 @@
 //! out of scope **except any the operator explicitly enables**"). See
 //! `PLAN_G33_CUSTOM_INI_AUDIT.md` for the audit that found them.
 
-use commons::config::PropertiesParser;
+use commons::config::{IniSection, PropertiesParser};
 
-pub const ALLOWED_PLAYER_RACES_CONFIG_FILE: &str = "config/Custom/AllowedPlayerRaces.ini";
-pub const BANKING_CONFIG_FILE: &str = "config/Custom/Banking.ini";
-pub const BOSS_ANNOUNCEMENTS_CONFIG_FILE: &str = "config/Custom/BossAnnouncements.ini";
 pub const ONLINE_INFO_CONFIG_FILE: &str = "config/Custom/OnlineInfo.ini";
 pub const PRIVATE_STORE_RANGE_CONFIG_FILE: &str = "config/Custom/PrivateStoreRange.ini";
 pub const WALKER_BOT_PROTECTION_CONFIG_FILE: &str = "config/Custom/WalkerBotProtection.ini";
-pub const CUSTOM_MAIL_MANAGER_CONFIG_FILE: &str = "config/Custom/CustomMailManager.ini";
 pub const SCHEME_BUFFER_CONFIG_FILE: &str = "config/Custom/SchemeBuffer.ini";
 pub const SAYUNE_FOR_ALL_CONFIG_FILE: &str = "config/Custom/SayuneForAll.ini";
 pub const FAKE_PLAYERS_CONFIG_FILE: &str = "config/Custom/FakePlayers.ini";
@@ -42,10 +38,11 @@ impl Default for CustomMailConfig {
     }
 }
 
-impl CustomMailConfig {
-    pub fn load_from(root: &str) -> Self {
+impl IniSection for CustomMailConfig {
+    const FILE: &'static str = "config/Custom/CustomMailManager.ini";
+
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
-        let p = PropertiesParser::load_rel(root, CUSTOM_MAIL_MANAGER_CONFIG_FILE);
         Self {
             enabled: p.get_bool("CustomMailManagerEnabled", d.enabled),
             query_delay_secs: p.get_int("DatabaseQueryDelay", d.query_delay_secs),
@@ -70,27 +67,6 @@ impl Default for AllowedRacesConfig {
 }
 
 impl AllowedRacesConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(
-            root,
-            ALLOWED_PLAYER_RACES_CONFIG_FILE,
-        ))
-    }
-
-    pub fn from_parser(p: &PropertiesParser) -> Self {
-        Self {
-            allowed: [
-                p.get_bool("AllowHuman", true),
-                p.get_bool("AllowElf", true),
-                p.get_bool("AllowDarkElf", true),
-                p.get_bool("AllowOrc", true),
-                p.get_bool("AllowDwarf", true),
-                p.get_bool("AllowKamael", true),
-                p.get_bool("AllowErtheia", true),
-            ],
-        }
-    }
-
     /// Test seam: build a config with an explicit allow-list.
     pub fn with_allowed_for_test(allowed: [bool; 7]) -> Self {
         Self { allowed }
@@ -104,6 +80,24 @@ impl AllowedRacesConfig {
             .ok()
             .and_then(|i| self.allowed.get(i).copied())
             .unwrap_or(true)
+    }
+}
+
+impl IniSection for AllowedRacesConfig {
+    const FILE: &'static str = "config/Custom/AllowedPlayerRaces.ini";
+
+    fn from_parser(p: &PropertiesParser) -> Self {
+        Self {
+            allowed: [
+                p.get_bool("AllowHuman", true),
+                p.get_bool("AllowElf", true),
+                p.get_bool("AllowDarkElf", true),
+                p.get_bool("AllowOrc", true),
+                p.get_bool("AllowDwarf", true),
+                p.get_bool("AllowKamael", true),
+                p.get_bool("AllowErtheia", true),
+            ],
+        }
     }
 }
 
@@ -130,12 +124,10 @@ impl Default for BankingConfig {
     }
 }
 
-impl BankingConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, BANKING_CONFIG_FILE))
-    }
+impl IniSection for BankingConfig {
+    const FILE: &'static str = "config/Custom/Banking.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             enabled: p.get_bool("BankingEnabled", d.enabled),
@@ -143,15 +135,6 @@ impl BankingConfig {
             adena: p.get_long("BankingAdenaCount", d.adena),
         }
     }
-}
-
-/// A comma-separated id list; blank entries are skipped, as Java's
-/// `if (!id.isEmpty()) add(Integer.parseInt(id.trim()))` does.
-fn ids(p: &PropertiesParser, key: &str) -> rustc_hash::FxHashSet<i32> {
-    p.get_string(key, "")
-        .split(',')
-        .filter_map(|v| v.trim().parse().ok())
-        .collect()
 }
 
 /// `Custom/BossAnnouncements.ini` — the server-wide "X has spawned!" lines.
@@ -172,15 +155,10 @@ pub struct BossAnnouncementsConfig {
     pub excluded_from_defeat: rustc_hash::FxHashSet<i32>,
 }
 
-impl BossAnnouncementsConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(
-            root,
-            BOSS_ANNOUNCEMENTS_CONFIG_FILE,
-        ))
-    }
+impl IniSection for BossAnnouncementsConfig {
+    const FILE: &'static str = "config/Custom/BossAnnouncements.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         Self {
             raidboss_spawn: p.get_bool("RaidBossSpawnAnnouncements", false),
             raidboss_defeat: p.get_bool("RaidBossDefeatAnnouncements", false),
@@ -188,8 +166,8 @@ impl BossAnnouncementsConfig {
             grandboss_spawn: p.get_bool("GrandBossSpawnAnnouncements", false),
             grandboss_defeat: p.get_bool("GrandBossDefeatAnnouncements", false),
             grandboss_instance: p.get_bool("GrandBossInstanceAnnouncements", false),
-            excluded_from_spawn: ids(p, "RaidbossExcludedFromSpawnAnnouncements"),
-            excluded_from_defeat: ids(p, "RaidbossExcludedFromDefeatAnnouncements"),
+            excluded_from_spawn: p.get_list("RaidbossExcludedFromSpawnAnnouncements", "", ','),
+            excluded_from_defeat: p.get_list("RaidbossExcludedFromDefeatAnnouncements", "", ','),
         }
     }
 }

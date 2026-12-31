@@ -3,6 +3,15 @@
 //! Hunter's fifth test, once, from 105 after the fourth: the certificates of
 //! four who test in their turn (10880-10883). F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    ALREADY_COMPLETED, ANY, Button,
+    Cond::{Finished, MinLevel},
+    Press::{AcceptWith, DoWhen, Show},
+    StartRule,
+    Step::{Finish, Give},
+    TalkPage,
+    When::{Completed, Created, Meets, Started},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::exalted;
 
@@ -27,6 +36,45 @@ const CERTIFICATES: [i32; 4] = [
 fn passed(ctx: &QuestCtx) -> bool {
     exalted::passed(ctx, MIN_COMPLETE_LEVEL, &CERTIFICATES)
 }
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33907-00.htm"),
+    (
+        Finished("Q10873_ExaltedReachingAnotherLevel"),
+        "33907-00.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33907-03.htm", Show),
+    ("33907-04.htm", Show),
+    (
+        "33907-05.html",
+        AcceptWith(&[Give(LIONEL_MISSION_LIST_5, 1)]),
+    ),
+    (
+        "33907-08.html",
+        DoWhen(
+            Meets(passed),
+            &[
+                Give(VITALITY_OF_THE_EXALTED, 1),
+                Give(DIGNITY_OF_THE_EXALTED, 1),
+                Finish,
+            ],
+        ),
+    ),
+];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, Created, "33907-01.htm"),
+    (ANY, Meets(passed), "33907-07.html"),
+    (ANY, Started, "33907-06.html"),
+    (ANY, Completed, ALREADY_COMPLETED),
+];
+
 pub struct Q10879ExaltedGuideToPower;
 
 impl QuestScript for Q10879ExaltedGuideToPower {
@@ -60,52 +108,15 @@ impl QuestScript for Q10879ExaltedGuideToPower {
         ]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL
-            || !ctx.other_quest_completed("Q10873_ExaltedReachingAnotherLevel"))
-        .then(|| "33907-00.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33907-03.htm" | "33907-04.htm" => {}
-            "33907-05.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                    ctx.give_items(LIONEL_MISSION_LIST_5, 1);
-                }
-            }
-            "33907-08.html" if ctx.is_started() && passed(ctx) => {
-                ctx.give_items(VITALITY_OF_THE_EXALTED, 1);
-                ctx.give_items(DIGNITY_OF_THE_EXALTED, 1);
-                ctx.exit_quest(false, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            return Some(ctx.already_completed_html());
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "33907-01.htm",
-            (_, _) if ctx.is_started() && passed(ctx) => "33907-07.html",
-            (_, _) if ctx.is_started() => "33907-06.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 }

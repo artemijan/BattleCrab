@@ -173,7 +173,7 @@ fn arriving_broadcasts_a_move_to_location_sync() {
     drain(&mut rx);
     advance_world(&mut world, 40);
     assert!(!world.objects.has_component::<Movement>(&5005), "arrived");
-    let sync = server_packets::move_to_location(5005, 200, 0, 0, 200, 0, 0);
+    let sync = server_packets::move_to_location(5005, (200, 0, 0), (200, 0, 0));
     assert!(
         drain(&mut rx).contains(&sync.to_vec()),
         "the arrival sync reached the walker"

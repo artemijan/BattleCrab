@@ -13,9 +13,12 @@
 //! ingredient of the same item kind. The port tracks no attributes, so the
 //! elemental block of an item is always "none".
 
-use commons::network::PacketWriter;
-
 use super::opcodes;
+use commons::network::{
+    Field::{I32, U8},
+    Opcode, PacketWriter,
+};
+
 use data::item_data::ItemData;
 use data::model::components::commerce::PreparedRow;
 use data::model::inventory::ItemInstance;
@@ -52,8 +55,7 @@ pub fn multi_sell_list(
     let size = remaining.min(PAGE_SIZE);
     let finished = remaining <= PAGE_SIZE;
 
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::MULTI_SELL_LIST);
+    let mut w = opcodes::MULTI_SELL_LIST.writer();
     w.write_u8(0); // `Repeat`
     w.write_i32(list.list_id);
     w.write_u8(0); // `ShowType`
@@ -173,11 +175,5 @@ fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>, items: &It
 
 /// Port of `serverpackets/ExMultiSellResult`.
 pub fn ex_multi_sell_result(success: bool, ty: i32, count: i32) -> Vec<u8> {
-    let mut w = PacketWriter::new();
-    w.write_u8(opcodes::EX);
-    w.write_i16(opcodes::EX_MULTISELL_RESULT);
-    w.write_u8(success as u8);
-    w.write_i32(ty);
-    w.write_i32(count);
-    w.into_bytes()
+    opcodes::EX_MULTISELL_RESULT.packet(&[U8(success as u8), I32(ty), I32(count)])
 }

@@ -10,9 +10,15 @@ use quick_xml::events::Event;
 pub(crate) struct LevelTable(Vec<f64>);
 
 impl LevelTable {
-    /// The `<element level val>` rows of `content`. A row at or past
+    /// The `<element level val>` rows of `content`, which the log counts under
+    /// `name`. A row at or past
     /// `player_maximum_level` is dropped, and so is one with no value.
-    pub(crate) fn parse(content: &str, element: &str, player_maximum_level: i32) -> Self {
+    pub(crate) fn load(
+        name: &str,
+        content: &str,
+        element: &str,
+        player_maximum_level: i32,
+    ) -> Self {
         let mut slots = vec![1.0; player_maximum_level.max(1) as usize];
         for event in xml::events(content) {
             let (Event::Start(e) | Event::Empty(e)) = event else {
@@ -29,7 +35,9 @@ impl LevelTable {
                 slots[level as usize] = val;
             }
         }
-        Self(slots)
+        let table = Self(slots);
+        tracing::info!("{name}: Loaded {} levels.", table.last());
+        table
     }
 
     /// A table without rows.

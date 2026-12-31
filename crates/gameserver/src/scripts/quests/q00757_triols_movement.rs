@@ -3,8 +3,16 @@
 //! totems of the Pagan Temple for Radzen, and up to three hundred souls for
 //! more, daily, from 97. F176 on the start button.
 
+use crate::game_loop::quests::tables::{
+    ANY, Button,
+    Cond::MinLevel,
+    Press::{Accept, DoWhen, Show},
+    StartRule,
+    Step::Run,
+    TalkPage,
+    When::{At, Created, DoneToday, Holding},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 
 const RADZEN: i32 = 33803;
 const MOBS: [i32; 12] = [
@@ -15,6 +23,39 @@ const PAGAN_SOUL: i32 = 36231;
 const DIVINE_BOX: i32 = 36232;
 const ADENA: i32 = 57;
 const MIN_LEVEL: i32 = 97;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "no_level.html")];
+
+/// What its NPCs say.
+const TALK: &[TalkPage] = &[
+    (ANY, DoneToday, "restart.htm"),
+    (ANY, Created, "start.htm"),
+    (ANY, At(1), "notcollected.html"),
+    (ANY, At(2), "collected.html"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("start1.htm", Show),
+    ("start2.htm", Show),
+    ("continue.html", Show),
+    ("endquest1.html", Show),
+    ("accepted.htm", Accept),
+    (
+        "endquest.html",
+        DoWhen(Holding(PAGAN_TOTEM, 100), &[Run(pay)]),
+    ),
+];
+
+/// Once, and once more for every hundred souls up to three.
+fn pay(ctx: &mut QuestCtx) {
+    let share = 1 + (ctx.quest_items_count(PAGAN_SOUL) / 100).min(3);
+    ctx.add_exp_and_sp(3_015_185_490 * share, 7_236_360 * share);
+    ctx.give_items(DIVINE_BOX, share);
+    ctx.give_items(ADENA, 745_929 * share);
+    ctx.exit_quest_type(QuestType::Daily, true);
+}
 
 pub struct Q00757TriolsMovement;
 
@@ -47,56 +88,16 @@ impl QuestScript for Q00757TriolsMovement {
         &[PAGAN_TOTEM, PAGAN_SOUL]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        (ctx.player_level() < MIN_LEVEL).then(|| "no_level.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "start1.htm" | "start2.htm" | "continue.html" | "endquest1.html" => {}
-            "accepted.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "endquest.html" if ctx.quest_items_count(PAGAN_TOTEM) >= 100 => {
-                let share = 1 + (ctx.quest_items_count(PAGAN_SOUL) / 100).min(3);
-                ctx.add_exp_and_sp(3_015_185_490 * share, 7_236_360 * share);
-                ctx.give_items(DIVINE_BOX, share);
-                ctx.give_items(ADENA, 745_929 * share);
-                ctx.exit_quest_type(QuestType::Daily, true);
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
-    fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("restart.htm".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
-        }
-        let page = match (ctx.npc_id, ctx.cond()) {
-            (_, _) if ctx.is_created() => "start.htm",
-            (_, 1) if ctx.is_started() => "notcollected.html",
-            (_, 2) if ctx.is_started() => "collected.html",
-            _ => return Some(ctx.no_quest_html()),
-        };
-        Some(page.to_string())
+    fn talk_pages(&self) -> &[TalkPage] {
+        TALK
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

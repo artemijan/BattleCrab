@@ -312,10 +312,7 @@ fn warehouse_opening(
 /// `!ALT_GAME_KARMA_PLAYER_CAN_USE_WAREHOUSE && (player.getReputation() < 0)`.
 fn karma_refused(world: &World, player_oid: i32) -> bool {
     !world.cfg.character.alt_karma_player_can_use_warehouse
-        && world
-            .objects
-            .get_component::<Player>(&player_oid)
-            .is_some_and(|p| p.reputation < 0)
+        && world.comp_is::<Player>(player_oid, |p| p.reputation < 0)
 }
 
 /// Java `Item.isDepositable(isPrivateWareHouse)`: the template allows it, it
@@ -1044,13 +1041,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         let stackable: Vec<i32> = items
             .iter()
             .map(|r| r.item_id)
-            .filter(|id| {
-                world
-                    .data
-                    .item_data
-                    .get(*id)
-                    .is_some_and(|t| t.is_stackable)
-            })
+            .filter(|id| world.item_is(*id, |t| t.is_stackable))
             .collect();
         // The preview now holds what this send stored, for a next send.
         if let Some(p) = world

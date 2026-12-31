@@ -526,18 +526,18 @@ pub struct Choice {
     pub level: i32,
 }
 
-const fn choice(skill_id: i32, on_self: bool) -> Choice {
+const fn on_target(skill_id: i32) -> Choice {
     Choice {
         skill_id,
-        on_self,
+        on_self: false,
         level: 1,
     }
 }
-const fn on_target(skill_id: i32) -> Choice {
-    choice(skill_id, false)
-}
 const fn on_self(skill_id: i32) -> Choice {
-    choice(skill_id, true)
+    Choice {
+        on_self: true,
+        ..on_target(skill_id)
+    }
 }
 /// `ANTHARAS_MOUTH_ATTACK = new SkillHolder(4110, 2)` — the Breath Attack is
 /// the one skill he casts at level 2 (twice the reach of level 1).
@@ -826,10 +826,8 @@ fn in_lair_zone(world: &World, oid: i32) -> bool {
 /// `onSpawn`: `startQuestTimer(SET_REGEN, 60000)` — the beat runs for as long
 /// as this Antharas lives, resting or fighting.
 fn arm_regen(world: &mut World, antharas_oid: i32) {
-    world.scheduler.schedule(
-        world.tick + MINUTE_TICKS,
-        ScheduledTask::AntharasSetRegen { antharas_oid },
-    );
+    let task = ScheduledTask::AntharasSetRegen { antharas_oid };
+    world.schedule_in(MINUTE_TICKS, task);
 }
 
 /// Java `SET_REGEN` (60 s): cast the regeneration skill for the current HP band,
@@ -1068,17 +1066,11 @@ pub const SANDSTORM_WALKING: u8 = 1;
 pub const SANDSTORM_RAISED: u8 = 2;
 
 fn sandstorm(world: &World, antharas_oid: i32) -> Sandstorm {
-    world
-        .objects
-        .get_component::<Sandstorm>(&antharas_oid)
-        .copied()
-        .unwrap_or_default()
+    world.comp_or_default(antharas_oid)
 }
 
 fn after_ms(world: &mut World, delay_ms: u64, task: ScheduledTask) {
-    world
-        .scheduler
-        .schedule(world.tick + data::model::ticks::ms_to_ticks(delay_ms), task);
+    world.schedule_in(data::model::ticks::ms_to_ticks(delay_ms), task);
 }
 
 /// `TID_USED_FEAR`: unless a sandstorm is already under way, Antharas lets go
@@ -1119,9 +1111,7 @@ pub(crate) fn handle_used_fear(world: &mut World, antharas_oid: i32) {
 
 /// `TID_FEAR_COOLTIME`: another sandstorm may start.
 pub(crate) fn handle_fear_cooltime(world: &mut World, antharas_oid: i32) {
-    if let Some(storm) = world.objects.get_component_mut::<Sandstorm>(&antharas_oid) {
-        storm.state = SANDSTORM_IDLE;
-    }
+    world.comp_edit(antharas_oid, |s: &mut Sandstorm| s.state = SANDSTORM_IDLE);
 }
 
 /// `TID_FEAR_MOVE_TIMEOVER`: standing exactly on the point, he takes his AI

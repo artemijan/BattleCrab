@@ -2,6 +2,10 @@
 //! `dist/game/data/scripts/quests/Q10738_AnInnerBeauty/`: Grakon's note to
 //! Evna.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Finished, Levels, Race},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10738_AnInnerBeauty";
@@ -13,6 +17,16 @@ const MIN_LEVEL: i32 = 5;
 const MAX_LEVEL: i32 = 20;
 /// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), ""),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33947-00.htm"),
+    (
+        Finished(super::q10737_grakons_warehouse::QUEST_NAME),
+        "33947-00.htm",
+    ),
+];
 
 pub struct Q10738AnInnerBeauty;
 
@@ -36,18 +50,8 @@ impl QuestScript for Q10738AnInnerBeauty {
         &[GRAKON_S_NOTE]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some(String::new());
-        }
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33947-00.htm") {
-            return Some(html);
-        }
-        if !ctx.other_quest_completed(crate::scripts::quests::q10737_grakons_warehouse::QUEST_NAME)
-        {
-            return Some("33947-00.htm".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

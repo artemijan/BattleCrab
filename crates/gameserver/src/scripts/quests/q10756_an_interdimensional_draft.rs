@@ -2,7 +2,15 @@
 //! `dist/game/data/scripts/quests/Q10756_AnInterdimensionalDraft/`: Pio at
 //! Windy Hill wants thirty Unworldly Winds off the wind monsters.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{MinLevel, Race},
+    Press::{Accept, Show, ShowAndDo},
+    StartRule,
+    Step::{ExpSp, Finish, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quest_kinds::talk;
 use crate::scripts::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 
@@ -26,6 +34,25 @@ const UNWORLDLY_WIND: i32 = 39493;
 
 const MIN_LEVEL: i32 = 20;
 const DROP_RATE: f64 = 0.7;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33963-00.htm"),
+    (MinLevel(MIN_LEVEL), "33963-00.htm"),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33963-01.htm", Show),
+    ("33963-02.htm", Show),
+    ("33963-03.htm", Show),
+    ("33963-04.htm", Show),
+    ("33963-05.htm", Accept),
+    (
+        "33963-08.html",
+        ShowAndDo(2, &[StoryReward, ExpSp(267479, 41), Finish]),
+    ),
+];
 
 pub struct Q10756AnInterdimensionalDraft;
 
@@ -52,49 +79,17 @@ impl QuestScript for Q10756AnInterdimensionalDraft {
         &[UNWORLDLY_WIND]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA || ctx.player_level() < MIN_LEVEL {
-            return Some("33963-00.htm".to_string());
-        }
-        None
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     /// As in Java, the reward page shows even when its cond is not met.
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33963-01.htm" | "33963-02.htm" | "33963-03.htm" | "33963-04.htm" => {}
-            "33963-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33963-08.html" => {
-                if ctx.is_cond(2) {
-                    ctx.give_story_quest_reward();
-                    ctx.add_exp_and_sp(267479, 41);
-                    ctx.exit_quest(false, true);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.has_qs()
-            && ctx.is_cond(1)
-            && ctx.give_item_randomly_without_npc(UNWORLDLY_WIND, 1, 30, DROP_RATE, true)
-        {
-            ctx.set_cond(2, true);
-        }
+        kills::collect_without_npc(ctx, 1, (UNWORLDLY_WIND, 30, DROP_RATE), true);
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

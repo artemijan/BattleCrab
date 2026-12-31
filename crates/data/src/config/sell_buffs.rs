@@ -4,9 +4,7 @@
 //! **Enabled on this dist** (`SellBuffEnable = True`), which is what pulls it
 //! inside the scope gate. See `docs/SCOPE.md`.
 
-use commons::config::PropertiesParser;
-
-pub const SELL_BUFFS_CONFIG_FILE: &str = "config/Custom/SellBuffs.ini";
+use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone)]
 pub struct SellBuffsConfig {
@@ -41,12 +39,10 @@ impl Default for SellBuffsConfig {
     }
 }
 
-impl SellBuffsConfig {
-    pub fn load_from(root: &str) -> Self {
-        Self::from_parser(&PropertiesParser::load_rel(root, SELL_BUFFS_CONFIG_FILE))
-    }
+impl IniSection for SellBuffsConfig {
+    const FILE: &'static str = "config/Custom/SellBuffs.ini";
 
-    pub fn from_parser(p: &PropertiesParser) -> Self {
+    fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
         Self {
             enabled: p.get_bool("SellBuffEnable", d.enabled),

@@ -13,8 +13,13 @@
 //! him again. The film's end was a plain event that closed whatever instance
 //! the button's NPC stood in.
 
+use crate::game_loop::quests::tables::{
+    Cond::{Category, MinLevel, NotRace},
+    StartRule,
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::talking_island_past;
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 
 pub const QUEST_NAME: &str = "Q10385_RedThreadOfFate";
@@ -108,6 +113,52 @@ const YOU_HAVE_REACHED_ANGHEL_WATERFALL: i32 = 1802525;
 const YOU_MUST_DEFEAT_SHILENS_MESSENGER: i32 = 18564;
 const HOW_DARE_YOU_DESECRATE_THE_ALTAR: i32 = 18563;
 
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (MinLevel(MIN_LEVEL), "33491-08.htm"),
+    (Category("SIXTH_CLASS_GROUP"), "33491-08.htm"),
+    (NotRace(ERTHEIA), "33491-09.html"),
+];
+
+const QUEST_ITEMS: &[i32] = &[
+    MYSTERIOUS_LETTER,
+    WATER_FROM_THE_GARDEN_OF_EVA,
+    CLEAREST_WATER,
+    BRIGHTEST_LIGHT,
+    PUREST_SOUL,
+    FIERCEST_FLAME,
+    FONDEST_HEART,
+    VULCAN_TRUE_GOLD,
+    VULCAN_PURE_SILVER,
+    VULCAN_BLOOD_FIRE,
+    SOE_VALLEY_OF_SAINTS,
+    SOE_FORGE_OF_THE_GODS,
+    SOE_IVORY_TOWER,
+    SOE_DWARVEN_VILLAGE,
+];
+
+const TALK_NPCS: &[i32] = &[
+    RAINA,
+    MORELYN,
+    LANYA,
+    LADY_OF_THE_LAKE,
+    NERUPA,
+    ENFEUX,
+    INNOCENTIN,
+    VULCAN,
+    MIXING_URN,
+    WESLEY,
+    HEINE_WATER_SOURCE,
+    ALTAR_OF_SHILEN,
+    MOTHER_TREE,
+    PAAGRIO_TEMPLE,
+    DESERTED_DWARVEN_HOUSE,
+    CAVE_OF_SOULS,
+    DARIN,
+    ROXXY,
+    BIOTIN,
+];
+
 pub struct Q10385RedThreadOfFate;
 
 fn banner(ctx: &QuestCtx, line: i32) {
@@ -176,27 +227,7 @@ impl QuestScript for Q10385RedThreadOfFate {
         &[RAINA]
     }
     fn talk_npcs(&self) -> &[i32] {
-        &[
-            RAINA,
-            MORELYN,
-            LANYA,
-            LADY_OF_THE_LAKE,
-            NERUPA,
-            ENFEUX,
-            INNOCENTIN,
-            VULCAN,
-            MIXING_URN,
-            WESLEY,
-            HEINE_WATER_SOURCE,
-            ALTAR_OF_SHILEN,
-            MOTHER_TREE,
-            PAAGRIO_TEMPLE,
-            DESERTED_DWARVEN_HOUSE,
-            CAVE_OF_SOULS,
-            DARIN,
-            ROXXY,
-            BIOTIN,
-        ]
+        TALK_NPCS
     }
     fn first_talk_npcs(&self) -> &[i32] {
         &PLACES
@@ -211,32 +242,14 @@ impl QuestScript for Q10385RedThreadOfFate {
         &[INVISIBLE_ANGHEL_WATERFALL_NPC]
     }
     fn quest_items(&self) -> &[i32] {
-        &[
-            MYSTERIOUS_LETTER,
-            WATER_FROM_THE_GARDEN_OF_EVA,
-            CLEAREST_WATER,
-            BRIGHTEST_LIGHT,
-            PUREST_SOUL,
-            FIERCEST_FLAME,
-            FONDEST_HEART,
-            VULCAN_TRUE_GOLD,
-            VULCAN_PURE_SILVER,
-            VULCAN_BLOOD_FIRE,
-            SOE_VALLEY_OF_SAINTS,
-            SOE_FORGE_OF_THE_GODS,
-            SOE_IVORY_TOWER,
-            SOE_DWARVEN_VILLAGE,
-        ]
+        QUEST_ITEMS
     }
     fn handles_global_events(&self) -> bool {
         true
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_level() < MIN_LEVEL || !ctx.is_in_category("SIXTH_CLASS_GROUP") {
-            return Some("33491-08.htm".to_string());
-        }
-        (ctx.player_race() == ERTHEIA).then(|| "33491-09.html".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
@@ -250,15 +263,7 @@ impl QuestScript for Q10385RedThreadOfFate {
             | "30166-02.html" | "31539-07.html" | "31539-08.html" | "33748-02.html"
             | "30031-02.html" | "33751-01.html" | "33751-02.html" => true,
             "33491-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
+                if ctx.accept_quest()? {
                     ctx.set_cond(2, false);
                     ctx.set_cond(1, false);
                     ctx.give_items(MYSTERIOUS_LETTER, 1);
@@ -486,9 +491,7 @@ impl QuestScript for Q10385RedThreadOfFate {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if ctx.is_cond(16) {
-            ctx.set_cond(17, true);
-        }
+        kills::advance(ctx, 16);
     }
 
     fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {

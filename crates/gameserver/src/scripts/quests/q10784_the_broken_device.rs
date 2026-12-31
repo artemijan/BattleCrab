@@ -5,6 +5,13 @@
 //!
 //! F176: Novian's start button checks nothing; the port checks his offer.
 
+use crate::game_loop::quests::tables::{
+    Button,
+    Cond::{Finished, Levels, Race},
+    Press::{Accept, Show, ShowAndDo},
+    StartRule,
+    Step::{Adena, ExpSp, Finish, Give, StoryReward},
+};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::talk;
 use crate::scripts::quests::q10403_the_guardian_giant::PLATEAU_MONSTERS;
@@ -22,6 +29,39 @@ const BLESSED_SCROLL_OF_ESCAPE: i32 = 33640;
 const MIN_LEVEL: i32 = 56;
 const MAX_LEVEL: i32 = 61;
 const ERTHEIA: i32 = 6;
+
+/// Who may take the quest.
+const START: &[StartRule] = &[
+    (Race(ERTHEIA), "33866-00.html"),
+    (Levels(MIN_LEVEL, MAX_LEVEL), "33866-01.htm"),
+    (
+        Finished(super::q10783_traces_of_an_ambush::QUEST_NAME),
+        "33866-01.htm",
+    ),
+];
+
+/// The buttons on its pages.
+const BUTTONS: &[Button] = &[
+    ("33866-03.htm", Show),
+    ("33866-04.htm", Show),
+    ("33866-05.htm", Accept),
+    (
+        "33866-08.html",
+        ShowAndDo(
+            2,
+            &[
+                StoryReward,
+                Adena(990000),
+                Give(SOULSHOT, 6000),
+                Give(SPIRITSHOT, 6000),
+                Give(BLESSED_SCROLL_OF_ESCAPE, 3),
+                Give(PAULINA_EQUIPMENT_SET, 1),
+                ExpSp(14369328, 1578),
+                Finish,
+            ],
+        ),
+    ),
+];
 
 pub struct Q10784TheBrokenDevice;
 
@@ -48,48 +88,12 @@ impl QuestScript for Q10784TheBrokenDevice {
         &[BROKEN_MAGIC_DEVICE_FRAGMENT]
     }
 
-    fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        if ctx.player_race() != ERTHEIA {
-            return Some("33866-00.html".to_string());
-        }
-        if let Some(html) = ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "33866-01.htm") {
-            return Some(html);
-        }
-        (!ctx.other_quest_completed(crate::scripts::quests::q10783_traces_of_an_ambush::QUEST_NAME))
-            .then(|| "33866-01.htm".to_string())
+    fn start_rules(&self) -> &[StartRule] {
+        START
     }
 
-    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if !ctx.has_qs() {
-            return None;
-        }
-        match event {
-            "33866-03.htm" | "33866-04.htm" => {}
-            "33866-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                }
-            }
-            "33866-08.html" => {
-                if ctx.is_cond(2) {
-                    ctx.give_story_quest_reward();
-                    ctx.give_adena(990000, true);
-                    ctx.give_items(SOULSHOT, 6000);
-                    ctx.give_items(SPIRITSHOT, 6000);
-                    ctx.give_items(BLESSED_SCROLL_OF_ESCAPE, 3);
-                    ctx.give_items(PAULINA_EQUIPMENT_SET, 1);
-                    ctx.add_exp_and_sp(14369328, 1578);
-                    ctx.exit_quest(false, true);
-                }
-            }
-            _ => return None,
-        }
-        Some(event.to_string())
+    fn buttons(&self) -> &[Button] {
+        BUTTONS
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
