@@ -495,9 +495,9 @@ fn q10296_power_of_the_seal() {
     assert_ne!(inside(&world), 0, "F210: Etis first");
     commons::assert_empty!(inner(&world, 18949));
     seconds(&mut world, 10);
-    let etis = inner(&world, 18949)[0];
-    warp_to_npc(&mut world, etis);
-    slay(&mut world, PLAYER, etis);
+    let etis_npc = inner(&world, 18949)[0];
+    warp_to_npc(&mut world, etis_npc);
+    slay(&mut world, PLAYER, etis_npc);
     assert_eq!(movie(&mut world), Some(30));
     commons::assert_empty!(inner(&world, ELCADIA));
     seconds(&mut world, 61);

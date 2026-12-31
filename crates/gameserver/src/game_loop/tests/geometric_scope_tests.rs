@@ -98,8 +98,12 @@ fn fan_angle_seam_quirk_is_java_faithful() {
     let mob = [(98, 17)];
     let at_350 = swept(heading_units(350.0), &skill, 0, &mob);
     assert!(at_350.is_empty(), "|10 − 350| = 340 > 90: missed");
-    let at_30 = swept(heading_units(30.0), &skill, 0, &mob);
-    assert_eq!(at_30, [0], "|10 − 30| = 20 ≤ 90: hit away from the seam");
+    let near_seam = swept(heading_units(30.0), &skill, 0, &mob);
+    assert_eq!(
+        near_seam,
+        [0],
+        "|10 − 30| = 20 ≤ 90: hit away from the seam"
+    );
 }
 
 /// `fanHalfAngle = fanAngle / 2` is integer division: a 35° fan tests against

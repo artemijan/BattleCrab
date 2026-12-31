@@ -41,16 +41,16 @@ pub(super) fn show_admin_html(world: &World, client_id: u32, path: &str) {
     show_admin_html_replace(world, client_id, path, &[]);
 }
 
-/// A list page: `rows` fills its own token and `pager` the `%pages%` one,
+/// A list page: `rows` fills its own token and `page_links` the `%pages%` one,
 /// empty when the list has no strip.
 pub(super) fn show_paged_list(
     world: &World,
     client_id: u32,
     path: &str,
     rows: (&str, String),
-    pager: Option<String>,
+    page_links: Option<String>,
 ) {
-    let pages = ("pages", pager.unwrap_or_default());
+    let pages = ("pages", page_links.unwrap_or_default());
     show_admin_html_replace(world, client_id, path, &[rows, pages]);
 }
 
@@ -148,7 +148,7 @@ fn help_page(
         .take(per_page)
         .map(String::as_str)
         .collect();
-    let pager = if pages > 1 {
+    let page_links = if pages > 1 {
         format!(
             "<table width=280 cellspacing=0><tr>{}</tr></table>",
             super::spawn::next_prev_pager(bypass, current, pages, " page=")
@@ -156,7 +156,12 @@ fn help_page(
     } else {
         String::new()
     };
-    show_admin_html_replace(world, client_id, file, &[("pages", pager), ("list", list)]);
+    show_admin_html_replace(
+        world,
+        client_id,
+        file,
+        &[("pages", page_links), ("list", list)],
+    );
 }
 
 /// `//commands [page=N]`: every command of `AdminCommands.xml` in file order,

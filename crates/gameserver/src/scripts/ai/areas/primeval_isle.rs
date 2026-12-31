@@ -570,14 +570,14 @@ fn most_hated(ctx: &QuestCtx, oid: i32) -> Option<i32> {
 /// The Sprigant trap beat: cast the trap `AoE` and re-arm, forever (they are
 /// stationary plants; the beat dies with the NPC).
 pub(crate) fn handle_sprigant_trap(world: &mut crate::game_loop::world::World, npc_oid: i32) {
-    let Some(npc_id) = npc_id_of(world, npc_oid) else {
+    let Some(template_id) = npc_id_of(world, npc_oid) else {
         return;
     };
     let dead = is_dead(world, npc_oid);
     if dead {
         return;
     }
-    let skill_id = if npc_id == SPRIGANT_ANESTHESIA {
+    let skill_id = if template_id == SPRIGANT_ANESTHESIA {
         ANESTHESIA
     } else {
         DEADLY_POISON

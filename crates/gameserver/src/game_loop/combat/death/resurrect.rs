@@ -346,10 +346,10 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
                 *cur = cur.max(max * pct / 100.0);
             }
         };
-        let (max_hp, max_mp, max_cp) = (vitals.max_hp, vitals.max_mp, pvitals.max_cp);
+        let (max_hp, max_mana, max_combat) = (vitals.max_hp, vitals.max_mp, pvitals.max_cp);
         raise(&mut vitals.cur_hp, f64::from(max_hp), hp);
-        raise(&mut vitals.cur_mp, f64::from(max_mp), mp);
-        raise(&mut pvitals.cur_cp, f64::from(max_cp), cp);
+        raise(&mut vitals.cur_mp, f64::from(max_mana), mp);
+        raise(&mut pvitals.cur_cp, f64::from(max_combat), cp);
     }
     // "Notify instance": `Instance.doRevive` cancels the eject-on-death task.
     crate::game_loop::space::instances::on_revive(world, player_oid);
@@ -425,26 +425,26 @@ pub(crate) fn pet_do_revive(
     if let Some(p) = world.objects.get_component_mut::<Player>(&owner_oid) {
         p.revive_request = None;
     }
-    let (cfg_hp, cfg_mp) = (
+    let (cfg_hp, cfg_mana) = (
         world.cfg.character.respawn_restore_hp,
         world.cfg.character.respawn_restore_mp,
     );
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet_oid) {
         v.dead = false;
-        let (max_hp, max_mp) = (f64::from(v.max_hp), f64::from(v.max_mp));
+        let (max_hp, max_mana) = (f64::from(v.max_hp), f64::from(v.max_mp));
         // `Creature.doRevive`: up to the config share, never down.
         if cfg_hp > 0.0 {
             v.cur_hp = v.cur_hp.max(max_hp * cfg_hp / 100.0).min(max_hp);
         }
-        if cfg_mp > 0.0 {
-            v.cur_mp = v.cur_mp.max(max_mp * cfg_mp / 100.0).min(max_mp);
+        if cfg_mana > 0.0 {
+            v.cur_mp = v.cur_mp.max(max_mana * cfg_mana / 100.0).min(max_mana);
         }
         // `reviveAnswer`: "Support for specific HP/MP/CP percentage restored."
         if hp_percent > 0 {
             v.cur_hp = (max_hp * f64::from(hp_percent) / 100.0).min(max_hp);
         }
         if mp_percent > 0 {
-            v.cur_mp = (max_mp * f64::from(mp_percent) / 100.0).min(max_mp);
+            v.cur_mp = (max_mana * f64::from(mp_percent) / 100.0).min(max_mana);
         }
     }
     // `Creature.doRevive`: `broadcastPacket(new Revive(this))` — without it
@@ -482,8 +482,8 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     else {
         return;
     };
-    let npc_id = npc.npc_id;
-    let Some(t) = world.data.npc_data.get(npc_id) else {
+    let template_id = npc.npc_id;
+    let Some(t) = world.data.npc_data.get(template_id) else {
         return;
     };
     // Only a real raid boss, never its minions.
@@ -564,7 +564,7 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
                 world,
                 m,
                 HERO_ACTION_RAID_KILLED,
-                npc_id,
+                template_id,
             );
         }
     }

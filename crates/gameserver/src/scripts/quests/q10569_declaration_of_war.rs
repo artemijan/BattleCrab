@@ -148,12 +148,12 @@ impl QuestScript for Q10569DeclarationOfWar {
             6 if MONSTERS2.contains(&id) => (HUNTERS, 7),
             _ => return,
         };
-        let killed = ctx.get_int(KILLED) + 1;
-        ctx.set_var(KILLED, killed.to_string());
+        let kills = ctx.get_int(KILLED) + 1;
+        ctx.set_var(KILLED, kills.to_string());
         // Java plays the item sound for every one, and the step's on top
         // at the last.
         ctx.play_sound(quest_sounds::ITEMGET);
-        if killed >= needed {
+        if kills >= needed {
             ctx.set_cond(next, true);
         }
         // J, fixed: only the killer's list goes out in Java (the kill

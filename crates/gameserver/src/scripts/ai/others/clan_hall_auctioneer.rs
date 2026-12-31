@@ -307,7 +307,7 @@ pub(crate) fn render_hall_list(world: &World, viewer_oid: i32, page: i32) -> Opt
             bid = highest_bid(world, h.id)
         );
     }
-    let pager = if pages > 1 {
+    let page_links = if pages > 1 {
         crate::game_loop::admin::spawn::next_prev_pager(
             "bypass -h Script ClanHallAuctioneer auctionList",
             page,
@@ -319,7 +319,7 @@ pub(crate) fn render_hall_list(world: &World, viewer_oid: i32, page: i32) -> Opt
     };
     Some(
         tpl("ClanHallAuctioneer-list.html", world, viewer_oid)
-            .replace("%pages%", &pager)
+            .replace("%pages%", &page_links)
             .replace("%agitList%", &rows),
     )
 }
@@ -401,7 +401,7 @@ pub(crate) fn render_bidder_list(
     }
     // Java hands this pager the hall list's `auctionList` bypass, so its
     // buttons leave the bidder list; they page the bidder list here.
-    let pager = if pages > 1 {
+    let page_links = if pages > 1 {
         crate::game_loop::admin::spawn::next_prev_pager(
             &format!("bypass -h Script ClanHallAuctioneer listBidder id={hall_id}"),
             page,
@@ -413,7 +413,7 @@ pub(crate) fn render_bidder_list(
     };
     Some(
         tpl("ClanHallAuctioneer-bidderList.html", world, viewer_oid)
-            .replace("%pages%", &pager)
+            .replace("%pages%", &page_links)
             .replace("%bidderList%", &rows)
             .replace("%id%", &hall_id.to_string()),
     )

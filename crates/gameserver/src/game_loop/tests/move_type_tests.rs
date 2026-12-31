@@ -279,20 +279,20 @@ fn the_config_regen_multipliers_scale_player_regen() {
     let (mut world, _rx) = standing_player();
 
     let base_hp = gain_per_tick(&mut world, hp);
-    let base_mp = gain_per_tick(&mut world, mp_of);
-    assert!(base_hp > 0.0 && base_mp > 0.0, "sanity: regen happens");
+    let base_mana = gain_per_tick(&mut world, mp_of);
+    assert!(base_hp > 0.0 && base_mana > 0.0, "sanity: regen happens");
 
     world.cfg.npc.hp_regen_multiplier = 3.0;
     world.cfg.npc.mp_regen_multiplier = 0.5;
 
     let scaled_hp = gain_per_tick(&mut world, hp);
-    let scaled_mp = gain_per_tick(&mut world, mp_of);
+    let scaled_mana = gain_per_tick(&mut world, mp_of);
     assert!(
         (scaled_hp - base_hp * 3.0).abs() < 1e-6,
         "HP regen scales by HpRegenMultiplier ({base_hp} → {scaled_hp})"
     );
     assert!(
-        (scaled_mp - base_mp * 0.5).abs() < 1e-6,
-        "MP regen scales by MpRegenMultiplier ({base_mp} → {scaled_mp})"
+        (scaled_mana - base_mana * 0.5).abs() < 1e-6,
+        "MP regen scales by MpRegenMultiplier ({base_mana} → {scaled_mana})"
     );
 }

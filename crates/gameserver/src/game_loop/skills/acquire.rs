@@ -134,13 +134,13 @@ pub(crate) fn show_skill_list(world: &World, oid: i32, npc_oid: i32) {
     let Some(p) = player(world, oid) else {
         return;
     };
-    let npc_id = world
+    let template_id = world
         .objects
         .get_component::<data::model::npc::Npc>(&npc_oid)
         .map_or(0, |n| n.npc_id);
     let known = known(world, oid);
     let trees = &world.data.skill_trees;
-    if npc_id == TOLONIS {
+    if template_id == TOLONIS {
         let skills = trees.available_collect(&known);
         let min = trees
             .all_collect()

@@ -150,14 +150,14 @@ fn admin_do_cast(
     }
     let mp_needed = skill.mp_initial_consume
         + crate::game_loop::skills::effects::mp_consume_for(world, gm, skill);
-    let Some((cur_hp, cur_mp)) = world
+    let Some((cur_hp, cur_mana)) = world
         .objects
         .get_component::<data::model::components::stats::Vitals>(&gm)
         .map(|v| (v.cur_hp, v.cur_mp))
     else {
         return false;
     };
-    if cur_mp < f64::from(mp_needed) {
+    if cur_mana < f64::from(mp_needed) {
         send_sm_bare_to_client(world, client_id, sm_ids::NOT_ENOUGH_MP);
         return false;
     }

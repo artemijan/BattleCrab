@@ -329,14 +329,14 @@ pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
         .in_game_player_oids()
         .chain(world.offline_traders.keys().copied())
         .collect();
-    let owned = players.into_iter().find_map(|oid| {
+    let found = players.into_iter().find_map(|oid| {
         let item = world
             .objects
             .get_component::<Inventory>(&oid)?
             .by_object_id(item_oid)?;
         Some((oid, item.item_id))
     });
-    let Some((owner, item_id)) = owned else {
+    let Some((owner, item_id)) = found else {
         if world
             .objects
             .has_component::<data::model::components::commerce::GroundItem>(&item_oid)
@@ -383,12 +383,12 @@ pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]
         .in_game_player_oids()
         .chain(world.offline_traders.keys().copied())
         .collect();
-    let owned = players.into_iter().find_map(|oid| {
+    let found = players.into_iter().find_map(|oid| {
         let inv = world.objects.get_component::<Inventory>(&oid)?;
         let stack = inv.by_object_id(item_oid)?;
         Some((oid, stack.count))
     });
-    let Some((owner, stack_count)) = owned else {
+    let Some((owner, stack_count)) = found else {
         send_message(world, client_id, "Item doesn't have owner.");
         return;
     };

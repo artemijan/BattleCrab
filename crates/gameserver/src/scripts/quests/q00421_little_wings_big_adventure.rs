@@ -260,8 +260,8 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                 ctx.set_memo_state(100);
                 // Bind the rite to *this* flute's object id — a second flute of
                 // the same kind is a different hatchling.
-                let flute_oid = ctx.item_object_id(flute_id).unwrap_or(0);
-                ctx.set_var("fluteObjectId", flute_oid.to_string());
+                let flute_object = ctx.item_object_id(flute_id).unwrap_or(0);
+                ctx.set_var("fluteObjectId", flute_object.to_string());
                 Some(event.to_string())
             }
             "30747-04.html" => {

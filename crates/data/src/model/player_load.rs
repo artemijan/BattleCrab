@@ -285,21 +285,21 @@ impl Player {
         // subclass's level, not the base class's (`getLevel()` is per class).
         let level = active.map_or(c.level, |s| s.level);
         let max_hp = calc_max_hp(data, &t, &base_stats, level, Some(&inventory), &no_mods);
-        let max_mp = calc_max_mp(data, &t, &base_stats, level, Some(&inventory), &no_mods);
-        let max_cp = calc_max_cp(data, &t, &base_stats, level, &no_mods);
+        let max_mana = calc_max_mp(data, &t, &base_stats, level, Some(&inventory), &no_mods);
+        let max_combat = calc_max_cp(data, &t, &base_stats, level, &no_mods);
         let mut vitals = Vitals {
             max_hp: max_hp.to_i32(),
             cur_hp: c.cur_hp.min(max_hp),
-            max_mp: max_mp.to_i32(),
-            cur_mp: c.cur_mp.min(max_mp),
+            max_mp: max_mana.to_i32(),
+            cur_mp: c.cur_mp.min(max_mana),
             dead: c.cur_hp < 0.5,
         };
         // Java `Player.restore`: `setCurrentCp(currentCp)` replays the stored
         // `curCp`, clamped to the freshly computed max — the same treatment
         // `curHp`/`curMp` get just above.
         let mut player_vitals = PlayerVitals {
-            max_cp: max_cp.to_i32(),
-            cur_cp: c.cur_cp.min(max_cp),
+            max_cp: max_combat.to_i32(),
+            cur_cp: c.cur_cp.min(max_combat),
         };
         let mut speeds = Speeds {
             run_spd: f64::from(t.base_run_spd),

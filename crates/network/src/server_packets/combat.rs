@@ -257,10 +257,10 @@ pub fn ex_duel_update_user_info(
     class_id: i32,
     cur_hp: i32,
     max_hp: i32,
-    cur_mp: i32,
-    max_mp: i32,
-    cur_cp: i32,
-    max_cp: i32,
+    cur_mana: i32,
+    max_mana: i32,
+    cur_combat: i32,
+    max_combat: i32,
     level: i32,
 ) -> Vec<u8> {
     opcodes::EX_DUEL_UPDATE_USER_INFO.packet(&[
@@ -270,10 +270,10 @@ pub fn ex_duel_update_user_info(
         I32(level),
         I32(cur_hp),
         I32(max_hp),
-        I32(cur_mp),
-        I32(max_mp),
-        I32(cur_cp),
-        I32(max_cp),
+        I32(cur_mana),
+        I32(max_mana),
+        I32(cur_combat),
+        I32(max_combat),
     ])
 }
 

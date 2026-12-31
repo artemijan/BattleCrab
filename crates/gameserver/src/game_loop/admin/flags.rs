@@ -434,7 +434,7 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
     // past a single page, then clamp the page.
     let pages = (all.len() / AVE_PAGE_SIZE + usize::from(!all.len().is_multiple_of(AVE_PAGE_SIZE)))
         .to_i32();
-    let pager = if pages > 1 {
+    let page_links = if pages > 1 {
         super::spawn::default_pager("bypass -h admin_ave_abnormal", page, pages)
     } else {
         String::new()
@@ -457,8 +457,8 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
         );
     }
     // Java wraps the pager whenever the list is non-empty (`getPages() > 0`).
-    let pages_html =
-        (pages > 0).then(|| format!("<table width=280 cellspacing=0><tr>{pager}</tr></table>"));
+    let pages_html = (pages > 0)
+        .then(|| format!("<table width=280 cellspacing=0><tr>{page_links}</tr></table>"));
     super::menu::show_paged_list(
         world,
         client_id,

@@ -145,9 +145,15 @@ const RAID_CURSE_CAST_MS: i32 = 300;
 ///
 /// Java also handles the summon case (`isSummon`, curse the servitor or pet);
 /// the port's aggro scan only seeds players, so that branch has no caller.
-pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32, player_oid: i32) {
+pub(crate) fn on_aggro_range_enter(
+    world: &mut World,
+    npc_oid: i32,
+    template_id: i32,
+    player_oid: i32,
+) {
     use crate::game_loop::npc::bosses::raid_curse::{LEVEL_GAP, RAID_CURSE, RAID_CURSE2};
-    if !matches!(npc_id, QUEEN | LARVA | NURSE | GUARD | ROYAL) || world.cfg.npc.disable_raid_curse
+    if !matches!(template_id, QUEEN | LARVA | NURSE | GUARD | ROYAL)
+        || world.cfg.npc.disable_raid_curse
     {
         return;
     }

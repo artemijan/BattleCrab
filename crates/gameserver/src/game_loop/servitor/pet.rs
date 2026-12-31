@@ -99,7 +99,7 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
     else {
         return;
     };
-    let (cur_hp, cur_mp) = world
+    let (cur_hp, cur_mana) = world
         .objects
         .get_component::<Vitals>(&pet_oid)
         .map_or((0.0, 0.0), |v| (v.cur_hp, v.cur_mp));
@@ -110,7 +110,7 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
         name,
         level: pet.level,
         cur_hp,
-        cur_mp,
+        cur_mp: cur_mana,
         exp: pet.exp,
         sp: pet.sp,
         fed: pet.fed,

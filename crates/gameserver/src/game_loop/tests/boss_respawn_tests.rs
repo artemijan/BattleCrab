@@ -69,7 +69,7 @@ fn live_boss(world: &mut World) -> Option<i32> {
     found
 }
 
-fn row(respawn_time: i64, cur_hp: f64, cur_mp: f64) -> NpcRespawnRow {
+fn row(respawn_time: i64, cur_hp: f64, cur_mana: f64) -> NpcRespawnRow {
     NpcRespawnRow {
         npc_id: BOSS_ID,
         x: 5000,
@@ -78,7 +78,7 @@ fn row(respawn_time: i64, cur_hp: f64, cur_mp: f64) -> NpcRespawnRow {
         heading: 0,
         respawn_time,
         cur_hp,
-        cur_mp,
+        cur_mp: cur_mana,
     }
 }
 

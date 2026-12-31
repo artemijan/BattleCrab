@@ -331,7 +331,7 @@ fn clan_skills_move_max_hp_mp_cp() {
     drain_db(&mut db_rx);
 
     // Exact pre-buff maxima (empty modifier maps).
-    let (base_hp, base_mp, base_cp) = {
+    let (base_hp, base_mana, base_combat) = {
         let p = world.player(3001);
         let t = world
             .data
@@ -358,7 +358,7 @@ fn clan_skills_move_max_hp_mp_cp() {
     // MaxMp: two % buffs stack multiplicatively (2.0 * 1.5 = 3.0).
     assert_eq!(
         v.max_mp,
-        (base_mp * 3.0).to_i32(),
+        (base_mana * 3.0).to_i32(),
         "MaxMp % buffs stacked onto the bar"
     );
     // MaxHp: flat +300.
@@ -368,7 +368,11 @@ fn clan_skills_move_max_hp_mp_cp() {
         "flat MaxHp buff applied"
     );
     // MaxCp: +20%.
-    assert_eq!(pv.max_cp, (base_cp * 1.2).to_i32(), "MaxCp % buff applied");
+    assert_eq!(
+        pv.max_cp,
+        (base_combat * 1.2).to_i32(),
+        "MaxCp % buff applied"
+    );
 }
 
 /// Siege/leader skills (Java `SiegeManager.addSiegeSkills`): a clan leader gains

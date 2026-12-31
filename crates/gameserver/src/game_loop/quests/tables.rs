@@ -369,10 +369,10 @@ impl QuestCtx<'_> {
                 }
                 Step::SetCond(cond) => self.set_cond(cond, true),
                 Step::SetCondQuietly(cond) => self.set_cond(cond, false),
-                Step::Exchange(item, prize, price) => {
+                Step::Exchange(item, prize, cost) => {
                     let count = self.quest_items_count(item);
                     self.take_items(item, count);
-                    self.give_items(prize, count / price);
+                    self.give_items(prize, count / cost);
                 }
                 Step::ItemSound => self.play_sound(quest_sounds::ITEMGET),
                 Step::Run(step) => step(self),

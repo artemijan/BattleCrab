@@ -188,14 +188,15 @@ fn mark_dead(world: &mut World, door_oid: i32) {
 /// Apply siege damage to a castle door; at 0 HP it's breached (opens). Returns
 /// whether it broke on this hit. Driven by the melee path against a targeted
 /// door (`combat::attack_door`).
-pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool {
+pub(crate) fn damage_door(world: &mut World, door_object: i32, damage: i32) -> bool {
     // `CreatureStatus.reduceHp`: `max(hp - value, isUndying() ? 1 : 0)` — a
     // door `//setundying` flagged stops at 1.
     let floor = i32::from(crate::game_loop::combat::damage_message::is_undying(
-        world, door_oid,
+        world,
+        door_object,
     ));
     let breached = {
-        let Some(d) = world.objects.get_component_mut::<Door>(&door_oid) else {
+        let Some(d) = world.objects.get_component_mut::<Door>(&door_object) else {
             return false;
         };
         if d.current_hp <= 0 {
@@ -204,9 +205,9 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
         d.current_hp = (d.current_hp - damage).max(floor);
         d.current_hp == 0
     };
-    let instance = crate::game_loop::helpers::instance_of(world, door_oid);
+    let instance = crate::game_loop::helpers::instance_of(world, door_object);
     if breached && instance != 0 {
-        let door_id = world.objects.get_component::<Door>(&door_oid);
+        let door_id = world.objects.get_component::<Door>(&door_object);
         if let Some(door_id) = door_id.map(|d| d.door_id) {
             // `isDead()`: the copy stops blocking for good, even if a script
             // or the auto-close shuts it again.
@@ -214,16 +215,17 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
             crate::game_loop::space::instances::open_close_door(world, instance, door_id, true);
         }
     } else if breached
-        && crate::game_loop::combat::pvp::active_siege_residence(world, door_oid).is_some()
+        && crate::game_loop::combat::pvp::active_siege_residence(world, door_object).is_some()
     {
         // `Door.doDie` during a castle or fortress siege: the gate is not
         // opened. It stays closed and dead — the client draws it broken
         // (crack grade 6) and `checkIfDoorsBetween` lets everyone through a
         // dead door — and the area hears "The castle gate has been
         // destroyed." The port used to swing the gate open with no message.
-        mark_dead(world, door_oid);
-        crate::game_loop::npc::doors::broadcast_status(world, door_oid);
-        if let Some(region) = crate::game_loop::space::position::region_cell_of(world, door_oid) {
+        mark_dead(world, door_object);
+        crate::game_loop::npc::doors::broadcast_status(world, door_object);
+        if let Some(region) = crate::game_loop::space::position::region_cell_of(world, door_object)
+        {
             let pkt = network::server_packets::system_message_with(
                 sm_ids::THE_CASTLE_GATE_HAS_BEEN_DESTROYED,
                 &[],
@@ -234,14 +236,14 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
         // Any other door that dies opens (`openMe`); `open_door` broadcasts
         // the new state itself, HP included. It is dead too, so it no longer
         // blocks once the auto-close shuts it.
-        mark_dead(world, door_oid);
-        crate::game_loop::npc::doors::open_door(world, door_oid);
+        mark_dead(world, door_object);
+        crate::game_loop::npc::doors::open_door(world, door_object);
     } else {
         // Java `Door.reduceCurrentHp` → `broadcastStatusUpdate`: the gate's HP
         // and its 0..6 crack grade go out on **every** hit, which is what makes
         // a gate under attack visibly fall apart. Only the breach was announced
         // before, so a besieged gate looked untouched until it burst open.
-        crate::game_loop::npc::doors::broadcast_status(world, door_oid);
+        crate::game_loop::npc::doors::broadcast_status(world, door_object);
     }
     breached
 }

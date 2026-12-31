@@ -138,7 +138,7 @@ fn q10284_acquisition_of_divine_sword() {
     to_the_mine(&mut world);
     let kegor = feed_kegor(&mut world);
     drain(&mut rx);
-    let mut killed = 0;
+    let mut kills = 0;
     for _ in 0..40 {
         advance_ticks(&mut world, 1);
         if !attackers(&world).is_empty() {
@@ -147,11 +147,11 @@ fn q10284_acquisition_of_divine_sword() {
     }
     for mob in attackers(&world) {
         // F207: Kegor's own kill counts too.
-        let killer = if killed == 0 { kegor } else { PLAYER };
+        let killer = if kills == 0 { kegor } else { PLAYER };
         game_loop::npc::death::npc_do_die(&mut world, mob, killer);
-        killed += 1;
+        kills += 1;
     }
-    assert_eq!(killed, 5);
+    assert_eq!(kills, 5);
     assert_eq!(quest_cond(&world, PLAYER, Q10284), Some(6), "F207");
     seconds(&mut world, 4);
     assert!(says(&drain(&mut rx), 1_801_099), "Kegor's thanks");

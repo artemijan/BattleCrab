@@ -109,10 +109,10 @@ pub(super) fn aggro_range_candidates(world: &mut World, npc_oid: i32) -> Vec<i32
     // `target_reconsider`, which does its own checks.
     let mut out = Vec::new();
     for pid in world.players_visible_from(region) {
-        let Some(ppos) = world.objects.get_component::<Position>(&pid) else {
+        let Some(player_pos) = world.objects.get_component::<Position>(&pid) else {
             continue;
         };
-        if ppos.distance_3d(&pos) <= range {
+        if player_pos.distance_3d(&pos) <= range {
             out.push(pid);
         }
     }

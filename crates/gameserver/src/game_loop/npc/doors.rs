@@ -92,10 +92,10 @@ pub(crate) fn door_siege(world: &World, door_oid: i32, show_hp: bool) -> server_
 
 /// An instance door copy reads its own [`InstanceDoorOpen`] flag; every other
 /// door reads the shared collision grid (Java's single global door state).
-pub(crate) fn door_open_state(world: &World, door_oid: i32, door_id: i32) -> bool {
+pub(crate) fn door_open_state(world: &World, door_object: i32, door_id: i32) -> bool {
     world
         .objects
-        .get_component::<data::model::components::space::InstanceDoorOpen>(&door_oid)
+        .get_component::<data::model::components::space::InstanceDoorOpen>(&door_object)
         .map_or_else(|| world.geo.doors.is_open(door_id), |s| s.0)
 }
 
@@ -211,27 +211,31 @@ pub(crate) fn set_door_by_id(world: &mut World, door_id: i32, open: bool) {
 
 /// Flips this very door, the shared one or an instance's own copy, and shows
 /// it.
-fn set_open_state(world: &mut World, door_oid: i32, door_id: i32, open: bool) {
-    let instance = crate::game_loop::helpers::instance_of(world, door_oid);
+fn set_open_state(world: &mut World, door_object: i32, door_id: i32, open: bool) {
+    let instance = crate::game_loop::helpers::instance_of(world, door_object);
     if instance != 0 {
         crate::game_loop::space::instances::open_close_door(world, instance, door_id, open);
         return;
     }
     world.geo.doors.set_open(door_id, open);
-    broadcast_status(world, door_oid);
+    broadcast_status(world, door_object);
 }
 
-pub(crate) fn open_door(world: &mut World, door_oid: i32) {
-    let Some((door_id, seq)) = world.objects.get_component_mut::<Door>(&door_oid).map(|d| {
-        d.auto_close_seq += 1;
-        (d.door_id, d.auto_close_seq)
-    }) else {
+pub(crate) fn open_door(world: &mut World, door_object: i32) {
+    let Some((door_id, seq)) = world
+        .objects
+        .get_component_mut::<Door>(&door_object)
+        .map(|d| {
+            d.auto_close_seq += 1;
+            (d.door_id, d.auto_close_seq)
+        })
+    else {
         return;
     };
-    if door_open_state(world, door_oid, door_id) {
+    if door_open_state(world, door_object, door_id) {
         return;
     }
-    set_open_state(world, door_oid, door_id, true);
+    set_open_state(world, door_object, door_id, true);
 
     let Some((close_time, method)) = world
         .data
@@ -246,7 +250,7 @@ pub(crate) fn open_door(world: &mut World, door_oid: i32) {
         world.scheduler.schedule(
             world.tick + delay,
             ScheduledTask::DoorAutoClose {
-                door_object_id: door_oid,
+                door_object_id: door_object,
                 seq,
             },
         );
@@ -255,17 +259,21 @@ pub(crate) fn open_door(world: &mut World, door_oid: i32) {
 
 /// `Door.closeMe()`: cancels the pending auto-close (seq bump), flips,
 /// broadcasts.
-pub(crate) fn close_door(world: &mut World, door_oid: i32) {
-    let Some(door_id) = world.objects.get_component_mut::<Door>(&door_oid).map(|d| {
-        d.auto_close_seq += 1;
-        d.door_id
-    }) else {
+pub(crate) fn close_door(world: &mut World, door_object: i32) {
+    let Some(door_id) = world
+        .objects
+        .get_component_mut::<Door>(&door_object)
+        .map(|d| {
+            d.auto_close_seq += 1;
+            d.door_id
+        })
+    else {
         return;
     };
-    if !door_open_state(world, door_oid, door_id) {
+    if !door_open_state(world, door_object, door_id) {
         return;
     }
-    set_open_state(world, door_oid, door_id, false);
+    set_open_state(world, door_object, door_id, false);
 }
 
 /// The `AutoClose` task: shut the door unless a newer open/close superseded
@@ -325,19 +333,19 @@ fn arm_door_toggle(world: &mut World, door_oid: i32, mut delay: i32, random_time
 /// The `TimerOpen` task: toggle and re-arm. Post-toggle delay is
 /// `closeTime` while open / `openTime` while closed (Java's `TimerOpen.run`
 /// — note the inversion against `startTimerOpen`, kept as-is).
-pub(crate) fn handle_door_timer_toggle(world: &mut World, door_oid: i32) {
+pub(crate) fn handle_door_timer_toggle(world: &mut World, door_object: i32) {
     let Some(door_id) = world
         .objects
-        .get_component::<Door>(&door_oid)
+        .get_component::<Door>(&door_object)
         .map(|d| d.door_id)
     else {
         return;
     };
     let open = world.geo.doors.is_open(door_id);
     if open {
-        close_door(world, door_oid);
+        close_door(world, door_object);
     } else {
-        open_door(world, door_oid);
+        open_door(world, door_object);
     }
     let Some((random_time, close_time, open_time)) = world
         .data
@@ -349,7 +357,7 @@ pub(crate) fn handle_door_timer_toggle(world: &mut World, door_oid: i32) {
     };
     let open_now = world.geo.doors.is_open(door_id);
     let delay = if open_now { close_time } else { open_time };
-    arm_door_toggle(world, door_oid, delay, random_time);
+    arm_door_toggle(world, door_object, delay, random_time);
 }
 
 /// Convenience for scripts/systems: open or close a door by its template id

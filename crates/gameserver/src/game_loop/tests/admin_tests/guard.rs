@@ -230,8 +230,8 @@ fn admin_kill_on_a_monster_awards_its_drops() {
 
     // A monster whose whole drop list is one guaranteed line, at the GM's feet.
     let npc_oid = NPC_OID + 41;
-    let npc_id = 90101;
-    let mut template = data::npc_data::default_template(npc_id);
+    let template_id = 90101;
+    let mut template = data::npc_data::default_template(template_id);
     template.type_name = "Monster".into();
     template.level = 1;
     template.exp = 100.0;
@@ -248,7 +248,14 @@ fn admin_kill_on_a_monster_awards_its_drops() {
     // `RewardRange` of the corpse, so the fixture has to stand next to it.
     let gm_pos = *world.position(7103);
     add_test_npc(
-        &mut world, npc_oid, npc_id, "Monster", 1, gm_pos.x, gm_pos.y, gm_pos.z,
+        &mut world,
+        npc_oid,
+        template_id,
+        "Monster",
+        1,
+        gm_pos.x,
+        gm_pos.y,
+        gm_pos.z,
     );
 
     // `dummy_char` spawns with an empty HP bar, and a dead earner is skipped

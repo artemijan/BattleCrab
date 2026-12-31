@@ -71,7 +71,7 @@ pub(crate) fn separate_and_send(
     list_id: i32,
     inventory_only: bool,
 ) {
-    let npc_id = npc_oid.map(|oid| world.comp_or(oid, 0, |n: &Npc| n.npc_id));
+    let template_id = npc_oid.map(|oid| world.comp_or(oid, 0, |n: &Npc| n.npc_id));
     // Java `PreparedMultisellListHolder`: the rate is captured when the window
     // opens and reused for the exchange, so a castle changing hands mid-window
     // can't change the price the player was quoted.
@@ -87,7 +87,7 @@ pub(crate) fn separate_and_send(
     // a list without the `-1` sentinel is restricted to its `<npcs>`
     // allow-list, and with no npc at all it is out of reach. A GM is told so
     // and gets the list all the same (`player.isGM()`).
-    let restricted = match npc_id {
+    let restricted = match template_id {
         Some(id) => !list.is_npc_allowed(id),
         None => true,
     };
@@ -102,7 +102,7 @@ pub(crate) fn separate_and_send(
             );
         } else {
             warn!(
-                "Multisell: list {list_id} is not allowed from npc {npc_id:?} (player {player}).",
+                "Multisell: list {list_id} is not allowed from npc {template_id:?} (player {player}).",
             );
             return;
         }

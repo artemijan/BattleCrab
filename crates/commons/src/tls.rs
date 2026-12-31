@@ -199,8 +199,8 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let mode = std::fs::metadata(&file).unwrap().permissions().mode();
-            assert_eq!(mode & 0o777, 0o600, "nobody else reads it");
+            let permissions = std::fs::metadata(&file).unwrap().permissions().mode();
+            assert_eq!(permissions & 0o777, 0o600, "nobody else reads it");
         }
 
         assert!(run("--make-tls-key", &file).is_err(), "the file exists");

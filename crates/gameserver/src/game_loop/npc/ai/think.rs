@@ -292,9 +292,9 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));
         // `ON_NPC_HATE`: a script may refuse a player before the hate lands
         // (the Prison Guards ignore anyone without the race timer).
-        let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
+        let template_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
         in_range.retain(|&pid| {
-            game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, npc_id, pid)
+            game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, template_id, pid)
         });
         let mut newly_seen: Vec<i32> = Vec::new();
         if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) {
@@ -310,11 +310,19 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         // `onAggroRangeEnter` for the scripts that registered this monster
         // (the Primeval Isle Tyrannosaurus's curiosity pause).
         if !newly_seen.is_empty() {
-            let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
+            let template_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
             for player_oid in newly_seen {
-                game_loop::quests::notify_aggro_range_enter(world, npc_oid, npc_id, player_oid);
+                game_loop::quests::notify_aggro_range_enter(
+                    world,
+                    npc_oid,
+                    template_id,
+                    player_oid,
+                );
                 game_loop::npc::bosses::queen_ant::on_aggro_range_enter(
-                    world, npc_oid, npc_id, player_oid,
+                    world,
+                    npc_oid,
+                    template_id,
+                    player_oid,
                 );
             }
         }
@@ -331,7 +339,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         );
         summons.retain(|&summon| {
             let owner = game_loop::servitor::owner_of(world, summon).unwrap_or(0);
-            game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, npc_id, owner)
+            game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, template_id, owner)
         });
         set_hate_for(world, npc_oid, summons);
         // …and every fake player it may attack.

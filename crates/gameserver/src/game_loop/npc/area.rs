@@ -175,7 +175,7 @@ pub(crate) fn arm_castle_mass_teleport(world: &mut World, npc_oid: i32, delay_ms
 /// castle's owner-restart territory into the inner castle, and reset the
 /// gatekeeper so it can be armed again.
 pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
-    let Some((npc_id, x, y, z)) = npc_id_of(world, npc_oid)
+    let Some((template_id, x, y, z)) = npc_id_of(world, npc_oid)
         .zip(pos_of(world, npc_oid))
         .map(|(id, (x, y, z))| (id, x, y, z))
     else {
@@ -188,7 +188,7 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
     let name = nearest_castle_name(world, x, y, z);
     let say = server_packets::npc_say_param_typed(
         npc_oid,
-        npc_id,
+        template_id,
         NPC_SHOUT,
         DEFENDERS_TELEPORTED_STRING_ID,
         &name,

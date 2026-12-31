@@ -168,7 +168,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
     // `calculateExpAndSp` per attacker: template reward × rate × damage
     // share × level-gap multiplier. Attackers in a party pool their shares
     // once (the Java party branch); the rest reward solo.
-    let (rate_xp, rate_sp) = (world.cfg.rates.rate_xp, world.cfg.rates.rate_sp);
+    let (rate_xp, skill_point_rate) = (world.cfg.rates.rate_xp, world.cfg.rates.rate_sp);
     let max_level_diff = world.cfg.rates.monster_exp_max_level_difference;
     let champion_exp_sp = if is_champion {
         world.cfg.champion.rewards_exp_sp
@@ -202,7 +202,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 max_level_diff,
             );
             let mut exp = (t.exp * rate_xp * damage / total_damage * gap).max(0.0);
-            let mut sp = (t.sp * rate_sp * damage / total_damage * gap).max(0.0);
+            let mut sp = (t.sp * skill_point_rate * damage / total_damage * gap).max(0.0);
             // Java multiplies both by `CHAMPION_REWARDS_EXP_SP` here — before
             // the over-hit bonus and before the premium rates.
             exp *= champion_exp_sp;
@@ -318,7 +318,8 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         let gap =
             formulas::progression::exp_sp_level_gap_multiplier(party_lvl, t.level, max_level_diff);
         let mut exp = (t.exp * rate_xp * party_dmg / total_damage * gap).max(0.0) * champion_exp_sp;
-        let sp = (t.sp * rate_sp * party_dmg / total_damage * gap).max(0.0) * champion_exp_sp;
+        let sp =
+            (t.sp * skill_point_rate * party_dmg / total_damage * gap).max(0.0) * champion_exp_sp;
         // "When in party, the over-hit exp bonus is given to the whole party
         // and split proportionally." Java tests the over-hitter against the
         // attacker whose map entry happens to be iterated first, so the bonus

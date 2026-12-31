@@ -568,10 +568,10 @@ fn manor_state_loads_at_boot() {
     assert_eq!(prod[0].amount, 500);
     // The crop was a next-period row → current period is empty.
     assert!(world.manor.crop_procure(1, false).is_empty());
-    let proc = world.manor.crop_procure(1, true);
-    assert_eq!(proc.len(), 1, "one known crop loaded, unknown dropped");
-    assert_eq!(proc[0].crop_id, 5073);
-    assert_eq!(proc[0].reward_type, 1);
+    let crops = world.manor.crop_procure(1, true);
+    assert_eq!(crops.len(), 1, "one known crop loaded, unknown dropped");
+    assert_eq!(crops[0].crop_id, 5073);
+    assert_eq!(crops[0].reward_type, 1);
 }
 
 /// **The daily mode cycle advances and rolls an owned castle's production.**

@@ -226,7 +226,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let max_hp =
         data::model::max_vitals::calc_max_hp(&world.data, template, &stats, level, None, &no_mods)
             .to_i32();
-    let max_mp =
+    let max_mana =
         data::model::max_vitals::calc_max_mp(&world.data, template, &stats, level, None, &no_mods)
             .to_i32();
     // Initial skills for the class (Java: getAvailableSkills at its level).
@@ -248,7 +248,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         level,
         exp: world.data.experience.exp_for_level(level),
         max_hp,
-        max_mp,
+        max_mp: max_mana,
         skills,
         items,
         shortcuts,

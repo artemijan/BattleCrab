@@ -301,7 +301,7 @@ pub fn npc_finalized_stats(
     }
     // `creature.isPlayable() ? Max… : Double.MAX_VALUE`.
     let cap = |max: f64| if mods_in.playable { max } else { f64::MAX };
-    let (floor_p_def, floor_m_def) = mods_in
+    let (floor_p_def, floor_magic_def) = mods_in
         .def_floor_base
         .unwrap_or((t.base_p_def, t.base_m_def));
     // `validateValue` behind the fixed-value short-circuit.
@@ -318,7 +318,12 @@ pub fn npc_finalized_stats(
         // `getTemplate().getBaseValue(stat, 0) × 0.2` — the raw template
         // value, before the level mod and the raid multiplier.
         p_def: finalize_def(&mods, Stat::PhysicalDefence, base.p_def, floor_p_def * 0.2),
-        m_def: finalize_def(&mods, Stat::MagicalDefence, base.m_def, floor_m_def * 0.2),
+        m_def: finalize_def(
+            &mods,
+            Stat::MagicalDefence,
+            base.m_def,
+            floor_magic_def * 0.2,
+        ),
         p_atk_spd: fin_speed(
             Stat::PhysicalAttackSpeed,
             p_atk_spd,
@@ -423,8 +428,8 @@ pub fn npc_finalized_stats(
     let mp_mul = mods.mul.get(&Stat::MaxMp).copied().unwrap_or(1.0);
     let mp_add = mods.add.get(&Stat::MaxMp).copied().unwrap_or(0.0);
     let max_hp = hp_mul * (t.base_hp_max * con_bonus) + hp_add;
-    let max_mp = mp_mul * (t.base_mp_max * men_bonus) + mp_add;
-    (combat, speeds, max_hp, max_mp)
+    let max_mana = mp_mul * (t.base_mp_max * men_bonus) + mp_add;
+    (combat, speeds, max_hp, max_mana)
 }
 
 /// Java `Formulas.calcAtkSpdMultiplier` for an NPC-backed creature — what a
@@ -462,14 +467,14 @@ pub fn recompute_npc_stats_from_buffs(
     speeds: &mut Speeds,
     vitals: &mut Vitals,
 ) {
-    let (new_combat, new_speeds, max_hp, max_mp) = npc_finalized_stats(data, t, buffs, mods_in);
+    let (new_combat, new_speeds, max_hp, max_mana) = npc_finalized_stats(data, t, buffs, mods_in);
     *combat = new_combat;
     // Preserve the live running/swimming state (a mid-chase mob is running);
     // only the speed magnitudes recompute.
     speeds.run_spd = new_speeds.run_spd;
     speeds.walk_spd = new_speeds.walk_spd;
     vitals.max_hp = max_hp.to_i32();
-    vitals.max_mp = max_mp.to_i32();
+    vitals.max_mp = max_mana.to_i32();
     vitals.cur_hp = vitals.cur_hp.min(max_hp);
-    vitals.cur_mp = vitals.cur_mp.min(max_mp);
+    vitals.cur_mp = vitals.cur_mp.min(max_mana);
 }

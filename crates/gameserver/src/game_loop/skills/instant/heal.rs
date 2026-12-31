@@ -39,15 +39,15 @@ pub(in crate::game_loop::skills) fn hp_drain(
         .objects
         .get_component::<Vitals>(&target_oid)
         .map_or(0.0, |v| v.cur_hp.floor());
-    let cur_cp = world
+    let cur_combat = world
         .objects
         .get_component::<data::model::components::stats::PlayerVitals>(&target_oid)
         .map_or(0.0, |v| v.cur_cp.floor());
-    let drain = if cur_cp > 0.0 {
-        if damage < cur_cp {
+    let drain = if cur_combat > 0.0 {
+        if damage < cur_combat {
             0.0
         } else {
-            damage - cur_cp
+            damage - cur_combat
         }
     } else if damage > cur_hp {
         cur_hp
@@ -391,7 +391,7 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
         Stat::AdditionalPotionHp,
         world.skill_item_potion,
     );
-    let mut additional_cp = effects::potion_bonus(
+    let mut additional_combat = effects::potion_bonus(
         world,
         target_oid,
         Stat::AdditionalPotionCp,
@@ -436,27 +436,27 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
         .get_component::<PlayerVitals>(&target_oid)
         .copied()
     {
-        let max_cp = crate::game_loop::helpers::stat_value(
+        let max_combat = crate::game_loop::helpers::stat_value(
             world,
             target_oid,
             Stat::MaxRecoverableCp,
             f64::from(cp.max_cp),
         );
-        let cp_amount = (amount - heal_amount).min(max_cp - cp.cur_cp).max(0.0);
+        let cp_amount = (amount - heal_amount).min(max_combat - cp.cur_cp).max(0.0);
         if cp_amount != 0.0 {
             let new_cp = cp_amount + cp.cur_cp;
-            if new_cp + additional_cp > max_cp {
-                additional_cp = (max_cp - new_cp).max(0.0);
+            if new_cp + additional_combat > max_combat {
+                additional_combat = (max_combat - new_cp).max(0.0);
             }
             if let Some(v) = world.objects.get_component_mut::<PlayerVitals>(&target_oid) {
-                v.cur_cp = new_cp + additional_cp;
+                v.cur_cp = new_cp + additional_combat;
             }
             if caster_oid == target_oid {
                 helpers::send_sm_to_player(
                     world,
                     target_oid,
                     sm_ids::S1_CP_HAS_BEEN_RESTORED,
-                    &[SmParam::Int((cp_amount + additional_cp).to_i32())],
+                    &[SmParam::Int((cp_amount + additional_combat).to_i32())],
                 );
             } else {
                 let name = effects::caster_display_name(world, caster_oid);
@@ -466,7 +466,7 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
                     sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1,
                     &[
                         SmParam::Text(name),
-                        SmParam::Int((cp_amount + additional_cp).to_i32()),
+                        SmParam::Int((cp_amount + additional_combat).to_i32()),
                     ],
                 );
             }

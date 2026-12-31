@@ -55,7 +55,7 @@ pub(crate) fn run_regen_tick(world: &mut World) {
         // (`creature.getMoveType()`), so it is resolved per regen tick here
         // rather than cached anywhere — a player who starts running between
         // ticks regenerates at the running rate on the very next one.
-        let (move_type, (hall_hp_mult, hall_mp_mult), mother_tree) =
+        let (move_type, (hall_hp_mult, hall_mana_mult), mother_tree) =
             player_regen_inputs(world, object_id);
         let Some((player, mut vitals, mut pvitals, base, mods)) =
             world.objects.get_many_mut::<(
@@ -77,7 +77,7 @@ pub(crate) fn run_regen_tick(world: &mut World) {
             move_type,
             &world.data,
             hall_hp_mult,
-            hall_mp_mult,
+            hall_mana_mult,
             mother_tree,
             cfg_mult,
         ) else {
@@ -104,8 +104,8 @@ fn player_regen_inputs(world: &World, object_id: i32) -> (MoveType, (f64, f64), 
     // The clan-hall regen boost composed with the castle-function boost — a
     // player is in at most one residence zone, so at most one term differs
     // from 1.
-    let (hall_hp_mult, hall_mp_mult) = clan_hall_regen_mult(world, object_id);
-    let (castle_hp_mult, castle_mp_mult) = residence_regen_mult(world, object_id);
+    let (hall_hp_mult, hall_mana_mult) = clan_hall_regen_mult(world, object_id);
+    let (castle_hp_mult, castle_mana_mult) = residence_regen_mult(world, object_id);
     // The siege-flag boost is HP only, and one more factor ahead of the
     // residence ones — every term before the mother tree is a product.
     let siege_hp_mult = siege_regen_modifier(world, object_id);
@@ -115,7 +115,7 @@ fn player_regen_inputs(world: &World, object_id: i32) -> (MoveType, (f64, f64), 
         move_type,
         (
             siege_hp_mult * hall_hp_mult * castle_hp_mult,
-            hall_mp_mult * castle_mp_mult,
+            hall_mana_mult * castle_mana_mult,
         ),
         mother_tree_regen_bonus(world, object_id),
     )
@@ -486,7 +486,7 @@ pub(crate) fn regen_player(
     // `baseValue *= func.getValue()` inside the regen finalizer, applied while a
     // clan member stands in their own hall (`RegenHPFinalizer`/`RegenMPFinalizer`).
     hall_hp_mult: f64,
-    hall_mp_mult: f64,
+    hall_mana_mult: f64,
     // `MotherTreeZone`'s flat `(HpRegenBonus, MpRegenBonus)` — Java adds these
     // to the finalizer's base *after* every residence multiplier and *before*
     // the sitting term ("Mother Tree effect is calculated at last"), which is
@@ -540,7 +540,7 @@ pub(crate) fn regen_player(
             move_type,
             data,
             true,
-            hall_mp_mult,
+            hall_mana_mult,
             mother_tree.1,
             cfg_mult.1,
         );
@@ -658,13 +658,13 @@ fn npc_regen_beat(world: &mut World, oid: i32, npc_id: i32) {
             return;
         }
         let before_hp = v.cur_hp;
-        let before_mp = v.cur_mp.to_i32();
+        let before_mana = v.cur_mp.to_i32();
         v.cur_hp = (v.cur_hp + hp_regen).min(f64::from(v.max_hp));
         v.cur_mp = (v.cur_mp + mp_regen).min(f64::from(v.max_mp));
         // `setCurrentHpMp`: HP compares the doubles, MP the old `(int)`
         // against the new double — either change broadcasts.
         #[expect(clippy::float_cmp, reason = "any change at all is broadcast")]
-        let moved = v.cur_hp != before_hp || f64::from(before_mp) != v.cur_mp;
+        let moved = v.cur_hp != before_hp || f64::from(before_mana) != v.cur_mp;
         moved
     };
 

@@ -33,8 +33,8 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
         match event {
             Event::Empty(e) => p.on_empty(&e, out),
             Event::Start(e) => p.on_start(&e, out),
-            Event::Text(txt) => {
-                let text = txt.into_inner();
+            Event::Text(raw) => {
+                let text = raw.into_inner();
                 let text = text.trim();
                 if text.is_empty() {
                     continue;

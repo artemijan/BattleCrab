@@ -48,7 +48,7 @@ pub(crate) fn recharge_shots(world: &mut World, npc_oid: i32, physical: bool, ma
         }
         return;
     }
-    let Some((npc_id, soulshots, spiritshots)) = world
+    let Some((template_id, soulshots, spiritshots)) = world
         .objects
         .get_component::<Npc>(&npc_oid)
         .map(|n| (n.npc_id, n.soulshot_amount, n.spiritshot_amount))
@@ -58,7 +58,7 @@ pub(crate) fn recharge_shots(world: &mut World, npc_oid: i32, physical: bool, ma
     let Some((soul_chance, spirit_chance)) = world
         .data
         .npc_data
-        .get(npc_id)
+        .get(template_id)
         .map(|t| (t.soul_shot_chance, t.spirit_shot_chance))
     else {
         return;

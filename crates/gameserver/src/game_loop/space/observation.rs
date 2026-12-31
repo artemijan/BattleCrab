@@ -245,7 +245,7 @@ pub(crate) fn refuse_spectator(world: &World, client_id: u32, player_oid: i32) -
 /// (2D) of one of the four Oracle spots. The port showed the generic
 /// `default/` page (missing, so `npcdefault.htm`), and the `observe` links
 /// were out of reach.
-pub(crate) fn tower_page(world: &World, npc_oid: i32, npc_id: i32, value: i32) -> String {
+pub(crate) fn tower_page(world: &World, npc_oid: i32, template_id: i32, value: i32) -> String {
     const ORACLE: [(i32, i32); 4] = [
         (-79884, 86529),
         (-78858, 111_358),
@@ -260,9 +260,9 @@ pub(crate) fn tower_page(world: &World, npc_oid: i32, npc_id: i32, value: i32) -
             })
         });
     match (oracle, value) {
-        (true, 0) => format!("observation/{npc_id}-Oracle.htm"),
-        (true, v) => format!("observation/{npc_id}-Oracle-{v}.htm"),
-        (false, 0) => format!("observation/{npc_id}.htm"),
-        (false, v) => format!("observation/{npc_id}-{v}.htm"),
+        (true, 0) => format!("observation/{template_id}-Oracle.htm"),
+        (true, v) => format!("observation/{template_id}-Oracle-{v}.htm"),
+        (false, 0) => format!("observation/{template_id}.htm"),
+        (false, v) => format!("observation/{template_id}-{v}.htm"),
     }
 }

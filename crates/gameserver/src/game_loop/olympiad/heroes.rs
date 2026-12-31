@@ -313,9 +313,9 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
     let mut list = String::new();
     let mut color = true;
     let start = (page - 1) * PER_PAGE;
-    let mut last = start;
+    let mut last_shown = start;
     for (i, entry) in entries.iter().rev().enumerate().skip(start).take(PER_PAGE) {
-        last = i;
+        last_shown = i;
         let date = diary_date(entry.time);
         let action = diary_action_text(world, entry.action, entry.param);
         let bg = if color {
@@ -332,7 +332,7 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
     }
 
     // Pagination buttons (Java's prev = older page, next = newer page).
-    let prev = if total > 0 && last < total - 1 {
+    let prev = if total > 0 && last_shown < total - 1 {
         format!(
             "<button value=\"Prev\" action=\"bypass _diary?class={class_id}&page={}\" \
              width=60 height=25 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\">",

@@ -597,10 +597,10 @@ impl ClanWar {
     /// A war as it starts: no kills scored, no winner, no end date. Only the
     /// two sides, the opening state and when it began differ between callers.
     #[must_use]
-    pub fn new(attacker_id: i32, attacked_id: i32, state: ClanWarState, start_time: i64) -> Self {
+    pub fn new(attacker_id: i32, defender_id: i32, state: ClanWarState, start_time: i64) -> Self {
         Self {
             attacker_id,
-            attacked_id,
+            attacked_id: defender_id,
             state,
             winner_id: 0,
             start_time,

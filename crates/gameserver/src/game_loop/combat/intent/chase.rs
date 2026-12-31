@@ -517,8 +517,8 @@ fn chase_geodata(
         return Some(dest);
     }
     let (mut x, mut y, mut z) = dest;
-    let dist = |x: i32, y: i32| f64::from(x - start.0).hypot(f64::from(y - start.1));
-    let original_distance = dist(x, y);
+    let length_to = |x: i32, y: i32| f64::from(x - start.0).hypot(f64::from(y - start.1));
+    let original_distance = length_to(x, y);
     let mut distance = original_distance;
     if world.path_finding > 0 {
         // "isOnGeodataPath": a re-aim onto the cell the current route already
@@ -552,7 +552,7 @@ fn chase_geodata(
                 .get_valid_location(start.0, start.1, start.2, x, y, z);
             x = vx;
             y = vy;
-            distance = dist(x, y);
+            distance = length_to(x, y);
         }
         if !direct
             && original_distance - distance > 30.0
@@ -580,7 +580,7 @@ fn chase_geodata(
         (x, y, z) = world
             .geo_of(object_id)
             .get_valid_location(start.0, start.1, start.2, x, y, z);
-        distance = dist(x, y);
+        distance = length_to(x, y);
     }
     if distance < 1.0 {
         chase_goes_idle(world, object_id);

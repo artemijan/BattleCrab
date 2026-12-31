@@ -347,8 +347,14 @@ fn raise_by(world: &mut World, oid: i32, height: f64) {
 /// ([`npc_transformed_template`]); then `broadcastInfo` (its `NpcInfo`
 /// carries the display id) and `updateAbnormalVisualEffects`. No skills, no
 /// name or title: those branches are `isPlayer()` only.
-fn transform_npc(world: &mut World, npc_oid: i32, npc_id: i32, transform_id: i32, display_id: i32) {
-    let Some(t) = world.data.npc_data.get(npc_id) else {
+fn transform_npc(
+    world: &mut World,
+    npc_oid: i32,
+    template_id: i32,
+    transform_id: i32,
+    display_id: i32,
+) {
+    let Some(t) = world.data.npc_data.get(template_id) else {
         return;
     };
     let (is_female, base_radius, base_height) =
@@ -387,7 +393,7 @@ fn transform_npc(world: &mut World, npc_oid: i32, npc_id: i32, transform_id: i32
 /// non-player: the NPC thinks at once. False when the NPC was not
 /// transformed.
 fn untransform_npc(world: &mut World, npc_oid: i32) -> bool {
-    let Some(npc_id) = world
+    let Some(template_id) = world
         .objects
         .get_component::<data::model::npc::Npc>(&npc_oid)
         .filter(|n| n.transform_id != 0)
@@ -405,7 +411,7 @@ fn untransform_npc(world: &mut World, npc_oid: i32) -> bool {
         n.transform_display_id = 0;
         n.transform_flying = false;
     }
-    if let Some(t) = world.data.npc_data.get(npc_id) {
+    if let Some(t) = world.data.npc_data.get(template_id) {
         let collision = Collision {
             radius: t.collision_radius,
             height: t.collision_height,

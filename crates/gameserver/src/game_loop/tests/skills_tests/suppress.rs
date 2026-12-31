@@ -196,7 +196,7 @@ fn last_buff_bar(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<Bar> {
     }
     let pkt = last?;
     let mut at = 1;
-    let mut list = || {
+    let mut next_buffs = || {
         if at == pkt.len() {
             return Vec::new();
         }
@@ -211,7 +211,7 @@ fn last_buff_bar(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<Bar> {
         }
         rows
     };
-    let bar = (list(), list());
+    let bar = (next_buffs(), next_buffs());
     assert_eq!(at, pkt.len(), "nothing else in the packet");
     Some(bar)
 }

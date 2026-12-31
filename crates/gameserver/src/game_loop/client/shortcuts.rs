@@ -111,7 +111,7 @@ pub(in crate::game_loop) fn delete_shortcut(
         return;
     };
     if old.kind == ShortcutType::Item {
-        let shot = world
+        let shot_item = world
             .objects
             .get_component::<data::model::inventory::Inventory>(&object_id)
             .and_then(|inv| inv.by_object_id(old.id).map(|i| i.item_id))
@@ -121,7 +121,7 @@ pub(in crate::game_loop) fn delete_shortcut(
                     t.etc_item_type == data::item_data::kinds::EtcItemType::Soulshot
                 })
             });
-        if let Some(item_id) = shot
+        if let Some(item_id) = shot_item
             && crate::game_loop::items::remove_auto_shot(world, object_id, item_id)
         {
             send(

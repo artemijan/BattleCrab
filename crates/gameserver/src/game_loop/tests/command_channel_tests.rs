@@ -438,8 +438,14 @@ fn a_solo_player_joins_the_channels_room_until_it_is_dismissed() {
 }
 
 /// Register `npc_id` with one guaranteed drop of `drop_item` and spawn it.
-fn spawn_dropper(world: &mut World, npc_oid: i32, npc_id: i32, type_name: &str, drop_item: i32) {
-    let mut t = data::npc_data::default_template(npc_id);
+fn spawn_dropper(
+    world: &mut World,
+    npc_oid: i32,
+    template_id: i32,
+    type_name: &str,
+    drop_item: i32,
+) {
+    let mut t = data::npc_data::default_template(template_id);
     t.type_name = type_name.into();
     t.level = 20;
     t.base_hp_max = 100.0;
@@ -469,7 +475,7 @@ fn spawn_dropper(world: &mut World, npc_oid: i32, npc_id: i32, type_name: &str, 
             price: 10,
             ..Default::default()
         });
-    add_test_npc(world, npc_oid, npc_id, type_name, 20, 0, 0, 0);
+    add_test_npc(world, npc_oid, template_id, type_name, 20, 0, 0, 0);
 }
 
 /// `killer` strikes `npc` dead: the one drop on the ground and its row.

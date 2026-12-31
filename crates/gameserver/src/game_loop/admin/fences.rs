@@ -151,7 +151,7 @@ fn list(world: &World, client_id: u32, page: usize) {
         }
         rows.push_str("</tr>");
     }
-    let pager = if pages > 1 {
+    let page_links = if pages > 1 {
         let links =
             super::spawn::default_pager("bypass -h admin_listfence", page.to_i32(), pages.to_i32());
         format!("<table width=280 cellspacing=0><tr>{links}</tr></table>")
@@ -162,6 +162,6 @@ fn list(world: &World, client_id: u32, page: usize) {
         world,
         client_id,
         "fences.htm",
-        &[("fences", rows), ("pages", pager)],
+        &[("fences", rows), ("pages", page_links)],
     );
 }

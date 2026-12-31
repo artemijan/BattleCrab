@@ -51,10 +51,10 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
         return false;
     }
 
-    let Some(npc_id) = npc::npc_id_of(world, npc_oid) else {
+    let Some(template_id) = npc::npc_id_of(world, npc_oid) else {
         return false;
     };
-    let Some(template) = world.data.npc_data.get(npc_id) else {
+    let Some(template) = world.data.npc_data.get(template_id) else {
         return false;
     };
     let (ai_type, min_chance, max_chance) = (
@@ -63,7 +63,7 @@ pub(crate) fn try_cast(world: &mut World, npc_oid: i32, target_oid: i32) -> bool
         template.max_skill_chance,
     );
 
-    let Some(ai_skills) = world.data.npc_ai_skills.get(npc_id).cloned() else {
+    let Some(ai_skills) = world.data.npc_ai_skills.get(template_id).cloned() else {
         return false;
     };
 
@@ -244,18 +244,18 @@ pub(crate) fn monster_buff_on_player(
 /// own `hasSkillChance()` roll: below 30 % HP a bomber detonates on whoever
 /// it is fighting. Returns `true` when the think ends here.
 pub(crate) fn try_suicide(world: &mut World, npc_oid: i32, target_oid: i32) -> bool {
-    let Some(npc_id) = npc::npc_id_of(world, npc_oid) else {
+    let Some(template_id) = npc::npc_id_of(world, npc_oid) else {
         return false;
     };
     let Some((min_chance, max_chance)) = world
         .data
         .npc_data
-        .get(npc_id)
+        .get(template_id)
         .map(|t| (t.min_skill_chance, t.max_skill_chance))
     else {
         return false;
     };
-    let Some(ai_skills) = world.data.npc_ai_skills.get(npc_id).cloned() else {
+    let Some(ai_skills) = world.data.npc_ai_skills.get(template_id).cloned() else {
         return false;
     };
     if !ai_skills.get(AiSkillScope::Suicide).is_empty()
@@ -345,10 +345,10 @@ fn allows_parameterized_cast(world: &World, npc_oid: i32, skill: &Skill, target_
 /// did not leave a cast running (`checkUseConditions`' `isCastingNow`).
 /// Returns whether one found a target.
 pub(crate) fn try_idle_buff(world: &mut World, npc_oid: i32, every: bool) -> bool {
-    let Some(npc_id) = npc::npc_id_of(world, npc_oid) else {
+    let Some(template_id) = npc::npc_id_of(world, npc_oid) else {
         return false;
     };
-    let Some(ai_skills) = world.data.npc_ai_skills.get(npc_id).cloned() else {
+    let Some(ai_skills) = world.data.npc_ai_skills.get(template_id).cloned() else {
         return false;
     };
     let mut found = false;
@@ -871,11 +871,11 @@ fn pick_random(world: &World, candidates: &[i32]) -> Option<i32> {
 /// Living NPCs within `range` that share a faction with this one (the same
 /// `shares_clan_with` test the help-call uses), excluding the caller.
 fn faction_mates_in_range(world: &World, npc_oid: i32, range: f64) -> Vec<i32> {
-    let Some(npc_id) = npc::npc_id_of(world, npc_oid) else {
+    let Some(template_id) = npc::npc_id_of(world, npc_oid) else {
         return Vec::new();
     };
     let (Some(mine), Some(pos), Some(region)) = (
-        world.data.npc_data.get(npc_id),
+        world.data.npc_data.get(template_id),
         maybe_position(world, npc_oid),
         position::region_cell_of(world, npc_oid),
     ) else {

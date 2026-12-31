@@ -241,14 +241,14 @@ pub(crate) fn show_buy_window_taxed(
     list_id: i32,
     apply_castle_tax: bool,
 ) {
-    let npc_id = npc_id_of(world, npc_oid).unwrap_or(0);
+    let template_id = npc_id_of(world, npc_oid).unwrap_or(0);
     let Some(list) = world.data.buy_lists.get(list_id) else {
         warn!("Shop: buylist {list_id} not found.");
         send_action_failed(world, client_id);
         return;
     };
-    if !list.is_npc_allowed(npc_id) {
-        warn!("Shop: npc {npc_id} not allowed in buylist {list_id}.");
+    if !list.is_npc_allowed(template_id) {
+        warn!("Shop: npc {template_id} not allowed in buylist {list_id}.");
         send_action_failed(world, client_id);
         return;
     }

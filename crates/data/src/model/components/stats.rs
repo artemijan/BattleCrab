@@ -24,12 +24,12 @@ pub struct Vitals {
 
 impl Vitals {
     #[must_use]
-    pub fn hp_full(max_hp: i32, max_mp: i32) -> Self {
+    pub fn hp_full(max_hp: i32, max_mana: i32) -> Self {
         Self {
             max_hp,
             cur_hp: f64::from(max_hp),
-            max_mp,
-            cur_mp: f64::from(max_mp),
+            max_mp: max_mana,
+            cur_mp: f64::from(max_mana),
             dead: false,
         }
     }

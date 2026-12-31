@@ -1069,11 +1069,11 @@ pub(crate) fn summon_use_magic(
         );
         return false;
     }
-    let (cur_hp, cur_mp) = world
+    let (cur_hp, cur_mana) = world
         .objects
         .get_component::<data::model::components::stats::Vitals>(&summon_oid)
         .map_or((0.0, 0.0), |v| (v.cur_hp, v.cur_mp));
-    if cur_mp < f64::from(skill.mp_consume + skill.mp_initial_consume) {
+    if cur_mana < f64::from(skill.mp_consume + skill.mp_initial_consume) {
         helpers::send_sm_bare_to_player(world, owner_oid, sm_ids::NOT_ENOUGH_MP);
         return false;
     }

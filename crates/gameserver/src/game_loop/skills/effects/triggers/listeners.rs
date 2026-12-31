@@ -173,11 +173,11 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
         let fixed = |v: i32, floor: i32| (v > floor).then_some(f64::from(v));
         set(world, fixed(hp, 0), fixed(mp, -1), fixed(cp, -1));
         // `getMaxRecoverable*`.
-        let (max_hp, max_mp) = world
+        let (max_hp, max_mana) = world
             .objects
             .get_component::<Vitals>(&player)
             .map_or((0.0, 0.0), |v| (f64::from(v.max_hp), f64::from(v.max_mp)));
-        let max_cp = world
+        let max_combat = world
             .objects
             .get_component::<data::model::components::stats::PlayerVitals>(&player)
             .map_or(0.0, |p| f64::from(p.max_cp));
@@ -187,25 +187,25 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
             data::model::stats::Stat::MaxRecoverableHp,
             max_hp,
         );
-        let max_cp = crate::game_loop::helpers::stat_value(
+        let max_combat = crate::game_loop::helpers::stat_value(
             world,
             player,
             data::model::stats::Stat::MaxRecoverableCp,
-            max_cp,
+            max_combat,
         );
-        let max_mp = crate::game_loop::helpers::stat_value(
+        let max_mana = crate::game_loop::helpers::stat_value(
             world,
             player,
             data::model::stats::Stat::MaxRecoverableMp,
-            max_mp,
+            max_mana,
         );
         let share =
             |max: f64, pct: i32, floor: i32| (pct > floor).then(|| max * f64::from(pct) / 100.0);
         set(
             world,
             share(max_hp, hp_percent, 0),
-            share(max_mp, mp_percent, -1),
-            share(max_cp, cp_percent, -1),
+            share(max_mana, mp_percent, -1),
+            share(max_combat, cp_percent, -1),
         );
         for (id, level) in trigger_skills {
             if let Some(called) = world.data.skill_data.get(id, level).cloned() {

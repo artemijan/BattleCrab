@@ -93,12 +93,12 @@ fn long_time_event_started(world: &mut World, script: &str) {
 /// take the call over.
 fn on_faction_call(
     world: &mut World,
-    recruit_id: i32,
+    recruit_template: i32,
     recruit_oid: i32,
     attacker_oid: i32,
 ) -> bool {
-    sel_mahum::on_faction_call(world, recruit_id, recruit_oid);
-    if pailaka_injured_dragon::WARRIORS.contains(&recruit_id) {
+    sel_mahum::on_faction_call(world, recruit_template, recruit_oid);
+    if pailaka_injured_dragon::WARRIORS.contains(&recruit_template) {
         pailaka_injured_dragon::strike_back(world, recruit_oid, attacker_oid);
         return true;
     }

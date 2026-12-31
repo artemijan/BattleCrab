@@ -942,14 +942,14 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
         && active_siege_residence(world, killed_player).is_some()
     {
         if !is_siege_friend(world, killer_oid, killed_player) {
-            let (killer_clan, killed_clan) = (
+            let (killer_clan, victim_clan) = (
                 clan_of_or_zero(world, killer_oid),
                 clan_of_or_zero(world, killed_player),
             );
-            if killer_clan != 0 && killed_clan != 0 {
+            if killer_clan != 0 && victim_clan != 0 {
                 // `_clan.addSiegeKill()` + `targetClan.addSiegeDeath()`.
                 world.siege_kill_counts.entry(killer_clan).or_default().0 += 1;
-                world.siege_kill_counts.entry(killed_clan).or_default().1 += 1;
+                world.siege_kill_counts.entry(victim_clan).or_default().1 += 1;
             }
         }
         return;

@@ -81,9 +81,9 @@ fn support_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 /// Place the healer plus an optional companion, and engage the healer so
 /// `try_cast` runs with a live target.
-fn scene(world: &mut World, companion_id: Option<i32>, companion_oid: i32, companion_x: i32) {
+fn scene(world: &mut World, companion_template: Option<i32>, companion_oid: i32, companion_x: i32) {
     add_test_npc(world, HEALER, HEALER_ID, "Monster", 20, 0, 0, 0);
-    if let Some(cid) = companion_id {
+    if let Some(cid) = companion_template {
         add_test_npc(world, companion_oid, cid, "Monster", 20, companion_x, 0, 0);
         let v = world.vitals_mut(companion_oid);
         v.max_hp = 1000;

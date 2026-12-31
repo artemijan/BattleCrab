@@ -170,7 +170,7 @@ fn faction_recruits(
     target_z: i32,
     honor_ignore_list: bool,
 ) -> Vec<i32> {
-    let (Some(caller_id), Some(pos), Some(region)) = (
+    let (Some(caller_template), Some(pos), Some(region)) = (
         npc_id_of(world, caller_oid),
         maybe_position(world, caller_oid),
         region_cell_of(world, caller_oid),
@@ -216,13 +216,13 @@ fn faction_recruits(
             continue;
         };
         let (Some(mine), Some(theirs)) = (
-            world.data.npc_data.get(caller_id),
+            world.data.npc_data.get(caller_template),
             world.data.npc_data.get(other_id),
         ) else {
             continue;
         };
         if !mine.shares_clan_with(theirs)
-            || (honor_ignore_list && theirs.ignore_clan_npc_ids.contains(&caller_id))
+            || (honor_ignore_list && theirs.ignore_clan_npc_ids.contains(&caller_template))
         {
             continue;
         }
@@ -253,13 +253,15 @@ pub(crate) fn on_faction_call_script(
     const QA_HEAL: (i32, i32) = (4020, 1);
     const BLOW: (i32, i32) = (4067, 4);
 
-    let recruit_id = npc_id_of(world, recruit_oid);
+    let recruit_template = npc_id_of(world, recruit_oid);
     let riba = crate::game_loop::npc::bosses::orfen::RIBA_IREN;
-    let Some(recruit_id) = recruit_id else { return };
-    if (world.script_hooks.on_faction_call)(world, recruit_id, recruit_oid, attacker_oid) {
+    let Some(recruit_template) = recruit_template else {
+        return;
+    };
+    if (world.script_hooks.on_faction_call)(world, recruit_template, recruit_oid, attacker_oid) {
         return;
     }
-    if !(recruit_id == NURSE || recruit_id == RAIKEL_LEOS || recruit_id == riba) {
+    if !(recruit_template == NURSE || recruit_template == RAIKEL_LEOS || recruit_template == riba) {
         return;
     }
     if world.objects.has_component::<Casting>(&recruit_oid) {
@@ -269,7 +271,7 @@ pub(crate) fn on_faction_call_script(
     let cast = |world: &mut World, target: i32, (id, lvl): (i32, i32)| {
         crate::game_loop::npc::cast::cast_skill(world, recruit_oid, target, id, lvl);
     };
-    match recruit_id {
+    match recruit_template {
         NURSE => {
             // `caller.getCurrentHp() < caller.getMaxHp()` — any wound at all.
             if caller_hp.is_some_and(|(cur, max)| cur < max) {
@@ -282,13 +284,13 @@ pub(crate) fn on_faction_call_script(
             }
         }
         id if id == riba => {
-            let caller_id = npc_id_of(world, caller_oid);
-            let chance = if caller_id == Some(crate::game_loop::npc::bosses::orfen::ORFEN) {
+            let caller_template = npc_id_of(world, caller_oid);
+            let chance = if caller_template == Some(crate::game_loop::npc::bosses::orfen::ORFEN) {
                 9
             } else {
                 1
             };
-            if caller_id != Some(riba)
+            if caller_template != Some(riba)
                 && caller_hp.is_some_and(|(cur, max)| cur < max / 2.0)
                 && world.roll(10) < chance
             {

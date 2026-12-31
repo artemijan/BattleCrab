@@ -69,7 +69,7 @@ pub(crate) fn npc_bypass(
     npc_oid: i32,
     command: &str,
 ) -> bool {
-    let Some((npc_id, kind)) =
+    let Some((template_id, kind)) =
         crate::game_loop::npc::npc_template(world, npc_oid).map(|t| (t.id, t.type_name.clone()))
     else {
         return false;
@@ -79,7 +79,7 @@ pub(crate) fn npc_bypass(
             krateis_cube::entrance_bypass(world, client_id, player, npc_oid, command)
         }
         "KrateisMatchManager" => {
-            krateis_cube::match_bypass(world, client_id, player, (npc_oid, npc_id), command)
+            krateis_cube::match_bypass(world, client_id, player, (npc_oid, template_id), command)
         }
         "UCManager" => {
             underground_coliseum::manager_bypass(world, client_id, player, npc_oid, command)

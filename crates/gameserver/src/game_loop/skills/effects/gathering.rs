@@ -325,7 +325,7 @@ pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
     let Some(player_level) = farmer_level(world, caster_oid, target_oid) else {
         return;
     };
-    let Some((seed_id, seeder, seeded, can_be_sown, target_level, skill_ids)) = world
+    let Some((seed_id, seeder, is_seeded, can_be_sown, target_level, skill_ids)) = world
         .objects
         .get_component::<Npc>(&target_oid)
         .and_then(|npc| {
@@ -349,7 +349,7 @@ pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
         .get_component::<Vitals>(&target_oid)
         .is_none_or(|v| v.dead);
     // Java: dead / !canBeSown / already seeded / not this player's seed → bail.
-    if dead || !can_be_sown || seeded || seed_id == 0 || seeder != caster_oid {
+    if dead || !can_be_sown || is_seeded || seed_id == 0 || seeder != caster_oid {
         return;
     }
     let Some((crop_id, seed_level, alternative)) = world
@@ -479,7 +479,7 @@ pub(crate) fn apply_harvesting(world: &mut World, caster_oid: i32, target_oid: i
     if !dead {
         return;
     }
-    let Some((seeder, seeded, target_level)) = world
+    let Some((seeder, is_seeded, target_level)) = world
         .objects
         .get_component::<Npc>(&target_oid)
         .and_then(|npc| {
@@ -494,7 +494,7 @@ pub(crate) fn apply_harvesting(world: &mut World, caster_oid: i32, target_oid: i
         send_sm(world, caster_oid, sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_HARVEST);
         return;
     }
-    if !seeded {
+    if !is_seeded {
         send_sm(
             world,
             caster_oid,

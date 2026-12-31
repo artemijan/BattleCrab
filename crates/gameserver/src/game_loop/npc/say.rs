@@ -33,10 +33,11 @@ pub(crate) fn npc_say(world: &World, npc_oid: i32, npc_string_id: i32) {
 /// `npc.broadcastSay(chatType, npcStringId)` — [`npc_say`] in another
 /// `ChatType` (`NPC_SHOUT` 23, `WHISPER` 2, …).
 pub(crate) fn npc_say_typed(world: &World, npc_oid: i32, chat_type: i32, npc_string_id: i32) {
-    let Some(npc_id) = display_id(world, npc_oid) else {
+    let Some(template_id) = display_id(world, npc_oid) else {
         return;
     };
-    let pkt = network::server_packets::npc_say_typed(npc_oid, npc_id, chat_type, npc_string_id);
+    let pkt =
+        network::server_packets::npc_say_typed(npc_oid, template_id, chat_type, npc_string_id);
     broadcast_say(world, npc_oid, chat_type, &pkt);
 }
 
@@ -61,10 +62,10 @@ fn say_packet(
     npc_string_id: i32,
     param: Option<&str>,
 ) -> Option<Vec<u8>> {
-    let npc_id = display_id(world, npc_oid)?;
+    let template_id = display_id(world, npc_oid)?;
     Some(match param {
-        Some(p) => network::server_packets::npc_say_param(npc_oid, npc_id, npc_string_id, p),
-        None => network::server_packets::npc_say(npc_oid, npc_id, npc_string_id),
+        Some(p) => network::server_packets::npc_say_param(npc_oid, template_id, npc_string_id, p),
+        None => network::server_packets::npc_say(npc_oid, template_id, npc_string_id),
     })
 }
 
@@ -107,10 +108,10 @@ pub(crate) fn npc_creature_say(
 /// `npc.broadcastSay(NPC_GENERAL, text)` — a literal-text chat bubble. This
 /// overload is `Broadcast.toKnownPlayers`: no 1250 radius.
 pub(crate) fn npc_say_text(world: &World, npc_oid: i32, text: &str) {
-    let Some(npc_id) = display_id(world, npc_oid) else {
+    let Some(template_id) = display_id(world, npc_oid) else {
         return;
     };
-    let pkt = network::server_packets::npc_say_text(npc_oid, npc_id, text);
+    let pkt = network::server_packets::npc_say_text(npc_oid, template_id, text);
     broadcast::broadcast_from(world, npc_oid, &pkt);
 }
 

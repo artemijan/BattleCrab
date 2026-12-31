@@ -345,14 +345,14 @@ pub(crate) fn find_door(world: &World, instance_id: i32, door_id: i32) -> Option
 /// `Instance.openCloseDoor`): flip the copy's own state and broadcast the new
 /// look to the instance's players.
 pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32, open: bool) {
-    let Some(door_oid) = find_door(world, instance_id, door_id) else {
+    let Some(door_object) = find_door(world, instance_id, door_id) else {
         return;
     };
     // Java opens only a closed door and closes only an open one: a door
     // already so is left alone, with no status sent (round 15).
     match world
         .objects
-        .get_component_mut::<InstanceDoorOpen>(&door_oid)
+        .get_component_mut::<InstanceDoorOpen>(&door_object)
     {
         Some(state) if state.0 == open => return,
         Some(state) => state.0 = open,
@@ -361,7 +361,7 @@ pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32,
     world.geo.doors.set_open_in(instance_id, door_id, open);
     // The copy carries its `InstanceId`, so the shared broadcast scopes it to
     // the instance's players.
-    crate::game_loop::npc::doors::broadcast_status(world, door_oid);
+    crate::game_loop::npc::doors::broadcast_status(world, door_object);
 }
 
 /// Spawn a named (non-`spawnByDefault`) group into a live instance and return

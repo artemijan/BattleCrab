@@ -360,14 +360,14 @@ fn list(world: &mut World, client_id: u32, args: &[&str]) {
         ));
         body.push_str("<td width=5></td></tr>");
     }
-    let pager = super::spawn::next_prev_pager(
+    let page_links = super::spawn::next_prev_pager(
         "bypass admin_announces list",
         page.to_i32(),
         pages.to_i32(),
         " page=",
     );
     let html = html
-        .replace("%pages%", &pager)
+        .replace("%pages%", &page_links)
         .replace("%announcements%", &body);
     send_cb_html(world, client_id, &html);
 }

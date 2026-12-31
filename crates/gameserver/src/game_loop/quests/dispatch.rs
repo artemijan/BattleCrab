@@ -45,12 +45,12 @@ pub(crate) fn quest_link(
 /// message are dropped first, exactly as Java does — see
 /// [`talk_shows_no_quest`].
 fn show_quest_window_all(world: &mut World, client_id: u32, player: i32, npc_oid: i32) {
-    let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
+    let template_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
     let registry = world.quests.clone();
     // Opted-in utility scripts (`bare_talk`, e.g. TeleportWithCharm) run
     // their `on_talk` from the bare quest-window route; a returned html
     // ends the interaction (see the trait method's deviation note).
-    for script in registry.talk_quests(npc_id) {
+    for script in registry.talk_quests(template_id) {
         if script.id() > 0 || !script.bare_talk() {
             continue;
         }
@@ -64,7 +64,7 @@ fn show_quest_window_all(world: &mut World, client_id: u32, player: i32, npc_oid
         }
     }
     let candidates: Vec<_> = registry
-        .talk_quests(npc_id)
+        .talk_quests(template_id)
         .into_iter()
         .filter(|q| q.id() > 0 && q.id() < 20000 && q.id() != 255)
         .collect();
@@ -158,11 +158,11 @@ fn show_quest_choose_window(
     npc_oid: i32,
     quests: &[Arc<dyn QuestScript>],
 ) {
-    let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
+    let template_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
     let registry = world.quests.clone();
     let mut started = String::new();
     let mut can_start = String::new();
-    let mut cant_start = String::new();
+    let mut unavailable = String::new();
     let mut completed = String::new();
 
     let mut start_count = 0;
@@ -194,7 +194,7 @@ fn show_quest_choose_window(
             // qs.isNowAvailable())`: a repeatable quest whose restart time
             // has passed is offered again like a new one.
             None | Some((state::CREATED, _, _) | (_, _, true)) => {
-                if !registry.is_start_npc(q.name(), npc_id) {
+                if !registry.is_start_npc(q.name(), template_id) {
                     continue;
                 }
                 let created = !matches!(qstate, Some((_, _, true)));
@@ -215,7 +215,7 @@ fn show_quest_choose_window(
                     start_quest = Some(q.name());
                     button(&mut can_start, "bbaa88", "01");
                 } else {
-                    button(&mut cant_start, "a62f31", "01");
+                    button(&mut unavailable, "a62f31", "01");
                 }
             }
             // Java's `else if (getNoQuestMsg(player).equals(quest.onTalk(npc,
@@ -245,12 +245,12 @@ fn show_quest_choose_window(
 
     let content = if started.is_empty()
         && can_start.is_empty()
-        && cant_start.is_empty()
+        && unavailable.is_empty()
         && completed.is_empty()
     {
         no_quest_html(world, world.player_oid(client_id).unwrap_or(0))
     } else {
-        format!("<html><body>{started}{can_start}{cant_start}{completed}</body></html>")
+        format!("<html><body>{started}{can_start}{unavailable}{completed}</body></html>")
     };
     let content = content.replace("%objectId%", &npc_oid.to_string());
     helpers::send_to_client(
@@ -324,10 +324,10 @@ fn show_quest_window(
         }
     }
     world.objects.add_components(&player, LastQuestNpc(npc_oid));
-    let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
+    let template_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
     let res = {
         let mut ctx = QuestCtx::new(world, client_id, player, npc_oid, script.clone());
-        let gate = if registry.is_start_npc(quest_name, npc_id) && ctx.is_created() {
+        let gate = if registry.is_start_npc(quest_name, template_id) && ctx.is_created() {
             script.start_condition_html(&mut ctx)
         } else {
             None
@@ -521,10 +521,10 @@ pub(crate) fn notify_first_talk(
     client_id: u32,
     player: i32,
     npc_oid: i32,
-    npc_id: i32,
+    template_id: i32,
 ) -> bool {
     let registry = world.quests.clone();
-    let scripts = registry.first_talk_quests(npc_id);
+    let scripts = registry.first_talk_quests(template_id);
     if scripts.is_empty() {
         return false;
     }
@@ -543,11 +543,11 @@ pub(crate) fn notify_first_talk(
 pub(crate) fn notify_aggro_range_enter(
     world: &mut World,
     npc_oid: i32,
-    npc_id: i32,
+    template_id: i32,
     player_oid: i32,
 ) {
     let registry = world.quests.clone();
-    let scripts = registry.aggro_enter_quests(npc_id);
+    let scripts = registry.aggro_enter_quests(template_id);
     if scripts.is_empty() {
         return;
     }
@@ -566,11 +566,11 @@ pub(crate) fn notify_aggro_range_enter(
 pub(crate) fn notify_npc_hate(
     world: &mut World,
     npc_oid: i32,
-    npc_id: i32,
+    template_id: i32,
     player_oid: i32,
 ) -> bool {
     let registry = world.quests.clone();
-    let scripts = registry.npc_hate_quests(npc_id);
+    let scripts = registry.npc_hate_quests(template_id);
     if scripts.is_empty() {
         return true;
     }
@@ -603,12 +603,12 @@ pub(crate) fn notify_summon_spawn(world: &mut World, owner_oid: i32, summon_oid:
 pub(crate) fn notify_spell_finished(
     world: &mut World,
     npc_oid: i32,
-    npc_id: i32,
+    template_id: i32,
     skill_id: i32,
     target_oid: i32,
 ) {
     let registry = world.quests.clone();
-    let scripts = registry.spell_finished_quests(npc_id);
+    let scripts = registry.spell_finished_quests(template_id);
     if scripts.is_empty() {
         return;
     }
@@ -637,11 +637,11 @@ pub(crate) fn notify_kill(
     world: &mut World,
     killer_oid: i32,
     npc_oid: i32,
-    npc_id: i32,
+    template_id: i32,
     is_summon: bool,
 ) {
     let registry = world.quests.clone();
-    let scripts = registry.kill_quests(npc_id);
+    let scripts = registry.kill_quests(template_id);
     if scripts.is_empty() {
         return;
     }
@@ -678,13 +678,13 @@ pub(crate) fn notify_attack(
     world: &mut World,
     player_oid: i32,
     npc_oid: i32,
-    npc_id: i32,
+    template_id: i32,
     skill_id: Option<i32>,
     is_summon: bool,
     damage: f64,
 ) {
     let registry = world.quests.clone();
-    let scripts = registry.attack_quests(npc_id);
+    let scripts = registry.attack_quests(template_id);
     if scripts.is_empty() {
         return;
     }
@@ -709,14 +709,14 @@ pub(crate) fn notify_skill_see(
     world: &mut World,
     caster_oid: i32,
     npc_oid: i32,
-    npc_id: i32,
+    template_id: i32,
     skill_id: i32,
     skill_level: i32,
     targets: &[i32],
     is_summon: bool,
 ) {
     let registry = world.quests.clone();
-    let scripts = registry.skill_see_quests(npc_id);
+    let scripts = registry.skill_see_quests(template_id);
     if scripts.is_empty() {
         return;
     }
@@ -1054,9 +1054,9 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
         .schedule(world.tick + 10, ScheduledTask::CreatureSeeSweep);
 }
 
-pub(crate) fn notify_spawn(world: &mut World, npc_oid: i32, npc_id: i32) {
+pub(crate) fn notify_spawn(world: &mut World, npc_oid: i32, template_id: i32) {
     let registry = world.quests.clone();
-    let scripts = registry.spawn_quests(npc_id);
+    let scripts = registry.spawn_quests(template_id);
     for script in scripts {
         let mut ctx = QuestCtx::new(world, 0, 0, npc_oid, script.clone());
         script.on_spawn(&mut ctx);
@@ -1074,22 +1074,22 @@ pub(crate) fn notify_trap_triggered(world: &mut World, trap_oid: i32) {
 
 /// `ON_NPC_MOVE_FINISHED` (`CreatureAI.onActionArrived`): a registered NPC
 /// reached its move-to destination. No player is involved.
-pub(crate) fn notify_move_finished(world: &mut World, npc_oid: i32, npc_id: i32) {
-    let scripts = world.quests.move_finished_quests(npc_id);
+pub(crate) fn notify_move_finished(world: &mut World, npc_oid: i32, template_id: i32) {
+    let scripts = world.quests.move_finished_quests(template_id);
     tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_move_finished(ctx));
 }
 
 /// `ON_NPC_MOVE_NODE_ARRIVED` (`WalkingManager.onArrived`). No player is
 /// involved.
-pub(crate) fn notify_node_arrived(world: &mut World, npc_oid: i32, npc_id: i32) {
-    let scripts = world.quests.node_arrived_quests(npc_id);
+pub(crate) fn notify_node_arrived(world: &mut World, npc_oid: i32, template_id: i32) {
+    let scripts = world.quests.node_arrived_quests(template_id);
     tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_node_arrived(ctx));
 }
 
 /// `ON_NPC_MOVE_ROUTE_FINISHED` (`WalkingManager.onArrived` at the last node
 /// of a non-repeating route). No player is involved.
-pub(crate) fn notify_route_finished(world: &mut World, npc_oid: i32, npc_id: i32) {
-    let scripts = world.quests.route_finished_quests(npc_id);
+pub(crate) fn notify_route_finished(world: &mut World, npc_oid: i32, template_id: i32) {
+    let scripts = world.quests.route_finished_quests(template_id);
     tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_route_finished(ctx));
 }
 
@@ -1104,7 +1104,7 @@ pub(crate) fn notify_menu_select(
     npc_oid: i32,
     command: &str,
 ) {
-    let Some(npc_id) = world
+    let Some(template_id) = world
         .objects
         .get_component::<data::model::npc::Npc>(&npc_oid)
         .map(|n| n.npc_id)
@@ -1112,7 +1112,7 @@ pub(crate) fn notify_menu_select(
         return;
     };
     let registry = world.quests.clone();
-    let scripts = registry.menu_select_quests(npc_id);
+    let scripts = registry.menu_select_quests(template_id);
     if scripts.is_empty() {
         return;
     }
@@ -1199,9 +1199,9 @@ pub(crate) fn notify_damage_received(
     damage: f64,
     skill: bool,
 ) -> Option<super::DamageReturn> {
-    let npc_id = crate::game_loop::npc::npc_id_of(world, npc_oid)?;
+    let template_id = crate::game_loop::npc::npc_id_of(world, npc_oid)?;
     let registry = world.quests.clone();
-    let scripts = registry.damage_received_quests(npc_id);
+    let scripts = registry.damage_received_quests(template_id);
     if scripts.is_empty() {
         return None;
     }
@@ -1270,9 +1270,14 @@ pub(crate) fn show_instance_html(
 /// `ON_CREATURE_DEATH` on an NPC (`Creature.doDie`, right after the dead
 /// flag is set), whatever the killer. The killer is the in-context player
 /// when it is one.
-pub(crate) fn notify_creature_death(world: &mut World, npc_oid: i32, npc_id: i32, killer: i32) {
+pub(crate) fn notify_creature_death(
+    world: &mut World,
+    npc_oid: i32,
+    template_id: i32,
+    killer: i32,
+) {
     let registry = world.quests.clone();
-    let scripts = registry.creature_death_quests(npc_id);
+    let scripts = registry.creature_death_quests(template_id);
     if scripts.is_empty() {
         return;
     }

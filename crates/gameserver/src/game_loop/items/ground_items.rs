@@ -829,9 +829,9 @@ pub(crate) fn party_looter(
     item_id: i32,
     picker_at: (i32, i32),
 ) -> (i32, u32) {
-    let picked = crate::game_loop::party::spoil_looter(world, picker, item_id, false, picker_at);
-    match crate::game_loop::helpers::client_for_player(world, picked) {
-        Some(client) => (picked, client),
+    let looter = crate::game_loop::party::spoil_looter(world, picker, item_id, false, picker_at);
+    match crate::game_loop::helpers::client_for_player(world, looter) {
+        Some(client) => (looter, client),
         None => (picker, picker_client),
     }
 }

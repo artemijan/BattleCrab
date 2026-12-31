@@ -111,12 +111,12 @@ impl QuestScript for Q10568KamaelsTechnologicalAdvancement {
         if !ctx.retarget_random_party_member(1, 3) {
             return;
         }
-        let killed = ctx.get_int(KILLED) + 1;
-        ctx.set_var(KILLED, killed.to_string());
+        let kills = ctx.get_int(KILLED) + 1;
+        ctx.set_var(KILLED, kills.to_string());
         // Java plays the item sound for every one, and the step's on top
         // at the last.
         ctx.play_sound(quest_sounds::ITEMGET);
-        if killed >= NEEDED {
+        if kills >= NEEDED {
             ctx.set_cond(2, true);
         }
         // J, fixed: Java sends the killer's list, which did not move when

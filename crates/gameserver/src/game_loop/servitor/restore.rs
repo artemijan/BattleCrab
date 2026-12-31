@@ -113,14 +113,14 @@ fn summon_row(world: &World, servitor_oid: i32) -> Option<data::model::rows::Sum
     } else {
         (link.expires_at_tick.saturating_sub(world.tick) / TICKS_PER_SECOND).to_i32()
     };
-    let (cur_hp, cur_mp) = world
+    let (cur_hp, cur_mana) = world
         .objects
         .get_component::<Vitals>(&servitor_oid)
         .map_or((0, 0), |v| (v.cur_hp.to_i32(), v.cur_mp.to_i32()));
     Some(data::model::rows::SummonRow {
         summon_skill_id: link.reference_skill,
         cur_hp,
-        cur_mp,
+        cur_mp: cur_mana,
         remaining_secs,
     })
 }

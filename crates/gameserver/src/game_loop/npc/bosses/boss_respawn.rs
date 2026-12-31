@@ -88,15 +88,15 @@ pub(crate) fn resolve_boot(world: &mut World, rows: &[NpcRespawnRow]) {
 /// Clamp the stored vitals onto a freshly spawned boss. A stored value above
 /// the template maximum (a datapack buff since the row was written) clamps
 /// down rather than over-filling the bar.
-fn restore_vitals(world: &mut World, oid: i32, cur_hp: f64, cur_mp: f64) {
+fn restore_vitals(world: &mut World, oid: i32, cur_hp: f64, cur_mana: f64) {
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
         // A row written for a *dead* boss holds 0 HP; spawning it at 0 would
         // kill it on the next tick, so only a positive value is restored.
         if cur_hp > 0.0 {
             v.cur_hp = cur_hp.min(f64::from(v.max_hp));
         }
-        if cur_mp > 0.0 {
-            v.cur_mp = cur_mp.min(f64::from(v.max_mp));
+        if cur_mana > 0.0 {
+            v.cur_mp = cur_mana.min(f64::from(v.max_mp));
         }
     }
 }
@@ -107,7 +107,7 @@ pub(crate) fn persist_alive(world: &World, npc_id: i32, oid: i32) {
     let Some(pos) = maybe_position(world, oid) else {
         return;
     };
-    let (cur_hp, cur_mp) = world
+    let (cur_hp, cur_mana) = world
         .objects
         .get_component::<Vitals>(&oid)
         .map_or((0.0, 0.0), |v| (v.cur_hp, v.cur_mp));
@@ -119,7 +119,7 @@ pub(crate) fn persist_alive(world: &World, npc_id: i32, oid: i32) {
         heading: pos.heading,
         respawn_time: 0,
         cur_hp,
-        cur_mp,
+        cur_mp: cur_mana,
     });
 }
 
@@ -147,7 +147,7 @@ pub(crate) fn persist_death_at(world: &World, npc_id: i32, pos: Position, respaw
 /// scaled by `RaidMinRespawnMultiplier`/`RaidMaxRespawnMultiplier`, which an
 /// ordinary spawn line's `decreaseCount` never sees. Both are 1.0 here.
 pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
-    let Some((npc_id, spawn_ref, respawn, random)) = world
+    let Some((template_id, spawn_ref, respawn, random)) = world
         .objects
         .get_component::<data::model::npc::Npc>(&npc_oid)
         .map(|n| (n.npc_id, n.spawn_ref, n.respawn_secs, n.respawn_random_secs))
@@ -171,7 +171,7 @@ pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
         None,
     );
     if let Some(pos) = maybe_position(world, npc_oid) {
-        persist_death_at(world, npc_id, pos, delay_secs);
+        persist_death_at(world, template_id, pos, delay_secs);
     }
 }
 

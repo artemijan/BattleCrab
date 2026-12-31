@@ -463,9 +463,9 @@ impl QuestScript for AreaMonsters {
                 return;
             }
             "KIKUS" => {
-                let party = ctx.party_members();
+                let members = ctx.party_members();
                 let mut prey = ctx.visible_players(ctx.player, 1500);
-                prey.retain(|p| party.contains(p));
+                prey.retain(|p| members.contains(p));
                 prey.push(ctx.player);
                 for player in prey {
                     if let Some((x, y, z)) = pos_of(ctx.world, player)

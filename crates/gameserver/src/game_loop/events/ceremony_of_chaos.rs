@@ -525,16 +525,16 @@ fn bars(world: &World, player: i32) -> CuriousMember {
         .objects
         .get_component::<Vitals>(&player)
         .map_or((0, 0), |v| (v.max_hp, v.cur_hp.to_i32()));
-    let (max_cp, cur_cp) = world
+    let (max_combat, cur_combat) = world
         .objects
         .get_component::<PlayerVitals>(&player)
         .map_or((0, 0), |v| (v.max_cp, v.cur_cp.to_i32()));
     CuriousMember {
         object_id: player,
         max_hp,
-        max_cp,
+        max_cp: max_combat,
         cur_hp,
-        cur_cp,
+        cur_cp: cur_combat,
     }
 }
 

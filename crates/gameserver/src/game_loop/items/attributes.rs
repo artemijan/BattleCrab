@@ -193,7 +193,7 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
     else {
         return;
     };
-    let Some(stone_oid) = world
+    let Some(stone_object) = world
         .objects
         .get_component_mut::<EnchantItemAttributeRequest>(&player)
         .map(|q| {
@@ -230,7 +230,7 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
     }
     let (Some(target), Some(stone)) = (
         facts(world, player, object_id),
-        facts(world, player, stone_oid),
+        facts(world, player, stone_object),
     ) else {
         return refuse(world, sm_ids::ATTRIBUTE_ITEM_USAGE_HAS_BEEN_CANCELLED);
     };
@@ -324,7 +324,7 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
             failures += 1;
         }
     }
-    crate::game_loop::items::destroy_with_message(world, client_id, player, stone_oid, used);
+    crate::game_loop::items::destroy_with_message(world, client_id, player, stone_object, used);
 
     let after = facts(world, player, object_id)
         .and_then(|f| f.item.attributes.get(element))
@@ -358,7 +358,7 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
         );
     }
     let result = if successes == 0 { 2 } else { 0 };
-    match facts(world, player, stone_oid) {
+    match facts(world, player, stone_object) {
         Some(left) => changes.push(ItemChange::Modified(left.item)),
         None => changes.push(ItemChange::Removed(ItemInstance {
             count: 0,

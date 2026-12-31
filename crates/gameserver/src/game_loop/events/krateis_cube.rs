@@ -675,15 +675,15 @@ pub(crate) fn match_bypass(
     world: &mut World,
     client_id: u32,
     player: i32,
-    (npc_oid, npc_id): (i32, i32),
+    (npc_oid, template_id): (i32, i32),
     command: &str,
 ) -> bool {
-    let here = match_of(world, player).filter(|&i| template(world, i).manager == npc_id);
+    let here = match_of(world, player).filter(|&i| template(world, i).manager == template_id);
     let (x, y, z) = OUTSIDE;
     if command.starts_with("TeleToArena") {
         match here {
             Some(i) if world.events.krateis.arenas[i].active => to_battle(world, i, player),
-            Some(_) => send_page(world, client_id, npc_oid, &page(npc_id, 1), &[]),
+            Some(_) => send_page(world, client_id, npc_oid, &page(template_id, 1), &[]),
             None => {
                 helpers::send_sm_bare_to_player(
                     world,

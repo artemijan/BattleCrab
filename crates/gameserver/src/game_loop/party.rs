@@ -202,10 +202,10 @@ pub(crate) fn handle_position_broadcast(world: &mut World, party_id: u32, seq: u
 /// its max; nothing when none did.
 pub(crate) fn notify_party_vitals(world: &mut World, object_id: i32) {
     use server_packets::party_window_flags as f;
-    let Some((need_cp, need_hp, need_mp)) = need_bar_updates(world, object_id) else {
+    let Some((need_combat, need_hp, need_mana)) = need_bar_updates(world, object_id) else {
         return;
     };
-    let flags = if need_cp {
+    let flags = if need_combat {
         f::CURRENT_CP | f::MAX_CP
     } else {
         0
@@ -213,7 +213,7 @@ pub(crate) fn notify_party_vitals(world: &mut World, object_id: i32) {
         f::CURRENT_HP | f::MAX_HP
     } else {
         0
-    } | if need_mp {
+    } | if need_mana {
         f::CURRENT_MP | f::MAX_MP
     } else {
         0
@@ -223,7 +223,7 @@ pub(crate) fn notify_party_vitals(world: &mut World, object_id: i32) {
     }
     // The Olympiad audience and, in a duel, the other side's panel hear of
     // a CP or HP move only ("In duel MP updated only with CP or HP").
-    if need_cp || need_hp {
+    if need_combat || need_hp {
         crate::game_loop::olympiad::stadium::broadcast_status(world, object_id);
         crate::game_loop::combat::duel::broadcast_status_to_opposite_team(world, object_id);
     }
@@ -274,10 +274,10 @@ fn need_bar_updates(world: &mut World, object_id: i32) -> Option<(bool, bool, bo
     let checks = world
         .objects
         .get_component_mut::<BarUpdateChecks>(&object_id)?;
-    let need_cp = checks.cp.need(cp.cur_cp, f64::from(cp.max_cp));
+    let need_combat = checks.cp.need(cp.cur_cp, f64::from(cp.max_cp));
     let need_hp = checks.hp.need(vitals.cur_hp, f64::from(vitals.max_hp));
-    let need_mp = checks.mp.need(vitals.cur_mp, f64::from(vitals.max_mp));
-    Some((need_cp, need_hp, need_mp))
+    let need_mana = checks.mp.need(vitals.cur_mp, f64::from(vitals.max_mp));
+    Some((need_combat, need_hp, need_mana))
 }
 
 /// The all-flags variant, `PartySmallWindowUpdate(this, true)`: level changes

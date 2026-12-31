@@ -50,7 +50,7 @@ pub(crate) const SWEEP_PERIOD: u64 = 10;
 ///
 /// Java's `addRequest` refuses quietly beside an enchant (the request cannot
 /// work with another item request) and still opens the window; so does this.
-pub(crate) fn open(world: &mut World, client_id: u32, player: i32, stone_oid: i32) {
+pub(crate) fn open(world: &mut World, client_id: u32, player: i32, stone_object: i32) {
     if world.objects.has_component::<ShapeShiftRequest>(&player) {
         return send_sm_bare_to_client(
             world,
@@ -58,7 +58,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, stone_oid: i3
             sm_ids::APPEARANCE_MODIFICATION_OR_RESTORATION_IN_PROGRESS_PLEASE_TRY_AGAIN_AFTER_COMPLETING_THIS_TASK,
         );
     }
-    let Some(stone_id) = inventory::item_id_of(world, player, stone_oid) else {
+    let Some(stone_id) = inventory::item_id_of(world, player, stone_object) else {
         return;
     };
     let Some(stone) = world.data.appearance.stone(stone_id) else {
@@ -79,7 +79,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, stone_oid: i3
         world.objects.add_components(
             &player,
             ShapeShiftRequest {
-                stone_oid,
+                stone_oid: stone_object,
                 extract_oid: 0,
             },
         );

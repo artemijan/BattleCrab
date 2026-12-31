@@ -739,7 +739,7 @@ pub(crate) fn recompute_max_vitals(world: &mut World, oid: i32) {
         .get_or_base(class_id, base_class_id)
         .cloned()
         .unwrap_or_default();
-    let (max_hp, max_mp, max_cp) = {
+    let (max_hp, max_mana, max_combat) = {
         let Some(mods) = world.objects.get_component::<StatModifiers>(&oid) else {
             return;
         };
@@ -758,18 +758,18 @@ pub(crate) fn recompute_max_vitals(world: &mut World, oid: i32) {
     };
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
         v.max_hp = max_hp.to_i32();
-        v.max_mp = max_mp.to_i32();
+        v.max_mp = max_mana.to_i32();
         if v.cur_hp > max_hp {
             v.cur_hp = max_hp;
         }
-        if v.cur_mp > max_mp {
-            v.cur_mp = max_mp;
+        if v.cur_mp > max_mana {
+            v.cur_mp = max_mana;
         }
     }
     if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&oid) {
-        pv.max_cp = max_cp.to_i32();
-        if pv.cur_cp > max_cp {
-            pv.cur_cp = max_cp;
+        pv.max_cp = max_combat.to_i32();
+        if pv.cur_cp > max_combat {
+            pv.cur_cp = max_combat;
         }
     }
 }

@@ -154,7 +154,7 @@ fn send_list(world: &World, client_id: u32, page: i32) {
         .collect();
     halls.sort_by_key(|&(id, _)| id);
     let pages = halls.len().div_ceil(HALLS_PER_PAGE).to_i32();
-    let pager = if pages > 1 {
+    let page_links = if pages > 1 {
         super::spawn::next_prev_pager("bypass -h admin_clanhall", page, pages, " page=")
     } else {
         String::new()
@@ -185,7 +185,9 @@ fn send_list(world: &World, client_id: u32, page: i32) {
         );
     }
     let pages_html = if pages > 0 {
-        format!("<center><table width=\"100%\" cellspacing=0><tr>{pager}</tr></table></center>")
+        format!(
+            "<center><table width=\"100%\" cellspacing=0><tr>{page_links}</tr></table></center>"
+        )
     } else {
         String::new()
     };

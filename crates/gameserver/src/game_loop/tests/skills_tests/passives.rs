@@ -294,12 +294,12 @@ fn shield_bow_and_blow_passives_raise_their_stats() {
         "Archery is inert without a bow equipped"
     );
 
-    let blow = |oid: i32, skills: &[(i32, i32)]| {
+    let blow_rate = |oid: i32, skills: &[(i32, i32)]| {
         let bundle = build(&world, oid, None, skills);
         bundle.stat_modifiers.mul.get(&Stat::BlowRate).copied()
     };
-    assert_eq!(blow(5501, &[]), None, "no skill: no modifier at all");
-    let mul = blow(5502, &[(432, 1)]).expect("Assassination's modifier");
+    assert_eq!(blow_rate(5501, &[]), None, "no skill: no modifier at all");
+    let mul = blow_rate(5502, &[(432, 1)]).expect("Assassination's modifier");
     assert!((mul - 1.03).abs() < 1e-9, "Assassination: +3 %, got {mul}");
 }
 
@@ -430,8 +430,8 @@ fn inner_rhythm_discounts_songs_and_nothing_else() {
 
     let (mut world, _rx) = singer();
     let price = skill_by_id(&world, SONG, 1).expect("the song").mp_consume;
-    let [song, nuke] = listed(&world);
-    assert_eq!(song, price, "sanity: no discount yet");
+    let [song_cost, nuke] = listed(&world);
+    assert_eq!(song_cost, price, "sanity: no discount yet");
     assert_eq!(sing(&mut world), f64::from(price), "nor in the cast");
 
     let (mut world, _rx) = singer();

@@ -783,14 +783,17 @@ fn page_for_client(world: &World, client_id: u32, npc_oid: i32, page_no: i32) ->
 }
 
 fn page(world: &World, viewer_oid: i32, npc_oid: i32, page: i32) -> String {
-    let npc_id = world
+    let template_id = world
         .objects
         .get_component::<data::model::npc::Npc>(&npc_oid)
         .map_or(0, |n| n.npc_id);
     crate::game_loop::helpers::read_htm_for(
         world,
         viewer_oid,
-        format!("{}data/html/default/{npc_id}-{page}.htm", world.data.root),
+        format!(
+            "{}data/html/default/{template_id}-{page}.htm",
+            world.data.root
+        ),
     )
     .unwrap_or_default()
 }

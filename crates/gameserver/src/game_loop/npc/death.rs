@@ -47,7 +47,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         }
         vitals.dead = true;
         vitals.cur_hp = 0.0;
-        let npc_id = npc.npc_id;
+        let template_id = npc.npc_id;
         // `DecayTaskManager.add`: a corpse someone spoiled or seeded lingers
         // `SpoiledCorpseExtendTime` seconds longer, so the sweeper/harvester
         // has time to walk to it. Read here, before the borrows drop.
@@ -56,7 +56,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         let mut corpse_secs = world
             .data
             .npc_data
-            .get(npc_id)
+            .get(template_id)
             .and_then(|t| t.corpse_time)
             .unwrap_or(world.cfg.npc.default_corpse_time);
         if extended {
@@ -83,19 +83,19 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // A grand boss dying: mark it dead, roll and persist its respawn window,
     // arm the timer. No-op for every other NPC.
     if let Some(npc) = world.objects.get_component::<Npc>(&npc_oid) {
-        let npc_id = npc.npc_id;
-        grand_boss::on_grand_boss_killed(world, npc_id);
+        let template_id = npc.npc_id;
+        grand_boss::on_grand_boss_killed(world, template_id);
         // Core's script-spawned minions: respawn one, or clear them all when
         // Core itself falls.
-        if npc_id == CORE {
+        if template_id == CORE {
             core_boss::say_death_lines(world, npc_oid);
             core_boss::on_core_killed(world);
-        } else if core_boss::is_core_minion(npc_id) {
-            core_boss::on_minion_killed(world, npc_oid, npc_id);
+        } else if core_boss::is_core_minion(template_id) {
+            core_boss::on_minion_killed(world, npc_oid, template_id);
         }
-        if npc_id == crate::game_loop::npc::bosses::orfen::ORFEN {
+        if template_id == crate::game_loop::npc::bosses::orfen::ORFEN {
             crate::game_loop::npc::bosses::orfen::on_orfen_killed(world);
-        } else if npc_id == crate::game_loop::npc::bosses::orfen::RAIKEL_LEOS {
+        } else if template_id == crate::game_loop::npc::bosses::orfen::RAIKEL_LEOS {
             crate::game_loop::npc::bosses::orfen::on_guard_killed(world, npc_oid);
         }
         // Sailren's wave ladder — only *tagged* mobs advance it (the same
@@ -105,20 +105,20 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             .has_component::<data::model::components::summons::SailrenWaveMob>(&npc_oid)
         {
             let killer = pvp::acting_player(world, killer_oid);
-            sailren::on_wave_kill(world, killer, npc_id);
+            sailren::on_wave_kill(world, killer, template_id);
         }
         // Antharas's `onKill` tail: despawn the adds, drop the exit cube, and
         // arm the 15-minute lair clear (the respawn window is already set
         // above). Without it players are stranded in the lair after the kill.
-        if npc_id == ANTHARAS {
+        if template_id == ANTHARAS {
             antharas::on_antharas_killed(world, npc_oid);
         }
-        if npc_id == antharas::BEHEMOTH {
+        if template_id == antharas::BEHEMOTH {
             antharas::on_behemoth_killed(world, killer_oid);
         }
         // Valakas's `onKill` tail: the death cinematic, the exit cubes, and the
         // 15-minute lair clear — the symmetric counterpart to Antharas's.
-        if npc_id == VALAKAS {
+        if template_id == VALAKAS {
             valakas::on_valakas_killed(world, npc_oid);
         }
     }
@@ -187,8 +187,8 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     // path; here it's an ordinary call after rewards — same tick, no
     // component borrow held). Killer-only: party quest sharing is deferred.
     {
-        let npc_id = npc_id_of(world, npc_oid);
-        if let Some(npc_id) = npc_id {
+        let template_id = npc_id_of(world, npc_oid);
+        if let Some(npc_id) = template_id {
             // Quest kill credit also follows the acting player: a pet's kill
             // has to advance its owner's quest.
             let quest_killer = pvp::acting_player(world, killer_oid);
@@ -441,13 +441,13 @@ pub(crate) fn withdraw_npc(
     // DeleteObject would fall back to the overworld and never reach the
     // instanced players who can see the NPC (G27).
     let instance = instance_of(world, npc_oid);
-    let npc_id = npc_id_of(world, npc_oid);
+    let template_id = npc_id_of(world, npc_oid);
     // `Npc.onDecay` → `stopQuestTimers`, `stopTimerHolders`.
     crate::game_loop::quests::timers::stop_quest_timers(world, npc_oid);
     crate::game_loop::quests::timers::stop_timer_holders(world, npc_oid);
     world.objects.remove_component::<RegionCell>(&npc_oid);
     world.objects.remove_component::<Movement>(&npc_oid);
-    if let Some(npc_id) = npc_id
+    if let Some(npc_id) = template_id
         && let Some(ids) = world.npcs_by_id.get_mut(&npc_id)
     {
         ids.retain(|&id| id != npc_oid);

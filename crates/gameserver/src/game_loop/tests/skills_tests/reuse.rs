@@ -103,7 +103,7 @@ fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
     // updatePvPStatus(target)): a PVP_FLAG StatusUpdate for the caster, then
     // their own stance, both broadcast.
     let a_out = drain(&mut a_rx);
-    let about = |p: &[u8]| i32::from_le_bytes(p[1..5].try_into().unwrap());
+    let subject_of = |p: &[u8]| i32::from_le_bytes(p[1..5].try_into().unwrap());
     let opcodes: Vec<u8> = a_out.iter().map(|p| p[0]).collect();
     assert_eq!(
         opcodes,
@@ -117,8 +117,8 @@ fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
         ]
     );
     assert_eq!(sm_id(&a_out[3]), sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2);
-    assert_eq!(about(&a_out[4]), 3001, "caster's own pvp-flag update");
-    assert_eq!(about(&a_out[5]), 3001, "caster's own stance");
+    assert_eq!(subject_of(&a_out[4]), 3001, "caster's own pvp-flag update");
+    assert_eq!(subject_of(&a_out[5]), 3001, "caster's own stance");
     let b_out = drain(&mut b_rx);
     let opcodes: Vec<u8> = b_out.iter().map(|p| p[0]).collect();
     assert_eq!(
@@ -133,7 +133,7 @@ fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
         ]
     );
     assert_eq!(sm_id(&b_out[0]), sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2);
-    assert_eq!(about(&b_out[5]), 3001, "B sees the caster's stance");
+    assert_eq!(subject_of(&b_out[5]), 3001, "B sees the caster's stance");
 
     assert!(
         world

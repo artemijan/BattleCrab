@@ -250,14 +250,14 @@ pub(super) fn user_info(world: &World, m: &OlympiadMatch, side: usize) -> Vec<u8
         .get_component::<Player>(&f.object_id)
         .map_or(f.base_class, |p| p.class_id);
     let (cur_hp, max_hp) = hp.map_or((0, 100), |v| (v.cur_hp.to_i32(), v.max_hp));
-    let (cur_cp, max_cp) = cp.map_or((0, 100), |v| (v.cur_cp.to_i32(), v.max_cp));
+    let (cur_combat, max_combat) = cp.map_or((0, 100), |v| (v.cur_cp.to_i32(), v.max_cp));
     sp::ex_olympiad_user_info(
         side.to_u8() + 1,
         f.object_id,
         &f.name,
         class,
         (cur_hp, max_hp),
-        (cur_cp, max_cp),
+        (cur_combat, max_combat),
     )
 }
 

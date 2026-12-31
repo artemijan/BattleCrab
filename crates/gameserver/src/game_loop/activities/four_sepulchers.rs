@@ -198,8 +198,8 @@ pub(crate) fn try_enter(
     player: i32,
     now_ms: i64,
 ) -> EnterOutcome {
-    let manager_id = npc_id_of(world, manager_oid).unwrap_or(0);
-    let Some(zone_id) = manager_zone(manager_id) else {
+    let manager_template = npc_id_of(world, manager_oid).unwrap_or(0);
+    let Some(zone_id) = manager_zone(manager_template) else {
         return EnterOutcome::Full;
     };
     let party = world
@@ -246,7 +246,7 @@ pub(crate) fn try_enter(
             return EnterOutcome::Overweight;
         }
     }
-    let sepulcher = manager_sepulcher(manager_id);
+    let sepulcher = manager_sepulcher(manager_template);
 
     // Sweep leftovers from the previous run: monsters and the service NPCs.
     clear_hall(world, zone_id);
@@ -264,7 +264,7 @@ pub(crate) fn try_enter(
     // Teleport the members within 700 of the leader in, 80 about the hall's
     // start (`teleToLocation(loc, 80)`), and collect the toll.
     let leader_pos = maybe_position(world, player);
-    let (hx, hy, hz) = start_hall(manager_id);
+    let (hx, hy, hz) = start_hall(manager_template);
     for &mem in &members {
         let near = match (leader_pos, maybe_position(world, mem)) {
             (Some(a), Some(b)) => within_3d(&a, &b, 700.0),

@@ -510,26 +510,26 @@ pub(crate) fn delete_clan_wars(world: &mut World, clan1: i32, clan2: i32) {
 /// `ClanWar.clanWarTimeout` — 7 days of `BLOOD_DECLARATION` without an answer:
 /// the war goes TIE and is torn down. A war gone MUTUAL in the meantime makes
 /// this a no-op (Java cancels the task; the state check is our seq).
-pub(crate) fn handle_clan_war_timeout(world: &mut World, attacker: i32, attacked: i32) {
-    let Some(war) = war_between(world, attacker, attacked) else {
+pub(crate) fn handle_clan_war_timeout(world: &mut World, attacker: i32, defender: i32) {
+    let Some(war) = war_between(world, attacker, defender) else {
         return;
     };
     if war.state != ClanWarState::BloodDeclaration && war.state != ClanWarState::Declaration {
         return;
     }
     let attacker_name = clan_name_or_empty(world, attacker);
-    let attacked_name = clan_name_or_empty(world, attacked);
+    let defender_name = clan_name_or_empty(world, defender);
     let cancelled = server_packets::system_message_with(
         sm_ids::A_CLAN_WAR_DECLARED_BY_CLAN_S1_WAS_CANCELLED,
         &[SmParam::Text(attacker_name)],
     );
-    broadcast_to_clan(world, attacked, &cancelled);
+    broadcast_to_clan(world, defender, &cancelled);
     let no_fight_back = server_packets::system_message_with(
         sm_ids::BECAUSE_CLAN_S1_DID_NOT_FIGHT_BACK_FOR_1_WEEK_THE_CLAN_WAR_WAS_CANCELLED,
-        &[SmParam::Text(attacked_name)],
+        &[SmParam::Text(defender_name)],
     );
     broadcast_to_clan(world, attacker, &no_fight_back);
-    end_war(world, attacker, attacked, |w| w.state = ClanWarState::Tie);
+    end_war(world, attacker, defender, |w| w.state = ClanWarState::Tie);
 }
 
 /// Boot re-arm (Java `ClanWar`'s restore constructor): pending declarations

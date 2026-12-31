@@ -238,10 +238,10 @@ fn a_cast_spends_the_discounted_mp_and_arms_the_shortened_cooldown() {
     );
     advance_ticks(&mut world, 60);
 
-    let spent = mp_before - world.vitals(CASTER).cur_mp;
+    let mana_used = mp_before - world.vitals(CASTER).cur_mp;
     assert!(
-        (spent - 28.0).abs() < 1e-6,
-        "the 40 MP nuke cost 28, spent {spent}"
+        (mana_used - 28.0).abs() < 1e-6,
+        "the 40 MP nuke cost 28, spent {mana_used}"
     );
     let armed = armed_reuse_ms(&world, CASTER, &nuke).expect("a cooldown was armed");
     assert_eq!(armed, 10_000, "20 s halved");

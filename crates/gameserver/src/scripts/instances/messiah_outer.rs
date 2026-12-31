@@ -315,11 +315,11 @@ impl QuestScript for MessiahOuter {
             return;
         }
         let skills: &[Skill] = if is_boss(ctx.npc_id) {
-            let (_, word, at_half, skills) = &BOSSES[(ctx.npc_id - FIRST_BOSS).to_usize()];
+            let (_, keyword, at_half, skills) = &BOSSES[(ctx.npc_id - FIRST_BOSS).to_usize()];
             if ctx.npc_hp_ratio() <= 0.5 && ctx.npc_var_int(HALF) == 0 {
                 ctx.set_npc_var_int(HALF, 1);
-                if *word != 0 {
-                    ctx.npc_say(TEXT + word);
+                if *keyword != 0 {
+                    ctx.npc_say(TEXT + keyword);
                 }
                 match *at_half {
                     Calls(helper) => {

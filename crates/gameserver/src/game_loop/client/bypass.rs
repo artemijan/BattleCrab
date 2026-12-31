@@ -359,8 +359,8 @@ pub(in crate::game_loop) fn run_targetless_handler(
     object_id: i32,
     command: &str,
 ) -> bool {
-    let word = command.split(' ').next().unwrap_or("").to_ascii_lowercase();
-    match word.as_str() {
+    let keyword = command.split(' ').next().unwrap_or("").to_ascii_lowercase();
+    match keyword.as_str() {
         // `TutorialClose`.
         "tutorial_close" => {
             send_to_client(world, client_id, server_packets::tutorial_close_html());
@@ -374,7 +374,7 @@ pub(in crate::game_loop) fn run_targetless_handler(
         // (`processScriptEvent` finds its own); the chooser and talk forms
         // read `target.asNpc()`.
         "script" => {
-            if let Some((name, event)) = command[word.len()..].trim().split_once(' ') {
+            if let Some((name, event)) = command[keyword.len()..].trim().split_once(' ') {
                 crate::game_loop::quests::process_script_event(
                     world,
                     client_id,
@@ -385,7 +385,7 @@ pub(in crate::game_loop) fn run_targetless_handler(
             }
         }
         // `Link` answers with object id 0.
-        "link" => handle_link(world, client_id, 0, command[word.len()..].trim()),
+        "link" => handle_link(world, client_id, 0, command[keyword.len()..].trim()),
         "player_help" => handle_player_help(world, client_id, command),
         "npcviewmod" => view::handle_npc_view_bypass(world, client_id, object_id, command),
         "voice" => voice_command(world, client_id, object_id, command),

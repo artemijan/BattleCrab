@@ -30,10 +30,10 @@ async fn connected(
     });
     let acceptor = key.acceptor();
     let fingerprint = key.fingerprint();
-    let (client, served) = tokio::join!(tls::connect(line_at, &fingerprint), async {
+    let (client, accepted) = tokio::join!(tls::connect(line_at, &fingerprint), async {
         accept(&acceptor, server.accept().await.unwrap().0).await
     });
-    (client.unwrap(), served.unwrap())
+    (client.unwrap(), accepted.unwrap())
 }
 
 #[derive(Clone, Copy, PartialEq)]

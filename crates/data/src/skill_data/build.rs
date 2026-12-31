@@ -184,7 +184,7 @@ pub(crate) fn build_skill(
             .collect();
         let self_effects = build_scope(EffectScope::SelfScope);
         let pve_effects = build_scope(EffectScope::Pve);
-        let pvp_effects = build_scope(EffectScope::Pvp);
+        let player_effects = build_scope(EffectScope::Pvp);
         let channeling_effects = build_scope(EffectScope::Channeling);
         // `applyEffectScope(END, info, true, false)`: instant effects only — a
         // continuous one is never started. Protection of Faith's END
@@ -347,7 +347,7 @@ pub(crate) fn build_skill(
             fly,
             self_effects,
             pve_effects,
-            pvp_effects,
+            pvp_effects: player_effects,
             channeling_effects,
             start_effects,
             end_effects,

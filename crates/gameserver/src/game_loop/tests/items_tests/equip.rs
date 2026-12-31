@@ -226,7 +226,7 @@ fn worn_gear_moves_the_stats_it_adds_to() {
         carry(&mut world, object_id, template, &bonuses);
     }
     let naked = pcs(&world, PLAYER);
-    let (max_hp, max_mp) = (world.vitals(PLAYER).max_hp, world.vitals(PLAYER).max_mp);
+    let (max_hp, max_mana) = (world.vitals(PLAYER).max_hp, world.vitals(PLAYER).max_mp);
 
     use_item(&mut world, WEAPON);
     let armed = pcs(&world, PLAYER);
@@ -246,14 +246,14 @@ fn worn_gear_moves_the_stats_it_adds_to() {
 
     use_item(&mut world, NECKLACE);
     let v = world.vitals_mut(PLAYER);
-    assert_eq!(v.max_mp, max_mp + 100, "Max MP by exactly the flat bonus");
+    assert_eq!(v.max_mp, max_mana + 100, "Max MP by exactly the flat bonus");
     assert_eq!(v.max_hp, max_hp + 70, "and Max HP");
     v.cur_mp = f64::from(v.max_mp);
     v.cur_hp = f64::from(v.max_hp);
 
     use_item(&mut world, NECKLACE);
     let v = world.vitals(PLAYER);
-    assert_eq!((v.max_hp, v.max_mp), (max_hp, max_mp), "taken off");
+    assert_eq!((v.max_hp, v.max_mp), (max_hp, max_mana), "taken off");
     assert!(
         v.cur_mp <= f64::from(v.max_mp) && v.cur_hp <= f64::from(v.max_hp),
         "the current ones are held to the lowered maxima"

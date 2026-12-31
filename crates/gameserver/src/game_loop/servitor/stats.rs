@@ -172,7 +172,7 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     add_pet_weapon_bases(world, pet_oid, &mut petted);
 
     let buffs = summon_buffs(world, pet_oid);
-    let (mut combat, mut speeds, max_hp, max_mp) =
+    let (mut combat, mut speeds, max_hp, max_mana) =
         // A pet is a `Summon`, not an `Attackable`, so it can never be a
         // champion — neutral mods.
         data::model::npc_stats::npc_finalized_stats(
@@ -239,7 +239,7 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
             1.0
         };
         v.max_hp = max_hp.round().to_i32();
-        v.max_mp = max_mp.round().to_i32();
+        v.max_mp = max_mana.round().to_i32();
         v.cur_hp = (f64::from(v.max_hp) * hp_frac).min(f64::from(v.max_hp));
         v.cur_mp = (f64::from(v.max_mp) * mp_frac).min(f64::from(v.max_mp));
     }

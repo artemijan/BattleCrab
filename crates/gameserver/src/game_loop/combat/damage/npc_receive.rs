@@ -649,10 +649,16 @@ fn notify_quest_attack(world: &mut World, npc_oid: i32, attacker_oid: i32, damag
         crate::game_loop::servitor::owner_of(world, attacker_oid).map(|owner| (owner, true))
     };
     if let Some((player_oid, is_summon)) = quest_attacker {
-        let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
+        let template_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
         let skill_id = world.quest_attack_skill;
         crate::game_loop::quests::notify_attack(
-            world, player_oid, npc_oid, npc_id, skill_id, is_summon, damage,
+            world,
+            player_oid,
+            npc_oid,
+            template_id,
+            skill_id,
+            is_summon,
+            damage,
         );
     }
 }

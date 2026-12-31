@@ -52,7 +52,7 @@ pub(super) fn admin_heal(world: &mut World, client_id: u32, object_id: i32, args
 /// Also the `_bbsheal` community-board action.
 pub(crate) fn heal_creature(world: &mut World, target: i32) {
     let is_player = world.objects.has_component::<Player>(&target);
-    let (max_hp, max_mp) = {
+    let (max_hp, max_mana) = {
         let Some(v) = world.objects.get_component_mut::<Vitals>(&target) else {
             return;
         };
@@ -65,7 +65,7 @@ pub(crate) fn heal_creature(world: &mut World, target: i32) {
         v.cur_mp = f64::from(v.max_mp);
         (v.max_hp, v.max_mp)
     };
-    let mut updates = vec![(sut::CUR_HP, max_hp), (sut::CUR_MP, max_mp)];
+    let mut updates = vec![(sut::CUR_HP, max_hp), (sut::CUR_MP, max_mana)];
     if is_player && let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&target) {
         pv.cur_cp = f64::from(pv.max_cp);
         updates.push((sut::CUR_CP, pv.max_cp));
@@ -415,11 +415,11 @@ pub(super) fn kill_creature(world: &mut World, target: i32, killer_oid: i32, adm
         else {
             return;
         };
-        let max_cp = world
+        let max_combat = world
             .objects
             .get_component::<PlayerVitals>(&target)
             .map_or(0, |v| v.max_cp);
-        let lethal = f64::from(max_hp) + f64::from(max_cp) + 1.0;
+        let lethal = f64::from(max_hp) + f64::from(max_combat) + 1.0;
         apply_physical_damage(world, killer_oid, target, lethal, overload);
     } else if world.objects.has_component::<Npc>(&target) {
         let Some(max_hp) = world

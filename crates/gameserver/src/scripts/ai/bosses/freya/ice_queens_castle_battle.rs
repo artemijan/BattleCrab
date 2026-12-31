@@ -1013,14 +1013,14 @@ impl QuestScript for IceQueensCastleBattle {
                 ctx.add_timer("STAGE_2_GLAKIAS", 7000, control, 0);
             }
         }
-        let statue = ctx.npc_var_int("SPAWNED_NPC");
-        if statue != 0 {
+        let spawned = ctx.npc_var_int("SPAWNED_NPC");
+        if spawned != 0 {
             let delay = if is_hard(ctx, world) {
                 seconds(ctx, 30, 60)
             } else {
                 seconds(ctx, 50, 60)
             };
-            ctx.add_timer("SPAWN_KNIGHT", delay, statue, 0);
+            ctx.add_timer("SPAWN_KNIGHT", delay, spawned, 0);
         }
     }
 

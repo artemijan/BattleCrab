@@ -105,7 +105,7 @@ pub(super) fn shuffle_spot(
     target: &combat::Combatant,
     combined: f64,
 ) -> (i32, i32) {
-    let (dx_step, dy_step) = (
+    let (dx_step, step_y) = (
         combined.to_i32() + world.roll(40),
         combined.to_i32() + world.roll(40),
     );
@@ -116,9 +116,9 @@ pub(super) fn shuffle_spot(
         target.x - dx_step
     };
     let new_y = if flip_y {
-        target.y + dy_step
+        target.y + step_y
     } else {
-        target.y - dy_step
+        target.y - step_y
     };
     (new_x, new_y)
 }

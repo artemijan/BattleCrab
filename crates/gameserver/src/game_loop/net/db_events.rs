@@ -640,7 +640,7 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
             let mut manor = ManorState::default();
             let mut prod: rustc_hash::FxHashMap<(i32, bool), Vec<SeedProduction>> =
                 rustc_hash::FxHashMap::default();
-            let mut proc: rustc_hash::FxHashMap<(i32, bool), Vec<CropProcure>> =
+            let mut crops: rustc_hash::FxHashMap<(i32, bool), Vec<CropProcure>> =
                 rustc_hash::FxHashMap::default();
             let mut skipped = 0;
             let (seed_rows, crop_rows) = (production.len(), procure.len());
@@ -657,13 +657,13 @@ fn on_residence_data_loaded(world: &mut World, event: DbEvent) {
                     skipped += 1;
                     continue;
                 }
-                let period = proc.entry((r.castle_id, r.next_period)).or_default();
+                let period = crops.entry((r.castle_id, r.next_period)).or_default();
                 period.push(r.line);
             }
             for ((castle_id, next), list) in prod {
                 manor.set_seed_production(castle_id, next, list);
             }
-            for ((castle_id, next), list) in proc {
+            for ((castle_id, next), list) in crops {
                 manor.set_crop_procure(castle_id, next, list);
             }
             info!(

@@ -639,7 +639,7 @@ fn chat_whisper(
         return;
     }
     // `receiver.getClient() == null || isDetached()` — an offline shop.
-    let Some(receiver_cid) = helpers::client_for_player(world, receiver_oid) else {
+    let Some(receiver_client) = helpers::client_for_player(world, receiver_oid) else {
         helpers::send_message(world, client_id, "Player is in offline mode.");
         return;
     };
@@ -699,7 +699,7 @@ fn chat_whisper(
         text,
         Some((mask, sender_level)),
     );
-    helpers::send_to_client(world, receiver_cid, said.clone());
+    helpers::send_to_client(world, receiver_client, said.clone());
     ChatLine {
         packet: &said,
         chat_type,

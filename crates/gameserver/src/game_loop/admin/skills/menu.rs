@@ -199,7 +199,7 @@ fn paged(rows: &[String], page: i32, bypass: &str) -> (String, String) {
         });
         body.push_str(row);
     }
-    let pager = if pages > 1 {
+    let page_links = if pages > 1 {
         format!(
             "<table width=280 cellspacing=0><tr>{}</tr></table>",
             crate::game_loop::admin::spawn::default_pager(bypass, current, pages)
@@ -207,7 +207,7 @@ fn paged(rows: &[String], page: i32, bypass: &str) -> (String, String) {
     } else {
         String::new()
     };
-    (body, pager)
+    (body, page_links)
 }
 
 /// A skill's icon and its name with `number` behind it, linked to `bypass`.

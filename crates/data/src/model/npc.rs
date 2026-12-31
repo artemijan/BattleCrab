@@ -494,7 +494,7 @@ impl Npc {
         y: i32,
         z: i32,
         max_hp: i32,
-        max_mp: i32,
+        max_mana: i32,
     ) -> (Self, NpcExtra) {
         use crate::model::components::combat::AttackState;
         use crate::model::components::space::{Collision, Position, RegionCell};
@@ -556,7 +556,7 @@ impl Npc {
                 heading: 0,
             },
             RegionCell(region_of(x, y, z)),
-            Vitals::hp_full(max_hp, max_mp),
+            Vitals::hp_full(max_hp, max_mana),
             // Default-template speeds (run 120/walk 60), like spawn_one.
             Speeds {
                 run_spd: 120.0,

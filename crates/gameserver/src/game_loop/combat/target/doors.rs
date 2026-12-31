@@ -65,11 +65,11 @@ pub(crate) fn door_click_interact(
     world: &mut World,
     client_id: u32,
     object_id: i32,
-    door_oid: i32,
+    door_object: i32,
 ) {
     let Some(door_id) = world
         .objects
-        .get_component::<model::door::Door>(&door_oid)
+        .get_component::<model::door::Door>(&door_object)
         .map(|d| d.door_id)
     else {
         return;
@@ -94,7 +94,7 @@ pub(crate) fn door_click_interact(
         && (|| {
             let pos = world
                 .objects
-                .get_component::<components::space::Position>(&door_oid)?;
+                .get_component::<components::space::Position>(&door_object)?;
             let fort_id = world.data.zone_data.siege_fort_at(pos.x, pos.y, pos.z)?;
             let owner = world.forts.get(&fort_id)?.owner_id;
             let by_skill = world
@@ -115,18 +115,18 @@ pub(crate) fn door_click_interact(
     if !crate::game_loop::space::distance::within_2d(
         world,
         object_id,
-        door_oid,
+        door_object,
         INTERACTION_DISTANCE,
     ) {
-        crate::game_loop::combat::start_interact_intent(world, object_id, door_oid);
+        crate::game_loop::combat::start_interact_intent(world, object_id, door_object);
         return;
     }
     // `player.addScript(new DoorRequestHolder(door))`, then the question that
     // fits the door's state.
     world
         .objects
-        .add_components(&object_id, components::player::DoorRequest(door_oid));
-    let sm = if crate::game_loop::npc::doors::door_open_state(world, door_oid, door_id) {
+        .add_components(&object_id, components::player::DoorRequest(door_object));
+    let sm = if crate::game_loop::npc::doors::door_open_state(world, door_object, door_id) {
         server_packets::sm_ids::WOULD_YOU_LIKE_TO_CLOSE_THE_GATE
     } else {
         server_packets::sm_ids::WOULD_YOU_LIKE_TO_OPEN_THE_GATE

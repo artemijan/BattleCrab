@@ -35,10 +35,10 @@ fn ls_to_gs_packets_parse() {
     };
     for authed in [true, false] {
         let body = ls::player_auth_response("acc", &key, authed);
-        let par = gs::PlayerAuthResponse::read(&body[1..]).unwrap();
-        assert_eq!(par.account, "acc");
-        assert_eq!(par.authed, authed);
-        assert_eq!(par.key, Some(SessionKey::new(1, 2, 3, 4)));
+        let response = gs::PlayerAuthResponse::read(&body[1..]).unwrap();
+        assert_eq!(response.account, "acc");
+        assert_eq!(response.authed, authed);
+        assert_eq!(response.key, Some(SessionKey::new(1, 2, 3, 4)));
     }
 
     // KickPlayer / RequestCharacters: a single account string.

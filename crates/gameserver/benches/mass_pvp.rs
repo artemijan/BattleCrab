@@ -65,10 +65,10 @@ impl Crowd {
     fn new(size: i32) -> Self {
         let mut world = api::dist_world(gameserver::scripts::install);
         world.load_config_and_geodata();
-        let side = f64::from(size).sqrt().ceil().to_i32();
+        let columns = f64::from(size).sqrt().ceil().to_i32();
         for i in 0..size {
-            let x = FIELD.0 + (i % side) * SPACING;
-            let y = FIELD.1 + (i / side) * SPACING;
+            let x = FIELD.0 + (i % columns) * SPACING;
+            let y = FIELD.1 + (i / columns) * SPACING;
             let z = api::ground_z(&world.world, x, y, FIELD.2);
             let (class_id, skills): (i32, &[(i32, i32)]) = if i % 3 == 2 {
                 (HUMAN_MAGE, &[HYDRO_BLAST, AURA_FLASH])

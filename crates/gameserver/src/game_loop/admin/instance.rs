@@ -160,7 +160,7 @@ fn send_template_list(world: &World, client_id: u32, page: i32) {
     let pages = templates.len().div_ceil(TEMPLATES_PER_PAGE).to_i32();
     let current = page.clamp(0, (pages - 1).max(0));
     // Java wraps the pager whenever there is a page at all (`getPages() > 0`).
-    let pager = if pages > 0 {
+    let page_links = if pages > 0 {
         format!(
             "<center><table width=\"100%\" cellspacing=0><tr>{}</tr></table></center>",
             super::spawn::next_prev_pager("bypass -h admin_instancelist", current, pages, " page=")
@@ -193,7 +193,7 @@ fn send_template_list(world: &World, client_id: u32, page: i32) {
         world,
         client_id,
         "instances_list.htm",
-        &[("pages", pager), ("data", data)],
+        &[("pages", page_links), ("data", data)],
     );
 }
 

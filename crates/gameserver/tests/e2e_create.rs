@@ -831,7 +831,7 @@ fn check_enter_world_user_info(ui: &[u8], data: &data::GameData) {
     );
     // Walk the masked blocks to MAX_HPCPMP and check the computed HP/MP match the
     // model (base level-table HP/MP × CON/MEN bonus, truncated like Java).
-    let (max_hp, max_mp) = parse_userinfo_hpmp(ui);
+    let (max_hp, max_mana) = parse_userinfo_hpmp(ui);
     let mystic = data.player_templates.get(10).unwrap();
     // The Human Mystic enters world wearing its initial gear (Tunic of
     // Magic +86 MP, Stockings of Magic +54 MP), so the enter-world UserInfo Max MP is
@@ -857,7 +857,7 @@ fn check_enter_world_user_info(ui: &[u8], data: &data::GameData) {
         &data::model::components::stats::StatModifiers::default(),
     ) + gear_bonus(data::model::stats::Stat::MaxHp))
     .to_i32();
-    let expected_mp = (data::model::max_vitals::calc_max_mp(
+    let expected_mana = (data::model::max_vitals::calc_max_mp(
         data,
         mystic,
         &data::model::components::stats::BaseStats::from_template(mystic),
@@ -871,15 +871,15 @@ fn check_enter_world_user_info(ui: &[u8], data: &data::GameData) {
         "UserInfo max HP matches the calc ({expected_hp})"
     );
     assert_eq!(
-        max_mp, expected_mp,
-        "UserInfo max MP matches the gear-inclusive calc ({expected_mp})"
+        max_mana, expected_mana,
+        "UserInfo max MP matches the gear-inclusive calc ({expected_mana})"
     );
     assert!(
         max_hp > 90 && max_hp < 110,
         "Human Mystic level 1 HP is ~99"
     );
     assert!(
-        expected_mp
+        expected_mana
             > data::model::max_vitals::calc_max_mp(
                 data,
                 mystic,

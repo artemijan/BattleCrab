@@ -398,7 +398,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         Some(false) => {}
         _ => return,
     }
-    let (scroll_oid, support_oid) = world
+    let (scroll_oid, support_object) = world
         .objects
         .get_component::<EnchantRequest>(&player)
         .map_or((0, 0), |q| (q.scroll_oid, q.support_oid));
@@ -474,11 +474,11 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     // Optional support item (Java `RequestEnchantItem` support branch): must
     // match the stored request, be a real support, and pass `isValid` with the
     // scroll. `None` = no support (the common case).
-    if support_oid != 0 && support_id != support_oid {
+    if support_object != 0 && support_id != support_object {
         err(world);
         return;
     }
-    let support = match support_oid {
+    let support = match support_object {
         0 => None,
         oid => {
             let Some((sid, _)) = item_facts(world, player, oid) else {
@@ -555,7 +555,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
     // Consume the support item too, if present; same reasoning as the scroll.
-    if support.is_some() && !consume_one(world, client_id, player, support_oid, "support item") {
+    if support.is_some() && !consume_one(world, client_id, player, support_object, "support item") {
         err(world);
         return;
     }

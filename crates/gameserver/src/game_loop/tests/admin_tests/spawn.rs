@@ -447,15 +447,15 @@ fn spawn_with_an_empty_quick_box_clones_the_target() {
     drain(&mut gm_rx);
 
     let npc_oid = NPC_OID + 65;
-    let npc_id = 90305;
-    add_test_npc(&mut world, npc_oid, npc_id, "Monster", 1, 350, 360, 0);
+    let template_id = 90305;
+    add_test_npc(&mut world, npc_oid, template_id, "Monster", 1, 350, 360, 0);
     set_target(&mut world, 1, 7209, Some(npc_oid));
     assert_eq!(current(&world, 7209), Some(npc_oid), "target selected");
 
     gm(&mut world, 1, "spawn_monster");
 
     assert_eq!(
-        world.npcs_by_id.get(&npc_id).map_or(0, Vec::len),
+        world.npcs_by_id.get(&template_id).map_or(0, Vec::len),
         2,
         "a second copy of the targeted mob was spawned"
     );

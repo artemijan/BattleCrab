@@ -191,11 +191,11 @@ fn polygon_contains(xs: &[i32], ys: &[i32], px: i32, py: i32) -> bool {
         return false;
     }
     let mut hits = 0u32;
-    let (mut lastx, mut lasty) = (xs[n - 1], ys[n - 1]);
+    let (mut lastx, mut previous_y) = (xs[n - 1], ys[n - 1]);
     for i in 0..n {
-        let (curx, cury) = (xs[i], ys[i]);
+        let (curx, y_here) = (xs[i], ys[i]);
         let hit = (|| {
-            if cury == lasty {
+            if y_here == previous_y {
                 return false;
             }
             let leftx = if curx < lastx {
@@ -210,24 +210,24 @@ fn polygon_contains(xs: &[i32], ys: &[i32], px: i32, py: i32) -> bool {
                 lastx
             };
             // The edge from its lower-y end up.
-            let (startx, starty, endy) = if cury < lasty {
-                (curx, cury, lasty)
+            let (startx, from_y, endy) = if y_here < previous_y {
+                (curx, y_here, previous_y)
             } else {
-                (lastx, lasty, cury)
+                (lastx, previous_y, y_here)
             };
-            if y < f64::from(starty) || y >= f64::from(endy) {
+            if y < f64::from(from_y) || y >= f64::from(endy) {
                 return false;
             }
             if x < f64::from(leftx) {
                 return true;
             }
-            let (test1, test2) = (x - f64::from(startx), y - f64::from(starty));
-            test1 < test2 / f64::from(lasty - cury) * f64::from(lastx - curx)
+            let (test1, test2) = (x - f64::from(startx), y - f64::from(from_y));
+            test1 < test2 / f64::from(previous_y - y_here) * f64::from(lastx - curx)
         })();
         if hit {
             hits += 1;
         }
-        (lastx, lasty) = (curx, cury);
+        (lastx, previous_y) = (curx, y_here);
     }
     hits & 1 != 0
 }

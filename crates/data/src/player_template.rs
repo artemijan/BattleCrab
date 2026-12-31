@@ -397,8 +397,8 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
                     t.creation_points.push(point);
                 }
             }
-            Ok(Event::Text(txt)) => {
-                let text = txt.into_inner();
+            Ok(Event::Text(raw)) => {
+                let text = raw.into_inner();
                 let text = text.trim().to_string();
                 if text.is_empty() {
                     continue;

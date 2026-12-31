@@ -499,7 +499,7 @@ fn build_npc_entity(
     // Finalize combat/speed/vitals from template base + passive template skills
     // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
     // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
-    let (combat, mut speeds, max_hp, max_mp) = data::model::npc_stats::npc_finalized_stats(
+    let (combat, mut speeds, max_hp, max_mana) = data::model::npc_stats::npc_finalized_stats(
         &world.data,
         t,
         &data::model::components::skills::Buffs::default(),
@@ -604,8 +604,8 @@ fn build_npc_entity(
                 // would read as "over the maximum" and drop out of `NpcInfo`.
                 max_hp: max_hp.to_i32(),
                 cur_hp: max_hp.trunc(),
-                max_mp: max_mp.to_i32(),
-                cur_mp: max_mp.trunc(),
+                max_mp: max_mana.to_i32(),
+                cur_mp: max_mana.trunc(),
                 dead: false,
             },
             // Speeds finalized off the template (NPCs spawn walking; AI flips

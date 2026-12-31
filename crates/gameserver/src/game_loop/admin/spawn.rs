@@ -899,7 +899,7 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
     let pages = (list.len() / SCAN_PAGE_SIZE
         + usize::from(!list.len().is_multiple_of(SCAN_PAGE_SIZE)))
     .to_i32();
-    let pager = if pages > 1 {
+    let page_links = if pages > 1 {
         next_prev_pager(
             &format!("bypass -h admin_scan{filter_params}"),
             page,
@@ -936,7 +936,9 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
 
     // `getPages() > 1`: a single page has no strip.
     let pages_html = (pages > 1).then(|| {
-        format!("<center><table width=\"100%\" cellspacing=0><tr>{pager}</tr></table></center>")
+        format!(
+            "<center><table width=\"100%\" cellspacing=0><tr>{page_links}</tr></table></center>"
+        )
     });
     super::menu::show_paged_list(world, client_id, "scan.htm", ("data", rows), pages_html);
 }

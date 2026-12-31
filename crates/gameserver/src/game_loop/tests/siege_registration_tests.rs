@@ -71,7 +71,7 @@ fn each_registration_refusal_names_its_reason() {
     let registered_here: SetUp = |world| {
         register(world, CASTLE, 10, true, OPEN_NOW);
     };
-    let registered_there: SetUp = |world| {
+    let registered_elsewhere: SetUp = |world| {
         register(world, OTHER_CASTLE, 10, true, OPEN_NOW);
     };
     let ally_owns_it: SetUp = |world| {
@@ -112,7 +112,7 @@ fn each_registration_refusal_names_its_reason() {
         ),
         (
             "registered for the other Sunday castle",
-            registered_there,
+            registered_elsewhere,
             (5, 0, 0),
             true,
             RegisterOutcome::AlreadyRegisteredSameDay,

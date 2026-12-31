@@ -300,12 +300,15 @@ fn a_cubic_that_goes_takes_its_caster_entity() {
         selected_foe(&mut world);
         summon(&mut world, CUBIC_ID, 1);
         let caster = world.comp::<Cubics>(OWNER).0[0].caster_oid;
-        let casts = |w: &World| w.objects.has_component::<CombatStats>(&caster);
-        assert!(casts(&world), "{case}: a caster while the cubic is out");
+        let has_caster = |w: &World| w.objects.has_component::<CombatStats>(&caster);
+        assert!(
+            has_caster(&world),
+            "{case}: a caster while the cubic is out"
+        );
 
         end(&mut world);
         assert!(cubics(&world).is_empty(), "{case}");
-        assert!(!casts(&world), "{case}: no caster is left");
+        assert!(!has_caster(&world), "{case}: no caster is left");
     }
 }
 

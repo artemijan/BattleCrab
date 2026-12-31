@@ -23,15 +23,19 @@ use data::model::ticks::ms_to_ticks;
 pub(crate) fn spawn_effect_point(
     world: &mut World,
     owner_oid: i32,
-    npc_id: i32,
+    template_id: i32,
     x: i32,
     y: i32,
     z: i32,
     effect_despawn_ms: i32,
 ) {
-    let Some(npc_oid) =
-        crate::game_loop::npc::spawn::spawn_summoned_npc_at(world, npc_id, (x, y, z), 0, owner_oid)
-    else {
+    let Some(npc_oid) = crate::game_loop::npc::spawn::spawn_summoned_npc_at(
+        world,
+        template_id,
+        (x, y, z),
+        0,
+        owner_oid,
+    ) else {
         return;
     };
     // `effectPoint.setTitle(player.getName())` — the seal shows whose it is,
@@ -44,7 +48,7 @@ pub(crate) fn spawn_effect_point(
         set_npc_title(world, npc_oid, name);
     }
 
-    let Some(template) = world.data.npc_data.get(npc_id) else {
+    let Some(template) = world.data.npc_data.get(template_id) else {
         return;
     };
     // `EffectPoint`'s ctor: first fire after `cast_time` (default **0.1 s**),
@@ -85,7 +89,7 @@ pub(crate) fn spawn_effect_point(
 pub(crate) fn spawn_plain_summon(
     world: &mut World,
     owner_oid: i32,
-    npc_id: i32,
+    template_id: i32,
     x: i32,
     y: i32,
     z: i32,
@@ -98,7 +102,7 @@ pub(crate) fn spawn_plain_summon(
         .map_or(0, |p| p.heading);
     let Some(npc_oid) = crate::game_loop::npc::spawn::spawn_summoned_npc_at(
         world,
-        npc_id,
+        template_id,
         (x, y, z),
         heading,
         owner_oid,
@@ -118,7 +122,7 @@ pub(crate) fn spawn_plain_summon(
     add_summoned_npc(world, owner_oid, npc_oid);
     // `npc.setTitle(npcTemplate.getName())` — a plain summon wears its own
     // name as its title (the name itself already defaults to the template's).
-    let template_name = world.data.npc_data.get(npc_id).map(|t| t.name.clone());
+    let template_name = world.data.npc_data.get(template_id).map(|t| t.name.clone());
     if let Some(name) = template_name {
         set_npc_title(world, npc_oid, name);
     }

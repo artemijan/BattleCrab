@@ -65,7 +65,7 @@ pub(in crate::game_loop::admin) fn admin_summon_info(
         .objects
         .get_component::<components::summons::PetOf>(&summon_oid)
         .copied();
-    let (cur_hp, max_hp, cur_mp, max_mp) = world
+    let (cur_hp, max_hp, cur_mana, max_mana) = world
         .objects
         .get_component::<components::stats::Vitals>(&summon_oid)
         .map_or((0, 0, 0, 0), |v| {
@@ -111,7 +111,7 @@ pub(in crate::game_loop::admin) fn admin_summon_info(
             ("class", class.to_string()),
             ("ai", summon_intention_name(world, summon_oid).to_string()),
             ("hp", format!("{cur_hp}/{max_hp}")),
-            ("mp", format!("{cur_mp}/{max_mp}")),
+            ("mp", format!("{cur_mana}/{max_mana}")),
             // A summon's reputation is its owner's (`Summon.getReputation`).
             (
                 "karma",

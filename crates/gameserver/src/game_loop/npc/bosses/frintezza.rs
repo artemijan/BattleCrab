@@ -69,7 +69,12 @@ pub(crate) fn try_enter(world: &mut World, player_oid: i32) -> bool {
 /// Java `onKill` for the crawl monsters — advance the room progression. Only the
 /// dungeon status machine (0→4) is handled here; the boss-fight kill branches
 /// (Scarlet2, demons, portraits) arrive with slice 4.
-pub(crate) fn on_monster_killed(world: &mut World, killer_oid: i32, npc_oid: i32, npc_id: i32) {
+pub(crate) fn on_monster_killed(
+    world: &mut World,
+    killer_oid: i32,
+    npc_oid: i32,
+    template_id: i32,
+) {
     let instance_id = helpers::instance_of(world, killer_oid);
     if instance_id == 0 {
         return;
@@ -77,7 +82,7 @@ pub(crate) fn on_monster_killed(world: &mut World, killer_oid: i32, npc_oid: i32
     let status = world.instances.status(instance_id);
 
     // The alarm falls: open the first room and pour its guards out.
-    if npc_id == HALL_ALARM && status == 0 {
+    if template_id == HALL_ALARM && status == 0 {
         world.instances.set_status(instance_id, 1);
         let spawned = instances::spawn_group(world, instance_id, "room1");
         set_monsters_count(world, instance_id, spawned.len());
