@@ -814,7 +814,7 @@ fn client_stuck(world: &mut World, at: (i32, i32, i32), heading: i32) {
 /// `broadcastPacket` on `StopMove` from `clientStopMoving`) to stop the
 /// animation. That is a walk under an attack intention, which survives; a
 /// MOVE_TO or CAST walk goes IDLE first and stops at the server's position
-/// (`round36_backlog_tail_tests`).
+/// (`saved_action_tests`).
 ///
 /// From a player standing still it moves nothing: `clientStopMoving` stops only
 /// a creature that `isMoving()`; without that guard a hand-built packet placed

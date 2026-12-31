@@ -490,11 +490,18 @@ fn admin_setclass_changes_to_a_known_class_only() {
     let classes = |w: &World| (w.player(8701).class_id, w.player(8701).base_class_id);
     assert_eq!(classes(&world), (0, 0));
 
+    world.player_mut(8701).original_class_id = Some(90);
     gm_cmd_confirmed(&mut world, "setclass 99999");
     assert_eq!(classes(&world), (0, 0), "an unknown class is refused");
+    assert_eq!(
+        world.player(8701).original_class_id,
+        Some(90),
+        "and Hardin's re-awakening is left alone"
+    );
 
     gm_cmd_confirmed(&mut world, "setclass 1");
     assert_eq!(classes(&world), (1, 1));
+    assert_eq!(world.player(8701).original_class_id, None);
 }
 
 /// `Player.getRace()` follows the base class: `//setclass` to another race's

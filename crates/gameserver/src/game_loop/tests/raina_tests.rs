@@ -81,6 +81,17 @@ fn raina_greets_and_turns_away_a_player_without_the_quest() {
 fn raina_lists_only_the_subclasses_open_to_the_player() {
     use data::model::class_names::{all_class_ids, is_retired};
     let (mut world, mut rx, raina) = raina_world(85, HUMAN, PHOENIX_KNIGHT);
+    // The shipped group holds no retired class; the rule must not lean on that.
+    let retired: Vec<i32> = all_class_ids().filter(|&c| is_retired(c)).collect();
+    let group = [
+        &[WARLORD, PALADIN, DARK_AVENGER, GLADIATOR, 51, 128],
+        &retired[..],
+    ]
+    .concat();
+    world
+        .data
+        .categories
+        .insert_for_test("THIRD_CLASS_GROUP", &group);
     complete(&mut world, Q10385);
     event(&mut world, raina, "Raina", "addSubclass");
     let html = served_html(&mut rx).expect("the class list");
@@ -90,7 +101,7 @@ fn raina_lists_only_the_subclasses_open_to_the_player() {
     assert!(!offers(&html, 0, DARK_AVENGER), "Paladin's sister class");
     assert!(!offers(&html, 0, 51), "never an Overlord");
     assert!(!offers(&html, 0, 128), "no Kamael class for a human");
-    for c in all_class_ids().filter(|&c| is_retired(c)) {
+    for c in retired {
         assert!(!offers(&html, 0, c), "retired class {c}");
     }
 }

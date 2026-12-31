@@ -166,6 +166,7 @@ fn the_tasks_of_gludin() {
 
 const FIRST_GATE: (i32, i32, i32) = (-44036, 43258, -8780);
 const SECOND_GATE: (i32, i32, i32) = (-44037, 45821, -8050);
+const SECOND_FLOOR: i32 = -8092;
 
 const PLAYER_AND_MATES: [i32; 7] = [
     PLAYER,
@@ -310,12 +311,12 @@ fn a_latecomer_joins_the_fight_with_burnstein() {
     arrive(&mut world);
     assert_eq!(height(&world, PLAYER), -6966);
     assert_eq!(status(&world, id), 8);
-    for gate in [FIRST_GATE, SECOND_GATE] {
+    for (gate, up) in [(FIRST_GATE, SECOND_FLOOR), (SECOND_GATE, -6966)] {
         stand(&mut world, late, gate);
         pass_with_sweeps(&mut world, 4);
         arrive(&mut world);
+        assert_eq!(height(&world, late), up, "F249: the gates stay open");
     }
-    assert_eq!(height(&world, late), -6966, "F249");
     pass_with_sweeps(&mut world, 4);
     assert_eq!(status(&world, id), 9);
     let boss = alive(&world, id, 26136);

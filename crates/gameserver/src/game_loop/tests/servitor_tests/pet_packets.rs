@@ -172,16 +172,24 @@ fn a_hand_fed_pet_eats_only_its_food_and_sends_pet_inventory_update() {
     assert_eq!(fed(&world, pet_oid), 150);
     assert_eq!(pet_item_count(&world, WOLF_FOOD), 0, "the last one is gone");
 
+    // No food at all, and another animal's.
+    const OTHER_FOOD: i32 = WOLF_FOOD + 90_000;
     insert_adena_template(&mut world);
-    let adena = give_pet_item(&mut world, 7_400_001, 57, 1);
-    world.tick += 20;
-    crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &adena.to_le_bytes());
-    assert_eq!(fed(&world, pet_oid), 150, "bar untouched");
-    assert_eq!(
-        pet_item_count(&world, 57),
-        1,
-        "and the item is not consumed"
-    );
+    let mut other = world.data.item_data.get(WOLF_FOOD).unwrap().clone();
+    other.item_id = OTHER_FOOD;
+    world.data.item_data.insert_for_test(other);
+    world.comp_mut::<PetOf>(pet_oid).fed = 50;
+    for (oid, item_id) in [(7_400_001, 57), (7_400_002, OTHER_FOOD)] {
+        let item = give_pet_item(&mut world, oid, item_id, 1);
+        world.tick += 20;
+        crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &item.to_le_bytes());
+        assert_eq!(fed(&world, pet_oid), 50, "{item_id}: bar untouched");
+        assert_eq!(
+            pet_item_count(&world, item_id),
+            1,
+            "{item_id}: not consumed"
+        );
+    }
 }
 
 /// `Pet.transferItem` (`RequestGetItemFromPet`): a partial take modifies the

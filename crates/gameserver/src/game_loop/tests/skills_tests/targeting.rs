@@ -520,7 +520,12 @@ fn enemy_not_targets_a_friendly_player_but_refuses_a_hostile_one() {
     add_test_npc(&mut world, gremlin, 20001, "Monster", 1, 50, 0, 0);
     handle_action(&mut world, 1, &action_body(gremlin, 0));
     assert_eq!(world.comp::<TargetRef>(5401).0, Some(gremlin));
+    drain(&mut a_rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1258, false));
+    assert!(has_system_message(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::INVALID_TARGET
+    ));
     assert!(
         !world.objects.has_component::<Casting>(&5401),
         "refused: no cast against a hostile target"
@@ -533,6 +538,14 @@ fn enemy_not_targets_a_friendly_player_but_refuses_a_hostile_one() {
     let half = max_hp * 0.5;
     world.vitals_mut(5402).cur_hp = half;
     handle_action(&mut world, 1, &action_body(5402, 0));
+    // A player anyone may attack is as hostile as a monster.
+    world.player_mut(5402).reputation = -100;
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1258, false));
+    assert!(
+        !world.objects.has_component::<Casting>(&5401),
+        "refused: a player killer"
+    );
+    world.player_mut(5402).reputation = 0;
     drain(&mut a_rx);
     drain(&mut b_rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1258, false));

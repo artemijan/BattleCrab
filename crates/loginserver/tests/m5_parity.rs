@@ -101,7 +101,8 @@ async fn reply_characters_lands_in_server_list() {
     let server = start_server(test_config()).await;
     let mut gs = register_game_server(server.gs_addr).await;
 
-    let (mut client, reply) = login(server.addr, "charuser", "pw").await;
+    // Typed in mixed case: everything after the login goes by the lowercase name.
+    let (mut client, reply) = login(server.addr, "CharUser", "pw").await;
     assert_eq!(reply[0], 0x03, "LoginOk");
     let ok1 = i32::from_le_bytes(reply[1..5].try_into().unwrap());
     let ok2 = i32::from_le_bytes(reply[5..9].try_into().unwrap());

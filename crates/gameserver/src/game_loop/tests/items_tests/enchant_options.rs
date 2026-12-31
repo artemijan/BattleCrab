@@ -75,6 +75,13 @@ fn a_worn_item_carries_its_levels_options() {
     items::reequip_at_enchant(&mut world, 1, PLAYER, shirt, 1);
     assert_eq!(mdef_add(&world) - base, 13.0, "+1's option, not both");
 
+    // Enchanted where it is worn, without coming off.
+    for (level, bonus) in [(0, 8.0), (1, 13.0)] {
+        world.bag_mut(PLAYER).set_item_enchant(shirt, level);
+        items::enchant_options::on_enchant_change(&mut world, PLAYER, shirt);
+        assert_eq!(mdef_add(&world) - base, bonus, "+{level} on the body");
+    }
+
     items::reequip_at_enchant(&mut world, 1, PLAYER, shirt, 15);
     assert_eq!(mdef_add(&world), base, "a level with no line");
 

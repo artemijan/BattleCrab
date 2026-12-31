@@ -97,11 +97,15 @@ fn accept_body(accept: i32, player_id: i32, clan_id: i32) -> Vec<u8> {
 
 /// The clan window's default "show all" search, at `page`.
 fn board_search_body(page: i32) -> Vec<u8> {
+    board_query_body(0, "", page)
+}
+
+fn board_query_body(search_type: i32, query: &str, page: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_i32(-1); // clan level
     w.write_i32(-1); // karma
-    w.write_i32(0); // type
-    w.write_string(""); // query
+    w.write_i32(search_type);
+    w.write_string(query);
     w.write_i32(0); // sort
     w.write_i32(1); // descending
     w.write_i32(page);
@@ -179,6 +183,25 @@ fn recruit_board_register_update_remove_and_search() {
     assert_eq!(r.read_i32().unwrap(), 1); // total pages
     assert_eq!(r.read_i32().unwrap(), 1); // 1 clan on the page
     assert_eq!(r.read_i32().unwrap(), 5000); // clan id
+
+    // By the clan's name (type 1) or its leader's.
+    world.clans.get_mut(&5000).unwrap().name = "Crabs".into();
+    let leader = world.clans[&5000].leader_name().to_string();
+    assert!(!leader.is_empty() && !leader.contains("rab"));
+    for (search_type, query, found) in [
+        (1, "crab", 1),
+        (1, leader.as_str(), 0),
+        (0, leader.as_str(), 1),
+        (0, "crab", 0),
+    ] {
+        let body = board_query_body(search_type, query, 1);
+        clans::handle_request_pledge_recruit_board_search(&world, 1, &body);
+        let page = drain(&mut a_rx);
+        let page = page.iter().find(|p| is_ex(p, 0x0141)).unwrap();
+        // Past the opcodes, the page and the total of pages.
+        let count = i32::from_le_bytes(page[11..15].try_into().unwrap());
+        assert_eq!(count, found, "type {search_type}: {query}");
+    }
 
     // The detail pane.
     clans::handle_request_pledge_recruit_board_detail(&world, 1, &int_body(5000));

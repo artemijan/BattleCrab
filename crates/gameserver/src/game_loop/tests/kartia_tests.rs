@@ -746,9 +746,12 @@ fn target_beside(world: &mut World, id: i32, adolph: i32, npc_id: i32) -> i32 {
 #[test]
 fn adolph_leaves_the_life_plunderer_alone() {
     let (mut world, id, adolph) = helpers_at_rest();
-    target_beside(&mut world, id, adolph, MIRROR);
-    clock(&mut world, adolph, "CHECK_ACTION");
-    assert_eq!(prey(&world, adolph), None);
+    // One for each level of the instance.
+    for mirror in [MIRROR, 33799, 33800] {
+        target_beside(&mut world, id, adolph, mirror);
+        clock(&mut world, adolph, "CHECK_ACTION");
+        assert_eq!(prey(&world, adolph), None, "{mirror}");
+    }
     pass_with_sweeps(&mut world, 4);
     assert_eq!(prey(&world, adolph), None);
 

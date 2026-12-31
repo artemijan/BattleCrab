@@ -190,6 +190,12 @@ fn a_second_click_attacks_a_door_only_under_siege() {
         assert_eq!(hp(&world), 5000, "selecting doesn't damage");
         let swung = |pkts: &[Vec<u8>]| pkts.iter().any(|p| p[0] == server_packets::opcodes::ATTACK);
         assert!(!swung(&drain(&mut rx)), "nor swings");
+        // What offensive skills ask before they pick the door.
+        assert_eq!(
+            crate::game_loop::combat::target::attackable::is_auto_attackable(&world, 3001, door),
+            siege_runs,
+            "fair game only with a siege on: {siege_runs}"
+        );
 
         handle_action(&mut world, 1, &action_body(door, 0));
         assert_eq!(

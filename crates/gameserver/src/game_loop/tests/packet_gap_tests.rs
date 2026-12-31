@@ -19,8 +19,9 @@ const SKILL_LIST_OPCODE: u8 = 0x5F;
 fn the_skill_list_can_be_re_requested_for_oneself_only() {
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _other = ingame_player(&mut world, 2, 3002, 0, 0, 0);
+    let mut other = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     drain(&mut rx);
+    drain(&mut other);
 
     for (whose, answered) in [(3001, true), (3002, false)] {
         let mut body = vec![cop::REQUEST_MAGIC_SKILL_LIST];
@@ -28,6 +29,10 @@ fn the_skill_list_can_be_re_requested_for_oneself_only() {
         on_packet(&mut world, 1, body);
         let sent = has_opcode(&drain(&mut rx), SKILL_LIST_OPCODE);
         assert_eq!(sent, answered, "{whose}");
+        assert!(
+            !has_opcode(&drain(&mut other), SKILL_LIST_OPCODE),
+            "{whose}: nor is the other player sent one"
+        );
     }
 }
 

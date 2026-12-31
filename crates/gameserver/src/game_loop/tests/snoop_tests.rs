@@ -51,10 +51,17 @@ fn snoop_mirrors_what_the_target_says_and_hears() {
         is_for(snoop, SNOOP_OPCODE, 3002),
         "naming the snooped receiver"
     );
-    assert!(
-        contains_utf16(snoop, &world.player(3003).name),
+    // Past the opcode and the receiver's id.
+    let mut r = commons::network::PacketReader::new(&snoop[5..]);
+    assert_eq!(r.read_string(), Some(world.player(3002).name.clone()));
+    r.read_i32().unwrap(); // creature id
+    r.read_i32().unwrap(); // chat type
+    assert_eq!(
+        r.read_string(),
+        Some(world.player(3003).name.clone()),
         "with 3003 as the speaker"
     );
+    assert_eq!(r.read_string().as_deref(), Some("overheard"));
 
     // Out of earshot: 3003 is not snooped and 3002 cannot hear it.
     stand(&mut world, 3002, (100_000, 100_000, 0));

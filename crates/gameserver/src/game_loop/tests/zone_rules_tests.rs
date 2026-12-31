@@ -5,7 +5,7 @@ use super::*;
 
 use data::model::components::combat::PvpState;
 use data::model::components::space::ZoneFlags;
-use data::zone_data::{DamageZoneParams, MotherTreeParams, Zone, ZoneKind, ZoneRules};
+use data::zone_data::{MotherTreeParams, Zone, ZoneKind, ZoneRules};
 use network::server_packets::{opcodes, sm_ids};
 
 const PLAYER: i32 = 9801;
@@ -51,33 +51,6 @@ fn running_siege(world: &mut World, castle_id: i32) {
         s.in_progress = true;
         s
     });
-}
-
-// §2.2 — every castle keeps a `Siege` record all the time; a trap waits for
-// `isInProgress`.
-#[test]
-fn a_castle_trap_waits_for_its_siege_to_start() {
-    let (mut world, _db, _l) = combat_test_world();
-    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    let mut trap = zone(ZoneKind::Damage);
-    trap.castle_id = 5;
-    trap.damage = Some(DamageZoneParams {
-        hp_per_tick: 200,
-        mp_per_tick: 0,
-        initial_delay: 1000,
-        reuse: 5000,
-        enabled: true,
-        castle_id: 5,
-    });
-    world.data.zone_data.insert(trap);
-    world.sieges.insert(5, model::siege::Siege::new(5));
-    refresh_zone_masks(&mut world);
-    let before = hp_of(&world, PLAYER);
-    for _ in 0..20 {
-        world.tick += crate::game_loop::space::effect_zones::SWEEP_PERIOD;
-        crate::game_loop::space::effect_zones::damage_zone_tick(&mut world);
-    }
-    assert_eq!(hp_of(&world, PLAYER), before, "the siege is not running");
 }
 
 // §3.1 — `ArenaZone.onEnter/onExit`: the combat-zone messages.

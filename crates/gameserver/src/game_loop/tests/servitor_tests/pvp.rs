@@ -29,6 +29,11 @@ fn a_real_summon_swing_flags_the_owner_and_draws_them_into_combat() {
         world.comp::<AttackState>(OWNER).stance_until_tick > world.tick,
         "the owner is in combat stance"
     );
+
+    // A summon's stance is its owner's on every other road too, a cast's say.
+    world.comp_mut::<AttackState>(OWNER).stance_until_tick = 0;
+    combat::refresh_attack_stance(&mut world, servitor);
+    assert!(world.comp::<AttackState>(OWNER).stance_until_tick > world.tick);
 }
 
 /// The counterpart guard: a **plain monster** hitting a player must still flag

@@ -113,9 +113,12 @@ fn a_castle_trap_bites_attackers_during_a_siege_only() {
 
     assert_eq!(burn(&mut world), 0.0, "no siege, no trap");
 
-    let mut siege = model::siege::Siege::new(CASTLE);
-    siege.in_progress = true;
-    world.sieges.insert(CASTLE, siege);
+    // Every castle keeps a `Siege` record all the time (§2.2).
+    world
+        .sieges
+        .insert(CASTLE, model::siege::Siege::new(CASTLE));
+    assert_eq!(burn(&mut world), 0.0, "the siege is not running");
+    world.sieges.get_mut(&CASTLE).unwrap().in_progress = true;
     assert!(burn(&mut world) > 0.0, "armed while the siege runs");
 
     world.player_mut(PLAYER).clan_id = 700;
