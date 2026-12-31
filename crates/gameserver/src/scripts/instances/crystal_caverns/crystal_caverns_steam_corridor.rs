@@ -14,7 +14,7 @@ use crate::game_loop::space::zones::set_teleport_zone_enabled;
 use crate::scripts::ai::areas::parnassus::crystal_caverns::{
     self as caverns, ENTRANCE, MIDDLE_CENTER,
 };
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const KECHI: [i32; 4] = [25797, 26113, 26112, 26111];
 const VICIOUS: [i32; 3] = [23014, 23016, 23015];

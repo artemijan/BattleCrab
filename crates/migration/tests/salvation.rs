@@ -2,6 +2,7 @@
 //! Interlude rows: the two rebuilt tables keep their data, and the grand boss
 //! seed never overwrites a live boss's state.
 
+use commons::number::ToNumber;
 use sea_orm_migration::MigratorTrait;
 use sea_orm_migration::sea_orm::SqlxSqliteConnector;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -39,7 +40,8 @@ async fn an_interlude_database_keeps_its_rows() {
     let salvation = migration::Migrator::migrations()
         .iter()
         .position(|m| m.name() == "m20261028_000001_salvation")
-        .unwrap() as u32;
+        .unwrap()
+        .to_u32();
     migration::Migrator::up(&db, Some(salvation)).await.unwrap();
 
     for sql in [

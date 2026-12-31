@@ -19,8 +19,8 @@ use network::server_packets::sm_ids;
 /// `weekday_of(day) = (day + 3) % 7`.
 pub(crate) fn next_siege_millis(now_millis: i64, weekday: u32, hour: u32) -> i64 {
     let now_day = now_millis.div_euclid(MILLIS_PER_DAY);
-    let now_weekday = (now_day + 3).rem_euclid(7) as u32;
-    let mut delta = (i64::from(weekday) - i64::from(now_weekday)).rem_euclid(7);
+    let now_weekday = (now_day + 3).rem_euclid(7);
+    let mut delta = (i64::from(weekday) - now_weekday).rem_euclid(7);
     let mut candidate = (now_day + delta) * MILLIS_PER_DAY + i64::from(hour) * MILLIS_PER_HOUR;
     if candidate <= now_millis {
         delta += 7;

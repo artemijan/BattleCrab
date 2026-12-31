@@ -11,6 +11,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::combat::Casting;
 use data::model::components::combat::QueuedAction;
@@ -168,7 +169,7 @@ pub(crate) fn start_casting(
             return;
         }
         vitals.cur_mp -= f64::from(skill.mp_initial_consume);
-        mp_update = Some(vitals.cur_mp as i32);
+        mp_update = Some(vitals.cur_mp.to_i32());
     }
     if let Some(mp) = mp_update {
         helpers::send_to_client(

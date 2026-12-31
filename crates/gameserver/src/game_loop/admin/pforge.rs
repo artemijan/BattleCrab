@@ -75,14 +75,14 @@ fn decode_i64(s: &str) -> Option<i64> {
     } else {
         s.parse::<i64>().ok()?
     };
-    Some(if neg { -v } else { v })
+    if neg { v.checked_neg() } else { Some(v) }
 }
 
 /// `Integer.decode` — [`decode_i64`] held to the `int` range: a wider value
 /// throws in Java and the forge shows its usage, where a cast would keep the
 /// low bits. The `c`/`h`/`d` operands (and the opcodes) are written with it.
-fn decode_int(s: &str) -> Option<i64> {
-    decode_i64(s).filter(|v| i32::try_from(*v).is_ok())
+fn decode_int(s: &str) -> Option<i32> {
+    decode_i64(s).and_then(|v| i32::try_from(v).ok())
 }
 
 /// Java's `validateFormat`: every char must name an operand type.
@@ -107,21 +107,21 @@ fn write_operand(w: &mut PacketWriter, ty: char, value: &str) -> bool {
     match ty.to_ascii_lowercase() {
         'c' => match decode_int(value) {
             Some(v) => {
-                w.write_u8(v.cast_unsigned() as u8);
+                w.write_byte(v);
                 true
             }
             None => false,
         },
         'h' => match decode_int(value) {
             Some(v) => {
-                w.write_i16(v as i16);
+                w.write_short(v);
                 true
             }
             None => false,
         },
         'd' => match decode_int(value) {
             Some(v) => {
-                w.write_i32(v as i32);
+                w.write_i32(v);
                 true
             }
             None => false,

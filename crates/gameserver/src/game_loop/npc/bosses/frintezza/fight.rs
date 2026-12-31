@@ -3,6 +3,7 @@
 
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
+use commons::number::ToNumber;
 use data::model::npc::Npc;
 
 use super::scarlet_ai::arm_scarlet_ai;
@@ -122,7 +123,7 @@ pub(crate) fn handle_finish_step(world: &mut World, instance_id: i32, step: u8) 
         return;
     }
     let frintezza = var_oid(world, instance_id, "frintezza");
-    let heading = world.instances.get_var(instance_id, "newHeading") as i32;
+    let heading = world.instances.get_var(instance_id, "newHeading").to_i32();
     match step {
         0 => {
             let scarlet = var_oid(world, instance_id, "activeScarlet");
@@ -244,7 +245,7 @@ pub(crate) fn handle_finish_step(world: &mut World, instance_id: i32, step: u8) 
 fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
     let scarlet = var_oid(world, instance_id, "activeScarlet");
     let frintezza = var_oid(world, instance_id, "frintezza");
-    let heading = world.instances.get_var(instance_id, "newHeading") as i32;
+    let heading = world.instances.get_var(instance_id, "newHeading").to_i32();
     match step {
         // SCARLET_FIRST_MORPH: she casts 5017, and Frintezza plays.
         STEP_FIRST_MORPH => {
@@ -456,7 +457,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
         }
         // `_CAMERA_7`: the final form rises where the first one fell.
         s if s == MORPH_CAMERA + 7 => {
-            let at = |key: &str| world.instances.get_var(instance_id, key) as i32;
+            let at = |key: &str| world.instances.get_var(instance_id, key).to_i32();
             let (x, y, z, scarlet_heading) = (
                 at("scarletX"),
                 at("scarletY"),
@@ -508,7 +509,7 @@ fn handle_fight_step_inner(world: &mut World, instance_id: i32, step: u8) {
 
 /// `_CAMERA_4`'s turn: the reverse of Scarlet's heading, in degrees.
 fn facing_heading(heading: i32) -> i32 {
-    let degrees = (f64::from(heading) / 182.044_444_444) as i32;
+    let degrees = (f64::from(heading) / 182.044_444_444).to_i32();
     if heading < 32768 {
         (180 - degrees).abs()
     } else {
@@ -563,7 +564,7 @@ const SONG_MSGS: [i32; 5] = [1_000_522, 1_000_527, 1_000_524, 1_000_523, 1_000_5
 /// leaves the older one stale.
 pub(super) fn schedule_song(world: &mut World, instance_id: i32) {
     let at = world.tick + ms_to_ticks(SONG_INTERVAL_MS);
-    world.instances.set_var(instance_id, "songAt", at as i64);
+    world.instances.set_var(instance_id, "songAt", at.to_i64());
     world
         .scheduler
         .schedule(at, ScheduledTask::FrintezzaSong { instance_id });
@@ -583,7 +584,7 @@ pub(super) fn schedule_demons(world: &mut World, instance_id: i32) {
 /// own duplicate song timer.
 pub(crate) fn handle_song(world: &mut World, instance_id: i32) {
     if world.instances.get_var(instance_id, "fightActive") == 0
-        || (world.tick as i64) < world.instances.get_var(instance_id, "songAt")
+        || world.tick.to_i64() < world.instances.get_var(instance_id, "songAt")
     {
         return; // over, or cancelled and re-armed
     }
@@ -610,7 +611,7 @@ pub(super) fn play_song(world: &mut World, instance_id: i32) {
         if let Some(p) = maybe_position(world, frintezza) {
             // `skill.getSkill().getHitTime()`: the song's own length.
             let hit_time =
-                skills::skill_by_id(world, SONG_SKILL, n as i32 + 1).map_or(0, |s| s.hit_time);
+                skills::skill_by_id(world, SONG_SKILL, n.to_i32() + 1).map_or(0, |s| s.hit_time);
             let src = (frintezza, p.x, p.y, p.z);
             instances::broadcast_to_instance(
                 world,
@@ -619,7 +620,7 @@ pub(super) fn play_song(world: &mut World, instance_id: i32) {
                     src,
                     src,
                     SONG_SKILL,
-                    n as i32 + 1,
+                    n.to_i32() + 1,
                     hit_time,
                     0,
                     None,
@@ -632,7 +633,7 @@ pub(super) fn play_song(world: &mut World, instance_id: i32) {
         // occupies him and the rest are refused: only one player is ever sung
         // to (J, fixed). Each player gets the effect, with his own land roll
         // (`activateRate` 10 for the two hostile songs), as a cast would.
-        let level = n as i32 + 1;
+        let level = n.to_i32() + 1;
         if let Some(skill) = skills::skill_by_id(world, SONG_EFFECT_SKILL, level) {
             for player in instance_members(world, instance_id) {
                 skills::effects::apply_skill_effects(world, frintezza, player, &skill);

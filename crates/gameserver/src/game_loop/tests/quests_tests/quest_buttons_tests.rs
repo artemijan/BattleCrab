@@ -623,7 +623,7 @@ fn a_step_through_cond_zero_stores_the_flags() {
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(3), "{quest}");
         assert_eq!(
             quest_var_int(&world, PLAYER, quest, "__compltdStateFlags"),
-            0x8000_0005u32 as i32,
+            0x8000_0005u32.cast_signed(),
             "{quest}"
         );
         if quest == Q10709 {

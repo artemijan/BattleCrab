@@ -23,6 +23,7 @@ use super::summons_in_range_los;
 use super::target_reconsider;
 use crate::game_loop;
 use crate::game_loop::{helpers, npc};
+use commons::number::ToNumber;
 use data::model::components;
 use data::model::components::combat::CoreAiDisabled;
 use data::npc_data::AiType;
@@ -552,7 +553,9 @@ fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
         // `Rnd.get(min, max)` is inclusive of `max`.
         let x1 = MIN_RADIUS * 2 + world.roll(offset * 2 - MIN_RADIUS * 2 + 1);
         let y1 = x1 + world.roll(offset * 2 - x1 + 1);
-        let y1 = (f64::from(y1).powi(2) - f64::from(x1).powi(2)).sqrt() as i32;
+        let y1 = (f64::from(y1).powi(2) - f64::from(x1).powi(2))
+            .sqrt()
+            .to_i32();
         let fold = |base: i32, d: i32| {
             if d > offset + MIN_RADIUS {
                 base + d - offset
@@ -586,7 +589,8 @@ fn random_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32), spawn
         let delta_y = delta_x + world.roll(drift * 2 - delta_x + 1);
         let delta_y = (f64::from(delta_y).powi(2) - f64::from(delta_x).powi(2))
             .max(0.0)
-            .sqrt() as i32;
+            .sqrt()
+            .to_i32();
         // Java uses the NPC's current z, not the spawn z.
         (
             (delta_x + spawn.0) - drift,

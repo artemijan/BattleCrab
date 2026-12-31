@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop::character::monster_book;
+use commons::number::ToNumber;
 use network::server_packets::{opcodes, sm_ids};
 
 const KILLER: i32 = 8411;
@@ -18,7 +19,7 @@ fn hunters() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
         .into_iter()
         .enumerate()
     {
-        rxs.push(ingame_player(&mut world, 1 + i as u32, oid, x, 0, 0));
+        rxs.push(ingame_player(&mut world, 1 + i.to_u32(), oid, x, 0, 0));
         let exp = world.data.experience.exp_for_level(99);
         let p = world.player_mut(oid);
         p.level = 99;

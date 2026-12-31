@@ -27,7 +27,7 @@
 //! Queen Ant's nurses and Orfen's minions — via `on_faction_call_script`.
 
 use crate::game_loop::time::TICKS_PER_SECOND;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use crate::game_loop::world::World;
 use data::model::components::combat::Casting;

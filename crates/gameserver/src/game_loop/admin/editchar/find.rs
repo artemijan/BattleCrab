@@ -4,7 +4,7 @@
 use crate::game_loop::admin::lookup::find_online_player;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_message;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use data::model::Player;
 
@@ -84,7 +84,7 @@ pub(in crate::game_loop::admin) fn admin_character_list(
 ) {
     const PER_PAGE: usize = 20;
     let ids = online_players(world);
-    let pages = ids.len().div_ceil(PER_PAGE) as i32;
+    let pages = ids.len().div_ceil(PER_PAGE).to_i32();
     let page = page.clamp(0, (pages - 1).max(0)).to_usize();
     let players: String = ids
         .iter()
@@ -98,7 +98,7 @@ pub(in crate::game_loop::admin) fn admin_character_list(
             "<table width=280 cellspacing=0><tr>{}</tr></table>",
             crate::game_loop::admin::spawn::next_prev_pager(
                 "bypass -h admin_show_characters",
-                page as i32,
+                page.to_i32(),
                 pages,
                 " page="
             )

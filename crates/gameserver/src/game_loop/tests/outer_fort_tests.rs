@@ -8,7 +8,7 @@ use crate::game_loop::party::command_channel::party_id_of;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::{instances, sayune};
 use crate::game_loop::testutils::story::{PLAYER, SPOT, give_quest, npc_here, strike, ti_world};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::command_channel::CommandChannel;
 use data::model::components::combat::Casting;
 use data::model::components::player::AdminFlags;

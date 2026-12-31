@@ -5,6 +5,7 @@ use super::CastCtx;
 use crate::game_loop::helpers;
 use crate::game_loop::skills::effects;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::skills::Buffs;
 use data::model::components::stats::Vitals;
 use data::model::formulas;
@@ -253,10 +254,15 @@ pub(in crate::game_loop::skills) fn magical_attack_by_abnormal(
                                 && !s.is_debuff
                         })
                 })
-                .count() as i64
-                - b.0.iter().filter(|e| !e.passive && !e.in_use).count() as i64
+                .count()
+                .to_i64()
+                - b.0
+                    .iter()
+                    .filter(|e| !e.passive && !e.in_use)
+                    .count()
+                    .to_i64()
         });
-    damage *= ((buff_count as f64 * 0.3) + 1.3) / 4.0;
+    damage *= ((buff_count.to_f64() * 0.3) + 1.3) / 4.0;
     apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
@@ -471,14 +477,14 @@ pub(in crate::game_loop::skills) fn magical_attack_mp(
         sm_ids::S2_S_MP_HAS_BEEN_DRAINED_BY_C1,
         &[
             SmParam::Text(effects::caster_display_name(world, caster_oid)),
-            SmParam::Int(drained as i32),
+            SmParam::Int(drained.to_i32()),
         ],
     );
     helpers::send_sm_to_player(
         world,
         caster_oid,
         sm_ids::YOUR_OPPONENT_S_MP_WAS_REDUCED_BY_S1,
-        &[SmParam::Int(drained as i32)],
+        &[SmParam::Int(drained.to_i32())],
     );
     effects::broadcast_vitals(world, target_oid);
 }

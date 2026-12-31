@@ -8,7 +8,7 @@ use crate::game_loop::helpers::{is_dead, send_any_to_player, send_to_player};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::enums::UserInfoType;
 use data::model::Player;
 use data::model::components::social::PartyRef;
@@ -113,7 +113,7 @@ pub(crate) fn party_slot_bits(index: usize) -> i32 {
     const RELATION_PARTYLEADER: i32 = 0x10;
     match index {
         0 => RELATION_PARTYLEADER,
-        1..=8 => 9 - index as i32,
+        1..=8 => 9 - index.to_i32(),
         _ => 0,
     }
 }

@@ -4,7 +4,7 @@
 //! content.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 
 const RAGNA_ORC_COMMANDER: i32 = 22694;

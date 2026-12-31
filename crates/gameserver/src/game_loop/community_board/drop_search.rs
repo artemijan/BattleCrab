@@ -5,7 +5,7 @@ use super::send_cb_html;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets as sp;
 use std::fmt::Write as _;
 use tracing::warn;
@@ -142,8 +142,8 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
             let (rate_chance, rate_amount) = crate::game_loop::npc::view::drop_view_rates(
                 world, player, d.is_raid, d.is_spoil, d.item_id,
             );
-            let min = fmt_amount(d.min as f64 * rate_amount);
-            let max = fmt_amount(d.max as f64 * rate_amount);
+            let min = fmt_amount(d.min.to_f64() * rate_amount);
+            let max = fmt_amount(d.max.to_f64() * rate_amount);
             let _ = write!(
                 result,
                 "<tr><td width=30>{lvl}</td>\

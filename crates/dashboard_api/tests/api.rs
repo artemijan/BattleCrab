@@ -6,6 +6,7 @@
 //! from sharing an address.
 
 use commons::config::IniSection;
+use commons::number::ToNumber;
 use std::fmt::Write as _;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -2473,7 +2474,8 @@ async fn ip_bans_are_listed_edited_and_lifted() {
     let in_an_hour = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
-        .as_millis() as i64
+        .as_millis()
+        .to_i64()
         + 3_600_000;
 
     let list = get(&app, "/api/v1/admin/ip-bans", &player).await;

@@ -1,5 +1,6 @@
 //! Antharas — the escalating, capped minion waves.
 
+use commons::number::ToNumber;
 use std::ops::RangeInclusive;
 
 use super::*;
@@ -101,7 +102,7 @@ fn a_wave_follows_the_ladder_up_to_the_cap() {
 
         assert_eq!(spawned(&mut world), adds, "{label}: adds");
         let after = state(&world);
-        assert_eq!(after.count, count + adds as i32, "{label}: count");
+        assert_eq!(after.count, count + adds.to_i32(), "{label}: count");
         assert_eq!(after.multiplier, next, "{label}: next multiplier");
         // Also when full, so the fight recovers as adds are killed.
         assert_eq!(world.scheduler.len(), before + 1, "{label}: next wave");

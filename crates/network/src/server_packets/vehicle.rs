@@ -4,6 +4,7 @@
 
 use super::opcodes;
 use commons::network::Opcode;
+use commons::number::ToNumber;
 use data::model::boat::VehiclePathPoint;
 
 type Point = (i32, i32, i32);
@@ -154,9 +155,9 @@ pub fn ex_move_to_location_in_air_ship(
 pub fn ex_air_ship_teleport_list(location_id: i32, entries: &[(i32, Point)]) -> Vec<u8> {
     let mut w = 0x9B_i16.writer();
     w.write_i32(location_id);
-    w.write_i32(entries.len() as i32);
+    w.write_i32(entries.len().to_i32());
     for (i, &(fuel, (x, y, z))) in entries.iter().enumerate() {
-        w.write_i32(i as i32 - 1);
+        w.write_i32(i.to_i32() - 1);
         w.write_i32(fuel);
         w.write_i32(x);
         w.write_i32(y);
@@ -176,7 +177,7 @@ pub fn ex_shuttle_info(
     stops: &[(&data::shuttle_data::ShuttleStop, bool, bool)],
 ) -> Vec<u8> {
     let mut w = 0xCB_i16.writer();
-    for v in [object_id, x, y, z, heading, id, stops.len() as i32] {
+    for v in [object_id, x, y, z, heading, id, stops.len().to_i32()] {
         w.write_i32(v);
     }
     for (stop, open, changed) in stops {

@@ -7,6 +7,7 @@ use crate::game_loop::admin::transforms::{
     apply_transform, apply_transform_state, remove_transform, remove_transform_state,
     transform_skill_ids,
 };
+use commons::number::ToNumber;
 use data::model::components::space::Collision;
 use data::model::components::stats::Speeds;
 use data::model::components::summons::Decoy;
@@ -234,7 +235,7 @@ fn a_transformed_npc_shows_its_form() {
     apply_transform_state(&mut world, FOE, 111, true);
     let npc = world.comp::<model::npc::Npc>(FOE);
     assert_eq!((npc.transform_id, npc.transform_display_id), (111, display));
-    assert_eq!(world.position(FOE).z, tmpl.collision_height as i32);
+    assert_eq!(world.position(FOE).z, tmpl.collision_height.to_i32());
     let c = *world.comp::<Collision>(FOE);
     if tmpl.collision_radius > 0.0 {
         assert_eq!(c.radius, tmpl.collision_radius);
@@ -265,7 +266,7 @@ fn a_female_npc_takes_the_female_template() {
     t.is_female = true;
     world.data.npc_data.insert_for_test(t);
     apply_transform_state(&mut world, FOE, id, false);
-    assert_eq!(world.position(FOE).z, female_height as i32);
+    assert_eq!(world.position(FOE).z, female_height.to_i32());
 }
 
 /// A transformed NPC moves at the form's `<moving>` speed

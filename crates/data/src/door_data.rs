@@ -10,6 +10,7 @@
 //! reads `stealth`, so it never takes), and the group/childId/emitter
 //! machinery Java parses but this dist's XML never uses.
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use crate::xml;
@@ -140,7 +141,7 @@ impl DoorData {
             .doors
             .iter()
             .enumerate()
-            .map(|(i, d)| (d.id, i as u32))
+            .map(|(i, d)| (d.id, i.to_u32()))
             .collect();
     }
 

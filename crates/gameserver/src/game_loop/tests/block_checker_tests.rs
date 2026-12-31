@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::game_loop::events::block_checker;
+use commons::number::ToNumber;
 use data::model::components::combat::BlockColor;
 use data::model::components::player::BlockCheckerPlayer;
 use network::client_packets as cp;
@@ -20,7 +21,7 @@ fn world() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
     let rx = P
         .iter()
         .enumerate()
-        .map(|(n, &oid)| ingame_caster(&mut world, n as u32 + 1, oid, -57478, -60367))
+        .map(|(n, &oid)| ingame_caster(&mut world, n.to_u32() + 1, oid, -57478, -60367))
         .collect();
     for id in [18672, 18676] {
         let t = dist::npcs().get(id).unwrap().clone();
@@ -54,27 +55,23 @@ fn client_of(oid: i32) -> u32 {
 }
 
 fn ready(world: &mut World, oid: i32) {
+    ready_for(world, oid, -1);
+}
+
+fn send_two(world: &mut World, oid: i32, ex_opcode: u16, numbers: [i32; 2]) {
     let mut w = PacketWriter::new();
-    w.write_i32(-1);
-    w.write_i32(1);
-    send_ex(
-        world,
-        client_of(oid),
-        cp::ex_opcodes::REQUEST_EX_CUBE_GAME_READY_ANSWER,
-        &w.into_bytes(),
-    );
+    w.write_i32s(&numbers);
+    send_ex(world, client_of(oid), ex_opcode, &w.into_bytes());
+}
+
+fn ready_for(world: &mut World, oid: i32, arena_no: i32) {
+    let opcode = cp::ex_opcodes::REQUEST_EX_CUBE_GAME_READY_ANSWER;
+    send_two(world, oid, opcode, [arena_no, 1]);
 }
 
 fn change_team(world: &mut World, oid: i32, team: i32) {
-    let mut w = PacketWriter::new();
-    w.write_i32(-1);
-    w.write_i32(team);
-    send_ex(
-        world,
-        client_of(oid),
-        cp::ex_opcodes::REQUEST_EX_CUBE_GAME_CHANGE_TEAM,
-        &w.into_bytes(),
-    );
+    let opcode = cp::ex_opcodes::REQUEST_EX_CUBE_GAME_CHANGE_TEAM;
+    send_two(world, oid, opcode, [-1, team]);
 }
 
 /// Four players in, three ready: the match is on.
@@ -167,6 +164,8 @@ fn outsiders_neither_vote_nor_join_by_packet() {
     assert!(!arena(&world).started, "one real vote of four");
     ready(&mut world, P[1]);
     assert!(!arena(&world).started, "two of four is not more than half");
+    ready_for(&mut world, P[2], i32::MAX);
+    assert!(!arena(&world).started, "no such arena");
     ready(&mut world, P[2]);
     assert!(arena(&world).started);
 }

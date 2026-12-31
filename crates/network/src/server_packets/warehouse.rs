@@ -9,6 +9,7 @@ use commons::network::{
     Field::{I32, Str},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
@@ -47,13 +48,19 @@ pub fn warehouse_deposit_list(
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i32(i32::from(wh_type));
-        w.write_i32(items.len() as i32);
+        w.write_i32(items.len().to_i32());
         write_offered_items(&mut w, items, owner);
     } else {
         w.write_i16(wh_type);
         w.write_i64(adena);
-        w.write_i32(items.iter().filter(|(_, t)| t.is_stackable).count() as i32);
-        w.write_i32(items.len() as i32);
+        w.write_i32(
+            items
+                .iter()
+                .filter(|(_, t)| t.is_stackable)
+                .count()
+                .to_i32(),
+        );
+        w.write_i32(items.len().to_i32());
     }
     w.into_bytes()
 }
@@ -75,7 +82,7 @@ pub fn warehouse_withdrawal_list(
     if send_type == 2 {
         w.write_i16(0);
         w.write_i32(inv_size);
-        w.write_i32(items.len() as i32);
+        w.write_i32(items.len().to_i32());
         for (item, template) in items {
             crate::enter_world::write_item_row(&mut w, item, template, false, owner);
             w.write_i32(item.object_id);
@@ -86,7 +93,7 @@ pub fn warehouse_withdrawal_list(
         w.write_i16(wh_type);
         w.write_i64(adena);
         w.write_i32(inv_size);
-        w.write_i32(items.len() as i32);
+        w.write_i32(items.len().to_i32());
     }
     w.into_bytes()
 }
@@ -115,13 +122,13 @@ pub fn package_sendable_list(
     let mut w = opcodes::PACKAGE_SENDABLE_LIST.writer();
     w.write_u8(send_type);
     if send_type == 2 {
-        w.write_i32(items.len() as i32);
-        w.write_i32(items.len() as i32);
+        w.write_i32(items.len().to_i32());
+        w.write_i32(items.len().to_i32());
         write_offered_items(&mut w, items, owner);
     } else {
         w.write_i32(recipient_object_id);
         w.write_i64(adena);
-        w.write_i32(items.len() as i32);
+        w.write_i32(items.len().to_i32());
     }
     w.into_bytes()
 }

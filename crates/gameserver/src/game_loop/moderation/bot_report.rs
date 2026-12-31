@@ -19,6 +19,7 @@
 //! the punish path needs a `Player`.
 
 use crate::game_loop::skills::skill_by_id;
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use crate::game_loop::world::World;
@@ -317,7 +318,7 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
             // the last report, in "You can make another report in $s1 min.";
             // the message means the minutes left.
             return Err(Refusal::Cooldown {
-                minutes: ((delay - reuse) / 60_000) as i32,
+                minutes: ((delay - reuse) / 60_000).to_i32(),
                 points: i32::from(rep.points),
             });
         }
@@ -382,7 +383,8 @@ fn handle_report(world: &mut World, bot_oid: i32) {
         .bot_reports
         .reports
         .get(&bot_oid)
-        .map_or(0, ReportedCharData::report_count) as i32;
+        .map_or(0, ReportedCharData::report_count)
+        .to_i32();
 
     let to_apply: Vec<(i32, i32, i32)> = world
         .cfg

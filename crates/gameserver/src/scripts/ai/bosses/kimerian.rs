@@ -13,6 +13,7 @@
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
+use commons::number::ToNumber;
 use data::model::movement::calculate_heading;
 
 const NAME: &str = "KimerianCommon";
@@ -360,7 +361,7 @@ impl QuestScript for KimerianCommon {
                     return;
                 };
                 let (sin, cos) = f64::from(ctx.roll(360)).to_radians().sin_cos();
-                let to = (x + (500.0 * cos) as i32, y + (500.0 * sin) as i32, z);
+                let to = (x + (500.0 * cos).to_i32(), y + (500.0 * sin).to_i32(), z);
                 for (key, value) in [("x", x), ("y", y), ("z", z)] {
                     ctx.set_npc_var_int(key, value);
                 }

@@ -15,6 +15,7 @@
 //!   valid but refused at exchange time (`MultiSellChoose`), like Java's
 //!   "non-implemented special item" branch.
 
+use commons::number::ToNumber;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use quick_xml::events::{BytesStart, Event};
@@ -108,16 +109,22 @@ impl MultisellList {
     pub fn ingredient_count_taxed(&self, ing: &Ingredient, tax_rate: f64) -> i64 {
         let tax = if self.apply_taxes { tax_rate } else { 0.0 };
         if ing.id == super::item_data::ADENA_ID {
-            (ing.count as f64 * self.ingredient_multiplier * (1.0 + tax)).round() as i64
+            (ing.count.to_f64() * self.ingredient_multiplier * (1.0 + tax))
+                .round()
+                .to_i64()
         } else {
-            (ing.count as f64 * self.ingredient_multiplier).round() as i64
+            (ing.count.to_f64() * self.ingredient_multiplier)
+                .round()
+                .to_i64()
         }
     }
 
     /// `PreparedMultisellListHolder.getProductCount`.
     #[must_use]
     pub fn product_count(&self, prod: &Product) -> i64 {
-        (prod.count as f64 * self.product_multiplier).round() as i64
+        (prod.count.to_f64() * self.product_multiplier)
+            .round()
+            .to_i64()
     }
 }
 
@@ -373,7 +380,7 @@ fn correct_entry_price(entry: &mut MultisellEntry, items: &ItemData, list_id: i3
             // Java's `chance > 0` branch — a `chance="0"` product is priced in
             // full, like an unset one.
             match p.chance {
-                Some(c) if c > 0.0 => (sell_value as f64 * (c / 100.0)) as i64,
+                Some(c) if c > 0.0 => (sell_value.to_f64() * (c / 100.0)).to_i64(),
                 _ => sell_value,
             }
         })

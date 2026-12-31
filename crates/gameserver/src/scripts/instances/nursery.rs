@@ -13,7 +13,7 @@
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::ex_send_ui_event_of_type;
 
 const NAME: &str = "Nursery";
@@ -93,7 +93,7 @@ fn class_bonus(ctx: &QuestCtx) -> i32 {
 }
 
 fn add_points(ctx: &mut QuestCtx, tie: i32, points: i32) {
-    let now = ctx.npc_var_int_of(tie, POINTS) + points;
+    let now = ctx.npc_var_int_of(tie, POINTS).saturating_add(points);
     ctx.set_npc_var_int_of(tie, POINTS, now);
 }
 
@@ -101,7 +101,7 @@ fn add_points(ctx: &mut QuestCtx, tie: i32, points: i32) {
 fn hand_in(ctx: &mut QuestCtx, tie: i32) {
     let count = ctx.quest_items_count(SCORE_ITEM);
     if count > 0 && ctx.take_items(SCORE_ITEM, count) {
-        add_points(ctx, tie, count as i32);
+        add_points(ctx, tie, count.to_i32());
     }
 }
 

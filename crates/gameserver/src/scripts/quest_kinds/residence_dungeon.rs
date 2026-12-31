@@ -10,7 +10,7 @@ use crate::game_loop::helpers::is_gm;
 use crate::game_loop::quests::QuestCtx;
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::game_loop::upkeep::global_vars;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::quest_sounds;
 
 /// How long after a leader falls the next gang comes.
@@ -83,7 +83,7 @@ impl ResidenceDungeon {
         }
         let mut hunters = ctx.instance_players(world);
         hunters.retain(|&p| ctx.with_player_quest(p, self.quest, |q| q.is_cond(1)) == Some(true));
-        let each = MARKS / hunters.len().max(1) as i64;
+        let each = MARKS / hunters.len().max(1).to_i64();
         for hunter in hunters {
             ctx.with_player_quest(hunter, self.quest, |quest| {
                 quest.give_items(self.mark, each);

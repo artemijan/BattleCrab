@@ -3,6 +3,7 @@
 //! seller takes it down, or it runs out of time.
 
 use super::*;
+use commons::number::ToNumber;
 
 use data::model::commission::CommissionItem;
 use data::model::components::commerce::LastCommissionInfos;
@@ -415,7 +416,7 @@ fn a_listing_that_ran_out_while_the_server_was_down_expires_at_boot() {
     let row = |id: i64, start_millis: i64| db::CommissionItemRow {
         commission_id: id,
         owner_id: SELLER,
-        item: data::model::inventory::ItemInstance::new(9900 + id as i32, ORE, 2)
+        item: data::model::inventory::ItemInstance::new(9900 + id.to_i32(), ORE, 2)
             .to_row("COMMISSION".into(), 0),
         price_per_unit: 1000,
         start_millis,
@@ -626,4 +627,32 @@ fn a_monster_may_attack_the_commission_manager() {
         !attackable(&f.world, SELLER, MANAGER),
         "nor is the manager by a player"
     );
+}
+
+/// Four of these come to 2^64 + 10 000: the wrapped total looked like 10 000,
+/// to the seller's checks and to the buyer's purse.
+#[test]
+fn a_price_whose_total_overflows_is_neither_listed_nor_bought() {
+    const HUGE: i64 = (1 << 62) + 2500;
+    let mut f = fixture();
+    let out = register(&mut f, HUGE, 4, 0, 0);
+    assert!(has_sm(
+        &out,
+        sm_ids::THE_ITEM_CANNOT_BE_REGISTERED_BECAUSE_REQUIREMENTS_ARE_NOT_MET
+    ));
+    assert!(f.world.commission.items.is_empty());
+
+    register(&mut f, 1000, 4, 0, 0);
+    let id = only_listing(&f.world).commission_id;
+    for listing in f.world.commission.items.values_mut() {
+        listing.price_per_unit = HUGE;
+    }
+    send_ex(
+        &mut f.world,
+        BUYER_CID,
+        exop::REQUEST_COMMISSION_BUY_ITEM,
+        &id_body(id),
+    );
+    assert_eq!(item_count(&f.world, BUYER, ORE), 0);
+    assert_eq!(item_count(&f.world, BUYER, ADENA), 10_000);
 }

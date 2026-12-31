@@ -19,7 +19,7 @@ use crate::game_loop::quests::timers::QuestTimers;
 use crate::game_loop::quests::timers::ScriptTimers;
 use crate::game_loop::upkeep::announcements::Announcements;
 use bevy_ecs::component::{Component, Mutable};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::template::ItemTemplate;
 use data::model::boat::BoatRoutes;
 use data::model::commission::Commission;
@@ -1564,7 +1564,7 @@ impl World {
                 count: db::ID_BLOCK_SIZE,
             });
         }
-        self.id_pool.next().map(|id| id as i32)
+        self.id_pool.next().and_then(|id| i32::try_from(id).ok())
     }
 
     /// Queue one forced [`roll`](Self::roll) outcome (test hook).
@@ -1639,7 +1639,7 @@ impl World {
 
     /// `Rnd.get(length)`, one [`Self::roll`], as an index.
     pub fn roll_index(&self, length: usize) -> usize {
-        self.roll(length as i32).to_usize()
+        self.roll(length.to_i32()).to_usize()
     }
 
     /// `array[Rnd.get(array.length)]`, one [`Self::roll`]. Panics on none.

@@ -8,7 +8,7 @@
 
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::player::UI_KEY_MAPPING;
 
 /// Java `RequestSaveKeyMapping`: `dataSize` then that many raw bytes, stored
@@ -27,7 +27,7 @@ pub(crate) fn handle_save_key_mapping(world: &mut World, client_id: u32, body: &
     // Java joins the bytes with a tab (`SPLIT_VAR`) into one variable string.
     let encoded = bytes
         .iter()
-        .map(|b| (*b as i8).to_string())
+        .map(|b| b.cast_signed().to_string())
         .collect::<Vec<_>>()
         .join("\t");
     crate::game_loop::helpers::set_player_var(world, object_id, UI_KEY_MAPPING, encoded);

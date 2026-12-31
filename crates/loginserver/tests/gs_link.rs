@@ -5,6 +5,7 @@
 
 mod common;
 
+use commons::number::ToNumber;
 use std::time::Duration;
 
 use common::{
@@ -149,7 +150,7 @@ async fn wrong_hexid_rejected() {
     // Auth with a hexid that doesn't match server 1's registration.
     let bad_hexid = hexid_from_string("1234abcd").unwrap();
     let mut w = game_server_auth(1, false, 7777, 100);
-    w.write_i32(bad_hexid.len() as i32);
+    w.write_i32(bad_hexid.len().to_i32());
     w.write_bytes(&bad_hexid);
     w.write_i32(0);
     gs.send(w.into_bytes()).await;

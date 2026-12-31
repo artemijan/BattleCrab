@@ -13,6 +13,7 @@ use rustc_hash::FxHashMap;
 use crate::game_loop::character::{certification, inventory, subclass};
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::player::LastFolkNpc;
 use data::model::components::skills::SkillBook;
 use data::model::punishment::IllegalActionPunishment;
@@ -62,14 +63,14 @@ pub(crate) fn send_list(world: &World, oid: i32, kind: AcquireSkillType, skills:
                 s.skill_level,
                 s.get_level,
                 s.level_up_sp,
-                s.required_items.len() as u8,
+                s.required_items.len().to_u8(),
             )
         })
         .collect();
     send_to_player(
         world,
         oid,
-        server_packets::ex_acquirable_skill_list_by_class(kind.id() as i16, &rows),
+        server_packets::ex_acquirable_skill_list_by_class(kind.id().to_i16(), &rows),
     );
 }
 

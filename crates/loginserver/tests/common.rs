@@ -5,6 +5,7 @@
 // subset of it, so per-binary dead_code warnings are false positives.
 #![allow(dead_code)]
 
+use commons::number::ToNumber;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
@@ -353,7 +354,7 @@ pub async fn connect_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimG
     block[64 - cb.len()..].copy_from_slice(&cb);
     let mut w = PacketWriter::new();
     w.write_u8(0x00);
-    w.write_i32(block.len() as i32);
+    w.write_i32(block.len().to_i32());
     w.write_bytes(&block);
     gs.send(w.into_bytes()).await;
     gs
@@ -380,7 +381,7 @@ pub fn game_server_auth(
     w.write_u8(desired_id);
     w.write_u8(u8::from(accept_alternate));
     w.write_u8(0); // reserveHost
-    w.write_i16(port as i16);
+    w.write_i16(port.cast_signed());
     w.write_i32(max_players);
     w
 }
@@ -398,13 +399,13 @@ pub async fn send_registration(
 ) -> (SimGameServer, Vec<u8>) {
     let mut new_key = [0u8; 16];
     new_key[0] = 0x42;
-    for (i, b) in new_key.iter_mut().enumerate().skip(1) {
-        *b = (i as u8).wrapping_mul(29).wrapping_add(3);
+    for (i, b) in (1..=u8::MAX).zip(&mut new_key[1..]) {
+        *b = i.wrapping_mul(29).wrapping_add(3);
     }
     let mut gs = link_with_key(gs_addr, &new_key).await;
 
     let hexid = hexid_from_string(hexid).unwrap();
-    auth.write_i32(hexid.len() as i32);
+    auth.write_i32(hexid.len().to_i32());
     auth.write_bytes(&hexid);
     auth.write_i32(1); // subnet/host pair count
     auth.write_string("0.0.0.0/0");

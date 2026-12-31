@@ -2,7 +2,7 @@
 //! list them.
 
 use crate::xml;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use quick_xml::events::Event;
 
 /// Java's array of `Config.PLAYER_MAXIMUM_LEVEL` slots, each 1.0 until a row

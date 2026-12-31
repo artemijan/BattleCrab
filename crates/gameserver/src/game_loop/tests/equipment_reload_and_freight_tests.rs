@@ -82,15 +82,13 @@ fn a_reload_keeps_the_rod_s_lure() {
     assert_eq!(lhand(&world), lure);
 }
 
-/// A freight send to an offline recipient that beats their freight preview
-/// waits for it: nothing moves until the rows are read, then the capacity
-/// check runs up front.
-#[test]
-fn a_freight_send_waits_for_the_preview() {
+/// Account 1's character 9241 at the freight manager, with ten Feathers and
+/// 5000 adena; 9242 is its other character, offline. The last is the Feathers'
+/// object id.
+fn freight_sender() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>, i32) {
     use data::model::components::player::LastFolkNpc;
-    use network::client_packets::opcodes as cop;
 
-    let (mut world, mut db, _link) = quest_test_world();
+    let (mut world, mut db, ..) = quest_test_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4200_0000..0x4200_0200;
     world.cfg.character.freight_slots = 2;
@@ -109,14 +107,27 @@ fn a_freight_send_waits_for_the_preview() {
     let feather = item_oid(&world, 9241, 10649);
     drain(&mut rx);
     drain_db(&mut db);
+    (world, db, rx, feather)
+}
 
+/// 9241 sends 9242 this many of the stack.
+fn send_freight(world: &mut World, object_id: i32, count: i64) {
     let mut w = PacketWriter::new();
-    w.write_u8(cop::REQUEST_PACKAGE_SEND);
+    w.write_u8(network::client_packets::opcodes::REQUEST_PACKAGE_SEND);
     w.write_i32(9242);
     w.write_i32(1);
-    w.write_i32(feather);
-    w.write_i64(4);
-    on_packet(&mut world, 1, &w.into_bytes());
+    w.write_i32(object_id);
+    w.write_i64(count);
+    on_packet(world, 1, &w.into_bytes());
+}
+
+/// A freight send to an offline recipient that beats their freight preview
+/// waits for it: nothing moves until the rows are read, then the capacity
+/// check runs up front.
+#[test]
+fn a_freight_send_waits_for_the_preview() {
+    let (mut world, mut db, mut rx, feather) = freight_sender();
+    send_freight(&mut world, feather, 4);
     let held = |w: &World, id| w.bag(9241).count_of(id);
     assert_eq!(held(&world, 10649), 10, "nothing moved yet");
     assert_eq!(held(&world, 57), 5_000, "no fee yet");
@@ -139,5 +150,18 @@ fn a_freight_send_waits_for_the_preview() {
         !drain_db(&mut db)
             .iter()
             .any(|c| matches!(c, db::DbCommand::AddFreightItems { .. }))
+    );
+}
+
+/// A line of 0 passed, and left an empty copy of the item in the freight.
+#[test]
+fn a_freight_line_of_zero_drops_the_send() {
+    let (mut world, mut db, _rx, feather) = freight_sender();
+    send_freight(&mut world, feather, 0);
+    assert!(
+        !drain_db(&mut db)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::LoadFreightPreview { .. })),
+        "refused before the recipient's freight is read"
     );
 }

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop::skills::ability;
+use commons::number::ToNumber;
 use data::model::components::player::{ABILITY_POINTS_USED_MAIN_CLASS, PlayerVariables};
 use data::model::components::skills::{AbilityLearnRequest, SkillBook};
 use network::client_packets::ex_opcodes as exop;
@@ -30,8 +31,8 @@ fn ability_world(level: i32, class: i32) -> (World, UnboundedReceiver<bytes::Byt
 /// `RequestAcquireAbilityList` with everything in the first tree.
 fn learn(world: &mut World, skills: &[(i32, i32)]) {
     let mut w = PacketWriter::new();
-    w.write_i32(skills.len() as i32);
-    w.write_i32(skills.len() as i32);
+    w.write_i32(skills.len().to_i32());
+    w.write_i32(skills.len().to_i32());
     for &(id, level) in skills {
         w.write_i32(id);
         w.write_i32(level);

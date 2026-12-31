@@ -24,6 +24,7 @@
 //! is **not** here: `world.data` is shared and immutable, so the counts live on
 //! the `World` (`buy_list_stock`) and the rules in `game_loop/commerce/shop.rs`.
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
@@ -69,7 +70,7 @@ impl Product {
     #[must_use]
     pub fn price_at(&self, template: &crate::item_data::template::ItemTemplate, rate: f64) -> i64 {
         if template.etc_item_type == crate::item_data::kinds::EtcItemType::CastleGuard {
-            return (self.price as f64 * rate) as i64;
+            return (self.price.to_f64() * rate).to_i64();
         }
         self.price
     }

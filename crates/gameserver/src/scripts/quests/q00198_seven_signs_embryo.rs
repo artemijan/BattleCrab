@@ -16,7 +16,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 pub const QUEST_NAME: &str = "Q00198_SevenSignsEmbryo";
 

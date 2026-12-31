@@ -79,8 +79,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                 }
                 // Java's `if (pcCafeCount < 0) pcCafeCount = MAX` also maxes a
                 // negative increase (J, fixed: clamped, floors at 0).
-                let new_count = (i64::from(cur) + i64::from(value))
-                    .clamp(0, i64::from(max_points(world))) as i32;
+                let new_count = cur.saturating_add(value).clamp(0, max_points(world));
                 set_points(world, target, new_count);
                 announce(
                     world,
@@ -101,7 +100,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                     );
                     return;
                 }
-                let new_count = (cur - value).max(0);
+                let new_count = cur.saturating_sub(value).max(0);
                 set_points(world, target, new_count);
                 announce(
                     world,
@@ -110,7 +109,12 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                     &format!("Admin decreased your PC Cafe point(s) by {value}!"),
                     &format!("You decreased PC Cafe point(s) of {name} by {value}"),
                 );
-                send_pccafe_packet(world, target, points_of(world, target), -value);
+                send_pccafe_packet(
+                    world,
+                    target,
+                    points_of(world, target),
+                    value.saturating_neg(),
+                );
             }
             "rewardOnline" => {
                 // Java `rewardOnline`: the parsed `value` is the amount; the
@@ -162,8 +166,7 @@ fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) 
         else {
             continue;
         };
-        let new_count =
-            (i64::from(cur) + i64::from(value)).clamp(0, i64::from(max_points(world))) as i32;
+        let new_count = cur.saturating_add(value).clamp(0, max_points(world));
         set_points(world, t, new_count);
         send_player_message(
             world,
@@ -224,8 +227,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
                 // Java turns any negative sum into `Integer.MAX_VALUE` — meant
                 // for an overflow, it also maxes a negative increase (J, fixed:
                 // the sum is clamped, so a negative increase floors at 0).
-                let new_count =
-                    (i64::from(cur) + i64::from(value)).clamp(0, i64::from(i32::MAX)) as i32;
+                let new_count = cur.saturating_add(value).max(0);
                 set_prime(world, target, new_count);
                 announce(
                     world,
@@ -245,7 +247,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
                     );
                     return;
                 }
-                let new_count = (cur - value).max(0);
+                let new_count = cur.saturating_sub(value).max(0);
                 set_prime(world, target, new_count);
                 announce(
                     world,
@@ -298,7 +300,7 @@ fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -
         if cur == i32::MAX {
             continue;
         }
-        let new_count = (i64::from(cur) + i64::from(value)).clamp(0, i64::from(i32::MAX)) as i32;
+        let new_count = cur.saturating_add(value).max(0);
         set_prime(world, t, new_count);
         send_player_message(
             world,

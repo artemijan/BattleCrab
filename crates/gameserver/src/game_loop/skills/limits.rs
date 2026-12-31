@@ -37,7 +37,7 @@
 
 use crate::game_loop::skills::effects::maybe_buff_level;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::skills::Buffs;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;

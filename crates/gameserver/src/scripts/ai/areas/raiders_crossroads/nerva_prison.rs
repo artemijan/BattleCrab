@@ -11,7 +11,7 @@ use crate::game_loop::npc::doors::{close_door, door_open_state, open_door};
 use crate::game_loop::npc::{introduce_npc, spawn::spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::door::Door;
 use network::server_packets::ex_show_screen_message_npc_string;
 

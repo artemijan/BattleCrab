@@ -12,6 +12,7 @@ use crate::game_loop::admin::lookup::find_online_player;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::space::position::maybe_position;
+use commons::number::ToNumber;
 use data::model::components;
 use std::fmt::Write as _;
 
@@ -227,7 +228,7 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
         crate::game_loop::stats::weight::max_load(world, target),
     );
     let percent = if max_load > 0 {
-        format!("{:.2}", load as f32 / max_load as f32 * 100.0)
+        format!("{:.2}", load.to_f32() / max_load.to_f32() * 100.0)
     } else {
         "0.00".to_string()
     };
@@ -267,26 +268,26 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
         ("y", pos.y.to_string()),
         ("z", pos.z.to_string()),
         ("heading", pos.heading.to_string()),
-        ("currenthp", (vit.cur_hp as i64).to_string()),
+        ("currenthp", vit.cur_hp.to_i64().to_string()),
         ("maxhp", vit.max_hp.to_string()),
         ("reputation", p.reputation.to_string()),
-        ("currentmp", (vit.cur_mp as i64).to_string()),
+        ("currentmp", vit.cur_mp.to_i64().to_string()),
         ("maxmp", vit.max_mp.to_string()),
         ("pvpflag", pvp_flag.to_string()),
-        ("currentcp", (cp.cur_cp as i64).to_string()),
+        ("currentcp", cp.cur_cp.to_i64().to_string()),
         ("maxcp", cp.max_cp.to_string()),
         ("pvpkills", p.pvp_kills.to_string()),
         ("pkkills", p.pk_kills.to_string()),
         ("currentload", load.to_string()),
         ("maxload", max_load.to_string()),
         ("percent", percent),
-        ("patk", (cs.p_atk as i64).to_string()),
-        ("matk", (cs.m_atk as i64).to_string()),
-        ("pdef", (cs.p_def as i64).to_string()),
-        ("mdef", (cs.m_def as i64).to_string()),
+        ("patk", cs.p_atk.to_i64().to_string()),
+        ("matk", cs.m_atk.to_i64().to_string()),
+        ("pdef", cs.p_def.to_i64().to_string()),
+        ("mdef", cs.m_def.to_i64().to_string()),
         ("accuracy", cs.accuracy.to_string()),
         ("evasion", cs.evasion.to_string()),
-        ("critical", (cs.crit_hit as i64).to_string()),
+        ("critical", cs.crit_hit.to_i64().to_string()),
         // `getRunSpeed()` is a double: "180.0".
         ("runspeed", format!("{spd:?}")),
         ("patkspd", cs.p_atk_spd.to_string()),
@@ -391,7 +392,7 @@ pub(super) fn admin_set_pvp_flag(world: &mut World, client_id: u32, object_id: i
         .objects
         .get_component::<components::combat::PvpState>(&flagged)
         .map_or(0, |s| s.flag);
-    let next = (i32::from(cur) - 1).unsigned_abs() as u8;
+    let next = (i32::from(cur) - 1).unsigned_abs().to_u8();
     crate::game_loop::combat::pvp::update_pvp_flag(world, flagged, next);
 }
 

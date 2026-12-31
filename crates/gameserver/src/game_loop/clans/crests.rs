@@ -8,7 +8,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_and_fields, player_fields_and_rest};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use commons::util::now_millis;
 use data::model::Player;
 use data::model::clan;
@@ -369,7 +369,7 @@ pub(crate) fn handle_request_ex_pledge_crest_large(world: &World, client_id: u32
                 world.server_id(),
                 clan_id,
                 crest_id,
-                i as i32,
+                i.to_i32(),
                 &data[start..end],
             ),
         );

@@ -14,6 +14,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::{
     quests::altar_and_fairy_missions, quests::q00563_basic_mission_bloody_swampland,
 };
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 
 const LAPATHIA: i32 = 34414;
@@ -218,7 +219,7 @@ impl QuestScript for SwamplandDaily {
         if !ctx.is_cond(1) {
             return Vec::new();
         }
-        let trophies = ctx.quest_items_count(self.trophy[0]) as i32;
+        let trophies = ctx.quest_items_count(self.trophy[0]).to_i32();
         let kills = ctx.get_int(KILL_COUNT);
         vec![(self.log.0, true, trophies), (self.log.1, true, kills)]
     }

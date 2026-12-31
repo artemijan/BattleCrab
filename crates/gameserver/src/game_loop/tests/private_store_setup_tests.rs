@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::game_loop::commerce::private_store;
+use commons::number::ToNumber;
 use data::model::components::commerce::{PrivateBuyStore, PrivateStore};
 use network::client_packets::opcodes as cop;
 use network::server_packets::sm_ids;
@@ -26,7 +27,7 @@ fn sell_list(lines: &[(i32, i64, i64)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(cop::SET_PRIVATE_STORE_LIST_SELL);
     w.write_i32(0); // not a package
-    w.write_i32(lines.len() as i32);
+    w.write_i32(lines.len().to_i32());
     for &(oid, count, price) in lines {
         w.write_i32(oid);
         w.write_i64(count);

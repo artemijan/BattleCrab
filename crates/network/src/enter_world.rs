@@ -8,10 +8,10 @@
 //! a 2-byte little-endian sub-opcode.
 
 use commons::network::{
-    Field::{I16, I32, I64, U8},
+    Field::{Byte, I16, I32, I64, Short, U8},
     Opcode, PacketWriter,
 };
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use crate::masks;
 use data::GameData;
@@ -38,8 +38,8 @@ const ITEM_MASK_SOUL_CRYSTAL: u8 = 0x10;
 pub fn item_elementals(item: &ItemInstance, template: &ItemTemplate) -> [i16; 8] {
     let attack = data::model::attributes::attack_attribute(item, template);
     let mut out = [
-        attack.map_or(-2, |(el, _)| el.index() as i16),
-        attack.map_or(0, |(_, v)| v as i16),
+        attack.map_or(-2, |(el, _)| el.index().to_i16()),
+        attack.map_or(0, |(_, v)| v.to_i16()),
         0,
         0,
         0,
@@ -48,7 +48,8 @@ pub fn item_elementals(item: &ItemInstance, template: &ItemTemplate) -> [i16; 8]
         0,
     ];
     for el in data::model::stats::Element::ALL {
-        out[2 + el.index()] = data::model::attributes::defence_attribute(item, template, el) as i16;
+        out[2 + el.index()] =
+            data::model::attributes::defence_attribute(item, template, el).to_i16();
     }
     out
 }
@@ -108,8 +109,8 @@ pub(crate) fn write_counted_rows<I: std::borrow::Borrow<ItemInstance>>(
     items: &[(I, &ItemTemplate)],
     owner: &OwnerRows,
 ) {
-    w.write_i32(items.len() as i32);
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
+    w.write_i32(items.len().to_i32());
     for (item, template) in items {
         write_item_row(w, item.borrow(), template, false, owner);
     }
@@ -152,18 +153,18 @@ pub(crate) fn write_item_row(
     // T1: `isQuestItem() || equipped ? 0xFF : getLocation()` — the location
     // is `Item._locData`, the grid slot the client saved with
     // `RequestSaveInventoryOrder` (`writeByte`: its low byte).
-    w.write_u8(if equipped || template.is_quest_item {
+    w.write_byte(if equipped || template.is_quest_item {
         0xFF
     } else {
-        item.loc_data.cast_unsigned() as u8
+        item.loc_data
     });
     w.write_i64(item.count);
-    w.write_u8(template.type2.cast_unsigned() as u8);
-    w.write_u8(item.custom_type1.cast_unsigned() as u8);
+    w.write_byte(template.type2);
+    w.write_byte(item.custom_type1);
     w.write_i16(i16::from(equipped));
     w.write_i64(template.body_part);
-    w.write_u8(item.enchant_level.cast_unsigned() as u8);
-    w.write_u8(item.custom_type2.cast_unsigned() as u8);
+    w.write_byte(item.enchant_level);
+    w.write_byte(item.custom_type2);
     w.write_i32(item.mana_left);
     // `ItemInfo.getTime()`: `_time > 0 ? _time : _visualExpiration > 0 ?
     // _visualExpiration : -9999`, so a timed restyle shows its seconds left
@@ -178,7 +179,7 @@ pub(crate) fn write_item_row(
     w.write_i32(if own_left > 0 {
         own_left
     } else if visual_left > 0 {
-        visual_left as i32
+        visual_left.to_i32()
     } else {
         -9999
     });
@@ -214,7 +215,7 @@ pub(crate) fn write_ensoul_options(w: &mut PacketWriter, item: &ItemInstance) {
         .into_iter()
         .filter(|&id| id != 0)
         .collect();
-    w.write_u8(regular.len() as u8);
+    w.write_u8(regular.len().to_u8());
     for id in regular {
         w.write_i32(id);
     }
@@ -272,13 +273,13 @@ pub fn item_list(
     let mut w = 0x11_u8.writer();
     if send_type == 2 {
         w.write_u8(send_type);
-        w.write_i32(entries.len() as i32);
-        w.write_i32(entries.len() as i32);
+        w.write_i32(entries.len().to_i32());
+        w.write_i32(entries.len().to_i32());
         write_inventory_rows(&mut w, &entries, inventory, owner);
     } else {
         w.write_u8(1);
         w.write_i32(0);
-        w.write_i32(entries.len() as i32);
+        w.write_i32(entries.len().to_i32());
     }
     write_inventory_block(&mut w, inventory);
     w.into_bytes()
@@ -302,12 +303,12 @@ pub fn gm_view_item_list(
     let mut w = 0x9A_u8.writer();
     w.write_u8(send_type);
     if send_type == 2 {
-        w.write_i32(entries.len() as i32);
+        w.write_i32(entries.len().to_i32());
     } else {
         w.write_string(name);
         w.write_i32(inventory_limit);
     }
-    w.write_i32(entries.len() as i32);
+    w.write_i32(entries.len().to_i32());
     write_inventory_rows(&mut w, &entries, inventory, owner);
     w.into_bytes()
 }
@@ -392,7 +393,7 @@ fn item_changes_packet(
     // Protocol 140: `byte 0, int 0, int n` in place of the `short n`.
     w.write_u8(0);
     w.write_i32(0);
-    w.write_i32(entries.len() as i32);
+    w.write_i32(entries.len().to_i32());
     for (kind, item, template) in entries {
         let equipped = kind != 3
             && inventory.is_some_and(|inv| inv.paperdoll_slot_of(item.object_id).is_some());
@@ -517,11 +518,11 @@ pub fn skill_list_rows(
 #[must_use]
 pub fn skill_list_from_rows(rows: &[SkillListRow]) -> Vec<u8> {
     let mut w = 0x5F_u8.writer();
-    w.write_i32(rows.len() as i32);
+    w.write_i32(rows.len().to_i32());
     for row in rows {
         w.write_i32(i32::from(row.passive));
-        w.write_i16(row.level as i16);
-        w.write_i16(row.sub_level as i16);
+        w.write_short(row.level);
+        w.write_short(row.sub_level);
         w.write_i32(row.id);
         w.write_i32(row.reuse_delay_group);
         w.write_u8(u8::from(row.disabled));
@@ -577,11 +578,11 @@ pub fn ex_enchant_skill_info(
 ) -> Vec<u8> {
     let mut w = 0x2A_i16.writer();
     w.write_i32(skill_id);
-    w.write_i16(level as i16);
-    w.write_i16(sub as i16);
+    w.write_short(level);
+    w.write_short(sub);
     w.write_i32(i32::from((sub % 1000) != max_enchant));
     w.write_i32(i32::from(sub > 1000));
-    w.write_i32(route_starts.len() as i32);
+    w.write_i32(route_starts.len().to_i32());
     for &route in route_starts {
         let route_id = route / 1000;
         let current_route_id = sub / 1000;
@@ -590,11 +591,11 @@ pub fn ex_enchant_skill_info(
         } else {
             route
         };
-        w.write_i16(level as i16);
-        w.write_i16(if current_route_id == route_id {
-            (sub_level + 1).min(route + (max_enchant - 1)) as i16
+        w.write_short(level);
+        w.write_short(if current_route_id == route_id {
+            (sub_level + 1).min(route + (max_enchant - 1))
         } else {
-            sub_level as i16
+            sub_level
         });
     }
     w.into_bytes()
@@ -614,12 +615,12 @@ pub fn ex_enchant_skill_info_detail(
     let mut w = 0x5F_i16.writer();
     w.write_i32(enchant_type);
     w.write_i32(skill_id);
-    w.write_i16(level as i16);
-    w.write_i16(sub as i16);
+    w.write_short(level);
+    w.write_short(sub);
     if let Some((sp, chance, items)) = cost {
         w.write_i64(sp);
         w.write_i32(chance);
-        w.write_rows(items, |&(id, count)| [I32(id), I32(count as i32)]);
+        w.write_rows(items, |&(id, count)| [I32(id), I32(count.to_i32())]);
     }
     w.into_bytes()
 }
@@ -668,19 +669,19 @@ pub fn acquire_skill_list(
         learnable.retain(|s| !replaced.is_some_and(|r| r.replaced.contains_key(&s.skill_id)));
     }
     let mut w = crate::server_packets::opcodes::ACQUIRE_SKILL_LIST.writer();
-    w.write_i16(learnable.len() as i16);
+    w.write_i16(learnable.len().to_i16());
     for s in &learnable {
         w.write_i32(s.skill_id);
         w.write_i32(s.skill_level);
         w.write_i64(s.level_up_sp);
-        w.write_u8(s.get_level.cast_unsigned() as u8);
-        w.write_u8(s.get_dual_class_level.cast_unsigned() as u8);
+        w.write_byte(s.get_level);
+        w.write_byte(s.get_dual_class_level);
         w.write_u8(u8::from(!skills.0.contains_key(&s.skill_id))); // new skill
         // `getRequiredItems()` — the books the client lists beside the skill.
         // Java writes them unconditionally here (unlike `AcquireSkillInfo`, which
         // drops Divine Inspiration's when `DivineInspirationSpBookNeeded` is
         // off), so they go out verbatim even on a dist that waives the cost.
-        w.write_u8(s.required_items.len() as u8);
+        w.write_u8(s.required_items.len().to_u8());
         for &(item_id, count) in &s.required_items {
             w.write_i32(item_id);
             w.write_i64(count);
@@ -691,7 +692,7 @@ pub fn acquire_skill_list(
             .iter()
             .filter_map(|&(id, _)| skills.0.get(&id).map(|&lvl| (id, lvl)))
             .collect();
-        w.write_u8(removed.len() as u8);
+        w.write_u8(removed.len().to_u8());
         for (id, lvl) in removed {
             w.write_i32(id);
             w.write_i32(lvl);
@@ -714,12 +715,12 @@ pub fn etc_status_update(
     mask: u8,
 ) -> Vec<u8> {
     0xF9_u8.packet(&[
-        U8(charges.cast_unsigned() as u8),
-        I32(weight_penalty), // 0-4, drives the overweight icon
-        U8(weapon_grade_penalty.cast_unsigned() as u8), // weapon grade penalty [1-4]
-        U8(armor_grade_penalty.cast_unsigned() as u8), // armor grade penalty [1-4]
-        U8(0),               // death penalty
-        U8(souls.cast_unsigned() as u8),
+        Byte(charges),
+        I32(weight_penalty),        // 0-4, drives the overweight icon
+        Byte(weapon_grade_penalty), // weapon grade penalty [1-4]
+        Byte(armor_grade_penalty),  // armor grade penalty [1-4]
+        U8(0),                      // death penalty
+        Byte(souls),
         // Mask (Java `EtcStatusUpdate._mask`): bit 0x01 = message-refusal / silence
         // / chat-ban, 0x02 = danger area, 0x04 = charm of courage.
         U8(mask),
@@ -759,7 +760,7 @@ pub fn quest_list(
         }
     }
     let mut w = 0x86_u8.writer();
-    w.write_i16(active.len() as i16);
+    w.write_i16(active.len().to_i16());
     for (id, cond) in active {
         w.write_i32(id);
         w.write_i32(cond);
@@ -789,7 +790,7 @@ pub fn abnormal_status_update(
     // a self-continuous skill's debuff is felt but never shown. A healing
     // potion goes to the short-buff slot instead (`AbnormalStatusUpdate.addSkill`).
     let shown = buffs.0.iter().filter(|b| b.on_buff_bar());
-    w.write_i16(shown.clone().count() as i16);
+    w.write_i16(shown.clone().count().to_i16());
     for buff in shown {
         // Permanent (toggle / 0-`abnormalTime`) buffs carry a `u64::MAX`
         // sentinel expiry → Java's `-1` "infinite" duration.
@@ -802,11 +803,11 @@ pub fn abnormal_status_update(
     }
     let held = suppressed.iter().filter(|s| s.buff.on_buff_bar());
     if held.clone().next().is_some() {
-        w.write_i16(held.clone().count() as i16);
+        w.write_i16(held.clone().count().to_i16());
         for s in held {
             w.write_i32(s.buff.skill_id);
-            w.write_i16(s.buff.skill_level as i16);
-            w.write_i16(s.buff.sub_level as i16);
+            w.write_short(s.buff.skill_level);
+            w.write_short(s.buff.sub_level);
             w.write_i32(s.buff.abnormal_type_client_id);
             write_optional_int(&mut w, s.secs_left(now_tick));
         }
@@ -842,12 +843,12 @@ pub fn ex_abnormal_status_update_from_target(
                     .is_some_and(|s| s.operate_type == OperateType::Toggle)
         })
         .collect();
-    w.write_i16(shown.len() as i16);
+    w.write_i16(shown.len().to_i16());
     for buff in shown {
         w.write_i32(buff.skill_id); // displayId
-        w.write_i16(buff.skill_level as i16); // displayLevel
-        w.write_i16(buff.sub_level as i16); // subLevel
-        w.write_i16(buff.abnormal_type_client_id as i16); // abnormalType (short here)
+        w.write_short(buff.skill_level); // displayLevel
+        w.write_short(buff.sub_level); // subLevel
+        w.write_short(buff.abnormal_type_client_id); // abnormalType (short here)
         // `writeOptionalInt(skill.isAura() ? -1 : info.getTime())`.
         let time = if buff.aura {
             -1
@@ -875,8 +876,8 @@ pub(crate) fn write_spelled_buff(
     aura_untimed: bool,
 ) {
     w.write_i32(buff.skill_id);
-    w.write_i16(buff.skill_level as i16);
-    w.write_i16(sub_level as i16);
+    w.write_short(buff.skill_level);
+    w.write_short(sub_level);
     w.write_i32(buff.abnormal_type_client_id);
     let time = if aura_untimed && buff.aura {
         -1
@@ -893,7 +894,7 @@ pub(crate) fn write_optional_int(w: &mut PacketWriter, value: i32) {
         w.write_i16(i16::MAX);
         w.write_i32(value);
     } else {
-        w.write_i16(value as i16);
+        w.write_short(value);
     }
 }
 
@@ -930,10 +931,10 @@ pub const SM_WELCOME: i16 = 34;
 pub fn ex_vitality_effect_info(p: &Player, bonus: f64, items_used: i32, max_items: i32) -> Vec<u8> {
     0x118_i16.packet(&[
         I32(p.vitality_points),
-        I32((bonus as i32) * 100),
+        I32(bonus.to_i32().saturating_mul(100)),
         I16(0), // vitality additional bonus in % (Java hard-codes 0)
-        I16((max_items - items_used).max(0) as i16),
-        I16(max_items as i16),
+        Short((max_items - items_used).max(0)),
+        Short(max_items),
     ])
 }
 
@@ -951,7 +952,7 @@ pub fn ex_get_bookmark_info(player: &data::model::Player) -> Vec<u8> {
     let mut w = 0x85_i16.writer();
     w.write_i32(0); // dummy
     w.write_i32(player.bookmark_slot);
-    w.write_i32(player.bookmarks.len() as i32);
+    w.write_i32(player.bookmarks.len().to_i32());
     for b in player.bookmarks.values() {
         w.write_i32(b.id);
         w.write_i32(b.x);
@@ -969,7 +970,7 @@ pub fn ex_get_bookmark_info(player: &data::model::Player) -> Vec<u8> {
 fn write_inventory_block(w: &mut PacketWriter, inventory: &data::model::inventory::Inventory) {
     match inventory.block() {
         Some((mode, ids)) => {
-            w.write_i16(ids.len() as i16);
+            w.write_i16(ids.len().to_i16());
             w.write_u8(mode.client_id());
             for &id in ids {
                 w.write_i32(id);
@@ -995,11 +996,11 @@ pub fn ex_quest_item_list(
     let mut w = 0xC7_i16.writer();
     w.write_u8(send_type);
     if send_type == 2 {
-        w.write_i32(entries.len() as i32);
+        w.write_i32(entries.len().to_i32());
     } else {
         w.write_i16(0);
     }
-    w.write_i32(entries.len() as i32);
+    w.write_i32(entries.len().to_i32());
     for (item, template) in &entries {
         write_item_row(&mut w, item, template, false, owner);
     }
@@ -1078,7 +1079,7 @@ pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
     // then one row per subclass — so the count is never 0, even for a
     // character that has never subclassed. It was hard-coded to 0 here, which
     // predates G17 landing subclasses; the client's class list stayed empty.
-    w.write_i32(1 + p.subclasses.len() as i32);
+    w.write_i32(1 + p.subclasses.len().to_i32());
     w.write_i32(0); // index 0 — the base class
     w.write_i32(p.base_class_id);
     // `getStat().getBaseLevel()`: the live level while the base class is the
@@ -1116,7 +1117,7 @@ pub fn ex_user_info_inven_weight(
     let load: i64 = total_load(inventory, data);
     let mut w = 0x166_i16.writer();
     w.write_i32(object_id);
-    w.write_i32(load as i32);
+    w.write_i32(load.to_i32());
     w.write_i32(max_load);
     w.into_bytes()
 }
@@ -1145,7 +1146,7 @@ pub fn ex_storage_max_count(
     let is_dwarf = race == data::enums::Race::Dwarf as i32;
     // `(int) getStat().getValue(stat, 0)`: the bonus alone, which every Java
     // limit getter adds to its config base.
-    let bonus = |stat: Stat| data::model::stat_finalize::finalize(mods, stat, 0.0) as i32;
+    let bonus = |stat: Stat| data::model::stat_finalize::finalize(mods, stat, 0.0).to_i32();
     let mut w = 0x2F_i16.writer();
     // `getInventoryLimit()`.
     w.write_i32(cfg.inventory_limit_for(race, is_gm) + bonus(Stat::InventoryNormal));
@@ -1188,7 +1189,10 @@ pub fn ex_storage_max_count(
 /// `ExAdenaInvenCount` (0x13E).
 #[must_use]
 pub fn ex_adena_inven_count(inventory: &data::model::inventory::Inventory) -> Vec<u8> {
-    0x13E_i16.packet(&[I64(inventory.adena()), I16(inventory.items().len() as i16)])
+    0x13E_i16.packet(&[
+        I64(inventory.adena()),
+        I16(inventory.items().len().to_i16()),
+    ])
 }
 
 /// `ExUserInfoEquipSlot` (0x156) — masked `InventorySlot` components, values
@@ -1205,7 +1209,7 @@ pub fn ex_user_info_equip_slot(
 ) -> Vec<u8> {
     let mut w = 0x156_i16.writer();
     w.write_i32(object_id);
-    w.write_i16(InventorySlot::VALUES.len() as i16);
+    w.write_i16(InventorySlot::VALUES.len().to_i16());
     let masks = masks::build_mask::<5>(
         InventorySlot::VALUES
             .iter()
@@ -1393,7 +1397,7 @@ mod tests {
     fn ex_user_info_equip_slot_matches_java_golden() {
         // Fill every paperdoll slot with (1000+i, 2000+i) and byte-compare the
         // produced ExUserInfoEquipSlot against the Java dump.
-        let rows: Vec<_> = (0..data::model::inventory::PAPERDOLL_TOTAL_SLOTS as i32)
+        let rows: Vec<_> = (0..data::model::inventory::PAPERDOLL_TOTAL_SLOTS.to_i32())
             .map(|i| paperdoll_row(i, 1000 + i, 2000 + i))
             .collect();
         let inv = Inventory::from_rows(&rows);

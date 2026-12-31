@@ -6,7 +6,7 @@
 //! 256×64 dark field, eight circle outlines, five green letters spread over
 //! the width and each turned by up to 0.35 rad.
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// The picture's size; the client shows it as a 256×64 crest.
 pub(super) const WIDTH: usize = 256;
@@ -106,18 +106,18 @@ pub(super) fn dds_of(text: &str, mut random: impl FnMut() -> f64) -> Vec<u8> {
 fn draw(text: &str, random: &mut impl FnMut() -> f64) -> Vec<Rgb> {
     let mut image = vec![BACKGROUND; WIDTH * HEIGHT];
     let mut put = |x: i32, y: i32, colour: Rgb| {
-        if (0..WIDTH as i32).contains(&x) && (0..HEIGHT as i32).contains(&y) {
+        if (0..WIDTH.to_i32()).contains(&x) && (0..HEIGHT.to_i32()).contains(&y) {
             image[y.to_usize() * WIDTH + x.to_usize()] = colour;
         }
     };
 
     for _ in 0..CIRCLES {
-        let radius = (random() * HEIGHT as f64 / 2.0).floor();
-        let centre_x = (random() * WIDTH as f64 - radius).floor() + radius;
-        let centre_y = (random() * HEIGHT as f64 - radius).floor() + radius;
-        let (left, top) = ((centre_x - radius) as i32, (centre_y - radius) as i32);
-        for y in top..=top + 2 * radius as i32 {
-            for x in left..=left + 2 * radius as i32 {
+        let radius = (random() * HEIGHT.to_f64() / 2.0).floor();
+        let centre_x = (random() * WIDTH.to_f64() - radius).floor() + radius;
+        let centre_y = (random() * HEIGHT.to_f64() - radius).floor() + radius;
+        let (left, top) = ((centre_x - radius).to_i32(), (centre_y - radius).to_i32());
+        for y in top..=top + 2 * radius.to_i32() {
+            for x in left..=left + 2 * radius.to_i32() {
                 let distance = (f64::from(x) - centre_x).hypot(f64::from(y) - centre_y);
                 if (distance - radius).abs() < 0.6 {
                     put(x, y, CIRCLE);
@@ -127,7 +127,7 @@ fn draw(text: &str, random: &mut impl FnMut() -> f64) -> Vec<Rgb> {
     }
 
     let letters = text.chars().count().max(2);
-    let space_per_char = (WIDTH as f64 - HORIZ_MARGIN * 2.0) / (letters as f64 - 1.0);
+    let space_per_char = (WIDTH.to_f64() - HORIZ_MARGIN * 2.0) / (letters.to_f64() - 1.0);
     let half = f64::from(CELL) / 2.0;
     for (i, letter) in text.chars().enumerate() {
         let Some(glyph) = LETTERS.iter().position(|&l| l == letter).map(|n| GLYPHS[n]) else {
@@ -135,15 +135,15 @@ fn draw(text: &str, random: &mut impl FnMut() -> f64) -> Vec<Rgb> {
         };
         let angle = (random() - 0.5) * ROTATION_RANGE;
         let (sin, cos) = angle.sin_cos();
-        let left = (HORIZ_MARGIN + space_per_char * i as f64 - half) as i32;
-        let top = (HEIGHT as i32 - CELL) / 2;
+        let left = (HORIZ_MARGIN + space_per_char * i.to_f64() - half).to_i32();
+        let top = (HEIGHT.to_i32() - CELL) / 2;
         for y in 0..CELL {
             for x in 0..CELL {
                 // Back from the turned square to the upright glyph.
                 let (dx, dy) = (f64::from(x) + 0.5 - half, f64::from(y) + 0.5 - half);
                 let (sx, sy) = (dx * cos + dy * sin, dy * cos - dx * sin);
-                let column = (sx / SCALE + 2.5).floor() as i32;
-                let row = (sy / SCALE + 3.5).floor() as i32;
+                let column = (sx / SCALE + 2.5).floor().to_i32();
+                let row = (sy / SCALE + 3.5).floor().to_i32();
                 if (0..5).contains(&column)
                     && (0..7).contains(&row)
                     && glyph[row.to_usize()] >> (4 - column) & 1 == 1
@@ -164,9 +164,9 @@ fn to_dxt1(image: &[Rgb]) -> Vec<u8> {
     let int = |out: &mut Vec<u8>, v: u32| out.extend_from_slice(&v.to_le_bytes());
     int(&mut out, 124);
     int(&mut out, 0x000a_1007);
-    int(&mut out, HEIGHT as u32);
-    int(&mut out, WIDTH as u32);
-    int(&mut out, (WIDTH * HEIGHT / 2) as u32);
+    int(&mut out, HEIGHT.to_u32());
+    int(&mut out, WIDTH.to_u32());
+    int(&mut out, (WIDTH * HEIGHT / 2).to_u32());
     int(&mut out, 0);
     int(&mut out, 0);
     out.extend_from_slice(&[0; 44]);
@@ -236,9 +236,10 @@ fn block(pixels: &[Rgb; 16]) -> [u8; 8] {
     let mut mask = 0u32;
     if packed[first] != packed[second] {
         for (n, colour) in colours.iter().enumerate() {
-            let nearest = (0..4)
+            let nearest = (0..palette.len())
                 .min_by_key(|&p| distance(*colour, palette[p]))
-                .unwrap_or(0) as u32;
+                .unwrap_or(0)
+                .to_u32();
             mask |= nearest << (2 * n);
         }
     }

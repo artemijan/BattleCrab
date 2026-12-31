@@ -73,7 +73,7 @@ use std::time::{Duration, Instant};
 use crate::game_loop::channel::{GameEvent, GameEventRx};
 use crate::game_loop::world::World;
 use combat::death;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::GameData;
 use network::NetEvent;
 use network::loginlink::CommandTx;
@@ -339,8 +339,8 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
         // attributable: the warning names the slowest steps, and the gauge
         // makes headroom (busy µs against the 100 000 µs budget) graphable.
         let busy = event_work + boundary_start.elapsed();
-        tick_busy_micros().set(busy.as_micros() as u64);
-        tick_busy_micros_total().add(busy.as_micros() as u64);
+        tick_busy_micros().set(busy.as_micros().to_u64());
+        tick_busy_micros_total().add(busy.as_micros().to_u64());
         ticks().incr();
         if busy > TICK_OVERRUN_WARN {
             tick_overruns().incr();

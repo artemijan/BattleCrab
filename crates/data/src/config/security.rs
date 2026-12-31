@@ -26,7 +26,7 @@
 //! any legitimate client.
 
 use commons::config::{IniSection, PropertiesParser};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 #[derive(Debug, Clone)]
 pub struct SecurityConfig {
@@ -98,38 +98,27 @@ impl IniSection for SecurityConfig {
             ),
             max_connections_per_ip: p.get_int("MaxConnectionsPerIP", d.max_connections_per_ip),
             fast_connection_limit: p.get_int("FastConnectionLimit", d.fast_connection_limit),
-            normal_connection_time: i64::from(
-                p.get_int("NormalConnectionTime", d.normal_connection_time as i32),
-            ),
-            fast_connection_time: i64::from(
-                p.get_int("FastConnectionTime", d.fast_connection_time as i32),
-            ),
+            normal_connection_time: p.get_long("NormalConnectionTime", d.normal_connection_time),
+            fast_connection_time: p.get_long("FastConnectionTime", d.fast_connection_time),
             enable_packet_rate_limit: p
                 .get_bool("EnablePacketRateLimit", d.enable_packet_rate_limit),
-            max_packets_per_second: p
-                .get_int("MaxPacketsPerSecond", d.max_packets_per_second as i32)
-                .to_u32(),
+            max_packets_per_second: p.get_number("MaxPacketsPerSecond", d.max_packets_per_second),
             unauthenticated_timeout_ms: p
-                .get_long(
-                    "UnauthenticatedTimeout",
-                    d.unauthenticated_timeout_ms as i64,
-                )
-                .to_u64(),
-            unauthenticated_strikes_before_ban: p
-                .get_int(
-                    "UnauthenticatedStrikesBeforeBan",
-                    d.unauthenticated_strikes_before_ban as i32,
-                )
-                .to_u32(),
-            unauthenticated_strike_window_ms: p
-                .get_long(
-                    "UnauthenticatedStrikeWindow",
-                    d.unauthenticated_strike_window_ms as i64,
-                )
-                .to_u64(),
-            unauthenticated_ban_minutes: p
-                .get_long("UnauthenticatedBanMinutes", d.unauthenticated_ban_minutes)
-                .max(0),
+                .get_number("UnauthenticatedTimeout", d.unauthenticated_timeout_ms),
+            unauthenticated_strikes_before_ban: p.get_number(
+                "UnauthenticatedStrikesBeforeBan",
+                d.unauthenticated_strikes_before_ban,
+            ),
+            unauthenticated_strike_window_ms: p.get_number(
+                "UnauthenticatedStrikeWindow",
+                d.unauthenticated_strike_window_ms,
+            ),
+            // An `i32`, so that the milliseconds of the ban fit an `i64`.
+            unauthenticated_ban_minutes: i64::from(p.get_int(
+                "UnauthenticatedBanMinutes",
+                d.unauthenticated_ban_minutes.to_i32(),
+            ))
+            .max(0),
         }
     }
 }

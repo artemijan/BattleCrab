@@ -16,7 +16,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::players_in_zone;
 use crate::scripts::instances::nightmare_kamaloka::may_enter;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::sm_ids;
 
 pub const TEMPLATE_ID: i32 = 259;

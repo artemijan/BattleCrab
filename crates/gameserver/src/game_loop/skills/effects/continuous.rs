@@ -14,7 +14,7 @@ use super::rolls::calc_skill_mastery;
 use super::schedule_dam_over_time;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::{helpers, skills};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
@@ -566,7 +566,7 @@ fn land_roll_resists(world: &mut World, caster_oid: i32, target_oid: i32, skill:
                 id: skill.id,
                 level: skill.level,
             };
-            let chance = rate as i32;
+            let chance = rate.to_i32();
             let message = if resisted {
                 C1_HAS_RESISTED_S2_CHANCE_WAS_S3::new(target_name, spell, chance)
             } else {

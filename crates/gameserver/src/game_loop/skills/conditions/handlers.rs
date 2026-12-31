@@ -8,6 +8,7 @@ use crate::game_loop::skills::abnormal::flags_of;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use crate::game_loop::{clans, helpers, siege};
+use commons::number::ToNumber;
 use data::model::components;
 use data::model::components::player::{Observing, OlympiadObserver};
 use data::model::inventory::Inventory;
@@ -340,8 +341,8 @@ pub(super) fn can_blink(world: &World, caster: i32, angle: i32, range: i32) -> b
     };
     let heading = crate::game_loop::skills::affect::heading_to_degree(pos.heading).to_radians();
     let turn = std::f64::consts::PI + heading + f64::from(angle).to_radians();
-    let x = pos.x + (turn.cos() * f64::from(range)) as i32;
-    let y = pos.y + (turn.sin() * f64::from(range)) as i32;
+    let x = pos.x + (turn.cos() * f64::from(range)).to_i32();
+    let y = pos.y + (turn.sin() * f64::from(range)).to_i32();
     world
         .geo_of(caster)
         .can_move_to_target(pos.x, pos.y, pos.z, x, y, pos.z)

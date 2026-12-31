@@ -21,7 +21,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::{distance_2d, within_3d};
 use crate::game_loop::space::zones;
 use crate::scripts::ai::bosses::tauti::tauti_warzone::{Attack, cast_something};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const COMMON: i32 = 180;
 const EXTREME: i32 = 181;
@@ -231,7 +231,7 @@ impl QuestScript for OctavisWarzone {
                 .iter()
                 .filter(|&&step| ratio < step)
                 .count();
-            ctx.npc_set_display_effect(npc, effect as i32);
+            ctx.npc_set_display_effect(npc, effect.to_i32());
             return;
         }
         if ctx.npc_var_int(STARTED) == 0 {

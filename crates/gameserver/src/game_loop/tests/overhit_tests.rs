@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop::skills::skill_by_id;
+use commons::number::ToNumber;
 
 use data::model::components::combat::Overhit;
 use data::model::skill::Skill;
@@ -72,7 +73,7 @@ fn wounded_mob(world: &mut World, remaining_hp: f64) -> i32 {
         // Order matters: raise the pool before the current value, or a
         // "healthy" fixture ends up with cur_hp above max_hp and dies anyway.
         let v = world.vitals_mut(NPC_OID);
-        v.max_hp = v.max_hp.max(remaining_hp.ceil() as i32);
+        v.max_hp = v.max_hp.max(remaining_hp.ceil().to_i32());
         v.cur_hp = remaining_hp;
     }
     // The killer needs a damage share to be rewarded at all.
@@ -153,7 +154,7 @@ fn overhit_bonus_is_capped_at_25_percent() {
 
     assert!(with_overhit > plain, "the bonus was paid");
     assert!(
-        with_overhit as f64 <= plain as f64 * 1.25 + 1.0,
+        with_overhit.to_f64() <= plain.to_f64() * 1.25 + 1.0,
         "capped at +25% ({with_overhit} vs base {plain})"
     );
 }

@@ -6,6 +6,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::npc;
 use crate::game_loop::servitor;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::arena_events::ArenaReward;
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};
@@ -90,22 +91,23 @@ pub(super) fn send_page(
 /// Pays one reward. −100 (PA points) belongs to the PC Café, which is not
 /// ported; no arena pays it.
 pub(super) fn pay(world: &mut World, player: i32, reward: ArenaReward, amount: i64) {
+    let points = amount.to_i32();
     match reward.item_id {
         -200 => {
             let clan = crate::game_loop::clans::clan_of_or_zero(world, player);
             if clan != 0 {
-                crate::game_loop::clans::add_clan_reputation(world, clan, amount as i32);
+                crate::game_loop::clans::add_clan_reputation(world, clan, points);
             }
         }
         -300 => {
             crate::game_loop::siege::set_fame_clamped(world, player, |fame| {
-                fame.saturating_add(amount as i32)
+                fame.saturating_add(points)
             });
             helpers::send_sm_to_player(
                 world,
                 player,
                 sm_ids::YOU_HAVE_ACQUIRED_S1_FAME,
-                &[SmParam::Int(amount as i32)],
+                &[SmParam::Int(points)],
             );
             crate::game_loop::character::player_info::send_user_info(world, player);
         }

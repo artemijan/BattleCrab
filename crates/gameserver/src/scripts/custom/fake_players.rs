@@ -7,7 +7,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::npc::fake_player;
 use crate::game_loop::npc::fake_player::PVP_FLAGGING_STOP_TASK;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// `PvpFlaggingStopTask` ("TODO: Move it to Creature"): a fake player that
 /// struck a playable stays flagged (script value 1) while its target is a

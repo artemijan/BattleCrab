@@ -71,7 +71,7 @@ pub fn enchant_result(
     w.write_i32(enchant_level);
     // The item's enchant options, each written as a short.
     for option in options {
-        w.write_i16(option as i16);
+        w.write_short(option);
     }
     w.into_bytes()
 }

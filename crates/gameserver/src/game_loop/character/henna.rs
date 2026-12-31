@@ -23,6 +23,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::character::inventory::{adena, send_inventory_item_list};
 use crate::game_loop::helpers::{is_gm, player_of, send_action_failed, send_to_client as send};
 use crate::game_loop::items::item_skills;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::class_names::class_level;
@@ -59,7 +60,7 @@ fn empty_slots_for(class_id: i32, slots: &components::skills::HennaSlots) -> i32
         n if n > 1 => 3,
         _ => 0,
     };
-    (total - slots.worn() as i32).max(0)
+    (total - slots.worn().to_i32()).max(0)
 }
 
 fn slots_of(world: &World, oid: i32) -> [Option<i32>; 4] {
@@ -585,7 +586,7 @@ pub(crate) fn henna_info_packet(
 ) -> Vec<u8> {
     let data = &world.data;
     let sums = data.hennas.stat_sums(&slots.0);
-    let wire = HENNA_STAT_ORDER.map(|s| sums.get(s) as i16);
+    let wire = HENNA_STAT_ORDER.map(|s| sums.get(s).to_i16());
     let allowed = |id: i32| {
         data.hennas
             .get(id)
@@ -672,7 +673,8 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
             player.level,
             Some(inventory),
             mods,
-        ) as i32;
+        )
+        .to_i32();
         vitals.max_mp = data::model::max_vitals::calc_max_mp(
             &world.data,
             &t,
@@ -680,7 +682,8 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
             player.level,
             Some(inventory),
             mods,
-        ) as i32;
+        )
+        .to_i32();
         vitals.cur_hp = vitals.cur_hp.min(f64::from(vitals.max_hp));
         vitals.cur_mp = vitals.cur_mp.min(f64::from(vitals.max_mp));
     }
@@ -741,7 +744,7 @@ fn stat_preview(world: &World, oid: i32, sign: i32) -> Option<StatPreview> {
         .get_component::<components::stats::BaseStats>(&oid)
         .copied()?;
     let worn = worn_stat_sums(world, oid);
-    Some(HENNA_STAT_ORDER.map(|s| (base.get(s), (base.get(s) + sign * worn.get(s)) as i16)))
+    Some(HENNA_STAT_ORDER.map(|s| (base.get(s), (base.get(s) + sign * worn.get(s)).to_i16())))
 }
 
 /// Java `Player.setClassId`'s "Remove class permitted hennas" block: slots 1-4,

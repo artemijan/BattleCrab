@@ -25,6 +25,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::{
     self as q10751, ERTHEIA, TOP_CENTER, transfer, tutorial_bypass,
 };
+use commons::number::ToNumber;
 
 pub const QUEST_NAME: &str = "Q10752_WindsOfFateAPromise";
 
@@ -242,10 +243,10 @@ impl QuestScript for Q10752WindsOfFateAPromise {
                         TOP_CENTER,
                         5000,
                     );
-                    let now = (commons::util::now_millis() / 1000) as i32;
-                    if now >= ctx.get_int(GHOST_UNTIL_VAR) {
+                    let now = commons::util::now_millis() / 1000;
+                    if now >= i64::from(ctx.get_int(GHOST_UNTIL_VAR)) {
                         ctx.add_spawn(GHOST_OF_VON_HELLMAN, GHOST_SPAWN_LOC, true, GHOST_MS, 0);
-                        let until = now + (GHOST_MS / 1000) as i32;
+                        let until = now + (GHOST_MS / 1000).to_i64();
                         ctx.set_var(GHOST_UNTIL_VAR, until.to_string());
                     }
                     return Some(event.to_string());

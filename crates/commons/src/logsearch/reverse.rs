@@ -5,6 +5,7 @@
 //! line comes back whole and exactly once, and a search pattern can never be
 //! missed for having been split across two reads.
 
+use crate::number::ToNumber;
 use std::io::{Read, Seek, SeekFrom};
 
 /// Production chunk size. Big enough that a typical day's file is a few
@@ -72,7 +73,7 @@ impl<R: Read + Seek> ReverseLines<R> {
                 return Ok((!carry.is_empty()).then_some((0, carry)));
             }
             let start = self.pos.saturating_sub(self.chunk as u64);
-            let mut buf = vec![0u8; (self.pos - start) as usize];
+            let mut buf = vec![0u8; (self.pos - start).to_usize()];
             self.reader.seek(SeekFrom::Start(start))?;
             self.reader.read_exact(&mut buf)?;
             self.bytes_read += buf.len() as u64;

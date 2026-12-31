@@ -15,6 +15,7 @@ use crate::game_loop::skills::effects::apply_skill_effects;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::stats::Vitals;
 use data::model::skill::Skill;
@@ -56,7 +57,7 @@ pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, c
             return;
         }
         vitals.cur_mp -= f64::from(skill.mp_per_channeling);
-        let mp = vitals.cur_mp as i32;
+        let mp = vitals.cur_mp.to_i32();
         if let Some(cid) = client_id {
             send_to_client(
                 world,
@@ -228,7 +229,8 @@ fn apply_channeled_skill(world: &mut World, channelizer: i32, target: i32, skill
         .channelized
         .get(&target)
         .and_then(|m| m.get(&channeled_id))
-        .map_or(0, std::collections::HashSet::len) as i32;
+        .map_or(0, std::collections::HashSet::len)
+        .to_i32();
     let level = count.min(world.data.skill_data.max_level(channeled_id));
     if level <= 0 {
         return;

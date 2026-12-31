@@ -12,7 +12,7 @@
 
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::npc::npc_template;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use tracing::warn;
 
 use crate::game_loop::character::inventory;
@@ -507,9 +507,9 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
             return;
         }
         // Java: per-item price with tax first, then multiply by the count.
-        let price = (unit_price as f64
+        let price = (unit_price.to_f64()
             * (1.0 + castle_tax_rate + f64::from(product.base_tax) / 100.0))
-            as i64;
+            .to_i64();
         sub_total += line.count * price;
         if sub_total > world.cfg.character.max_adena {
             punish_too_dear(world, player);
@@ -603,7 +603,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
     // whose tax zone the merchant stands in takes its cut, after the buyer has
     // already paid the taxed price.
     if let Some(m) = merchant {
-        handle_tax_payment(world, m, (sub_total as f64 * castle_tax_rate) as i64);
+        handle_tax_payment(world, m, (sub_total.to_f64() * castle_tax_rate).to_i64());
     }
 
     let refund_items = refund_items_of(world, player);

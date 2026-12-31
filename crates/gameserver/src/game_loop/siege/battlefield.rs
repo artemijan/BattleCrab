@@ -6,7 +6,7 @@ use crate::game_loop::npc::npc_template;
 use crate::game_loop::npc::spawn::spawn_and_show;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::player::AdvancedHeadquarter;
 use data::model::components::space::Position;

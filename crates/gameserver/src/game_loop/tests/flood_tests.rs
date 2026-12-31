@@ -279,7 +279,7 @@ fn a_flood_of_clan_searches_is_cut_off() {
     let mut rx = ingame_player(&mut world, 1, 5012, 0, 0, 0);
     let mut w = PacketWriter::new();
     w.write_u8(cop::EX_PACKET);
-    w.write_i16(exop::REQUEST_PLEDGE_DRAFT_LIST_SEARCH as i16);
+    w.write_i16(exop::REQUEST_PLEDGE_DRAFT_LIST_SEARCH.cast_signed());
     w.write_i32(0);
     w.write_i32(107);
     w.write_i32(0);

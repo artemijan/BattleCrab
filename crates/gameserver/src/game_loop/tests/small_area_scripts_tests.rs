@@ -8,6 +8,7 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
     PLAYER, SPOT, complete, npc_here, open_chat, ti_world, undying_world, unhurt_world,
 };
+use commons::number::ToNumber;
 use data::model::components::combat::Immobilized;
 use data::model::components::player::AdminFlags;
 use data::model::npc::Npc;
@@ -588,7 +589,7 @@ fn alexandria_draws_by_the_listed_chances() {
     .into_iter()
     .enumerate()
     {
-        give_item(&mut world, PLAYER, 999_500 + i as i32, id, count);
+        give_item(&mut world, PLAYER, 999_500 + i.to_i32(), id, count);
     }
     world.force_roll(700);
     event(&mut world, alexandria, "Alexandria", "littleDevil");

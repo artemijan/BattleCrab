@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop::clans::contribution;
+use commons::number::ToNumber;
 use data::model::clan::MemberContribution;
 use data::model::clan::{
     CLAN_CONTRIBUTION, CLAN_CONTRIBUTION_PREVIOUS, CLAN_CONTRIBUTION_REWARDED_COUNT,
@@ -138,7 +139,7 @@ fn rank_lists_online_and_offline_members() {
         assert_eq!(r.read_u8(), Some(cycle));
         assert_eq!(r.read_i32(), Some(3), "cycle {cycle}");
         for (i, score) in scores.into_iter().enumerate() {
-            assert_eq!(r.read_i32(), Some(i as i32 + 1), "cycle {cycle}");
+            assert_eq!(r.read_i32(), Some(i.to_i32() + 1), "cycle {cycle}");
             let name = r.read_string().unwrap();
             assert_eq!(name.chars().count(), 24, "{name:?}");
             let _pledge = r.read_i32().unwrap();

@@ -9,6 +9,7 @@ use super::unsummon;
 use crate::game_loop::character::inventory;
 use crate::game_loop::space::position;
 use crate::game_loop::{helpers, npc};
+use commons::number::ToNumber;
 use data::model::components;
 
 use crate::game_loop::time::TICKS_PER_SECOND;
@@ -234,7 +235,7 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
     // had this run's 5 s taken off (`_lifeTimeRemaining -= usedtime` heads
     // `run()`), so the bar reads one tick less than the time actually left.
     if link.life_time_secs > 0 {
-        let counter = super::remaining_life_ms(world, &link) - (LIFE_TICK_SECS as i32) * 1000;
+        let counter = super::remaining_life_ms(world, &link) - LIFE_TICK_SECS.to_i32() * 1000;
         helpers::send_to_player(
             world,
             owner,

@@ -2,6 +2,7 @@
 
 use super::opcodes;
 use commons::network::{Opcode, PacketWriter};
+use commons::number::ToNumber;
 
 use super::sm_ids;
 use crate::enter_world::write_item_entry;
@@ -50,7 +51,7 @@ impl MailListView {
 pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_RECEIVED_POST_LIST.writer();
     w.write_i32(now_seconds);
-    w.write_i32(mails.len() as i32);
+    w.write_i32(mails.len().to_i32());
     for m in mails {
         w.write_i32(m.mail_type);
         let commission = if m.mail_type == MailType::CommissionItemSold.id() {
@@ -71,8 +72,8 @@ pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> V
         w.write_i32(i32::from(m.returned));
         w.write_i32(0); // SysString slot, unused
     }
-    w.write_i32(MESSAGE_FEE as i32);
-    w.write_i32(MESSAGE_FEE_PER_SLOT as i32);
+    w.write_i32(MESSAGE_FEE.to_i32());
+    w.write_i32(MESSAGE_FEE_PER_SLOT.to_i32());
     w.into_bytes()
 }
 
@@ -81,7 +82,7 @@ pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> V
 pub fn ex_show_sent_post_list(now_seconds: i32, mails: &[MailListView]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_SENT_POST_LIST.writer();
     w.write_i32(now_seconds);
-    w.write_i32(mails.len() as i32);
+    w.write_i32(mails.len().to_i32());
     for m in mails {
         m.write_summary(&mut w);
         w.write_i32(1);
@@ -94,7 +95,7 @@ pub fn ex_show_sent_post_list(now_seconds: i32, mails: &[MailListView]) -> Vec<u
 /// The item block both "read a mail" packets share: the standard item entry
 /// followed by a repeat of the object id.
 fn write_attachments(w: &mut PacketWriter, items: &[(&ItemInstance, &ItemTemplate)]) {
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     for (item, template) in items {
         write_item_entry(w, item, template, false);
         w.write_i32(item.object_id);
@@ -194,9 +195,9 @@ pub fn ex_reply_post_item_list(
 ) -> Vec<u8> {
     let mut w = opcodes::EX_REPLY_POST_ITEM_LIST.writer();
     w.write_u8(send_type);
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     if send_type == 2 {
-        w.write_i32(items.len() as i32);
+        w.write_i32(items.len().to_i32());
         for (item, template) in items {
             crate::enter_world::write_item_row(&mut w, item, template, false, owner);
         }
@@ -210,7 +211,7 @@ pub fn ex_reply_post_item_list(
 pub fn ex_change_post_state(received_board: bool, message_ids: &[i32], change_id: i32) -> Vec<u8> {
     let mut w = opcodes::EX_CHANGE_POST_STATE.writer();
     w.write_i32(i32::from(received_board));
-    w.write_i32(message_ids.len() as i32);
+    w.write_i32(message_ids.len().to_i32());
     for id in message_ids {
         w.write_i32(*id);
         w.write_i32(change_id);

@@ -18,6 +18,7 @@
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
+use commons::number::ToNumber;
 
 const COMMON: i32 = 218;
 const EXTREME: i32 = 219;
@@ -226,7 +227,7 @@ impl QuestScript for TautiWarzone {
             CAST => cast_something(ctx, &AXE_ATTACKS),
             SPAWN_AXE => {
                 let [x, y, z, heading] =
-                    AXE_LOCATION.map(|key| ctx.instance_param(world, key) as i32);
+                    AXE_LOCATION.map(|key| ctx.instance_param(world, key).to_i32());
                 let tauti = if template == EXTREME {
                     TAUTI_EXTREME_AXE
                 } else {

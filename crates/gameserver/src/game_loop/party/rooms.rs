@@ -15,7 +15,7 @@ use crate::game_loop::helpers::{
     get_others_in_matching_room, player_and_fields, send_sm_to_player as send_sm,
     send_to_player as send,
 };
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components;
 use data::model::components::social::{PartyRef, TransactionKind};
 // Called on every room membership change, because Java's
@@ -246,12 +246,13 @@ fn send_room_list(world: &World, player: i32, filter: RoomLevelFilter, location:
         server_packets::list_party_waiting(
             total,
             &rows,
-            world.parties.len() as i32,
-            world
+            world.parties.len().to_i32(),
+            (world
                 .parties
                 .values()
                 .map(|p| p.members.len())
-                .sum::<usize>() as i32,
+                .sum::<usize>())
+            .to_i32(),
         ),
     );
 }

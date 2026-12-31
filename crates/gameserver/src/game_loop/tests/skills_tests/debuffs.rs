@@ -2,6 +2,7 @@
 //! burst, and the damage block.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// A single-target debuff (Decrease Speed 1160) rolls once to land. Against the
 /// level-5 test mob the rate constrains to the 90 cap: a roll of 0 is below it,
@@ -12,8 +13,8 @@ use super::*;
 #[test]
 fn a_single_target_debuff_lands_or_is_resisted_and_reports_it() {
     use model::components::stats::Speeds;
-    let landed = S1_LANDED_ON_C2_CHANCE_WAS_S3::ID as i16;
-    let resisted = C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID as i16;
+    let landed = S1_LANDED_ON_C2_CHANCE_WAS_S3::ID.to_i16();
+    let resisted = C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID.to_i16();
 
     for (roll, run_speed, said) in [(0, 96.0, landed), (90, 120.0, resisted)] {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -48,7 +49,8 @@ fn chances_resisted(
 ) -> Vec<i32> {
     world.force_rolls([95]); // a losing land roll
     effects::apply_skill_effects(world, 3001, target, skill);
-    let resisted = |p: &&Vec<u8>| sysmsg_id(p) == Some(C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID as i16);
+    let resisted =
+        |p: &&Vec<u8>| sysmsg_id(p) == Some(C1_HAS_RESISTED_S2_CHANCE_WAS_S3::ID.to_i16());
     let sent = drain(a_rx);
     let chances = sent.iter().filter(resisted);
     chances.filter_map(|p| sysmsg_int(p)).collect()

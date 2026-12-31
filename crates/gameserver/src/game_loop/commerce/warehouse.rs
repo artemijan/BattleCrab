@@ -16,7 +16,7 @@ use crate::game_loop::helpers::{player_and_fields, player_of, send_sm_bare_to_cl
 use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::components::commerce::ActiveWarehouse;
@@ -204,10 +204,11 @@ pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
     let Some((player_oid, tgt)) = opening_window(world, client_id) else {
         return;
     };
-    let inv_size = world
+    let inv_size = (world
         .objects
         .get_component::<Inventory>(&player_oid)
-        .map_or(0, |i| i.items().len()) as i32;
+        .map_or(0, |i| i.items().len()))
+    .to_i32();
     let Some(container) = container_ref(world, player_oid, tgt) else {
         return;
     };
@@ -363,7 +364,7 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     }
     // The fee: 30 adena per line ("Freight price from config or normal price
     // per item slot (30)"), payable from adena that is not being deposited.
-    let fee = pkt.items.len() as i64 * 30;
+    let fee = pkt.items.len().to_i64() * 30;
     let mut current_adena = inventory::adena(world, player_oid);
     // Java's "Item Max Limit Check": count the slots this deposit needs — one
     // per unit for a non-stackable, one for a stackable the warehouse doesn't
@@ -395,7 +396,9 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
         }
     }
     let limit = warehouse_limit(world, player_oid, tgt);
-    let used = container_ref(world, player_oid, tgt).map_or(0, |c| c.items().len()) as i64;
+    let used = container_ref(world, player_oid, tgt)
+        .map_or(0, |c| c.items().len())
+        .to_i64();
     if used + slots > i64::from(limit) {
         send_sm_bare_to_client(
             world,
@@ -476,7 +479,8 @@ fn warehouse_limit(world: &World, player_oid: i32, tgt: WhTarget) -> i32 {
                     m,
                     data::model::stats::Stat::StoragePrivate,
                     f64::from(base),
-                ) as i32
+                )
+                .to_i32()
             })
         }
     }
@@ -545,14 +549,18 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
             );
             return;
         };
-        weight += count
-            * world
-                .data
-                .item_data
-                .get(item.item_id)
-                .map_or(0, |t| i64::from(t.weight));
-        slots +=
-            crate::game_loop::stats::weight::slots_needed(world, player_oid, item.item_id, count);
+        let unit_weight = world
+            .data
+            .item_data
+            .get(item.item_id)
+            .map_or(0, |t| i64::from(t.weight));
+        weight = weight.saturating_add(count.saturating_mul(unit_weight));
+        slots = slots.saturating_add(crate::game_loop::stats::weight::slots_needed(
+            world,
+            player_oid,
+            item.item_id,
+            count,
+        ));
     }
     if !crate::game_loop::stats::weight::validate_capacity(world, player_oid, slots) {
         send_sm_bare_to_client(world, client_id, sp::sm_ids::YOUR_INVENTORY_IS_FULL);
@@ -953,8 +961,8 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     // preview of their rows, and `AddFreightItems` checks again with the rows.
     let slots = destination_slots(world, recipient, preview.as_deref(), &moving);
     let held = freight_of(world, recipient)
-        .map(|f| f.items().len() as i32)
-        .or(preview.as_ref().map(|ids| ids.len() as i32))
+        .map(|f| f.items().len().to_i32())
+        .or(preview.as_ref().map(|ids| ids.len().to_i32()))
         .unwrap_or(0);
     if held + slots > world.cfg.character.freight_slots {
         send_sm_bare_to_client(
@@ -964,7 +972,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         );
         return;
     }
-    let fee = i64::from(world.cfg.character.freight_price) * moving.len() as i64;
+    let fee = i64::from(world.cfg.character.freight_price) * moving.len().to_i64();
     let adena_after_send: i64 = world
         .objects
         .get_component::<Inventory>(&player_oid)
@@ -1121,7 +1129,8 @@ fn freight_of(world: &World, owner: i32) -> Option<&Inventory> {
 }
 
 /// `RequestPackageSend`'s body: the recipient's object id, then `(objectId,
-/// count)` pairs.
+/// count)` pairs. A count below 1 drops the send: a line of 0 would leave an
+/// empty copy of the item, enchant and all, in the freight.
 fn read_package_send(body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
     let mut r = commons::network::PacketReader::new(body);
     let recipient = r.read_i32()?;
@@ -1130,7 +1139,8 @@ fn read_package_send(body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
         return None;
     }
     let lines = network::client_packets::items::read_item_lines(&mut r, count)?;
-    Some((recipient, lines))
+    let all_counted = lines.iter().all(|&(_, count)| count > 0);
+    all_counted.then_some((recipient, lines))
 }
 
 /// The account's other characters (Java `Player.getAccountChars()`), snapshotted
@@ -1158,7 +1168,7 @@ fn destination_slots(
         Some(f) => f.count_of(item_id) > 0,
         None => preview.is_some_and(|ids| ids.contains(&item_id)),
     };
-    let mut slots = 0;
+    let mut slots = 0i32;
     for &(_, item_id, count, _) in moving {
         if item_id == ADENA_ID {
             continue;
@@ -1169,9 +1179,9 @@ fn destination_slots(
             .get(item_id)
             .is_some_and(|t| t.is_stackable);
         if !stackable {
-            slots += count as i32;
+            slots = slots.saturating_add(count.to_i32());
         } else if !holds(item_id) {
-            slots += 1;
+            slots = slots.saturating_add(1);
         }
     }
     slots

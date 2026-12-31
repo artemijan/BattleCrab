@@ -14,7 +14,7 @@
 use crate::game_loop::npc::ai::notices_target;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q00195_seven_signs_secret_ritual_of_the_priests as q00195;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::sm_ids;
 
 pub const TEMPLATE_ID: i32 = 111;
@@ -99,7 +99,7 @@ impl QuestScript for SsqSanctumOfTheLordsOfDawn {
             return;
         }
         ctx.set_instance_param(instance_id, "guards", 1);
-        for point in 0..SAVE_POINT.len() as i32 {
+        for point in 0..SAVE_POINT.len().to_i32() {
             for npc in ctx.spawn_instance_group(instance_id, &format!("save_point{}", point + 1)) {
                 ctx.set_npc_script_value_of(npc, point);
             }

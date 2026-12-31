@@ -2,7 +2,7 @@
 
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use super::{SCARLET1, instance_members, var_oid};
 use crate::game_loop::scheduler::ScheduledTask;
@@ -32,7 +32,7 @@ pub(super) fn arm_scarlet_ai(world: &mut World, instance_id: i32) {
     let retarget = world.tick + ms_to_ticks(RETARGET_MS);
     world
         .instances
-        .set_var(instance_id, "scarletRetargetAt", retarget as i64);
+        .set_var(instance_id, "scarletRetargetAt", retarget.to_i64());
     schedule_scarlet(world, instance_id);
 }
 
@@ -56,12 +56,12 @@ pub(crate) fn handle_scarlet_skill(world: &mut World, instance_id: i32) {
         world.instances.set_var(instance_id, "scarletAi", 0);
         return;
     }
-    if world.tick as i64 >= world.instances.get_var(instance_id, "scarletRetargetAt") {
+    if world.tick.to_i64() >= world.instances.get_var(instance_id, "scarletRetargetAt") {
         world.instances.set_var(instance_id, "scarletTarget", 0);
         let next = world.tick + ms_to_ticks(RETARGET_MS);
         world
             .instances
-            .set_var(instance_id, "scarletRetargetAt", next as i64);
+            .set_var(instance_id, "scarletRetargetAt", next.to_i64());
     }
     scarlet_skill_ai(world, instance_id, scarlet);
     schedule_scarlet(world, instance_id);
@@ -103,7 +103,7 @@ fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
     }
     let kept = world.instances.get_var(instance_id, "scarletSkill");
     let (id, level) = if kept != 0 {
-        ((kept / 100) as i32, (kept % 100) as i32)
+        ((kept / 100).to_i32(), (kept % 100).to_i32())
     } else {
         pick_daemon_skill(world, instance_id, npc_id)
     };
@@ -164,12 +164,12 @@ pub(crate) fn pick_daemon_skill(world: &mut World, instance_id: i32, npc_id: i32
         } else if ranged_ready && world.roll(100) < 10 {
             world
                 .instances
-                .set_var(instance_id, "scarletRanged", world.tick as i64);
+                .set_var(instance_id, "scarletRanged", world.tick.to_i64());
             (DAEMON_FIELD, 1)
         } else if ranged_ready && world.roll(100) < 10 {
             world
                 .instances
-                .set_var(instance_id, "scarletRanged", world.tick as i64);
+                .set_var(instance_id, "scarletRanged", world.tick.to_i64());
             (DAEMON_MORPH, 1)
         } else if world.roll(100) < 2 {
             (YOKE_OF_SCARLET, 1)

@@ -19,7 +19,7 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
 use crate::game_loop::{items, quests};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::kinds::ActionType;
 use data::model::components::commerce::GroundItem;
 use data::model::components::social::PartyRef;
@@ -250,7 +250,11 @@ pub(crate) fn ground_item_view(world: &World, oid: i32) -> Option<GroundItemView
         enchant: g.enchant,
         augmented: g.carried.is_some_and(|c| c.is_augmented()),
         special_abilities: g.carried.map_or(0, |c| {
-            c.ensoul_options.iter().filter(|&&id| id != 0).count() as u8
+            c.ensoul_options
+                .iter()
+                .filter(|&&id| id != 0)
+                .count()
+                .to_u8()
         }),
     })
 }
@@ -1389,7 +1393,7 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[db::GroundItemRow]) -> 
             && let Some(delay_secs) = auto_destroy_delay(world, row.item_id, DropSource::Npc)
         {
             let elapsed_ms = (now - drop_time_ms).max(0);
-            let remaining_ms = (delay_secs as i64 * 1000 - elapsed_ms).max(0);
+            let remaining_ms = (delay_secs.to_i64() * 1000 - elapsed_ms).max(0);
             world.scheduler.schedule(
                 autodestroy_sweep_tick(world.tick + data::model::ticks::ms_to_ticks(remaining_ms)),
                 ScheduledTask::GroundItemDecay {

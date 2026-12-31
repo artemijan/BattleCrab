@@ -11,6 +11,7 @@
 //! someone's chat is exactly the kind of action that needs attribution
 //! (DASHBOARD.md §16.5).
 
+use commons::number::ToNumber;
 use std::sync::Arc;
 
 use axum::extract::{Query, State};
@@ -116,7 +117,7 @@ fn resolve(
         limit: q.limit.unwrap_or(DEFAULT_LIMIT),
         cursor: q.cursor.clone(),
         max_bytes: bounds.max_bytes,
-        timeout_ms: bounds.deadline.as_millis() as u64,
+        timeout_ms: bounds.deadline.as_millis().to_u64(),
     };
     let (query, bounds) = request.validate().map_err(ApiError::BadRequest)?;
     Ok((request, query, bounds))

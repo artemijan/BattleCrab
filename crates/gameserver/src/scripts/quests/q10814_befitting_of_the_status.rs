@@ -11,6 +11,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Completed, Created},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::number::ToNumber;
 use std::fmt::Write as _;
 
 const GALLADUCCI: i32 = 30097;
@@ -119,7 +120,7 @@ impl QuestScript for Q10814BefittingOfTheStatus {
                     return Some("no-item.html".to_string());
                 }
                 ctx.take_items(item, 1);
-                let brought = given.len() as i32 + 1;
+                let brought = given.len().to_i32() + 1;
                 ctx.set_var(&format!("slot{brought}"), item.to_string());
                 // Java's `setCond(cond + 1)`: no step sound.
                 ctx.set_cond(brought + 1, false);

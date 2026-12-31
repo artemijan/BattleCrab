@@ -8,6 +8,7 @@ use commons::network::{
     Field::{self, I32, I64, Str, U8},
     Opcode, PacketReader,
 };
+use commons::number::ToNumber;
 
 use super::SessionKey;
 
@@ -19,7 +20,7 @@ use super::SessionKey;
 pub fn blowfish_key(blowfish_key: &[u8], modulus: &RsaPublicModulus) -> Vec<u8> {
     let encrypted = modulus.encrypt_raw(blowfish_key);
     let mut w = 0x00_u8.writer();
-    w.write_i32(encrypted.len() as i32);
+    w.write_i32(encrypted.len().to_i32());
     w.write_bytes(&encrypted);
     w.into_bytes()
 }
@@ -37,14 +38,14 @@ pub fn auth_request(
     hosts: &[(String, String)], // (subnet, host)
 ) -> Vec<u8> {
     let mut w = 0x01_u8.writer();
-    w.write_u8(id.cast_unsigned() as u8);
+    w.write_byte(id);
     w.write_u8(u8::from(accept_alternate));
     w.write_u8(u8::from(reserve_host));
-    w.write_i16(port as i16);
+    w.write_i16(port.cast_signed());
     w.write_i32(max_players);
-    w.write_i32(hexid.len() as i32);
+    w.write_i32(hexid.len().to_i32());
     w.write_bytes(hexid);
-    w.write_i32(hosts.len() as i32);
+    w.write_i32(hosts.len().to_i32());
     for (subnet, host) in hosts {
         w.write_string(subnet);
         w.write_string(host);
@@ -72,8 +73,9 @@ fn counted<'a>(
     rows: impl ExactSizeIterator<Item = Field<'a>>,
 ) -> Vec<u8> {
     let mut fields = head.to_vec();
-    fields.push(U8(rows.len() as u8));
-    fields.extend(rows);
+    fields.push(U8(rows.len().to_u8()));
+    // No more than the byte can count.
+    fields.extend(rows.take(255));
     opcode.packet(&fields)
 }
 
@@ -102,7 +104,7 @@ pub fn change_password(account: &str, character: &str, old: &str, new: &str) -> 
 #[must_use]
 pub fn player_in_game(accounts: &[String]) -> Vec<u8> {
     let mut w = 0x02_u8.writer();
-    w.write_i16(accounts.len() as i16);
+    w.write_i16(accounts.len().to_i16());
     for a in accounts {
         w.write_string(a);
     }
@@ -138,13 +140,7 @@ pub fn player_auth_request(account: &str, key: &SessionKey) -> Vec<u8> {
 /// `ServerStatus` (0x06): a list of (attribute id, value) pairs.
 #[must_use]
 pub fn server_status(attributes: &[(i32, i32)]) -> Vec<u8> {
-    let mut w = 0x06_u8.writer();
-    w.write_i32(attributes.len() as i32);
-    for (id, value) in attributes {
-        w.write_i32(*id);
-        w.write_i32(*value);
-    }
-    w.into_bytes()
+    0x06_u8.rows(attributes, |&(id, value)| [I32(id), I32(value)])
 }
 
 /// `ReplyCharacters` (0x08): character count on this server + deletion times.

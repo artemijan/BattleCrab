@@ -2,7 +2,7 @@
 //! the client wants it listed in, augmentation and multisell.
 
 use commons::network::PacketReader;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// Port of `clientpackets/UseItem` (`cdc`): the target item's object id, plus
 /// a ctrl-pressed flag (used for split-stack prompts — not needed while gear
@@ -174,7 +174,7 @@ impl MultiSellChoose {
         // a negative count is Java's `NegativeArraySizeException`, so the
         // packet is dropped.
         let read_ids = |r: &mut PacketReader| -> Option<Vec<i32>> {
-            let count = usize::try_from(r.read_u8()? as i8).ok()?;
+            let count = usize::try_from(r.read_u8()?.cast_signed()).ok()?;
             (0..count).map(|_| r.read_i32()).collect()
         };
         let ensoul_options = read_ids(&mut r)?;
@@ -239,12 +239,12 @@ mod tests {
     fn save_inventory_order_reads_the_claimed_pairs_up_to_the_limit() {
         const LIMIT: usize = RequestSaveInventoryOrder::LIMIT;
         let few = [(1000, 0), (1001, 2), (1002, 1)];
-        let many: Vec<_> = (0..LIMIT as i32 + 10).map(|i| (2000 + i, i)).collect();
+        let many: Vec<_> = (0..LIMIT.to_i32() + 10).map(|i| (2000 + i, i)).collect();
         for (case, claimed, sent, want) in [
             ("three pairs", 3, &few[..], Some(&few[..])),
             (
                 "over the limit",
-                many.len() as i32,
+                many.len().to_i32(),
                 &many[..],
                 Some(&many[..LIMIT]),
             ),

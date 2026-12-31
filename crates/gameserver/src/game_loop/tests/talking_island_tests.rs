@@ -436,7 +436,7 @@ fn q10362_ten_of_each() {
     // Round 6: through cond 0, as Java's `setCond(0)`: step 2 shows skipped.
     assert_eq!(
         quest_var_int(&world, PLAYER, Q10362, "__compltdStateFlags"),
-        0x8000_0005u32 as i32
+        0x8000_0005u32.cast_signed()
     );
     event(&mut world, chesha, Q10362, "33449-03.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10362), Some(3), "F81");
@@ -479,7 +479,7 @@ fn q10363_to_q10366_through_the_ruins() {
     assert_eq!(quest_cond(&world, PLAYER, Q10364), Some(3));
     assert_eq!(
         quest_var_int(&world, PLAYER, Q10364, FLAGS),
-        0x8000_0005u32 as i32
+        0x8000_0005u32.cast_signed()
     );
     event(&mut world, dep, Q10364, "33453-04.html");
     assert!(quest_completed(&world, PLAYER, Q10364));
@@ -493,7 +493,7 @@ fn q10363_to_q10366_through_the_ruins() {
     assert_eq!(quest_cond(&world, PLAYER, Q10365), Some(2));
     assert_eq!(
         quest_var_int(&world, PLAYER, Q10365, FLAGS),
-        0x8000_0003u32 as i32
+        0x8000_0003u32.cast_signed()
     );
     event(&mut world, sebion, Q10365, "32978-02.html");
     assert!(quest_completed(&world, PLAYER, Q10365));

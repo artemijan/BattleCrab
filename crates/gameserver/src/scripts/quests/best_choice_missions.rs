@@ -14,6 +14,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10566_best_choice::{MIN_LEVEL, QUEST_NAME as BEST_CHOICE};
+use commons::number::ToNumber;
 use data::model::inventory::{Inventory, ItemInstance};
 use network::server_packets::quest_sounds;
 
@@ -182,7 +183,7 @@ impl Mission {
 
     /// The cond at which the work is done.
     fn done(&self) -> i32 {
-        self.talk.len() as i32
+        self.talk.len().to_i32()
     }
 
     /// A button that hands out practice gear, or moves the mission on.

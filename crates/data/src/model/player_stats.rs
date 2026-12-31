@@ -4,6 +4,7 @@
 
 use crate::GameData;
 use crate::player_template::PlayerTemplate;
+use commons::number::ToNumber;
 
 use super::Player;
 use super::components::stats::{BaseStats, CombatStats, Speeds, StatModifiers};
@@ -467,7 +468,8 @@ impl Player {
             ),
             1.0,
             cap(caps.max_p_atk_speed),
-        ) as i32;
+        )
+        .to_i32();
         combat.m_atk_spd = validate(
             mods,
             Stat::MagicAttackSpeed,
@@ -478,7 +480,8 @@ impl Player {
             ),
             1.0,
             cap(caps.max_m_atk_speed),
-        ) as i32;
+        )
+        .to_i32();
 
         // P/MCritRateFinalizer (in per-mille, ×10). Only the *physical* rate
         // goes through `calcWeaponBaseValue` (the weapon replaces the base, and
@@ -539,12 +542,14 @@ impl Player {
             mods,
             Stat::AccuracyCombat,
             f64::from(base.dex).sqrt() * 5.0 + level + acc_ev_step + eq.accuracy + eq.body_accuracy,
-        ) as i32;
+        )
+        .to_i32();
         combat.magic_accuracy = finalize(
             mods,
             Stat::AccuracyMagic,
             f64::from(base.wit).sqrt() * 3.0 + level * 2.0 + eq.magic_accuracy + eq.body_accuracy,
-        ) as i32;
+        )
+        .to_i32();
         // `PEvasionRateFinalizer` ends on `validateValue(…, Double.NEGATIVE_INFINITY,
         // MAX_EVASION)` — a **ceiling only**. Evasion is allowed to go negative,
         // and 309 skills on this dist carry a `PhysicalEvasion` effect reaching
@@ -564,7 +569,8 @@ impl Player {
             ),
             f64::NEG_INFINITY,
             cap(caps.max_evasion),
-        ) as i32;
+        )
+        .to_i32();
         // `MEvasionRateFinalizer` runs the **same** `validateValue` ceiling as its
         // physical twin — `MAX_EVASION` (250 here), which a level-80 caster's
         // `sqrt(WIT)·3 + level·2` base can pass once buffs pile on.
@@ -578,7 +584,8 @@ impl Player {
             ),
             f64::NEG_INFINITY,
             cap(caps.max_evasion),
-        ) as i32;
+        )
+        .to_i32();
 
         // Weapon range / damage spread replace the class template constants
         // while a weapon is equipped (`PRangeFinalizer` / `RandomDamageFinalizer`).
@@ -594,7 +601,8 @@ impl Player {
                 eq.weapon_atk_range.map(f64::from),
                 f64::from(t.base_atk_range),
             ),
-        ) as i32;
+        )
+        .to_i32();
         // `RandomDamageFinalizer` is `calcWeaponBaseValue` too, so a
         // transform's `randomDamage` replaces the weapon's spread the same way.
         // The bare `10` is the class-template stand-in Java reads from the
@@ -603,7 +611,8 @@ impl Player {
             tf_base.and_then(|b| b.random_damage),
             eq.weapon_random_dmg.map(f64::from),
             10.0,
-        ) as i32;
+        )
+        .to_i32();
         // `ShotsBonusFinalizer`. Nothing on this dist declares a `shotBonus`
         // stat modifier, so `Stat.defaultValue`'s mul/add pair is the identity
         // and the weapon enchant and the brooch jewel are the whole of it.
@@ -677,7 +686,7 @@ impl Player {
         let stat_bonus_speed = mods
             .add
             .get(&Stat::StatBonusSpeed)
-            .and_then(|&ordinal| BaseStat::from_java_ordinal(i32::from(ordinal as i8)))
+            .and_then(|&ordinal| BaseStat::from_java_ordinal(i32::from(ordinal.to_i8())))
             .map_or(0.0, |stat| f64::from((base.get(stat) - 55).max(0)));
         let base_speed = |ride_spd: Option<f64>, class_base: f64| {
             (ride_spd.map_or(class_base, |s| s * level_gap_penalty) + caps.run_spd_boost) * swamp

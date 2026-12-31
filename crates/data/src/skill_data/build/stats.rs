@@ -6,6 +6,7 @@ use super::effect::Cx;
 use crate::model::movement::Position;
 use crate::model::skill;
 use crate::model::stats::{BaseStat, Element, Stat, StatModifierType};
+use commons::number::ToNumber;
 use commons::util::lookup;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
@@ -127,7 +128,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             amount: param("amount").unwrap_or(0.0),
         }],
         "SkillTurning" => vec![skill::effects::SkillEffect::SkillTurning {
-            chance: param("chance").unwrap_or(100.0) as i32,
+            chance: param("chance").unwrap_or(100.0).to_i32(),
             static_chance: value_at(params, "staticChance", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         }],
@@ -220,8 +221,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `EFFECT_REGISTRY`, wasn't found, and the "build Force"
         // toggle/skill did nothing.
         "FocusMomentum" => vec![skill::effects::SkillEffect::FocusMomentum {
-            amount: param("amount").unwrap_or(1.0) as i32,
-            max_charges: param("maxCharges").unwrap_or(0.0) as i32,
+            amount: param("amount").unwrap_or(1.0).to_i32(),
+            max_charges: param("maxCharges").unwrap_or(0.0).to_i32(),
         }],
         "FocusMaxMomentum" => vec![skill::effects::SkillEffect::FocusMaxMomentum],
         "GetMomentum" => vec![skill::effects::SkillEffect::GetMomentum {
@@ -249,7 +250,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .into_iter()
                 .collect();
             effects.push(skill::effects::SkillEffect::SoulEating {
-                exp_needed: param("expNeeded").unwrap_or(0.0) as i64,
+                exp_needed: param("expNeeded").unwrap_or(0.0).to_i64(),
             });
             effects
         }
@@ -489,7 +490,7 @@ fn stat_bonus_ordinal(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     } else {
         Stat::StatBonusSkillCritical
     };
-    vec![cx.fixed_stat_mod(stat, StatModifierType::Diff, ordinal as f64, None)]
+    vec![cx.fixed_stat_mod(stat, StatModifierType::Diff, ordinal.to_f64(), None)]
 }
 
 /// `SkillMastery` stores the **`BaseStat` ordinal**, not a

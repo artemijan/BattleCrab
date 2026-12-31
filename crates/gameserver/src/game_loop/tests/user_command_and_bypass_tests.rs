@@ -2,6 +2,7 @@
 //! of help pages, the tutorial window, `NpcViewMod` and the broadcasting tower.
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::moderation::punishment;
@@ -140,7 +141,7 @@ fn unstuck_at_the_stock_interval_sends_the_retail_line() {
 fn channel_leave_tells_only_the_parties_that_stay() {
     let (mut world, ..) = test_world();
     let mut rxs: Vec<_> = (0..3u32)
-        .map(|i| ingame_player(&mut world, i + 1, 3001 + i as i32, 0, 0, 0))
+        .map(|i| ingame_player(&mut world, i + 1, 3001 + i.to_i32(), 0, 0, 0))
         .collect();
     let parties: Vec<u32> = (0..3)
         .map(|i| make_party(&mut world, &[3001 + i], LootRule::FindersKeepers))

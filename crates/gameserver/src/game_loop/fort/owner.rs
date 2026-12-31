@@ -5,6 +5,7 @@ use super::{FortTimer, announce, npcs, save, schedule};
 use crate::game_loop::clans;
 use crate::game_loop::fort::is_under_siege;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use commons::util::now_millis;
 use data::model::castle::CastleFunc;
 use data::model::fort::{FortRole, STATE_CONTRACTED, STATE_INDEPENDENT, STATE_UNDECIDED};
@@ -250,17 +251,15 @@ pub(crate) fn seconds_till_rebels(world: &World, fort_id: i32) -> i32 {
     let hours = i64::from(world.cfg.feature.fortress_max_own_hours);
     match world.forts.get(&fort_id).map(|f| f.last_owned_time) {
         None | Some(0) => 0,
-        Some(since) => ((since + hours * HOUR_MS - now_millis()) / 1000) as i32,
+        Some(since) => ((since + hours * HOUR_MS - now_millis()) / 1000).to_i32(),
     }
 }
 
 /// `Fort.getTimeTillNextFortUpdate()`, in seconds.
 pub(crate) fn seconds_till_next_update(world: &World, fort_id: i32) -> i64 {
-    world
-        .forts
-        .get(&fort_id)
-        .map_or(0, |f| f.next_update_tick.saturating_sub(world.tick) as i64)
-        / 10
+    world.forts.get(&fort_id).map_or(0, |f| {
+        f.next_update_tick.saturating_sub(world.tick).to_i64()
+    }) / 10
 }
 
 fn take_from_warehouse(world: &mut World, clan_id: i32, amount: i64) -> bool {

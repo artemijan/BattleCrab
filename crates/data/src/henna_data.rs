@@ -13,7 +13,7 @@ use quick_xml::events::Event;
 
 use crate::model::stats::BaseStatValues;
 use crate::xml;
-use crate::xml::attr_str;
+use crate::xml::{attr_i32, attr_str};
 
 /// Port of `model/item/Henna` — one dye symbol.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -75,14 +75,14 @@ impl XmlTable for HennaData {
                     match e.name().as_ref() {
                         "henna" => {
                             let (Some(dye_id), Some(dye_item_id)) =
-                                (num("dyeId"), num("dyeItemId"))
+                                (attr_i32(&e, "dyeId"), attr_i32(&e, "dyeItemId"))
                             else {
                                 cur = None;
                                 continue;
                             };
                             cur = Some(Henna {
-                                dye_id: dye_id as i32,
-                                dye_item_id: dye_item_id as i32,
+                                dye_id,
+                                dye_item_id,
                                 stats: HennaStats::default(),
                                 wear_count: 0,
                                 wear_fee: 0,
@@ -98,7 +98,7 @@ impl XmlTable for HennaData {
                         }
                         "stats" => {
                             if let Some(h) = cur.as_mut() {
-                                let bonus = |key| num(key).unwrap_or(0) as i32;
+                                let bonus = |key| attr_i32(&e, key).unwrap_or(0);
                                 h.stats = HennaStats {
                                     str_: bonus("str"),
                                     con: bonus("con"),
@@ -125,14 +125,15 @@ impl XmlTable for HennaData {
                         }
                         "duration" => {
                             if let Some(h) = cur.as_mut() {
-                                h.duration = num("time").unwrap_or(-1) as i32;
+                                h.duration = attr_i32(&e, "time").unwrap_or(-1);
                             }
                         }
                         "skill" => {
                             if let Some(h) = cur.as_mut()
-                                && let (Some(id), Some(level)) = (num("id"), num("level"))
+                                && let (Some(id), Some(level)) =
+                                    (attr_i32(&e, "id"), attr_i32(&e, "level"))
                             {
-                                h.skills.push((id as i32, level as i32));
+                                h.skills.push((id, level));
                             }
                         }
                         _ => {}

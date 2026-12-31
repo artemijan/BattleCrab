@@ -2,7 +2,7 @@
 //! second pet, the pet-window orders, and when the collar may be sold.
 
 use super::*;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::enter_world::OwnerRows;
 
 // ---------------------------------------------------------------------------

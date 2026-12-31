@@ -1,6 +1,7 @@
 //! Vitals, zones, stats and death checks.
 
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model;
 use data::model::Player;
 use data::model::components::social::Friends;
@@ -8,6 +9,13 @@ use data::model::components::stats::StatModifiers;
 use data::model::components::stats::Vitals;
 use data::model::inventory::Inventory;
 use data::model::stats::Stat;
+
+/// Java's `(value * percent) / 100` in whole numbers. Its `int` product turns
+/// negative from 21,474,837 at 100 %; here it is counted in `i64`.
+pub(crate) fn whole_percent(value: i32, percent: i32) -> i32 {
+    (i64::from(value) * i64::from(percent) / 100).to_i32()
+}
+
 /// Whether an object currently stands inside `zone` — Java
 /// `ZoneType.isInsideZone(object)`.
 ///
@@ -142,7 +150,7 @@ pub(crate) fn relation_mask(world: &World, player: i32, other: i32) -> Option<u8
 pub(crate) fn spend_mp(world: &mut World, object_id: i32, amount: f64) {
     let changed = match world.objects.get_component_mut::<Vitals>(&object_id) {
         Some(v) => {
-            let before = v.cur_mp as i32;
+            let before = v.cur_mp.to_i32();
             v.cur_mp = (v.cur_mp - amount).max(0.0);
             #[expect(clippy::float_cmp, reason = "Java compares the two exactly")]
             let changed = f64::from(before) != v.cur_mp;

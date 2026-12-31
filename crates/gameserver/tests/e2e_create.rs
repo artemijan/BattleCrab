@@ -10,8 +10,8 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use commons::network::{PacketWriter, read_frame, write_frame};
+use commons::number::ToNumber;
 use commons::tls::ServerKey;
-use commons::unsigned::ToUnsigned;
 use fake_client::{auth_login, tls};
 use tokio::io::{ReadHalf, WriteHalf};
 
@@ -562,7 +562,7 @@ async fn create_and_enter(
     let t = templates.get(class_id).unwrap();
     assert_eq!(
         (short(stats + 14), short(stats + 16)),
-        (t.base_luc as i16, t.base_cha as i16),
+        (t.base_luc.to_i16(), t.base_cha.to_i16()),
         "class {class_id}: LUC/CHA"
     );
 }
@@ -855,7 +855,8 @@ fn check_enter_world_user_info(ui: &[u8], data: &data::GameData) {
         1,
         None,
         &data::model::components::stats::StatModifiers::default(),
-    ) + gear_bonus(data::model::stats::Stat::MaxHp)) as i32;
+    ) + gear_bonus(data::model::stats::Stat::MaxHp))
+    .to_i32();
     let expected_mp = (data::model::max_vitals::calc_max_mp(
         data,
         mystic,
@@ -863,7 +864,8 @@ fn check_enter_world_user_info(ui: &[u8], data: &data::GameData) {
         1,
         None,
         &data::model::components::stats::StatModifiers::default(),
-    ) + gear_bonus(data::model::stats::Stat::MaxMp)) as i32;
+    ) + gear_bonus(data::model::stats::Stat::MaxMp))
+    .to_i32();
     assert_eq!(
         max_hp, expected_hp,
         "UserInfo max HP matches the calc ({expected_hp})"
@@ -885,7 +887,8 @@ fn check_enter_world_user_info(ui: &[u8], data: &data::GameData) {
                 1,
                 None,
                 &data::model::components::stats::StatModifiers::default()
-            ) as i32,
+            )
+            .to_i32(),
         "equipped gear raised Max MP above the naked value"
     );
 }

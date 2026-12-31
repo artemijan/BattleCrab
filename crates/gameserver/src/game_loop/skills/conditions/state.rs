@@ -4,6 +4,7 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components;
 use data::model::components::social::PartyRef;
@@ -52,8 +53,8 @@ pub(super) fn free_percent(world: &World, object_id: i32) -> Option<(i32, i32)> 
     let used_slots = inv.non_quest_size(&world.data.item_data);
     let load = data::model::inventory::total_load(inv, &world.data);
     Some((
-        100 - (used_slots as i32 * 100 / slot_limit),
-        100 - ((load * 100 / i64::from(load_limit)) as i32),
+        100 - (used_slots.to_i32() * 100 / slot_limit),
+        100 - (load * 100 / i64::from(load_limit)).to_i32(),
     ))
 }
 
@@ -76,7 +77,7 @@ pub(super) fn vital_percent(world: &World, object_id: i32, vital: skill::Vital) 
     if max <= 0.0 {
         return None;
     }
-    Some((cur * 100.0 / max) as i32)
+    Some((cur * 100.0 / max).to_i32())
 }
 
 /// `Creature.getRace()`: the NPC template's race for a monster, the character

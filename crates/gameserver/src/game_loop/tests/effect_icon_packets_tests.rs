@@ -5,6 +5,7 @@
 
 use super::*;
 use commons::network::PacketWriter;
+use commons::number::ToNumber;
 use data::model::components::skills::Buffs;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -53,7 +54,7 @@ fn party_spelled_bytes(kind: i32, oid: i32, rows: &[(i32, i16, i32, i16)]) -> Ve
     w.write_u8(0xF4);
     w.write_i32(kind);
     w.write_i32(oid);
-    w.write_i32(rows.len() as i32);
+    w.write_i32(rows.len().to_i32());
     for &(id, level, client_id, secs) in rows {
         w.write_i32(id);
         w.write_i16(level);
@@ -260,7 +261,7 @@ fn server_object_info_replaces_npc_info_at_run_speed_zero() {
     w.write_f64(1.0);
     w.write_f64(c.radius);
     w.write_f64(c.height);
-    w.write_i32(v.cur_hp as i32);
+    w.write_i32(v.cur_hp.to_i32());
     w.write_i32(v.max_hp);
     w.write_i32(1);
     w.write_i32(0);

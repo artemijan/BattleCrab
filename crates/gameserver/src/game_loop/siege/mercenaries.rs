@@ -24,6 +24,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_and_action_failed, send_to_client};
 use crate::game_loop::space::position;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::siege::Mercenary;
 use db::DbCommand;
@@ -271,7 +272,8 @@ fn at_npc_limit(world: &World, _castle_id: i32, item_id: i32, max: i32) -> bool 
         .values()
         .flatten()
         .filter(|m| m.item_id == item_id)
-        .count() as i32;
+        .count()
+        .to_i32();
     count >= max
 }
 

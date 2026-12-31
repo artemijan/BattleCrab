@@ -25,7 +25,7 @@ use tracing::{info, warn};
 
 use crate::config::PropertiesParser;
 use crate::metrics::{Kind, Reading};
-use crate::unsigned::ToUnsigned;
+use crate::number::ToNumber;
 use crate::util::lock;
 
 /// Datapack-relative location of the monitor config.
@@ -69,10 +69,11 @@ impl MonitorConfig {
     fn from_parser(p: &PropertiesParser, default_port: u16) -> Self {
         Self {
             bind_address: p.get_string("InternalMonitorBindAddress", "127.0.0.1"),
-            port: p.get_port("InternalMonitorPort", default_port),
-            sample_seconds: p.get_int("SampleSeconds", 5).max(1).to_u64(),
+            port: p.get_number("InternalMonitorPort", default_port),
+            // A `u32`, so that its milliseconds fit a `u64`.
+            sample_seconds: u64::from(p.get_number::<u32>("SampleSeconds", 5)).max(1),
             // 720 × 5 s = one hour: enough to cover a dashboard deploy.
-            ring_samples: p.get_int("RingSamples", 720).max(1).to_usize(),
+            ring_samples: p.get_number::<usize>("RingSamples", 720).max(1),
         }
     }
 }
@@ -235,7 +236,7 @@ impl Sampler {
         let sample = Sample {
             ts_ms,
             started_ms: self.started_ms,
-            interval_ms: now.duration_since(self.prev_at).as_millis() as u64,
+            interval_ms: now.duration_since(self.prev_at).as_millis().to_u64(),
             cpu_micros: cpu.saturating_sub(self.prev_cpu),
             rss_bytes: process::rss_bytes(),
             heap_bytes: self.heap.and_then(|probe| probe()),

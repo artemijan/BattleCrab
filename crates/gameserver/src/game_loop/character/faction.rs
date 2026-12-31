@@ -8,6 +8,7 @@ use crate::game_loop::helpers::{
     player_and_fields, player_var_int, send_sm_to_player, send_to_player, set_player_var_int,
 };
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::enums::Faction;
 use network::server_packets::{self, SmParam, sm_ids};
 
@@ -17,7 +18,7 @@ fn points(world: &World, player: i32, faction: Faction) -> i32 {
 
 /// `Player.getFactionLevel`.
 pub(crate) fn level(world: &World, player: i32, faction: Faction) -> i32 {
-    faction.level_at(points(world, player, faction)) as i32
+    faction.level_at(points(world, player, faction)).to_i32()
 }
 
 /// `Player.getFactionProgress`: how far through the level the player is.
@@ -28,7 +29,7 @@ fn progress(world: &World, player: i32, faction: Faction) -> f32 {
     let points = points(world, player, faction);
     let level = faction.level_at(points);
     let from = level.checked_sub(1).map_or(0, |l| faction.points()[l]);
-    (points - from) as f32 / (faction.points()[level] - from) as f32
+    (points - from).to_f32() / (faction.points()[level] - from).to_f32()
 }
 
 /// `Player.addFactionPoints`.

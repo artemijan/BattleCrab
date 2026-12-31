@@ -33,6 +33,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10338_seize_your_destiny;
+use commons::number::ToNumber;
 
 // NPCs
 const HADEL: i32 = 33344;
@@ -485,7 +486,7 @@ impl QuestScript for HarnakUndergroundRuins {
                 }
             }
             2 => {
-                let wave_npc = ctx.instance_param(world, "waveNpcId") as i32;
+                let wave_npc = ctx.instance_param(world, "waveNpcId").to_i32();
                 if ctx.instance_alive_npcs(world, wave_npc).is_empty() {
                     match ctx.instance_param(world, "wave") {
                         1 => timer(ctx, "spawn_wave2", 100, npc),

@@ -14,7 +14,7 @@ use crate::game_loop::quests::tables::{
     Step::SetCond,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::enums::Faction;
 
 const LEONA_BLACKBIRD: i32 = 31595;

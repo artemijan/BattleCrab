@@ -10,8 +10,7 @@
 
 use std::ops::RangeInclusive;
 
-use commons::config::{PropertiesParser, parse_port};
-use commons::unsigned::ToUnsigned;
+use commons::config::{PropertiesParser, parse_number};
 
 pub const DASHBOARD_CONFIG_FILE: &str = "dist/game/config/Dashboard.ini";
 
@@ -303,7 +302,7 @@ impl DashboardConfig {
 
         Self {
             bind_address: p.get_string("BindAddress", "0.0.0.0"),
-            port: p.get_port("Port", 8080),
+            port: p.get_number("Port", 8080),
             public_base_url: p.get_string("PublicBaseUrl", "http://localhost:8080"),
             site_base_url: p.get_string("SiteBaseUrl", "https://battlecrab.com"),
             allowed_origins: p.get_string("AllowedOrigins", "battlecrab.com"),
@@ -326,16 +325,17 @@ impl DashboardConfig {
                 "game_server=127.0.0.1:7779,login_server=127.0.0.1:7780",
             ),
             metrics_database: p.get_string("MetricsDatabase", "metrics.db"),
-            metrics_poll_seconds: p.get_int("MetricsPollSeconds", 5).max(1).to_u64(),
-            metrics_retention_days: p.get_int("MetricsRetentionDays", 7).max(1).to_u64(),
+            // `u32`, so that both fit their fields in milliseconds.
+            metrics_poll_seconds: u64::from(p.get_number::<u32>("MetricsPollSeconds", 5)).max(1),
+            metrics_retention_days: u64::from(p.get_number::<u32>("MetricsRetentionDays", 7))
+                .max(1),
             log_search_enabled: p.get_bool("LogSearchEnabled", true),
             log_search_max_bytes: p
-                .get_long("LogSearchMaxBytes", 256 * 1024 * 1024)
-                .max(1)
-                .to_u64(),
-            log_search_timeout_ms: p.get_long("LogSearchTimeoutMs", 3000).max(1).to_u64(),
-            log_search_concurrency: p.get_int("LogSearchConcurrency", 2).max(1).to_usize(),
-            database_max_connections: p.get_int("MaximumDatabaseConnections", 5).max(1).to_u32(),
+                .get_number::<u64>("LogSearchMaxBytes", 256 * 1024 * 1024)
+                .max(1),
+            log_search_timeout_ms: p.get_number::<u64>("LogSearchTimeoutMs", 3000).max(1),
+            log_search_concurrency: p.get_number::<usize>("LogSearchConcurrency", 2).max(1),
+            database_max_connections: p.get_number::<u32>("MaximumDatabaseConnections", 5).max(1),
 
             // Deliberately NOT p.get_string: the value must never be readable
             // from the committed config file. See `SESSION_SECRET_ENV`.
@@ -352,7 +352,7 @@ impl DashboardConfig {
                     String::new()
                 }
             }),
-            session_ttl_days: p.get_long("SessionTtlDays", 7),
+            session_ttl_days: i64::from(p.get_int("SessionTtlDays", 7)),
 
             registration_enabled: p.get_bool("RegistrationEnabled", true),
             min_password_length: or_no_limit(p.get_int("MinPasswordLength", 8)),
@@ -361,11 +361,10 @@ impl DashboardConfig {
             max_login_length: or_no_limit(p.get_int("MaxLoginLength", 45)),
             // `.max(1)`: zero would make the feature unreachable while looking
             // like a configured value rather than a mistake.
-            max_game_accounts: p.get_int("MaxGameAccounts", 5).max(1).to_usize(),
+            max_game_accounts: p.get_number::<usize>("MaxGameAccounts", 5).max(1),
 
-            login_rate_limit: u32::try_from(p.get_int("LoginRateLimit", 10)).unwrap_or(u32::MAX),
-            login_rate_window_secs: u64::try_from(p.get_long("LoginRateWindowSecs", 300))
-                .unwrap_or(u64::MAX),
+            login_rate_limit: p.get_number("LoginRateLimit", 10),
+            login_rate_window_secs: p.get_number("LoginRateWindowSecs", 300),
 
             // `.max(1)`: zero or negative would make every ordinary account an
             // admin, which is the one direction this knob must never fail in.
@@ -378,7 +377,7 @@ impl DashboardConfig {
             // would turn a typo into a connection failure against the wrong
             // port, diagnosed nowhere.
             smtp_port: match std::env::var(SMTP_PORT_ENV) {
-                Ok(v) if !v.trim().is_empty() => parse_port(SMTP_PORT_ENV, v.trim())
+                Ok(v) if !v.trim().is_empty() => parse_number(SMTP_PORT_ENV, v.trim())
                     .unwrap_or_else(|| {
                         tracing::error!("${SMTP_PORT_ENV} is not a port number: {v:?} — using 587");
                         587

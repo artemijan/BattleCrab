@@ -26,6 +26,7 @@ use crate::game_loop::clans::clan_skills;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::skills::SkillBook;
 use data::model::{DUAL_CLASS_SKILLS, Player, SubClass};
 
@@ -85,7 +86,7 @@ pub(crate) fn add_subclass_at(
     if p.base_class_id == class_id || p.subclasses.iter().any(|s| s.class_id == class_id) {
         return Err(AddError::AlreadyHave);
     }
-    if p.subclasses.len() as i32 >= max
+    if p.subclasses.len().to_i32() >= max
         || class_index <= 0
         || p.subclasses.iter().any(|s| s.class_index == class_index)
     {
@@ -547,7 +548,7 @@ fn swap_hennas_and_shortcuts(
         .map_or_default(|h| {
             h.0.iter()
                 .enumerate()
-                .filter_map(|(i, d)| d.map(|dye| (i as i32 + 1, dye)))
+                .filter_map(|(i, d)| d.map(|dye| (i.to_i32() + 1, dye)))
                 .collect()
         });
     let outgoing_shortcuts: Vec<data::model::shortcut::Shortcut> = world

@@ -6,7 +6,7 @@ use super::HERO_SOCIAL_ACTION;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::olympiad::FightRecord;
 use db::DbCommand;
@@ -148,7 +148,7 @@ pub(crate) fn record_hero_diary(world: &mut World, char_id: i32, action: i32, pa
         .or_default()
         .push(data::model::olympiad::DiaryEntry {
             time,
-            action: action as i8,
+            action: action.to_i8(),
             param,
         });
 }

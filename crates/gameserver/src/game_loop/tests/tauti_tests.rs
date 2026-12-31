@@ -7,6 +7,7 @@ use crate::game_loop::testutils::story::{
     PLAYER, RAID, appear, casts, complete, give_quest, kill_until, npc_here, open_chat, raid,
     strike, talk_page, ti_world,
 };
+use commons::number::ToNumber;
 
 const SCRIPT: &str = "TautiWarzone";
 const KEUCEREUS: i32 = 32548;
@@ -32,7 +33,7 @@ fn enter_temple(
 ) {
     let last = RAID[13];
     for (i, &member) in RAID.iter().enumerate().take(13) {
-        give_item(world, member, 991_000 + i as i32, mark, 2);
+        give_item(world, member, 991_000 + i.to_i32(), mark, 2);
     }
     // The other temple's mark does not do.
     give_item(world, last, 991_100, 34909 + 34910 - mark, 1);

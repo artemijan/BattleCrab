@@ -14,7 +14,7 @@
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 
 const ANAIS: i32 = 25701;
@@ -98,7 +98,7 @@ impl QuestScript for Anais {
             return;
         };
         ctx.npc_set_display_effect(furnace, LIT);
-        ctx.set_npc_var_int(FURNACES, lit as i32 + 1);
+        ctx.set_npc_var_int(FURNACES, lit.to_i32() + 1);
         ctx.set_npc_var_int(MINE, furnace);
         ctx.add_timer(CHECK, 3000, anais, 0);
     }

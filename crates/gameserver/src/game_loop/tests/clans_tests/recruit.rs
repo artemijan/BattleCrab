@@ -2,6 +2,7 @@
 //! open-joining sign-in.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// The clan-entry queries the clan window fires on open (ex 0xD3/0xDE):
 /// `ExPledgeRecruitInfo` echoes the clan summary with an empty sub-pledge
@@ -600,7 +601,7 @@ fn an_accepted_applicant_has_no_other_application_left() {
 /// of an offline leader, and the clanless 3003 (client 3).
 fn applicant_world() -> (World, [UnboundedReceiver<bytes::Bytes>; 3]) {
     let (mut world, ..) = quest_test_world();
-    let rxs = [1, 2, 3].map(|n| ingame_player(&mut world, n, 3000 + n as i32, 0, 0, 0));
+    let rxs = [1, 2, 3].map(|n| ingame_player(&mut world, n, 3000 + n.to_i32(), 0, 0, 0));
     install_clan(&mut world, 5000, &[3001, 3002]);
     install_clan(&mut world, 5001, &[3009]);
     (world, rxs)

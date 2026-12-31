@@ -1,6 +1,7 @@
 //! `m20261220_000001_fort_seed`: every fortress with its people, and a second
 //! run that leaves an owner alone.
 
+use commons::number::ToNumber;
 use sea_orm_migration::MigratorTrait;
 use sea_orm_migration::sea_orm::SqlxSqliteConnector;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -16,7 +17,8 @@ async fn the_fortresses_are_seeded_once() {
     let before = migration::Migrator::migrations()
         .iter()
         .position(|m| m.name() == "m20261220_000001_fort_seed")
-        .unwrap() as u32;
+        .unwrap()
+        .to_u32();
     migration::Migrator::up(&db, Some(before)).await.unwrap();
     sqlx::query("INSERT INTO fort (id, name, owner) VALUES (101, 'Shanty', 77)")
         .execute(&pool)

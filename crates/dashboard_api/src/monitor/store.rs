@@ -346,7 +346,7 @@ impl MetricsDb {
                 out.series
                     .get_mut(c.name)
                     .expect("inserted above")
-                    .push(v.map(|v| v as f64));
+                    .push(v.map(commons::number::ToNumber::to_f64));
             }
         }
         Ok(out)

@@ -13,6 +13,7 @@
 use crate::game_loop::helpers::{send_message, send_to_client};
 use bevy_ecs::component::{Component, Mutable};
 use commons::audit;
+use commons::number::ToNumber;
 use serde_json::json;
 use tracing::warn;
 
@@ -313,7 +314,7 @@ pub(crate) fn use_admin_command(world: &mut World, client_id: u32, full: &str, u
             &format!("Admin command '{display}' is not implemented yet."),
         );
     }
-    let runtime = begin.elapsed().as_millis() as i64;
+    let runtime = begin.elapsed().as_millis().to_i64();
     if runtime > 5000 {
         send_message(
             world,

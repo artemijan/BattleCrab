@@ -6,9 +6,8 @@
 //! out of scope **except any the operator explicitly enables**"). See
 //! `PLAN_G33_CUSTOM_INI_AUDIT.md` for the audit that found them.
 
-use commons::config::{IniSection, PropertiesParser};
+use commons::config::{IniSection, PropertiesParser, list_entry};
 use commons::ini_settings;
-use commons::unsigned::ToUnsigned;
 
 pub const ONLINE_INFO_CONFIG_FILE: &str = "config/Custom/OnlineInfo.ini";
 pub const PRIVATE_STORE_RANGE_CONFIG_FILE: &str = "config/Custom/PrivateStoreRange.ini";
@@ -344,9 +343,7 @@ impl CustomMiscConfig {
                 .get_int("ShopMinRangeFromPlayer", d.shop_min_range_from_player),
             shop_min_range_from_npc: shop.get_int("ShopMinRangeFromNpc", d.shop_min_range_from_npc),
             walker_protection: walker.get_bool("L2WalkerProtection", d.walker_protection),
-            buffer_max_schemes: buffer
-                .get_int("BufferMaxSchemesPerChar", d.buffer_max_schemes as i32)
-                .to_usize(),
+            buffer_max_schemes: buffer.get_number("BufferMaxSchemesPerChar", d.buffer_max_schemes),
             buffer_item_id: buffer.get_int("BufferItemId", d.buffer_item_id),
             buffer_static_cost_per_buff: buffer
                 .get_int("BufferStaticCostPerBuff", d.buffer_static_cost_per_buff),
@@ -432,7 +429,7 @@ impl CustomMiscConfig {
 fn location(raw: &str, default: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
     let parts: Vec<Option<i32>> = raw
         .split(',')
-        .map(|part| part.trim().parse().ok())
+        .map(|part| list_entry("a location", part))
         .collect();
     match parts.as_slice() {
         [Some(x), Some(y), Some(z)] => (*x, *y, *z, 0),

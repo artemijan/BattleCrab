@@ -1,6 +1,7 @@
 //! Castles, sieges, clan halls and cursed weapons — the residence-owned rows.
 
 use crate::{DbCommand, delete, insert, update_by_id, upsert, warn_err};
+use commons::number::ToNumber;
 use entities::entity::castle::{self, Column as Castle};
 use entities::entity::{
     castle_functions, castle_siege_guards, character_skills, characters, clanhall,
@@ -184,7 +185,7 @@ async fn write_clan_hall_or_function(db: &DatabaseConnection, cmd: DbCommand) ->
                 fort_id,
                 r#type: func_type,
                 lvl: func.level,
-                lease: func.lease as i32,
+                lease: func.lease.to_i32(),
                 rate: func.rate_ms,
                 end_time: func.end_time,
             };
@@ -206,7 +207,7 @@ async fn write_clan_hall_or_function(db: &DatabaseConnection, cmd: DbCommand) ->
                 castle_id,
                 r#type: func_type,
                 lvl: func.level,
-                lease: func.lease as i32,
+                lease: func.lease.to_i32(),
                 rate: func.rate_ms,
                 end_time: func.end_time,
             };

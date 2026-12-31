@@ -5,6 +5,7 @@ use commons::network::{
     Field::{I32, U8},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 use data::model::components::stats::{Speeds, Vitals};
 use data::model::inventory::PaperdollSlot;
@@ -163,7 +164,7 @@ pub fn char_info(
     }
     w.write_i32(p.object_id);
     w.write_string(p.shown_name());
-    w.write_i16(p.race as i16);
+    w.write_short(p.race);
     w.write_u8(u8::from(p.is_female));
     // `getBaseTemplate().getPlayerClass().getRootClass()`.
     w.write_i32(data::model::class_names::root_class(
@@ -221,9 +222,9 @@ pub fn char_info(
     // Cubic count then one short per cubic id. This was hard-coded to 0, so a
     // summoned cubic was invisible to every other player — the same shape as
     // the abnormal-visual-effect count before G19 fixed it.
-    w.write_i16(cubics.len() as i16);
+    w.write_i16(cubics.len().to_i16());
     for id in cubics {
-        w.write_i16(*id as i16);
+        w.write_short(*id);
     }
     w.write_u8(u8::from(v.in_matching_room)); // Java isInMatchingRoom (G30)
     // Java: `insideZone(WATER) ? 1 : isFlyingMounted() ? 2 : 0`, where
@@ -234,7 +235,7 @@ pub fn char_info(
         v.in_water,
         p.transform_flying,
     ));
-    w.write_i16(p.rec_have as i16); // recom have
+    w.write_short(p.rec_have); // recom have
     w.write_i32(if p.mount_npc_id == 0 {
         0
     } else {
@@ -243,12 +244,10 @@ pub fn char_info(
     w.write_i32(p.class_id);
     w.write_i32(0); // unused: the client reads this int and drops it
     // Java: `isMounted() ? 0 : _enchantLevel` — no weapon glow on a mount.
-    w.write_u8(if p.is_mounted() {
+    w.write_byte(if p.is_mounted() {
         0
     } else {
-        inventory
-            .paperdoll_enchant_level(PaperdollSlot::RHand)
-            .cast_unsigned() as u8
+        inventory.paperdoll_enchant_level(PaperdollSlot::RHand)
     });
     w.write_u8(v.p.team); // team aura (`//setteam`)
     w.write_i32(if p.hides_clan() {
@@ -266,7 +265,7 @@ pub fn char_info(
     w.write_i32(p.name_color); // name color (from access level)
     w.write_i32(pos.heading);
     w.write_u8(p.pledge_class); // clan rank → on-head crown (calculatePledgeClass)
-    w.write_i16(p.pledge_type as i16); // Java getPledgeType (0 = main clan)
+    w.write_short(p.pledge_type); // Java getPledgeType (0 = main clan)
     w.write_i32(p.title_color); // title color (from access level)
     w.write_u8(state.cursed_weapon_level); // cursed-weapon glow stage
     w.write_i32(if p.visible_name.is_some() {
@@ -277,7 +276,7 @@ pub fn char_info(
     w.write_i32(p.transform_display_id); // transformation display id
     w.write_i32(p.agathion_id);
     w.write_u8(0); // nPvPRestrainStatus
-    w.write_i32(pvitals.cur_cp.round() as i32);
+    w.write_i32(pvitals.cur_cp.round().to_i32());
     write_vitals(&mut w, vitals);
     w.write_u8(0); // cBRLectureMark
     // `CharInfo`: the abnormal-visual list everyone nearby sees on this
@@ -288,16 +287,16 @@ pub fn char_info(
     crate::user_info::write_abnormal_visuals(&mut w, visuals, stealth);
     w.write_u8(if p.true_hero { 100 } else { 0 }); // Java isTrueHero (//settruehero)
     w.write_u8(u8::from(crate::user_info::hair_accessory_enabled(v)));
-    w.write_u8(v.ability_points_used().cast_unsigned() as u8); // used ability points
+    w.write_byte(v.ability_points_used()); // used ability points
     w.into_bytes()
 }
 
 /// The most and the current HP, then the same of MP.
 fn write_vitals(w: &mut PacketWriter, vitals: &Vitals) {
     w.write_i32(vitals.max_hp);
-    w.write_i32(vitals.cur_hp.round() as i32);
+    w.write_i32(vitals.cur_hp.round().to_i32());
     w.write_i32(vitals.max_mp);
-    w.write_i32(vitals.cur_mp.round() as i32);
+    w.write_i32(vitals.cur_mp.round().to_i32());
 }
 
 /// The run, walk and swim speeds, then the fly pair, written twice (Java
@@ -351,7 +350,7 @@ pub fn fake_player_info(
     w.write_i32(0); // vehicleId
     w.write_i32(npc.object_id);
     w.write_string(&t.name);
-    w.write_i16(t.race.unwrap_or(0) as i16);
+    w.write_short(t.race.unwrap_or(0));
     w.write_u8(u8::from(t.is_female));
     w.write_i32(data::model::class_names::root_class(fpc.class_id));
     w.write_i32(0); // Inventory.PAPERDOLL_UNDER
@@ -374,15 +373,16 @@ pub fn fake_player_info(
         w.write_i32(0);
         w.write_i32(0);
     }
-    w.write_u8(fpc.armor_enchant_level.cast_unsigned() as u8);
+    w.write_byte(fpc.armor_enchant_level);
     for _ in CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID {
         w.write_i32(0);
     }
-    w.write_u8(npc.script_value.cast_unsigned() as u8); // getPvpFlag()
+    w.write_byte(npc.script_value); // getPvpFlag()
     w.write_i32(npc.reputation); // getReputation()
-    let (p_atk_spd, m_atk_spd) = combat.map_or((t.base_p_atk_spd as i32, t.base_m_atk_spd), |c| {
-        (c.p_atk_spd, c.m_atk_spd)
-    });
+    let (p_atk_spd, m_atk_spd) = combat
+        .map_or((t.base_p_atk_spd.to_i32(), t.base_m_atk_spd), |c| {
+            (c.p_atk_spd, c.m_atk_spd)
+        });
     w.write_i32(m_atk_spd);
     w.write_i32(p_atk_spd);
     write_speeds(&mut w, speeds, t.flying || npc.transform_flying);
@@ -408,18 +408,18 @@ pub fn fake_player_info(
     w.write_u8(u8::from(vitals.dead)); // isAlikeDead()
     w.write_u8(u8::from(*invisible));
     w.write_u8(0); // mount type
-    w.write_u8(fpc.private_store_type.cast_unsigned() as u8);
+    w.write_byte(fpc.private_store_type);
     w.write_i16(0); // cubics
     w.write_u8(0); // isInMatchingRoom
     w.write_u8(u8::from(*in_water));
-    w.write_i16(fpc.recommends as i16);
+    w.write_short(fpc.recommends);
     w.write_i32(0); // mount npc id
     w.write_i32(fpc.class_id);
     w.write_i32(0);
-    w.write_u8(fpc.weapon_enchant_level.cast_unsigned() as u8);
+    w.write_byte(fpc.weapon_enchant_level);
     w.write_u8(*team);
     w.write_i32(field(|c| c.crest_large_id));
-    w.write_u8(fpc.noble_level.cast_unsigned() as u8);
+    w.write_byte(fpc.noble_level);
     w.write_u8(u8::from(fpc.hero));
     w.write_u8(u8::from(fpc.fishing));
     w.write_i32(fpc.bait_location.0);
@@ -427,7 +427,7 @@ pub fn fake_player_info(
     w.write_i32(fpc.bait_location.2);
     w.write_i32(fpc.name_color);
     w.write_i32(pos.heading);
-    w.write_u8(fpc.pledge_status.cast_unsigned() as u8);
+    w.write_byte(fpc.pledge_status);
     w.write_i16(0); // pledge type
     w.write_i32(fpc.title_color);
     w.write_u8(0); // cursed weapon

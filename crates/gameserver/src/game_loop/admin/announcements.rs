@@ -7,7 +7,7 @@ use crate::game_loop::community_board::send_cb_html;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::upkeep::announcements::{self as table, Kind};
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets;
 use std::fmt::Write as _;
 
@@ -98,24 +98,26 @@ pub(super) fn announces(world: &mut World, client_id: u32, object_id: i32, args:
 fn timing(world: &World, client_id: u32, args: &[&str]) -> Option<(Kind, i64, i64, i32)> {
     let kind = Kind::from_name(args.first()?);
     let syntax = || send_message(world, client_id, ADD_SYNTAX);
-    let Some(initial) = numeric(args.get(1)) else {
+    // In milliseconds, and refused when that is past an i64.
+    let millis = |at: usize| numeric(args.get(at)).and_then(|secs| secs.checked_mul(1000));
+    let Some(initial) = millis(1) else {
         syntax();
         return None;
     };
-    let Some(delay) = numeric(args.get(2)) else {
+    let Some(delay) = millis(2) else {
         syntax();
         return None;
     };
-    if delay < 10 && kind.is_auto() {
+    if delay < 10_000 && kind.is_auto() {
         send_message(world, client_id, "Delay cannot be less then 10 seconds!");
         return None;
     }
-    let Some(repeat) = numeric(args.get(3)) else {
+    let Some(repeat) = numeric(args.get(3)).and_then(|r| i32::try_from(r).ok()) else {
         syntax();
         return None;
     };
-    let repeat = if repeat == 0 { -1 } else { repeat as i32 };
-    Some((kind, initial * 1000, delay * 1000, repeat))
+    let repeat = if repeat == 0 { -1 } else { repeat };
+    Some((kind, initial, delay, repeat))
 }
 
 fn add(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
@@ -360,8 +362,8 @@ fn list(world: &mut World, client_id: u32, args: &[&str]) {
     }
     let pager = super::spawn::next_prev_pager(
         "bypass admin_announces list",
-        page as i32,
-        pages as i32,
+        page.to_i32(),
+        pages.to_i32(),
         " page=",
     );
     let html = html

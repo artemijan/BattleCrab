@@ -14,6 +14,7 @@
 //! client's fault, and striking for it would ban real players during an
 //! outage.
 
+use commons::number::ToNumber;
 use std::net::IpAddr;
 
 use tracing::{info, warn};
@@ -68,11 +69,11 @@ pub(crate) fn on_deadline(world: &mut World, client_id: u32) {
 /// window reach the limit.
 pub(crate) fn strike(world: &mut World, ip: IpAddr, now_ms: i64) {
     let cfg = &world.auth_guard.cfg;
-    let limit = cfg.unauthenticated_strikes_before_ban as usize;
+    let limit = cfg.unauthenticated_strikes_before_ban.to_usize();
     if limit == 0 {
         return;
     }
-    let since = now_ms - cfg.unauthenticated_strike_window_ms as i64;
+    let since = now_ms - cfg.unauthenticated_strike_window_ms.to_i64();
     let ban_minutes = cfg.unauthenticated_ban_minutes;
     let window_ms = cfg.unauthenticated_strike_window_ms;
 

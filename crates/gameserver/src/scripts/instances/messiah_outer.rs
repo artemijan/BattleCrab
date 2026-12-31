@@ -16,7 +16,7 @@ use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::set_sayune_enabled;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::space::InstanceSpawn;
 
 pub const TEMPLATE_ID: i32 = 265;
@@ -187,7 +187,7 @@ fn stronghold_of(ctx: &QuestCtx, npc: i32) -> Option<usize> {
 /// One of the commanders who have not come yet, where the gun stood.
 fn bring_commander(ctx: &mut QuestCtx, world: i32) {
     let come = ctx.instance_param(world, COME);
-    let left: Vec<i32> = (0..BOSSES.len() as i32)
+    let left: Vec<i32> = (0..BOSSES.len().to_i32())
         .filter(|n| come & (1 << n) == 0)
         .collect();
     let Some(stronghold) = stronghold_of(ctx, ctx.npc) else {
@@ -204,7 +204,7 @@ fn bring_commander(ctx: &mut QuestCtx, world: i32) {
     let Some(boss) = ctx.add_spawn(FIRST_BOSS + n, at, true, 0, world) else {
         return;
     };
-    ctx.set_npc_script_value_of(boss, stronghold as i32 + 1);
+    ctx.set_npc_script_value_of(boss, stronghold.to_i32() + 1);
     let banner = FIRST_BANNER + n;
     ctx.instance_screen_message_npc_string(world, banner, TOP_CENTER, 5000, false, &[]);
     ctx.npc_say_of(boss, TEXT + BOSSES[n.to_usize()].0);
@@ -381,35 +381,33 @@ impl QuestScript for MessiahOuter {
     }
 }
 
+/// `all` with the npcs `first`, `first + 1`, … in its places from `at` up to
+/// `end`.
+const fn with_npcs<const N: usize>(
+    mut all: [i32; N],
+    mut at: usize,
+    end: usize,
+    first: i32,
+) -> [i32; N] {
+    let mut npc = first;
+    while at < end {
+        all[at] = npc;
+        npc += 1;
+        at += 1;
+    }
+    all
+}
+
 /// The guns and the commanders.
 const HUNTED: [i32; 33] = {
     let mut all = [SIEGE_TANK; 33];
     all[1] = MAGIC_CANNON;
-    let mut n = 0;
-    while n < 31 {
-        all[n + 2] = FIRST_BOSS + n as i32;
-        n += 1;
-    }
-    all
+    with_npcs(all, 2, 33, FIRST_BOSS)
 };
 /// Everyone in the fort who keeps their place: the soldiers, the garrison
 /// (24014–24023, 24042–24049) and the commanders.
 const STILL: [i32; 50] = {
-    let mut all = [SOLDIER; 50];
-    let mut n = 0;
-    while n < 10 {
-        all[n + 1] = 24014 + n as i32;
-        n += 1;
-    }
-    let mut n = 0;
-    while n < 8 {
-        all[n + 11] = 24042 + n as i32;
-        n += 1;
-    }
-    let mut n = 0;
-    while n < 31 {
-        all[n + 19] = FIRST_BOSS + n as i32;
-        n += 1;
-    }
-    all
+    let all = with_npcs([SOLDIER; 50], 1, 11, 24014);
+    let all = with_npcs(all, 11, 19, 24042);
+    with_npcs(all, 19, 50, FIRST_BOSS)
 };

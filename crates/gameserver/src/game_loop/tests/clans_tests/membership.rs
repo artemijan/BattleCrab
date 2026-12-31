@@ -3,6 +3,7 @@
 //! delegated leader transfer, and what leaving takes with it.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// A button on the village master's page.
 fn ask_master(world: &mut World, client: u32, command: &str) {
@@ -330,7 +331,7 @@ fn clan_roster_notifications_and_chat() {
 /// of clan 5001. Their queues are empty.
 fn inviting() -> (World, db::CmdRx, [UnboundedReceiver<bytes::Bytes>; 3]) {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    let mut rxs = [1, 2, 3].map(|n| ingame_player(&mut world, n, 3000 + n as i32, 0, 0, 0));
+    let mut rxs = [1, 2, 3].map(|n| ingame_player(&mut world, n, 3000 + n.to_i32(), 0, 0, 0));
     install_clan(&mut world, 5000, &[3001]);
     install_clan(&mut world, 5001, &[3004, 3003]);
     drain_db(&mut db_rx);
@@ -404,7 +405,7 @@ fn clan_invite_guards() {
         let pkts = drain(&mut rxs[client as usize - 1]);
         assert!(has_sm(&pkts, expected), "{label}");
         assert!(
-            crate::game_loop::party::partner_request(&world, 3000 + client as i32).is_none(),
+            crate::game_loop::party::partner_request(&world, 3000 + client.to_i32()).is_none(),
             "{label}: nobody was asked"
         );
     }

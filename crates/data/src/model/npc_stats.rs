@@ -3,6 +3,7 @@
 
 use crate::GameData;
 use crate::npc_data::NpcTemplate;
+use commons::number::ToNumber;
 
 use super::components::skills::Buffs;
 use super::components::stats::{CombatStats, Speeds, StatModifiers, Vitals};
@@ -189,18 +190,18 @@ pub fn npc_combat_stats(t: &NpcTemplate, sb: &crate::stat_bonus::StatBonus) -> C
         m_atk: t.base_m_atk * (sb.bonus(BaseStat::Int, t.base_int) * level_mod).powf(2.2072),
         p_def: t.base_p_def * level_mod,
         m_def: t.base_m_def * sb.bonus(BaseStat::Men, t.base_men) * level_mod,
-        p_atk_spd: (t.base_p_atk_spd * sb.bonus(BaseStat::Dex, t.base_dex)) as i32,
-        m_atk_spd: (f64::from(t.base_m_atk_spd) * sb.bonus(BaseStat::Wit, t.base_wit)) as i32,
+        p_atk_spd: (t.base_p_atk_spd * sb.bonus(BaseStat::Dex, t.base_dex)).to_i32(),
+        m_atk_spd: (f64::from(t.base_m_atk_spd) * sb.bonus(BaseStat::Wit, t.base_wit)).to_i32(),
         crit_hit: t.base_crit_rate * sb.bonus(BaseStat::Dex, t.base_dex) * 10.0,
         m_crit_hit: npc_base_m_crit_rate(t, sb),
         // `PSkillCritRateFinalizer`: `CreatureTemplate` defaults
         // `basePSkillCritRate` to 5 and `NpcData` never sets it, so every NPC
         // starts at 5 × STR bonus (`getSTR() > 0 ? bonus : 1`).
         p_skill_crit_rate: 5.0 * sb.bonus(BaseStat::Str, t.base_str),
-        evasion: npc_base_evasion(t) as i32,
-        accuracy: npc_base_accuracy(t) as i32,
-        magic_evasion: npc_base_magic_evasion(t) as i32,
-        magic_accuracy: npc_base_magic_accuracy(t) as i32,
+        evasion: npc_base_evasion(t).to_i32(),
+        accuracy: npc_base_accuracy(t).to_i32(),
+        magic_evasion: npc_base_magic_evasion(t).to_i32(),
+        magic_accuracy: npc_base_magic_accuracy(t).to_i32(),
         // `ShotsBonusFinalizer` bails on a null `getActingPlayer()`, which is
         // every plain NPC — a flat 1, i.e. no increment.
         shots_bonus_add: 0.0,
@@ -322,8 +323,9 @@ pub fn npc_finalized_stats(
             Stat::PhysicalAttackSpeed,
             p_atk_spd,
             cap(caps.max_p_atk_speed),
-        ) as i32,
-        m_atk_spd: fin_speed(Stat::MagicAttackSpeed, m_atk_spd, cap(caps.max_m_atk_speed)) as i32,
+        )
+        .to_i32(),
+        m_atk_spd: fin_speed(Stat::MagicAttackSpeed, m_atk_spd, cap(caps.max_m_atk_speed)).to_i32(),
         crit_hit: fin(
             Stat::CriticalRate,
             base.crit_hit,
@@ -343,23 +345,25 @@ pub fn npc_finalized_stats(
             0.0,
             cap(caps.max_p_skill_crit_rate),
         ),
-        accuracy: finalize(&mods, Stat::AccuracyCombat, npc_base_accuracy(t)) as i32,
+        accuracy: finalize(&mods, Stat::AccuracyCombat, npc_base_accuracy(t)).to_i32(),
         // No floor: Java's lower bound is `NEGATIVE_INFINITY`.
         evasion: fin(
             Stat::EvasionRate,
             npc_base_evasion(t),
             f64::NEG_INFINITY,
             cap(caps.max_evasion),
-        ) as i32,
+        )
+        .to_i32(),
         magic_evasion: fin(
             Stat::MagicEvasionRate,
             npc_base_magic_evasion(t),
             f64::NEG_INFINITY,
             cap(caps.max_evasion),
-        ) as i32,
-        magic_accuracy: finalize(&mods, Stat::AccuracyMagic, npc_base_magic_accuracy(t)) as i32,
+        )
+        .to_i32(),
+        magic_accuracy: finalize(&mods, Stat::AccuracyMagic, npc_base_magic_accuracy(t)).to_i32(),
         // `PRangeFinalizer`: `Stat.defaultValue` over the template range.
-        atk_range: finalize(&mods, Stat::PhysicalAttackRange, f64::from(base.atk_range)) as i32,
+        atk_range: finalize(&mods, Stat::PhysicalAttackRange, f64::from(base.atk_range)).to_i32(),
         random_dmg: base.random_dmg,
         // Buffs cannot move it: no skill on this dist declares a `shotBonus`
         // modifier, so an NPC's stays at the template's flat 1.
@@ -464,8 +468,8 @@ pub fn recompute_npc_stats_from_buffs(
     // only the speed magnitudes recompute.
     speeds.run_spd = new_speeds.run_spd;
     speeds.walk_spd = new_speeds.walk_spd;
-    vitals.max_hp = max_hp as i32;
-    vitals.max_mp = max_mp as i32;
+    vitals.max_hp = max_hp.to_i32();
+    vitals.max_mp = max_mp.to_i32();
     vitals.cur_hp = vitals.cur_hp.min(max_hp);
     vitals.cur_mp = vitals.cur_mp.min(max_mp);
 }

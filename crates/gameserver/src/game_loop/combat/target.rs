@@ -8,6 +8,7 @@ use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
+use commons::number::ToNumber;
 use data::model::components::combat::TargetRef;
 use data::model::{components, npc};
 
@@ -597,14 +598,14 @@ fn target_info(
         let color = if crate::game_loop::combat::pvp::is_player_auto_attackable(
             world, viewer_oid, target_id,
         ) {
-            (viewer_level - target.level) as i16
+            (viewer_level - target.level).to_i16()
         } else {
             0
         };
         return Some(TargetInfo {
             z: pos.z,
             max_hp: vitals.max_hp,
-            cur_hp: vitals.cur_hp as i32,
+            cur_hp: vitals.cur_hp.to_i32(),
             color,
             heading: pos.heading,
             x: pos.x,
@@ -627,7 +628,7 @@ fn target_info(
             // (a siege gate); a door's level is its template's `level`, which
             // no door of `DoorData.xml` sets (0).
             color: if is_auto_attackable(world, viewer_oid, target_id) {
-                viewer_level as i16
+                viewer_level.to_i16()
             } else {
                 0
             },
@@ -661,9 +662,9 @@ fn target_info(
     Some(TargetInfo {
         z: pos.z,
         max_hp: vitals.max_hp,
-        cur_hp: vitals.cur_hp as i32,
+        cur_hp: vitals.cur_hp.to_i32(),
         color: if is_auto_attackable(world, viewer_oid, target_id) {
-            (viewer_level - t.level) as i16
+            (viewer_level - t.level).to_i16()
         } else {
             0
         },

@@ -18,7 +18,7 @@
 //!   `email` is a copy of its master's, which is what links the two, and its
 //!   `is_verified` is NULL.
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use entities::entity::accounts::{ActiveModel, Column, Entity, Model};
 use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::sea_query::{Expr, ExprTrait, Func};
@@ -240,7 +240,7 @@ async fn create_game_account_postgres(
         .filter(email_eq(&email))
         .count(&txn)
         .await?;
-    if existing as usize >= max_per_master {
+    if existing.to_usize() >= max_per_master {
         return Err(ApiError::TooManyGameAccounts(max_per_master));
     }
 

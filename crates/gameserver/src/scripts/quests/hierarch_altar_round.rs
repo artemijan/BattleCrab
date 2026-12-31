@@ -12,6 +12,7 @@
 //! here once.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::number::ToNumber;
 
 pub(in crate::scripts) const HIERARCH: i32 = 31517;
 
@@ -40,13 +41,13 @@ impl HierarchAltarRound {
         self.altars
             .iter()
             .position(|&a| a == npc_id)
-            .map(|i| i as i32 + 1)
+            .map(|i| i.to_i32() + 1)
     }
 
     /// How many altars the round has: the items given at the start, and the
     /// last cond an altar is still waiting in.
     fn altar_count(&self) -> i32 {
-        self.altars.len() as i32
+        self.altars.len().to_i32()
     }
 }
 

@@ -18,7 +18,7 @@ use crate::game_loop::siege::effective_siege_millis;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::stats::Vitals;
 use data::model::npc::{AggroList, Npc};
 

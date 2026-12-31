@@ -167,8 +167,8 @@ fn parse_str(text: &str, out: &mut FxHashMap<i32, OptionEntry>) {
                     | "critical_skill") => {
                         if let (Some(o), Some(id), Some(level)) = (
                             current.as_mut(),
-                            num("id").map(|v| v as i32),
-                            num("level").map(|v| v as i32),
+                            num("id").map(commons::number::ToNumber::to_i32),
+                            num("level").map(commons::number::ToNumber::to_i32),
                         ) {
                             match tag {
                                 "passive_skill" => o.passive_skills.push((id, level)),

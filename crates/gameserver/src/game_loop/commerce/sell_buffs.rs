@@ -26,6 +26,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::known_level;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use network::server_packets as sp;
 use std::fmt::Write as _;
@@ -299,7 +300,9 @@ fn pager(bypass: &str, previous: Option<usize>, next: Option<usize>) -> String {
 /// Java's paging: a previous page from index 10 on, a next one while more
 /// than `index + 10` entries remain.
 fn page_links(index: usize, count: usize) -> (Option<usize>, Option<usize>) {
-    let next = (count > PAGE_SIZE && count > index + PAGE_SIZE).then_some(index + PAGE_SIZE);
+    // The index comes from the client as it is.
+    let after = index.saturating_add(PAGE_SIZE);
+    let next = (count > PAGE_SIZE && count > after).then_some(after);
     let previous = (index >= PAGE_SIZE).then(|| index - PAGE_SIZE);
     (previous, next)
 }
@@ -544,7 +547,7 @@ fn build_buff_menu(world: &World, seller_oid: i32, index: usize) -> String {
     let (cur_mp, max_mp) = world
         .objects
         .get_component::<data::model::components::stats::Vitals>(&seller_oid)
-        .map_or((0, 0), |v| (v.cur_mp as i64, i64::from(v.max_mp)));
+        .map_or((0, 0), |v| (v.cur_mp.to_i64(), i64::from(v.max_mp)));
     let payment = world
         .data
         .item_data

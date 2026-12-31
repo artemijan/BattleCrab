@@ -9,7 +9,7 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
     PLAYER, SPOT, give_quest, hardy, npc_here, open_chat, page_after, strike,
 };
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::TargetRef;
 use data::model::components::space::InMovie;
 
@@ -310,12 +310,12 @@ fn encroaching_shadows() {
         step(&mut world, PLAYER, SPOT);
         let out_of_turn = npc_here(&mut world, round[(i + 1) % 8]);
         open_chat(&mut world, out_of_turn);
-        assert_eq!(quest_cond(&world, PLAYER, Q10472), Some(8 + i as i32));
+        assert_eq!(quest_cond(&world, PLAYER, Q10472), Some(8 + i.to_i32()));
         let npc = npc_here(&mut world, master);
         open_chat(&mut world, npc);
         assert_eq!(
             quest_cond(&world, PLAYER, Q10472),
-            Some(9 + i as i32),
+            Some(9 + i.to_i32()),
             "{master}"
         );
         despawn_npc_by_oid(&mut world, npc);
@@ -491,10 +491,10 @@ fn the_disciples_necropolis() {
     for (i, device) in alive(&world, id, 27384).into_iter().enumerate() {
         step_to(&mut world, device);
         strike(&mut world, device, 0.5);
-        assert_eq!(item_count(&world, PLAYER, 13846), i as i64);
+        assert_eq!(item_count(&world, PLAYER, 13846), i.to_i64());
         strike(&mut world, device, 0.05);
         strike(&mut world, device, 0.00001);
-        assert_eq!(item_count(&world, PLAYER, 13846), i as i64 + 1);
+        assert_eq!(item_count(&world, PLAYER, 13846), i.to_i64() + 1);
         assert!(!is_dead(&world, device));
     }
     pass(&mut world, 2);

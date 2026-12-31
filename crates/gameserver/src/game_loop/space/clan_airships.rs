@@ -31,6 +31,8 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::airships::{
     self, AirShip, PathPoint, add_passenger, current_position, is_moving, ship_of,
 };
+use crate::game_loop::space::distance::dist3d_xyz;
+use crate::game_loop::space::position::reported;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::boat::InVehicle;
@@ -57,9 +59,9 @@ const STEP: i32 = 300;
 pub(crate) const GRACIA_MAX_X: i32 = -166_168;
 const GRACIA_MAX_Z: i32 = 6105;
 const GRACIA_MIN_Z: i32 = -895;
-/// The helm's seat on deck, and how close (squared) the steerer must stand.
+/// The helm's seat on deck, and how close the steerer must stand.
 const HELM_SEAT: (i32, i32, i32) = (0x16e, 0, 0x6b);
-const HELM_REACH_SQ: i32 = 2500;
+const HELM_REACH: f64 = 50.0;
 
 /// `VehiclePathPoint(x, y, z, moveSpeed, rotationSpeed)`; with speed 0 a
 /// jump, facing `rotationSpeed`.
@@ -584,12 +586,10 @@ fn take_helm(world: &mut World, player: i32) -> bool {
     let Some(seat) = world.objects.get_component::<InVehicle>(&player).copied() else {
         return false;
     };
-    let (x, y, z) = (
-        seat.seat_x - HELM_SEAT.0,
-        seat.seat_y - HELM_SEAT.1,
-        seat.seat_z - HELM_SEAT.2,
-    );
-    if let Some(sm) = helm_refusal(world, player, x * x + y * y + z * z > HELM_REACH_SQ) {
+    // The client names its own place on deck, so no i32 squares here.
+    let (x, y, z) = HELM_SEAT;
+    let away = dist3d_xyz(seat.seat_x, seat.seat_y, seat.seat_z, x, y, z);
+    if let Some(sm) = helm_refusal(world, player, away > HELM_REACH) {
         helpers::send_sm_bare_to_player(world, player, sm);
         return false;
     }
@@ -738,7 +738,7 @@ pub(crate) fn handle_move_air_ship(world: &mut World, client_id: u32, body: &[u8
     };
     match command {
         0 if can_be_controlled(world, ship_oid) => {
-            if param1 < GRACIA_MAX_X {
+            if param1 < GRACIA_MAX_X && reported::in_world((param1, param2, z)) {
                 airships::fly_to(world, ship_oid, (param1, param2, z));
             }
         }
@@ -767,8 +767,9 @@ fn teleport_from_dock(world: &mut World, player: i32, ship_oid: i32, index: i32)
         return;
     };
     // `getTeleportDestination` / `getFuelConsumption`: entries count from -1.
-    let Some(slot) = usize::try_from(index + 1)
-        .ok()
+    let Some(slot) = index
+        .checked_add(1)
+        .and_then(|slot| usize::try_from(slot).ok())
         .filter(|&i| i < def.teleports.len())
     else {
         return;

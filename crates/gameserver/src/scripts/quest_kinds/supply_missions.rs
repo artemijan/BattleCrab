@@ -9,7 +9,7 @@
 use super::kills::{self, KillLog};
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestType};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
@@ -49,7 +49,7 @@ impl SupplyMissions {
 
     /// How many sizes there are.
     fn sizes(&self) -> i32 {
-        self.larger_from.len() as i32 + 1
+        self.larger_from.len().to_i32() + 1
     }
 
     /// The largest mission the npc trusts this player with.
@@ -131,7 +131,7 @@ impl SupplyMissions {
     }
 
     fn begin(&self, ctx: &mut QuestCtx, size: usize) -> String {
-        ctx.set_cond(2 + size as i32, self.tool.is_none());
+        ctx.set_cond(2 + size.to_i32(), self.tool.is_none());
         if let Some(tool) = self.tool {
             ctx.give_items(tool, 1);
         }

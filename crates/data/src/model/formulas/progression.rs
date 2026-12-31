@@ -1,7 +1,7 @@
 //! Formulas that scale a result by the level gap or the config multipliers
 //! rather than by combat stats, plus `calcAtkBreak`.
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// `Attackable.calculateExpAndSp`'s level-gap multiplier. `max_level_diff` is
 /// `MonsterExpMaxLevelDifference`.

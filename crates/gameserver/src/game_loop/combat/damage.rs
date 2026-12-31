@@ -8,6 +8,7 @@ use crate::game_loop::skills::cast::break_cast;
 use crate::game_loop::space::position;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
+use commons::number::ToNumber;
 use data::model::components::combat::Casting;
 use data::model::components::stats::Vitals;
 use data::model::formulas;
@@ -577,14 +578,14 @@ pub(crate) fn apply_physical_damage(
         Some(damage)
     };
     if let Some(amount) = landed {
-        super::send_damage_message(world, attacker, target, amount as i32, hit);
-        crate::game_loop::olympiad::matches::add_damage(world, attacker, target, amount as i32);
+        super::send_damage_message(world, attacker, target, amount.to_i32(), hit);
+        crate::game_loop::olympiad::matches::add_damage(world, attacker, target, amount.to_i32());
     }
     if is_npc_oid(target) {
         crate::game_loop::siege::siege_flag_was_hit(world, target);
     }
     if hit.overload {
-        super::damage_message::creature_received_damage(world, target, attacker, damage as i32);
+        super::damage_message::creature_received_damage(world, target, attacker, damage.to_i32());
     }
 }
 

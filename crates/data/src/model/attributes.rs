@@ -10,6 +10,7 @@ use crate::model::components::stats::StatModifiers;
 use crate::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
 use crate::model::stat_finalize::finalize;
 use crate::model::stats::Element;
+use commons::number::ToNumber;
 
 /// An item's elemental attributes (Java `Item._elementals` /
 /// `ItemTemplate._elementals`, a `LinkedHashMap<AttributeType,
@@ -174,7 +175,7 @@ pub fn element_value(
     } else {
         mods.item_elements.power[element.index()]
     };
-    finalize(mods, element.attribute_stat(defence), gear + template_base) as i32
+    finalize(mods, element.attribute_stat(defence), gear + template_base).to_i32()
 }
 
 /// `CreatureStat.getAttackElement`: the weapon's attribute, else the first

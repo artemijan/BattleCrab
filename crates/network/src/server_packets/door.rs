@@ -5,6 +5,7 @@ use commons::network::{
     Field::{I32, Str},
     Opcode,
 };
+use commons::number::ToNumber;
 
 /// A door's siege standing, which `Door.getCastle()`/`getFort()` resolve by
 /// the residence siege zone the door stands in.
@@ -95,7 +96,7 @@ fn damage_grade(current_hp: i32, max_hp: i32, residence: bool) -> i32 {
         return 0;
     }
     let ratio = f64::from(current_hp) / f64::from(max_hp);
-    ((6.0 - (ratio * 6.0).ceil()) as i32).clamp(0, 6)
+    (6.0 - (ratio * 6.0).ceil()).to_i32().clamp(0, 6)
 }
 
 /// Port of `serverpackets/ShowTownMap`: a map post's picture.

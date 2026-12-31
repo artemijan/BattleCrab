@@ -1,7 +1,7 @@
 //! Subclasses (G17 slice 2) — `addSubClass` / `setActiveClass`.
 
 use super::*;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::stats::BaseStatValues;
 
 use crate::game_loop::character::subclass::{AddError, add_subclass, set_active_class};

@@ -5,7 +5,7 @@
 //! inside the scope gate. See `docs/SCOPE.md`.
 
 use commons::config::{IniSection, PropertiesParser};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 #[derive(Debug, Clone)]
 pub struct SellBuffsConfig {
@@ -51,7 +51,7 @@ impl IniSection for SellBuffsConfig {
             payment_id: p.get_int("PaymentID", d.payment_id),
             min_price: p.get_long("MinimumPrice", d.min_price),
             max_price: p.get_long("MaximumPrice", d.max_price),
-            max_buffs: p.get_int("MaxBuffs", d.max_buffs as i32).to_usize(),
+            max_buffs: p.get_int("MaxBuffs", d.max_buffs.to_i32()).to_usize(),
         }
     }
 }

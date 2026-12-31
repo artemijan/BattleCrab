@@ -12,6 +12,7 @@
 //! Every room created is also remembered in [`MatchingRoomManager::history`]
 //! (Java `PartyMatchingHistoryTable`).
 
+use commons::number::ToNumber;
 use commons::util::push_unique;
 use rustc_hash::FxHashMap;
 
@@ -120,7 +121,7 @@ impl MatchingRoom {
     /// Java `getMembersCount()` (the leader counts).
     #[must_use]
     pub fn member_count(&self) -> i32 {
-        self.members.len() as i32 + 1
+        self.members.len().to_i32() + 1
     }
 
     #[must_use]

@@ -1,8 +1,7 @@
 //! `CeremonyOfChaos.ini`.
 
-use crate::config::common::parse_tuples_separated_by_semicolon;
 use commons::config::{IniSection, PropertiesParser};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CeremonyOfChaosConfig {
@@ -45,17 +44,18 @@ impl IniSection for CeremonyOfChaosConfig {
 
     fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
-        let items = |key: &str, default: &str| -> Vec<(i32, i64)> {
-            parse_tuples_separated_by_semicolon(&p.get_string(key, default))
+        let items = |key: &str, default: &str| -> Vec<(i32, i64)> { p.get_pairs(key, default) };
+        // `u32`, because the arenas are multiplied by their players.
+        let count = |key: &str, default: usize| {
+            p.get_number::<u32>(key, default.to_u32()).max(1).to_usize()
         };
-        let count = |key: &str, default: usize| p.get_int(key, default as i32).max(1).to_usize();
         Self {
             competition_days: p
                 .get_list::<i64, Vec<_>>("CoCCompetitionDays", "3,4,5", ',')
                 .into_iter()
                 .map(|day| day - 1)
                 .collect(),
-            start_hour: i64::from(p.get_int("CoCStartTime", d.start_hour as i32)),
+            start_hour: i64::from(p.get_int("CoCStartTime", d.start_hour.to_i32())),
             min_players: count("CoCMinPlayers", d.min_players),
             max_players: count("CoCMaxPlayers", d.max_players),
             max_arenas: count("CoCMaxArenas", d.max_arenas),

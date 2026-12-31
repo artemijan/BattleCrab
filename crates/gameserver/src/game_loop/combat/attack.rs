@@ -12,6 +12,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
+use commons::number::ToNumber;
 use data::model::stats::Stat;
 
 use crate::game_loop::scheduler::ScheduledTask;
@@ -484,7 +485,7 @@ fn roll_hit(
     let dmg = if half_damage { dmg / 2.0 } else { dmg };
     let blocked = shield != formulas::physical::SHIELD_NONE
         || crate::game_loop::skills::abnormal::is_hp_blocked(world, target_oid);
-    (false, crit, dmg as i32, blocked)
+    (false, crit, dmg.to_i32(), blocked)
 }
 
 /// `getActiveWeaponItem()`'s id (0 for null): a player's right hand, a pet's
@@ -636,7 +637,7 @@ fn refuses_swing(world: &mut World, attacker_oid: i32, target_oid: i32) -> bool 
 }
 
 fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: i32) -> Vec<i32> {
-    let max_targets = helpers::stat_add(world, attacker_oid, Stat::AttackCountMax) as i32 + 1; // the base 1 target
+    let max_targets = helpers::stat_add(world, attacker_oid, Stat::AttackCountMax).to_i32() + 1; // the base 1 target
     if max_targets <= 1 {
         return Vec::new();
     }

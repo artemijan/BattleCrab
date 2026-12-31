@@ -6,6 +6,7 @@ use crate::game_loop::character::training_camp::{
     self as camp, TRAINING_CAMP, TRAINING_CAMP_DURATION, TRAINING_LOCATION, TrainingHolder,
 };
 use crate::game_loop::quests;
+use commons::number::ToNumber;
 use data::model::components::combat::{Immobilized, SkillsDisabled};
 use data::model::components::player::{AccountVariables, AdminFlags, InTrainingCamp, LastFolkNpc};
 use network::client_packets::ex_opcodes as exop;
@@ -231,8 +232,8 @@ fn ninety_minutes_pay_out_once() {
     assert!(exp > 0);
     // Java: (1.0 * ((90 * (expForLevel(40) * trainingRate(40))) / 300)) / 60.
     let per_level =
-        world.data.experience.exp_for_level(40) as f64 * world.data.experience.training_rate(40);
-    assert_eq!(exp, ((90.0 * per_level) / 300.0 / 60.0) as i64);
+        world.data.experience.exp_for_level(40).to_f64() * world.data.experience.training_rate(40);
+    assert_eq!(exp, ((90.0 * per_level) / 300.0 / 60.0).to_i64());
     let sp = camp::sp_gained(&world, exp);
     assert_eq!(sp, exp / 250);
 

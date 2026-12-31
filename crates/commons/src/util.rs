@@ -8,7 +8,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use num_bigint_dig::BigInt;
 use rand::RngExt;
 
-use crate::unsigned::ToUnsigned;
+use crate::number::ToNumber;
 
 /// The value `table` pairs with `key`: the shape of the port's small constant
 /// maps, which are read too rarely to be worth a hash.
@@ -34,6 +34,22 @@ pub fn parsed_or<T: FromStr, S: std::hash::BuildHasher>(
 pub fn parse_list<T: FromStr, C: FromIterator<T>>(text: &str, separator: char) -> C {
     text.split(separator)
         .filter_map(|value| value.trim().parse().ok())
+        .collect()
+}
+
+/// The pairs of a `;`-separated list, their halves parted by `separator`. A
+/// pair with a half that `first` or `second` cannot read is left out.
+pub fn parse_pairs_with<A, B, C: FromIterator<(A, B)>>(
+    text: &str,
+    separator: char,
+    first: impl Fn(&str) -> Option<A>,
+    second: impl Fn(&str) -> Option<B>,
+) -> C {
+    text.split(';')
+        .filter_map(|pair| {
+            let (a, b) = pair.split_once(separator)?;
+            Some((first(a.trim())?, second(b.trim())?))
+        })
         .collect()
 }
 
@@ -205,7 +221,7 @@ pub fn is_alpha_numeric_matching(text: &str, template: &str) -> bool {
 pub fn now_millis() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64)
+        .map_or(0, |d| d.as_millis().to_i64())
 }
 
 /// Howard Hinnant's `civil_from_days`: days-since-epoch → `(year, month, day)`.
@@ -290,7 +306,7 @@ pub fn parse_duration_ms(text: &str) -> Option<i64> {
         "year" | "years" => 365 * 86_400,
         _ => return None,
     };
-    Some(value * secs * 1000)
+    value.checked_mul(secs * 1000)
 }
 
 /// Java `TimeUtil.formatDuration`: a span as "1 day, 2 hours, 3 minutes,

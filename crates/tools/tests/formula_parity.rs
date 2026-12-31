@@ -51,7 +51,7 @@ mod common;
 /// Transcriptions of Java's expressions. Each function quotes the source it
 /// came from; nothing here calls the port.
 mod java {
-    use commons::unsigned::ToUnsigned;
+    use commons::number::ToNumber;
     use data::item_data::kinds::CrystalType as Grade;
     use data::model::formulas::heal::HealCaster as Caster;
     use data::model::movement::Position;
@@ -360,9 +360,9 @@ mod java {
     /// ```
     pub fn atk_spd(skill_time: f64, atk_spd: i32, magic: bool) -> i32 {
         if magic {
-            ((skill_time / f64::from(atk_spd)) * 333.0) as i32
+            ((skill_time / f64::from(atk_spd)) * 333.0).to_i32()
         } else {
-            ((skill_time / f64::from(atk_spd)) * 300.0) as i32
+            ((skill_time / f64::from(atk_spd)) * 300.0).to_i32()
         }
     }
 
@@ -668,9 +668,9 @@ mod java {
             {
                 let level_diff = (target_level - player_level - 2).to_usize();
                 target_modifier = if level_diff >= skill_chance_penalty.len() {
-                    skill_chance_penalty[skill_chance_penalty.len() - 1] as f32
+                    skill_chance_penalty[skill_chance_penalty.len() - 1].to_f32()
                 } else {
-                    skill_chance_penalty[level_diff] as f32
+                    skill_chance_penalty[level_diff].to_f32()
                 };
             }
         } else {
@@ -693,7 +693,7 @@ mod java {
 
     /// `Math.round(float)` — `floor(x + 0.5)` on the narrowed value.
     fn java_round_float(v: f64) -> i32 {
-        ((v as f32) + 0.5f32).floor() as i32
+        (v.to_f32() + 0.5f32).floor().to_i32()
     }
 
     /// `Formulas.calculateSkillResurrectRestorePercent`:
@@ -880,7 +880,7 @@ mod java {
     /// an integer `roll`, `trunc(x) < r` and `x < r` cannot disagree).
     pub fn hit_miss(accuracy: i32, evasion: i32, condition_bonus: f64, roll: i32) -> bool {
         let mut chance = (80 + (2 * (accuracy - evasion))) * 10;
-        chance = (f64::from(chance) * condition_bonus) as i32;
+        chance = (f64::from(chance) * condition_bonus).to_i32();
         chance = chance.max(200);
         chance = chance.min(980);
         chance < roll

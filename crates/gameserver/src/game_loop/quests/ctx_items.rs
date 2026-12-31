@@ -9,6 +9,7 @@ use crate::game_loop::character::inventory::give_item_with_earned_message;
 use crate::game_loop::character::inventory::send_disappeared;
 use crate::game_loop::character::inventory::take_items;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::enums::Faction;
 use data::item_data::ADENA_ID;
 use data::model::inventory::Inventory;
@@ -70,7 +71,7 @@ impl QuestCtx<'_> {
             return;
         };
         let count = if template.is_quest_item {
-            (count as f64 * self.world.cfg.rates.quest_item_drop_amount_multiplier) as i64
+            (count.to_f64() * self.world.cfg.rates.quest_item_drop_amount_multiplier).to_i64()
         } else {
             count
         };
@@ -110,7 +111,7 @@ impl QuestCtx<'_> {
         };
         // `long *= float`: truncated, and saturating where Java's catch
         // falls back to `Long.MAX_VALUE`.
-        let count = rate.map_or(count, |r| (count as f64 * r) as i64);
+        let count = rate.map_or(count, |r| (count.to_f64() * r).to_i64());
         give_item_with_earned_message(self.world, self.client_id, self.player, item_id, count);
     }
 
@@ -211,19 +212,19 @@ impl QuestCtx<'_> {
         // after (`long *= double` is a narrowing compound assignment), so the
         // two casts below are both load-bearing for byte-parity on the amount.
         // The multiplier scales the amount only; the chance is the script's.
-        let mut min = (min as f64 * rate) as i64;
-        let mut max = (max as f64 * rate) as i64;
+        let mut min = (min.to_f64() * rate).to_i64();
+        let mut max = (max.to_f64() * rate).to_i64();
         let mut chance_with_bonus = chance;
         // `(npc != null) && Config.CHAMPION_ENABLE && npc.isChampion()`.
         let (champ_chance, champ_amount) = self.champion_quest_drop_mods(item_id);
         chance_with_bonus *= champ_chance;
-        min = (min as f64 * champ_amount) as i64;
-        max = (max as f64 * champ_amount) as i64;
+        min = (min.to_f64() * champ_amount).to_i64();
+        max = (max.to_f64() * champ_amount).to_i64();
         // `Rnd.get(min, max)`, inclusive.
         let mut amount_to_give = if min == max {
             min
         } else {
-            min + i64::from(self.world.roll((max - min + 1) as i32))
+            min + i64::from(self.world.roll((max - min + 1).to_i32()))
         };
         let random = self.world.roll_f64();
         // `player.getInventory().validateCapacityByItemId(itemId)`: a full bag
@@ -333,7 +334,11 @@ impl QuestCtx<'_> {
     pub fn add_plain_exp_and_sp(&mut self, exp: i64, sp: i64) {
         self.act(|ctx| {
             crate::game_loop::death::add_exp_and_sp(
-                ctx.world, ctx.player, exp as f64, sp as f64, false,
+                ctx.world,
+                ctx.player,
+                exp.to_f64(),
+                sp.to_f64(),
+                false,
             );
         });
     }
@@ -347,7 +352,7 @@ impl QuestCtx<'_> {
     /// `RateQuestRewardFP` multiplier.
     pub fn add_faction_points(&mut self, faction: Faction, points: i32) {
         self.act(|ctx| {
-            let points = (f64::from(points) * ctx.world.cfg.rates.rate_quest_reward_fp) as i32;
+            let points = (f64::from(points) * ctx.world.cfg.rates.rate_quest_reward_fp).to_i32();
             crate::game_loop::character::faction::add_points(
                 ctx.world, ctx.player, faction, points,
             );

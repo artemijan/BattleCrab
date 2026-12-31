@@ -2,6 +2,7 @@
 //! conditional wounded-only bonuses, and the storage caps.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// A world with the dist's templates, stat bonuses, items and skills, and the
 /// ends of its channels.
@@ -67,18 +68,18 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     let b = Player::from_char(&world.data, &chr);
     let c = &b.combat;
     // Displayed via `(int)`/`as i32` truncation, matching the Java client panel.
-    assert_eq!(c.p_atk as i32, 3, "p.atk");
-    assert_eq!(c.m_atk as i32, 9, "m.atk");
-    assert_eq!(c.p_def as i32, 52, "p.def");
+    assert_eq!(c.p_atk.to_i32(), 3, "p.atk");
+    assert_eq!(c.m_atk.to_i32(), 9, "m.atk");
+    assert_eq!(c.p_def.to_i32(), 52, "p.def");
     assert_eq!(c.accuracy, 34, "p.accuracy");
     assert_eq!(c.evasion, 26, "p.evasion");
-    assert_eq!(c.crit_hit as i32, 61, "p.critical");
+    assert_eq!(c.crit_hit.to_i32(), 61, "p.critical");
     assert_eq!(c.p_atk_spd, 392, "atk speed");
-    assert_eq!(b.speeds.run_spd as i32, 159, "run speed");
-    assert_eq!(c.m_def as i32, 56, "m.def");
+    assert_eq!(b.speeds.run_spd.to_i32(), 159, "run speed");
+    assert_eq!(c.m_def.to_i32(), 56, "m.def");
     assert_eq!(c.magic_accuracy, 28, "m.accuracy");
     assert_eq!(c.magic_evasion, 28, "m.evasion");
-    assert_eq!(c.m_crit_hit as i32, 59, "m.critical");
+    assert_eq!(c.m_crit_hit.to_i32(), 59, "m.critical");
     assert_eq!(
         c.m_atk_spd, 599,
         "cast speed (333 × WIT 1.197 × CHA 1.002 × Spellcraft 1.5 in a robe)"
@@ -96,7 +97,7 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
         "cast speed after enter-world refresh tail"
     );
     assert_eq!(
-        pcs(&world, 4212).p_atk as i32,
+        pcs(&world, 4212).p_atk.to_i32(),
         3,
         "p.atk after enter-world refresh tail"
     );

@@ -40,7 +40,7 @@ use capture::{
     increase_blood_alliance, record_castle_taken_for_nobles, reset_castle_ticket_count,
     teleport_all_to_town,
 };
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::siege::SiegeClanType;
 use db::DbCommand;
@@ -201,8 +201,8 @@ pub(crate) fn run_end_task(world: &mut World, castle_id: i32, now: u64) {
     else {
         return;
     };
-    let remaining = (end_tick as i64 - now as i64) * 100;
-    let minutes = SmParam::Int((remaining / 60_000) as i32);
+    let remaining = (end_tick.to_i64() - now.to_i64()) * 100;
+    let minutes = SmParam::Int((remaining / 60_000).to_i32());
     let (message, param, next_rung) = if remaining > 3_600_000 {
         (
             sm_ids::S1_HR_UNTIL_CASTLE_SIEGE_CONCLUSION,
@@ -228,7 +228,7 @@ pub(crate) fn run_end_task(world: &mut World, castle_id: i32, now: u64) {
             10_000,
         )
     } else if remaining > 0 {
-        let seconds = SmParam::Int((remaining / 1000) as i32);
+        let seconds = SmParam::Int((remaining / 1000).to_i32());
         (sm_ids::THIS_CASTLE_SIEGE_WILL_END_IN_S1_SEC, seconds, 0)
     } else {
         end_siege(world, castle_id);
@@ -413,7 +413,7 @@ pub(crate) fn handle_siege_fame(world: &mut World, player_oid: i32, seq: u64) {
     let paid = (world.cfg.offline_trade.fame || !detached)
         && (world.cfg.character.fame_for_dead_players || !dead);
     if paid {
-        set_fame_clamped(world, player_oid, |cur| cur + amount);
+        set_fame_clamped(world, player_oid, |cur| cur.saturating_add(amount));
         send_sm_to_player(
             world,
             player_oid,

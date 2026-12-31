@@ -17,7 +17,7 @@ use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::instances;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const NAME: &str = "PrisonOfDarkness";
 const TEMPLATE: i32 = 159;

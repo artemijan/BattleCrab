@@ -12,7 +12,7 @@
 //! Round 22: every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00136_MoreThanMeetsTheEye";

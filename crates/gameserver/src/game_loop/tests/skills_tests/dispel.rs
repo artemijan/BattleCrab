@@ -332,8 +332,8 @@ fn dispel_body(object_id: i32, skill_id: i32, skill_level: i32, skill_sub_level:
     let mut w = PacketWriter::new();
     w.write_i32(object_id);
     w.write_i32(skill_id);
-    w.write_i16(skill_level as i16);
-    w.write_i16(skill_sub_level as i16);
+    w.write_short(skill_level);
+    w.write_short(skill_sub_level);
     w.into_bytes()
 }
 

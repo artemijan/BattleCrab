@@ -2,6 +2,7 @@
 //! connection.
 
 use commons::network::{read_frame, write_frame};
+use commons::number::ToNumber;
 use commons::tls::{ServerKey, ServerStream, accept};
 use fake_client::tls;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -124,18 +125,18 @@ async fn an_older_tls_version_is_refused() {
         0, 10, 0, 4, 0, 2, 0, 29, // groups: X25519
         0, 13, 0, 4, 0, 2, 8, 7, // signatures: Ed25519
     ];
-    hello.extend([0, extensions.len() as u8]);
+    hello.extend([0, extensions.len().to_u8()]);
     hello.extend(extensions);
     let mut record = vec![
         22,
         3,
         1,
         0,
-        hello.len() as u8 + 4,
+        hello.len().to_u8() + 4,
         1,
         0,
         0,
-        hello.len() as u8,
+        hello.len().to_u8(),
     ];
     record.extend(hello);
 

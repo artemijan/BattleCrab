@@ -7,6 +7,7 @@
 //! made-up file.
 
 use super::*;
+use commons::number::ToNumber;
 use data::config::npc::NpcConfig;
 use data::model::npc::Npc;
 
@@ -136,7 +137,8 @@ fn the_pet_bag_stops_at_the_configured_slot_count() {
             .get_component_mut::<PetInventory>(&owner)
             .expect("pet bag");
         for (n, id) in [9_101, 9_102].into_iter().enumerate() {
-            inv.0.add_item(&data.item_data, 8_000_000 + n as i32, id, 1);
+            inv.0
+                .add_item(&data.item_data, 8_000_000 + n.to_i32(), id, 1);
         }
         inv.0.add_item(&data.item_data, 8_000_100, 9_200, 5);
     }
@@ -188,10 +190,11 @@ fn raid_multipliers_scale_only_raids_and_are_neutral_at_the_shipped_value() {
     let shipped_raid = finalize(&world.cfg, true);
     let shipped_plain = finalize(&world.cfg, false);
     assert_eq!(
-        shipped_raid.p_atk as i32, shipped_plain.p_atk as i32,
+        shipped_raid.p_atk.to_i32(),
+        shipped_plain.p_atk.to_i32(),
         "RaidPAttackMultiplier=100 must mean ×1.0, not ×100"
     );
-    assert_eq!(shipped_raid.p_def as i32, shipped_plain.p_def as i32);
+    assert_eq!(shipped_raid.p_def.to_i32(), shipped_plain.p_def.to_i32());
 
     // Turn the multipliers up and only the raid moves.
     let mut cfg = world.cfg.clone();
@@ -202,10 +205,11 @@ fn raid_multipliers_scale_only_raids_and_are_neutral_at_the_shipped_value() {
     let boosted_raid = finalize(&cfg, true);
     let boosted_plain = finalize(&cfg, false);
     assert_eq!(
-        boosted_plain.p_atk as i32, shipped_plain.p_atk as i32,
+        boosted_plain.p_atk.to_i32(),
+        shipped_plain.p_atk.to_i32(),
         "a non-raid must be untouched by the raid multipliers"
     );
-    let ratio = |a: f64, b: f64| (a / b).round() as i32;
+    let ratio = |a: f64, b: f64| (a / b).round().to_i32();
     assert_eq!(ratio(boosted_raid.p_atk, shipped_raid.p_atk), 2, "p.atk ×2");
     assert_eq!(ratio(boosted_raid.m_atk, shipped_raid.m_atk), 3, "m.atk ×3");
     assert_eq!(ratio(boosted_raid.p_def, shipped_raid.p_def), 4, "p.def ×4");

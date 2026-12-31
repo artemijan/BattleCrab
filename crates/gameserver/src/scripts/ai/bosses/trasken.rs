@@ -25,7 +25,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::zones::players_in_zone;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::Casting;
 use network::{enter_world, server_packets as sp};
 
@@ -438,7 +438,7 @@ fn swallow(ctx: &mut QuestCtx) {
         if began {
             ctx.add_timer(HEART_TIME, HEART_SECONDS * 1000, 0, 0);
         }
-        let left = (ends.saturating_sub(now) / 10) as i32;
+        let left = (ends.saturating_sub(now) / 10).to_i32();
         ctx.send_ui_event(false, false, left, 0, REMAINING_TIME);
     }
     let left = ctx.npc_var_int(SECONDS_LEFT) - 1;
@@ -742,15 +742,16 @@ fn respawn(ctx: &mut QuestCtx, event: &str) {
     let Some(line) = event.strip_prefix(RESPAWN) else {
         return;
     };
-    let line: Vec<i64> = line.split(' ').filter_map(|n| n.parse().ok()).collect();
-    let &[began, npc_id, x, y, z] = &line[..] else {
+    let mut words = line.split_whitespace();
+    let began = words.next().and_then(|n| n.parse::<u64>().ok());
+    let numbers: Vec<i32> = words.filter_map(|n| n.parse().ok()).collect();
+    let &[npc_id, x, y, z] = &numbers[..] else {
         return;
     };
     let fight = ctx.world.trasken.as_ref().map(|f| f.began);
-    if fight == Some(began.cast_unsigned()) {
+    if began.is_some() && fight == began {
         let heading = ctx.roll(65_536);
-        let place = (x as i32, y as i32, z as i32, heading);
-        ctx.add_spawn(npc_id as i32, place, false, 0, 0);
+        ctx.add_spawn(npc_id, (x, y, z, heading), false, 0, 0);
     }
 }
 
@@ -769,7 +770,7 @@ fn go_in(ctx: &mut QuestCtx, status: i32) -> Result<(), String> {
     let cfg = &ctx.world.cfg.grand_boss;
     let (min, max) = (cfg.trasken_min_players, cfg.trasken_max_players);
     let min_level = cfg.trasken_min_level;
-    if !(min..=max).contains(&(members.len() as i32)) {
+    if !(min..=max).contains(&members.len().to_i32()) {
         return Err(ctx
             .get_htm("30537-4.html")
             .replace("%min%", &min.to_string())

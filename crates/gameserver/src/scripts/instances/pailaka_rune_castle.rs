@@ -9,7 +9,7 @@
 //! counted as one won, so the third could be skipped or paid for unfought. The
 //! castle's day was forgotten with every restart.
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use std::sync::LazyLock;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -181,7 +181,7 @@ impl QuestScript for PailakaRuneCastle {
         }
         let page = if ctx.is_oid_dead(ctx.npc) {
             "victim-02.html"
-        } else if ctx.instance_status(world) < WAVES.len() as i32 {
+        } else if ctx.instance_status(world) < WAVES.len().to_i32() {
             "victim-01.html"
         } else {
             "victim-03.html"

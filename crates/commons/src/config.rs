@@ -159,8 +159,11 @@ impl PropertiesParser {
         }
     }
 
-    /// The values of a `separator`-separated list; what does not parse is left
-    /// out. `default` is the list's text for an absent key.
+    /// The values of a `separator`-separated list, each read with
+    /// [`list_entry`]. `default` is the list's text for an absent key.
+    ///
+    /// # Panics
+    /// On a number that does not fit `T`.
     #[must_use]
     pub fn get_list<T: FromStr, C: FromIterator<T>>(
         &self,
@@ -168,7 +171,28 @@ impl PropertiesParser {
         default: &str,
         separator: char,
     ) -> C {
-        crate::util::parse_list(&self.get_string(key, default), separator)
+        self.get_string(key, default)
+            .split(separator)
+            .filter_map(|entry| list_entry(key, entry))
+            .collect()
+    }
+
+    /// The pairs of an `a,b;a,b` list, each half read with [`list_entry`].
+    ///
+    /// # Panics
+    /// On a number that does not fit its half.
+    #[must_use]
+    pub fn get_pairs<A: FromStr, B: FromStr, C: FromIterator<(A, B)>>(
+        &self,
+        key: &str,
+        default: &str,
+    ) -> C {
+        crate::util::parse_pairs_with(
+            &self.get_string(key, default),
+            ',',
+            |a| list_entry(key, a),
+            |b| list_entry(key, b),
+        )
     }
 
     /// `Boolean.parseBoolean`: `true` only for `"true"` in any case, and
@@ -187,28 +211,59 @@ impl PropertiesParser {
 
     #[must_use]
     pub fn get_int(&self, key: &str, default: i32) -> i32 {
-        self.get_with(key, default, |v| v.parse().ok())
+        self.get_number(key, default)
     }
 
-    /// A port, read with [`parse_port`].
+    /// A whole number of whatever type the setting has, read with
+    /// [`parse_number`]. Text that is not a number gives the default.
     ///
     /// # Panics
-    /// On a number that is not a port, so the server refuses to start.
+    /// On a number that does not fit `T`: the config has to be corrected before
+    /// the server runs with it.
     #[must_use]
-    pub fn get_port(&self, key: &str, default: u16) -> u16 {
-        self.get_with(key, default, |v| parse_port(key, v))
+    pub fn get_number<T: ConfigNumber>(&self, key: &str, default: T) -> T {
+        self.get_with(key, default, |v| parse_number(key, v))
     }
 
     #[must_use]
     pub fn get_long(&self, key: &str, default: i64) -> i64 {
-        self.get_with(key, default, |v| v.parse().ok())
+        self.get_number(key, default)
+    }
+
+    /// [`get_int`](Self::get_int) times `factor`: a setting in seconds that is
+    /// kept in milliseconds, say.
+    ///
+    /// # Panics
+    /// On a number that does not fit, before or after the multiplication.
+    #[must_use]
+    pub fn get_int_times(&self, key: &str, default: i32, factor: i32) -> i32 {
+        let value = self.get_int(key, default);
+        value.checked_mul(factor).unwrap_or_else(|| {
+            panic!(
+                "{key} = {value} is out of range: it must be from {} to {}",
+                i32::MIN / factor,
+                i32::MAX / factor
+            )
+        })
     }
 
     /// `Float.parseFloat` trims surrounding whitespace, unlike the integer
     /// parsers (`"5 "` is a `NumberFormatException` for `getInt`).
+    ///
+    /// # Panics
+    /// On a number too large for an `f32`, which would be read as infinity.
     #[must_use]
     pub fn get_float(&self, key: &str, default: f32) -> f32 {
-        self.get_with(key, default, |v| v.trim().parse().ok())
+        self.get_with(key, default, |v| {
+            let number: f32 = v.trim().parse().ok()?;
+            assert!(
+                number.is_finite() || !v.contains(|c: char| c.is_ascii_digit()),
+                "{key} = {v} is out of range: it must be from {} to {}",
+                f32::MIN,
+                f32::MAX
+            );
+            Some(number)
+        })
     }
 
     /// Java `PropertiesParser.getDuration` + `TimeUtil.parseDuration`, in
@@ -224,6 +279,9 @@ impl PropertiesParser {
             self.warn_missing(key, default_secs);
             return default_secs;
         };
+        // More than Java's `int` is refused, not replaced by the default.
+        let digits = raw.trim().split(|c: char| !c.is_ascii_digit()).next();
+        let _ = digits.and_then(|digits| parse_number::<i32>(key, digits));
         if let Some(ms) = crate::util::parse_duration_ms(raw.trim()) {
             ms / 1000
         } else {
@@ -246,18 +304,18 @@ impl PropertiesParser {
     /// too; using it to quiet a key that genuinely should be present is how the
     /// missing-property warning stops being worth reading.
     ///
-    /// A present-but-unparseable value still warns, since that is drift.
+    /// A present-but-unparseable value still warns, since that is drift, and a
+    /// number that does not fit panics as in [`get_number`](Self::get_number).
     pub fn get_int_opt(&self, key: &str) -> Option<i32> {
         let raw = self.value(key)?;
-        if let Ok(parsed) = raw.parse() {
-            Some(parsed)
-        } else {
+        let parsed = parse_number(key, &raw);
+        if parsed.is_none() {
             warn!(
                 "[{}] Invalid value specified for key: {key} specified value: {raw} — ignored",
                 self.file_name
             );
-            None
         }
+        parsed
     }
 
     /// The value under `key` as `parse` reads it; `default`, with a warning, when
@@ -321,15 +379,31 @@ fn parse_properties(content: &str, out: &mut HashMap<String, String>) {
     }
 }
 
-/// The port in the setting `name`; `None` when `value` is not a number.
+/// The type of a whole-number setting.
+pub trait ConfigNumber: TryFrom<i64> + std::fmt::Display {
+    /// The smallest and the largest value, for the message.
+    const LIMITS: (Self, Self);
+}
+
+macro_rules! config_numbers {
+    ($($ty:ty),*) => { $(
+        impl ConfigNumber for $ty {
+            const LIMITS: (Self, Self) = (<$ty>::MIN, <$ty>::MAX);
+        }
+    )* };
+}
+
+config_numbers!(u8, u16, u32, u64, usize, i32, i64);
+
+/// The number in the setting `name`; `None` when `value` is not a number.
 ///
 /// # Panics
-/// On a number that is not a port (0 to 65535): cut to 16 bits it would open or
-/// call another port than the one written.
+/// On a number that does not fit `T`: cut to size it would be another setting
+/// than the one written.
 #[must_use]
-pub fn parse_port(name: &str, value: &str) -> Option<u16> {
-    let port = match value.parse::<i64>() {
-        Ok(number) => u16::try_from(number).ok(),
+pub fn parse_number<T: ConfigNumber>(name: &str, value: &str) -> Option<T> {
+    let number = match value.parse::<i64>() {
+        Ok(number) => T::try_from(number).ok(),
         Err(e)
             if matches!(
                 e.kind(),
@@ -340,11 +414,30 @@ pub fn parse_port(name: &str, value: &str) -> Option<u16> {
         }
         Err(_) => return None,
     };
+    let (min, max) = T::LIMITS;
     assert!(
-        port.is_some(),
-        "{name} = {value} is not a port: it must be from 0 to 65535"
+        number.is_some(),
+        "{name} = {value} is out of range: it must be from {min} to {max}"
     );
-    port
+    number
+}
+
+/// One value of the list setting `name`; `None`, which leaves it out, for text
+/// that is not a number.
+///
+/// # Panics
+/// On a number that does not fit `T`, as in [`parse_number`].
+#[must_use]
+pub fn list_entry<T: FromStr>(name: &str, entry: &str) -> Option<T> {
+    let entry = entry.trim();
+    let value = entry.parse().ok();
+    let digits = entry.strip_prefix(['-', '+']).unwrap_or(entry);
+    let is_number = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+    assert!(
+        value.is_some() || !is_number,
+        "{name}: {entry} is out of range"
+    );
+    value
 }
 
 #[cfg(test)]
@@ -352,10 +445,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_port_is_a_number_up_to_65535() {
+    fn a_number_that_does_not_fit_its_setting_is_refused() {
         let port = |value: &str| {
             PropertiesParser::from_content("test.ini", &format!("Port = {value}\n"))
-                .get_port("Port", 7777)
+                .get_number("Port", 7777u16)
         };
         assert_eq!(port("0"), 0);
         assert_eq!(port("65535"), 65535);
@@ -365,6 +458,26 @@ mod tests {
                 std::panic::catch_unwind(|| port(value)).is_err(),
                 "{value} is refused"
             );
+        }
+    }
+
+    #[test]
+    fn a_number_that_overflows_on_the_way_to_its_setting_is_refused() {
+        let p = PropertiesParser::from_content(
+            "test.ini",
+            "Seconds = 60\nMany = 3000000\nFloat = 1e39\nTime = 3000000000secs\nInt = 3000000000\n",
+        );
+        assert_eq!(p.get_int_times("Seconds", 1, 1000), 60_000);
+        assert_eq!(p.get_int_times("Absent", 2, 1000), 2000);
+        let reads: [(&str, &dyn Fn()); 4] = [
+            ("Many", &|| _ = p.get_int_times("Many", 1, 1000)),
+            ("Float", &|| _ = p.get_float("Float", 1.0)),
+            ("Time", &|| _ = p.get_duration_secs("Time", 1)),
+            ("Int", &|| _ = p.get_int_opt("Int")),
+        ];
+        for (key, read) in reads {
+            let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(read));
+            assert!(caught.is_err(), "{key} is refused");
         }
     }
 
@@ -395,5 +508,15 @@ mod tests {
         assert_eq!(p.get_int("I", 7), 7, "Integer.parseInt(\"5 \") throws");
         assert_eq!(p.get_float("F", 0.0), 2.5, "Float.parseFloat trims");
         assert_eq!(p.get_string("S", ""), "text ");
+    }
+
+    #[test]
+    fn a_list_skips_junk_and_refuses_a_number_that_does_not_fit() {
+        let list = |value: &str| -> Vec<i32> {
+            PropertiesParser::from_content("test.ini", &format!("Ids = {value}\n"))
+                .get_list("Ids", "", ',')
+        };
+        assert_eq!(list("1, 2 ,oops,,3"), [1, 2, 3]);
+        assert!(std::panic::catch_unwind(|| list("1,3000000000")).is_err());
     }
 }

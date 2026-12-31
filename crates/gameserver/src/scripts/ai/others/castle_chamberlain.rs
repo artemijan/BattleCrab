@@ -17,7 +17,7 @@ use crate::game_loop::siege::treasury::{
     trap_upgrade_level, treasury, update_castle_function,
 };
 use crate::scripts::ai::others::page_by;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::castle::{
@@ -31,6 +31,7 @@ use data::model::fort::{STATE_CONTRACTED, STATE_INDEPENDENT};
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
 use std::fmt::Write as _;
+use std::str::FromStr;
 
 /// The Lord's Crown and the two side cloaks: the lord's own (Cloak of Radiant
 /// Light, Cloak of Cold Darkness). The port gave the court magician's member
@@ -168,11 +169,11 @@ impl QuestScript for CastleChamberlain {
             ),
             "recovery" => Some(recovery_page(ctx)),
             "other" => Some(other_page(ctx)),
-            "HP" => func_confirm(ctx, FUNC_RESTORE_HP, amount_token(&mut tokens) as i32),
-            "MP" => func_confirm(ctx, FUNC_RESTORE_MP, amount_token(&mut tokens) as i32),
-            "XP" => func_confirm(ctx, FUNC_RESTORE_EXP, amount_token(&mut tokens) as i32),
-            "TP" => func_confirm(ctx, FUNC_TELEPORT, amount_token(&mut tokens) as i32),
-            "BF" => func_confirm(ctx, FUNC_SUPPORT, amount_token(&mut tokens) as i32),
+            "HP" => func_confirm(ctx, FUNC_RESTORE_HP, amount_token(&mut tokens)),
+            "MP" => func_confirm(ctx, FUNC_RESTORE_MP, amount_token(&mut tokens)),
+            "XP" => func_confirm(ctx, FUNC_RESTORE_EXP, amount_token(&mut tokens)),
+            "TP" => func_confirm(ctx, FUNC_TELEPORT, amount_token(&mut tokens)),
+            "BF" => func_confirm(ctx, FUNC_SUPPORT, amount_token(&mut tokens)),
             "set_func" => set_func(ctx, &mut tokens),
             "functions" => functions_page(ctx),
             "teleport" => teleport(ctx),
@@ -191,11 +192,12 @@ impl QuestScript for CastleChamberlain {
 
 /// Java `Long.parseLong(st.nextToken())` with its `hasMoreTokens() ? … : 0`
 /// guard. A non-numeric token throws in Java (the event is then dropped); the
-/// port folds that to 0, which every caller treats as "do nothing".
-fn amount_token<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> i64 {
+/// port folds that to 0, which every caller treats as "do nothing", as it does
+/// a number too big for `T`.
+fn amount_token<'a, T: FromStr + Default>(tokens: &mut impl Iterator<Item = &'a str>) -> T {
     tokens
         .next()
-        .map_or(0, |t| t.trim().parse::<i64>().unwrap_or(0))
+        .map_or_default(|t| t.trim().parse().unwrap_or_default())
 }
 
 /// The three `manage_vault*` pages: `CS_TAXES` owners see the balance,
@@ -644,17 +646,23 @@ fn trap_price(ctx: &QuestCtx, level: i32) -> i64 {
 // Castle functions: the recovery/other pages, confirm, set, use
 // ---------------------------------------------------------------------------
 
-/// The per-function fee for a level (Java `getFunctionFee`).
-fn function_fee(ctx: &QuestCtx, func: i32, level: i32) -> i64 {
+/// The per-function fee for a level (Java `getFunctionFee`); `None` for a level
+/// the console's pages do not offer.
+///
+/// J, fixed: Java takes any level from the link for the second one's price, and
+/// the level is the percent of regeneration or of the exp given back.
+fn function_fee(ctx: &QuestCtx, func: i32, level: i32) -> Option<i64> {
     let f = &ctx.world.cfg.feature;
-    match func {
-        FUNC_RESTORE_EXP => f.cs_expreg_fee[usize::from(level != 45)],
-        FUNC_RESTORE_HP => f.cs_hpreg_fee[usize::from(level != 300)],
-        FUNC_RESTORE_MP => f.cs_mpreg_fee[usize::from(level != 40)],
-        FUNC_SUPPORT => f.cs_support_fee[usize::from(level != 5)],
-        FUNC_TELEPORT => f.cs_tele_fee[usize::from(level != 1)],
-        _ => 0,
-    }
+    let (levels, fees) = match func {
+        FUNC_RESTORE_EXP => ([45, 50], f.cs_expreg_fee),
+        FUNC_RESTORE_HP => ([300, 400], f.cs_hpreg_fee),
+        FUNC_RESTORE_MP => ([40, 50], f.cs_mpreg_fee),
+        FUNC_SUPPORT => ([5, 8], f.cs_support_fee),
+        FUNC_TELEPORT => ([1, 2], f.cs_tele_fee),
+        _ => return None,
+    };
+    let place = levels.iter().position(|&l| l == level)?;
+    Some(fees[place])
 }
 
 /// The per-function rental period (Java `getFunctionRatio`), in ms.
@@ -753,6 +761,7 @@ fn func_confirm(ctx: &mut QuestCtx, func: i32, level: i32) -> Option<String> {
                 .replace("%AgitDecoSubmit%", &func.to_string()),
         );
     }
+    let fee = function_fee(ctx, func, level)?;
     if castle_function(ctx.world, castle_id, func).is_some_and(|f| f.level == level) {
         return Some(ctx.get_htm("castledecoalreadyset.html").replace(
             "%AgitDecoEffect%",
@@ -765,7 +774,7 @@ fn func_confirm(ctx: &mut QuestCtx, func: i32, level: i32) -> Option<String> {
                 "%AgitDecoCost%",
                 &format!(
                     "<fstring p1=\"{}\" p2=\"{}\">6</fstring>",
-                    function_fee(ctx, func, level),
+                    fee,
                     function_ratio(ctx, func) / 86_400_000
                 ),
             )
@@ -789,7 +798,7 @@ fn set_func<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>) 
         remove_castle_function(ctx.world, castle_id, func);
         return None;
     }
-    let lease = function_fee(ctx, func, level);
+    let lease = function_fee(ctx, func, level)?;
     // `player.destroyItemByItemId(null, ADENA_ID, lease, null, true)` →
     // `reduceAdena`: all-or-nothing, with the "not enough adena" message on a
     // short purse. `take_items` alone takes whatever is there (quest
@@ -892,7 +901,7 @@ fn buffer_page(ctx: &mut QuestCtx) -> Option<String> {
     };
     Some(
         ctx.get_htm(&format!("castlebuff-0{}.html", func.level))
-            .replace("%MPLeft%", &(npc_mp(ctx) as i32).to_string()),
+            .replace("%MPLeft%", &npc_mp(ctx).to_i32().to_string()),
     )
 }
 
@@ -924,7 +933,7 @@ fn cast_buff<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>)
     };
     Some(
         ctx.get_htm(file)
-            .replace("%MPLeft%", &(npc_mp(ctx) as i32).to_string()),
+            .replace("%MPLeft%", &npc_mp(ctx).to_i32().to_string()),
     )
 }
 

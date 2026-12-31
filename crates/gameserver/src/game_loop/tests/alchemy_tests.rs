@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop::character::inventory::count_of;
+use commons::number::ToNumber;
 use data::model::components::skills::SkillBook;
 use network::client_packets::ex_opcodes as exop;
 use network::server_packets::{opcodes, sm_ids};
@@ -119,7 +120,7 @@ fn mix(
     items: &[(i32, i64)],
 ) -> (u8, Vec<(u8, i32, i64)>) {
     let mut w = commons::network::PacketWriter::new();
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     for &(oid, count) in items {
         w.write_i32(oid);
         w.write_i64(count);
@@ -154,7 +155,7 @@ fn the_cube_melts_what_has_a_price_to_air_stones() {
     give_item(&mut world, ME, 9801, MAJOR_HEALING, 10_000);
     let price = |world: &World, item: i32| world.data.item_data.get(item).unwrap().price;
     let worth = price(&world, MAJOR_HEALING) * 10_000;
-    let stones = ((worth / 5000) as f64 * 0.3) as i64;
+    let stones = ((worth / 5000).to_f64() * 0.3).to_i64();
     assert!(stones > 0);
 
     let (outcome, shares) = mix(&mut world, &mut rx, &[(9801, 10_000)]);

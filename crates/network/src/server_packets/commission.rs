@@ -4,6 +4,7 @@
 use super::opcodes;
 use crate::enter_world::write_item_entry;
 use commons::network::Opcode;
+use commons::number::ToNumber;
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
 
@@ -105,7 +106,7 @@ pub fn ex_response_commission_list(
             .len()
             .saturating_sub(start)
             .min(data::model::commission::MAX_CHUNK_SIZE);
-        w.write_i32(chunk as i32);
+        w.write_i32(chunk.to_i32());
         for line in &lines[start..start + chunk] {
             w.write_i64(line.commission_id);
             w.write_i64(line.price_per_unit);

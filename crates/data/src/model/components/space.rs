@@ -18,13 +18,15 @@ impl Position {
     /// 2D center-to-center distance (the shape every range/reach check uses).
     #[must_use]
     pub fn distance_2d(&self, other: &Position) -> f64 {
-        (f64::from(other.x - self.x).powi(2) + f64::from(other.y - self.y).powi(2)).sqrt()
+        let dx = f64::from(other.x) - f64::from(self.x);
+        let dy = f64::from(other.y) - f64::from(self.y);
+        (dx.powi(2) + dy.powi(2)).sqrt()
     }
 
     /// [`Self::distance_2d`] with the height.
     #[must_use]
     pub fn distance_3d(&self, other: &Position) -> f64 {
-        let square = |a: i32, b: i32| f64::from(a - b).powi(2);
+        let square = |a: i32, b: i32| (f64::from(a) - f64::from(b)).powi(2);
         (square(self.x, other.x) + square(self.y, other.y) + square(self.z, other.z)).sqrt()
     }
 }

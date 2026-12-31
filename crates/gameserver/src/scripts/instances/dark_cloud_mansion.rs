@@ -16,6 +16,7 @@ use crate::game_loop::combat::damage_message::is_invul;
 use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
+use commons::number::ToNumber;
 
 pub const TEMPLATE_ID: i32 = 9;
 
@@ -181,7 +182,7 @@ fn touch_monolith(ctx: &mut QuestCtx, world: i32) {
     if ctx.instance_status(world) != 4 || ctx.npc_script_value() == STRUCK {
         return;
     }
-    let current = ctx.instance_param(world, "current") as i32;
+    let current = ctx.instance_param(world, "current").to_i32();
     if ctx.npc_script_value() == current {
         let npc = ctx.npc;
         ctx.set_npc_script_value(STRUCK);

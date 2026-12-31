@@ -13,6 +13,7 @@
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::clan_hall::ActiveFunction;
 use data::model::components::skills::Reuses;
@@ -236,7 +237,7 @@ pub(crate) fn arm_function_expiry(world: &mut World, hall_id: i32, func_id: i32)
     else {
         return;
     };
-    let delay_ms = (expiration - now).max(0).min(i64::from(i32::MAX)) as i32;
+    let delay_ms = (expiration - now).max(0).to_i32();
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(delay_ms),
         ScheduledTask::ClanHallFunctionExpire { hall_id, func_id },

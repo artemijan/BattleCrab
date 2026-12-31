@@ -12,7 +12,7 @@
 
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 type Place = (i32, i32, i32, i32);
 

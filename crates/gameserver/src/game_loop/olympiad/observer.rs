@@ -7,6 +7,7 @@ use crate::game_loop::helpers::{send_sm_bare_to_client, send_to_client};
 use crate::game_loop::servitor;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::player::{LastFolkNpc, OlympiadObserver};
 use data::model::components::space::InstanceId;
@@ -25,7 +26,7 @@ pub(crate) fn send_match_list(world: &World, client_id: u32) {
         .iter()
         .filter(|m| m.is_game_started() && m.state != MatchState::TeleportToTown)
         .map(|m| sp::OlympiadMatchRow {
-            arena: m.arena as i32,
+            arena: m.arena.to_i32(),
             classed: m.kind == CompetitionType::Classed,
             player_a: m.fighters[0].name.clone(),
             player_b: m.fighters[1].name.clone(),
@@ -131,7 +132,7 @@ pub(crate) fn enter_observer(world: &mut World, client_id: u32, player_oid: i32,
         &player_oid,
         OlympiadObserver {
             return_pos,
-            arena: arena as i32,
+            arena: arena.to_i32(),
         },
     );
     crate::game_loop::combat::target::drop_target_notify(world, player_oid);
@@ -169,7 +170,7 @@ pub(super) fn refresh_observers(world: &mut World, arena: usize) {
         let watching = world
             .objects
             .get_component::<OlympiadObserver>(&oid)
-            .is_some_and(|o| o.arena == arena as i32);
+            .is_some_and(|o| o.arena == arena.to_i32());
         if watching {
             spectators.push(oid);
         }

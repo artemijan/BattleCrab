@@ -497,3 +497,28 @@ fn delete_item_of_an_unknown_id_has_no_owner() {
         ["Item doesn't have owner."]
     );
 }
+
+/// Coordinates off the map get each command's usual answer to bad ones, and
+/// nobody moves.
+#[test]
+fn teleports_off_the_map_are_refused() {
+    let (mut world, _db, mut gm, _pl) = gm_and_far_player();
+    aim(&mut world, PL);
+    let go = "Usage: //go<north|south|east|west|up|down> [offset] (default 150)";
+    for (line, answer) in [
+        ("teleport 1e12 0 0", vec!["Wrong coordinates!"]),
+        ("teleport 0 0 2000000000", vec!["Wrong coordinates!"]),
+        (
+            "move_to 2147483647 0 0",
+            vec!["Usage: //move_to <x> <y> <z>"],
+        ),
+        ("goeast 2147483647", vec![go]),
+        ("teleport_character 0 -2147483648 0", vec![]),
+        ("walk 2147483647 0 0", vec![]),
+    ] {
+        drain(&mut gm);
+        assert_eq!(gm_answer(&mut world, &mut gm, line), answer, "//{line}");
+        assert_eq!(pos(&world, GM), (1000, 1000), "//{line}");
+        assert_eq!(pos(&world, PL), (5000, 5000), "//{line}");
+    }
+}

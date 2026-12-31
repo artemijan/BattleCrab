@@ -254,22 +254,22 @@ impl GeoEngine {
     }
 
     fn region(&self, geo_x: i32, geo_y: i32) -> Option<&Region> {
-        if geo_x < 0 || geo_y < 0 {
+        let (tile_x, tile_y) = (geo_x / REGION_CELLS_X, geo_y / REGION_CELLS_Y);
+        // A `tile_y` past the grid would be a tile of the next column.
+        if geo_x < 0 || geo_y < 0 || tile_y >= GEO_REGIONS_Y {
             return None;
         }
-        self.regions
-            .get(tile_slot(geo_x / REGION_CELLS_X, geo_y / REGION_CELLS_Y))?
-            .as_ref()
+        self.regions.get(tile_slot(tile_x, tile_y))?.as_ref()
     }
 
     // --- Coordinate transforms (`GeoData`) ---
 
     pub fn get_geo_x(&self, world_x: i32) -> i32 {
-        (world_x - WORLD_MIN_X) / 16
+        world_x.saturating_sub(WORLD_MIN_X) / 16
     }
 
     pub fn get_geo_y(&self, world_y: i32) -> i32 {
-        (world_y - WORLD_MIN_Y) / 16
+        world_y.saturating_sub(WORLD_MIN_Y) / 16
     }
 
     pub fn get_world_x(&self, geo_x: i32) -> i32 {

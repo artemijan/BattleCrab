@@ -20,7 +20,7 @@ use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::instances;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::Casting;
 use data::model::npc::AggroList;
 use network::server_packets;
@@ -127,7 +127,7 @@ fn extreme(ctx: &QuestCtx, world: i32) -> Option<bool> {
 
 fn charged_percent(score: i64, extreme: bool) -> i32 {
     let full = if extreme { FULL_EXTREME } else { FULL_COMMON };
-    (score * 100 / full).min(100) as i32
+    (score * 100 / full).min(100).to_i32()
 }
 
 fn banner(ctx: &mut QuestCtx, world: i32, text: i32, position: i32, time: i32, params: &[&str]) {
@@ -368,7 +368,7 @@ fn charge_ballista(ctx: &mut QuestCtx, world: i32, extreme: bool) {
     if ctx.is_in_category("FIGHTER_GROUP") {
         points *= 2.0;
     }
-    ctx.set_instance_param(world, SCORE, score + points as i64);
+    ctx.set_instance_param(world, SCORE, score + points.to_i64());
 }
 
 /// At her last percent: Istina is bound and the ballista comes.
@@ -399,7 +399,7 @@ fn bind_istina(ctx: &mut QuestCtx, world: i32) {
         total += damage;
     }
     ctx.set_instance_param(world, KILLER, i64::from(killer));
-    ctx.set_instance_param(world, REWARD_DAMAGE, total as i64);
+    ctx.set_instance_param(world, REWARD_DAMAGE, total.to_i64());
     for timer in FIGHT_TIMERS {
         ctx.cancel_timer(timer, istina, 0);
     }
@@ -634,7 +634,7 @@ fn ballista_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
             let minutes = ctx.world.cfg.general.instance_finish_time_min;
             ctx.finish_instance(world, minutes);
             let inside = ctx.instance_players(world);
-            let most = ctx.instance_param(world, KILLER) as i32;
+            let most = crate::scripts::object_id(ctx.instance_param(world, KILLER));
             let killer = if inside.contains(&most) {
                 most
             } else {
@@ -650,7 +650,7 @@ fn ballista_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
                     // reward). F229: should it leave her standing (the
                     // dealers were out of range, so the sum is small), she
                     // dies all the same.
-                    let damage = ctx.instance_param(world, REWARD_DAMAGE) as f64;
+                    let damage = ctx.instance_param(world, REWARD_DAMAGE).to_f64();
                     if killer != 0 {
                         ctx.npc_reduce_current_hp(istina, damage, killer);
                     }

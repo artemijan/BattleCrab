@@ -115,6 +115,7 @@ fn dist_cfg() -> Cfg {
 
 mod java {
     use super::{Cfg, Rolls};
+    use commons::number::ToNumber;
     use data::npc_data::{DropHolder, NpcTemplate};
     use rustc_hash::FxHashMap;
 
@@ -138,12 +139,12 @@ mod java {
     /// swept.
     fn amount(rolls: &Rolls, drop: &DropHolder, cfg: &Cfg) -> i64 {
         let base = if drop.max > drop.min {
-            drop.min + i64::from(rolls.next((drop.max - drop.min + 1) as i32))
+            drop.min + i64::from(rolls.next((drop.max - drop.min + 1).to_i32()))
         } else {
             drop.min
         };
         let rate = rate(&cfg.by_id_amount, drop.item_id, cfg.death_amount);
-        ((base as f64) * rate).round().max(1.0) as i64
+        (base.to_f64() * rate).round().max(1.0).to_i64()
     }
 
     /// `calculateDrops(DropType.DROP, …)` — group pass then ungrouped pass,

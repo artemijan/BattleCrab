@@ -19,7 +19,7 @@ use crate::game_loop::combat::death::remove_exp_and_sp;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::servitor::servitors_of;
 use crate::scripts::ai::areas::area_monsters::appears_summoned;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::enums::Faction;
 use data::item_data::ADENA_ID;
 use network::server_packets::ex_show_screen_message_npc_string;
@@ -807,7 +807,7 @@ fn rignos(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         "32349-03.html" => return Some(page(event)),
         "startRace" if !race_goes_on(ctx) => {
             let ends = ctx.world.tick + RACE_TICKS;
-            ctx.set_npc_var_int(RACE_ENDS, ends as i32);
+            ctx.set_npc_var_int(RACE_ENDS, ends.to_i32());
             let player = ctx.player;
             let summons = servitors_of(ctx.world, player);
             for oid in [player].into_iter().chain(summons) {

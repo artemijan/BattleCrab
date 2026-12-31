@@ -29,7 +29,7 @@
 //!   The port puts it on the player who lit the furnace.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const SUMIEL: i32 = 32758;
 const BURNER: i32 = 18913;
@@ -210,7 +210,7 @@ impl QuestScript for Minigame {
                 set(ctx, manager, "armed", 0);
                 set(ctx, manager, "pot", 0); // F151
                 for i in 0..POTS {
-                    let pot = ctx.roll(POTS as i32); // F149
+                    let pot = ctx.roll(POTS.to_i32()); // F149
                     set(ctx, manager, &format!("order{i}"), pot);
                 }
                 cancel_clock(ctx, manager);
@@ -255,7 +255,7 @@ impl QuestScript for Minigame {
             }
             "timer" => {
                 let pot = var(ctx, npc, "pot");
-                if pot < POTS as i32 {
+                if pot < POTS.to_i32() {
                     let index = var(ctx, npc, &format!("order{pot}"));
                     if let Some(&burner) = burners(ctx, npc).get(index.to_usize()) {
                         ctx.npc_set_display_effect(burner, 1);
@@ -321,8 +321,8 @@ impl QuestScript for Minigame {
         ctx.cast_visual_at(burner, player, TRIGGER_MIRAGE, 1, 0, 0);
         ctx.apply_skill_effects(TRIGGER_MIRAGE, 1, burner, player);
         let pot = var(ctx, manager, "pot");
-        if pos as i32 == var(ctx, manager, &format!("order{pot}")) {
-            if pot < POTS as i32 - 1 {
+        if pos.to_i32() == var(ctx, manager, &format!("order{pot}")) {
+            if pot < POTS.to_i32() - 1 {
                 ctx.npc_set_display_effect(burner, 1);
                 ctx.add_timer("off", 2000, burner, 0);
                 set(ctx, manager, "pot", pot + 1);

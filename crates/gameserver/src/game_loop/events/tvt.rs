@@ -16,7 +16,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use crate::game_loop::time::TICKS_PER_SECOND;
 use tracing::warn;
@@ -152,7 +152,7 @@ pub(crate) fn event_start(world: &mut World) -> bool {
             world.scheduler.schedule(
                 world.tick + (REGISTRATION_TIME_MIN - minutes) * 60 * TICKS_PER_SECOND,
                 ScheduledTask::TvtRegistrationWarn {
-                    minutes: minutes as i32,
+                    minutes: minutes.to_i32(),
                     seq,
                 },
             );
@@ -336,7 +336,7 @@ pub(crate) fn start_fight(world: &mut World) {
             player,
             false,
             false,
-            (FIGHT_TIME_MIN * 60) as i32,
+            (FIGHT_TIME_MIN * 60).to_i32(),
             10,
             REMAINING_TIME,
         );
@@ -1334,5 +1334,5 @@ fn ip_slot_available(world: &World, player: i32) -> bool {
         .iter()
         .filter(|&&p| helpers::player_ip(world, p).as_deref() == Some(ip.as_str()))
         .count();
-    (taken as i32) < world.cfg.dualbox.event_limit_for(&ip)
+    taken.to_i32() < world.cfg.dualbox.event_limit_for(&ip)
 }

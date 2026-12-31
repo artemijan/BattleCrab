@@ -3,6 +3,7 @@
 
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::{helpers, npc};
+use commons::number::ToNumber;
 use data::model::components;
 
 use data::model::Player;
@@ -68,7 +69,7 @@ pub(in crate::game_loop::admin) fn admin_summon_info(
         .objects
         .get_component::<components::stats::Vitals>(&summon_oid)
         .map_or((0, 0, 0, 0), |v| {
-            (v.cur_hp as i32, v.max_hp, v.cur_mp as i32, v.max_mp)
+            (v.cur_hp.to_i32(), v.max_hp, v.cur_mp.to_i32(), v.max_mp)
         });
     let owner_name = helpers::player_name_or_empty(world, owner);
     let (level, exp) = pet.map_or((npc_level, 0), |p| (p.level, p.exp));
@@ -188,7 +189,7 @@ pub(in crate::game_loop::admin) fn admin_show_pet_inv(
     let name = npc::npc_name_or_empty(world, pet_oid);
     // Java's `GMViewItemList(Pet)` ctor: `cha.getInventoryLimit()`, which for a
     // pet is `Config.INVENTORY_MAXIMUM_PET`.
-    let limit = world.cfg.npc.inventory_maximum_pet as i32;
+    let limit = world.cfg.npc.inventory_maximum_pet.to_i32();
     let Some(inv) = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&pet_oid)

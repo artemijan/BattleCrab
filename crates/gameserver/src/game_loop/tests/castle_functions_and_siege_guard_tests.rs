@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::game_loop::siege::treasury;
+use commons::number::ToNumber;
 use data::model::castle::{CastleFunc, CastleSide};
 
 const CID: u32 = 1;
@@ -256,12 +257,21 @@ fn siege_guards_and_fortress_officers_never_idle_animate() {
         .into_iter()
         .enumerate()
     {
-        let mut t = data::npc_data::default_template(GUARD_ID + 1 + i as i32);
+        let mut t = data::npc_data::default_template(GUARD_ID + 1 + i.to_i32());
         t.type_name = kind.into();
         t.random_animation = true;
         world.data.npc_data.insert_for_test(t);
-        let oid = GUARD_OID + 10 + i as i32;
-        add_test_npc(&mut world, oid, GUARD_ID + 1 + i as i32, kind, 20, 0, 0, 0);
+        let oid = GUARD_OID + 10 + i.to_i32();
+        add_test_npc(
+            &mut world,
+            oid,
+            GUARD_ID + 1 + i.to_i32(),
+            kind,
+            20,
+            0,
+            0,
+            0,
+        );
         let animates = world
             .comp::<model::npc::Npc>(oid)
             .random_animation(&world.data);

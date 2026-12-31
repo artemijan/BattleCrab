@@ -7,6 +7,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{client_for_player, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::party::command_channel::{cc_id_of_party, cc_members, party_id_of};
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::components::social::AdenaDistribution;
@@ -81,7 +82,7 @@ pub(crate) fn handle_request_divide_adena_start(world: &mut World, client_id: u3
         return;
     };
     let adena_count = inventory::adena(world, player);
-    if adena_count < split.targets.len() as i64 {
+    if adena_count < split.targets.len().to_i64() {
         send_sm_bare_to_client(
             world,
             client_id,
@@ -170,7 +171,7 @@ pub(crate) fn handle_request_divide_adena(world: &mut World, client_id: u32, bod
         return;
     };
     let have = inventory::adena(world, player);
-    let refusal = if have < split.targets.len() as i64 {
+    let refusal = if have < split.targets.len().to_i64() {
         Some(sm_ids::YOU_CANNOT_PROCEED_AS_THERE_IS_INSUFFICIENT_ADENA)
     } else if have < request.adena_count {
         Some(sm_ids::THE_ADENA_IN_POSSESSION_HAS_BEEN_DECREASED_ADENA_DISTRIBUTION_HAS_BEEN_CANCELLED)
@@ -186,7 +187,7 @@ pub(crate) fn handle_request_divide_adena(world: &mut World, client_id: u32, bod
         cancel(world, &request);
         return;
     }
-    let members = split.targets.len() as i64;
+    let members = split.targets.len().to_i64();
     let share = adena_count / members;
     // `reduceAdena(…, sendMessage = false)`: nothing to take (a share of 0,
     // or a negative count from the client) succeeds without a change.
@@ -224,7 +225,7 @@ pub(crate) fn handle_request_divide_adena(world: &mut World, client_id: u32, bod
                     cc_leader == Some(t),
                     adena_count,
                     share,
-                    members as i32,
+                    members.to_i32(),
                     &name,
                 ),
             );

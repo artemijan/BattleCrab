@@ -26,6 +26,7 @@ use crate::game_loop::space::instances;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use crate::game_loop::{combat, helpers, party};
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::social::{DuelRef, TransactionKind};
 use data::model::components::space::Position;
@@ -1397,11 +1398,11 @@ fn panel_changed(world: &World, duel: &Duel, oid: i32) -> bool {
     let cp = world
         .objects
         .get_component::<PlayerVitals>(&oid)
-        .map_or(0, |pv| pv.cur_cp as i32);
+        .map_or(0, |pv| pv.cur_cp.to_i32());
     let hp = world
         .objects
         .get_component::<Vitals>(&oid)
-        .map_or(0, |v| v.cur_hp as i32);
+        .map_or(0, |v| v.cur_hp.to_i32());
     let mut sent = duel.panel_sent.borrow_mut();
     match sent.iter_mut().find(|(who, _)| *who == oid) {
         Some((_, shown)) if *shown == (cp, hp) => false,
@@ -1424,11 +1425,11 @@ fn duel_user_info(world: &World, oid: i32) -> Option<Vec<u8>> {
         &p.name,
         oid,
         p.class_id,
-        v.cur_hp as i32,
+        v.cur_hp.to_i32(),
         v.max_hp,
-        v.cur_mp as i32,
+        v.cur_mp.to_i32(),
         v.max_mp,
-        pv.cur_cp as i32,
+        pv.cur_cp.to_i32(),
         pv.max_cp,
         p.level,
     ))

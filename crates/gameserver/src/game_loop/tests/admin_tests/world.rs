@@ -464,6 +464,22 @@ fn reload_config_rereads_ini() {
     );
 }
 
+/// A number that does not fit its setting refuses the whole reload.
+#[test]
+fn reload_config_with_a_number_out_of_range_changes_nothing() {
+    let (mut world, mut gm_rx) = gm_with_pages(7922);
+    world.cfg.character.alt_party_range = 1234;
+    let player = "AltPartyRange = 99\nMaximumFreightSlots = 3000000000\n";
+    data::dist::with_datapack_files(&[("config/Player.ini", player)], |root| {
+        world.data.root = root.to_string();
+        gm_cmd_confirmed(&mut world, "reload config");
+    });
+    assert_eq!(world.cfg.character.alt_party_range, 1234);
+    let told = texts(&drain(&mut gm_rx));
+    assert!(told.iter().any(|t| t.contains("not reloaded")), "{told:?}");
+    assert!(!told.iter().any(|t| t.contains("Reloaded")), "{told:?}");
+}
+
 // ---------------------------------------------------------------------------
 // Debug panel drawing toggles
 // ---------------------------------------------------------------------------
@@ -989,4 +1005,23 @@ fn find_dualbox_sends_the_panel_not_chat_lines() {
             .all(|t| !t.contains("=== Dualbox")),
         "and not as chat lines"
     );
+}
+
+/// A delay or a repeat that is too large is the syntax line, not a cut value.
+#[test]
+fn announcements_refuse_numbers_that_do_not_fit() {
+    let (mut world, mut gm_rx, _user) = gm_and_other_with_pages(7701, 7702);
+    for timing in ["5 9223372036854775807 2", "5 10 4294967297"] {
+        drain(&mut gm_rx);
+        gm(
+            &mut world,
+            1,
+            &format!("announces add AUTO_NORMAL {timing} Hi"),
+        );
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Syntax: //announces add <type> <delay> <repeat> <text>".to_string()]
+        );
+        assert!(world.announcements.by_id.is_empty());
+    }
 }

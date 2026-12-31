@@ -1,7 +1,7 @@
 //! The NPC shop window: buying, selling and the refund container.
 
 use super::*;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// The player's adena, and how many they hold of each of two items.
 fn money_and_goods(world: &World, items: [i32; 2]) -> (i64, [i64; 2]) {

@@ -9,6 +9,7 @@ use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::items::{ground_items, item_auction};
 use crate::game_loop::net::{save_all_players, store_player_now};
+use commons::number::ToNumber;
 use data::model::components::commerce::{GroundItem, PrivateStore, StoreItem};
 use data::model::components::player::LastFolkNpc;
 use db::DbCommand;
@@ -398,7 +399,7 @@ fn letter(to: &str, items: &[(i32, i64)], price: i64) -> Vec<u8> {
     w.write_i32(i32::from(price > 0));
     w.write_string("s");
     w.write_string("t");
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     for &(oid, count) in items {
         w.write_i32(oid);
         w.write_i64(count);

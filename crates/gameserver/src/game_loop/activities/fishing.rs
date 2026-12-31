@@ -15,6 +15,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::zones::in_zone;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::item_data::kinds::WeaponType;
 use data::model::Player;
 use data::model::ShotType;
@@ -436,10 +437,10 @@ fn award_catch(world: &mut World, player: i32, client_id: u32, bait: i32) {
         fd.sp_rate_min,
         fd.sp_rate_max,
     );
-    let xp = (rnd_between_f64(world, xp_min, xp_max) * lvl_mod * bonus) as i64;
-    let sp_amt = (rnd_between_f64(world, sp_min, sp_max) * lvl_mod * bonus) as i64;
+    let xp = (rnd_between_f64(world, xp_min, xp_max) * lvl_mod * bonus).to_i64();
+    let sp_amt = (rnd_between_f64(world, sp_min, sp_max) * lvl_mod * bonus).to_i64();
     if xp > 0 || sp_amt > 0 {
-        crate::game_loop::death::add_exp_and_sp(world, player, xp as f64, sp_amt as f64, true);
+        crate::game_loop::death::add_exp_and_sp(world, player, xp.to_f64(), sp_amt.to_f64(), true);
     }
     inventory::give_item_with_earned_message(world, client_id, player, caught.item_id, 1);
     // `isChargedShot(GOLD_FISH_SOULSHOTS) ? GOLD_FISH_SOULSHOTS : FISH_SOULSHOTS`.
@@ -486,8 +487,8 @@ fn calculate_bait_location(world: &World, player: i32) -> Option<(i32, i32, i32)
         fd.bait_distance_max,
     ));
     let angle = f64::from(p.heading) * (std::f64::consts::TAU / 65536.0);
-    let bx = (f64::from(p.x) + angle.cos() * dist) as i32;
-    let by = (f64::from(p.y) + angle.sin() * dist) as i32;
+    let bx = (f64::from(p.x) + angle.cos() * dist).to_i32();
+    let by = (f64::from(p.y) + angle.sin() * dist).to_i32();
     if !in_zone(world, player, ZoneKind::Fishing) {
         return None;
     }

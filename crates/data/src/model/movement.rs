@@ -10,7 +10,7 @@
 //! sweep that advances every mover is
 //! `game_loop::space::movement::tick`.
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// The geodata route attached to a pathfound move — Java `MoveData.geoPath` +
 /// `onGeodataPathIndex`/`geoPathAccurateTx`/`geoPathAccurateTy`/`geoPathGtx`/
@@ -83,7 +83,7 @@ pub fn calculate_heading(dx: f64, dy: f64) -> i32 {
     if angle_target < 0.0 {
         angle_target += 360.0;
     }
-    (angle_target * 182.044_444_444) as i32
+    (angle_target * 182.044_444_444).to_i32()
 }
 
 /// Port of `enums/Position` — where the attacker stands relative to the
@@ -154,10 +154,10 @@ pub fn advance_route(
     m.progress = None;
     // `moveToNextRoutePoint`'s `broadcastMoveToLocation(true)`.
     m.last_broadcast_tick = Some(now);
-    let dx = f64::from(dest_x - pos.x);
-    let dy = f64::from(dest_y - pos.y);
+    let dx = f64::from(dest_x) - f64::from(pos.x);
+    let dy = f64::from(dest_y) - f64::from(pos.y);
     let distance = (dx * dx + dy * dy).sqrt();
-    m.total_ticks = ((10.0 * distance / speed) as i64).to_u64();
+    m.total_ticks = (10.0 * distance / speed).to_u64();
     m.speed = speed;
     if distance != 0.0 {
         pos.heading = calculate_heading(dx, dy);

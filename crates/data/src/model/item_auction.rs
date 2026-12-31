@@ -181,8 +181,8 @@ pub fn next_date(
     let time_of_day = i64::from(hour) * MILLIS_PER_HOUR + i64::from(minute) * MILLIS_PER_MINUTE;
     if let Some(target) = weekday {
         // This week's target weekday at hh:mm, then roll forward by whole weeks.
-        let now_weekday = (now_day + 3).rem_euclid(7) as u32; // 1970-01-01 was Thu
-        let delta = i64::from(target) - i64::from(now_weekday);
+        let now_weekday = (now_day + 3).rem_euclid(7); // 1970-01-01 was Thu
+        let delta = i64::from(target) - now_weekday;
         let candidate = (now_day + delta) * MILLIS_PER_DAY + time_of_day;
         calc_dest_time(candidate, now_millis, MILLIS_PER_WEEK)
     } else {

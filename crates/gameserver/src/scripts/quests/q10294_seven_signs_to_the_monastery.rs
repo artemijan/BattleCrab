@@ -19,6 +19,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::ssq_monastery_of_silence::{
     ELCADIA as ELCADIA_INSTANCE, ERIS, monastery_of,
 };
+use commons::number::ToNumber;
 
 pub const QUEST_NAME: &str = "Q10294_SevenSignsToTheMonasteryOfSilence";
 
@@ -207,7 +208,7 @@ impl QuestScript for Q10294SevenSignsToTheMonastery {
                 } else {
                     "03"
                 };
-                return Some(format!("{}-{page}.html", RELIC_WATCHER1 + room as i32));
+                return Some(format!("{}-{page}.html", RELIC_WATCHER1 + room.to_i32()));
             }
             _ => return None,
         }

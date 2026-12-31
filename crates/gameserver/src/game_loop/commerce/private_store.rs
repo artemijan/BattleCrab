@@ -13,7 +13,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{is_alike_dead, player_of};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::commerce::{PrivateStore, StoreItem};
 use data::model::inventory::{Inventory, ItemInstance};
 use network::server_packets::{self as sp};
@@ -213,7 +213,7 @@ fn store_limit(world: &World, owner: i32, sell: bool) -> i32 {
             cfg.max_pvtstore_buy_slots_other,
         ),
     };
-    base + crate::game_loop::helpers::stat_value(world, owner, stat, 0.0) as i32
+    base + crate::game_loop::helpers::stat_value(world, owner, stat, 0.0).to_i32()
 }
 
 /// Java's store close (`RequestPrivateStoreQuitSell` / `QuitBuy`, a hit

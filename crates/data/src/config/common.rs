@@ -19,10 +19,5 @@ where
     A: FromStr,
     B: FromStr,
 {
-    raw.split(';')
-        .filter_map(|pair| {
-            let (a, b) = pair.split_once(separator)?;
-            Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
-        })
-        .collect()
+    commons::util::parse_pairs_with(raw, separator, |a| a.parse().ok(), |b| b.parse().ok())
 }

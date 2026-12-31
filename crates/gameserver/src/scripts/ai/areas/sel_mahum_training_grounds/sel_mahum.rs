@@ -14,7 +14,7 @@
 
 use crate::game_loop::npc::relocate_npc;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::game_time::is_night_at;
 use data::model::npc::{Npc, NpcAi, NpcIntention};
 
@@ -196,8 +196,8 @@ fn go_to_fire(ctx: &mut QuestCtx, npc: i32) {
     let angle = f64::from(ctx.roll(360)).to_radians();
     let away = f64::from(100 + ctx.roll(101));
     let to = (
-        x + (angle.cos() * away) as i32,
-        y + (angle.sin() * away) as i32,
+        x + (angle.cos() * away).to_i32(),
+        y + (angle.sin() * away).to_i32(),
         z,
     );
     ctx.npc_stay_put(npc);

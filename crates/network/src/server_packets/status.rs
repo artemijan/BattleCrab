@@ -5,6 +5,7 @@ use commons::network::{
     Field::{F64, I32, U8},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 /// Java `StatusUpdateType` client ids used so far (grow as more stats need to
 /// be pushed — regen, level-up, gear/buff changes, …).
@@ -51,7 +52,7 @@ pub fn status_update(
     w.write_i32(object_id);
     w.write_i32(if visible { caster } else { 0 });
     w.write_u8(u8::from(visible));
-    w.write_u8(updates.len() as u8);
+    w.write_u8(updates.len().to_u8());
     for &(kind, value) in updates {
         w.write_u8(kind);
         w.write_i32(value);
@@ -85,7 +86,7 @@ fn write_relation(w: &mut PacketWriter, r: &Relation) {
 pub fn relation_changed_multi(relations: &[Relation]) -> Vec<u8> {
     let mut w = opcodes::RELATION_CHANGED.writer();
     w.write_u8(0x04); // SEND_MULTI
-    w.write_i16(relations.len() as i16);
+    w.write_i16(relations.len().to_i16());
     for r in relations {
         write_relation(&mut w, r);
     }

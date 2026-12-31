@@ -1,9 +1,11 @@
 //! Soul crystal (ensoul) server packets: the two NPC windows and the two
 //! results.
 
-/// `ExShowEnsoulWindow` — open the soul crystal window. Empty body.
 use super::opcodes;
 use commons::network::Opcode;
+use commons::number::ToNumber;
+
+/// `ExShowEnsoulWindow` — open the soul crystal window. Empty body.
 #[must_use]
 pub fn ex_show_ensoul_window() -> Vec<u8> {
     opcodes::EX_SHOW_ENSOUL_WINDOW.packet(&[])
@@ -39,7 +41,7 @@ pub fn ex_ensoul_extraction_result(success: bool, regular: &[i32], special: &[i3
 
 fn write_options(w: &mut commons::network::PacketWriter, regular: &[i32], special: &[i32]) {
     for list in [regular, special] {
-        w.write_u8(list.len() as u8);
+        w.write_u8(list.len().to_u8());
         for &id in list {
             w.write_i32(id);
         }

@@ -59,12 +59,15 @@ pub fn within_3d_xyz(world: &World, oid: i32, x: i32, y: i32, z: i32, range: f64
     position_of(world, oid).is_some_and(|(ox, oy, oz)| dist3d_xyz(ox, oy, oz, x, y, z) <= range)
 }
 
+/// In `f64` before the subtraction: a point named by a client can be further
+/// off than an `i32` counts.
 pub fn dist3d_xyz(x1: i32, y1: i32, z1: i32, x2: i32, y2: i32, z2: i32) -> f64 {
-    (f64::from(x2 - x1).powi(2) + f64::from(y2 - y1).powi(2) + f64::from(z2 - z1).powi(2)).sqrt()
+    let axis = |a: i32, b: i32| (f64::from(b) - f64::from(a)).powi(2);
+    (axis(x1, x2) + axis(y1, y2) + axis(z1, z2)).sqrt()
 }
 
 pub fn distance_2d_xy(tx: i32, ty: i32, cx: i32, cy: i32) -> f64 {
-    (f64::from(tx - cx).powi(2) + f64::from(ty - cy).powi(2)).sqrt()
+    dist3d_xyz(cx, cy, 0, tx, ty, 0)
 }
 
 /// [`within_3d`] widened by both objects' collision radii before comparing —

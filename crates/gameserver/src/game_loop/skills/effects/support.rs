@@ -10,6 +10,7 @@ pub(crate) use crate::game_loop::helpers::{
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
+use commons::number::ToNumber;
 use data::model::components::stats::CombatStats;
 use data::model::skill::Skill;
 use data::model::skill::effects::{RestorationGroup, SkillEffect};
@@ -64,7 +65,7 @@ pub(crate) fn on_exp_gained(world: &mut World, player_oid: i32, exp: i64) {
             .objects
             .get_component::<GiveItemByExpProgress>(&player_oid)
             .map_or(0, |p| p.0)
-            + exp;
+            .saturating_add(exp);
         if sum >= threshold {
             world
                 .objects
@@ -114,7 +115,7 @@ pub(crate) fn give_item_random(world: &mut World, target_oid: i32, groups: &[Res
             } else {
                 0
             };
-            (i.item_id, (i.count as f64 * rate) as i64, enchant)
+            (i.item_id, (i.count.to_f64() * rate).to_i64(), enchant)
         })
         .collect();
     grant_and_notify(world, target_oid, &grants);
@@ -391,7 +392,7 @@ pub(crate) fn roll_mana_failure(
 /// multiplier applies to a scroll.
 pub(crate) fn give_sp(world: &mut World, caster_oid: i32, target_oid: i32, sp: i64) {
     if players_and_effected_alive(world, caster_oid, target_oid) {
-        crate::game_loop::death::add_exp_and_sp(world, caster_oid, 0.0, sp as f64, false);
+        crate::game_loop::death::add_exp_and_sp(world, caster_oid, 0.0, sp.to_f64(), false);
     }
 }
 
@@ -422,9 +423,9 @@ pub(crate) fn give_xp(
     }
     let player_level = helpers::level_of(world, caster_oid).unwrap_or(0);
     let amount = if player_level < level {
-        (xp as f64 / 100.0) * percentage
+        (xp.to_f64() / 100.0) * percentage
     } else {
-        xp as f64
+        xp.to_f64()
     };
     crate::game_loop::death::add_exp_and_sp(world, caster_oid, amount, 0.0, false);
 }
@@ -439,7 +440,7 @@ pub(crate) fn pk_count(world: &mut World, target_oid: i32, amount: i32) {
         return;
     };
     if p.pk_kills > 0 {
-        p.pk_kills = (p.pk_kills + amount).max(0);
+        p.pk_kills = p.pk_kills.saturating_add(amount).max(0);
         crate::game_loop::character::player_info::send_user_info(world, target_oid);
     }
 }
@@ -460,7 +461,7 @@ pub(crate) fn karma_count(world: &mut World, target_oid: i32, amount: i32, reset
     let value = if reset {
         0
     } else {
-        (reputation + amount).min(0)
+        reputation.saturating_add(amount).min(0)
     };
     crate::game_loop::combat::pvp::set_reputation(world, target_oid, value);
 }
@@ -479,7 +480,7 @@ pub(crate) fn open_recipe_book(world: &mut World, caster_oid: i32, dwarven: bool
 /// `FocusEnergy` passives.
 fn max_momentum(world: &World, player_oid: i32) -> i32 {
     let stat = data::model::stats::Stat::MaxMomentum;
-    crate::game_loop::helpers::stat_value(world, player_oid, stat, 0.0) as i32
+    crate::game_loop::helpers::stat_value(world, player_oid, stat, 0.0).to_i32()
 }
 
 /// `Player.setCharges` — which also restarts the decay clock.

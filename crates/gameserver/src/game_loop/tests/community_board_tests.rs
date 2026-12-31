@@ -960,6 +960,25 @@ fn board_buffs_are_whitelisted_and_paid_for() {
     assert_eq!(item_count(&world, 7110, ADENA_ID), 0, "two buffs asked for");
 }
 
+/// The client says how many buffs it wants: a price past the limit must not wrap
+/// into a free one.
+#[test]
+fn board_buffs_past_the_price_limit_are_refused() {
+    const MIGHT: i32 = 1068;
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    enable_board(&mut world);
+    world.cfg.community_board.enable_buffs = true;
+    world.cfg.community_board.available_buffs = [MIGHT].into_iter().collect();
+    world.cfg.community_board.buff_price = i64::MAX;
+    let mut rx = ingame_player(&mut world, 1, 7112, 0, 0, 0);
+    drain(&mut rx);
+
+    let command = format!("_bbsbuff;{MIGHT},1;{MIGHT},1;");
+    handle_parse_command(&mut world, 1, &command);
+    assert_eq!(texts(&drain(&mut rx)), ["Not enough currency!"]);
+    commons::assert_empty!(live_buffs(&world, 7112));
+}
+
 /// `_bbssell` opens the shop window on buylist 423, the buy tab and then the
 /// sell tab with what the player carries. Without that list nothing opens.
 #[test]

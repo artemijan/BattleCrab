@@ -32,8 +32,6 @@
 //!   that nothing outside `Config.java` reads, in Java as much as here.
 
 use commons::config::PropertiesParser;
-use commons::unsigned::ToUnsigned;
-use commons::util::parse_list;
 
 /// Matches Java's constant, and is **datapack-relative**: `Config::load_from`
 /// joins it onto the datapack root.
@@ -181,21 +179,18 @@ impl ServerConfig {
         let db = PropertiesParser::load_rel(root, DATABASE_CONFIG_FILE);
         let threads = PropertiesParser::load_rel(root, THREADS_CONFIG_FILE);
 
-        let protocol_list = parse_list(
-            &p.get_string("AllowedProtocolRevisions", "603;606;607"),
-            ';',
-        );
+        let protocol_list = p.get_list("AllowedProtocolRevisions", "603;606;607", ';');
         let server_restart_schedule = p
             .get_string("ServerRestartSchedule", "08:00")
             .split(',')
             .map(|s| s.trim().to_string())
             .collect();
-        let server_restart_days = parse_list(p.get_string("ServerRestartDays", "").trim(), ',');
+        let server_restart_days = p.get_list("ServerRestartDays", "", ',');
 
         Self {
             gameserver_hostname: p.get_string("GameserverHostname", "0.0.0.0"),
-            port_game: p.get_port("GameserverPort", 7777),
-            game_server_login_port: p.get_port("LoginPort", 9014),
+            port_game: p.get_number("GameserverPort", 7777),
+            game_server_login_port: p.get_number("LoginPort", 9014),
             game_server_login_host: p.get_string("LoginHost", "127.0.0.1"),
             tls_key_file: super::datapack_path(root, &p.get_string("TlsKeyFile", "../tls.key")),
             request_id: p.get_int("RequestServerID", 0),
@@ -205,7 +200,9 @@ impl ServerConfig {
             database_url: db.get_string("URL", "jdbc:sqlite:./data/l2jmobius.db"),
             database_login: db.get_string("Login", "root"),
             database_password: db.get_string("Password", ""),
-            database_max_connections: db.get_int("MaximumDatabaseConnections", 10).max(1).to_u32(),
+            database_max_connections: db
+                .get_number::<u32>("MaximumDatabaseConnections", 10)
+                .max(1),
             database_test_connections: db.get_bool("TestDatabaseConnections", false),
             backup_database: db.get_bool("BackupDatabase", false),
             backup_path: super::datapack_path(root, &db.get_string("BackupPath", "../backup/")),
@@ -241,7 +238,7 @@ impl ServerConfig {
 
             precautionary_restart_enabled: p.get_bool("PrecautionaryRestartEnabled", false),
             precautionary_restart_percentage: p.get_int("PrecautionaryRestartPercentage", 95),
-            precautionary_restart_delay: p.get_int("PrecautionaryRestartDelay", 60) * 1000,
+            precautionary_restart_delay: p.get_int_times("PrecautionaryRestartDelay", 60, 1000),
         }
     }
 }

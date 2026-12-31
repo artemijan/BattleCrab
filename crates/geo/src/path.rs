@@ -17,6 +17,7 @@
 
 use super::{GeoEngine, GeoView};
 use super::{NSWE_EAST, NSWE_NORTH, NSWE_SOUTH, NSWE_WEST};
+use commons::number::ToNumber;
 use data::config::geoengine::PathConfig;
 
 /// `NodeBuffer.MAX_ITERATIONS`.
@@ -228,7 +229,7 @@ impl<'a> NodeBuffer<'a> {
                     closed: false,
                     heap_pos: -1,
                 });
-                self.grid[slot] = (idx + 1) as u32;
+                self.grid[slot] = (idx + 1).to_u32();
                 Some(idx)
             }
             n => Some((n - 1) as usize),
@@ -266,7 +267,7 @@ impl<'a> NodeBuffer<'a> {
         if !in_open || new_g < self.nodes[new_idx].g {
             let h = self.cost(x, y, geo_z);
             let node = &mut self.nodes[new_idx];
-            node.parent = self.current as i32;
+            node.parent = self.current.to_i32();
             node.g = new_g;
             node.h = h;
             node.f = new_g + h;
@@ -322,7 +323,7 @@ impl<'a> NodeBuffer<'a> {
 
     fn place(&mut self, k: usize, node: usize) {
         self.open[k] = node;
-        self.nodes[node].heap_pos = k as i32;
+        self.nodes[node].heap_pos = k.to_i32();
     }
 
     /// `PriorityQueue.offer`.

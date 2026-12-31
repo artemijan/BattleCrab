@@ -22,6 +22,7 @@
 use crate::game_loop::npc::{npc_id_of, npc_template};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::distance_2d;
+use commons::number::ToNumber;
 use data::model::components::combat::DistrustTarget;
 use network::server_packets::play_npc_voice;
 
@@ -279,7 +280,7 @@ fn keep_off(ctx: &mut QuestCtx, npc: i32, target: i32) {
         return;
     };
     let share = 250.0 / far.max(1.0);
-    let along = |from: i32, to: i32| to + (f64::from(from - to) * share) as i32;
+    let along = |from: i32, to: i32| to + (f64::from(from - to) * share).to_i32();
     ctx.npc_set_running(npc);
     ctx.npc_move_to(npc, (along(x, tx), along(y, ty), z));
 }

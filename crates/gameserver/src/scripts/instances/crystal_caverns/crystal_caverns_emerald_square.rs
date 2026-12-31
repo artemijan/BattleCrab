@@ -11,7 +11,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::areas::parnassus::crystal_caverns::{
     self as caverns, ENTRANCE, MIDDLE_CENTER,
 };
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const VERIDAN: [i32; 4] = [25796, 26107, 26106, 26105];
 const WATER_CANNON: i32 = 19008;

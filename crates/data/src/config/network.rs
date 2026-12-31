@@ -7,7 +7,6 @@
 //! `AutoReading` (its read-scheduling switch).
 
 use commons::config::{IniSection, PropertiesParser};
-use commons::unsigned::ToUnsigned;
 
 #[derive(Debug, Clone)]
 pub struct NetworkConfig {
@@ -36,9 +35,7 @@ impl IniSection for NetworkConfig {
         let d = Self::default();
         Self {
             drop_packets: p.get_bool("DropPackets", d.drop_packets),
-            drop_packet_threshold: p
-                .get_int("DropPacketThreshold", d.drop_packet_threshold as i32)
-                .to_usize(),
+            drop_packet_threshold: p.get_number("DropPacketThreshold", d.drop_packet_threshold),
         }
     }
 }

@@ -32,7 +32,7 @@
 //!   are refused, so a typo is a logged error rather than a schedule that
 //!   silently never fires.
 
-use crate::unsigned::ToUnsigned;
+use crate::number::ToNumber;
 
 const MINUTE: i64 = 60_000;
 const HOUR: i64 = 60 * MINUTE;
@@ -123,7 +123,7 @@ fn value(text: &str, spec: &Spec) -> Option<u32> {
         .iter()
         .position(|a| a.eq_ignore_ascii_case(text))
     {
-        Some(i) => i as u32 + spec.alias_base,
+        Some(i) => i.to_u32() + spec.alias_base,
         None => text.parse::<u32>().ok()?,
     };
     (spec.min..=spec.max).contains(&v).then_some(v)
@@ -306,7 +306,7 @@ impl SchedulingPattern {
     /// random modifiers rolled with Java's `Rnd`.
     #[must_use]
     pub fn delay_from(&self, now_millis: i64) -> Option<i64> {
-        let mut rnd = |n: u32| crate::util::rnd::get(n as i32).to_u32();
+        let mut rnd = |n: u32| crate::util::rnd::get(n.to_i32()).to_u32();
         self.next_after(now_millis, &mut rnd)
             .map(|t| t - now_millis)
     }
@@ -315,7 +315,7 @@ impl SchedulingPattern {
 /// Day of week in UTC, `0` = Sunday (epoch day 0 was a Thursday).
 fn day_of_week(millis: i64) -> u32 {
     let days = millis.div_euclid(DAY);
-    (days + 4).rem_euclid(7) as u32
+    (days + 4).rem_euclid(7).to_u32()
 }
 
 /// `Calendar.getActualMaximum(DAY_OF_MONTH)`.

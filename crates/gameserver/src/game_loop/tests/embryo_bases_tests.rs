@@ -8,6 +8,7 @@ use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::{has_zone_flag, in_zone, revalidate_zone};
 use crate::game_loop::testutils::story::{PLAYER, npc_here, open_chat, strike};
+use commons::number::ToNumber;
 use data::zone_data::ZoneKind;
 use network::server_packets::ex_show_screen_message_npc_string_effect as banner;
 
@@ -251,7 +252,7 @@ fn the_cells_of_the_command_post() {
         .into_iter()
         .enumerate()
     {
-        let cell = cell as i32;
+        let cell = cell.to_i32();
         assert_eq!(status(&world, id), 4 + cell, "F249");
         assert!(door_open(&world, id, 18_190_100 + 2 * cell));
         if cell < 3 {

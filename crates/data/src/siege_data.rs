@@ -3,6 +3,7 @@
 //! x,y,z,npcId[,hp,zoneIds]` keys), keyed by castle id. Spawned onto the
 //! battlefield at siege start alongside the guards.
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use commons::config::PropertiesParser;
@@ -57,7 +58,7 @@ impl SiegeSettings {
         let p = PropertiesParser::load(format!("{file_path}{SIEGE_CONFIG_FILE}"));
         let d = Self::default();
         let count = |key: &str, default: usize| {
-            usize::try_from(p.get_int(key, default as i32)).unwrap_or(default)
+            usize::try_from(p.get_int(key, default.to_i32())).unwrap_or(default)
         };
         Self {
             attacker_max_clans: count("AttackerMaxClans", d.attacker_max_clans),

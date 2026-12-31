@@ -2,6 +2,7 @@
 //! carries in before `EnterWorld`.
 
 use crate::game_loop::helpers::send_to_client;
+use commons::number::ToNumber;
 use tracing::{info, warn};
 
 use crate::game_loop::session::{ClientSession, PendingSelect};
@@ -181,7 +182,7 @@ fn enter_with(world: &mut World, client_id: u32, mut chr: CharData) {
             .filter(|cs| matches!(cs, ClientSession::InGame(_)))
             .filter(|cs| cs.addr().ip().to_string() == ip)
             .count();
-        if in_game as i32 >= limit {
+        if in_game.to_i32() >= limit {
             // No recipient: this fires at character select, before the
             // player is in the world — Java's `getHtm(null, path)` case, so
             // no `GMDebugHtmlPaths` line either way.

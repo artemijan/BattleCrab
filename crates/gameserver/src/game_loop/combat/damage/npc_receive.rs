@@ -9,6 +9,7 @@ use crate::game_loop::quests::DamageReturn;
 use crate::game_loop::space::position;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
+use commons::number::ToNumber;
 use data::model::components::stats::Speeds;
 use data::model::components::stats::Vitals;
 use data::model::npc::NpcAi;
@@ -147,7 +148,7 @@ pub(crate) fn npc_receive_damage(
     // why Sword/Blunt Weapon Mastery (217) helps a tank hold aggro through
     // ordinary swings and does nothing for their taunts. `hateValue *=`
     // on a `long` and the `(int)` cast truncate the product.
-    let hate = ((damage as i64 * 100 / i64::from(level + 7)) as f64 * hate_attack_mul).trunc();
+    let hate = ((damage.to_i64() * 100 / i64::from(level + 7)).to_f64() * hate_attack_mul).trunc();
     // "traps does not cause aggro" — damage is tallied, hate is not.
     // Any other blow whose hate comes to 0 still adds 1 (`addDamageHate`'s
     // two `aggro == 0` arms).
@@ -373,7 +374,7 @@ pub(crate) fn npc_receive_damage(
                 world,
                 npc_oid,
                 attacker_oid,
-                damage as i32,
+                damage.to_i32(),
                 auto_attack,
             );
         }
@@ -383,7 +384,7 @@ pub(crate) fn npc_receive_damage(
                 world,
                 npc_oid,
                 attacker_oid,
-                damage as i32,
+                damage.to_i32(),
                 auto_attack,
             );
         }
@@ -627,7 +628,7 @@ fn pet_damage_notice(world: &World, npc_oid: i32, attacker_oid: i32, value: f64)
             sm_ids::YOUR_PET_RECEIVED_S2_DAMAGE_BY_C1,
             &[
                 attacker_display_name(world, attacker_oid),
-                SmParam::Int(value as i32),
+                SmParam::Int(value.to_i32()),
             ],
         ),
     );

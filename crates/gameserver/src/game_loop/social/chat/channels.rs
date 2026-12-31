@@ -6,6 +6,7 @@ use super::{block_list, handler_refuses};
 use crate::game_loop::character::good_evil;
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::enums::ChatType;
 use data::model::Player;
 use network::server_packets::{self, sm_ids};
@@ -41,7 +42,8 @@ pub(crate) fn world_chat_points(world: &World, player_oid: i32) -> i32 {
     use data::model::stats::Stat;
     ((f64::from(world.cfg.general.world_chat_points_per_day)
         + stat_add(world, player_oid, Stat::WorldChatPoints))
-        * stat_mul(world, player_oid, Stat::WorldChatPoints)) as i32
+        * stat_mul(world, player_oid, Stat::WorldChatPoints))
+    .to_i32()
 }
 
 /// Port of `handlers/chathandlers/ChatWorld` — the server-wide channel, gated
@@ -122,7 +124,7 @@ pub(super) fn world_chat(
     {
         // Java `Duration.between(now, instant).getSeconds()` truncates, so a
         // 19.4 s wait reports 19 — matched by the integer division here.
-        let remaining = ((until - now) / 1000) as i32;
+        let remaining = ((until - now) / 1000).to_i32();
         helpers::send_to_client(
             world,
             client_id,

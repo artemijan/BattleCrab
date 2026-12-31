@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::game_loop::combat::duel;
+use commons::number::ToNumber;
 use data::model::components::social::DuelRef;
 use network::server_packets::{opcodes, sm_ids};
 
@@ -168,12 +169,18 @@ fn live_party_duel_between(
 ) -> Vec<UnboundedReceiver<bytes::Bytes>> {
     let mut rxs = Vec::new();
     for (i, &oid) in team_a.iter().chain(team_b).enumerate() {
-        rxs.push(ingame_caster(world, i as u32 + 1, oid, i as i32 * 40, 0));
+        rxs.push(ingame_caster(
+            world,
+            i.to_u32() + 1,
+            oid,
+            i.to_i32() * 40,
+            0,
+        ));
         heal_up(world, &[oid]);
     }
     make_party(world, team_a, LootRule::FindersKeepers);
     make_party(world, team_b, LootRule::FindersKeepers);
-    accepted_challenge(world, team_b[0], team_a.len() as u32 + 1, true);
+    accepted_challenge(world, team_b[0], team_a.len().to_u32() + 1, true);
     world.force_roll(0);
     advance_ticks(world, 259);
     for rx in &mut rxs {

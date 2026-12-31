@@ -13,6 +13,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::talk;
+use commons::number::ToNumber;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00451_LuciensAltar";
@@ -111,7 +112,7 @@ impl QuestScript for Q00451LuciensAltar {
         if !ctx.has_qs() {
             return Vec::new();
         }
-        let count = ctx.quest_items_count(DISCHARGED_BEAD) as i32;
+        let count = ctx.quest_items_count(DISCHARGED_BEAD).to_i32();
         vec![(DISCHARGED_BEAD, false, count)]
     }
 }

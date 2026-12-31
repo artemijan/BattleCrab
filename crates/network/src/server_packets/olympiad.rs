@@ -2,6 +2,7 @@
 //! fighters, the result window, the spectators' match list and the heroes.
 
 use commons::network::{Field::U8, Opcode};
+use commons::number::ToNumber;
 
 /// `ExOlympiadMode` (`EX_OLYMPIAD_MODE`, 0xFE:0x7D): `2` for a fighter, `3`
 /// for a spectator, `0` out of either (the client swaps its HUD/camera).
@@ -26,7 +27,7 @@ pub struct HeroListRow {
 #[must_use]
 pub fn ex_hero_list(heroes: &[HeroListRow]) -> Vec<u8> {
     let mut w = 0x7A_i16.writer();
-    w.write_i32(heroes.len() as i32);
+    w.write_i32(heroes.len().to_i32());
     for h in heroes {
         w.write_string(&h.name);
         w.write_i32(h.class_id);
@@ -80,7 +81,7 @@ pub fn ex_olympiad_spelled_info(
     let mut w = 0x7C_i16.writer();
     w.write_i32(object_id);
     let shown = buffs.0.iter().filter(|b| b.on_buff_bar());
-    w.write_i32(shown.clone().count() as i32);
+    w.write_i32(shown.clone().count().to_i32());
     for buff in shown {
         // Sub level 0, `isAura() ? -1 : getTime()`.
         crate::enter_world::write_spelled_buff(&mut w, buff, now_tick, 0, true);
@@ -147,7 +148,7 @@ pub struct OlympiadMatchRow {
 pub fn ex_olympiad_match_list(games: &[OlympiadMatchRow]) -> Vec<u8> {
     let mut w = 0xD5_i16.writer();
     w.write_i32(0); // 0 = match list (1 = match result)
-    w.write_i32(games.len() as i32);
+    w.write_i32(games.len().to_i32());
     w.write_i32(0);
     for g in games {
         w.write_i32(g.arena);

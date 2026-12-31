@@ -7,6 +7,7 @@
 //! landed but did none of the up-front damage.
 
 use super::*;
+use commons::number::ToNumber;
 use data::model::formulas;
 use data::model::formulas::magic::MagicFailure;
 use data::model::skill::effects::SkillEffect;
@@ -141,7 +142,7 @@ fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
     assert_eq!(world.forced_rolls_len(), 1, "one failure roll, not two");
     assert!(has_sm(
         &drain(&mut a_rx),
-        DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::ID as i16
+        DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::ID.to_i16()
     ));
     assert!(!has_buff(&world, mob, 9930), "the drain woke the target");
 }

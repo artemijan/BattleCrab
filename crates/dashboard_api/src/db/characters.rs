@@ -9,6 +9,7 @@
 //! coordinates, access level and inventory-adjacent fields that must not reach
 //! the API (§5.6).
 
+use commons::number::ToNumber;
 use entities::entity::characters::{Column, Entity, Model};
 use entities::sea_orm::sea_query::Query;
 use entities::sea_orm::{
@@ -144,5 +145,5 @@ pub async fn online_count(db: &DatabaseConnection) -> ApiResult<i64> {
         .filter(Column::Online.ne(0))
         .count(db)
         .await?;
-    Ok(count as i64)
+    Ok(count.to_i64())
 }

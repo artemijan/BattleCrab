@@ -6,6 +6,7 @@ use super::*;
 use crate::game_loop::quests::{self, QuestCtx, QuestScript};
 use crate::game_loop::space::airships::{self, AirShip};
 use crate::game_loop::space::boats;
+use commons::number::ToNumber;
 use data::model::boat::{Boat, DockSchedule, DwellStage, Fare, RouteDef, ShipSound};
 use data::model::components::combat::{CoreAiDisabled, Immobilized};
 use data::model::npc::{AggroList, NpcIntention};
@@ -371,7 +372,7 @@ fn the_scheduled_airship_flies_at_its_path_points_speed() {
     );
     assert_eq!(
         flying.travel_ticks,
-        data::model::ticks::ms_to_ticks((dist / 350.0 * 1000.0) as i64).max(1),
+        data::model::ticks::ms_to_ticks((dist / 350.0 * 1000.0).to_i64()).max(1),
         "the leg takes distance / 350"
     );
 }

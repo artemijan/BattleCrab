@@ -489,7 +489,8 @@ pub(crate) fn restore_offline_traders(world: &mut World, traders: Vec<db::Offlin
         let store_type = if sell_buffs {
             STORE_PACKAGE_SELL
         } else {
-            row.store_type.cast_unsigned() as u8
+            // An unknown type counts as none, and is skipped.
+            u8::try_from(row.store_type).unwrap_or(STORE_NONE)
         };
         if store_type == STORE_NONE {
             continue; // Java: `type == NONE` → skip.

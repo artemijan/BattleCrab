@@ -14,6 +14,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 /// Java's field caps (`RequestSendPost`).
 use data::item_data::ADENA_ID;
 use data::model::Player;
@@ -268,8 +269,8 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(message_id) = world.alloc_object_id() else {
         return;
     };
-    let fee =
-        server_packets::MESSAGE_FEE + server_packets::MESSAGE_FEE_PER_SLOT * pkt.items.len() as i64;
+    let fee = server_packets::MESSAGE_FEE
+        + server_packets::MESSAGE_FEE_PER_SLOT * pkt.items.len().to_i64();
     // Adena being *attached* is not available to pay the fee.
     let attached_adena: i64 = pkt
         .items
@@ -281,8 +282,8 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
                 .and_then(|inv| inv.item_by_object_id(*oid))
                 .is_some_and(|(item_id, _)| item_id == ADENA_ID)
         })
-        .map(|(_, count)| *count)
-        .sum();
+        // The counts are not checked yet: two huge lines must not wrap.
+        .fold(0, |sum: i64, (_, count)| sum.saturating_add(*count));
 
     // `removeItems`' first pass: every attachment must pass
     // `checkItemManipulation(objectId, count, "attach")`, be tradeable and be

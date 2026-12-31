@@ -6,7 +6,7 @@ use super::buffs_snapshot;
 use super::handle_buff_expire;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::skill::BuffSlot;
 use data::model::skill::Skill;
 use data::model::skill::effects::DispelSlot;
@@ -150,7 +150,7 @@ pub(crate) fn cancel_steal_effects(
                         let chance = f64::from(rate)
                             + (f64::from(skill.magic_level - bs.magic_level) * 2.0)
                             + (f64::from(abnormal_time / 120) * resist);
-                        world.roll(100) < (chance as i32).clamp(25, 75)
+                        world.roll(100) < chance.to_i32().clamp(25, 75)
                     };
                     if hit {
                         to_dispel.push(sid);
@@ -238,7 +238,7 @@ pub(crate) fn steal_abnormal(
         };
         // `setAbnormalTime(infoToSteal.getTime())`: the seconds left.
         let remaining =
-            (expires_at.saturating_sub(now) / crate::game_loop::time::TICKS_PER_SECOND) as i32;
+            (expires_at.saturating_sub(now) / crate::game_loop::time::TICKS_PER_SECOND).to_i32();
         handle_buff_expire(world, target_oid, skill_id);
         // Java adds the stolen `BuffInfo` straight to the list, past any
         // landing roll: the self-cast form skips it the same way.
@@ -304,8 +304,12 @@ pub(super) fn abnormal_time_change(
             })
             .map(|b| {
                 // `getTime()`: whole seconds left.
-                let left = (b.expires_at_tick.saturating_sub(now) / 10) as i32;
-                b.abnormal_time = if debuff { b.abnormal_time } else { left + time };
+                let left = (b.expires_at_tick.saturating_sub(now) / 10).to_i32();
+                b.abnormal_time = if debuff {
+                    b.abnormal_time
+                } else {
+                    left.saturating_add(time)
+                };
                 b.expires_at_tick = now + b.abnormal_time.to_u64() * 10;
                 b.expires_at_tick
             })

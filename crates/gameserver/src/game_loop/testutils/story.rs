@@ -2,6 +2,7 @@
 //! helpers know who the player is.
 
 use super::*;
+use commons::number::ToNumber;
 use data::model::command_channel::CommandChannel;
 use data::model::components::social::Quests;
 
@@ -76,7 +77,7 @@ pub(crate) fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     world.cfg.general.instance_finish_time_min = 5;
     let p = game_loop::space::position::pos_of(&world, PLAYER).unwrap();
     for (i, &mate) in RAID.iter().enumerate().skip(1) {
-        let _rx = ingame_player(&mut world, i as u32 + 1, mate, p.0, p.1, p.2);
+        let _rx = ingame_player(&mut world, i.to_u32() + 1, mate, p.0, p.1, p.2);
         set_level(&mut world, mate, 97);
     }
     for member in RAID {
@@ -112,7 +113,7 @@ pub(crate) fn raid_before(
 }
 
 pub(crate) fn appear(world: &mut World) {
-    for client in 1..=RAID.len() as u32 {
+    for client in 1..=RAID.len().to_u32() {
         game_loop::death::handle_appearing(world, client);
     }
 }

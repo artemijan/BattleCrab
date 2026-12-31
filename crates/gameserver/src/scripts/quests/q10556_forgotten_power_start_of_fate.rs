@@ -15,6 +15,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::balthus_awakening;
+use commons::number::ToNumber;
 
 const STIG: i32 = 34361;
 const MASTER_DEFENDER: i32 = 34386;
@@ -88,7 +89,7 @@ fn place(ctx: &QuestCtx) -> Option<usize> {
 }
 /// The page of the player's class: a to h, in the order of the places.
 fn page(ctx: &QuestCtx, number: &str) -> Option<String> {
-    let letter = char::from(b'a' + place(ctx)? as u8);
+    let letter = char::from(b'a' + place(ctx)?.to_u8());
     Some(format!("stig_q10556_{number}{letter}.htm"))
 }
 /// The power of the god of an awakened class.
@@ -220,9 +221,9 @@ impl QuestScript for Q10556ForgottenPowerStartOfFate {
                 ctx.show_html_file("stig_q10556_03.htm");
             } else if ctx.is_started()
                 && let Some(place) = place(ctx)
-                && reply == 272 + place as i32
+                && reply == 272 + place.to_i32()
             {
-                ctx.set_cond(2 + place as i32, false);
+                ctx.set_cond(2 + place.to_i32(), false);
                 ctx.forward_script_event(PLACES[place].0, "enterInstance");
             }
             return;
@@ -238,8 +239,8 @@ impl QuestScript for Q10556ForgottenPowerStartOfFate {
             return;
         };
         let gift = power(class_id);
-        let mine =
-            place(ctx).is_some_and(|place| ctx.cond() == 2 + place as i32 && gift == POWERS[place]);
+        let mine = place(ctx)
+            .is_some_and(|place| ctx.cond() == 2 + place.to_i32() && gift == POWERS[place]);
         if mine {
             ctx.exit_quest(false, true);
             change_balthus_class(ctx, class_id, gift);

@@ -31,6 +31,7 @@
 use crate::game_loop::helpers::send_to_client;
 #[cfg(test)]
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
+use commons::number::ToNumber;
 #[cfg(test)]
 use data::model::manor::ManorMode;
 #[cfg(test)]
@@ -304,14 +305,7 @@ fn manager_manor_bypass(world: &mut World, r: &ManorRequest, npc_id: i32) {
                         .manor
                         .crop_procure_for(castle, crop_id, false)
                         .filter(|c| c.amount > 0)
-                        .map(|c| {
-                            (
-                                castle,
-                                c.amount,
-                                c.price,
-                                c.reward_type.cast_unsigned() as u8,
-                            )
-                        })
+                        .map(|c| (castle, c.amount, c.price, c.reward_type.to_u8()))
                 })
                 .collect();
             send_to_client(
@@ -347,7 +341,7 @@ fn sell_crop_entries(
                 .manor
                 .crop_procure_for(castle_id, seed.crop_id, false)
                 .filter(|c| c.amount > 0)
-                .map(|c| (c.amount, c.price, c.reward_type.cast_unsigned() as u8));
+                .map(|c| (c.amount, c.price, c.reward_type.to_u8()));
             Some(server_packets::SellCropEntry {
                 object_id: item.object_id,
                 crop_id: seed.crop_id,
@@ -403,7 +397,7 @@ fn parse_manor_select(command: &str) -> Option<(i32, i32, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use commons::unsigned::ToUnsigned;
+    use commons::number::ToNumber;
 
     #[test]
     fn parses_manor_menu_select() {

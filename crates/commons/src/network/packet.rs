@@ -2,6 +2,7 @@
 //! integers, `f64` doubles, UTF-16LE null-terminated strings.
 //! Port of the `ReadableBuffer`/`WritableBuffer` surface actually used.
 
+use crate::number::ToNumber;
 pub struct PacketReader<'a> {
     data: &'a [u8],
     pos: usize,
@@ -185,6 +186,17 @@ impl PacketWriter {
         self.data.extend_from_slice(&v.to_le_bytes());
     }
 
+    /// Java's `writeByte(int)`: the lowest byte, the rest is cut off.
+    pub fn write_byte(&mut self, v: i32) {
+        self.write_u8(v.to_le_bytes()[0]);
+    }
+
+    /// Java's `writeShort(int)`: the lowest two bytes, the rest is cut off.
+    pub fn write_short(&mut self, v: i32) {
+        let [low, high, ..] = v.to_le_bytes();
+        self.write_bytes(&[low, high]);
+    }
+
     pub fn write_i32(&mut self, v: i32) {
         self.data.extend_from_slice(&v.to_le_bytes());
     }
@@ -216,6 +228,8 @@ impl PacketWriter {
             match *field {
                 Field::U8(v) => self.write_u8(v),
                 Field::I16(v) => self.write_i16(v),
+                Field::Byte(v) => self.write_byte(v),
+                Field::Short(v) => self.write_short(v),
                 Field::I32(v) => self.write_i32(v),
                 Field::I64(v) => self.write_i64(v),
                 Field::F64(v) => self.write_f64(v),
@@ -230,7 +244,7 @@ impl PacketWriter {
         rows: &'a [T],
         fields: impl Fn(&'a T) -> [Field<'a>; N],
     ) {
-        self.write_i32(rows.len() as i32);
+        self.write_i32(rows.len().to_i32());
         for row in rows {
             self.write_fields(&fields(row));
         }
@@ -248,7 +262,7 @@ impl PacketWriter {
     /// terminator (used in `UserInfo` blocks).
     pub fn write_sized_string(&mut self, s: &str) {
         let units: Vec<u16> = s.encode_utf16().collect();
-        self.write_i16(units.len() as i16);
+        self.write_i16(units.len().to_i16());
         for unit in units {
             self.data.extend_from_slice(&unit.to_le_bytes());
         }
@@ -267,6 +281,10 @@ pub enum Field<'a> {
     I16(i16),
     I32(i32),
     I64(i64),
+    /// The lowest byte of a number, as Java's `writeByte(int)`.
+    Byte(i32),
+    /// The lowest two bytes, as Java's `writeShort(int)`.
+    Short(i32),
     F64(f64),
     /// Null-terminated UTF-16LE.
     Str(&'a str),
@@ -330,14 +348,14 @@ mod tests {
     /// basic plane; then the terminator, or for a sized string the count before.
     #[test]
     fn strings_are_utf16_and_a_cut_one_is_refused() {
-        for (text, units) in [("", 0), ("Bartz", 5), ("Барц", 4), ("a\u{1f600}b", 4)] {
+        for (text, units) in [("", 0_usize), ("Bartz", 5), ("Барц", 4), ("a\u{1f600}b", 4)] {
             let mut w = PacketWriter::new();
             w.write_string(text);
             w.write_sized_string(text);
             let bytes = w.into_bytes();
             let (plain, sized) = bytes.split_at(2 * units + 2);
             assert_eq!(plain[2 * units..], [0, 0], "{text:?} is terminated");
-            assert_eq!(sized[..2], [units as u8, 0], "{text:?} counts units");
+            assert_eq!(sized[..2], [units.to_u8(), 0], "{text:?} counts units");
             assert_eq!(sized.len(), 2 * units + 2, "{text:?}");
 
             let mut r = PacketReader::new(&bytes);

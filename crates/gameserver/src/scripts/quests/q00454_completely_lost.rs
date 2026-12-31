@@ -26,7 +26,7 @@
 
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q00454_CompletelyLost";

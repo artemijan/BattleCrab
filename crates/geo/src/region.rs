@@ -15,6 +15,7 @@
 //! format with the overrides folded into the cells they edit, reproducing what
 //! Java's mutated blocks would have serialized (`Region.saveToFile`).
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 use std::fs::File;
 use std::io;
@@ -89,7 +90,7 @@ impl Region {
         let mut pos: usize = 0;
         let bad = |msg: &str| io::Error::new(io::ErrorKind::InvalidData, msg.to_string());
         for offset in &mut offsets {
-            *offset = pos as u32;
+            *offset = pos.to_u32();
             let &block_type = data.get(pos).ok_or_else(|| bad("truncated region file"))?;
             pos += 1;
             match block_type {
@@ -408,7 +409,7 @@ impl Region {
                 let mut cur = pos + 1;
                 for index in 0..BLOCK_CELLS as usize {
                     let count = data[cur] as usize;
-                    out.write_all(&[count as u8])?;
+                    out.write_all(&[data[cur]])?;
                     let edit = edit_at(index);
                     let mut patched = false;
                     for i in 0..count {
@@ -454,7 +455,7 @@ impl Region {
 /// `height << 1` with the new NSWE the same way, low-nibble bits of the
 /// shifted height falling to the NSWE nibble — heights are multiples of 8).
 pub(crate) fn encode_cell(height: i16, nswe: u8) -> i16 {
-    ((i32::from(height) << 1) as i16 & !0x000F) | i16::from(nswe)
+    ((height << 1) & !0x000F) | i16::from(nswe)
 }
 
 /// Replace a cell/layer short's NSWE nibble, keeping its height bits — Java's
@@ -465,7 +466,7 @@ fn with_nswe(cell: i16, nswe: u8) -> i16 {
 
 /// Low 4 bits of a complex/multilayer cell short: NSWE mask.
 fn cell_nswe(data: i16) -> u8 {
-    (data & 0x000F).cast_unsigned() as u8
+    (data & 0x000F).to_le_bytes()[0]
 }
 
 /// Bits 4..15, arithmetic-shifted: height in world units (Java

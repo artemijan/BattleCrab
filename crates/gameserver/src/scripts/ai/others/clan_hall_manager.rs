@@ -17,6 +17,7 @@ use crate::game_loop::clans::hall_auction::{
     PROVISIONAL_HALL_MANAGER, banish_others, hall_ownership, open_close_hall_doors,
 };
 use crate::game_loop::clans::hall_function;
+use commons::number::ToNumber;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::world::World;
@@ -277,7 +278,7 @@ impl ClanHallManager {
                     .replace("%mpFunction%", &regen_bonus(mp))
                     .replace(
                         "%resFunction%",
-                        &xp.map_or("0".to_string(), |v| format!("{}%", v as i32)),
+                        &xp.map_or("0".to_string(), |v| format!("{}%", v.to_i32())),
                     ),
             );
         };
@@ -397,7 +398,7 @@ impl ClanHallManager {
             .world
             .objects
             .get_component::<Vitals>(&ctx.npc)
-            .map_or(0, |v| v.cur_mp as i32);
+            .map_or(0, |v| v.cur_mp.to_i32());
         ctx.get_htm(file).replace("%manaLeft%", &mana.to_string())
     }
 
@@ -464,7 +465,7 @@ impl ClanHallManager {
                     .and_then(|f| f.get(&func_id))
                     .is_some_and(|f| f.level == level);
                 if active {
-                    let func_val = template.map_or(0, |t| t.value as i32);
+                    let func_val = template.map_or(0, |t| t.value.to_i32());
                     let (p1, fstring) = if func_val > 0 {
                         (func_val, FSTRING_PERCENT)
                     } else {
@@ -565,7 +566,7 @@ fn next_payment(paid_until: i64, now: i64) -> i64 {
 /// `value / 100` as the multiplier, so 200 reads "100%".
 fn regen_bonus(value: Option<f64>) -> String {
     match value {
-        Some(v) => format!("{}%", ((v / 100.0 - 1.0) * 100.0).round() as i64),
+        Some(v) => format!("{}%", ((v / 100.0 - 1.0) * 100.0).round().to_i64()),
         None => "0".to_string(),
     }
 }
@@ -603,7 +604,7 @@ fn function_info(world: &World, hall_id: i32, html: &str, type_name: &str, name:
         });
     let (recovery, price, expire, deactive) = match active {
         Some((func, template)) => (
-            format!("{}%", template.value as i32),
+            format!("{}%", template.value.to_i32()),
             price_fstring(&template),
             format!(
                 "Withdraw the fee for the next time at {}",

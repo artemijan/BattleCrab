@@ -8,6 +8,7 @@ use super::clan_airship_tests::{
 use super::*;
 use crate::game_loop::space::airships;
 use crate::game_loop::space::clan_airships;
+use commons::number::ToNumber;
 
 const CLAN: i32 = 700;
 /// Open sky over Gracia, away from every dock zone.
@@ -51,7 +52,7 @@ fn a_tank_running_dry_mid_flight_slows_the_rest_of_the_way() {
     clan_airships::refuel(&mut world, LEADER, 100);
     let a = ship_state(&world, ship);
     let left = f64::from(a.moving_to.unwrap().0 - a.from.0).abs();
-    let expect = ((left / 280.0 * 10.0).ceil() as i64).cast_unsigned();
+    let expect = (left / 280.0 * 10.0).ceil().to_u64();
     assert!(a.travel_ticks.abs_diff(expect) <= 1, "{}", a.travel_ticks);
 }
 

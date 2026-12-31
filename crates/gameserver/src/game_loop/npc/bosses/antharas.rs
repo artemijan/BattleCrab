@@ -17,7 +17,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::CoreAiDisabled;
 
 pub const ANTHARAS: i32 = 29068;
@@ -171,7 +171,7 @@ pub(crate) fn handle_wave(world: &mut World, antharas_oid: i32) {
         .objects
         .get_component_mut::<AntharasMinions>(&antharas_oid)
     {
-        s.count += spawned.len() as i32;
+        s.count += spawned.len().to_i32();
         if grow && s.multiplier < MAX_MULTIPLIER {
             s.multiplier += 1;
         }

@@ -33,6 +33,7 @@
 use crate::game_loop::character::inventory::send_inventory_update;
 use crate::game_loop::space::distance::{dist3d_xyz, distance_2d_xy};
 use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position};
+use commons::number::ToNumber;
 use data::enums::ChatType;
 use data::model::boat;
 
@@ -576,7 +577,7 @@ pub(crate) fn run_dwell_stage(world: &mut World, boat_oid: i32, stage_idx: usize
     let here = (dock.x, dock.y);
     let there = next_dock(world, boat_oid).unwrap_or(here);
     for &mid in &stage.messages {
-        let say = sp::creature_say_system(ChatType::Boat, sched.char_id, mid as i32);
+        let say = sp::creature_say_system(ChatType::Boat, sched.char_id, mid.to_i32());
         broadcast_around(world, here, there, &say);
     }
     let then_ms = stage.then_ms;
@@ -645,7 +646,7 @@ pub(crate) fn depart(world: &mut World, boat_oid: i32) {
                 ScheduledTask::BoatVoyageShout {
                     boat_object_id: boat_oid,
                     schedule,
-                    shout: shout as u16,
+                    shout: shout.to_u16(),
                 },
             );
         }
@@ -672,7 +673,7 @@ pub(crate) fn handle_voyage_shout(world: &mut World, boat_oid: i32, schedule: u1
         return;
     };
     for &mid in messages {
-        let say = sp::creature_say_system(ChatType::Boat, BOAT_CHAR_ID, mid as i32);
+        let say = sp::creature_say_system(ChatType::Boat, BOAT_CHAR_ID, mid.to_i32());
         broadcast_to_route_docks(world, boat_oid, &say);
     }
 }
@@ -799,7 +800,9 @@ fn move_to_next(world: &mut World, boat_oid: i32) {
     };
     // Travel time: distance / speed (units per second → ms).
     let dist = distance_2d_xy(target.x, target.y, cur.x, cur.y);
-    let travel_ms = (dist / f64::from(target.move_speed.max(1)) * 1000.0).max(100.0) as i64;
+    let travel_ms = (dist / f64::from(target.move_speed.max(1)) * 1000.0)
+        .max(100.0)
+        .to_i64();
     let travel_ticks = ms_to_ticks(travel_ms);
     let tick = world.tick;
     let mut leg = 0;
@@ -852,7 +855,7 @@ fn schedule_step(world: &mut World, boat_oid: i32, leg: usize) {
             next,
             ScheduledTask::BoatStep {
                 boat_object_id: boat_oid,
-                leg: leg as u16,
+                leg: leg.to_u16(),
             },
         );
     }
@@ -979,7 +982,7 @@ fn wait_off_busy_harbor(world: &mut World, boat_oid: i32) -> bool {
         return false;
     };
     if b.busy_polls == 0 {
-        let say = sp::creature_say_system(ChatType::Boat, BOAT_CHAR_ID, line as i32);
+        let say = sp::creature_say_system(ChatType::Boat, BOAT_CHAR_ID, line.to_i32());
         broadcast_to_route_docks(world, boat_oid, &say);
     }
     if let Some(b) = world.objects.get_component_mut::<boat::Boat>(&boat_oid) {

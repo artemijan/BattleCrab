@@ -14,7 +14,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::items;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model;
 use data::model::inventory::Inventory;
@@ -483,7 +483,7 @@ fn add_inventory_item_inner(
     } else {
         1
     };
-    let mut created = Vec::with_capacity(units.to_usize());
+    let mut created = Vec::new();
     for _ in 0..units {
         let new_oid = world.alloc_object_id()?;
         let inv = world.objects.get_component_mut::<Inventory>(&player_oid)?;
@@ -850,7 +850,8 @@ pub(crate) fn destroy_item_by_item_id(
                     .filter(|it| {
                         it.item_id == item_id && inv.paperdoll_slot_of(it.object_id).is_none()
                     })
-                    .count() as i64
+                    .count()
+                    .to_i64()
             })
             < count;
     if count <= 0

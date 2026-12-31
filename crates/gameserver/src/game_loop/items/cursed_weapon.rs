@@ -19,6 +19,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::MILLIS_PER_MINUTE;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::GameData;
 use data::model::Player;
 use data::model::components::skills::SkillBook;
@@ -522,7 +523,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
     world.broadcast_to_all_online(&announce);
 
     // "$s1 has $s2 minute(s) of usage time remaining." to the wielder alone.
-    let minutes = (world.cursed_weapons[idx].time_left(now_millis()) / MILLIS_PER_MINUTE) as i32;
+    let minutes = (world.cursed_weapons[idx].time_left(now_millis()) / MILLIS_PER_MINUTE).to_i32();
     send_to_client(
         world,
         client_id,

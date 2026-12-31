@@ -33,7 +33,7 @@
 //! as a stand-in for a detector whose condition cannot arise here.
 
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use tracing::info;
 
 use crate::game_loop::scheduler::ScheduledTask;
@@ -169,7 +169,7 @@ pub(crate) fn send_login_notice(world: &World, client_id: u32) {
 /// = 7.
 fn calendar_day_of_week(millis: i64) -> i32 {
     let days = millis.div_euclid(MILLIS_PER_DAY);
-    ((days + 4).rem_euclid(7) + 1) as i32
+    ((days + 4).rem_euclid(7) + 1).to_i32()
 }
 
 /// Arm the scheduled restart at boot (Java builds `ServerRestartManager` when

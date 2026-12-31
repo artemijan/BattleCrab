@@ -11,7 +11,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::quest_sounds;
 
 const SEPARATED_SOUL: [i32; 8] = [32864, 32865, 32866, 32867, 32868, 32869, 32870, 32891];

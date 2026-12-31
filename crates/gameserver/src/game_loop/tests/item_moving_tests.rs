@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop::commerce::shop;
+use commons::number::ToNumber;
 use data::admin_data::AccessLevel;
 use data::item_data::ADENA_ID;
 use data::model::components::player::AdminFlags;
@@ -160,7 +161,7 @@ fn a_million_adena_drop_warns_the_gms() {
 
 fn wh_packet(opcode: u8, lines: &[(i32, i64)]) -> Vec<u8> {
     let mut p = vec![opcode];
-    p.extend_from_slice(&(lines.len() as i32).to_le_bytes());
+    p.extend_from_slice(&lines.len().to_i32().to_le_bytes());
     for (oid, count) in lines {
         p.extend_from_slice(&oid.to_le_bytes());
         p.extend_from_slice(&count.to_le_bytes());

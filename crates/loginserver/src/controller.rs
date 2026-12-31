@@ -6,6 +6,7 @@
 //! the caller's task and sends the result along.
 
 use crate::gs_table;
+use commons::number::ToNumber;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -748,8 +749,8 @@ impl Controller {
                             .cloned()
                             .unwrap_or_else(|| format!("server{}", gsi.id)),
                         up: gsi.authed && gsi.link.is_some(),
-                        players: gsi.accounts.len() as u16,
-                        max_players: gsi.max_players.cast_unsigned() as u16,
+                        players: gsi.accounts.len().to_u16(),
+                        max_players: gsi.max_players.to_u16(),
                     })
                     .collect();
                 out.sort_by_key(|s| s.id);
@@ -956,7 +957,10 @@ impl Controller {
             .gs
             .servers
             .values()
-            .map(|gsi| {
+            .filter_map(|gsi| {
+                // The list has one byte for the id: a server past it cannot be
+                // chosen, and cut it would be another server.
+                let server_id = u8::try_from(gsi.id).ok()?;
                 let ip = gsi
                     .address_for(client_addr)
                     .and_then(resolve_host)
@@ -968,18 +972,18 @@ impl Controller {
                 } else {
                     gsi.status
                 };
-                ServerListEntry {
-                    server_id: gsi.id.cast_unsigned() as u8,
+                Some(ServerListEntry {
+                    server_id,
                     ip,
                     port: i32::from(gsi.port),
                     age_limit: 0,
                     pvp: true, // GameServerInfo.IS_PVP
-                    current_players: gsi.accounts.len() as u16,
-                    max_players: gsi.max_players.cast_unsigned() as u16,
+                    current_players: gsi.accounts.len().to_u16(),
+                    max_players: gsi.max_players.to_u16(),
                     up: status != gs_table::server_status::STATUS_DOWN,
                     server_type: gsi.server_type,
                     brackets: gsi.showing_brackets,
-                }
+                })
             })
             .collect();
         entries.sort_by_key(|e| e.server_id);
@@ -1140,7 +1144,7 @@ impl Controller {
     async fn record_failed_login_attempt(&mut self, ip: &str, account: &str) {
         let now = util::now_millis();
         let count = self.failed_logins.record(ip, account, now);
-        if count as i64 >= i64::from(self.settings.login_try_before_ban) {
+        if count.to_i64() >= i64::from(self.settings.login_try_before_ban) {
             self.failed_logins.forget(ip);
             let block = self.settings.login_block_after_ban_ms;
             let expires_at = if block > 0 { now + block } else { 0 };

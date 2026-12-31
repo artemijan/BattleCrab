@@ -11,7 +11,7 @@
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const JOEL: i32 = 33516;
 const SCHUAZEN: i32 = 33517;
@@ -103,7 +103,7 @@ fn manage_commando(ctx: &mut QuestCtx, sakum: i32) {
     } else {
         (COMMANDO, &COMMANDO_SAKUM_LOC[..])
     };
-    ctx.set_npc_var_int_of(sakum, GUARD_COUNT, wave.len() as i32);
+    ctx.set_npc_var_int_of(sakum, GUARD_COUNT, wave.len().to_i32());
     ctx.set_npc_var_int_of(sakum, GUARD_CAPTAIN, i32::from(!captains));
     for &loc in wave {
         if let Some(commando) = ctx.add_spawn(npc_id, loc, false, 0, 0) {

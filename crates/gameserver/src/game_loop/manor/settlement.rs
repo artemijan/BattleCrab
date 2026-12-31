@@ -5,6 +5,7 @@ use super::castle_owner_clan_id;
 use super::persist::notify_leader;
 use super::reference_price;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 /// The manor castles that currently have an owning clan — Java skips the rest
 /// (`if (owner == null) continue`).
 use data::model::manor::CropProcure;
@@ -40,7 +41,7 @@ pub(super) fn settle_closing_period(world: &mut World, castle_id: i32) {
         }
         if crop.start_amount != crop.amount {
             let sold = crop.start_amount - crop.amount;
-            let mut count = (sold as f64 * 0.9) as i64;
+            let mut count = (sold.to_f64() * 0.9).to_i64();
             // Java: `if ((count < 1) && (Rnd.get(99) < 90)) count = 1;`
             if count < 1 && world.roll(99) < 90 {
                 count = 1;
@@ -111,9 +112,10 @@ pub(super) fn charge_next_period(world: &mut World, castle_id: i32) {
                 .get(&clan_id)
                 .is_none_or(|clan| clan.warehouse.0.count_of(mature_id) == 0)
         })
-        .count() as i32;
+        .count()
+        .to_i32();
     let fits = world.clans.get(&clan_id).is_some_and(|clan| {
-        (clan.warehouse.size() as i32 + slots) <= world.cfg.character.warehouse_slots_clan
+        (clan.warehouse.size().to_i32() + slots) <= world.cfg.character.warehouse_slots_clan
     });
     let cost = manor_cost(world, castle_id, true);
     if !fits || crate::game_loop::siege::treasury::treasury(world, castle_id) < cost {

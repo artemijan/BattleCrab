@@ -14,7 +14,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::earthquake;
 
 /// One of the six.
@@ -134,9 +134,9 @@ impl ChamberOfDelusion {
 
     /// `changeRoom`, without the players' move: whether there is one.
     fn pick_room(&self, ctx: &mut QuestCtx, world: i32) -> bool {
-        let last = self.rooms(ctx).len() as i32 - 1;
+        let last = self.rooms(ctx).len().to_i32() - 1;
         // Java's start, too, is "another than the first".
-        let now = (ctx.instance_param(world, ROOM) as i32 - 1).max(0);
+        let now = (ctx.instance_param(world, ROOM) - 1).max(0).to_i32();
         let big = Self::is_big(ctx, world);
         let next = if big && now == last {
             return false;
@@ -157,7 +157,7 @@ impl ChamberOfDelusion {
         ctx.set_instance_param(world, ROOM, i64::from(next) + 1);
         if big && next == last {
             let minutes = (ctx.instance_remaining_ms(world) + 1_200_000) / 60_000;
-            instances::set_duration(ctx.world, world, minutes as i32);
+            instances::set_duration(ctx.world, world, minutes.to_i32());
             if let Some(keeper) = Self::keeper(ctx, world) {
                 ctx.npc_say_of(keeper, TWENTY_MINUTES_ARE_ADDED);
             }

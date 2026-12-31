@@ -7,6 +7,7 @@ use commons::network::{
     Field::{I32, Str},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 /// Port of `serverpackets/Earthquake` — a localised screen-shake centred on
 /// `(x, y, z)`. Broadcast to the caster's surrounding regions.
@@ -159,7 +160,7 @@ pub const PVP_MATCH_FINISH: i32 = 2;
 pub fn ex_pvp_match_cc_record(state: i32, players: &[(&str, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_PVP_MATCH_CCRECORD.writer();
     w.write_i32(state); // 0 initialize, 1 update, 2 finish
-    w.write_i32(players.len().min(25) as i32);
+    w.write_i32(players.len().min(25).to_i32());
     for (name, score) in players.iter().take(25) {
         w.write_string(name);
         w.write_i32(*score);

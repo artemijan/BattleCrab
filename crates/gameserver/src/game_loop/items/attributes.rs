@@ -3,7 +3,7 @@
 
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::attributes::ItemElementBase;
 use data::model::components::stats::StatModifiers;
 use data::model::inventory::Inventory;
@@ -172,9 +172,9 @@ fn next_power(world: &World, target: &Facts, stone_id: i32, element: Element) ->
 /// opposite one it resists.
 fn push_item_and_elements(params: &mut Vec<SmParam>, item_id: i32, element: Element, armor: bool) {
     params.push(SmParam::ItemName(item_id));
-    params.push(SmParam::ElementName(element.index() as i32));
+    params.push(SmParam::ElementName(element.index().to_i32()));
     if armor {
-        params.push(SmParam::ElementName(element.opposite().index() as i32));
+        params.push(SmParam::ElementName(element.opposite().index().to_i32()));
     }
 }
 
@@ -446,11 +446,11 @@ pub(crate) fn handle_remove_item_attribute(world: &mut World, client_id: u32, bo
     else {
         return;
     };
-    // Java narrows the int to a byte first.
-    let element_id = i32::from(element_id as i8);
     let Some(target) = facts(world, player, object_id) else {
         return;
     };
+    // Java narrows the int to a byte first, so 256 meant fire; here it is
+    // no element.
     let Some(element) = Element::from_index(element_id) else {
         return;
     };
@@ -684,8 +684,8 @@ pub(crate) fn handle_change_attribute_item(world: &mut World, client_id: u32, bo
         sm_ids::S1_S_S2_ATTRIBUTE_HAS_SUCCESSFULLY_CHANGED_TO_S3_ATTRIBUTE,
         &[
             SmParam::ItemName(target.item.item_id),
-            SmParam::ElementName(old.index() as i32),
-            SmParam::ElementName(new.index() as i32),
+            SmParam::ElementName(old.index().to_i32()),
+            SmParam::ElementName(new.index().to_i32()),
         ],
     );
     let mut changes = inventory::modified_changes(world, player, &[object_id]);

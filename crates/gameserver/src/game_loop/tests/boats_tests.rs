@@ -17,7 +17,7 @@ fn boat_announced(packets: &[Vec<u8>], msg_id: u32) -> bool {
             && p[0] == server_packets::opcodes::SAY2
             && i32::from_le_bytes([p[5], p[6], p[7], p[8]])
                 == data::enums::ChatType::Boat.client_id()
-            && i32::from_le_bytes([p[13], p[14], p[15], p[16]]) == msg_id as i32
+            && i32::from_le_bytes([p[13], p[14], p[15], p[16]]) == msg_id.cast_signed()
     })
 }
 

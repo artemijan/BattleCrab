@@ -9,6 +9,7 @@
 //! the only mutable state — each door's open flag — is an `AtomicBool` the
 //! game thread flips through the shared handle (`set_open`).
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -68,7 +69,7 @@ impl DoorGrid {
         z_max: i32,
         open: bool,
     ) {
-        let idx = self.doors.len() as u32;
+        let idx = self.doors.len().to_u32();
         self.doors.push(DoorShape {
             door_id,
             node_x,
@@ -230,16 +231,18 @@ impl DoorShape {
             let multiplier1 = (self.node_x[j] - self.node_x[i])
                 .wrapping_mul(y - self.node_y[i])
                 .wrapping_sub((self.node_y[j] - self.node_y[i]).wrapping_mul(x - self.node_x[i]))
-                as f32
-                / denominator as f32;
+                .to_f32()
+                / denominator.to_f32();
             let multiplier2 = (tx - x)
                 .wrapping_mul(y - self.node_y[i])
                 .wrapping_sub((ty - y).wrapping_mul(x - self.node_x[i]))
-                as f32
-                / denominator as f32;
+                .to_f32()
+                / denominator.to_f32();
             if (0.0..=1.0).contains(&multiplier1) && (0.0..=1.0).contains(&multiplier2) {
                 // `Math.round(float)`: half up, `floor(v + 0.5)`.
-                let intersect_z = (z as f32 + multiplier1 * (tz - z) as f32 + 0.5).floor() as i32;
+                let intersect_z = (z.to_f32() + multiplier1 * (tz - z).to_f32() + 0.5)
+                    .floor()
+                    .to_i32();
                 if intersect_z > self.z_min && intersect_z < self.z_max {
                     if !double_face_check || intersect_face {
                         return true;

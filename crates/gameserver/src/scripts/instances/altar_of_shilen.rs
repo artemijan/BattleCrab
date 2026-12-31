@@ -18,7 +18,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::{earthquake, ex_send_ui_event_of_type};
 
 pub const TEMPLATE_ID: i32 = 194;
@@ -139,7 +139,7 @@ fn sacrifice(ctx: &mut QuestCtx, world: i32) {
     let time = ctx.instance_param(world, TIME);
     let victims = ctx.instance_param(world, VICTIMS);
     let left = victims.to_string();
-    let values = [-1, time as i32, 0, -1, -1];
+    let values = [-1, time.to_i32(), 0, -1, -1];
     bar(ctx, world, UI_GP_TIMER, values, SACRIFICE_LEFT_S1, &[&left]);
     if time > 1 {
         ctx.set_instance_param(world, TIME, time - 1);
@@ -158,7 +158,7 @@ fn sacrifice(ctx: &mut QuestCtx, world: i32) {
         &[&victims.to_string()],
     );
     let first_floor = ctx.instance_status(world) == 2;
-    let offering = OFFERINGS[usize::from(!first_floor)] + 4 - victims as i32;
+    let offering = OFFERINGS[usize::from(!first_floor)] + 4 - victims.to_i32();
     if let Some(offering) = ctx.instance_npc(world, offering) {
         ctx.delete_npc_of(offering);
     }
@@ -196,7 +196,7 @@ fn altar_tick(ctx: &mut QuestCtx, world: i32) {
     if time == ALTAR_TIME {
         banner(ctx, world, ALTAR_IS_STARTING, 5000);
     }
-    let values = [time as i32, 0, 0, 0, 0];
+    let values = [time.to_i32(), 0, 0, 0, 0];
     bar(ctx, world, UI_NORNIL, values, ALTAR_SUSPENDED, &[]);
     ctx.set_instance_param(world, TIME, time - 1);
     match time - 1 {

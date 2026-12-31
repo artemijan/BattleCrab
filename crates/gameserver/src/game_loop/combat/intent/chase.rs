@@ -13,7 +13,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::PlayerIntent;
 use data::model::components;
 use data::model::movement;
@@ -689,7 +689,7 @@ fn begin_chase_move(
     }
     let distance = f64::from(dest_x - start.0).hypot(f64::from(dest_y - start.1));
     // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`.
-    let total_ticks = ((10.0 * distance / speed) as i64).to_u64();
+    let total_ticks = (10.0 * distance / speed).to_u64();
     let start_tick = world.tick;
     arm_arrived_revalidate(world, object_id, total_ticks);
     if let Some(pos) = world
@@ -761,8 +761,8 @@ pub(crate) fn pawn_destination(
     // offset destination truncated toward zero.
     let (sin, cos) = (dy / distance, dx / distance);
     let travel = distance - (offset - 5.0);
-    let dest_x = mover.x + (travel * cos) as i32;
-    let dest_y = mover.y + (travel * sin) as i32;
+    let dest_x = mover.x + (travel * cos).to_i32();
+    let dest_y = mover.y + (travel * sin).to_i32();
     let heading = movement::calculate_heading(dx, dy);
     Some((dest_x, dest_y, target.z, heading))
 }

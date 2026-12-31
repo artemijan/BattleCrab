@@ -10,6 +10,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::combat::PvpState;
 use data::model::region::regions_adjacent;
@@ -849,9 +850,9 @@ pub(crate) fn pvp_flag_tick(world: &mut World) {
 /// so the caller *subtracts* this.)
 pub(crate) fn calculate_karma_gain(pk_count: i32) -> i32 {
     if pk_count < 99 {
-        (((f64::from(pk_count) * 0.5) + 1.0) * 60.0 * 12.0) as i32
+        (((f64::from(pk_count) * 0.5) + 1.0) * 60.0 * 12.0).to_i32()
     } else if pk_count < 180 {
-        (((f64::from(pk_count) * 0.125) + 37.75) * 60.0 * 12.0) as i32
+        (((f64::from(pk_count) * 0.125) + 37.75) * 60.0 * 12.0).to_i32()
     } else {
         43_200
     }
@@ -866,7 +867,7 @@ pub(crate) fn calculate_karma_gain(pk_count: i32) -> i32 {
 /// early), so a slain summon cost as much as a slain player. The port keeps
 /// the summon value.
 pub(crate) fn calculate_summon_karma_gain(pk_count: i32) -> i32 {
-    ((((f64::from(pk_count) * 0.375) + 1.0) * 60.0 * 4.0) as i32 - 150).min(10_800)
+    ((((f64::from(pk_count) * 0.375) + 1.0) * 60.0 * 4.0).to_i32() - 150).min(10_800)
 }
 
 pub(crate) fn get_killer_rep_and_pk(world: &mut World, killer_oid: i32) -> Option<(i32, i32)> {
@@ -1001,7 +1002,7 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
         }
         if target_is_player {
             if let Some(p) = world.objects.get_component_mut::<Player>(&killer_oid) {
-                p.pvp_kills += 1;
+                p.pvp_kills = p.pvp_kills.saturating_add(1);
             }
             // `updatePvpTitleAndColor(true)` — the `Custom/PvpTitleColor.ini`
             // ladder, applied right after the counter moves so a player
@@ -1022,7 +1023,7 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
             } else {
                 calculate_summon_karma_gain(killer_pk)
             };
-            set_reputation(world, killer_oid, killer_rep - gain);
+            set_reputation(world, killer_oid, killer_rep.saturating_sub(gain));
             true
         } else {
             // With `EnableFactionSystem` (off on the dist) only a kill on
@@ -1034,7 +1035,7 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
             && target_is_player
             && let Some(p) = world.objects.get_component_mut::<Player>(&killer_oid)
         {
-            p.pk_kills += 1;
+            p.pk_kills = p.pk_kills.saturating_add(1);
         }
     }
 

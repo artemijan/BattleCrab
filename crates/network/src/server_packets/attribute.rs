@@ -3,9 +3,10 @@
 
 use super::opcodes;
 use commons::network::{
-    Field::{I16, I32, I64, U8},
+    Field::{I16, I32, I64, Short, U8},
     Opcode,
 };
+use commons::number::ToNumber;
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
 use data::model::stats::Element;
@@ -28,7 +29,7 @@ pub fn ex_choose_inventory_attribute_item(
         w.write_i32(i32::from(el == element));
     }
     w.write_i32(max_level);
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     for oid in items {
         w.write_i32(*oid);
     }
@@ -49,11 +50,11 @@ pub fn ex_attribute_enchant_result(
     opcodes::EX_ATTRIBUTE_ENCHANT_RESULT.packet(&[
         I32(result),
         U8(u8::from(is_weapon)),
-        I16(element.index() as i16),
-        I16(before as i16),
-        I16(after as i16),
-        I16(successes as i16),
-        I16(failures as i16),
+        I16(element.index().to_i16()),
+        Short(before),
+        Short(after),
+        Short(successes),
+        Short(failures),
     ])
 }
 
@@ -82,7 +83,7 @@ pub fn ex_change_attribute_item_list(
     let mut w = opcodes::EX_CHANGE_ATTRIBUTE_ITEM_LIST.writer();
     w.write_u8(kind);
     w.write_i32(crystal_id);
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     // `writeItem(Item)`: `Item.isAvailable()` on the owner.
     for (item, template, equipped) in items {
         crate::enter_world::write_item_row(&mut w, item, template, *equipped, owner);

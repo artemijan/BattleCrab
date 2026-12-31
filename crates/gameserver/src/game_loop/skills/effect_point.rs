@@ -8,6 +8,7 @@
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::stats::Vitals;
 
 use crate::game_loop::npc::{add_summoned_npc, cast, npc_template, set_npc_title};
@@ -50,7 +51,7 @@ pub(crate) fn spawn_effect_point(
     // then every `skill_delay` (default 2 s) — armed only when the template
     // declares a `union_skill`.
     if template.ai_skill_params.contains_key("union_skill") {
-        let cast_time_ms = (template.ai_param_f64("cast_time", 0.1) * 1000.0) as i32;
+        let cast_time_ms = (template.ai_param_f64("cast_time", 0.1) * 1000.0).to_i32();
         world.scheduler.schedule(
             world.tick + ms_to_ticks(cast_time_ms),
             ScheduledTask::EffectPointCast { npc_oid },
@@ -59,7 +60,7 @@ pub(crate) fn spawn_effect_point(
     // `SummonNpc.instant`: the template's `despawn_time` wins; the effect's
     // `despawnDelay` is the fallback. (All three symbol totems declare 15 s.)
     // A totem with neither lives until something else removes it, like Java.
-    let template_ms = (template.ai_param_f64("despawn_time", 0.0) * 1000.0) as i32;
+    let template_ms = (template.ai_param_f64("despawn_time", 0.0) * 1000.0).to_i32();
     let despawn_ms = if template_ms > 0 {
         template_ms
     } else {
@@ -146,7 +147,7 @@ pub(crate) fn handle_effect_point_cast(world: &mut World, npc_oid: i32) {
             (
                 id,
                 lvl,
-                (t.ai_param_f64("skill_delay", 2.0) * 1000.0) as i32,
+                (t.ai_param_f64("skill_delay", 2.0) * 1000.0).to_i32(),
             )
         })
     }) else {

@@ -25,6 +25,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::others::page_by;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::clan::{CS_MANOR_ADMIN, CS_MERCENARIES, CS_OPEN_DOOR};
 
@@ -936,7 +937,7 @@ impl QuestScript for CastleCourtMagician {
             "giveTalismanR_classSpecific" => {
                 let base = by_level(level, [797, 805, 813, 821])?;
                 let place = AWAKENED_GROUPS.iter().position(|g| ctx.is_in_category(g))?;
-                ctx.show_multisell(base + place as i32);
+                ctx.show_multisell(base + place.to_i32());
                 None
             }
             "giveTalismanR_active" => {

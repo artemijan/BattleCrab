@@ -3,6 +3,7 @@
 //! gate, `canDuel`'s refusals, and the noble's strider skill.
 
 use super::*;
+use commons::number::ToNumber;
 use data::model::clan::{ClanWar, ClanWarState};
 use data::model::components::combat::PvpState;
 use network::server_packets::sm_ids;
@@ -83,7 +84,7 @@ fn guards_take_pks_only() {
         world.data.npc_data.insert_for_test(t);
     }
     for (i, id) in [48_001, 48_002, 48_003].into_iter().enumerate() {
-        let oid = NPC_OID + i as i32;
+        let oid = NPC_OID + i.to_i32();
         let (npc, extra) = model::npc::Npc::for_test(oid, id, 200, 0, 0, 1000, 10);
         world.objects.spawn(oid, (npc, extra));
     }

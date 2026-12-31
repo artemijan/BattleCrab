@@ -7,6 +7,7 @@ use commons::network::{
     Field::{I32, U8},
     Opcode,
 };
+use commons::number::ToNumber;
 
 use data::model::inventory::PaperdollSlot;
 
@@ -102,7 +103,7 @@ fn lobby_active_id(chars: &[data::model::char_data::CharData]) -> i32 {
     for (i, c) in chars.iter().enumerate() {
         if last_access < c.last_access {
             last_access = c.last_access;
-            active_id = i as i32;
+            active_id = i.to_i32();
         }
     }
     active_id
@@ -149,7 +150,7 @@ pub fn char_selection_info(
 ) -> Vec<u8> {
     let now = commons::util::now_millis();
     let mut w = opcodes::CHARACTER_SELECTION_INFO.writer();
-    let size = chars.len() as i32;
+    let size = chars.len().to_i32();
     w.write_i32(size); // created character count
     w.write_i32(ctx.max_characters);
     w.write_u8(u8::from(size == ctx.max_characters)); // 1 = can't create new char
@@ -231,7 +232,7 @@ pub fn char_selection_info(
         }
         for slot in CHAR_SELECT_ENCHANT_ORDER {
             let enchant = inv.paperdoll_enchant_level(slot);
-            w.write_i16(enchant as i16);
+            w.write_short(enchant);
         }
         // `CharacterInfoHolder.getHairStyle()` and the rest: a Beauty Shop
         // look drawn over the character's own.
@@ -243,17 +244,13 @@ pub fn char_selection_info(
         w.write_i32(if c.access_level < 0 {
             -1 // banned
         } else if c.delete_time > 0 {
-            ((c.delete_time - now) / 1000) as i32
+            ((c.delete_time - now) / 1000).to_i32()
         } else {
             0
         });
         w.write_i32(c.class_id);
-        w.write_i32(i32::from(i as i32 == active_id));
-        w.write_u8(
-            inv.paperdoll_enchant_level(PaperdollSlot::RHand)
-                .min(127)
-                .cast_unsigned() as u8,
-        ); // rhand weapon enchant (capped 127)
+        w.write_i32(i32::from(i.to_i32() == active_id));
+        w.write_byte(inv.paperdoll_enchant_level(PaperdollSlot::RHand).min(127)); // rhand weapon enchant (capped 127)
         // The worn weapon's augmentation (`item_variations`), 0 when none.
         let weapon = inv.paperdoll_item(PaperdollSlot::RHand);
         w.write_i32(weapon.map_or(0, |i| i.augment_option1));
@@ -268,7 +265,11 @@ pub fn char_selection_info(
         w.write_i32(vitality_points);
         // Java's `(int) RATE_VITALITY_EXP_MULTIPLIER * 100`: the cast binds
         // to the multiplier, so 2.5 shows as 200.
-        w.write_i32((ctx.rate_vitality_exp_multiplier as i32).wrapping_mul(100));
+        w.write_i32(
+            ctx.rate_vitality_exp_multiplier
+                .to_i32()
+                .saturating_mul(100),
+        );
         w.write_i32(variable_int(
             c,
             data::model::components::player::VITALITY_ITEMS_USED,
@@ -295,7 +296,7 @@ fn exp_percent(exp: &data::ExperienceData, current_exp: i64, level: i32) -> f64 
     if denom <= 0 {
         0.0
     } else {
-        f64::from((current_exp - base) as f32 / denom as f32)
+        f64::from((current_exp - base).to_f32() / denom.to_f32())
     }
 }
 
@@ -310,7 +311,7 @@ pub fn new_character_success(
     )],
 ) -> Vec<u8> {
     let mut w = opcodes::NEW_CHARACTER_SUCCESS.writer();
-    w.write_i32(templates.len() as i32);
+    w.write_i32(templates.len().to_i32());
     for (class_id, race, t) in templates {
         w.write_i32(race.ordinal());
         w.write_i32(*class_id);

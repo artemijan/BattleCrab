@@ -2,6 +2,7 @@
 //! pinning is the one deployments lean on: `up` against an up-to-date
 //! database changes nothing and leaves every migration recorded.
 
+use commons::number::ToNumber;
 use sea_orm_migration::MigratorTrait;
 use sea_orm_migration::sea_orm::SqlxSqliteConnector;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -73,7 +74,7 @@ async fn up_twice_is_a_no_op() {
         .get("n");
     assert_eq!(
         applied,
-        migration::Migrator::migrations().len() as i64,
+        migration::Migrator::migrations().len().to_i64(),
         "every migration should be recorded as applied"
     );
 }

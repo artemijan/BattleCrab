@@ -257,7 +257,9 @@ pub(crate) fn handle_comp_end(world: &mut World) {
 /// The most points a noble may hold: what their bouts could have brought and
 /// four weeks' allowance.
 fn clamp_points(cfg: &OlympiadConfig, points: i32, comp_done: i32) -> i32 {
-    points.clamp(0, cfg.max_points * comp_done + cfg.weekly_points * 4)
+    let from_bouts = cfg.max_points.saturating_mul(comp_done);
+    let allowance = cfg.weekly_points.saturating_mul(4);
+    points.clamp(0, from_bouts.saturating_add(allowance).max(0))
 }
 
 /// `OlympiadWeeklyChange`: add the weekly points, reset the weekly match

@@ -5,7 +5,7 @@
 //! `SnoopQuit` (0xB4) is covered in `snoop_tests` beside the rest of snooping.
 
 use super::*;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use network::server_packets::sm_ids;
 
@@ -278,7 +278,7 @@ fn preview_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
 fn preview_packet(items: &[i32]) -> Vec<u8> {
     let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
     // An unknown, the list id and the count.
-    for n in [0, 3, items.len() as i32].iter().chain(items) {
+    for n in [0, 3, items.len().to_i32()].iter().chain(items) {
         body.extend_from_slice(&n.to_le_bytes());
     }
     body

@@ -9,7 +9,7 @@ use super::send_message;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::space::instances;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::instance_data::InstanceTemplate;
 use std::fmt::Write as _;
 
@@ -157,7 +157,7 @@ fn send_template_list(world: &World, client_id: u32, page: i32) {
         .collect();
     templates.sort_by_key(|t| std::cmp::Reverse(world.instances.world_count(t.id)));
 
-    let pages = templates.len().div_ceil(TEMPLATES_PER_PAGE) as i32;
+    let pages = templates.len().div_ceil(TEMPLATES_PER_PAGE).to_i32();
     let current = page.clamp(0, (pages - 1).max(0));
     // Java wraps the pager whenever there is a page at all (`getPages() > 0`).
     let pager = if pages > 0 {

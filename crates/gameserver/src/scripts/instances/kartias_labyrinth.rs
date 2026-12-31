@@ -39,6 +39,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::kartia_helpers;
+use commons::number::ToNumber;
 
 // NPCs
 const KARTIA_RESEARCHER: i32 = 33647;
@@ -264,7 +265,7 @@ fn monitor_wave(ctx: &mut QuestCtx, world: i32) {
 
 fn prisoners_escape(ctx: &mut QuestCtx, world: i32) {
     let prisoners = alive(ctx, world, &PRISONERS);
-    ctx.set_instance_param(world, "SURVIVOR_COUNT", prisoners.len() as i64);
+    ctx.set_instance_param(world, "SURVIVOR_COUNT", prisoners.len().to_i64());
     let Some((x, y, z, _)) = ctx.instance_template_location(world, "prisonerEscapeLoc") else {
         return;
     };
@@ -516,7 +517,7 @@ impl QuestScript for KartiasLabyrinth {
             return;
         }
         ctx.set_instance_param(world, "CREATED", 1);
-        let poison = PRISONER_POISON + tier(ctx, world).unwrap_or(0) as i32;
+        let poison = PRISONER_POISON + tier(ctx, world).unwrap_or(0).to_i32();
         for npc in ctx.spawn_instance_group(world, "PRISONERS") {
             ctx.apply_skill_effects(poison, 1, npc, npc);
             ctx.apply_skill_effects(PRISONER_HOLD, 1, npc, npc);

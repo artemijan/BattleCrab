@@ -41,7 +41,7 @@
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::player::BlockCheckerPlayer;
 use data::model::event::BlockCheckerArena;
@@ -113,7 +113,7 @@ fn broadcast(world: &World, i: usize, pkt: &[u8]) {
 }
 
 fn seconds_left(world: &World, i: usize) -> i32 {
-    (arena(world, i).ends_at_tick.saturating_sub(world.tick) / ms_to_ticks(1000u64)) as i32
+    (arena(world, i).ends_at_tick.saturating_sub(world.tick) / ms_to_ticks(1000u64)).to_i32()
 }
 
 /// `HandysBlockCheckerEvent.onFirstTalk`.
@@ -149,7 +149,8 @@ pub(crate) fn on_manager_first_talk(world: &mut World, player: i32, npc_id: i32)
             .collect()
     };
     let a = arena(world, i);
-    let list = server_packets::ex_cube_game_team_list(i as i32, &roster(&a.red), &roster(&a.blue));
+    let list =
+        server_packets::ex_cube_game_team_list(i.to_i32(), &roster(&a.red), &roster(&a.blue));
     helpers::send_to_player(world, player, list);
     let min = world.cfg.general.min_block_checker_team_members;
     let a = arena(world, i);
@@ -280,7 +281,7 @@ pub(crate) fn handle_ready_answer(world: &mut World, client_id: u32, body: &[u8]
 fn read_arena_request(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, usize, i32)> {
     let (player, (arena_no, value)) =
         helpers::player_and_fields::<(i32, i32)>(world, client_id, body)?;
-    Some((player, arena_index(arena_no + 1)?, value))
+    Some((player, arena_index(arena_no.checked_add(1)?)?, value))
 }
 
 fn arena_index(n: i32) -> Option<usize> {
@@ -410,8 +411,8 @@ fn start_match(world: &mut World, i: usize) {
 /// `setUpPlayers`.
 fn set_up_players(world: &mut World, i: usize) {
     let a = arena_mut(world, i);
-    a.red_points = (a.blocks.len() / 2) as i32;
-    a.blue_points = (a.blocks.len() / 2) as i32;
+    a.red_points = (a.blocks.len() / 2).to_i32();
+    a.blue_points = (a.blocks.len() / 2).to_i32();
     let (red_points, blue_points) = (a.red_points, a.blue_points);
     let initial = server_packets::ex_cube_game_change_points(300, blue_points, red_points);
     let red = a.red.clone();

@@ -8,6 +8,7 @@
 //! takes, and the `<statUse><stat name val/>` costs (`StatusUpdateType`).
 
 use crate::xml::XmlTable;
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use crate::xml;
@@ -246,7 +247,7 @@ impl RecipeData {
         // `FxHashMap`'s table: a power of two from 16 up, resized while the
         // size passes 3/4 of it.
         let mut capacity: i64 = 16;
-        while self.recipes.len() as i64 > capacity * 3 / 4 {
+        while self.recipes.len().to_i64() > capacity * 3 / 4 {
             capacity *= 2;
         }
         let mut order: Vec<(i64, usize, i32)> = first_seen

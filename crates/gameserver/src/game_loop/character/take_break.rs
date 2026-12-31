@@ -4,6 +4,7 @@
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{SmParam, sm_ids};
 
@@ -49,7 +50,7 @@ pub(crate) fn handle(world: &mut World, player_oid: i32, since: u64) {
         world,
         player_oid,
         sm_ids::YOU_HAVE_PLAYED_FOR_S1_HR_PLEASE_TAKE_A_BREAK,
-        &[SmParam::Long(hours as i64)],
+        &[SmParam::Long(hours.to_i64())],
     );
     world.scheduler.schedule(
         world.tick + ms_to_ticks(PERIOD_MS),

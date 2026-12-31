@@ -8,6 +8,7 @@
 //! weapon attribute change crystal.
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::items::attributes;
 use data::model::components::commerce::EnchantItemAttributeRequest;
@@ -364,7 +365,7 @@ fn the_change_crystal_moves_the_power() {
     attributes::handle_change_attribute_item(
         &mut world,
         CID,
-        &ints(&[CHANGE_CRYSTAL, MACE_OID, Element::Water.index() as i32]),
+        &ints(&[CHANGE_CRYSTAL, MACE_OID, Element::Water.index().to_i32()]),
     );
     assert_eq!(attr_of(&world, MACE_OID, Element::Water), Some(150));
     assert_eq!(attr_of(&world, MACE_OID, Element::Fire), None);
@@ -400,7 +401,7 @@ fn the_change_validates_before_spending() {
     attributes::handle_change_attribute_item(
         &mut world,
         CID,
-        &ints(&[CHANGE_CRYSTAL, MACE_OID, Element::Fire.index() as i32]),
+        &ints(&[CHANGE_CRYSTAL, MACE_OID, Element::Fire.index().to_i32()]),
     );
     assert_eq!(
         world.bag(PLAYER).count_of(CHANGE_CRYSTAL),
@@ -512,4 +513,16 @@ fn attributes_survive_rows_and_moves() {
             .get(Element::Earth),
         Some(12)
     );
+}
+
+/// The element was cut to a byte, so 256 took the fire off.
+#[test]
+fn removing_an_unknown_element_does_nothing() {
+    let (mut world, _rx) = attr_world();
+    give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
+    give_item(&mut world, PLAYER, ADENA_OID, 57, 70_000);
+    set_attr(&mut world, MACE_OID, Element::Fire, 25);
+    attributes::handle_remove_item_attribute(&mut world, CID, &ints(&[MACE_OID, 256]));
+    assert_eq!(attr_of(&world, MACE_OID, Element::Fire), Some(25));
+    assert_eq!(world.bag(PLAYER).adena(), 70_000);
 }

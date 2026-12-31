@@ -2,6 +2,7 @@
 //! consequence-free ending.
 
 use super::*;
+use commons::number::ToNumber;
 use data::model::Player;
 
 use crate::game_loop::combat::duel::{self, DuelResult};
@@ -79,8 +80,8 @@ fn fighting(
 /// first; `2000 + n` is client `n`.
 fn two_parties(world: &mut World) -> [UnboundedReceiver<bytes::Bytes>; 4] {
     let clients = [1, 2, 3, 4].map(|n| {
-        let oid = 2000 + n as i32;
-        let rx = ingame_caster(world, n, oid, (n as i32 - 1) * 50, 0);
+        let oid = 2000 + n.to_i32();
+        let rx = ingame_caster(world, n, oid, (n.to_i32() - 1) * 50, 0);
         let v = world.vitals_mut(oid);
         v.cur_hp = f64::from(v.max_hp);
         v.cur_mp = f64::from(v.max_mp);

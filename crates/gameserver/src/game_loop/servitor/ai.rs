@@ -14,6 +14,7 @@ use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, skills};
+use commons::number::ToNumber;
 use data::model::components::space::Position;
 use data::model::components::summons::{ServitorOf, SummonCastOrder, SummonHold};
 use network::server_packets;
@@ -1261,8 +1262,8 @@ pub(crate) fn summon_avoid_run(world: &mut World, summon_oid: i32) {
     let (dx, dy) = (f64::from(owner.x - me.x), f64::from(owner.y - me.y));
     let turn = f64::from(world.roll(181) - 90).to_radians();
     let angle = turn + dy.atan2(dx);
-    let tx = owner.x + (f64::from(AVOID_RADIUS) * angle.cos()) as i32;
-    let ty = owner.y + (f64::from(AVOID_RADIUS) * angle.sin()) as i32;
+    let tx = owner.x + (f64::from(AVOID_RADIUS) * angle.cos()).to_i32();
+    let ty = owner.y + (f64::from(AVOID_RADIUS) * angle.sin()).to_i32();
     crate::game_loop::npc::ai::movement::walk_if_clear(world, summon_oid, &me, tx, ty);
 }
 

@@ -9,6 +9,7 @@ use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
     PLAYER, RAID, appear, give_quest, npc_here, raid, strike,
 };
+use commons::number::ToNumber;
 
 const SCRIPT: &str = "BalokWarzone";
 const BALOK: i32 = 29218;
@@ -22,7 +23,7 @@ pub(super) fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
     world.command_channels.clear();
     for (i, member) in RAID[..7].iter().enumerate() {
-        give_item(&mut world, *member, 95_000 + i as i32, KEY, 2);
+        give_item(&mut world, *member, 95_000 + i.to_i32(), KEY, 2);
     }
     let portal = npc_here(&mut world, 33523);
     event(&mut world, portal, SCRIPT, "enterInstance");

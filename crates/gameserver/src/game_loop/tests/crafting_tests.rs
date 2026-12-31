@@ -1,4 +1,5 @@
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::commerce::crafting;
 use data::item_data::SLOT_R_HAND;
@@ -281,7 +282,10 @@ fn a_self_craft_takes_materials_and_mp_and_makes_one_product() {
 fn a_product_into_a_full_bag_is_dropped() {
     let (mut world, ..) = cast_test_world();
     let mut rx = self_crafter(&mut world, RECIPE_LIST);
-    let used = world.bag(3001).non_quest_size(&world.data.item_data) as i32;
+    let used = world
+        .bag(3001)
+        .non_quest_size(&world.data.item_data)
+        .to_i32();
     world.cfg.character.inventory_max_no_dwarf = used;
     world.cfg.character.inventory_max_dwarf = used;
     drain(&mut rx);
@@ -808,4 +812,22 @@ fn the_manufacture_back_button_resends_the_targets_list() {
     assert_eq!(back(&mut world), Some(0), "no shop: an empty list");
     open_workshop(&mut world, &[(RECIPE_LIST, 1000)]);
     assert_eq!(back(&mut world), Some(1), "the shop's one line");
+}
+
+/// Destroying a negative count added to the offered stack.
+#[test]
+fn a_negative_offering_is_refused() {
+    let (mut world, ..) = cast_test_world();
+    let _rx = self_crafter(&mut world, RECIPE_LIST);
+    let takes_offerings = RecipeHolder {
+        max_offering: 100,
+        max_offering_bonus: 10.0,
+        ..recipe(RECIPE_LIST, 100, vec![product(PRODUCT, 100.0)])
+    };
+    world.data.recipes.insert_for_test(takes_offerings);
+
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST, &[(9001, -5)]);
+
+    assert_eq!(world.bag(3001).count_of(MATERIAL), 10);
+    assert_eq!(world.bag(3001).count_of(PRODUCT), 0);
 }

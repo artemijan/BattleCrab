@@ -7,6 +7,7 @@ use super::*;
 use crate::game_loop::combat::target::{
     attackable::is_auto_attackable, attackable::npc_can_be_attacked,
 };
+use commons::number::ToNumber;
 
 const ME: i32 = 5001;
 const MOB_ID: i32 = 50_900;
@@ -87,7 +88,7 @@ fn the_classes_without_super_ignore_an_attackables_hate() {
         add_test_npc(
             &mut world,
             NPC,
-            NPC_ID + 1 + i as i32,
+            NPC_ID + 1 + i.to_i32(),
             type_name,
             20,
             200,
@@ -173,7 +174,7 @@ fn a_summon_may_attack_any_npc_whose_class_reaches_npc() {
     {
         let mut world = world_with_me();
         add_summon(&mut world);
-        let npc_id = NPC_ID + 10 + i as i32;
+        let npc_id = NPC_ID + 10 + i.to_i32();
         add_test_npc(&mut world, NPC, npc_id, type_name, 20, 200, 0, 0);
         assert_eq!(is_auto_attackable(&world, SUMMON, NPC), open, "{type_name}");
     }

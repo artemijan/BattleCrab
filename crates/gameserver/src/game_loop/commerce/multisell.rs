@@ -26,6 +26,7 @@
 //! deferral as `shop.rs`", and `shop.rs` has them too).
 
 use crate::game_loop::helpers::send_to_client;
+use commons::number::ToNumber;
 use data::item_data::template::ItemTemplate;
 use data::model::npc::Npc;
 use tracing::warn;
@@ -519,8 +520,9 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
         send_to_client(
             world,
             client_id,
-            // `(int) addedItem.getCount()`: a narrowing cast, so it wraps.
-            sp::ex_multi_sell_result(true, 0, stack_count as i32),
+            // `(int) addedItem.getCount()` wraps in Java; the port stops at the
+            // most an `i32` holds.
+            sp::ex_multi_sell_result(true, 0, stack_count.to_i32()),
         );
     }
 
@@ -536,7 +538,10 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             .iter()
             .filter(|ing| ing.id == data::item_data::ADENA_ID)
             .map(|ing| {
-                ((ing.count as f64 * ing_mult * tax_rate).round() as i64).saturating_mul(pkt.amount)
+                (ing.count.to_f64() * ing_mult * tax_rate)
+                    .round()
+                    .to_i64()
+                    .saturating_mul(pkt.amount)
             })
             .sum();
         crate::game_loop::siege::treasury::handle_tax_payment(world, active.npc_oid, tax_paid);
@@ -759,7 +764,7 @@ fn check_ingredients(
         // taken.
         if line.enchant_level > 0 {
             let found = enchanted_instances(world, player, line.id, line.enchant_level).len();
-            if (found as i64) < line.required {
+            if found.to_i64() < line.required {
                 let name = world
                     .data
                     .item_data
@@ -1017,7 +1022,7 @@ fn usable_count(world: &World, player: i32, item_id: i32, any_enchant: bool) -> 
     if stackable {
         usable.first().map_or(0, |it| it.count)
     } else {
-        usable.len() as i64
+        usable.len().to_i64()
     }
 }
 
@@ -1103,7 +1108,7 @@ fn take_special_ingredient(
     if clan_id == 0 {
         return;
     }
-    crate::game_loop::clans::add_clan_reputation(world, clan_id, -(total as i32));
+    crate::game_loop::clans::add_clan_reputation(world, clan_id, -total.to_i32());
     send_sm(
         world,
         client_id,
@@ -1117,15 +1122,17 @@ fn take_special_ingredient(
 /// that doesn't apply taxes.
 fn ingredient_count(item_id: i32, count: i64, multiplier: f64, tax_rate: f64) -> i64 {
     if item_id == data::item_data::ADENA_ID {
-        (count as f64 * multiplier * (1.0 + tax_rate)).round() as i64
+        (count.to_f64() * multiplier * (1.0 + tax_rate))
+            .round()
+            .to_i64()
     } else {
-        (count as f64 * multiplier).round() as i64
+        (count.to_f64() * multiplier).round().to_i64()
     }
 }
 
 /// `PreparedMultisellListHolder.getProductCount`.
 fn product_count(count: i64, multiplier: f64) -> i64 {
-    (count as f64 * multiplier).round() as i64
+    (count.to_f64() * multiplier).round().to_i64()
 }
 
 /// `Math.multiplyExact` — `None` on overflow (Java throws → "quantity exceeded").

@@ -21,7 +21,7 @@ use crate::game_loop::helpers::{get_others_in_matching_room, send_to_client};
 use crate::game_loop::helpers::{send_to_each, send_to_player};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::command_channel::CommandChannel;
 use data::model::components::social::{PartyRef, TransactionKind};
@@ -1050,7 +1050,7 @@ pub(crate) fn on_raid_attacked_loot_rights(world: &mut World, npc_oid: i32, atta
     let Some(cc_id) = party_id_of(world, player).and_then(|pid| cc_id_of_party(world, pid)) else {
         return;
     };
-    if (cc_members(world, cc_id).len() as i32) < world.cfg.character.raid_loot_rights_cc_size {
+    if cc_members(world, cc_id).len().to_i32() < world.cfg.character.raid_loot_rights_cc_size {
         return;
     }
     let now = world.tick;
@@ -1130,7 +1130,7 @@ fn get_party_info(world: &World, party_id: u32) -> (String, i32, i32) {
         (
             player_name_or_empty(world, p.leader()),
             p.leader(),
-            p.members.len() as i32,
+            p.members.len().to_i32(),
         )
     })
 }

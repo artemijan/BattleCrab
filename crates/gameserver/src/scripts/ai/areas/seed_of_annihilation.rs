@@ -16,7 +16,7 @@ use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::skills::effects::expire_buffs_where;
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::skills::Buffs;
 use data::model::components::space::NpcFollow;
 use data::model::npc::Npc;
@@ -110,7 +110,7 @@ pub(crate) fn energy_of_zone(world: &World, zone_id: i32) -> Option<(i32, i32)> 
 
 /// A new order, until Monday at 13:00.
 fn draw(world: &mut World, now: i64) {
-    let order = world.roll(ORDERS.len() as i32);
+    let order = world.roll(ORDERS.len().to_i32());
     global_vars::set(world, ORDER, &order);
     global_vars::set(world, NEXT_CHANGE, &next_siege_millis(now, 0, 13));
 }
@@ -127,7 +127,7 @@ pub(crate) fn start(world: &mut World) {
         draw(world, now);
     }
     for (i, region) in REGIONS.iter().enumerate() {
-        let shows = energy(world, i) as i32;
+        let shows = energy(world, i).to_i32();
         for (x, y, z) in region.furnaces {
             if let Some(oid) = spawn_npc_at(world, FURNACE, x, y, z, FURNACE_HEADING) {
                 crate::game_loop::admin::effects::set_display_effect(world, oid, shows);
@@ -205,7 +205,7 @@ impl QuestScript for SeedOfAnnihilation {
         let now = commons::util::now_millis();
         draw(ctx.world, now);
         for (i, region) in REGIONS.iter().enumerate() {
-            let shows = energy(ctx.world, i) as i32;
+            let shows = energy(ctx.world, i).to_i32();
             for furnace in ctx.world.npcs_with_id(FURNACE).to_vec() {
                 let at = ctx.npc_location(furnace).map(|(x, y, _, _)| (x, y));
                 if region.furnaces.iter().any(|f| Some((f.0, f.1)) == at) {
@@ -429,7 +429,7 @@ impl QuestScript for Maguen {
             return;
         }
         let lucky = *ctx.pick(&party);
-        if ctx.roll(1000) < 10 + 10 * party.len() as i32
+        if ctx.roll(1000) < 10 + 10 * party.len().to_i32()
             && ctx.in_range_of_npc(ctx.player, 2000, true)
             && ctx.in_range_of_npc(lucky, 2000, true)
         {

@@ -14,7 +14,7 @@
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use commons::config::PropertiesParser;
+use commons::config::{PropertiesParser, list_entry};
 
 use super::general::general_ini;
 
@@ -180,9 +180,9 @@ fn parse_teleport_list(raw: &str) -> FxHashMap<String, (i32, i32, i32)> {
             Some((
                 name.to_string(),
                 (
-                    x.trim().parse().ok()?,
-                    y.trim().parse().ok()?,
-                    z.trim().parse().ok()?,
+                    list_entry("CommunityTeleportList", x)?,
+                    list_entry("CommunityTeleportList", y)?,
+                    list_entry("CommunityTeleportList", z)?,
                 ),
             ))
         })

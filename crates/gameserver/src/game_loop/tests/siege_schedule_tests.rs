@@ -1,6 +1,7 @@
 //! The automatic weekly siege schedule (G24 slice 1).
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::siege::next_siege_millis;
@@ -12,7 +13,7 @@ const DAY_MS: i64 = 86_400_000;
 const HOUR_MS: i64 = 3_600_000;
 
 fn weekday_of(millis: i64) -> u32 {
-    (millis.div_euclid(DAY_MS) + 3).rem_euclid(7) as u32
+    (millis.div_euclid(DAY_MS) + 3).rem_euclid(7).to_u32()
 }
 
 /// `next_siege_millis` lands strictly in the future, on the target weekday, at

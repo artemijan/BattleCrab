@@ -12,7 +12,7 @@ use crate::game_loop::testutils::story::{
 };
 use crate::game_loop::upkeep::global_vars;
 use crate::scripts::ai::others::energy_seeds;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::seed_of_destruction::SodPlace;
 
 const ALLENOS: i32 = 32526;

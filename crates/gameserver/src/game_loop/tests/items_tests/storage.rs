@@ -2,6 +2,7 @@
 //! crystallizing.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// Client 1 deposits or withdraws, as `opcode` says, `count` of one stack.
 fn move_stored(world: &mut World, opcode: u8, item_oid: i32, count: i64) {
@@ -306,7 +307,7 @@ fn send_package(world: &mut World, recipient: i32, lines: &[(i32, i64)]) {
     let mut w = PacketWriter::new();
     w.write_u8(cop::REQUEST_PACKAGE_SEND);
     w.write_i32(recipient);
-    w.write_i32(lines.len() as i32);
+    w.write_i32(lines.len().to_i32());
     for &(object_id, count) in lines {
         w.write_i32(object_id);
         w.write_i64(count);

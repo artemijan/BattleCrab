@@ -2,7 +2,7 @@
 //! board, `//` build commands, user commands).
 
 use commons::network::PacketReader;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// Port of `clientpackets/RequestSendPost` (G30): recipient, COD flag, subject,
 /// body, the attachment list, and the payment-request price.

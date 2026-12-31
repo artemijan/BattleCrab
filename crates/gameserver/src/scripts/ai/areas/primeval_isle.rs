@@ -16,6 +16,7 @@ use crate::game_loop::npc::ai;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::maybe_position;
+use commons::number::ToNumber;
 use data::model::components::space::Position;
 use data::model::npc::AggroList;
 
@@ -404,8 +405,8 @@ fn monster_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
         let (dx, dy) = (f64::from(at.x - from.x), f64::from(at.y - from.y));
         let len = (dx * dx + dy * dy).sqrt().max(1.0);
         let (nx, ny) = (
-            at.x + (dx / len * 3000.0) as i32,
-            at.y + (dy / len * 3000.0) as i32,
+            at.x + (dx / len * 3000.0).to_i32(),
+            at.y + (dy / len * 3000.0).to_i32(),
         );
         // `GeoEngine.getValidLocation(npc, x, y, z)`: as far as the ground
         // lets it run.

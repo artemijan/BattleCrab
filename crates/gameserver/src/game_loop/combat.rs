@@ -22,6 +22,7 @@
 //! - `damage` — applying it: HP/MP absorb, reflect, servitor transfer, and the
 //!   NPC and player receive-damage paths.
 
+use commons::number::ToNumber;
 use data::model::components::combat::AttackState;
 use data::model::components::space::{Collision, Position};
 use data::model::components::stats::{CombatStats, Vitals};
@@ -501,7 +502,8 @@ fn move_type_evasion_bonus(world: &World, object_id: i32) -> i32 {
         return 0;
     };
     let move_type = crate::game_loop::stats::regen::move_type_of(world, object_id);
-    mods.move_type_value(data::model::stats::Stat::EvasionRate, move_type) as i32
+    mods.move_type_value(data::model::stats::Stat::EvasionRate, move_type)
+        .to_i32()
 }
 
 /// `calcShldUse`'s message to a shielding player: "succeeded" for a block,

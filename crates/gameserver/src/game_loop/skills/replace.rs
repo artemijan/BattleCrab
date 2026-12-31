@@ -9,7 +9,7 @@
 
 use crate::game_loop::skills::known_level;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::skills::{Buffs, ReplacedSkills, SkillBook};
 use data::model::skill::effects::SkillEffect;
 

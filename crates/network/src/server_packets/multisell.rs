@@ -18,6 +18,7 @@ use commons::network::{
     Field::{I32, U8},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 use crate::enter_world::{item_elementals, write_ensoul_options};
 use data::item_data::ItemData;
@@ -61,10 +62,10 @@ pub fn multi_sell_list(
     w.write_u8(0); // `Repeat`
     w.write_i32(list.list_id);
     w.write_u8(0); // `ShowType`
-    w.write_i32(1 + (index / PAGE_SIZE) as i32); // page, from 1
+    w.write_i32(1 + (index / PAGE_SIZE).to_i32()); // page, from 1
     w.write_i32(i32::from(finished));
-    w.write_i32(PAGE_SIZE as i32);
-    w.write_i32(size as i32);
+    w.write_i32(PAGE_SIZE.to_i32());
+    w.write_i32(size.to_i32());
     w.write_u8(0); // `ShowVariationItem`
     w.write_u8(u8::from(list.is_chance_multisell));
     w.write_i32(FLAG_SHOW_ALL);
@@ -80,39 +81,39 @@ pub fn multi_sell_list(
         // Java `template.getClass().equals(itemEnchantment.getItem().getClass())`.
         let same_kind = |id: i32| info_kind.is_some() && items.get(id).map(|t| t.kind) == info_kind;
         // The entry id addresses the *row* (Java indexes its prepared list).
-        w.write_i32(row_index as i32 + 1); // entry id, from 1
+        w.write_i32(row_index.to_i32() + 1); // entry id, from 1
         w.write_u8(u8::from(entry.stackable));
         // Echoed back by `MultiSellChoose`.
-        w.write_i16(info.map_or(0, |i| i.enchant_level) as i16);
+        w.write_short(info.map_or(0, |i| i.enchant_level));
         write_item_info(&mut w, info.as_ref(), items);
-        w.write_i16(entry.products.len() as i16);
-        w.write_i16(entry.ingredients.len() as i16);
+        w.write_i16(entry.products.len().to_i16());
+        w.write_i16(entry.ingredients.len().to_i16());
 
         for product in &entry.products {
             if let Some(t) = items.get(product.id) {
                 w.write_i32(product.id); // displayId == id on this dist
                 w.write_i64(t.body_part);
-                w.write_i16(t.type2 as i16);
+                w.write_short(t.type2);
             } else {
                 w.write_i32(product.id);
                 w.write_i64(0);
-                w.write_i16(65535u16 as i16);
+                w.write_i16(65535u16.cast_signed());
             }
             let display = info.filter(|_| list.maintain_enchantment && same_kind(product.id));
             w.write_i64(list.product_count(product));
             w.write_i16(display_enchant(product.enchant_level, display.as_ref()));
             // `(int) Math.ceil(chance)`; NaN/None → 0 (display-only product).
-            w.write_i32(product.chance.map_or(0, |c| c.ceil() as i32));
+            w.write_i32(product.chance.map_or(0, |c| c.ceil().to_i32()));
             write_item_info(&mut w, display.as_ref(), items);
         }
 
         for ingredient in &entry.ingredients {
             if let Some(t) = items.get(ingredient.id) {
                 w.write_i32(ingredient.id);
-                w.write_i16(t.type2 as i16);
+                w.write_short(t.type2);
             } else {
                 w.write_i32(ingredient.id);
-                w.write_i16(65535u16 as i16);
+                w.write_i16(65535u16.cast_signed());
             }
             let display = info.filter(|_| same_kind(ingredient.id));
             w.write_i64(list.ingredient_count_taxed(ingredient, tax_rate));
@@ -128,7 +129,7 @@ fn display_enchant(own: i16, display: Option<&ItemInstance>) -> i16 {
     if own > 0 {
         own
     } else {
-        display.map_or(0, |i| i.enchant_level as i16)
+        display.map_or(0, |i| i.enchant_level.to_i16())
     }
 }
 

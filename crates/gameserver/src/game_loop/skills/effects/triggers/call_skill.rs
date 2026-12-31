@@ -5,6 +5,7 @@ use super::started_skills;
 use crate::game_loop::skills::effects::apply_skill_effects;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -271,7 +272,11 @@ pub(crate) fn synergy_tick(
     if !required_slots.iter().all(|s| has(world, s)) {
         return true;
     }
-    let count = optional_slots.iter().filter(|s| has(world, s)).count() as i32;
+    let count = optional_slots
+        .iter()
+        .filter(|s| has(world, s))
+        .count()
+        .to_i32();
     if count < min_slot {
         crate::game_loop::skills::effects::handle_buff_expire(world, effector, party_buff_skill_id);
         return true;

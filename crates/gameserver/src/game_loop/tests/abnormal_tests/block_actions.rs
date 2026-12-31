@@ -3,6 +3,7 @@
 //! and bluff.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// A stun sets `BLOCK_ACTIONS`; a root sets only `ROOTED`. Both land as real
 /// buffs despite carrying no stat modifier — the guard that drops effect-less
@@ -592,7 +593,7 @@ fn bluff_turns_the_target_but_not_a_raid_boss_or_the_headquarters() {
     .into_iter()
     .enumerate()
     {
-        let oid = NPC_OID + i as i32;
+        let oid = NPC_OID + i.to_i32();
         add_test_npc(&mut world, oid, npc_id, kind, 20, 100, 0, 0);
         world.position_mut(oid).heading = 0;
         // Pin the land roll, or the chance gate makes this a coin flip.

@@ -6,6 +6,7 @@ license.workspace = true
 description = "Game server geodata: line of sight, movement validation and pathfinding"
 
 [dependencies]
+commons = { path = "../commons" }
 data = { path = "../data" }
 tracing.workspace = true
 memmap2.workspace = true

@@ -12,7 +12,7 @@ use crate::game_loop::helpers::{disconnect_player, send_sm_bare_to_client};
 use crate::game_loop::helpers::{player_ip, player_name_or_empty};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use network::server_packets::{self, sm_ids};
 use std::fmt::Write as _;

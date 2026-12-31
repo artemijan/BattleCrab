@@ -14,6 +14,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::servitor;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::space::InstanceId;
 use data::model::components::stats::Vitals;
@@ -334,7 +335,7 @@ pub(crate) fn handle_game_task(world: &mut World, arena: usize) {
                     arena,
                     &sp::system_message_with(
                         sm_ids::THE_GAME_WILL_END_IN_S1_SEC,
-                        &[SmParam::Int(remaining as i32)],
+                        &[SmParam::Int(remaining.to_i32())],
                     ),
                 );
             }
@@ -430,7 +431,7 @@ pub(super) fn fighters_mut(world: &mut World, arena: usize) -> impl Iterator<Ite
 
 fn tell_fighters_int(world: &World, m: &OlympiadMatch, sm: i16, value: i64) {
     for f in &m.fighters {
-        send_sm_int(world, f.object_id, sm, value as i32);
+        send_sm_int(world, f.object_id, sm, value.to_i32());
     }
 }
 
@@ -440,7 +441,7 @@ fn announce_start(world: &World, arena: usize, seconds: i64) {
         arena,
         &sp::system_message_with(
             sm_ids::THE_MATCH_WILL_START_IN_S1_SEC,
-            &[SmParam::Int(seconds as i32)],
+            &[SmParam::Int(seconds.to_i32())],
         ),
     );
 }
@@ -575,7 +576,7 @@ pub(crate) fn inventory_fill(world: &World, oid: i32) -> (usize, i32) {
 /// `isInventoryUnder90(true)`: quest items count too.
 fn inventory_under_90(world: &World, oid: i32) -> bool {
     let (size, limit) = inventory_fill(world, oid);
-    size as f64 <= f64::from(limit) * 0.9
+    size.to_f64() <= f64::from(limit) * 0.9
 }
 
 /// `AbstractOlympiadGame.portPlayerToArena`.

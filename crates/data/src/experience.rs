@@ -27,7 +27,7 @@
 //! `MAX_PET_LEVEL = min(maxPetLevel + 1, MAX_LEVEL + 1)` — 111 here, so a pet
 //! stops at level 110 (`PetStat.getMaxLevel`, read by the pet exp gain).
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use quick_xml::Reader;
 use quick_xml::events::Event;
 use tracing::info;
@@ -168,7 +168,7 @@ impl ExperienceData {
     #[must_use]
     pub fn exp_for_level(&self, level: i32) -> i64 {
         let idx = level
-            .clamp(1, self.exp_for_level.len() as i32 - 1)
+            .clamp(1, self.exp_for_level.len().to_i32() - 1)
             .to_usize();
         self.exp_for_level[idx]
     }
@@ -177,7 +177,7 @@ impl ExperienceData {
     /// [`Self::exp_for_level`]; 0 for a table without the column.
     #[must_use]
     pub fn training_rate(&self, level: i32) -> f64 {
-        let last = self.training_rates.len() as i32 - 1;
+        let last = self.training_rates.len().to_i32() - 1;
         if last < 0 {
             return 0.0;
         }

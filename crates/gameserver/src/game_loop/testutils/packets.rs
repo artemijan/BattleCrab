@@ -1,6 +1,7 @@
 //! What a client sends.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// One value in a packet. Its type says how it is written, so a value that is
 /// not an `i32` needs its type: `&0u8`.
@@ -63,7 +64,7 @@ impl<A: BodyField, B: BodyField, C: BodyField> BodyField for (A, B, C) {
 /// A list: how many, as an `i32`, then each.
 impl<T: BodyField> BodyField for &[T] {
     fn put(&self, w: &mut PacketWriter) {
-        w.write_i32(self.len() as i32);
+        w.write_i32(self.len().to_i32());
         self.iter().for_each(|field| field.put(w));
     }
 }
@@ -231,7 +232,7 @@ pub(crate) fn attack_request_body_shift(object_id: i32, shift: bool) -> Vec<u8> 
 
 pub(crate) fn shortcut_reg_body(kind: i32, combined_slot: i32, id: i32, level: i32) -> Vec<u8> {
     // Sub-level 0, character type 1: the player.
-    packet_body(&[&kind, &combined_slot, &id, &(level as i16), &0i16, &1])
+    packet_body(&[&kind, &combined_slot, &id, &level.to_i16(), &0i16, &1])
 }
 
 pub(crate) fn make_macro_body(
@@ -246,9 +247,9 @@ pub(crate) fn make_macro_body(
     w.write_string(descr);
     w.write_string("ac");
     w.write_i32(0); // icon
-    w.write_u8(commands.len() as u8);
+    w.write_u8(commands.len().to_u8());
     for (i, (kind, d1, d2, cmd)) in commands.iter().enumerate() {
-        w.write_u8((i + 1) as u8);
+        w.write_u8((i + 1).to_u8());
         w.write_u8(*kind);
         w.write_i32(*d1);
         w.write_u8(*d2);
@@ -373,7 +374,7 @@ pub(crate) fn drop_packet(oid: i32, count: i64) -> Vec<u8> {
 /// The body all three crest-setting requests share: length, then bitmap.
 pub(crate) fn crest_body(data: &[u8]) -> Vec<u8> {
     let mut w = PacketWriter::new();
-    w.write_i32(data.len() as i32);
+    w.write_i32(data.len().to_i32());
     w.write_bytes(data);
     w.into_bytes()
 }
@@ -388,7 +389,7 @@ pub(crate) fn user_cmd(world: &mut World, client_id: u32, id: i32) {
 pub(crate) fn buy_store_packet(lines: &[(i32, i64, i64)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(network::client_packets::opcodes::SET_PRIVATE_STORE_LIST_BUY);
-    w.write_i32(lines.len() as i32);
+    w.write_i32(lines.len().to_i32());
     for &(item_id, count, price) in lines {
         w.write_i32(item_id);
         w.write_i16(0); // enchant

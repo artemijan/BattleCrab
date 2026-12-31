@@ -147,7 +147,7 @@ pub fn updated_cond_flags(cond: i32, old: i32, stored: Option<i32>) -> Option<i3
         // first time: bit 31 marks "skips exist", bits 0..old mark the
         // contiguously completed steps, bit cond-1 the current one.
         if cond > old + 1 {
-            flags = 0x8000_0001u32 as i32
+            flags = 0x8000_0001u32.cast_signed()
                 | 1i32.wrapping_shl(old.cast_unsigned()).wrapping_sub(1)
                 | 1i32.wrapping_shl((cond - 1).cast_unsigned());
             Some(flags)
@@ -163,7 +163,7 @@ pub fn updated_cond_flags(cond: i32, old: i32, stored: Option<i32>) -> Option<i3
         if flags == 1i32.wrapping_shl(cond.cast_unsigned()).wrapping_sub(1) {
             None
         } else {
-            Some(flags | 0x8000_0001u32 as i32)
+            Some(flags | 0x8000_0001u32.cast_signed())
         }
     } else {
         // Case 3, forward with existing skips: just mark this step.
@@ -212,11 +212,11 @@ mod tests {
         // Legacy row: flags 0x80000007 = steps 1-3 done, no skips beyond →
         // highest step 3 (traced from the Java loop).
         assert_eq!(
-            started_with_cond(&(0x8000_0007u32 as i32).to_string()).cond_bit_set(),
+            started_with_cond(&0x8000_0007u32.cast_signed().to_string()).cond_bit_set(),
             3
         );
         // 0x80000001 | 1<<4 → steps {1, 5}: loop exits at i = 5.
-        let w = 0x8000_0001u32 as i32 | 1 << 4;
+        let w = 0x8000_0001u32.cast_signed() | 1 << 4;
         assert_eq!(started_with_cond(&w.to_string()).cond_bit_set(), 5);
     }
 
@@ -278,8 +278,8 @@ mod tests {
                 None,
             ),
         ] {
-            let got = updated_cond_flags(cond, old, stored.map(|w: u32| w as i32));
-            assert_eq!(got, want.map(|w: u32| w as i32), "{why}");
+            let got = updated_cond_flags(cond, old, stored.map(u32::cast_signed));
+            assert_eq!(got, want.map(u32::cast_signed), "{why}");
         }
     }
 }

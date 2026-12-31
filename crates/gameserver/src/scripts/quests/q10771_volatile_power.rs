@@ -17,6 +17,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
+use commons::number::ToNumber;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10771_VolatilePower";
@@ -129,7 +130,7 @@ impl QuestScript for Q10771VolatilePower {
         let held = ctx.quest_items_count(SHINING_MYSTERIOUS_FRAGMENT);
         let reduce = i64::from(1 + ctx.roll(3)).min(held);
         ctx.npc_say_of(crusher, THE_CRUSHER_IS_ACTIVATED);
-        ctx.set_npc_script_value_of(crusher, reduce as i32);
+        ctx.set_npc_script_value_of(crusher, reduce.to_i32());
         if let Some(at) = ctx.npc_location(ctx.player) {
             for _ in 0..3 {
                 if let Some(mob) = ctx.add_spawn(FRAGMENT_EATER, at, true, 70000, 0) {

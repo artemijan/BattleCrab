@@ -11,6 +11,7 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::stats::weight::{validate_capacity, validate_weight};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
+use commons::number::ToNumber;
 use data::enums::Race;
 use data::model::inventory::Inventory;
 use network::server_packets::{self, CubeOutcome, CubeShare, sm_ids};
@@ -114,7 +115,7 @@ fn convert(
             craft
                 .ingredients
                 .iter()
-                .any(|&(id, count)| bag.count_of(id) < count * times)
+                .any(|&(id, count)| bag.count_of(id) < count.saturating_mul(times))
         });
     if short {
         return Err(Some(sm_ids::NOT_ENOUGH_INGREDIENTS));
@@ -122,18 +123,18 @@ fn convert(
 
     let mut made = 0;
     for _ in 0..times {
-        if (world.roll(100) as f32) < craft.chance() {
+        if world.roll(100).to_f32() < craft.chance() {
             made += 1;
         }
     }
     let spoiled = times - made;
     // Java's count: a slot for each of the two that stacks, held already or not,
     // and one for every try that gives what does not.
-    let (mut weight, mut slots) = (0, 0);
+    let (mut weight, mut slots) = (0i64, 0i64);
     for ((item, _), tries) in [(craft.on_success, made), (craft.on_failure, spoiled)] {
         if let Some(t) = world.data.item_data.get(item) {
-            weight += i64::from(t.weight) * tries;
-            slots += if t.is_stackable { 1 } else { tries };
+            weight = weight.saturating_add(i64::from(t.weight).saturating_mul(tries));
+            slots = slots.saturating_add(if t.is_stackable { 1 } else { tries });
         }
     }
     if !validate_weight(world, oid, weight) || !validate_capacity(world, oid, slots) {
@@ -154,7 +155,7 @@ fn convert(
             crate::game_loop::quests::notify_item_create(world, client_id, oid, item);
         }
     }
-    Ok((made as i32, spoiled as i32))
+    Ok((made.to_i32(), spoiled.to_i32()))
 }
 
 /// `RequestAlchemyTryMixCube` (ex 0x101).
@@ -222,7 +223,7 @@ fn appraise(
 ) -> Result<(i64, i64), Option<CubeRefusal>> {
     const WRONG: CubeRefusal = (CubeOutcome::FailItemWrong, None);
     let bag = world.objects.get_component::<Inventory>(&oid).ok_or(None)?;
-    let (mut price, mut elcyum) = (0, 0);
+    let (mut price, mut elcyum) = (0i64, 0i64);
     for (i, &(item_oid, count)) in items.iter().enumerate() {
         // F261: the same stack in two slots passed, and broke off half way
         // with the first lot gone.
@@ -247,8 +248,11 @@ fn appraise(
                 Some(sm_ids::YOU_CANNOT_COMBINE_ITEMS_THAT_HAVE_BEEN_ENCHANTED_OR_AUGMENTED),
             )));
         }
-        // Java's `long` sum wraps; a negative total is refused below.
-        price = worth.wrapping_mul(count).wrapping_add(price);
+        // Java's `long` sum wraps; here a total too big to count is refused.
+        price = worth
+            .checked_mul(count)
+            .and_then(|line| line.checked_add(price))
+            .ok_or(Some(WRONG))?;
         if item.item_id == ELCYUM_CRYSTAL {
             elcyum = count;
         } else if i == 3 {
@@ -301,7 +305,7 @@ fn mix(
     // `(int) Math.floor((itemsPrice / 5000) * (size < 3 ? 0.3f : 0.5f))`: a
     // float product, and the `(int)` cast saturates.
     let share: f32 = if items.len() < 3 { 0.3 } else { 0.5 };
-    let mut stones: i32 = (((price / 5000) as f32) * share).floor() as i32;
+    let mut stones: i32 = ((price / 5000).to_f32() * share).floor().to_i32();
     if stones <= 0 {
         return Err(Some((CubeOutcome::FailItemWrong, None)));
     }
@@ -321,11 +325,11 @@ fn mix(
         shares.push((CubeShare::Extra, TEMPEST_STONE, 1));
     }
     // One in a hundred for every thousand crystals.
-    let bonus = world.roll_f64() * 100.0 < (elcyum / 1000) as f64;
+    let bonus = world.roll_f64() * 100.0 < (elcyum / 1000).to_f64();
     if bonus {
-        // `airStonesCount *= Math.min(elcyumCrystals, 2)`: an `int` compound
-        // assignment, so the long product narrows (wraps).
-        stones = (i64::from(stones) * elcyum.min(2)) as i32;
+        // `airStonesCount *= Math.min(elcyumCrystals, 2)`: Java narrows the
+        // long product to an `int` and wraps; the port stops at the most.
+        stones = (i64::from(stones) * elcyum.min(2)).to_i32();
     }
     let stones = i64::from(stones);
     inventory::give_item_with_earned_message(world, client_id, oid, AIR_STONE, stones);

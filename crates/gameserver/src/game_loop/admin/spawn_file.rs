@@ -42,8 +42,8 @@ pub(crate) struct NewSpawn {
 fn tile_name(x: i32, y: i32) -> String {
     format!(
         "{}_{}",
-        ((x - WORLD_X_MIN) >> 15) + TILE_X_MIN,
-        ((y - WORLD_Y_MIN) >> 15) + TILE_Y_MIN
+        (x.saturating_sub(WORLD_X_MIN) >> 15) + TILE_X_MIN,
+        (y.saturating_sub(WORLD_Y_MIN) >> 15) + TILE_Y_MIN
     )
 }
 

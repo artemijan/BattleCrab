@@ -8,6 +8,7 @@
 //! Macro *execution* is client-side (the client replays each command as
 //! ordinary packets); the server only stores macros and echoes them back.
 
+use commons::number::ToNumber;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -304,7 +305,7 @@ pub fn decode_commands(s: &str) -> Vec<MacroCmd> {
         };
         let cmd = tokens.get(3).copied().unwrap_or("").to_string();
         out.push(MacroCmd {
-            entry: out.len() as i32,
+            entry: out.len().to_i32(),
             kind: MacroType::from_ordinal(kind),
             d1,
             d2,

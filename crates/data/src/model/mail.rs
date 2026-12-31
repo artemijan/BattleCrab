@@ -11,6 +11,7 @@
 //! prime-shop mail types and their conditional packet blocks, and Mobius's
 //! `CustomMailManager`.
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use enum_ordinalize::Ordinalize;
@@ -187,7 +188,7 @@ impl Message {
     /// Java `getExpirationSeconds()`.
     #[must_use]
     pub fn expiration_seconds(&self) -> i32 {
-        (self.expiration / 1000) as i32
+        (self.expiration / 1000).to_i32()
     }
 
     #[must_use]
@@ -253,7 +254,11 @@ impl MailManager {
     /// inbox-based definition everywhere.
     #[must_use]
     pub fn unread_count(&self, object_id: i32) -> i32 {
-        self.inbox(object_id).iter().filter(|m| m.unread).count() as i32
+        self.inbox(object_id)
+            .iter()
+            .filter(|m| m.unread)
+            .count()
+            .to_i32()
     }
 
     pub fn insert(&mut self, message: Message) {

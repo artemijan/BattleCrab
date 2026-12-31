@@ -35,6 +35,7 @@ use crate::game_loop::space::boats::{self, riders};
 use crate::game_loop::space::position::{maybe_position, set_position};
 use crate::game_loop::world::World;
 use bevy_ecs::component::Component;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::boat::InVehicle;
 use data::model::components::space::{Position, RegionCell};
@@ -446,7 +447,8 @@ pub(crate) fn info(world: &World, ship: i32) -> Vec<u8> {
         (x, y, z),
         heading,
         a.map_or(0, |a| a.captain),
-        a.map_or(f64::from(MOVE_SPEED), AirShip::move_speed) as i32,
+        a.map_or(f64::from(MOVE_SPEED), AirShip::move_speed)
+            .to_i32(),
         a.map_or(ROTATION_SPEED, |a| a.rotation),
         a.map_or(0, |a| a.helm_id),
         a.map_or((0, 0), |a| (a.fuel, a.max_fuel)),
@@ -556,9 +558,9 @@ fn along(a: &AirShip, to: (i32, i32, i32), tick: u64) -> (i32, i32, i32) {
     let t = if a.travel_ticks == 0 {
         1.0
     } else {
-        (tick.saturating_sub(a.start_tick) as f64 / a.travel_ticks as f64).min(1.0)
+        (tick.saturating_sub(a.start_tick).to_f64() / a.travel_ticks.to_f64()).min(1.0)
     };
-    let lerp = |from: i32, to: i32| from + (f64::from(to - from) * t).round() as i32;
+    let lerp = |from: i32, to: i32| from + (f64::from(to - from) * t).round().to_i32();
     (
         lerp(a.from.0, to.0),
         lerp(a.from.1, to.1),
@@ -609,7 +611,7 @@ pub(crate) fn fly_to(world: &mut World, ship: i32, to: (i32, i32, i32)) {
 /// How many ticks `dist` takes at the ship's speed now.
 fn travel_ticks(a: &AirShip, dist: f64) -> u64 {
     let travel_ms = dist / a.move_speed().max(0.01) * 1000.0;
-    ms_to_ticks(travel_ms.max(100.0) as i64).max(1)
+    ms_to_ticks(travel_ms.max(100.0).to_i64()).max(1)
 }
 
 /// Java reads `getMoveSpeed()` on every movement update, so a ship whose

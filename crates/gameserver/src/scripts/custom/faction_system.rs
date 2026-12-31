@@ -10,7 +10,7 @@
 
 use crate::game_loop::character::good_evil;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 pub struct FactionSystem;
 
@@ -115,7 +115,7 @@ impl QuestScript for FactionSystem {
                     "Select your faction!".to_string(),
                     "The choice is yours!".to_string(),
                 ];
-                let text = &texts[ctx.world.draw(texts.len() as i32).to_usize()];
+                let text = &texts[ctx.world.draw(texts.len().to_i32()).to_usize()];
                 if let Some(display_id) = say::display_id(ctx.world, ctx.npc) {
                     let pkt = network::server_packets::npc_say_text(ctx.npc, display_id, text);
                     say::send_within(ctx.world, ctx.npc, &pkt, SPEAK_RADIUS);

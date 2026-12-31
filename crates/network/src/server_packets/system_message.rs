@@ -6,6 +6,7 @@ use commons::network::{
     Field::{I32, Str},
     Opcode,
 };
+use commons::number::ToNumber;
 
 /// The `SystemMessageId` constants the cast pipeline sends (Java's enum has
 /// ~6800 — added as handlers need them; the zero-parameter welcome message
@@ -1807,7 +1808,7 @@ pub use commons::system_messages::SmParam;
 /// place that turns one into bytes.
 #[must_use]
 pub fn system_message(sm: &commons::system_messages::SystemMessage) -> Vec<u8> {
-    system_message_with(sm.id as i16, &sm.params)
+    write_message(sm.id, &sm.params)
 }
 
 /// The "You have obtained …" pair every plain item grant sends, keyed on the
@@ -1831,9 +1832,13 @@ pub fn obtained_item_sm(item_id: i32, count: i64) -> Vec<u8> {
 /// count, then each parameter as a type byte + payload.
 #[must_use]
 pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
+    write_message(message_id.into(), params)
+}
+
+fn write_message(message_id: i32, params: &[SmParam]) -> Vec<u8> {
     let mut w = opcodes::SYSTEM_MESSAGE.writer();
-    w.write_i16(message_id);
-    w.write_u8(params.len() as u8);
+    w.write_short(message_id);
+    w.write_u8(params.len().to_u8());
     for param in params {
         match param {
             SmParam::Text(s) => {
@@ -1851,8 +1856,8 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             } => {
                 w.write_u8(4);
                 w.write_i32(*id);
-                w.write_i16(*level as i16);
-                w.write_i16(*sub_level as i16);
+                w.write_short(*level);
+                w.write_short(*sub_level);
             }
             SmParam::NpcName(template_id) => {
                 w.write_u8(2);
@@ -1867,7 +1872,7 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             // every parameter after one.
             SmParam::CastleName(castle_id) => {
                 w.write_u8(5);
-                w.write_i16(*castle_id as i16);
+                w.write_short(*castle_id);
             }
             SmParam::Long(v) => {
                 w.write_u8(6);
@@ -1885,27 +1890,27 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             }
             SmParam::SysString(id) => {
                 w.write_u8(13);
-                w.write_i16(*id as i16);
+                w.write_short(*id);
             }
             SmParam::ElementName(id) => {
                 w.write_u8(9);
-                w.write_u8(id.cast_unsigned() as u8);
+                w.write_byte(*id);
             }
             SmParam::InstanceName(id) => {
                 w.write_u8(10);
-                w.write_i16(*id as i16);
+                w.write_short(*id);
             }
             SmParam::ClassId(id) => {
                 w.write_u8(15);
-                w.write_i16(*id as i16);
+                w.write_short(*id);
             }
             SmParam::Byte(v) => {
                 w.write_u8(20);
-                w.write_u8(v.cast_unsigned() as u8);
+                w.write_byte(*v);
             }
             SmParam::FactionName(id) => {
                 w.write_u8(24);
-                w.write_u8(id.cast_unsigned() as u8);
+                w.write_byte(*id);
             }
             SmParam::Popup {
                 target,
@@ -1954,7 +1959,7 @@ pub fn confirm_dlg_with(
 ) -> Vec<u8> {
     let mut w = opcodes::CONFIRM_DLG.writer();
     w.write_i32(message_id);
-    w.write_i32(params.len() as i32);
+    w.write_i32(params.len().to_i32());
     for p in params {
         match p {
             // `addString` — Java's Summon Friend prompt uses the plain
@@ -1982,12 +1987,12 @@ pub fn confirm_dlg_with(
             } => {
                 w.write_i32(4);
                 w.write_i32(*id);
-                w.write_i16(*level as i16);
-                w.write_i16(*sub_level as i16);
+                w.write_short(*level);
+                w.write_short(*sub_level);
             }
             SmParam::CastleName(castle_id) => {
                 w.write_i32(5);
-                w.write_i16(*castle_id as i16);
+                w.write_short(*castle_id);
             }
             SmParam::Long(v) => {
                 w.write_i32(6);
@@ -2001,11 +2006,11 @@ pub fn confirm_dlg_with(
             }
             SmParam::ElementName(id) => {
                 w.write_i32(9);
-                w.write_u8(id.cast_unsigned() as u8);
+                w.write_byte(*id);
             }
             SmParam::InstanceName(id) => {
                 w.write_i32(10);
-                w.write_i16(*id as i16);
+                w.write_short(*id);
             }
             // `addPcName` — the resurrection proposal's `$c1`.
             SmParam::PlayerName(s) => {
@@ -2014,11 +2019,11 @@ pub fn confirm_dlg_with(
             }
             SmParam::SysString(id) => {
                 w.write_i32(13);
-                w.write_i16(*id as i16);
+                w.write_short(*id);
             }
             SmParam::ClassId(id) => {
                 w.write_i32(15);
-                w.write_i16(*id as i16);
+                w.write_short(*id);
             }
             SmParam::Popup {
                 target,
@@ -2032,11 +2037,11 @@ pub fn confirm_dlg_with(
             }
             SmParam::Byte(v) => {
                 w.write_i32(20);
-                w.write_u8(v.cast_unsigned() as u8);
+                w.write_byte(*v);
             }
             SmParam::FactionName(id) => {
                 w.write_i32(24);
-                w.write_u8(id.cast_unsigned() as u8);
+                w.write_byte(*id);
             }
         }
     }

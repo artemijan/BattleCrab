@@ -23,6 +23,7 @@
 //! given its gift on the 28th in non-leap years.
 
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::mail::MailType;
 use db::{BirthdayDay, BirthdayMatch, DbCommand};
 
@@ -43,7 +44,7 @@ fn days_to_check(now: i64) -> Vec<BirthdayDay> {
     let (year, month, dom) = commons::util::civil_from_days(today);
     let day = |month_day: String| BirthdayDay {
         month_day,
-        year: year as i32,
+        year: year.to_i32(),
     };
     let mut out = vec![day(format!("{month:02}-{dom:02}"))];
     if month == 2 && dom == 28 && !is_leap_year(year) {

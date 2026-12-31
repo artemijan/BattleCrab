@@ -51,7 +51,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer, fmt};
 
 use crate::config::{IniSection, PropertiesParser};
-use crate::unsigned::ToUnsigned;
+use crate::number::ToNumber;
 
 /// Datapack-relative location of the logging config, alongside every other
 /// `.ini` the servers read.
@@ -121,14 +121,14 @@ impl IniSection for LoggingConfig {
                 .get_string("FileFormat", if d.json { "json" } else { "plain" })
                 .eq_ignore_ascii_case("json"),
             rotation: p.get_string("Rotation", &d.rotation),
-            retention: p.get_int("Retention", d.retention as i32).to_usize(),
+            retention: p.get_int("Retention", d.retention.to_i32()).to_usize(),
             buffered_lines: p
-                .get_int("BufferedLines", d.buffered_lines as i32)
+                .get_int("BufferedLines", d.buffered_lines.to_i32())
                 .max(1)
                 .to_usize(),
             error_file_enable: p.get_bool("ErrorFileEnable", d.error_file_enable),
             drop_report_seconds: p
-                .get_int("DropReportSeconds", d.drop_report_seconds as i32)
+                .get_int("DropReportSeconds", d.drop_report_seconds.to_i32())
                 .to_u64(),
         }
     }

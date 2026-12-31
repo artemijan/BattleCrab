@@ -16,7 +16,8 @@
 //! always 0 on the spawn paths that exist today, so it only ever reads as
 //! "allowed" — kept so the gate is already right when instanced spawns land.
 
-use commons::config::{IniSection, PropertiesParser};
+use commons::config::{IniSection, PropertiesParser, list_entry};
+use commons::number::ToNumber;
 
 /// The `(item id, count)` pairs of `ChampionRewardItems`.
 pub type ItemHolder = (i32, i64);
@@ -165,24 +166,26 @@ impl IniSection for ChampionConfig {
             min_level: p.get_int("ChampionMinLevel", d.min_level),
             max_level: p.get_int("ChampionMaxLevel", d.max_level),
             hp: p.get_int("ChampionHp", d.hp),
-            hp_regen: f64::from(p.get_float("ChampionHpRegen", d.hp_regen as f32)),
-            rewards_exp_sp: f64::from(p.get_float("ChampionRewardsExpSp", d.rewards_exp_sp as f32)),
+            hp_regen: f64::from(p.get_float("ChampionHpRegen", d.hp_regen.to_f32())),
+            rewards_exp_sp: f64::from(
+                p.get_float("ChampionRewardsExpSp", d.rewards_exp_sp.to_f32()),
+            ),
             rewards_chance: f64::from(
-                p.get_float("ChampionRewardsChance", d.rewards_chance as f32),
+                p.get_float("ChampionRewardsChance", d.rewards_chance.to_f32()),
             ),
             rewards_amount: f64::from(
-                p.get_float("ChampionRewardsAmount", d.rewards_amount as f32),
+                p.get_float("ChampionRewardsAmount", d.rewards_amount.to_f32()),
             ),
             adenas_rewards_chance: f64::from(p.get_float(
                 "ChampionAdenasRewardsChance",
-                d.adenas_rewards_chance as f32,
+                d.adenas_rewards_chance.to_f32(),
             )),
             adenas_rewards_amount: f64::from(p.get_float(
                 "ChampionAdenasRewardsAmount",
-                d.adenas_rewards_amount as f32,
+                d.adenas_rewards_amount.to_f32(),
             )),
-            atk: f64::from(p.get_float("ChampionAtk", d.atk as f32)),
-            spd_atk: f64::from(p.get_float("ChampionSpdAtk", d.spd_atk as f32)),
+            atk: f64::from(p.get_float("ChampionAtk", d.atk.to_f32())),
+            spd_atk: f64::from(p.get_float("ChampionSpdAtk", d.spd_atk.to_f32())),
             reward_lower_level_item_chance: p.get_int(
                 "ChampionRewardLowerLvlItemChance",
                 d.reward_lower_level_item_chance,
@@ -207,8 +210,8 @@ fn parse_reward_items(raw: &str) -> Vec<ItemHolder> {
         .filter(|s| !s.trim().is_empty())
         .filter_map(|s| {
             let mut parts = s.split(',');
-            let id = parts.next()?.trim().parse::<i32>().ok()?;
-            let count = parts.next()?.trim().parse::<i64>().ok()?;
+            let id = list_entry("ChampionRewardItems", parts.next()?)?;
+            let count = list_entry("ChampionRewardItems", parts.next()?)?;
             Some((id, count))
         })
         .collect()

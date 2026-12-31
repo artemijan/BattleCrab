@@ -1172,3 +1172,15 @@ fn an_archangel_switching_targets_forgets_the_old_one() {
         "the one in the lair is engaged"
     );
 }
+
+/// A melee hit of three million is the top threat, not a negative one.
+#[test]
+fn a_huge_melee_hit_keeps_its_threat() {
+    let (mut world, _db, _l) = baium_world();
+    place_baium(&mut world, (20, 0, 0));
+    let value = boss_threat::weighted_damage(&world, BAIUM_OID, 3_000_000, true).unwrap();
+    assert_eq!(value, i32::MAX);
+    world.force_roll(0);
+    boss_threat::refresh_threat(&mut world, BAIUM_OID, PLAYER, value, value);
+    assert_eq!(threat(&world, BAIUM_OID)[0], (PLAYER, i32::MAX));
+}

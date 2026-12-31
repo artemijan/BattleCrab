@@ -2,7 +2,6 @@
 //! `DatabaseConfig` (`config/Database.ini`), reading the same keys.
 
 use commons::config::PropertiesParser;
-use commons::unsigned::ToUnsigned;
 
 #[expect(
     clippy::struct_excessive_bools,
@@ -82,16 +81,16 @@ impl LoginConfig {
     pub fn from_parsers(p: &PropertiesParser, db: &PropertiesParser) -> Self {
         Self {
             internal_status_bind_address: p.get_string("InternalStatusBindAddress", "127.0.0.1"),
-            internal_status_port: p.get_port("InternalStatusPort", 7778),
+            internal_status_port: p.get_number("InternalStatusPort", 7778),
             login_bind_address: p.get_string("LoginserverHostname", "0.0.0.0"),
-            port_login: p.get_port("LoginserverPort", 2106),
+            port_login: p.get_number("LoginserverPort", 2106),
             tls_key_file: std::path::Path::new(LOGIN_ROOT)
                 .join(p.get_string("TlsKeyFile", "../tls.key")),
             game_server_login_host: p.get_string("LoginHostname", "127.0.0.1"),
-            game_server_login_port: p.get_port("LoginPort", 9014),
+            game_server_login_port: p.get_number("LoginPort", 9014),
 
             database_url: db.get_string("URL", "jdbc:sqlite:./data/l2jmobius.db"),
-            database_max_connections: db.get_int("MaximumDatabaseConnections", 5).max(1).to_u32(),
+            database_max_connections: db.get_number::<u32>("MaximumDatabaseConnections", 5).max(1),
 
             login_try_before_ban: p.get_int("LoginTryBeforeBan", 5),
             login_block_after_ban: p.get_int("LoginBlockAfterBan", 900),
@@ -109,7 +108,8 @@ impl LoginConfig {
             datapack_root: p.get_string("DatapackRoot", "."),
 
             login_server_schedule_restart: p.get_bool("LoginRestartSchedule", false),
-            login_server_schedule_restart_time: p.get_long("LoginRestartTime", 24),
+            // An `i32` of hours, so that its seconds fit.
+            login_server_schedule_restart_time: i64::from(p.get_int("LoginRestartTime", 24)),
 
             backup_database: db.get_bool("BackupDatabase", false),
             backup_path: db.get_string("BackupPath", "../backup/"),

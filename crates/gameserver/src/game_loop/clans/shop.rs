@@ -79,8 +79,8 @@ fn buy(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i32) ->
     if !validate_weight(world, oid, weight) || !validate_capacity(world, oid, slots) {
         return BUY_REQUIREMENTS_NOT_MET;
     }
-    let adena_cost = product.adena * i64::from(count);
-    let fame_cost = product.fame * count;
+    let adena_cost = product.adena.saturating_mul(i64::from(count));
+    let fame_cost = product.fame.saturating_mul(count);
     if inventory::adena(world, oid) < adena_cost || fame < fame_cost {
         return BUY_REQUIREMENTS_NOT_MET;
     }

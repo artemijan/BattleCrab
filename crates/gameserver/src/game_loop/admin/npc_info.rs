@@ -18,6 +18,7 @@
 //! `AggroList` bypass into [`npc_view`](crate::game_loop::npc::view).
 
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::space::Position;
 use data::model::components::stats::{CombatStats, Speeds, Vitals};
 use data::model::npc::{Npc, NpcAi, NpcIntention};
@@ -57,9 +58,9 @@ pub(crate) fn send_npc_info(
 
     let (d2d, d3d) = match world.objects.get_component::<Position>(&viewer_object_id) {
         Some(v) => (
-            crate::game_loop::space::distance::distance_2d_xy(pos.x, pos.y, v.x, v.y) as i64,
+            crate::game_loop::space::distance::distance_2d_xy(pos.x, pos.y, v.x, v.y).to_i64(),
             crate::game_loop::space::distance::dist3d_xyz(pos.x, pos.y, pos.z, v.x, v.y, v.z)
-                as i64,
+                .to_i64(),
         ),
         None => (0, 0),
     };
@@ -102,19 +103,19 @@ pub(crate) fn send_npc_info(
                 "0".to_string()
             },
         ),
-        ("hp", (vitals.cur_hp as i64).to_string()),
+        ("hp", vitals.cur_hp.to_i64().to_string()),
         ("hpmax", vitals.max_hp.to_string()),
-        ("mp", (vitals.cur_mp as i64).to_string()),
+        ("mp", vitals.cur_mp.to_i64().to_string()),
         ("mpmax", vitals.max_mp.to_string()),
-        ("exp", (t.exp as i64).to_string()),
-        ("sp", (t.sp as i64).to_string()),
-        ("patk", (stats.p_atk as i64).to_string()),
-        ("matk", (stats.m_atk as i64).to_string()),
-        ("pdef", (stats.p_def as i64).to_string()),
-        ("mdef", (stats.m_def as i64).to_string()),
+        ("exp", t.exp.to_i64().to_string()),
+        ("sp", t.sp.to_i64().to_string()),
+        ("patk", stats.p_atk.to_i64().to_string()),
+        ("matk", stats.m_atk.to_i64().to_string()),
+        ("pdef", stats.p_def.to_i64().to_string()),
+        ("mdef", stats.m_def.to_i64().to_string()),
         ("accu", stats.accuracy.to_string()),
         ("evas", stats.evasion.to_string()),
-        ("crit", (stats.crit_hit as i64).to_string()),
+        ("crit", stats.crit_hit.to_i64().to_string()),
         // `getRunSpeed()` is a double: Java prints "120.0".
         ("rspd", format!("{run_spd:?}")),
         ("aspd", stats.p_atk_spd.to_string()),
@@ -132,11 +133,11 @@ pub(crate) fn send_npc_info(
         // `getFCollisionRadius/Height()` are floats: "10.0", "23.5".
         (
             "collision_radius",
-            format!("{:?}", t.collision_radius as f32),
+            format!("{:?}", t.collision_radius.to_f32()),
         ),
         (
             "collision_height",
-            format!("{:?}", t.collision_height as f32),
+            format!("{:?}", t.collision_height.to_f32()),
         ),
         ("clanHall", clan_hall),
         (

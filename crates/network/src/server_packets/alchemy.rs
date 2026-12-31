@@ -5,6 +5,7 @@ use commons::network::{
     Field::{I32, U8},
     Opcode,
 };
+use commons::number::ToNumber;
 
 /// `TryMixCubeType`, what became of the mix. The port sends three of the six.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,7 +38,7 @@ pub fn ex_alchemy_conversion(made: i32, spoiled: i32) -> Vec<u8> {
 pub fn ex_try_mix_cube(outcome: CubeOutcome, items: &[(CubeShare, i32, i64)]) -> Vec<u8> {
     let mut w = opcodes::EX_TRY_MIX_CUBE.writer();
     w.write_u8(outcome as u8);
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     for &(share, item, count) in items {
         w.write_u8(share as u8);
         w.write_i32(item);

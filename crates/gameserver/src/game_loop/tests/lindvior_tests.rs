@@ -11,6 +11,7 @@ use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
     PLAYER, RAID, SPOT, appear, give_quest, open_chat, page_after, raid_before, strike,
 };
+use commons::number::ToNumber;
 use data::model::components::combat::CoreAiDisabled;
 use data::model::components::player::AdminFlags;
 
@@ -69,7 +70,7 @@ fn to_lindvior(world: &mut World, kato: i32) -> i32 {
     }
     for (i, member) in RAID.into_iter().enumerate() {
         let at = pos_of(world, generators[i % 4]).unwrap();
-        stand(world, member, (at.0 + 100, at.1 + 10 * i as i32, at.2));
+        stand(world, member, (at.0 + 100, at.1 + 10 * i.to_i32(), at.2));
     }
     for _ in 0..200 {
         pass(world, 1);

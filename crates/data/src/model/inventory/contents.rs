@@ -24,7 +24,7 @@ impl Inventory {
         self.bag_changed = true;
         let stackable = catalog.get(item_id).is_some_and(|t| t.is_stackable);
         if stackable && let Some(existing) = self.items.iter_mut().find(|i| i.item_id == item_id) {
-            existing.count += count;
+            existing.count = existing.count.saturating_add(count);
             return existing.object_id;
         }
         let mut inst = ItemInstance::new(object_id, item_id, count);
@@ -111,7 +111,7 @@ impl Inventory {
         self.bag_changed = true;
         let stackable = catalog.get(item_id).is_some_and(|t| t.is_stackable);
         if stackable && let Some(existing) = self.items.iter_mut().find(|i| i.item_id == item_id) {
-            existing.count += count;
+            existing.count = existing.count.saturating_add(count);
             return;
         }
         let mut inst = ItemInstance::new(object_id, item_id, count);
@@ -194,7 +194,7 @@ impl Inventory {
         if stackable
             && let Some(existing) = self.items.iter_mut().find(|i| i.item_id == inst.item_id)
         {
-            existing.count += inst.count;
+            existing.count = existing.count.saturating_add(inst.count);
             return *existing;
         }
         // `transferItem` → `setItemLocation(INVENTORY)`: back in the bag at

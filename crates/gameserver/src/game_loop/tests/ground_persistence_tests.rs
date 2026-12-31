@@ -10,6 +10,7 @@
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::items::ground_items;
+use commons::number::ToNumber;
 use data::model::components::commerce::GroundItem;
 use data::model::components::space::Position;
 use db::GroundItemRow;
@@ -222,7 +223,7 @@ fn multiple_item_drop_splits_non_stackables_and_its_off_branch_loses_the_rest() 
         );
         assert_eq!(
             inv_count(&world, NON_STACKABLE),
-            expect_units as i64,
+            expect_units.to_i64(),
             "MultipleItemDrop = {key}: total units held"
         );
 

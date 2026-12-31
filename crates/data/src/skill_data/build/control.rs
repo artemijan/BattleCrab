@@ -5,6 +5,7 @@ use super::super::{FEAR_TICKS, value_at};
 use super::effect::Cx;
 use super::{id_list, semicolon_list};
 use crate::model::skill;
+use commons::number::ToNumber;
 use commons::util::parse_list;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
@@ -259,7 +260,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }],
         "Transformation" => match param("transformationId") {
             Some(id) if id != 0.0 => vec![skill::effects::SkillEffect::Transform {
-                transformation_id: id as i32,
+                transformation_id: id.to_i32(),
             }],
             _ => Vec::new(),
         },

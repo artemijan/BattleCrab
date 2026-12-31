@@ -1,6 +1,7 @@
 //! The scenario language: one action or expectation a line, for one client or
 //! several at once.
 
+use commons::number::ToNumber;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::net::SocketAddr;
@@ -68,7 +69,7 @@ pub async fn run(file: &str, n: usize, o: &Options) -> Result<(), String> {
         tag: format!(
             "{}{}",
             std::process::id() % 100_000,
-            (b'a' + (n % 26) as u8) as char
+            (b'a' + (n % 26).to_u8()) as char
         ),
     };
     let mut failures = 0;
@@ -938,7 +939,7 @@ impl Runner {
                 1.0
             };
             let at: Vec<i32> = (0..3)
-                .map(|i| from[i] + (f64::from(to[i] - from[i]) * part) as i32)
+                .map(|i| from[i] + (f64::from(to[i] - from[i]) * part).to_i32())
                 .collect();
             self.send(packet(0x59, |w| {
                 for v in &at {
@@ -966,7 +967,7 @@ impl Runner {
             return Ok(());
         }
         let part = (d - REACH * 0.6) / d;
-        let step = |i: usize| me[i] + (f64::from(at[i] - me[i]) * part) as i32;
+        let step = |i: usize| me[i] + (f64::from(at[i] - me[i]) * part).to_i32();
         self.walk([step(0), step(1), at[2]]).await
     }
 
@@ -1153,7 +1154,9 @@ impl Runner {
             "pspd" => number(world.stats.p_atk_spd.into(), a),
             "mspd" => number(world.stats.m_atk_spd.into(), a),
             "speed" => number(
-                (f64::from(world.run_speed) * world.speed_mult).round() as i64,
+                (f64::from(world.run_speed) * world.speed_mult)
+                    .round()
+                    .to_i64(),
                 a,
             ),
             "dead" => Ok((world.dead, if world.dead { "dead" } else { "alive" }.into())),

@@ -17,6 +17,7 @@
 
 use crate::game_loop::World;
 use crate::game_loop::helpers;
+use commons::number::ToNumber;
 use data::model::components::combat::{Immobilized, SkillsDisabled};
 use data::model::components::player::InTrainingCamp;
 use network::server_packets as sp;
@@ -122,14 +123,14 @@ pub(crate) fn is_valid(world: &World, oid: i32, holder: &TrainingHolder) -> bool
 pub(crate) fn exp_gained(world: &World, level: i32, minutes: i64) -> i64 {
     let cfg = &world.cfg.training_camp;
     let exp = &world.data.experience;
-    let per_level = exp.exp_for_level(level) as f64 * exp.training_rate(level);
+    let per_level = exp.exp_for_level(level).to_f64() * exp.training_rate(level);
     let divider = cfg.max_duration / 60;
-    (cfg.exp_multiplier * ((minutes as f64 * per_level) / divider as f64) / 60.0) as i64
+    (cfg.exp_multiplier * ((minutes.to_f64() * per_level) / divider.to_f64()) / 60.0).to_i64()
 }
 
 /// The script's sp for an exp gain.
 pub(crate) fn sp_gained(world: &World, exp: i64) -> i64 {
-    (world.cfg.training_camp.sp_multiplier * (exp / 250) as f64) as i64
+    (world.cfg.training_camp.sp_multiplier * (exp / 250).to_f64()).to_i64()
 }
 
 /// `new ExTrainingZone_Admission(level, elapsedMinutes, remainingSeconds)`.
@@ -142,7 +143,8 @@ pub(crate) fn admission(
     let cfg = &world.cfg.training_camp;
     let exp = &world.data.experience;
     let max_exp = cfg.exp_multiplier
-        * ((exp.exp_for_level(level) as f64 * exp.training_rate(level)) / cfg.max_duration as f64);
+        * ((exp.exp_for_level(level).to_f64() * exp.training_rate(level))
+            / cfg.max_duration.to_f64());
     let max_sp = cfg.sp_multiplier * (max_exp / 250.0);
     sp::ex_training_zone_admission(elapsed_minutes, remaining, max_exp, max_sp)
 }
@@ -197,7 +199,7 @@ pub(crate) fn start(world: &mut World, oid: i32, remaining: i64) {
 /// The script's `calculate` payout: `addExpAndSp(exp, sp)` and the
 /// completion message.
 pub(crate) fn pay(world: &mut World, oid: i32, exp: i64, sp: i64) {
-    crate::game_loop::death::add_exp_and_sp(world, oid, exp as f64, sp as f64, false);
+    crate::game_loop::death::add_exp_and_sp(world, oid, exp.to_f64(), sp.to_f64(), false);
     helpers::send_sm_to_player(
         world,
         oid,

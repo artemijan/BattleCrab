@@ -10,6 +10,7 @@ use crate::game_loop::helpers::{
 };
 use crate::game_loop::social::chat::block_list;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::char_data::FriendInfo;
 use data::model::components::player::AdminFlags;
@@ -660,7 +661,7 @@ pub(crate) fn on_char_detail_loaded(
         ally_name,
         create_month,
         create_day,
-        last_access_delay: ((now - row.last_access) / 1000) as i32,
+        last_access_delay: ((now - row.last_access) / 1000).to_i32(),
         memo: memo_of(world, player, row.char_id),
     };
     send_to_player(

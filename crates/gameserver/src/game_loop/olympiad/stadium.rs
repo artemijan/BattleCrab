@@ -5,7 +5,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::space::InstanceId;
 use data::model::door::Door;
@@ -249,10 +249,10 @@ pub(super) fn user_info(world: &World, m: &OlympiadMatch, side: usize) -> Vec<u8
         .objects
         .get_component::<Player>(&f.object_id)
         .map_or(f.base_class, |p| p.class_id);
-    let (cur_hp, max_hp) = hp.map_or((0, 100), |v| (v.cur_hp as i32, v.max_hp));
-    let (cur_cp, max_cp) = cp.map_or((0, 100), |v| (v.cur_cp as i32, v.max_cp));
+    let (cur_hp, max_hp) = hp.map_or((0, 100), |v| (v.cur_hp.to_i32(), v.max_hp));
+    let (cur_cp, max_cp) = cp.map_or((0, 100), |v| (v.cur_cp.to_i32(), v.max_cp));
     sp::ex_olympiad_user_info(
-        side as u8 + 1,
+        side.to_u8() + 1,
         f.object_id,
         &f.name,
         class,

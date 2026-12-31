@@ -2,6 +2,7 @@
 //! that runs out online.
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::client::dispatch::on_packet;
 use data::item_data::kinds::ItemKind;
@@ -62,7 +63,10 @@ fn a_dimensional_item_past_the_slot_limit_drops_at_the_feet() {
         ..ItemTemplate::for_test()
     });
     let mut rx = ingame_player(&mut world, 1, PLAYER, 1000, 1000, -3000);
-    let used = world.bag(PLAYER).non_quest_size(&world.data.item_data) as i32;
+    let used = world
+        .bag(PLAYER)
+        .non_quest_size(&world.data.item_data)
+        .to_i32();
     // Under 90 % before the withdrawal, one slot short after it.
     let limit = used + 2;
     assert!(f64::from(used) <= f64::from(limit) * 0.9);

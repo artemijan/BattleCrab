@@ -10,6 +10,7 @@
 //! mis-documented as dead.
 
 use super::*;
+use commons::number::ToNumber;
 
 use data::model::components::stats::StatModifiers;
 use data::model::skill::effect_flag;
@@ -303,7 +304,7 @@ fn percent_restores_scale_off_max_mp() {
     );
     // Java's `(getMaxMp() * basicAmount) / 100` is int arithmetic.
     assert!(
-        (mp_of(&world, CASTER) - f64::from(max_mp as i32 * 50 / 100)).abs() < 1e-9,
+        (mp_of(&world, CASTER) - f64::from(max_mp.to_i32() * 50 / 100)).abs() < 1e-9,
         "Mp PER is also a share of max, truncated"
     );
 

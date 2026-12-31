@@ -8,7 +8,7 @@
 //! another learn or reset in that window is ignored.
 
 use commons::network::PacketReader;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use crate::game_loop::character::subclass;
 use crate::game_loop::helpers::{self, send_sm_to_player, send_to_player, set_player_var_int};
@@ -144,7 +144,7 @@ pub(crate) fn check_ability_skill_count(world: &mut World, oid: i32) -> bool {
         .data
         .skill_trees
         .known_ability_skills(&super::acquire::known(world, oid));
-    let count = skills.len() as i32;
+    let count = skills.len().to_i32();
     let max = world.cfg.character.maximum_player_level - ABILITY_MIN_LEVEL;
     if count > max || count > ability_points_used(world, oid) {
         for &(id, _) in &skills {

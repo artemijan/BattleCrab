@@ -8,6 +8,7 @@
 
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use std::fmt::Write as _;
 
 use super::send_message;
@@ -330,8 +331,8 @@ pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) 
     let p = &world.cfg.premium;
     // The rates are Java `float`s, printed by `Float.toString`: a whole value
     // keeps its ".0" ("x2.0"), which `{:?}` on an `f32` matches.
-    let f = |v: f64| format!("{:?}", v as f32);
-    let fm = |a: f64, b: f64| format!("{:?}", (a as f32) * (b as f32));
+    let f = |v: f64| format!("{:?}", v.to_f32());
+    let fm = |a: f64, b: f64| format!("{:?}", a.to_f32() * b.to_f32());
     let rates = [
         ("Rate XP", r.rate_xp, p.rate_xp),
         ("Rate SP", r.rate_sp, p.rate_sp),

@@ -40,6 +40,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
+use commons::number::ToNumber;
 use data::daily_mission_data::{DailyMission, MissionHandler};
 use data::model::Player;
 use data::model::components::player::{
@@ -236,21 +237,23 @@ fn give_rewards(world: &mut World, oid: i32, m: &DailyMission) {
                     .objects
                     .get_component::<Player>(&oid)
                     .map_or(0, |p| p.clan_id);
-                super::add_clan_reputation(world, clan_id, count as i32);
+                super::add_clan_reputation(world, clan_id, count.to_i32());
                 helpers::send_sm_to_player(
                     world,
                     oid,
                     sm_ids::YOU_EARNED_S1_CLAN_REPUTATION_POINTS_FOR_YOUR_CLAN,
-                    &[SmParam::Long(i64::from(count as i32))],
+                    &[SmParam::Long(i64::from(count.to_i32()))],
                 );
             }
             FAME => {
-                crate::game_loop::siege::set_fame_clamped(world, oid, |f| f + count as i32);
+                crate::game_loop::siege::set_fame_clamped(world, oid, |f| {
+                    f.saturating_add(count.to_i32())
+                });
                 helpers::send_sm_to_player(
                     world,
                     oid,
                     sm_ids::YOU_ACQUIRED_S1_INDIVIDUAL_FAME,
-                    &[SmParam::Long(i64::from(count as i32))],
+                    &[SmParam::Long(i64::from(count.to_i32()))],
                 );
                 crate::game_loop::character::player_info::broadcast_user_info(world, oid);
             }

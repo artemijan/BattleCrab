@@ -6,6 +6,7 @@ use commons::network::{
     Field::{I32, I64},
     Opcode,
 };
+use commons::number::ToNumber;
 use data::beauty_shop::{BeautyData, BeautyItem};
 
 /// `ExShowBeautyMenu` types.
@@ -37,7 +38,7 @@ pub fn ex_response_beauty_list<'a>(
     w.write_i64(adena);
     w.write_i64(tickets);
     w.write_i32(kind);
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     for item in items {
         w.write_i32(item.id);
         w.write_i32(1); // Limit
@@ -97,18 +98,18 @@ pub fn ex_beauty_item_list(data: &BeautyData) -> Vec<u8> {
     }
     let mut w = opcodes::EX_BEAUTY_ITEM_LIST.writer();
     w.write_i32(0); // HAIR_TYPE
-    w.write_i32(data.hairs.len() as i32);
+    w.write_i32(data.hairs.len().to_i32());
     for hair in data.hairs.values() {
         entry(&mut w, 0, hair);
     }
     w.write_i32(1); // FACE_TYPE
-    w.write_i32(data.faces.len() as i32);
+    w.write_i32(data.faces.len().to_i32());
     for face in data.faces.values() {
         entry(&mut w, 0, face);
     }
     w.write_i32(2); // COLOR_TYPE
     let colors: usize = data.hairs.values().map(|h| h.colors.len()).sum();
-    w.write_i32(colors as i32);
+    w.write_i32(colors.to_i32());
     for hair in data.hairs.values() {
         for color in hair.colors.values() {
             entry(&mut w, hair.id, color);

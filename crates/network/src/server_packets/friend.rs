@@ -2,7 +2,7 @@
 
 use super::opcodes;
 use commons::network::{
-    Field::{self, I16, I32, Str, U8},
+    Field::{self, I16, I32, Short, Str, U8},
     Opcode,
 };
 
@@ -148,8 +148,8 @@ pub fn ex_friend_detail_info(d: &FriendDetail) -> Vec<u8> {
         Str(&d.name),
         I32(i32::from(d.online)),
         I32(d.char_id),
-        I16(d.level as i16),
-        I16(d.class_id as i16),
+        Short(d.level),
+        Short(d.class_id),
         I32(d.clan_id),
         I32(d.clan_crest_id),
         Str(&d.clan_name),

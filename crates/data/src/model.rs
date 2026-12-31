@@ -53,6 +53,7 @@ pub mod ticks;
 
 use crate::GameData;
 use crate::admin_data::AccessLevel;
+use commons::number::ToNumber;
 
 /// Client-default name/title colors for a normal (level-0) player, matching a
 /// real `UserInfo` capture. See [`Player::name_color`].
@@ -1191,7 +1192,7 @@ impl Player {
         if next - base <= 0 {
             0.0
         } else {
-            f64::from((self.exp - base) as f32 / (next - base) as f32)
+            f64::from((self.exp - base).to_f32() / (next - base).to_f32())
         }
     }
 }

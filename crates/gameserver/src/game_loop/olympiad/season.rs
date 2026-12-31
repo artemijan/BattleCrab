@@ -11,7 +11,7 @@ use super::save_all;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::rows::OlympiadEomRow;
 use db::DbCommand;
 use db::HeroRow;
@@ -91,8 +91,8 @@ fn compute_noble_ranks(world: &World) -> rustc_hash::FxHashMap<i32, u8> {
     // order does not hang on `FxHashMap` iteration.
     classified.sort_by_key(|&(id, key)| (std::cmp::Reverse(key), id));
 
-    let total = classified.len() as f64;
-    let first = |part: f64| ((total * part).round() as i64).to_usize();
+    let total = classified.len().to_f64();
+    let first = |part: f64| (total * part).round().to_usize();
     let mut r1 = first(0.01);
     let mut r2 = first(0.10);
     let mut r3 = first(0.25);
@@ -155,7 +155,7 @@ fn olympiad_trade_point(
         .nobles
         .get(&object_id)
         .is_some_and(|n| n.comp_won > 0);
-    hero + world.cfg.olympiad.rank_points[(rank as usize) - 1] + if won { 10 } else { 0 }
+    hero + world.cfg.olympiad.rank_points[rank.to_usize() - 1] + if won { 10 } else { 0 }
 }
 
 /// After a round ends, bank each noble's exchangeable points on their

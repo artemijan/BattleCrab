@@ -2,6 +2,7 @@
 
 use super::npc_template_id;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::stats::Vitals;
 use data::model::components::summons::PetOf;
 /// A pet's NPC template with its **per-level pet stats substituted in**.
@@ -68,7 +69,7 @@ fn add_pet_weapon_bases(world: &World, pet_oid: i32, t: &mut data::npc_data::Npc
     t.base_p_atk += stat(Stat::PhysicalAttack);
     t.base_m_atk += stat(Stat::MagicalAttack);
     t.base_p_atk_spd += stat(Stat::PhysicalAttackSpeed);
-    t.base_m_atk_spd += stat(Stat::MagicAttackSpeed) as i32;
+    t.base_m_atk_spd += stat(Stat::MagicAttackSpeed).to_i32();
     t.base_crit_rate += stat(Stat::CriticalRate);
     t.base_atk_range += stats.atk_range.unwrap_or(0);
     t.base_rnd_dam += stats.random_damage.unwrap_or(0);
@@ -237,8 +238,8 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
         } else {
             1.0
         };
-        v.max_hp = max_hp.round() as i32;
-        v.max_mp = max_mp.round() as i32;
+        v.max_hp = max_hp.round().to_i32();
+        v.max_mp = max_mp.round().to_i32();
         v.cur_hp = (f64::from(v.max_hp) * hp_frac).min(f64::from(v.max_hp));
         v.cur_mp = (f64::from(v.max_mp) * mp_frac).min(f64::from(v.max_mp));
     }

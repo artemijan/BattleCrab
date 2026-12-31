@@ -7,7 +7,7 @@
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::time::TICKS_PER_SECOND;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use rustc_hash::FxHashMap;
 use std::fmt::Write as _;
@@ -59,7 +59,7 @@ pub(crate) fn roll_speeds(world: &World) -> ([[i32; 20]; LANES], (i32, i32), (i3
             };
             total += *step;
         }
-        let lane = i as i32 + 1;
+        let lane = i.to_i32() + 1;
         if total >= first.1 {
             second = first;
             first = (lane, total);
@@ -78,16 +78,16 @@ pub(crate) fn roll_speeds(world: &World) -> ([[i32; 20]; LANES], (i32, i32), (i3
 /// odds down one place, and the winner's lookup reads another lane's rate or
 /// throws. All eight lanes are listed here.
 pub(crate) fn calculate_odds(bets: &FxHashMap<i32, i64>) -> Vec<f64> {
-    let total: i64 = (1..=LANES as i32)
+    let total: i64 = (1..=LANES.to_i32())
         .map(|l| bets.get(&l).copied().unwrap_or(0))
         .sum();
-    (1..=LANES as i32)
+    (1..=LANES.to_i32())
         .map(|lane| {
             let amount = bets.get(&lane).copied().unwrap_or(0);
             if amount == 0 {
                 0.0
             } else {
-                (total as f64 * 0.7 / amount as f64).max(1.25)
+                (total.to_f64() * 0.7 / amount.to_f64()).max(1.25)
             }
         })
         .collect()
@@ -106,7 +106,7 @@ pub(crate) fn add_bet(bets: &mut FxHashMap<i32, i64>, lane: i32, amount: i64) {
 /// driven by `DbEvent::MdtLoaded`: seed the history + lane bets, set the race
 /// number from the record count, then begin the cycle.
 pub(crate) fn on_mdt_loaded(world: &mut World, history: Vec<HistoryInfo>, bets: Vec<(i32, i64)>) {
-    world.monster_race.race_number = history.len() as i32 + 1;
+    world.monster_race.race_number = history.len().to_i32() + 1;
     world.monster_race.history = history;
     world.monster_race.bets = bets.into_iter().collect();
     start(world);
@@ -466,7 +466,7 @@ fn buy_ticket(world: &mut World, client_id: u32, player: i32, npc_oid: i32, comm
         if let Some(oids) = inventory::add_inventory_item(world, player, RACE_TICKET_ITEM, 1) {
             let oid = oids[0];
             if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
-                inv.set_ticket_fields(oid, lane, race_number, (price / 100) as i32);
+                inv.set_ticket_fields(oid, lane, race_number, (price / 100).to_i32());
                 if let Some(it) = inv.by_object_id(oid) {
                     changes.push(ItemChange::Modified(*it));
                 }
@@ -506,7 +506,7 @@ fn show_odds(world: &mut World, client_id: u32, player: i32, npc_oid: i32) {
         return;
     }
     let mut html = mob_names(page(world, player, npc_oid, 5), world);
-    for lane in 1..=LANES as i32 {
+    for lane in 1..=LANES.to_i32() {
         let odd = world
             .monster_race
             .odds
@@ -550,7 +550,7 @@ fn show_tickets(world: &mut World, client_id: u32, player: i32, npc_oid: i32) {
                     it.object_id,
                     it.enchant_level,
                     it.custom_type1,
-                    it.custom_type2 * 100
+                    i64::from(it.custom_type2) * 100
                 );
             }
         }
@@ -632,12 +632,13 @@ fn cash_ticket(world: &mut World, client_id: u32, player: i32, oid: i32) {
         return;
     }
     inventory::send_disappeared(world, client_id, RACE_TICKET_ITEM, 1);
-    let payout = (bet as f64
+    let payout = (bet.to_f64()
         * if lane == info.first {
             info.odd_rate
         } else {
             0.01
-        }) as i64;
+        })
+    .to_i64();
     let have = world
         .objects
         .get_component::<Inventory>(&player)
@@ -742,7 +743,7 @@ fn ticket_fields(world: &World, player: i32, oid: i32) -> Option<(i32, i32, i64)
                     (
                         i.enchant_level,
                         i.custom_type1,
-                        i64::from(i.custom_type2 * 100),
+                        i64::from(i.custom_type2) * 100,
                     )
                 })
         })
@@ -764,7 +765,7 @@ fn mob_name(world: &World, lane: i32) -> String {
 
 /// Replace `Mob1..Mob8` with the current racers' names.
 fn mob_names(mut html: String, world: &World) -> String {
-    for lane in 1..=LANES as i32 {
+    for lane in 1..=LANES.to_i32() {
         html = html.replace(&format!("Mob{lane}"), &mob_name(world, lane));
     }
     html

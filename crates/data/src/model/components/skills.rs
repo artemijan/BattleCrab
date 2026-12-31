@@ -3,7 +3,7 @@
 
 use crate::model::skill::active_buff::ActiveBuff;
 use bevy_ecs::component::Component;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 /// Known skills (`skill_id` → level), loaded from `character_skills` (or the
@@ -381,7 +381,10 @@ impl SuppressedBuff {
     /// Seconds until it works again, rounded up.
     #[must_use]
     pub fn secs_left(&self, now_tick: u64) -> i32 {
-        self.until_tick.saturating_sub(now_tick).div_ceil(10) as i32
+        self.until_tick
+            .saturating_sub(now_tick)
+            .div_ceil(10)
+            .to_i32()
     }
 }
 

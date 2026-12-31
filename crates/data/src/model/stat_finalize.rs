@@ -2,6 +2,7 @@
 //! `Stat.getValue` and the finalizers that deviate from it.
 
 use crate::GameData;
+use commons::number::ToNumber;
 
 use super::components::stats::{BaseStats, StatModifiers};
 use super::inventory::Inventory;
@@ -101,14 +102,14 @@ pub fn compose_base_stats_from(
     sets: &crate::armor_set_data::ArmorSetStats,
 ) -> BaseStats {
     BaseStats::composed([
-        t.base_str + hs.str_ + sets.str_ as i32,
-        t.base_dex + hs.dex + sets.dex as i32,
-        t.base_con + hs.con + sets.con as i32,
-        t.base_int + hs.int_ + sets.int_ as i32,
-        t.base_wit + hs.wit + sets.wit as i32,
-        t.base_men + hs.men + sets.men as i32,
-        t.base_luc + hs.luc + sets.luc as i32,
-        t.base_cha + hs.cha + sets.cha as i32,
+        t.base_str + hs.str_ + sets.str_.to_i32(),
+        t.base_dex + hs.dex + sets.dex.to_i32(),
+        t.base_con + hs.con + sets.con.to_i32(),
+        t.base_int + hs.int_ + sets.int_.to_i32(),
+        t.base_wit + hs.wit + sets.wit.to_i32(),
+        t.base_men + hs.men + sets.men.to_i32(),
+        t.base_luc + hs.luc + sets.luc.to_i32(),
+        t.base_cha + hs.cha + sets.cha.to_i32(),
     ])
 }
 

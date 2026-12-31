@@ -288,7 +288,7 @@ pub trait QuestScript: Send + Sync {
         let (npc, player) = (ctx.npc, ctx.player);
         if self.keeps_threat() && player != 0 {
             // A thousandfold of it still has to fit.
-            let damage = damage.min(1_000_000.0) as i32;
+            let damage = damage.min(1_000_000.0).to_i32();
             boss_threat::on_boss_damage(ctx.world, npc, player, damage, !skill);
         }
         None
@@ -565,6 +565,7 @@ pub(crate) mod tables;
 pub(crate) mod timers;
 
 use crate::game_loop::npc::bosses::boss_threat;
+use commons::number::ToNumber;
 pub(crate) use ctx::{QuestCtx, add_quest_exp_and_sp};
 pub(crate) use dispatch::{
     drain_item_events, handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,

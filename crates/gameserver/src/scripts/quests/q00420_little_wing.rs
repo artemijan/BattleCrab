@@ -15,6 +15,7 @@
 //! Here any monster whose egg is the hunted drake's counts.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::number::ToNumber;
 use network::server_packets::quest_sounds;
 
 // NPCs
@@ -154,7 +155,7 @@ impl Q00420LittleWing {
             if !has(ctx, egg) {
                 continue;
             }
-            let mul = idx as i32 * 5;
+            let mul = idx.to_i32() * 5;
             let (wind, star) = if has(ctx, FAIRY_DUST) {
                 (45, 75)
             } else {

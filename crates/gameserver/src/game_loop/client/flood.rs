@@ -31,6 +31,7 @@
 
 use crate::game_loop::helpers::kick_client;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::config::flood_protector::{
     FloodAction, FloodProtectorConfig, FloodProtectorsConfig, FloodPunishment,
 };
@@ -335,7 +336,7 @@ pub(crate) fn gate(world: &mut World, client_id: u32, action: FloodAction) -> bo
         return true;
     }
 
-    let now_tick = world.tick as i64;
+    let now_tick = world.tick.to_i64();
     let who = log_who(world, client_id);
     let outcome = match world.clients.get_mut(&client_id) {
         // `world.clients` and `world.cfg` are distinct fields, so the mutable

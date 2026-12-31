@@ -5,6 +5,7 @@
 use crate::game_loop::combat::DamageHit;
 use crate::game_loop::skills::{has_effect, skill_by_id};
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::skills::Buffs;
 use data::model::components::stats::Vitals;
 use data::model::skill::Skill;
@@ -687,7 +688,7 @@ pub(crate) fn fire_damage_received_triggers(
                 .objects
                 .get_component::<Vitals>(&victim)
                 .filter(|v| v.max_hp > 0)
-                .map_or(100, |v| (v.cur_hp * 100.0 / f64::from(v.max_hp)) as i32);
+                .map_or(100, |v| (v.cur_hp * 100.0 / f64::from(v.max_hp)).to_i32());
             if share > hp_percent {
                 continue;
             }

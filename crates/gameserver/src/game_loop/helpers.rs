@@ -33,7 +33,7 @@ pub(crate) use vitals::{
     absorb_into_hp, current_hp_percent, get_value, hp_fraction, hp_pair, in_zone, is_alike_dead,
     is_dead, is_fake_death, is_friend, recalculate_player_stats,
     recalculate_player_stats_and_vitals, relation_mask, restore_hp_mp, spend_mp, stat_add,
-    stat_mul, stat_value, vitals_pair,
+    stat_mul, stat_value, vitals_pair, whole_percent,
 };
 
 /// The key of the first entry whose value is the one looked for.

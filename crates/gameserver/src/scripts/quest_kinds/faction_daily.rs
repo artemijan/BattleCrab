@@ -8,7 +8,7 @@
 use super::kills;
 use crate::game_loop::quests::tables::{Cond, DONE_FOR_TODAY, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestType};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
@@ -67,7 +67,7 @@ const SHUMADRIBA_MIN_LEVEL: i32 = 100;
 impl Missions {
     /// How many sizes there are.
     fn sizes(&self) -> i32 {
-        self.larger_from.len() as i32 + 1
+        self.larger_from.len().to_i32() + 1
     }
 
     /// The sizes the npc trusts this player with.
@@ -107,7 +107,7 @@ impl Missions {
             if !ctx.is_cond(1) || size >= self.offered(ctx) {
                 return None;
             }
-            ctx.set_cond(2 + size as i32, true);
+            ctx.set_cond(2 + size.to_i32(), true);
         }
         Some(event.to_string())
     }

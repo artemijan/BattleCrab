@@ -12,7 +12,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_and_fields, player_fields_and_rest};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use commons::util::now_millis;
 use data::model::Player;
 use data::model::clan::{CL_JOIN_CLAN, CL_MANAGE_RANKS};
@@ -35,7 +35,7 @@ fn is_locked(world: &World, locks: &FxHashMap<i32, u64>, id: i32) -> bool {
 /// Java `getPlayerLockTime`/`getClanLockTime` — minutes remaining, for the
 /// "try again in N minutes" message.
 fn lock_minutes(world: &World, locks: &FxHashMap<i32, u64>, id: i32) -> i64 {
-    let left = |&until: &u64| (until.saturating_sub(world.tick) / 600) as i64;
+    let left = |&until: &u64| (until.saturating_sub(world.tick) / 600).to_i64();
     locks.get(&id).map_or(0, left)
 }
 
@@ -437,7 +437,7 @@ pub(crate) fn handle_request_pledge_recruit_board_search(
                 c.name.clone(),
                 c.leader_name().to_string(),
                 c.level,
-                c.members.len() as i32,
+                c.members.len().to_i32(),
                 info.karma,
                 info.information.clone(),
                 info.application_type,

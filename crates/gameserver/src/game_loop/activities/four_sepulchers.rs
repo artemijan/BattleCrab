@@ -16,7 +16,7 @@ use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::space::{Position, RegionCell};
 use data::model::components::stats::Vitals;
 
@@ -143,7 +143,7 @@ pub(crate) fn sepulcher_of(world: &World, player: i32) -> i32 {
             .iter()
             .any(|z| z.id == zone_id && z.contains(pos.x, pos.y, pos.z));
         if inside {
-            return (i + 1) as i32;
+            return (i + 1).to_i32();
         }
     }
     0

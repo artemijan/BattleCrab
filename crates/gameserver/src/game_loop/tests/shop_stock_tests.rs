@@ -7,7 +7,7 @@
 use super::*;
 use crate::game_loop::commerce::shop;
 use crate::game_loop::scheduler::ScheduledTask;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::buy_list_data::BuyListData;
 use data::item_data::kinds::EtcItemType;
 use db::DbEvent;

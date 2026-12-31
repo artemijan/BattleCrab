@@ -4,6 +4,7 @@
 use crate::model::movement::Position;
 use crate::model::stats::{BaseStatValues, MoveType, Stat};
 use bevy_ecs::component::Component;
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 /// HP/MP + liveness (Java `CreatureStatus` + `Creature._isDead`). On both
@@ -228,9 +229,9 @@ impl Speeds {
         let mult = self.client_move_multiplier();
         let div = |v: f64| {
             if mult > 0.0 {
-                (v / mult).round() as i16
+                (v / mult).round().to_i16()
             } else {
-                v as i16
+                v.to_i16()
             }
         };
         let (run, walk) = if self.swimming {
@@ -404,7 +405,7 @@ impl BaseStats {
             for (value, stat) in v.iter_mut().zip(STATS) {
                 let finalized =
                     crate::model::stat_finalize::finalize(mods, stat, f64::from(*value));
-                *value = finalized.clamp(1.0, 200.0) as i32;
+                *value = finalized.clamp(1.0, 200.0).to_i32();
             }
         }
         let composed = self.composed;

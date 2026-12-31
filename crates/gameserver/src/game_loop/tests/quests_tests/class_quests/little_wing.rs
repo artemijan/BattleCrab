@@ -4,6 +4,7 @@
 
 use super::super::*;
 use crate::game_loop::testutils::story::give_quest;
+use commons::number::ToNumber;
 
 /// Little Wing (420): the hatchling-pet quest, normal (plain Fairy Stone) path
 /// end to end — forge the stone, brew Monkshood Juice, take Exarion's scale,
@@ -235,7 +236,7 @@ fn q00420_shamhai_eggs_drop_from_both_basilisks() {
     let mut world = little_wing_at(6, &[("fairy_stone", "1"), ("drake_hunt", "20070")]);
     for (n, id) in [20070, 20072].into_iter().enumerate() {
         register_npc_hp(&mut world, id, "Monster", 40, 100.0);
-        kill_mob_at(&mut world, NPC_OID + 10 + n as i32, id, 40, 110, 200, 0);
+        kill_mob_at(&mut world, NPC_OID + 10 + n.to_i32(), id, 40, 110, 200, 0);
     }
     assert_eq!(item_count(&world, 3001, 3831), 2);
 }
@@ -284,8 +285,17 @@ fn quest_q00421_little_wings_big_adventure() {
         .iter()
         .enumerate()
         .map(|(i, (id, _, _))| {
-            let oid = NPC_OID + 2 + i as i32;
-            add_test_npc(&mut world, oid, *id, "Monster", 60, 300, 300 + i as i32, 0);
+            let oid = NPC_OID + 2 + i.to_i32();
+            add_test_npc(
+                &mut world,
+                oid,
+                *id,
+                "Monster",
+                60,
+                300,
+                300 + i.to_i32(),
+                0,
+            );
             oid
         })
         .collect();

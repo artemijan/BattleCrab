@@ -3,6 +3,7 @@
 use crate::game_loop::helpers::send_sm_and_action_failed;
 use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::skill::Skill;
 use data::model::skill::target::OperateType;
 use data::model::ticks::ms_to_ticks;
@@ -53,7 +54,7 @@ pub(crate) fn check_skill_reuse(
         return false;
     };
     // `(int) (getSkillRemainingReuseTime(...) / 1000)`, then h/m/s.
-    let remaining = ((until_tick - world.tick) * 100 / 1000) as i32;
+    let remaining = ((until_tick - world.tick) * 100 / 1000).to_i32();
     let (hours, minutes, seconds) = (remaining / 3600, (remaining % 3600) / 60, remaining % 60);
     if hours > 0 {
         send_sm_and_action_failed(
@@ -330,7 +331,7 @@ pub(crate) fn reuse_skill_by_id(world: &mut World, effector: i32, skill_id: i32,
         else {
             return;
         };
-        let remaining = ((reuse.until_tick - now) * 100) as i32;
+        let remaining = ((reuse.until_tick - now) * 100).to_i32();
         let cut = (remaining - amount).max(0);
         reuse.until_tick = now + ms_to_ticks(cut);
         reuse.total_ms = cut;

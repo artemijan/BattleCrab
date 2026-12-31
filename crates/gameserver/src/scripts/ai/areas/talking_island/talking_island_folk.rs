@@ -12,7 +12,7 @@
 //! and put it away, every 83 minutes. The guards of the Ruins of Ye Sagira
 //! were set on a monster by a blow of its own that they are proof against.
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use std::sync::LazyLock;
 
 use crate::game_loop::combat::{combatant, has_attack_stance};
@@ -471,8 +471,8 @@ fn stroll(ctx: &mut QuestCtx, min: i32, max: i32) {
     let (rx, ry) = (radius(), radius());
     let angle = f64::from(ctx.roll(360)).to_radians();
     let to = (
-        x + (rx * angle.cos()) as i32,
-        y + (ry * angle.sin()) as i32,
+        x + (rx * angle.cos()).to_i32(),
+        y + (ry * angle.sin()).to_i32(),
         z,
     );
     ctx.npc_move_to(npc, to);
@@ -505,8 +505,8 @@ fn keep_up(ctx: &mut QuestCtx, leader: i32, angle: f64) {
         + (f64::from(heading) * 360.0 / 65536.0).to_radians()
         + angle.to_radians();
     let to = (
-        lx + (course.cos() * radius) as i32,
-        ly + (course.sin() * radius) as i32,
+        lx + (course.cos() * radius).to_i32(),
+        ly + (course.sin() * radius).to_i32(),
         lz,
     );
     ctx.npc_move_to(npc, to);
@@ -637,7 +637,7 @@ impl QuestScript for TalkingIslandFolk {
                 let Some(folk) = FOLK.iter().find(|f| f.npc == id) else {
                     return;
                 };
-                let roll = ctx.roll(folk.lines.len() as i32 + folk.silent);
+                let roll = ctx.roll(folk.lines.len().to_i32() + folk.silent);
                 if folk.gesture != 0 {
                     ctx.npc_social_action(npc, folk.gesture);
                 }

@@ -36,6 +36,7 @@
 //! **Only pages.** Part of a path often comes from a client, so a path is
 //! looked at here, once, and not by each caller: see [`is_page_path`].
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
@@ -143,7 +144,7 @@ pub struct CacheStats {
 impl CacheStats {
     #[must_use]
     pub fn megabytes(&self) -> f64 {
-        self.bytes as f64 / 1_048_576.0
+        self.bytes.to_f64() / 1_048_576.0
     }
 }
 

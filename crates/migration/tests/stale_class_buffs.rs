@@ -1,6 +1,7 @@
 //! `m20261224_000001_stale_class_buffs`: buff rows of an inactive class index
 //! go; the active index's buffs and every reuse row stay.
 
+use commons::number::ToNumber;
 use sea_orm_migration::MigratorTrait;
 use sea_orm_migration::sea_orm::SqlxSqliteConnector;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -37,7 +38,8 @@ async fn only_inactive_class_buff_rows_are_dropped() {
     let cleanup = migration::Migrator::migrations()
         .iter()
         .position(|m| m.name() == "m20261224_000001_stale_class_buffs")
-        .unwrap() as u32;
+        .unwrap()
+        .to_u32();
     migration::Migrator::up(&db, Some(cleanup)).await.unwrap();
 
     // 1 is on its base class (index 0); 2 is on its subclass 98 at index 1.

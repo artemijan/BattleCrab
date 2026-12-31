@@ -5,7 +5,7 @@ use commons::network::{
     Field::{I32, Str, U8},
     Opcode, PacketWriter,
 };
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::clan_entry::PledgeRecruitInfo;
 
 /// Java `Clan.getCastleId`/`getHideoutId`/`getRank`/`isAtWar` — what the
@@ -75,7 +75,7 @@ pub fn ex_pledge_item_list(
 ) -> Vec<u8> {
     let mut w = opcodes::EX_PLEDGE_ITEM_LIST.writer();
     let products = shop.products();
-    w.write_i16(products.len() as i16);
+    w.write_i16(products.len().to_i16());
     for p in products {
         if let Some(t) = data.item_data.get(p.item_id) {
             let mut item = data::model::inventory::ItemInstance::detached(0, p.item_id, 0, 0);
@@ -85,7 +85,7 @@ pub fn ex_pledge_item_list(
         w.write_u8(if clan_level < p.clan_level { 0 } else { 2 });
         w.write_i64(p.adena);
         w.write_i32(p.fame);
-        w.write_u8(p.clan_level.cast_unsigned() as u8);
+        w.write_byte(p.clan_level);
         w.write_u8(0); // required mastery
         w.write_i64(0); // activation price: adena
         w.write_i32(0); // activation price: reputation
@@ -143,9 +143,9 @@ pub fn ex_pledge_contribution_rank(
 ) -> Vec<u8> {
     let mut w = opcodes::EX_PLEDGE_CONTRIBUTION_RANK.writer();
     w.write_u8(cycle);
-    w.write_i32(rows.len() as i32);
+    w.write_i32(rows.len().to_i32());
     for (order, (name, pledge_type, c)) in rows.iter().enumerate() {
-        w.write_i32(order as i32 + 1);
+        w.write_i32(order.to_i32() + 1);
         w.write_string(&format!("{name:<24}"));
         w.write_i32(*pledge_type);
         if cycle == 1 {
@@ -358,17 +358,17 @@ pub fn pledge_show_member_list_delete_all() -> Vec<u8> {
 #[must_use]
 pub fn pledge_skill_list(skills: &[(i32, i32)], sub_skills: &[(i32, i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_PLEDGE_SKILL_LIST.writer();
-    w.write_i32(skills.len() as i32);
-    w.write_i32(sub_skills.len() as i32); // squad-skill count
+    w.write_i32(skills.len().to_i32());
+    w.write_i32(sub_skills.len().to_i32()); // squad-skill count
     for &(id, level) in skills {
         w.write_i32(id);
-        w.write_i16(level as i16);
+        w.write_short(level);
         w.write_i16(0); // sub level
     }
     for &(sub_type, id, level) in sub_skills {
         w.write_i32(sub_type);
         w.write_i32(id);
-        w.write_i16(level as i16);
+        w.write_short(level);
         w.write_i16(0); // sub level
     }
     w.into_bytes()
@@ -404,7 +404,7 @@ pub fn gm_view_pledge_info(
     w.write_i32(0);
     write_pledge_alliance(&mut w, clan, standing);
     w.write_i32(0); // `JoinDominionWarID`: territory wars are not in this chronicle
-    w.write_i32(clan.members.len() as i32);
+    w.write_i32(clan.members.len().to_i32());
     for m in &clan.members {
         let online = objects.has_component::<data::model::Player>(&m.char_id);
         w.write_string(&m.name);
@@ -464,8 +464,8 @@ pub fn ex_pledge_recruit_board_search(
     const CLAN_PER_PAGE: usize = 12;
     let mut w = 0x141_i16.writer();
     w.write_i32(current_page);
-    w.write_i32(total_matching.div_ceil(CLAN_PER_PAGE) as i32);
-    w.write_i32(entries.len() as i32);
+    w.write_i32(total_matching.div_ceil(CLAN_PER_PAGE).to_i32());
+    w.write_i32(entries.len().to_i32());
     for e in entries {
         w.write_i32(e.0); // clan id
         w.write_i32(e.1); // ally id
@@ -493,8 +493,8 @@ pub fn ex_pledge_recruit_info(clan: &data::model::clan::Clan) -> Vec<u8> {
     w.write_string(&clan.name);
     w.write_string(clan.leader_name());
     w.write_i32(clan.level);
-    w.write_i32(clan.members.len() as i32);
-    w.write_i32(clan.sub_pledges.len() as i32);
+    w.write_i32(clan.members.len().to_i32());
+    w.write_i32(clan.sub_pledges.len().to_i32());
     for sp in clan.sub_pledges.values() {
         w.write_i32(sp.id);
         w.write_string(&sp.name);
@@ -553,7 +553,7 @@ pub fn pledge_receive_member_info(
 pub fn pledge_receive_war_list(tab: i32, wars: &[(String, i32, i32, i32, i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_PLEDGE_RECEIVE_WAR_LIST.writer();
     w.write_i32(tab);
-    w.write_i32(wars.len() as i32);
+    w.write_i32(wars.len().to_i32());
     for (name, state, remaining, score, progress, to_start) in wars {
         w.write_string(name);
         w.write_i32(*state);
@@ -603,7 +603,7 @@ pub fn alliance_info(
     w.write_i32(online);
     w.write_string(leader_clan);
     w.write_string(leader_player);
-    w.write_i32(clans.len() as i32);
+    w.write_i32(clans.len().to_i32());
     for (name, level, leader, c_total, c_online) in clans {
         w.write_string(name);
         w.write_i32(0);
@@ -648,7 +648,7 @@ fn crest_bitmap(opcode: u8, server_id: i32, crest_id: i32, data: Option<&[u8]>) 
     let mut w = opcode.writer();
     w.write_i32(server_id); // Config.SERVER_ID
     w.write_i32(crest_id);
-    w.write_i32(data.len() as i32);
+    w.write_i32(data.len().to_i32());
     w.write_bytes(data);
     w.into_bytes()
 }
@@ -671,7 +671,7 @@ pub fn ex_pledge_emblem(
     w.write_i32(crest_id);
     w.write_i32(chunk_id);
     w.write_i32(TOTAL_SIZE);
-    w.write_i32(chunk.len() as i32);
+    w.write_i32(chunk.len().to_i32());
     w.write_bytes(chunk);
     w.into_bytes()
 }
@@ -705,7 +705,7 @@ pub fn ex_pledge_waiting_list_applied(
         Str(&clan.name),
         Str(clan.leader_name()),
         I32(clan.level),
-        I32(clan.members.len() as i32),
+        I32(clan.members.len().to_i32()),
         I32(recruit.map_or(0, |r| r.karma)),
         Str(recruit.map_or("", |r| &r.information)),
         Str(applicant_message),

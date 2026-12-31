@@ -12,7 +12,7 @@ use crate::game_loop::character::training_camp::{
 };
 use crate::game_loop::helpers;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::sm_ids;
 
 const RECRUITER: i32 = 4378;

@@ -13,6 +13,7 @@
 //!
 //! Run: `cargo bench -p gameserver --features bench-api --bench mass_pvp`,
 //! with a crowd size after `--` for that one alone.
+use commons::number::ToNumber;
 use std::time::{Duration, Instant};
 
 use gameserver::game_loop::bench_api as api;
@@ -64,7 +65,7 @@ impl Crowd {
     fn new(size: i32) -> Self {
         let mut world = api::dist_world(gameserver::scripts::install);
         world.load_config_and_geodata();
-        let side = f64::from(size).sqrt().ceil() as i32;
+        let side = f64::from(size).sqrt().ceil().to_i32();
         for i in 0..size {
             let x = FIELD.0 + (i % side) * SPACING;
             let y = FIELD.1 + (i / side) * SPACING;
@@ -98,13 +99,13 @@ impl Crowd {
         self.seed ^= self.seed << 13;
         self.seed ^= self.seed >> 7;
         self.seed ^= self.seed << 17;
-        (self.seed % u64::from(n.unsigned_abs())) as i32
+        (self.seed % u64::from(n.unsigned_abs())).to_i32()
     }
 
     /// The packets of the players whose turn this tick is: a tenth of them.
     fn orders(&mut self, tick: usize) -> Vec<(u32, Vec<u8>)> {
         let mut out = Vec::new();
-        for i in (tick as i32 % 10..self.size).step_by(10) {
+        for i in (tick.to_i32() % 10..self.size).step_by(10) {
             let client = 1 + i.cast_unsigned();
             let me = FIRST_OID + i;
             let Some((x, y, z)) = api::position_of(&self.world.world, me) else {
@@ -121,7 +122,7 @@ impl Crowd {
             let select = packet(ACTION, &[target, x, y, z], &[0]);
             match i % 3 {
                 0 => {
-                    let span = (f64::from(self.size).sqrt() as i32 + 1) * SPACING;
+                    let span = (f64::from(self.size).sqrt().to_i32() + 1) * SPACING;
                     let (tx, ty) = (FIELD.0 + self.below(span), FIELD.1 + self.below(span));
                     let tz = api::ground_z(&self.world.world, tx, ty, z);
                     out.push((
@@ -130,7 +131,7 @@ impl Crowd {
                     ));
                 }
                 // The swings go on by themselves until the next pick.
-                1 if (tick as i32 / 10 + i / 10) % 5 != 0 => {}
+                1 if (tick.to_i32() / 10 + i / 10) % 5 != 0 => {}
                 1 => {
                     out.push((client, select));
                     out.push((client, packet(ATTACK_REQUEST, &[target, x, y, z], &[0])));
@@ -192,7 +193,7 @@ fn measure(size: i32) {
     }
 
     ticks.sort();
-    let mean = ticks.iter().sum::<Duration>() / MEASURED as u32;
+    let mean = ticks.iter().sum::<Duration>() / MEASURED.to_u32();
     println!("\n{size} players, {MEASURED} ticks");
     println!(
         "  tick: mean {:.1} ms, median {:.1}, p95 {:.1}, worst {:.1}; {} over the {} ms budget",
@@ -206,15 +207,15 @@ fn measure(size: i32) {
     steps.sort_by_key(|&(_, total)| std::cmp::Reverse(total));
     println!("  steps, mean ms a tick:");
     for (name, total) in steps.iter().take(7) {
-        println!("    {name:<16} {:>8.3}", ms(*total) / MEASURED as f64);
+        println!("    {name:<16} {:>8.3}", ms(*total) / MEASURED.to_f64());
     }
     let total: u64 = sent.iter().sum();
     // Bodies only: no frame headers, no TCP/IP.
     println!(
         "  sent to each player: {:.0} packets and {:.1} KB a second; to all: {:.1} MB a second",
-        total as f64 * 10.0 / MEASURED as f64 / f64::from(size),
-        bytes as f64 * 10.0 / MEASURED as f64 / f64::from(size) / 1e3,
-        bytes as f64 * 10.0 / MEASURED as f64 / 1e6,
+        total.to_f64() * 10.0 / MEASURED.to_f64() / f64::from(size),
+        bytes.to_f64() * 10.0 / MEASURED.to_f64() / f64::from(size) / 1e3,
+        bytes.to_f64() * 10.0 / MEASURED.to_f64() / 1e6,
     );
     println!(
         "  packets sent: {} a tick, by opcode:",

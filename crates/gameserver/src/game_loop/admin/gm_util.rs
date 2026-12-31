@@ -335,11 +335,11 @@ pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32,
 /// `AdminMessages`' `//msg <id>` (`substring(10).trim()`) — the raw
 /// `SystemMessage(id)` to the GM.
 pub(super) fn admin_msg(world: &mut World, client_id: u32, full: &str) {
-    let Some(id) = full.get(10..).and_then(|s| s.trim().parse::<i32>().ok()) else {
+    let Some(id) = full.get(10..).and_then(|s| s.trim().parse::<i16>().ok()) else {
         send_message(world, client_id, "Command format: //msg <SYSTEM_MSG_ID>");
         return;
     };
-    send_sm_bare_to_client(world, client_id, id as i16);
+    send_sm_bare_to_client(world, client_id, id);
 }
 
 /// `AdminMessages`' `//msgx <id> [item:Id] [skill:Id] [npc:Id] [zone:x,y,z]
@@ -352,7 +352,7 @@ pub(super) fn admin_msgx(world: &mut World, client_id: u32, full: &str) {
     let Some(id) = tokens
         .get(1)
         .filter(|t| tokens.len() > 2 && !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()))
-        .and_then(|t| t.parse::<i32>().ok())
+        .and_then(|t| t.parse::<i16>().ok())
     else {
         send_message(
             world,
@@ -413,7 +413,7 @@ pub(super) fn admin_msgx(world: &mut World, client_id: u32, full: &str) {
             Err(e) => send_message(world, client_id, &format!("Exception: {e}")),
         }
     }
-    helpers::send_sm_to_client(world, client_id, id as i16, &params);
+    helpers::send_sm_to_client(world, client_id, id, &params);
 }
 
 /// `Config.GM_ANNOUNCER_NAME` (**False** here): Java's
@@ -908,7 +908,18 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
     let what_lc = what.to_lowercase();
     let reloaded = match what_lc.as_str() {
         "config" => {
-            world.cfg = data::config::Config::load_from(&root).combat();
+            // A number that does not fit its setting panics in the loader. That
+            // stops a server that starts; a live one keeps the config it has.
+            let load = || data::config::Config::load_from(&root).combat();
+            let Ok(cfg) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(load)) else {
+                send_message(
+                    world,
+                    client_id,
+                    "The config was not reloaded, the old one stays: a setting is out of range. See the server log.",
+                );
+                return;
+            };
+            world.cfg = cfg;
             "Configs."
         }
         "access" => {

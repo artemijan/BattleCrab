@@ -9,6 +9,7 @@ use crate::game_loop::quests;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::space::zones;
 use crate::game_loop::testutils::story::{PLAYER, SPOT, appear, give_quest, strike, ti_world};
+use commons::number::ToNumber;
 use data::model::components::player::{AdminFlags, AdminVisuals};
 
 const Q833: &str = "Q00833_DevilsTreasureTauti";
@@ -37,7 +38,7 @@ fn tavern() -> (World, Vec<Rx>, i32) {
     let (x, y, z) = BY_THE_CRYSTAL;
     for (n, &id) in party().iter().enumerate() {
         if id != PLAYER {
-            all.push(ingame_player(&mut world, 1 + n as u32, id, x, y, z));
+            all.push(ingame_player(&mut world, 1 + n.to_u32(), id, x, y, z));
             set_level(&mut world, id, 100);
         }
         stand(&mut world, id, (x, y, z));

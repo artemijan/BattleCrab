@@ -2,6 +2,7 @@
 
 use super::effect::Cx;
 use crate::model::skill;
+use commons::number::ToNumber;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx { xml_name, .. } = cx;
@@ -11,7 +12,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TargetMe" => vec![skill::effects::SkillEffect::TargetMe],
         "TargetMeProbability" => {
             vec![skill::effects::SkillEffect::TargetMeProbability {
-                chance: param("chance").unwrap_or(100.0) as i32,
+                chance: param("chance").unwrap_or(100.0).to_i32(),
             }]
         }
         "TargetCancel" => {

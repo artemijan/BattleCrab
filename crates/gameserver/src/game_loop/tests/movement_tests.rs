@@ -1677,3 +1677,17 @@ fn a_low_level_player_cannot_attack_a_cursed_weapon_wielder() {
         &world, 3001, 3002, true
     ));
 }
+
+/// A keyboard step takes the z as it was sent: one off the map is refused,
+/// or the player would stand there.
+#[test]
+fn a_step_off_the_map_is_refused() {
+    let (mut world, ..) = test_world();
+    let mut rx = runner(&mut world);
+    for target in [(500, 0, i32::MAX), (i32::MIN, 0, 0)] {
+        drain(&mut rx);
+        handle_move_to_location(&mut world, 1, &move_body(target, (0, 0, 0), 0));
+        next_packet(&mut rx, server_packets::opcodes::ACTION_FAIL);
+        assert!(!world.objects.has_component::<Movement>(&4001));
+    }
+}

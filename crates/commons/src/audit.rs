@@ -50,7 +50,7 @@ use tracing_appender::rolling::{RollingFileAppender, Rotation};
 
 use crate::config::{IniSection, PropertiesParser};
 use crate::logging::{LineFormat, escape_line};
-use crate::unsigned::ToUnsigned;
+use crate::number::ToNumber;
 
 /// The audit categories, one file each. Names match the Java logger names so
 /// an operator moving from the Java server finds the same filenames.
@@ -134,9 +134,9 @@ impl IniSection for AuditConfig {
         Self {
             enable: p.get_bool("AuditEnable", d.enable),
             directory: p.get_string("AuditDirectory", &d.directory),
-            retention: p.get_int("AuditRetention", d.retention as i32).to_usize(),
+            retention: p.get_int("AuditRetention", d.retention.to_i32()).to_usize(),
             queue_capacity: p
-                .get_int("AuditQueueCapacity", d.queue_capacity as i32)
+                .get_int("AuditQueueCapacity", d.queue_capacity.to_i32())
                 .max(1)
                 .to_usize(),
         }

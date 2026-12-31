@@ -14,7 +14,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::helpers::{self, client_for_player, player_name_or_empty, send_message};
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::social::PartyRef;
 use data::model::components::social::PendingPartnerRequest;

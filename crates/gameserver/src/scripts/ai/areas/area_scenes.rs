@@ -12,7 +12,7 @@ use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::siege::next_siege_millis;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const NPC_SHOUT: i32 = 23;
 

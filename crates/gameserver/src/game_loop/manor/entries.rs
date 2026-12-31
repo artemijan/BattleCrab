@@ -1,6 +1,7 @@
 //! The `ex_show`_* packet entry builders for seeds and crops.
 
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::manor_data::Seed;
 use network::server_packets::{self, CropSetting, ManorSettingEntry, SeedSetting};
 
@@ -31,11 +32,7 @@ impl Setup for CropSetting {
 
     fn set_by_owner(world: &World, castle_id: i32, id: i32, next: bool) -> Option<Self> {
         let set = world.manor.crop_procure_for(castle_id, id, next)?;
-        Some((
-            set.start_amount,
-            set.price,
-            set.reward_type.cast_unsigned() as u8,
-        ))
+        Some((set.start_amount, set.price, set.reward_type.to_u8()))
     }
 }
 
@@ -60,10 +57,10 @@ pub(super) fn setting_entries<T: Setup>(
                 level: seed.level,
                 reward1_item_id: seed.reward1,
                 reward2_item_id: seed.reward2,
-                limit: limit * rate,
+                limit: limit.saturating_mul(rate),
                 reference_price: price,
-                min_price: (f64::from(price) * 0.6) as i32,
-                max_price: price * 10,
+                min_price: (f64::from(price) * 0.6).to_i32(),
+                max_price: price.saturating_mul(10),
                 current: T::set_by_owner(world, castle_id, item_id, false),
                 next: T::set_by_owner(world, castle_id, item_id, true),
             }
@@ -121,7 +118,7 @@ pub(super) fn crop_info_entries(
                 amount: cp.amount,
                 start_amount: cp.start_amount,
                 price: cp.price,
-                reward: cp.reward_type.cast_unsigned() as u8,
+                reward: cp.reward_type.to_u8(),
                 seed_level: seed.map_or(0, |s| s.level),
                 reward1_item_id: seed.map_or(0, |s| s.reward1),
                 reward2_item_id: seed.map_or(0, |s| s.reward2),
@@ -152,9 +149,6 @@ pub(super) fn default_entries(world: &World) -> Vec<server_packets::ManorDefault
 }
 
 pub(super) fn reference_price(world: &World, item_id: i32) -> i32 {
-    world
-        .data
-        .item_data
-        .get(item_id)
-        .map_or(1, |t| t.price as i32)
+    let template = world.data.item_data.get(item_id);
+    template.map_or(1, |t| t.price.to_i32())
 }

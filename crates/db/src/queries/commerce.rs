@@ -33,7 +33,7 @@ pub(crate) async fn load_item_auctions(
         .unwrap_or_default()
         .into_iter()
         .filter_map(|row| {
-            let state = AuctionState::from_state_id(row.auction_state_id as i8)?;
+            let state = AuctionState::from_state_id(i8::try_from(row.auction_state_id).ok()?)?;
             Some(ItemAuction::new(
                 row.auction_id,
                 row.instance_id,

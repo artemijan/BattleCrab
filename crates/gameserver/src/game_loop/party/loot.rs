@@ -13,7 +13,7 @@ use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::social::PartyRef;
 use data::model::party::LootChangeRequest;
 use data::model::party::LootRule;
@@ -263,8 +263,8 @@ pub(crate) fn distribute_item(
             return;
         }
         let n = in_range.len();
-        let base_share = count / n as i64;
-        let remainder = (count % n as i64).to_usize();
+        let base_share = count / n.to_i64();
+        let remainder = (count % n.to_i64()).to_usize();
         let first = if remainder > 0 {
             world.roll_index(n)
         } else {

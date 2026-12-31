@@ -8,6 +8,7 @@
 //! and the game thread pays nothing while nobody is looking.
 
 use commons::monitor::clients::ClientRecord;
+use commons::number::ToNumber;
 use serde_json::{Map, Value, json};
 
 use crate::game_loop::channel::MonitorRequest;
@@ -165,9 +166,9 @@ fn character_details(world: &World, object_id: i32) -> Option<Value> {
         "pvpKills": p.pvp_kills,
         "pkKills": p.pk_kills,
         "position": position.map(|pos| json!({ "x": pos.x, "y": pos.y, "z": pos.z })),
-        "hp": vitals.map(|v| json!({ "cur": v.cur_hp as i64, "max": v.max_hp })),
-        "mp": vitals.map(|v| json!({ "cur": v.cur_mp as i64, "max": v.max_mp })),
-        "cp": cp.map(|v| json!({ "cur": v.cur_cp as i64, "max": v.max_cp })),
+        "hp": vitals.map(|v| json!({ "cur": v.cur_hp.to_i64(), "max": v.max_hp })),
+        "mp": vitals.map(|v| json!({ "cur": v.cur_mp.to_i64(), "max": v.max_mp })),
+        "cp": cp.map(|v| json!({ "cur": v.cur_cp.to_i64(), "max": v.max_cp })),
         "dead": vitals.is_some_and(|v| v.dead),
     }))
 }

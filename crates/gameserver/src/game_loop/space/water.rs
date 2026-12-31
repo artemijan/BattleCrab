@@ -17,7 +17,7 @@
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::space::WaterTask;
 use data::model::components::stats::Vitals;
@@ -62,7 +62,9 @@ pub(crate) fn breath_ms(world: &World, object_id: i32) -> u64 {
         .map_or(base_breath, |mods| {
             data::model::stat_finalize::finalize(mods, Stat::Breath, base_breath)
         });
-    ((BREATH_BASE_MS as f64 * percent / 100.0) as i32).to_u64()
+    (BREATH_BASE_MS.to_f64() * percent / 100.0)
+        .to_i32()
+        .to_u64()
 }
 
 /// The 1 s period of `scheduleAtFixedRate(…, timeinwater, 1000)`, in game ticks.
@@ -107,7 +109,7 @@ pub(crate) fn start_water_task(world: &mut World, object_id: i32) {
     send_to_player(
         world,
         object_id,
-        server_packets::setup_gauge(object_id, GAUGE_CYAN, breath as i32),
+        server_packets::setup_gauge(object_id, GAUGE_CYAN, breath.to_i32()),
     );
 }
 
@@ -161,7 +163,7 @@ pub(crate) fn drown_tick(world: &mut World) {
             world,
             oid,
             sm_ids::YOU_HAVE_TAKEN_S1_DAMAGE_BECAUSE_YOU_WERE_UNABLE_TO_BREATHE,
-            &[SmParam::Int(reduce_hp as i32)],
+            &[SmParam::Int(reduce_hp.to_i32())],
         );
     }
 }

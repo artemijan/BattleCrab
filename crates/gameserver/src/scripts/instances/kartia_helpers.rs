@@ -20,7 +20,7 @@
 use crate::game_loop::helpers::is_playable;
 use crate::game_loop::npc::{npc_id_of, npc_template};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::instance_data::TemplateParam;
 
 pub const NAME: &str = "KartiaHelpers";
@@ -223,7 +223,7 @@ fn heal(ctx: &mut QuestCtx, world: i32) {
         // `(percent < 80) && (percent > 1)` on the whole-number
         // `getCurrentHpPercent`: a friend at 1% or less is not healed.
         .filter(|&o| {
-            let percent = (ctx.hp_fraction_of(o) * 100.0) as i32;
+            let percent = (ctx.hp_fraction_of(o) * 100.0).to_i32();
             !ctx.is_oid_dead(o) && percent < 80 && percent > 1
         })
         .collect();
@@ -282,7 +282,7 @@ fn use_skill(ctx: &mut QuestCtx, world: i32, role: Role) {
     if skills.is_empty() {
         return;
     }
-    let pick = (ctx.roll(skills.len() as i32 + 1) - 1).to_usize();
+    let pick = (ctx.roll(skills.len().to_i32() + 1) - 1).to_usize();
     let (key, line) = skills[pick];
     let Some(&TemplateParam::Skill(id, level)) = ctx.instance_template_param(world, key) else {
         return;

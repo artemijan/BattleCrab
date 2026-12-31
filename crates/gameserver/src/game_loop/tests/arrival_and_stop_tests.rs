@@ -5,6 +5,7 @@
 use super::*;
 use crate::game_loop::combat::target::npc_chat::interact_with_npc;
 use crate::game_loop::space::position;
+use commons::number::ToNumber;
 use data::model::components::combat::QueuedAction;
 use data::model::components::space::{Following, MoveToPawnState, PathWait, RegionCell};
 use data::model::movement::{GeoPath, MoveData};
@@ -236,10 +237,10 @@ fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
             break;
         }
         acc += dx * fraction;
-        assert_eq!(x, acc as i32, "tick {ticks}");
+        assert_eq!(x, acc.to_i32(), "tick {ticks}");
         assert!(world.objects.has_component::<Movement>(&ME));
     }
-    let linear = ((3000.0 / speed).ceil() as i64).cast_unsigned();
+    let linear = (3000.0 / speed).ceil().to_u64();
     assert!(
         ticks < linear,
         "{ticks} ticks, the plain walk takes {linear}"

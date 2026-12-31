@@ -10,7 +10,7 @@
 //! automatically" loop does.
 
 use crate::model::inventory::PaperdollSlot;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use commons::util::lookup;
 use rustc_hash::FxHashMap;
 
@@ -254,7 +254,7 @@ impl PlayerTemplateData {
     pub fn load_from(file_path: &str) -> Self {
         Self::load_from_with(
             file_path,
-            crate::experience::DIST_PLAYER_MAXIMUM_LEVEL as u8,
+            crate::experience::DIST_PLAYER_MAXIMUM_LEVEL.to_u8(),
         )
     }
 
@@ -512,7 +512,7 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
 /// value`), the regen tables as `double[]`; every value read back is the
 /// float's.
 fn as_float(v: f64) -> f64 {
-    f64::from(v as f32)
+    f64::from(v.to_f32())
 }
 
 /// Java's "Generate missing stats automatically" loop, run when a template's
@@ -520,7 +520,7 @@ fn as_float(v: f64) -> f64 {
 fn generate_missing_levels(t: &mut PlayerTemplate, mut level: usize, max_level: usize) {
     while level >= 2 && level + 1 < max_level {
         level += 1;
-        let l = level as f64;
+        let l = level.to_f64();
         let grow = |m1: f64| f64::midpoint((m1 * l) / (l - 1.0), (m1 * (l + 1.0)) / (l - 1.0));
         t.hp_table[level] = as_float(grow(t.hp_table[level - 1]));
         t.mp_table[level] = as_float(grow(t.mp_table[level - 1]));

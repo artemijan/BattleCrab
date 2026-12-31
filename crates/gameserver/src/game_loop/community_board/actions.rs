@@ -11,6 +11,7 @@ use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::inventory::Inventory;
 use network::server_packets as sp;
@@ -152,7 +153,16 @@ pub(super) fn do_buff(world: &mut World, client_id: u32, object_id: i32, command
         .split_last()
         .map_or((None, [].as_slice()), |(p, b)| (Some(*p), b));
 
-    let price = world.cfg.community_board.buff_price * buffs.len() as i64;
+    // The client names how many buffs; a price that wraps would be free.
+    let Some(price) = world
+        .cfg
+        .community_board
+        .buff_price
+        .checked_mul(buffs.len().to_i64())
+    else {
+        send_message(world, client_id, "Not enough currency!");
+        return;
+    };
     if !charge(world, client_id, object_id, price) {
         return;
     }

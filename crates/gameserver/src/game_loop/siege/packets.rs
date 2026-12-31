@@ -17,6 +17,7 @@ use crate::game_loop::helpers::send_sm_bare_to_client as send_sm_to;
 use crate::game_loop::helpers::send_sm_to_client;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::siege::SiegeClanType;
 use db::DbCommand;
@@ -203,12 +204,12 @@ pub(crate) fn send_siege_info(
     let hour_options: Vec<i32> = if can_set_time && can_pick_siege_time(world, castle_id) {
         siege_hour_options(world, siege_date)
             .into_iter()
-            .map(|at| (at / 1000) as i32)
+            .map(|at| (at / 1000).to_i32())
             .collect()
     } else {
         Vec::new()
     };
-    let siege_date_secs = (siege_date / 1000) as i32;
+    let siege_date_secs = (siege_date / 1000).to_i32();
 
     let pkt = server_packets::siege_info(
         castle_id,
@@ -218,7 +219,7 @@ pub(crate) fn send_siege_info(
         owner_leader,
         owner_ally_id,
         owner_ally_name,
-        (now_millis / 1000) as i32,
+        (now_millis / 1000).to_i32(),
         siege_date_secs,
         &hour_options,
     );

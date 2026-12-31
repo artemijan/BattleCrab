@@ -9,6 +9,7 @@ use crate::game_loop::space::instances;
 use crate::game_loop::testutils::story::{
     MATE, PLAYER, complete, guild_points, kill, mate_on, new_day, npc_here, open_chat, ti_world,
 };
+use commons::number::ToNumber;
 use data::model::components::player::AdminFlags;
 use data::model::components::social::Quests;
 
@@ -162,7 +163,7 @@ fn solo_labyrinth() {
     assert!(!door_open(&world, id, DOORS[2]));
     assert!(monsters(&world, id) <= 16);
     pass_with_sweeps(&mut world, 2);
-    assert_eq!(alive(&world, id, TROOP).len() as i64, survivors);
+    assert_eq!(alive(&world, id, TROOP).len().to_i64(), survivors);
     assert_eq!(flags(&world, zellaka), (true, true));
     pass_with_sweeps(&mut world, 75);
     assert_eq!(flags(&world, zellaka), (false, false), "awake");

@@ -2,6 +2,7 @@
 //! corpse decay.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// `Pet.deathPenalty` → `PlayableStat.addExp(-lost)`: the level follows the
 /// exp down, and `restoreExp` brings it back.
@@ -41,7 +42,7 @@ fn resurrection_restores_a_share_of_the_lost_experience_once() {
             pet_restore_exp(&mut world, pet_oid, power);
             assert_eq!(
                 pet_exp(&world, pet_oid) - after_death,
-                (lost as f64 * share).round() as i64,
+                (lost.to_f64() * share).round().to_i64(),
                 "{power} %, {revive} revive"
             );
         }

@@ -25,7 +25,7 @@
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use network::server_packets::sm_ids;
 

@@ -12,6 +12,7 @@
 //! `//gmviewinfo` uses.
 
 use commons::network::Opcode;
+use commons::number::ToNumber;
 
 use super::{PAPERDOLL_ORDER, opcodes};
 use data::GameData;
@@ -69,11 +70,11 @@ pub fn gm_view_character_info(
     w.write_i32(base.luc);
     w.write_i32(base.cha);
     w.write_i32(vitals.max_hp);
-    w.write_i32(vitals.cur_hp as i32);
+    w.write_i32(vitals.cur_hp.to_i32());
     w.write_i32(vitals.max_mp);
-    w.write_i32(vitals.cur_mp as i32);
+    w.write_i32(vitals.cur_mp.to_i32());
     w.write_i64(p.sp);
-    w.write_i32(load.0 as i32);
+    w.write_i32(load.0.to_i32());
     w.write_i32(load.1);
     w.write_i32(p.pk_kills);
     for slot in PAPERDOLL_ORDER {
@@ -88,15 +89,15 @@ pub fn gm_view_character_info(
         w.write_i32(o1);
         w.write_i32(o2);
     }
-    w.write_u8(slots.0 as u8);
+    w.write_u8(slots.0.to_u8());
     w.write_u8(u8::from(slots.1));
     w.write_i32(0);
     w.write_i16(0);
     crate::user_info::write_combat_stats(&mut w, combat);
-    w.write_i32(combat.m_def as i32);
+    w.write_i32(combat.m_def.to_i32());
     w.write_i32(combat.magic_evasion);
     w.write_i32(combat.magic_accuracy);
-    w.write_i32(combat.m_crit_hit as i32);
+    w.write_i32(combat.m_crit_hit.to_i32());
     w.write_i32(i32::from(v.pvp_flag));
     w.write_i32(p.reputation);
     // `round(getRunSpeed() / _moveMultiplier)` and friends — the same four the
@@ -128,21 +129,19 @@ pub fn gm_view_character_info(
     w.write_u8(u8::from(skills.0.contains_key(&172)));
     w.write_i32(p.pk_kills);
     w.write_i32(p.pvp_kills);
-    w.write_i16(p.rec_left as i16);
-    w.write_i16(p.rec_have as i16);
+    w.write_short(p.rec_left);
+    w.write_short(p.rec_have);
     w.write_i32(p.class_id);
     w.write_i32(0); // unused: the client reads this int and drops it
     w.write_i32(pvitals.max_cp);
-    w.write_i32(pvitals.cur_cp as i32);
+    w.write_i32(pvitals.cur_cp.to_i32());
     // From here to the pledge type the client reads the fields `CharInfo`
     // has, in its order. Java writes others of the same sizes (running, a
     // literal 321, pledge class, then name and title colour at the end).
-    w.write_u8(if p.is_mounted() {
+    w.write_byte(if p.is_mounted() {
         0
     } else {
-        inventory
-            .paperdoll_enchant_level(PaperdollSlot::RHand)
-            .cast_unsigned() as u8
+        inventory.paperdoll_enchant_level(PaperdollSlot::RHand)
     }); // the weapon's enchant glow
     w.write_u8(p.team);
     // The large crest's place. Clients released before 2026-12-27 read the
@@ -155,12 +154,14 @@ pub fn gm_view_character_info(
     w.write_i32(p.pledge_type);
     // `getAttackElement` and its value, then the six defences.
     let attack_element = data::model::attributes::attack_element(v.mods);
-    w.write_i16(attack_element.map_or(-2, |el| el.index() as i16));
-    w.write_i16(attack_element.map_or(0, |el| {
+    w.write_i16(attack_element.map_or(-2, |el| el.index().to_i16()));
+    w.write_short(attack_element.map_or(0, |el| {
         data::model::attributes::element_value(v.mods, el, false, 0.0)
-    }) as i16);
+    }));
     for el in data::model::stats::Element::ALL {
-        w.write_i16(data::model::attributes::element_value(v.mods, el, true, 0.0) as i16);
+        w.write_short(data::model::attributes::element_value(
+            v.mods, el, true, 0.0,
+        ));
     }
     w.write_i32(p.fame);
     w.write_i32(p.vitality_points);
@@ -185,7 +186,7 @@ pub fn gm_henna_info(
         w.write_i16(v);
     }
     w.write_i32(3); // slots
-    w.write_i32(dye_ids.len() as i32);
+    w.write_i32(dye_ids.len().to_i32());
     for &id in dye_ids {
         w.write_i32(id);
         w.write_i32(1);
@@ -201,11 +202,11 @@ pub fn gm_henna_info(
 pub fn gm_view_skill_info(name: &str, skills: &[crate::enter_world::SkillListRow]) -> Vec<u8> {
     let mut w = opcodes::GM_VIEW_SKILL_INFO.writer();
     w.write_string(name);
-    w.write_i32(skills.len() as i32);
+    w.write_i32(skills.len().to_i32());
     for row in skills {
         w.write_i32(i32::from(row.passive));
-        w.write_i16(row.level as i16);
-        w.write_i16(row.sub_level as i16);
+        w.write_short(row.level);
+        w.write_short(row.sub_level);
         w.write_i32(row.id);
         w.write_i32(0);
         // `isDisabled && skill.isClanSkill()`.
@@ -221,7 +222,7 @@ pub fn gm_view_skill_info(name: &str, skills: &[crate::enter_world::SkillListRow
 pub fn gm_view_quest_info(name: &str, quests: &[(i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::GM_VIEW_QUEST_INFO.writer();
     w.write_string(name);
-    w.write_i16(quests.len() as i16);
+    w.write_i16(quests.len().to_i16());
     for &(id, cond) in quests {
         w.write_i32(id);
         w.write_i32(cond);
@@ -252,8 +253,8 @@ pub fn gm_view_warehouse_withdraw_list(
         .filter_map(|i| data.item_data.get(i.item_id).map(|t| (i, t)))
         .collect();
     if send_type == 2 {
-        w.write_i32(listed.len() as i32);
-        w.write_i32(listed.len() as i32);
+        w.write_i32(listed.len().to_i32());
+        w.write_i32(listed.len().to_i32());
         for (item, template) in listed {
             super::super::enter_world::write_item_row(&mut w, item, template, false, owner);
             w.write_i32(item.object_id);
@@ -261,7 +262,7 @@ pub fn gm_view_warehouse_withdraw_list(
     } else {
         w.write_string(name);
         w.write_i64(adena);
-        w.write_i32(listed.len() as i32);
+        w.write_i32(listed.len().to_i32());
     }
     w.into_bytes()
 }

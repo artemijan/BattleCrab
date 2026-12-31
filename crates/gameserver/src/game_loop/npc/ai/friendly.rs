@@ -20,6 +20,7 @@ use crate::game_loop::combat;
 use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::combat::Casting;
 use data::model::components::space::Movement;
 use data::model::npc::{AggroList, NpcAi, NpcIntention};
@@ -154,8 +155,8 @@ fn think_attack(world: &mut World, npc_oid: i32) {
     }
 
     let (dx, dy) = (f64::from(target.x - me.x), f64::from(target.y - me.y));
-    let dist2 = (dx * dx + dy * dy).sqrt() as i32 - collision as i32;
-    let mut range = me.atk_range + combined as i32;
+    let dist2 = (dx * dx + dy * dy).sqrt().to_i32() - collision.to_i32();
+    let mut range = me.atk_range + combined.to_i32();
     let target_moving = world.objects.has_component::<Movement>(&target_oid);
     if target_moving {
         range += 50;

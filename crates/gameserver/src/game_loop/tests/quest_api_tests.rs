@@ -4,6 +4,7 @@
 //! `"cond"` form of `getRandomPartyMember` and `Npc.dropItem`.
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::{npc, quests};
 use data::item_data::ADENA_ID;
@@ -55,13 +56,13 @@ impl quests::QuestScript for ApiScript {
                 ctx.start_quest();
             }
             "take" => {
-                ctx.take_items(arg(1) as i32, arg(2));
+                ctx.take_items(arg(1).to_i32(), arg(2));
             }
-            "reward" => ctx.reward_items(arg(1) as i32, arg(2)),
+            "reward" => ctx.reward_items(arg(1).to_i32(), arg(2)),
             "rand" => {
-                ctx.give_item_randomly(arg(1) as i32, arg(2), 0, 1.0, false);
+                ctx.give_item_randomly(arg(1).to_i32(), arg(2), 0, 1.0, false);
             }
-            "drop" => ctx.drop_item_from_npc(arg(1) as i32, arg(2)),
+            "drop" => ctx.drop_item_from_npc(arg(1).to_i32(), arg(2)),
             "timer" => ctx.start_quest_timer("tick", 500),
             "cancel" => ctx.cancel_quest_timer("tick"),
             _ => {}

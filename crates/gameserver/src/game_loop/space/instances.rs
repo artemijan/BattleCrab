@@ -9,7 +9,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::instance_data::{ExitType, ReenterType};
 use data::model::components::space::{
     InstanceDoorOpen, InstanceId, InstanceSpawn, Position, RegionCell,
@@ -193,7 +193,7 @@ fn end_in(world: &mut World, instance_id: i32, ticks: u64) {
         destroy(world, instance_id);
         return;
     }
-    send_world_destroy_message(world, instance_id, ticks.div_ceil(600) as i32);
+    send_world_destroy_message(world, instance_id, ticks.div_ceil(600).to_i32());
     let lead = if ticks <= 5 * 600 { 600 } else { 5 * 600 };
     world.scheduler.schedule(
         tick + ticks - lead,
@@ -941,7 +941,7 @@ fn enter_group(
     template: &data::instance_data::InstanceTemplate,
     player: i32,
 ) -> Option<Vec<i32>> {
-    let mask = group_mask(template, world.cfg.character.alt_party_max_members as i32);
+    let mask = group_mask(template, world.cfg.character.alt_party_max_members.to_i32());
     if mask == 0 {
         return None;
     }
@@ -1158,7 +1158,7 @@ fn group_condition_holds(
     use crate::game_loop::party::command_channel::{cc_id_of_party, party_id_of};
     let party = party_id_of(world, group[0]);
     let channel = || party.and_then(|p| cc_id_of_party(world, p));
-    let size = group.len() as i32;
+    let size = group.len().to_i32();
     match c.kind.as_str() {
         "Party" => party.is_some(),
         "CommandChannel" => channel().is_some(),
@@ -1260,7 +1260,7 @@ pub(crate) fn instance_times_left(world: &mut World, player: i32) -> Vec<(i32, i
     let now = world.now_millis();
     all_instance_times(world, player)
         .into_iter()
-        .map(|(id, end)| (id, ((end - now) / 1000) as i32))
+        .map(|(id, end)| (id, ((end - now) / 1000).to_i32()))
         .collect()
 }
 

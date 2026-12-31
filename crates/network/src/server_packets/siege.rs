@@ -3,6 +3,7 @@
 
 use super::opcodes;
 use commons::network::{Opcode, PacketWriter};
+use commons::number::ToNumber;
 
 /// Build the `SiegeInfo` window. `can_set_time` is Java's
 /// `(ownerId == player.getClanId()) && player.isClanLeader()`. When
@@ -46,7 +47,7 @@ pub fn siege_info(
     } else {
         // `Config.SIEGE_HOUR_LIST`: the owner picks from these siege times.
         w.write_i32(0);
-        w.write_i32(hour_options.len() as i32);
+        w.write_i32(hour_options.len().to_i32());
         for &secs in hour_options {
             w.write_i32(secs);
         }
@@ -62,8 +63,8 @@ fn write_roster_header(w: &mut PacketWriter, castle_id: i32, clans: usize) {
     w.write_i32(0); // unused: the client reads this int and drops it
     w.write_i32(1); // pages
     w.write_i32(0); // this page, from 0
-    w.write_i32(clans as i32); // unused
-    w.write_i32(clans as i32);
+    w.write_i32(clans.to_i32()); // unused
+    w.write_i32(clans.to_i32());
 }
 
 /// The opening of a clan's row on either roster.

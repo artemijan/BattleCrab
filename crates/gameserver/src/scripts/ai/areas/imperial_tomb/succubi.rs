@@ -3,7 +3,7 @@
 //! every few seconds, and what they say at the end.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 struct Succubus {
     npc: i32,

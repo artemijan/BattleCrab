@@ -3,6 +3,7 @@
 
 use super::admin_player_commands_tests::{GM, PL, gm_and_player};
 use super::*;
+use commons::number::ToNumber;
 
 use data::enums::UserInfoType;
 use data::model::components::skills::ClanSkills;
@@ -20,7 +21,7 @@ fn user_info_mask(pkt: &[u8]) -> ([u8; 3], i32) {
 fn a_partial_user_info_carries_only_its_blocks() {
     let (world, _db, _gm, _pl) = gm_and_player();
     let v = crate::game_loop::character::player_info::player_view(&world, PL).unwrap();
-    let title_units = v.p.title.encode_utf16().count() as i32;
+    let title_units = v.p.title.encode_utf16().count().to_i32();
     let pkt = network::user_info::user_info_of(
         &v,
         &world.data,
@@ -31,7 +32,7 @@ fn a_partial_user_info_carries_only_its_blocks() {
     let (mask, size) = user_info_mask(&pkt);
     assert_eq!(mask, [0x00, 0x01, 0x00]);
     assert_eq!(size, 5 + 32 + title_units * 2, "a doubled type counts once");
-    assert_eq!(pkt.len() as i32, 9 + size);
+    assert_eq!(pkt.len().to_i32(), 9 + size);
 
     let full = network::user_info::user_info(&v, &world.data, &world.cfg.character, 0);
     assert_eq!(user_info_mask(&full).0, [0xFF, 0xFF, 0xFE]);

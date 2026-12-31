@@ -5,6 +5,7 @@ use commons::network::{
     Field::{I32, U8},
     Opcode,
 };
+use commons::number::ToNumber;
 
 use crate::enums::{AccountKickedReason, LoginFailReason, PlayFailReason};
 use crate::session::SessionKey;
@@ -46,30 +47,27 @@ pub fn server_list<S: std::hash::BuildHasher>(
     chars_on_servers: Option<&std::collections::HashMap<i32, i32, S>>,
 ) -> Vec<u8> {
     let mut w = 0x04_u8.writer();
-    w.write_u8(servers.len() as u8);
-    w.write_u8(last_server.cast_unsigned() as u8);
+    // The count is one byte.
+    let servers = &servers[..servers.len().min(255)];
+    w.write_u8(servers.len().to_u8());
+    w.write_byte(last_server);
     for s in servers {
         w.write_u8(s.server_id);
         w.write_bytes(&s.ip);
         w.write_i32(s.port);
         w.write_u8(s.age_limit);
         w.write_u8(u8::from(s.pvp));
-        w.write_i16(s.current_players as i16);
-        w.write_i16(s.max_players as i16);
+        w.write_i16(s.current_players.cast_signed());
+        w.write_i16(s.max_players.cast_signed());
         w.write_u8(u8::from(s.up));
         w.write_i32(s.server_type);
         w.write_u8(u8::from(s.brackets));
     }
-    w.write_i16(0xA4u16 as i16); // unknown
+    w.write_i16(0xA4u16.cast_signed()); // unknown
     if let Some(chars) = chars_on_servers {
         for s in servers {
             w.write_u8(s.server_id);
-            w.write_u8(
-                chars
-                    .get(&i32::from(s.server_id))
-                    .unwrap_or(&0)
-                    .cast_unsigned() as u8,
-            );
+            w.write_byte(*chars.get(&i32::from(s.server_id)).unwrap_or(&0));
         }
     }
     w.into_bytes()

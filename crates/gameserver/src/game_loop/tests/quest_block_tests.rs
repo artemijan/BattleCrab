@@ -9,7 +9,7 @@ use crate::game_loop::space::instances::instance_of_for_test as instance_of;
 use crate::game_loop::testutils::story::{
     PLAYER, RAID, SPOT, complete, give_quest, kill, npc_here, raid, stand_at, strike, ti_world,
 };
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const NOBLESSE: &str = "Q10369_NoblesseSoulTesting";
 const GOOD_TIME: &str = "Q10376_BloodyGoodTime";
@@ -220,7 +220,7 @@ fn a_lone_vestige_hunter_is_counted_within_party_range() {
 fn the_corpses_give_their_essence_to_those_who_fought() {
     const QUEST: &str = "Q00456_DontKnowDontCare";
     let (mut world, _rx, _) = raid();
-    let home = RAID.len() as u32 + 1;
+    let home = RAID.len().to_u32() + 1;
     for extra in 0..4i32 {
         let oid = 7_950 + extra;
         let _rx = ingame_player(
@@ -242,7 +242,7 @@ fn the_corpses_give_their_essence_to_those_who_fought() {
         let boss_here = npc_here(&mut world, boss);
         strike(&mut world, boss_here, 0.5);
         game_loop::npc::death::npc_do_die(&mut world, boss_here, PLAYER);
-        let body = 32_884 + place as i32;
+        let body = 32_884 + place.to_i32();
         let corpse = living(&world, body)[0];
         crate::game_loop::quests::notify_first_talk(&mut world, 1, PLAYER, corpse, body);
         crate::game_loop::quests::notify_first_talk(&mut world, 2, RAID[1], corpse, body);
@@ -272,7 +272,7 @@ fn learned_abilities_are_the_last_of_the_first_test() {
     const QUEST: &str = "Q10811_ExaltedOneWhoFacesTheLimit";
     let (mut world, _rx) = at_step(99, QUEST, "2");
     for (i, item) in [45_623, 45_624, 45_625, 45_626].into_iter().enumerate() {
-        give_item(&mut world, PLAYER, 91_000 + i as i32, item, 1);
+        give_item(&mut world, PLAYER, 91_000 + i.to_i32(), item, 1);
     }
     crate::game_loop::skills::ability::set_ability_points_used(&mut world, PLAYER, 15);
     crate::game_loop::quests::notify_ability_points_changed(&mut world, PLAYER);
@@ -316,7 +316,7 @@ fn the_four_reports_reach_the_blackbird_clan() {
     const LAST: &str = "Q10837_LookingForTheBlackbirdClanMember";
     let (mut world, _rx) = at_step(101, MAIN, "1");
     for (i, item) in [46_135, 46_136, 46_137].into_iter().enumerate() {
-        give_item(&mut world, PLAYER, 91_000 + i as i32, item, 1);
+        give_item(&mut world, PLAYER, 91_000 + i.to_i32(), item, 1);
     }
     let quests = world.comp_mut::<model::components::social::Quests>(PLAYER);
     let qs = quests.0.entry(LAST.to_string()).or_default();

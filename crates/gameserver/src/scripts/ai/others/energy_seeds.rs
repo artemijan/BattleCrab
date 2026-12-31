@@ -13,7 +13,7 @@ use crate::game_loop::helpers::{instance_of, is_gm};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::sm_ids;
 
 const SCRIPT: &str = "EnergySeeds";
@@ -65,7 +65,7 @@ impl Seed {
 }
 
 pub(crate) fn sod_state(world: &World) -> i32 {
-    global_vars::get_i64(world, STATE_VAR, i64::from(FORTRESS)) as i32
+    global_vars::get_i64(world, STATE_VAR, i64::from(FORTRESS)).to_i32()
 }
 
 /// When the open seed closes, in unix milliseconds.
@@ -849,7 +849,7 @@ fn java_date_string(ms: i64) -> String {
     ];
     let (y, m, d, hh, mm, ss) = commons::util::civil_from_millis(ms);
     // 1970-01-01 was a Thursday.
-    let weekday = DAYS[ms.div_euclid(86_400_000).rem_euclid(7) as usize];
+    let weekday = DAYS[ms.div_euclid(86_400_000).rem_euclid(7).to_usize()];
     let month = MONTHS[(m - 1).clamp(0, 11).to_usize()];
     format!("{weekday} {month} {d:02} {hh:02}:{mm:02}:{ss:02} UTC {y}")
 }

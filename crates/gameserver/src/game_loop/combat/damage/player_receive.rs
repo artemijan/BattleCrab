@@ -9,6 +9,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
+use commons::number::ToNumber;
 use data::model::components::stats::PlayerVitals;
 use data::model::components::stats::Vitals;
 use network::server_packets;
@@ -49,8 +50,9 @@ fn transfer_damage_to_servitor(
     let servitor_hp = world
         .objects
         .get_component::<Vitals>(&servitor)
-        .map_or(0, |v| v.cur_hp as i32);
-    let transferred = (((damage as i32) * (percent as i32)) / 100).min(servitor_hp - 1);
+        .map_or(0, |v| v.cur_hp.to_i32());
+    let transferred =
+        helpers::whole_percent(damage.to_i32(), percent.to_i32()).min(servitor_hp - 1);
     if transferred <= 0 {
         return (damage, 0);
     }
@@ -88,7 +90,7 @@ fn mana_shield(world: &mut World, player_oid: i32, damage: f64) -> Option<f64> {
         data::model::stats::Stat::ManaShieldPercent,
         0.0,
     );
-    let share = (damage as i32).wrapping_mul(percent as i32) / 100;
+    let share = helpers::whole_percent(damage.to_i32(), percent.to_i32());
     if share <= 0 {
         return Some(damage);
     }
@@ -118,7 +120,7 @@ fn mana_shield(world: &mut World, player_oid: i32, damage: f64) -> Option<f64> {
         world,
         player_oid,
         sm_ids::ARCANE_SHIELD_DECREASED_YOUR_MP_BY_S1_INSTEAD_OF_HP,
-        &[SmParam::Int(mp_damage as i32)],
+        &[SmParam::Int(mp_damage.to_i32())],
     );
     None
 }
@@ -185,7 +187,8 @@ pub(super) fn transfer_damage_to_player(
         .objects
         .get_component::<Vitals>(&caster)
         .map_or(0.0, |v| v.cur_hp);
-    let transfer = ((damage as i32).wrapping_mul(percent as i32) / 100).min(caster_hp as i32 - 1);
+    let transfer =
+        helpers::whole_percent(damage.to_i32(), percent.to_i32()).min(caster_hp.to_i32() - 1);
     if transfer <= 0 {
         return damage;
     }
@@ -198,7 +201,8 @@ pub(super) fn transfer_damage_to_player(
                 d <= 1000.0 + collision_radius(world, m) + collision_radius(world, caster)
             })
         })
-        .count() as i32;
+        .count()
+        .to_i32();
     let mut hp_damage = transfer;
     // `(attacker.isPlayable() || attacker.isFakePlayer()) && caster.getCurrentCp() > 0`.
     if (helpers::is_playable(world, attacker_oid)
@@ -208,7 +212,7 @@ pub(super) fn transfer_damage_to_player(
     {
         let cp = pv.cur_cp.min(f64::from(transfer));
         pv.cur_cp -= cp;
-        hp_damage -= cp as i32;
+        hp_damage -= cp.to_i32();
         crate::game_loop::skills::effects::broadcast_vitals(world, caster);
     }
     let share = if !in_party {
@@ -416,7 +420,7 @@ pub(crate) fn player_receive_damage_ex(
         } else {
             died = super::cut_hp(&mut vitals, remaining, undying);
         }
-        (pvitals.cur_cp as i32, vitals.cur_hp as i32)
+        (pvitals.cur_cp.to_i32(), vitals.cur_hp.to_i32())
     };
     // Java notifies the listener async; it runs here, before the pools go
     // out below.
@@ -425,11 +429,11 @@ pub(crate) fn player_receive_damage_ex(
         let cp = world
             .objects
             .get_component::<PlayerVitals>(&player_oid)
-            .map_or(cp_after, |p| p.cur_cp as i32);
+            .map_or(cp_after, |p| p.cur_cp.to_i32());
         let hp = world
             .objects
             .get_component::<Vitals>(&player_oid)
-            .map_or(hp_after, |v| v.cur_hp as i32);
+            .map_or(hp_after, |v| v.cur_hp.to_i32());
         (cp, hp)
     } else {
         (cp_after, hp_after)
@@ -447,7 +451,7 @@ pub(crate) fn player_receive_damage_ex(
     //
     // `if ((fullValue > 0) && !isDOT)`: a poison tick or a fully transferred
     // hit says nothing. The line carries the damage pop-up over the victim.
-    let full_value = full_value as i32;
+    let full_value = full_value.to_i32();
     let announce = attacker_is_other && full_value > 0 && !hit.dot;
     if let Some(client_id) = helpers::client_for_player(world, player_oid).filter(|_| announce) {
         let attacker_name = attacker_display_name(world, attacker_oid);

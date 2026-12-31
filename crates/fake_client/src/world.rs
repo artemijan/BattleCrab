@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use commons::network::PacketReader;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use crate::opcodes;
 

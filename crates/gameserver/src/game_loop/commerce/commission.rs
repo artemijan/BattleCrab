@@ -13,7 +13,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::items::item_lock;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::item_data::template::ItemTemplate;
 use data::model::commission::{self as model, CommissionItem};
@@ -72,7 +72,7 @@ fn line<'a>(world: &'a World, c: &'a CommissionItem) -> Option<CommissionLine<'a
         commission_id: c.commission_id,
         price_per_unit: c.price_per_unit,
         duration_days: c.duration_days,
-        end_seconds: (c.end_millis() / 1000) as i32,
+        end_seconds: (c.end_millis() / 1000).to_i32(),
         // `new ItemInfo(item)` at listing: the visual id the seller answers.
         item: crate::game_loop::items::conditions::with_owner_visual(world, c.owner_id, c.item),
         template: world.data.item_data.get(c.item.item_id)?,
@@ -311,14 +311,14 @@ pub(crate) fn handle_list(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    let now = (commons::util::now_millis() / 1000) as i32;
+    let now = (commons::util::now_millis() / 1000).to_i32();
     let chunks = lines.len().div_ceil(model::MAX_CHUNK_SIZE);
     // Java sends the chunks last first.
     for i in (0..chunks).rev() {
         let pkt = sp::ex_response_commission_list(
             sp::COMMISSION_LIST_AUCTIONS,
             now,
-            i as i32,
+            i.to_i32(),
             &lines,
             i * model::MAX_CHUNK_SIZE,
         );
@@ -360,7 +360,7 @@ pub(crate) fn handle_registered_item(world: &mut World, client_id: u32, _body: &
     let pkt = if lines.is_empty() {
         sp::ex_response_commission_list(sp::COMMISSION_LIST_PLAYER_AUCTIONS_EMPTY, 0, 0, &[], 0)
     } else {
-        let now = (commons::util::now_millis() / 1000) as i32;
+        let now = (commons::util::now_millis() / 1000).to_i32();
         sp::ex_response_commission_list(sp::COMMISSION_LIST_PLAYER_AUCTIONS, now, 0, &lines, 0)
     };
     send(world, client_id, pkt);
@@ -478,15 +478,19 @@ fn register_item(
         );
         return;
     }
-    let total_price = count.wrapping_mul(price_per_unit);
-    if total_price <= model::MIN_REGISTRATION_AND_SALE_FEE {
+    // Fixed: Java's product wraps, so a huge or negative unit price could pass
+    // as a small total.
+    let Some(total_price) = count
+        .checked_mul(price_per_unit)
+        .filter(|&total| total > model::MIN_REGISTRATION_AND_SALE_FEE)
+    else {
         register_failed(
             world,
             client_id,
             sm_ids::THE_ITEM_CANNOT_BE_REGISTERED_BECAUSE_REQUIREMENTS_ARE_NOT_MET,
         );
         return;
-    }
+    };
     let held = world
         .objects
         .get_component::<Inventory>(&player)
@@ -521,9 +525,13 @@ fn register_item(
         );
         return;
     }
-    let registration_fee = (model::MIN_REGISTRATION_AND_SALE_FEE as f64).max(
-        (total_price as f64 * model::REGISTRATION_FEE_PER_DAY) * f64::from(duration_days.min(7)),
-    ) as i64;
+    let registration_fee = model::MIN_REGISTRATION_AND_SALE_FEE
+        .to_f64()
+        .max(
+            (total_price.to_f64() * model::REGISTRATION_FEE_PER_DAY)
+                * f64::from(duration_days.min(7)),
+        )
+        .to_i64();
     // `getInventory().reduceAdena`: no packet of its own; the item list the
     // detach sends shows it.
     if registration_fee <= 0 || inventory::adena(world, player) < registration_fee {
@@ -735,7 +743,12 @@ pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
         failed(world);
         return;
     }
-    let total_price = listing.item.count.wrapping_mul(listing.price_per_unit);
+    // A total past `i64` is more than anyone has (0 is refused below).
+    let total_price = listing
+        .item
+        .count
+        .checked_mul(listing.price_per_unit)
+        .unwrap_or(0);
     // `getInventory().reduceAdena`: silent, as in Java; the update the
     // bought item sends carries the adena count.
     if total_price <= 0 || inventory::adena(world, player) < total_price {
@@ -766,11 +779,15 @@ pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
     crate::game_loop::net::store_player_now(world, player);
 
     // The fees, in Java's own float arithmetic.
-    let discount_fee = listing.discount_percent as f32 / 100.0;
-    let sale_fee = (model::MIN_REGISTRATION_AND_SALE_FEE as f64).max(
-        (total_price as f64 * model::SALE_FEE_PER_DAY) * f64::from(listing.duration_days.min(7)),
-    ) as i64;
-    let add_discount = (sale_fee as f32 * discount_fee) as i64;
+    let discount_fee = listing.discount_percent.to_f32() / 100.0;
+    let sale_fee = model::MIN_REGISTRATION_AND_SALE_FEE
+        .to_f64()
+        .max(
+            (total_price.to_f64() * model::SALE_FEE_PER_DAY)
+                * f64::from(listing.duration_days.min(7)),
+        )
+        .to_i64();
+    let add_discount = (sale_fee.to_f32() * discount_fee).to_i64();
     if let Some(message_id) = new_letter(world, &listing, MailType::CommissionItemSold) {
         let payout = (total_price - sale_fee) + add_discount;
         if let Some(object_id) = world.alloc_object_id() {

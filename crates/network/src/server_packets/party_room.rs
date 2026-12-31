@@ -8,6 +8,7 @@ use commons::network::{
     Field::{self, I32, Str},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 use data::model::matching_room::MatchingRoom;
 
@@ -55,7 +56,7 @@ pub struct WaitingPlayerView {
 /// The block both lists append per player: a count, then
 /// `(template id, seconds left)` pairs.
 fn write_instance_times(w: &mut PacketWriter, times: &[(i32, i32)]) {
-    w.write_i32(times.len() as i32);
+    w.write_i32(times.len().to_i32());
     for &(template_id, seconds_left) in times {
         w.write_i32(template_id);
         w.write_i32(seconds_left);
@@ -72,8 +73,8 @@ pub fn list_party_waiting(
     party_member_count: i32,
 ) -> Vec<u8> {
     let mut w = opcodes::LIST_PARTY_WAITING.writer();
-    w.write_i32(total as i32);
-    w.write_i32(rooms.len() as i32);
+    w.write_i32(total.to_i32());
+    w.write_i32(rooms.len().to_i32());
     for room in rooms {
         w.write_i32(room.id);
         w.write_string(&room.title);
@@ -82,7 +83,7 @@ pub fn list_party_waiting(
         w.write_i32(room.max_level);
         w.write_i32(room.max_members);
         w.write_string(&room.leader_name);
-        w.write_i32(room.members.len() as i32);
+        w.write_i32(room.members.len().to_i32());
         for (class_id, name) in &room.members {
             w.write_i32(*class_id);
             w.write_string(name);
@@ -123,7 +124,7 @@ pub fn party_room_info(room: &MatchingRoom, location: i32) -> Vec<u8> {
 pub fn ex_party_room_member(recipient_type: i32, members: &[RoomMemberView]) -> Vec<u8> {
     let mut w = opcodes::EX_PARTY_ROOM_MEMBER.writer();
     w.write_i32(recipient_type);
-    w.write_i32(members.len() as i32);
+    w.write_i32(members.len().to_i32());
     for m in members {
         w.write_i32(m.object_id);
         w.write_string(&m.name);
@@ -152,8 +153,8 @@ pub fn ex_ask_join_party_room(inviter_name: &str, room_title: &str) -> Vec<u8> {
 #[must_use]
 pub fn ex_list_party_matching_waiting_room(total: usize, players: &[WaitingPlayerView]) -> Vec<u8> {
     let mut w = opcodes::EX_LIST_PARTY_MATCHING_WAITING_ROOM.writer();
-    w.write_i32(total as i32);
-    w.write_i32(players.len() as i32);
+    w.write_i32(total.to_i32());
+    w.write_i32(players.len().to_i32());
     for p in players {
         w.write_string(&p.name);
         w.write_i32(p.class_id);

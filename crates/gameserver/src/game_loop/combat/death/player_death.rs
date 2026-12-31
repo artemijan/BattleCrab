@@ -8,6 +8,7 @@ use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::space::Movement;
 use data::model::components::stats::Vitals;
@@ -450,7 +451,7 @@ pub(crate) fn apply_death_exp_penalty_ex(
     {
         percent *= world.cfg.rates.rate_karma_exp_lost;
     }
-    let mut lost = (((hi - lo) as f64) * percent / 100.0).round() as i64;
+    let mut lost = ((hi - lo).to_f64() * percent / 100.0).round().to_i64();
     // "Capping loss to 10% of current level experience", ahead of the war
     // quarter as in Java.
     lost = lost.min((hi - lo) / 10);

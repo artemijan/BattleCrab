@@ -30,7 +30,7 @@ use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use commons::util::now_millis;
 use data::model::Player;
 use data::model::clan::CL_DISMISS;
@@ -424,7 +424,7 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
         super::pledge_standing(world, clan_id),
     );
     // `ExPledgeCount(clan)`: `clan.getOnlineMembersCount()`.
-    let count = server_packets::ex_pledge_count(online_members(world, clan_id).len() as i32);
+    let count = server_packets::ex_pledge_count(online_members(world, clan_id).len().to_i32());
     for oid in online_members(world, clan_id) {
         if oid != player_oid {
             send_to_member(world, oid, add.clone());
@@ -599,7 +599,7 @@ pub(crate) fn handle_request_withdrawal_pledge(world: &mut World, client_id: u32
         &server_packets::pledge_show_member_list_delete(&name),
     );
     // `ExPledgeCount(clan)`: `clan.getOnlineMembersCount()`.
-    let count = server_packets::ex_pledge_count(online_members(world, clan_id).len() as i32);
+    let count = server_packets::ex_pledge_count(online_members(world, clan_id).len().to_i32());
     broadcast_to_clan(world, clan_id, &count);
     send_sm_with(world, player, sm_ids::YOU_HAVE_LEFT_THE_CLAN, &[]);
     send_sm_with(
@@ -686,7 +686,7 @@ pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u3
         &server_packets::pledge_show_member_list_delete(&member.name),
     );
     // `ExPledgeCount(clan)`: `clan.getOnlineMembersCount()`.
-    let count = server_packets::ex_pledge_count(online_members(world, clan_id).len() as i32);
+    let count = server_packets::ex_pledge_count(online_members(world, clan_id).len().to_i32());
     broadcast_to_clan(world, clan_id, &count);
     if member_online {
         send_sm_with(

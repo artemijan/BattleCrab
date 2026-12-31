@@ -13,7 +13,7 @@
 //! and the delete only happens on the delivering pass.
 
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::mail::{MailType, Message};
 use db::{CustomMailRow, DbCommand};
 

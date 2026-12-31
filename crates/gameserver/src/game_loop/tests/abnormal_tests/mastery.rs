@@ -2,6 +2,7 @@
 //! the continuous chance it rolls.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// `SkillMastery` (330 STR / 331 INT) + `SkillMasteryRate` (Focus Skill
 /// Mastery 334): a chance for a cast's cooldown to collapse to 100 ms,
@@ -28,7 +29,7 @@ fn skill_mastery_rolls_a_continuous_chance_off_the_stat_it_names() {
         set_add_modifier(world, CASTER, Stat::SkillMastery, f64::from(stat as i32));
         set_mul_modifier(world, CASTER, Stat::SkillMasteryRate, rate);
         world.clear_forced_rolls();
-        world.force_roll((percent * 10_000.0) as i32);
+        world.force_roll((percent * 10_000.0).to_i32());
         effects::rolls::calc_skill_mastery(world, CASTER)
     };
 

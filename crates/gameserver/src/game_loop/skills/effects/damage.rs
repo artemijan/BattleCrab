@@ -8,7 +8,7 @@ use super::roll_physical_skill_crit;
 use super::rolls::skill_power_add;
 use super::rolls::skill_power_mul;
 use crate::game_loop::{helpers, npc, skills};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components;
 use data::model::components::stats::{CombatStats, Vitals};
 
@@ -165,7 +165,7 @@ fn attack_element(world: &World, oid: i32) -> Option<data::model::stats::Element
     {
         return data::model::attributes::attack_element(mods);
     }
-    data::model::attributes::strongest_attack(|el| element_stat(world, oid, el, false) as i32)
+    data::model::attributes::strongest_attack(|el| element_stat(world, oid, el, false).to_i32())
 }
 
 /// What the NPC info pages print: `getAttackElement().name()`, its
@@ -174,10 +174,10 @@ fn attack_element(world: &World, oid: i32) -> Option<data::model::stats::Element
 pub(crate) fn element_readout(world: &World, oid: i32) -> (&'static str, i32, [i32; 6]) {
     use data::model::stats::Element;
     let attack = attack_element(world, oid);
-    let defence = Element::ALL.map(|el| element_stat(world, oid, el, true) as i32);
+    let defence = Element::ALL.map(|el| element_stat(world, oid, el, true).to_i32());
     (
         attack.map_or("NONE", |el| el.into_str()),
-        attack.map_or(0, |el| element_stat(world, oid, el, false) as i32),
+        attack.map_or(0, |el| element_stat(world, oid, el, false).to_i32()),
         defence,
     )
 }
@@ -215,7 +215,7 @@ fn element_stat(
         ));
     }
     let (add, mul) = npc_buff_stat(world, oid, stat);
-    f64::from((base * mul + add) as i32)
+    f64::from((base * mul + add).to_i32())
 }
 
 /// One stat's `(add, mul)` folded from an NPC's or a summon's active buffs —
@@ -492,7 +492,7 @@ pub(crate) fn apply_skill_damage(
             world,
             caster_oid,
             target_oid,
-            damage as i32,
+            damage.to_i32(),
             hit,
         );
         return;
@@ -757,8 +757,8 @@ pub(crate) fn recompute_max_vitals(world: &mut World, oid: i32) {
         )
     };
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
-        v.max_hp = max_hp as i32;
-        v.max_mp = max_mp as i32;
+        v.max_hp = max_hp.to_i32();
+        v.max_mp = max_mp.to_i32();
         if v.cur_hp > max_hp {
             v.cur_hp = max_hp;
         }
@@ -767,7 +767,7 @@ pub(crate) fn recompute_max_vitals(world: &mut World, oid: i32) {
         }
     }
     if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&oid) {
-        pv.max_cp = max_cp as i32;
+        pv.max_cp = max_cp.to_i32();
         if pv.cur_cp > max_cp {
             pv.cur_cp = max_cp;
         }
@@ -782,7 +782,7 @@ pub(crate) fn dot_interval_ticks(ticks: i32, ratio_ms: i64) -> u64 {
     if ticks <= 0 || ratio_ms <= 0 {
         return 0;
     }
-    (ticks.to_u64() * ratio_ms.to_u64()) / crate::game_loop::TICK.as_millis() as u64
+    (ticks.to_u64() * ratio_ms.to_u64()) / crate::game_loop::TICK.as_millis().to_u64()
 }
 
 /// Damage per `DoT` tick: `power * getTicksMultiplier()`, where
@@ -790,7 +790,7 @@ pub(crate) fn dot_interval_ticks(ticks: i32, ratio_ms: i64) -> u64 {
 /// (`AbstractEffect`). Curse Poison lvl 1 (power 11, ticks 5) → `11 * 5 * 666 /
 /// 1000 ≈ 36.6` every `5 * 666 = 3330 ms`.
 pub(crate) fn dot_tick_damage(power: f64, ticks: i32, ratio_ms: i64) -> f64 {
-    power * (f64::from(ticks) * ratio_ms as f64) / 1000.0
+    power * (f64::from(ticks) * ratio_ms.to_f64()) / 1000.0
 }
 
 /// Arm the first `DamOverTimeTick` for a skill carrying a `DamOverTime` effect
@@ -975,8 +975,14 @@ pub(crate) fn broadcast_vitals(world: &mut World, target_oid: i32) {
                 true,
                 0,
                 &[
-                    (server_packets::status_update_type::CUR_HP, v.cur_hp as i32),
-                    (server_packets::status_update_type::CUR_MP, v.cur_mp as i32),
+                    (
+                        server_packets::status_update_type::CUR_HP,
+                        v.cur_hp.to_i32(),
+                    ),
+                    (
+                        server_packets::status_update_type::CUR_MP,
+                        v.cur_mp.to_i32(),
+                    ),
                 ],
             ),
         );
@@ -1314,7 +1320,7 @@ pub(crate) fn real_damage(
             world,
             caster_oid,
             target_oid,
-            damage as i32,
+            damage.to_i32(),
             crate::game_loop::combat::DamageHit {
                 magic: skill.magic_type == 1,
                 cast_range: skill.cast_range,
@@ -1326,7 +1332,7 @@ pub(crate) fn real_damage(
             world,
             caster_oid,
             target_oid,
-            damage as i32,
+            damage.to_i32(),
         );
     }
 }

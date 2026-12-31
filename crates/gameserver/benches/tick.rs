@@ -9,6 +9,7 @@
 //! actually spends.
 //!
 //! Run: `cargo bench -p gameserver --features bench-api --bench tick`
+use commons::number::ToNumber;
 use std::hint::black_box;
 use std::time::Duration;
 
@@ -30,7 +31,7 @@ fn bench(c: &mut Criterion) {
     // 100 town players in a 10×10 grid over the square.
     let mut cid: u32 = 1;
     let mut oid: i32 = FIRST_OID;
-    for i in 0..TOWN_PLAYERS as i32 {
+    for i in 0..TOWN_PLAYERS.to_i32() {
         bw.add_player(
             cid,
             oid,
@@ -124,7 +125,7 @@ fn bench(c: &mut Criterion) {
 
     // -- movers: 50 town players walking (static tick ⇒ stable per-call) --
     for i in 0..50u32 {
-        let o = FIRST_OID + i as i32;
+        let o = FIRST_OID + i.to_i32();
         api::begin_move(
             &mut bw.world,
             1 + i,

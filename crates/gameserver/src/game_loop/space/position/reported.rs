@@ -18,6 +18,7 @@
 use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::space::ReportBudget;
 use data::model::components::stats::Speeds;
@@ -57,6 +58,14 @@ pub(crate) const Z_RANGE: std::ops::RangeInclusive<i32> = -20_000..=20_000;
 
 type Point = (i32, i32, i32);
 
+/// Whether a point somebody names (a click, a ground cast, a GM's
+/// coordinates) is on the map. Any other is refused before it is used: near
+/// the limits of `i32` a sum of coordinates turns over, and a line of sight
+/// to there walks through millions of cells.
+pub(crate) fn in_world((x, y, z): Point) -> bool {
+    Z_RANGE.contains(&z) && data::model::region::on_region_grid(x, y)
+}
+
 fn flat_distance(a: Point, b: Point) -> f64 {
     (f64::from(b.0) - f64::from(a.0)).hypot(f64::from(b.1) - f64::from(a.1))
 }
@@ -91,8 +100,11 @@ fn cannot_move(world: &World, object_id: i32) -> bool {
 }
 
 /// Take the report of `to`, or say why not. A taken report is paid for; the
-/// caller moves the player. A GM may go anywhere.
+/// caller moves the player. A GM may go anywhere on the map.
 pub(crate) fn accept(world: &mut World, object_id: i32, to: Point) -> Result<(), &'static str> {
+    if !in_world(to) {
+        return Err("off the map");
+    }
     if helpers::is_gm(world, object_id) {
         return Ok(());
     }
@@ -117,7 +129,7 @@ pub(crate) fn accept(world: &mut World, object_id: i32, to: Point) -> Result<(),
         quiet_until_tick: 0,
     });
     let seconds =
-        world.tick.saturating_sub(budget.refilled_tick) as f64 / ms_to_ticks(1_000u64) as f64;
+        world.tick.saturating_sub(budget.refilled_tick).to_f64() / ms_to_ticks(1_000u64).to_f64();
     budget.distance = (budget.distance + seconds * fastest * SPEED_MARGIN).min(full);
     budget.refilled_tick = world.tick;
     budget.speed = speed;

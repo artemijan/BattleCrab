@@ -24,7 +24,7 @@
 use crate::game_loop::npc::ai;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10286_reunion_with_sirra as q10286;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::Casting;
 use data::model::components::player::AdminFlags;
 use data::model::npc::Npc;
@@ -183,11 +183,11 @@ const ATTACK_NPCS: &[i32] = &[
 pub struct IceQueensCastleBattle;
 
 fn controller(ctx: &QuestCtx, world: i32) -> i32 {
-    ctx.instance_param(world, CONTROLLER) as i32
+    crate::scripts::object_id(ctx.instance_param(world, CONTROLLER))
 }
 
 fn freya(ctx: &QuestCtx, world: i32) -> i32 {
-    ctx.instance_param(world, FREYA) as i32
+    crate::scripts::object_id(ctx.instance_param(world, FREYA))
 }
 
 fn is_hard(ctx: &QuestCtx, world: i32) -> bool {
@@ -708,10 +708,10 @@ impl QuestScript for IceQueensCastleBattle {
                 screen_message(ctx, world, BEGIN_STAGE_2);
                 if hard {
                     ctx.add_timer("STAGE_2_FAILED", STAGE_2_LIMIT_MS, control, 0);
-                    let limit = (STAGE_2_LIMIT_MS / 1000) as i32;
+                    let limit = (STAGE_2_LIMIT_MS / 1000).to_i32();
                     ctx.instance_countdown(world, limit, BATTLE_END_LIMIT_TIME);
                     let end = ctx.world.tick + data::model::ticks::ms_to_ticks(STAGE_2_LIMIT_MS);
-                    ctx.set_instance_param(world, STAGE_2_END, end as i64);
+                    ctx.set_instance_param(world, STAGE_2_END, end.to_i64());
                 }
             }
             "STAGE_2_GLAKIAS" => {
@@ -731,9 +731,9 @@ impl QuestScript for IceQueensCastleBattle {
             // The film hides the countdown; show what is left of it.
             "SHOW_GLAKIAS_TIMER" => {
                 let end = ctx.instance_param(world, STAGE_2_END);
-                let left = (end - ctx.world.tick as i64).max(0)
-                    / data::model::ticks::ms_to_ticks(1000) as i64;
-                ctx.instance_countdown(world, left as i32, BATTLE_END_LIMIT_TIME);
+                let left = (end - ctx.world.tick.to_i64()).max(0)
+                    / data::model::ticks::ms_to_ticks(1000).to_i64();
+                ctx.instance_countdown(world, left.to_i32(), BATTLE_END_LIMIT_TIME);
             }
             "STAGE_2_FAILED" => {
                 manage_movie(ctx, world, SC_BOSS_FREYA_DEFEAT);

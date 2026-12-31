@@ -2,6 +2,7 @@
 //! lists, champion and event drops, premium rates, auto-loot and spoil.
 
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::formulas;
@@ -471,7 +472,7 @@ pub(super) fn event_drops(world: &mut World, t: &NpcTemplate, killer: i32) -> Ve
             && (drop.min_level..=drop.max_level).contains(&t.level)
             && world.roll_f64() * 100.0 < drop.chance
         {
-            let count = drop.min + i64::from(world.roll((drop.max - drop.min + 1) as i32));
+            let count = drop.min + i64::from(world.roll((drop.max - drop.min + 1).to_i32()));
             out.push((drop.item_id, count));
         }
     }
@@ -563,11 +564,11 @@ fn drop_ctx(
 /// a rate small enough to round the count away still drops a single item.
 fn rolled_count(world: &mut World, drop: &DropHolder, rate_amount: f64) -> i64 {
     let base = if drop.max > drop.min {
-        drop.min + i64::from(world.roll((drop.max - drop.min + 1) as i32))
+        drop.min + i64::from(world.roll((drop.max - drop.min + 1).to_i32()))
     } else {
         drop.min
     };
-    ((base as f64) * rate_amount).round().max(1.0) as i64
+    (base.to_f64() * rate_amount).round().max(1.0).to_i64()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

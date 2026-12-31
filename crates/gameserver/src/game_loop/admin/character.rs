@@ -7,6 +7,7 @@ use crate::game_loop::admin::lookup::target_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::inventory::{Inventory, PaperdollSlot};
 use data::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
 use network::server_packets::sm_ids;
@@ -43,7 +44,7 @@ fn add_exp_sp(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) 
                 );
             }
             // `AdminEditChar` uses the no-bonus overload.
-            super::death::add_exp_and_sp(world, target, exp as f64, sp as f64, false);
+            super::death::add_exp_and_sp(world, target, exp.to_f64(), sp.to_f64(), false);
             helpers::send_message(
                 world,
                 client_id,

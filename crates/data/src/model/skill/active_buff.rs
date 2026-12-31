@@ -2,6 +2,7 @@
 
 use super::BuffSlot;
 use super::effects::StatModifierEffect;
+use commons::number::ToNumber;
 
 /// A landed buff/debuff on a `Player` (Java `BuffInfo`, trimmed to what G6
 /// needs: which stats it's modifying and when it wears off — the "when" is
@@ -112,7 +113,7 @@ impl ActiveBuff {
         if self.expires_at_tick == u64::MAX {
             -1
         } else {
-            (self.expires_at_tick.saturating_sub(now_tick) / 10) as i32
+            (self.expires_at_tick.saturating_sub(now_tick) / 10).to_i32()
         }
     }
 

@@ -11,6 +11,7 @@ use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
+use commons::number::ToNumber;
 use quick_xml::Reader;
 use quick_xml::events::Event;
 use tracing::{info, warn};
@@ -142,7 +143,7 @@ impl IpConfig {
 
 /// Count the leading one-bits of an IPv4 netmask → prefix length.
 fn mask_to_prefix(mask: Ipv4Addr) -> u8 {
-    u32::from(mask).count_ones() as u8
+    u32::from(mask).count_ones().to_u8()
 }
 
 /// `ip & mask` as a dotted-quad string.

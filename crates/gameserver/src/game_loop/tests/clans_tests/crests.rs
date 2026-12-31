@@ -2,6 +2,7 @@
 //! syncing on a membership change.
 
 use super::*;
+use commons::number::ToNumber;
 use network::server_packets::sm_ids;
 
 fn crest_bytes(len: usize, fill: u8) -> Vec<u8> {
@@ -131,7 +132,7 @@ fn large_pledge_crest_set_and_query() {
     // header: opcode(1) + ex-id(2) + serverId(4) + clanId(4) + crestId(4) + chunkId(4) + totalSize(4) + chunkLen(4) = 27
     assert_eq!(
         i32::from_le_bytes([emblem[23], emblem[24], emblem[25], emblem[26]]),
-        img.len() as i32
+        img.len().to_i32()
     );
     assert_eq!(&emblem[27..27 + img.len()], img.as_slice());
 

@@ -13,6 +13,8 @@
 //! boot-day midnight or from the epoch, so the clock is a pure function of
 //! `System.currentTimeMillis()`.
 
+use commons::number::ToNumber;
+
 /// Real milliseconds per game-minute (`MILLIS_IN_TICK * 100`, i.e. 10 s).
 const MILLIS_PER_GAME_MINUTE: i64 = 10_000;
 /// Game-minutes in an in-game day (24 h × 60).
@@ -24,7 +26,9 @@ const NIGHT_UNTIL_HOUR: i32 = 6;
 /// value `CharSelected` sends. Pure, so the caller's clock is the only input.
 #[must_use]
 pub fn game_time_minutes_at(now_millis: i64) -> i32 {
-    (now_millis / MILLIS_PER_GAME_MINUTE).rem_euclid(GAME_MINUTES_PER_DAY) as i32
+    (now_millis / MILLIS_PER_GAME_MINUTE)
+        .rem_euclid(GAME_MINUTES_PER_DAY)
+        .to_i32()
 }
 
 /// The current in-game time in game-minutes (Java `getGameTime`).

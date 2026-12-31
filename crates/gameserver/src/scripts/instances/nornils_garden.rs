@@ -10,6 +10,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
+use commons::number::ToNumber;
 use data::model::components::space::InstanceDoorOpen;
 use network::server_packets::{SmParam, sm_ids, system_message_with};
 
@@ -202,7 +203,7 @@ impl QuestScript for NornilsGarden {
                 ctx.set_instance_status(world, 1);
             }
             (status @ 1..=4, BOZ_2) => {
-                if ctx.instance_alive_npcs(world, BOZ_2).len() as i32 >= 7 - status {
+                if ctx.instance_alive_npcs(world, BOZ_2).len().to_i32() >= 7 - status {
                     return;
                 }
                 ctx.spawn_instance_group(world, &format!("wave_2_{status}"));

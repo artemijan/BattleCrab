@@ -13,6 +13,7 @@ use super::refuse_if_clanless;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::player_and_fields;
+use commons::number::ToNumber;
 use db::DbCommand;
 
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
@@ -707,12 +708,12 @@ pub(crate) fn handle_request_ally_info(world: &World, client_id: u32) {
         .iter()
         .filter_map(|&cid| {
             let c = world.clans.get(&cid)?;
-            let online = online_members(world, cid).len() as i32;
+            let online = online_members(world, cid).len().to_i32();
             Some((
                 c.name.clone(),
                 c.level,
                 c.leader_name().to_string(),
-                c.members.len() as i32,
+                c.members.len().to_i32(),
                 online,
             ))
         })
@@ -765,7 +766,7 @@ pub(crate) fn handle_request_ally_info(world: &World, client_id: u32) {
         world,
         client_id,
         sm_ids::AFFILIATED_CLANS_TOTAL_S1_CLAN_S,
-        &[SmParam::Int(rows.len() as i32)],
+        &[SmParam::Int(rows.len().to_i32())],
     );
     // Java sends "Clan Information" once, then a `EMPTY_4` rule between
     // clans (its loop sends the message built at the end of the previous

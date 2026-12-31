@@ -39,6 +39,7 @@ use crate::game_loop::character::inventory::{count_of, destroy_item_by_item_id, 
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_sm_to_client, send_to_client};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
+use commons::number::ToNumber;
 use data::enchant_skill_groups::EnchantSkillCost;
 use data::item_data::ADENA_ID;
 use data::model::Player;
@@ -146,7 +147,7 @@ fn info_packet(world: &World, skill_id: i32, level: i32, sub: i32) -> Vec<u8> {
         .map(|&(first, _)| first)
         .collect();
     java_hash_set_order(&mut route_starts);
-    let max_enchant = world.data.enchant_skill_groups.len() as i32;
+    let max_enchant = world.data.enchant_skill_groups.len().to_i32();
     network::enter_world::ex_enchant_skill_info(
         skill_id,
         level,
@@ -167,7 +168,7 @@ pub(crate) fn java_hash_set_order(values: &mut [i32]) {
     while values.len() * 4 > capacity * 3 {
         capacity *= 2;
     }
-    let mask = capacity as i32 - 1;
+    let mask = capacity.to_i32() - 1;
     values.sort_by_key(|&v| (v ^ (v.cast_unsigned() >> 16).cast_signed()) & mask);
 }
 
@@ -356,7 +357,7 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
         send_to_client(world, client_id, info);
         // The next step of the same route, capped at the route's last one
         // (see the module header for Java's own argument).
-        let max_enchant = world.data.enchant_skill_groups.len() as i32;
+        let max_enchant = world.data.enchant_skill_groups.len().to_i32();
         let step = sub_level % 1000;
         let next_sub = sub_level - step + (step + 1).min(max_enchant);
         let detail = info_detail_packet(world, ty, skill_id, level, next_sub);
@@ -456,7 +457,7 @@ fn roll_and_apply(
             && let Some(reuse) = reuses.0.get_mut(&key)
             && reuse.until_tick > now
         {
-            reuse.total_ms = ((reuse.until_tick - now) * 100) as i32;
+            reuse.total_ms = ((reuse.until_tick - now) * 100).to_i32();
         }
     }
 

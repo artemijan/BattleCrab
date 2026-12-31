@@ -5,6 +5,7 @@ use super::matches::is_online;
 use super::stadium;
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::stats::{PlayerVitals, Vitals};
 use data::model::olympiad::{CompetitionType, FightRecord, NobleStats, OlympiadMatch};
 use db::DbCommand;
@@ -273,7 +274,7 @@ fn save_fight(world: &mut World, m: &OlympiadMatch, verdict: Verdict) {
         char_ids: [m.fighters[0].object_id, m.fighters[1].object_id],
         classes: [m.fighters[0].base_class, m.fighters[1].base_class],
         winner: match verdict {
-            Verdict::Win(w) => w as i32 + 1,
+            Verdict::Win(w) => w.to_i32() + 1,
             _ => 0,
         },
         start: m.start_time,
@@ -300,7 +301,7 @@ fn result_window(
     // `winside` stays 2 when both defaulted.
     let win_side = match verdict {
         Verdict::Default([true, true]) => 2,
-        _ => winner.map_or(0, |w| w as i32 + 1),
+        _ => winner.map_or(0, |w| w.to_i32() + 1),
     };
     let row = |side: usize| {
         change[side].map(|change| {

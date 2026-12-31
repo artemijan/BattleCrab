@@ -4,6 +4,7 @@ use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position;
 use crate::game_loop::testutils::story::{PLAYER, beside, open_chat, page_after};
+use commons::number::ToNumber;
 
 const SPOT: (i32, i32, i32) = (43000, -47700, -792);
 
@@ -1220,7 +1221,7 @@ fn alexandria_trades_materials_for_an_agathion() {
         (9816, 50),
     ];
     for (i, (id, count)) in materials.into_iter().enumerate() {
-        give_item(&mut world, PLAYER, 0x4000_3000 + i as i32, id, count);
+        give_item(&mut world, PLAYER, 0x4000_3000 + i.to_i32(), id, count);
     }
     drain(&mut rx);
     event(&mut world, npc, "Alexandria", "littleAngel");
@@ -1299,7 +1300,7 @@ fn a_party_runs_a_kamaloka_labyrinth() {
     assert_eq!(of(&world, 32496).len(), 1, "the way out");
 
     // A minion comes back; the shaman's death stops that and marks the boss.
-    let shaman = world.instances.get_var(instance, "shaman") as i32;
+    let shaman = world.instances.get_var(instance, "shaman").to_i32();
     let minion = of(&world, 22486)
         .into_iter()
         .find(|&n| n != shaman)

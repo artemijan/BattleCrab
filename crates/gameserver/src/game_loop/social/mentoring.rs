@@ -24,6 +24,7 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::player::PlayerVariables;
 use data::model::mentoring::MemberInfo;
@@ -314,9 +315,9 @@ fn validate(world: &World, mentor: i32, mentee: i32) -> bool {
             mentor,
             sm_ids::YOU_CAN_BOND_WITH_A_NEW_MENTEE_IN_S1_D_S2_HR_S3_MIN,
             &[
-                SmParam::Int(days as i32),
-                SmParam::Int(hours as i32),
-                SmParam::Int(minutes as i32),
+                SmParam::Int(days.to_i32()),
+                SmParam::Int(hours.to_i32()),
+                SmParam::Int(minutes.to_i32()),
             ],
         );
         return false;

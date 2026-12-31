@@ -22,7 +22,7 @@
 
 use crate::game_loop::character::subclass;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::class_names;
 use network::server_packets::{self, SmParam, sm_ids};
 use std::fmt::Write as _;
@@ -698,7 +698,7 @@ fn reawaken_price(ctx: &QuestCtx) -> i64 {
         REAWAKEN_PRICE.len() - 1
     } else {
         (level - 85)
-            .clamp(0, REAWAKEN_PRICE.len() as i32 - 1)
+            .clamp(0, REAWAKEN_PRICE.len().to_i32() - 1)
             .to_usize()
     };
     REAWAKEN_PRICE[index]
@@ -729,7 +729,7 @@ fn subclass_count(ctx: &QuestCtx) -> i32 {
     ctx.world
         .objects
         .get_component::<data::model::Player>(&ctx.player)
-        .map_or(0, |p| p.subclasses.len() as i32)
+        .map_or(0, |p| p.subclasses.len().to_i32())
 }
 
 fn current_index(ctx: &QuestCtx) -> i32 {

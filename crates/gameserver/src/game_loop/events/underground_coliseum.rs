@@ -36,7 +36,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::arena_events::ColiseumArena;
 use data::model::Player;
 use data::model::event::ColiseumTeam;
@@ -627,7 +627,7 @@ fn finish(world: &mut World, i: usize) -> usize {
         world,
         i,
         server_packets::PVP_MATCH_FINISH,
-        winner as i32 + 1,
+        winner.to_i32() + 1,
     );
     for player in audience(world, i) {
         if helpers::is_dead(world, player) {
@@ -707,7 +707,7 @@ fn reward(world: &mut World, i: usize, winner: usize) {
     for player in members {
         for r in template(world, i).rewards.clone() {
             let amount = if r.use_modifier {
-                (r.amount as f64 * modifier) as i64
+                (r.amount.to_f64() * modifier).to_i64()
             } else {
                 r.amount
             };

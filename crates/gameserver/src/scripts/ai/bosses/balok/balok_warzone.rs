@@ -18,6 +18,7 @@
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
+use crate::scripts::object_id;
 use data::model::movement::{Position as Side, get_position};
 
 const TEMPLATE: i32 = 167;
@@ -88,7 +89,7 @@ fn balok(ctx: &QuestCtx, world: i32) -> Option<i32> {
 
 /// The warden he has called, while it lives.
 fn called(ctx: &QuestCtx, world: i32) -> Option<i32> {
-    let warden = ctx.instance_param(world, CALLED) as i32;
+    let warden = object_id(ctx.instance_param(world, CALLED));
     ctx.instance_alive_npcs(world, WARDEN)
         .contains(&warden)
         .then_some(warden)

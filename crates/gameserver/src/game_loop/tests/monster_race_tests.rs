@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::game_loop::character::inventory;
+use commons::number::ToNumber;
 
 use rustc_hash::FxHashMap;
 
@@ -19,7 +20,7 @@ fn roll_speeds_picks_the_fastest_lane_as_the_winner() {
 
     // Totals per lane (monster index i → lane i + 1, as Java reads it).
     let totals: Vec<(i32, i32)> = (0..8)
-        .map(|i| (i as i32 + 1, speeds[i].iter().sum()))
+        .map(|i| (i.to_i32() + 1, speeds[i].iter().sum()))
         .collect();
     let max = totals.iter().map(|&(_, t)| t).max().unwrap();
     assert_eq!(first.1, max, "first place has the highest total speed");
@@ -53,9 +54,9 @@ fn calculate_odds_is_pari_mutuel() {
 fn mon_race_info_writes_each_lane_in_javas_order() {
     use commons::network::PacketReader;
     let monsters: [(i32, i32, f64, f64); 8] =
-        std::array::from_fn(|i| (1000 + i as i32, 30 + i as i32, 8.0 + i as f64, 4.0));
+        std::array::from_fn(|i| (1000 + i.to_i32(), 30 + i.to_i32(), 8.0 + i.to_f64(), 4.0));
     let speeds: [[i32; 20]; 8] =
-        std::array::from_fn(|lane| std::array::from_fn(|step| (lane * 20 + step) as i32));
+        std::array::from_fn(|lane| std::array::from_fn(|step| (lane * 20 + step).to_i32()));
 
     for code1 in [0, -1] {
         let pkt = server_packets::mon_race_info(code1, 15322, &monsters, &speeds);
@@ -63,12 +64,12 @@ fn mon_race_info_writes_each_lane_in_javas_order() {
         let mut r = PacketReader::new(&pkt[1..]);
         assert_eq!(r.read_i32_array::<3>(), Some([code1, 15322, 8]));
         for (lane, steps) in speeds.iter().enumerate() {
-            let y = 181_875 + 58 * (7 - lane as i32);
+            let y = 181_875 + 58 * (7 - lane.to_i32());
             assert_eq!(
                 r.read_i32_array::<8>(),
                 Some([
-                    1000 + lane as i32,
-                    1_000_030 + lane as i32,
+                    1000 + lane.to_i32(),
+                    1_000_030 + lane.to_i32(),
                     14_107,
                     y,
                     -3_566,
@@ -78,7 +79,7 @@ fn mon_race_info_writes_each_lane_in_javas_order() {
                 ]),
                 "lane {lane}: racer, display id, start and finish"
             );
-            assert_eq!(r.read_f64(), Some(8.0 + lane as f64), "collision height");
+            assert_eq!(r.read_f64(), Some(8.0 + lane.to_f64()), "collision height");
             assert_eq!(r.read_f64(), Some(4.0), "collision radius");
             assert_eq!(r.read_i32(), Some(120));
             for (step, &speed) in steps.iter().enumerate() {
@@ -186,7 +187,7 @@ pub(super) fn race_world_db() -> (World, db::CmdRx) {
     let (mut world, _tx, db_rx, _link) = test_world();
     world.cfg.general.allow_race = true;
     world.monster_race.race_number = 1;
-    world.id_pool = 0x8000_0000..0x8000_0100;
+    world.id_pool = 0x4000_0000..0x4000_0100;
     insert_adena_template(&mut world);
     (world, db_rx)
 }

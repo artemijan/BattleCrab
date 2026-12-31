@@ -18,6 +18,7 @@ use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::shop;
 use crate::game_loop::{npc, quests};
+use commons::number::ToNumber;
 
 /// Player 3001 (client 1) of `level` beside `npcs` (oid, npc id), with `items`
 /// (id, name, a quest item) declared.
@@ -38,7 +39,7 @@ fn quest_world(
 
 /// The object ids of `N` NPCs, for the scenes with several.
 fn npc_oids<const N: usize>() -> [i32; N] {
-    std::array::from_fn(|i| NPC_OID + i as i32)
+    std::array::from_fn(|i| NPC_OID + i.to_i32())
 }
 
 /// Talks to `npc` and presses `button`, which starts `quest`.

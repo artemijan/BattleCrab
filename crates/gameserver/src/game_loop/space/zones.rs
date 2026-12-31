@@ -13,7 +13,7 @@ use crate::game_loop::combat::pvp;
 use crate::game_loop::space::distance::dist3d_xyz;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::space::{ScriptZones, TeleportZones, ZoneFlags};
 use data::model::components::stats::Speeds;
 use data::zone_data::ZoneKind;
@@ -184,7 +184,7 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         let (left, entered) = (msg(flags.mother_tree, false), msg(mother_tree, true));
         for id in [left, entered] {
             if id != 0 {
-                send_sm_bare_to_player(world, object_id, id as i16);
+                send_sm_bare_to_player(world, object_id, id.to_i16());
             }
         }
     }
@@ -1100,7 +1100,7 @@ pub(crate) fn on_player_login_inside(world: &mut World, object_id: i32, last_acc
     };
     let now = world.now_millis();
     // `GameServer.getStartTime()`: the loop ticks from boot.
-    let uptime = (world.tick * 100) as i64;
+    let uptime = (world.tick * 100).to_i64();
     let send_home = world
         .data
         .zone_data

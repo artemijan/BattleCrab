@@ -3,6 +3,7 @@
 //! session table.
 
 use commons::network::PacketWriter;
+use commons::number::ToNumber;
 
 use network::server_packets::{PledgeStanding, opcodes, pledge_show_member_list_update};
 
@@ -29,7 +30,7 @@ pub(crate) fn pledge_show_member_list_all(
     w.write_string(clan.leader_name());
     network::server_packets::write_pledge_state(&mut w, clan, standing);
     w.write_i32(0); // territory castle id
-    w.write_i32(clan.members.len() as i32);
+    w.write_i32(clan.members.len().to_i32());
     for m in &clan.members {
         let online = clients.client_of_player(m.char_id).is_some();
         w.write_string(&m.name);

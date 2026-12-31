@@ -20,6 +20,7 @@
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};
 
@@ -276,7 +277,7 @@ pub(crate) fn give_point(world: &mut World, player_object_id: i32, exp: f64) {
         return;
     }
 
-    let mut points = (exp * 0.0001 * world.cfg.premium.pc_cafe_point_rate) as i32;
+    let mut points = (exp * 0.0001 * world.cfg.premium.pc_cafe_point_rate).to_i32();
     if world.cfg.premium.pc_cafe_random_point {
         points = randomize(world, points);
     }

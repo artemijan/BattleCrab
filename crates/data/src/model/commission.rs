@@ -133,12 +133,13 @@ pub fn is_item_type(client_id: i32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use commons::number::ToNumber;
 
     fn listing(id: i64, owner: i32, item_id: i32) -> CommissionItem {
         CommissionItem {
             commission_id: id,
             owner_id: owner,
-            item: ItemInstance::new(100 + id as i32, item_id, 1),
+            item: ItemInstance::new(100 + id.to_i32(), item_id, 1),
             price_per_unit: 10,
             start_millis: 0,
             duration_days: 3,

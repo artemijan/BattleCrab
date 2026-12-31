@@ -1,6 +1,7 @@
 //! Items: giving, wearing and counting them.
 
 use super::*;
+use commons::number::ToNumber;
 use data::item_data::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;
 use data::item_data::template::TradeFlags;
@@ -69,7 +70,7 @@ pub(crate) fn inventory_rows(inv: &Inventory) -> Vec<data::model::char_data::Ite
                 } else {
                     "INVENTORY"
                 },
-                slot.map_or(0, |s| s as i32),
+                slot.map_or(0, ToNumber::to_i32),
             )
         })
         .collect()

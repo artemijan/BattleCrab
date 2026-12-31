@@ -24,7 +24,7 @@ use crate::game_loop::npc::bosses::grand_boss::{HELIOS, HELIOS_THRONE};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::{broadcast_to_zone, open_world_players_in_zone};
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::Casting;
 use network::server_packets as sp;
 
@@ -629,7 +629,7 @@ impl QuestScript for Kekropus {
         }
         let members = ctx.players_for_each(true, true);
         let leader = ctx.player;
-        let mut fit = members.len() as i32 >= min;
+        let mut fit = members.len().to_i32() >= min;
         for &member in &members {
             ctx.retarget(member);
             fit &= ctx.player_level() >= min_level;

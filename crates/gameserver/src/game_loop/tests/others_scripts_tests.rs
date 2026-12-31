@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop::character::inventory;
+use commons::number::ToNumber;
 
 use crate::game_loop::npc::area::{
     self, BLACKSMITH_OF_MAMMON, MERCHANT_OF_MAMMON, PRIEST_OF_MAMMON,
@@ -1133,7 +1134,7 @@ fn the_exchange_consumes_the_paired_instance() {
     handle_multi_sell_choose(
         &mut world,
         1,
-        &choose_enchanted_body(EXCHANGE_LIST, plain_row as i32 + 1, 1, 0),
+        &choose_enchanted_body(EXCHANGE_LIST, plain_row.to_i32() + 1, 1, 0),
     );
 
     let inv = world.bag(8801);
@@ -1242,7 +1243,7 @@ fn maintain_enchantment_carries_the_enchant_over() {
     handle_multi_sell_choose(
         &mut world,
         1,
-        &choose_enchanted_body(1005, row as i32 + 1, 1, 7),
+        &choose_enchanted_body(1005, row.to_i32() + 1, 1, 7),
     );
 
     let inv = world.bag(8802);

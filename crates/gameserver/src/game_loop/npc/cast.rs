@@ -19,7 +19,7 @@
 
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc, skills};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 
 use crate::game_loop::net::broadcast;
@@ -259,7 +259,7 @@ pub(crate) fn try_suicide(world: &mut World, npc_oid: i32, target_oid: i32) -> b
         return false;
     };
     if !ai_skills.get(AiSkillScope::Suicide).is_empty()
-        && (hp_percent(world, npc_oid) as i32) < 30
+        && hp_percent(world, npc_oid).to_i32() < 30
         && has_skill_chance(world, min_chance, max_chance)
         && let Some(skill) = pick(world, &ai_skills, AiSkillScope::Suicide, npc_oid)
         && cast_at(world, npc_oid, target_oid, &skill, Rung::Offensive)
@@ -310,7 +310,9 @@ fn allows_parameterized_cast(world: &World, npc_oid: i32, skill: &Skill, target_
         return false;
     }
     if checks_distance {
-        let distance = distance_2d(world, npc_oid, target_oid).unwrap_or(f64::MAX) as i64;
+        let distance = distance_2d(world, npc_oid, target_oid)
+            .unwrap_or(f64::MAX)
+            .to_i64();
         if distance < i64::from(param("Dist_Min", 0))
             || distance > i64::from(param("Dist_Max", i32::MAX))
         {
@@ -425,7 +427,7 @@ fn pick(
     if bucket.is_empty() {
         return None;
     }
-    let (id, level) = bucket[world.draw(bucket.len() as i32).to_usize()];
+    let (id, level) = bucket[world.draw(bucket.len().to_i32()).to_usize()];
     let skill = world.data.skill_data.get(id, level)?;
     check_use_conditions(world, npc_oid, skill).then(|| skill.clone())
 }
@@ -682,7 +684,7 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
     let hit_ms = if skill.magic_type == 2 || skill.magic_type == 4 || skill.magic_type == 21 {
         skill.hit_time
     } else {
-        (f64::from(skill.hit_time) / factor) as i32
+        (f64::from(skill.hit_time) / factor).to_i32()
     };
     let cool_ms =
         data::model::formulas::timing::calc_atk_spd(combat, skill, f64::from(skill.cool_time));
@@ -862,7 +864,7 @@ fn skill_target_reconsider(
 fn pick_random(world: &World, candidates: &[i32]) -> Option<i32> {
     match candidates.len() {
         0 => None,
-        n => Some(candidates[world.draw(n as i32).to_usize()]),
+        n => Some(candidates[world.draw(n.to_i32()).to_usize()]),
     }
 }
 

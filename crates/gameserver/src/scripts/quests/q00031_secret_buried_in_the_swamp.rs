@@ -6,6 +6,7 @@
 
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::number::ToNumber;
 
 pub const QUEST_NAME: &str = "Q00031_SecretBuriedInTheSwamp";
 
@@ -22,7 +23,7 @@ const MIN_LEVEL: i32 = 66;
 /// The cond at which `npc_id` is the monument to read.
 fn monument_cond(npc_id: i32) -> Option<i32> {
     let index = MONUMENTS.iter().position(|&m| m == npc_id)?;
-    Some(index as i32 + 3)
+    Some(index.to_i32() + 3)
 }
 
 /// Who may take the quest.

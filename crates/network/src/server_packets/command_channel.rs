@@ -15,6 +15,7 @@ use commons::network::{
     Field::{I32, Str},
     Opcode,
 };
+use commons::number::ToNumber;
 use data::model::matching_room::MatchingRoom;
 
 /// `ExOpenMPCC` — open the command channel window. No body.
@@ -88,7 +89,7 @@ pub struct MpccRoomListView {
 #[must_use]
 pub fn ex_list_mpcc_waiting(total: usize, rooms: &[MpccRoomListView]) -> Vec<u8> {
     let mut w = opcodes::EX_LIST_MPCC_WAITING.writer();
-    w.write_i32s(&[total as i32, rooms.len() as i32]);
+    w.write_i32s(&[total.to_i32(), rooms.len().to_i32()]);
     for r in rooms {
         w.write_i32(r.id);
         w.write_string(&r.title);

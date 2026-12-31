@@ -9,7 +9,7 @@ use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::formulas;
 use data::model::skill::Skill;
 use network::server_packets;
@@ -289,8 +289,8 @@ pub(crate) fn fear_action(world: &mut World, effector: Option<i32>, effected: i3
         // `Util.convertHeadingToDegree`: heading / 182.044444444, in degrees.
         None => (f64::from(pos.heading) / 182.044_444_444).to_radians(),
     };
-    let dest_x = (f64::from(pos.x) + FEAR_RANGE * radians.cos()) as i32;
-    let dest_y = (f64::from(pos.y) + FEAR_RANGE * radians.sin()) as i32;
+    let dest_x = (f64::from(pos.x) + FEAR_RANGE * radians.cos()).to_i32();
+    let dest_y = (f64::from(pos.y) + FEAR_RANGE * radians.sin()).to_i32();
     // Java projects at the victim's *own* z and lets geodata correct it.
     let (vx, vy, vz) = world
         .geo_of(effected)
@@ -899,8 +899,8 @@ pub(crate) fn knock_back(
     // `Util.calculateAngleFrom(effector, effected)` — the bearing the victim
     // lies on, which is the direction they are thrown.
     let radians = f64::from(at.y - from.y).atan2(f64::from(at.x - from.x));
-    let x = (f64::from(at.x) + f64::from(distance) * radians.cos()) as i32;
-    let y = (f64::from(at.y) + f64::from(distance) * radians.sin()) as i32;
+    let x = (f64::from(at.x) + f64::from(distance) * radians.cos()).to_i32();
+    let y = (f64::from(at.y) + f64::from(distance) * radians.sin()).to_i32();
     let dest = world
         .geo_of(effected_oid)
         .get_valid_location(at.x, at.y, at.z, x, y, at.z);
@@ -954,8 +954,8 @@ pub(crate) fn fly_away(world: &mut World, effector_oid: i32, effected_oid: i32, 
         crate::game_loop::combat::combatant(world, oid).map_or(0.0, |c| c.collision_radius)
     };
     let n_radius = collision(effector_oid) + collision(effected_oid) + f64::from(radius);
-    let x = (f64::from(from.x) - n_radius * (dx / distance)) as i32;
-    let y = (f64::from(from.y) - n_radius * (dy / distance)) as i32;
+    let x = (f64::from(from.x) - n_radius * (dx / distance)).to_i32();
+    let y = (f64::from(from.y) - n_radius * (dy / distance)).to_i32();
     let dest = world
         .geo_of(effected_oid)
         .get_valid_location(at.x, at.y, at.z, x, y, from.z);

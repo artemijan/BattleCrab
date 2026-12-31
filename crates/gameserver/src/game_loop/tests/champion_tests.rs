@@ -6,6 +6,7 @@
 //! than letting the dist's 1 % roll decide anything.
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop;
 use crate::game_loop::npc::spawn::roll_champion;
@@ -183,9 +184,9 @@ fn a_stat_recompute_keeps_the_champion_multipliers() {
     let mut combat = before.0;
     let mut speeds = before.1;
     let mut vitals = Vitals {
-        max_hp: before.2 as i32,
+        max_hp: before.2.to_i32(),
         cur_hp: before.2,
-        max_mp: before.3 as i32,
+        max_mp: before.3.to_i32(),
         cur_mp: before.3,
         dead: false,
     };

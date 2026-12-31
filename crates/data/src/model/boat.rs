@@ -9,6 +9,7 @@
 //! can be built at runtime (boot, tests, or a future data loader).
 
 use bevy_ecs::component::Component;
+use commons::number::ToNumber;
 
 /// One announcement stage of a harbor dwell (Java boat-script `run()` `case`):
 /// broadcast these system-message ids, then wait `then_ms` before the next
@@ -114,8 +115,9 @@ pub struct BoatRoutes(Vec<RouteDef>);
 
 impl BoatRoutes {
     pub fn register(&mut self, def: RouteDef) -> RouteId {
+        let id = RouteId(self.0.len().to_u32());
         self.0.push(def);
-        RouteId(self.0.len() as u32 - 1)
+        id
     }
 
     #[must_use]
@@ -185,9 +187,9 @@ impl Boat {
         let t = if self.travel_ticks == 0 {
             1.0
         } else {
-            (tick.saturating_sub(self.start_tick) as f64 / self.travel_ticks as f64).min(1.0)
+            (tick.saturating_sub(self.start_tick).to_f64() / self.travel_ticks.to_f64()).min(1.0)
         };
-        let lerp = |a: i32, b: i32| a + (f64::from(b - a) * t).round() as i32;
+        let lerp = |a: i32, b: i32| a + (f64::from(b - a) * t).round().to_i32();
         (
             lerp(self.from.0, to.0),
             lerp(self.from.1, to.1),

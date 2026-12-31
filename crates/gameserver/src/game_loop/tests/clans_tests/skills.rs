@@ -3,6 +3,7 @@
 //! member's max HP/MP/CP.
 
 use super::*;
+use commons::number::ToNumber;
 use data::pledge_skill_tree::PledgeSkillLearn;
 
 /// Clan `id` of level 8, led by the first of `members`, who are all online,
@@ -280,7 +281,7 @@ fn passive_max_mp_skill_boosts_mp_at_login() {
     let bundle = Player::from_char(&world.data, &chr);
     assert_eq!(
         bundle.vitals.max_mp,
-        (base_mp * 2.0) as i32,
+        (base_mp * 2.0).to_i32(),
         "passive MaxMp folded into max_mp at login"
     );
 }
@@ -357,17 +358,17 @@ fn clan_skills_move_max_hp_mp_cp() {
     // MaxMp: two % buffs stack multiplicatively (2.0 * 1.5 = 3.0).
     assert_eq!(
         v.max_mp,
-        (base_mp * 3.0) as i32,
+        (base_mp * 3.0).to_i32(),
         "MaxMp % buffs stacked onto the bar"
     );
     // MaxHp: flat +300.
     assert_eq!(
         v.max_hp,
-        (base_hp + 300.0) as i32,
+        (base_hp + 300.0).to_i32(),
         "flat MaxHp buff applied"
     );
     // MaxCp: +20%.
-    assert_eq!(pv.max_cp, (base_cp * 1.2) as i32, "MaxCp % buff applied");
+    assert_eq!(pv.max_cp, (base_cp * 1.2).to_i32(), "MaxCp % buff applied");
 }
 
 /// Siege/leader skills (Java `SiegeManager.addSiegeSkills`): a clan leader gains

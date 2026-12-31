@@ -12,6 +12,7 @@
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::player::AdminFlags;
 use data::model::components::space::{Position, RegionCell};
@@ -360,7 +361,7 @@ fn intruder(world: &World, trap_oid: i32) -> Option<i32> {
         .filter_map(|oid| {
             let p = world.objects.get_component::<Position>(&oid)?;
             let d = crate::game_loop::space::distance::dist3d_xyz(me.x, me.y, me.z, p.x, p.y, p.z);
-            (d <= f64::from(range)).then_some((d as i32, oid))
+            (d <= f64::from(range)).then_some((d.to_i32(), oid))
         })
         .min()?;
     Some(match &skill {

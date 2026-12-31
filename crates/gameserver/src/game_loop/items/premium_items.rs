@@ -3,6 +3,7 @@
 
 use crate::game_loop::helpers::{player_and_fields, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::social::PremiumItems;
 use data::model::inventory::Inventory;
 use network::server_packets::{self, sm_ids};
@@ -41,7 +42,7 @@ pub(crate) fn inventory_under_90(world: &World, player: i32) -> bool {
         .get_component::<Inventory>(&player)
         .map_or(0, |inv| inv.non_quest_size(&world.data.item_data));
     let limit = crate::game_loop::stats::weight::inventory_limit(world, player);
-    size as f64 <= f64::from(limit) * 0.9
+    size.to_f64() <= f64::from(limit) * 0.9
 }
 
 /// `RequestWithDrawPremiumItem`.

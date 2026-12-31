@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::game_loop::space::position::set_position;
+use commons::number::ToNumber;
 use data::model::PlayerIntent;
 use data::model::components::space::PathWait;
 use data::model::skill::effect_flag;
@@ -106,7 +107,7 @@ fn a_stalled_connection_catches_up() {
     for x in [1144, 1288, 1432, 1480] {
         report(&mut world, x, 1000, 0);
     }
-    assert!(x_of(&world) >= 1480 - SPEED as i32);
+    assert!(x_of(&world) >= 1480 - SPEED.to_i32());
     assert_eq!(corrections(&mut rx), 0);
 }
 

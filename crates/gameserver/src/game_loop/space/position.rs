@@ -6,6 +6,7 @@
 //! the path-worker reply in `move_to`.
 
 use crate::game_loop::helpers;
+use commons::number::ToNumber;
 use data::model::components;
 use data::model::components::space::{PathWait, Position, RegionCell};
 use data::model::region::RegionKey;
@@ -166,8 +167,8 @@ pub(crate) fn heading_offset(
     let radian = crate::game_loop::skills::affect::heading_to_degree(heading).to_radians();
     let angle = std::f64::consts::PI + radian + course;
     (
-        origin.x + (angle.cos() * reach) as i32,
-        origin.y + (angle.sin() * reach) as i32,
+        origin.x + (angle.cos() * reach).to_i32(),
+        origin.y + (angle.sin() * reach).to_i32(),
         origin.z,
     )
 }
@@ -527,8 +528,8 @@ pub(crate) fn stop_at_obstacles(world: &mut World) {
         let speed = speeds.map_or(0.0, Speeds::move_speed);
         let radian = (f64::from(pos.heading) / 182.044_444_444).to_radians();
         let front = 10.0 * (speed / 100.0);
-        let x = pos.x + (radian.cos() * front) as i32;
-        let y = pos.y + (radian.sin() * front) as i32;
+        let x = pos.x + (radian.cos() * front).to_i32();
+        let y = pos.y + (radian.sin() * front).to_i32();
         let instance = instance.map_or(0, |i| i.0);
         let view = geo.within(instance);
         let distance = f64::from(m.0.dest_x - pos.x).hypot(f64::from(m.0.dest_y - pos.y));

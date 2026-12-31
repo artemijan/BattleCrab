@@ -1,5 +1,6 @@
 //! Value types for columns SQLite stores in more than one storage class.
 
+use commons::number::ToNumber;
 use sea_orm::sea_query;
 use sea_orm::{DbErr, QueryResult, TryGetError, TryGetable, Value};
 
@@ -45,7 +46,7 @@ impl TryGetable for LooseF64 {
             // A `Null` error means the column really is NULL; only a decode
             // failure is worth retrying as an integer.
             Err(TryGetError::Null(col)) => Err(TryGetError::Null(col)),
-            Err(_) => <i64 as TryGetable>::try_get_by(res, index).map(|v| Self(v as f64)),
+            Err(_) => <i64 as TryGetable>::try_get_by(res, index).map(|v| Self(v.to_f64())),
         }
     }
 }
@@ -55,7 +56,7 @@ impl sea_query::ValueType for LooseF64 {
         match v {
             Value::Double(Some(v)) => Ok(Self(v)),
             Value::Float(Some(v)) => Ok(Self(f64::from(v))),
-            Value::BigInt(Some(v)) => Ok(Self(v as f64)),
+            Value::BigInt(Some(v)) => Ok(Self(v.to_f64())),
             Value::Int(Some(v)) => Ok(Self(f64::from(v))),
             _ => Err(sea_query::ValueTypeErr),
         }
@@ -84,7 +85,7 @@ impl TryFrom<LooseF64> for i64 {
     type Error = DbErr;
 
     fn try_from(v: LooseF64) -> Result<Self, Self::Error> {
-        Ok(v.0 as i64)
+        Ok(v.0.to_i64())
     }
 }
 

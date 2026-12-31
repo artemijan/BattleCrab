@@ -11,6 +11,7 @@ use crate::game_loop::npc::npc_template;
 use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::space::Position;
 use data::model::npc::AggroList;
 use data::model::npc::NpcAi;
@@ -105,8 +106,8 @@ pub(super) fn shuffle_spot(
     combined: f64,
 ) -> (i32, i32) {
     let (dx_step, dy_step) = (
-        combined as i32 + world.roll(40),
-        combined as i32 + world.roll(40),
+        combined.to_i32() + world.roll(40),
+        combined.to_i32() + world.roll(40),
     );
     let (flip_x, flip_y) = (world.roll(2) == 0, world.roll(2) == 0);
     let new_x = if flip_x {

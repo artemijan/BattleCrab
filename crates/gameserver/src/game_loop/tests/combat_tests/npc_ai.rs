@@ -2,6 +2,7 @@
 //! passing player, and the spawn hook.
 
 use super::*;
+use commons::number::ToNumber;
 use data::model::components::combat::AttackState;
 
 /// An idle monster with random walk enabled wanders: with no target and
@@ -249,7 +250,7 @@ fn a_moving_mob_engages_at_twice_its_reach() {
         let them = combat::combatant(&world, 3001).unwrap();
         f64::from(me.atk_range) + me.collision_radius + them.collision_radius
     };
-    world.position_mut(npc_oid).x = (reach * 1.5) as i32;
+    world.position_mut(npc_oid).x = (reach * 1.5).to_i32();
 
     // Standing, 1.5 reach is out of range: it closes in.
     world.force_roll(99); // no crowd shuffle

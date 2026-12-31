@@ -15,6 +15,7 @@ use crate::game_loop::combat::attack::roll_landed_hit;
 use crate::game_loop::combat::{combatant, target};
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::formulas;
 use data::model::movement::get_position;
 use network::server_packets::sm_ids;
@@ -220,11 +221,11 @@ fn report(
     let avg = |v: f64| v / f64::from(ROUNDS);
     let (dmg1, dmg2) = (avg(side1.dmg), avg(side2.dmg));
     // Damage dealt per 100 seconds.
-    let tdmg1 = (f64::from(s_atk1) * dmg1) as i32;
-    let tdmg2 = (f64::from(s_atk2) * dmg2) as i32;
+    let tdmg1 = (f64::from(s_atk1) * dmg1).to_i32();
+    let tdmg2 = (f64::from(s_atk2) * dmg2).to_i32();
     // HP regenerated per 100 seconds: rate × 100000 / the 3000 ms period.
     let regen = |oid: i32| {
-        (crate::game_loop::stats::regen::hp_regen_rate(world, oid) * 100_000.0 / 3000.0) as i32
+        (crate::game_loop::stats::regen::hp_regen_rate(world, oid) * 100_000.0 / 3000.0).to_i32()
     };
     let (hp1, hp2) = (regen(oid1), regen(oid2));
     // A door's `getMaxHp()` is its template HP times the castle's upgrade
@@ -271,21 +272,21 @@ fn report(
         pct(side1.shield),
         pct(side1.crit),
         pct(side2.crit),
-        avg(side1.patk) as i32,
-        avg(side1.pdef) as i32,
-        avg(side2.patk) as i32,
-        avg(side2.pdef) as i32,
-        dmg1 as i32,
-        dmg2 as i32,
-        max_hp1 as i32,
-        max_hp2 as i32
+        avg(side1.patk).to_i32(),
+        avg(side1.pdef).to_i32(),
+        avg(side2.patk).to_i32(),
+        avg(side2.pdef).to_i32(),
+        dmg1.to_i32(),
+        dmg2.to_i32(),
+        max_hp1.to_i32(),
+        max_hp2.to_i32()
     );
     for (taken, regen, max_hp) in [(tdmg2, hp1, max_hp1), (tdmg1, hp2, max_hp2)] {
         if taken - regen > 1 {
             let _ = write!(
                 sb,
                 "<td>{} sec</td>",
-                ((100.0 * max_hp) / f64::from(taken - regen)) as i32
+                ((100.0 * max_hp) / f64::from(taken - regen)).to_i32()
             );
         } else {
             sb.push_str("<td>never</td>");

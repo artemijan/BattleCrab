@@ -6,7 +6,7 @@ use super::clan_passive_tests::{DAY, NIGHT, clan_in_game, knowing_shadow_sense};
 use super::weight_tests::{BRICK, load_brick};
 use super::*;
 use crate::game_loop::stats::{night_stats, options, passive_skills};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::enums::UserInfoType;
 use data::model::components::stats::{ExpertisePenalty, WeightPenalty};
 use data::model::inventory::{Inventory, OpenSlots};

@@ -12,6 +12,7 @@
 //! ignore the ones that matter.
 
 use commons::config::{IniSection, PropertiesParser};
+use commons::number::ToNumber;
 
 /// One boss's respawn window, in hours.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,12 +24,14 @@ pub struct RespawnWindow {
 
 impl RespawnWindow {
     const MILLIS_PER_HOUR: i64 = 3_600_000;
+    /// The widest spread whose milliseconds, both ways, fit one `i32` roll.
+    const MAX_RANDOM_HOURS: i32 = 298;
 
     /// Java's `INTERVAL * 3600000 + getRandom(-RANDOM * 3600000, RANDOM * 3600000)`:
     /// the spread is drawn in **milliseconds**, so a boss can come back at any
     /// minute, not on the hour. `roll(bound)` is `Rnd.get(bound)`, `[0, bound)`;
-    /// both ends of Java's range are inclusive, hence `2r + 1`. A spread wider
-    /// than an `i32` roll (about ±298 h) is clamped to it.
+    /// both ends of Java's range are inclusive, hence `2r + 1`. The config
+    /// refuses a spread wider than an `i32` roll ([`Self::MAX_RANDOM_HOURS`]).
     ///
     /// Never below one hour, so a config with `RANDOM > INTERVAL` cannot respawn
     /// a boss before his body has gone (Java would arm a negative timer).
@@ -36,7 +39,7 @@ impl RespawnWindow {
         let range = i64::from(self.random_hours.max(0)) * Self::MILLIS_PER_HOUR;
         let range = range.min(i64::from(i32::MAX - 1) / 2);
         let spread = if range > 0 {
-            i64::from(roll((range * 2 + 1) as i32)) - range
+            i64::from(roll((range * 2 + 1).to_i32())) - range
         } else {
             0
         };
@@ -230,11 +233,19 @@ impl IniSection for GrandBossConfig {
 
     fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
-        let w = |name: &str, def: RespawnWindow| RespawnWindow {
-            interval_hours: p.get_int(&format!("IntervalOf{name}Spawn"), def.interval_hours),
-            random_hours: p
+        let w = |name: &str, def: RespawnWindow| {
+            let random_hours = p
                 .get_int_opt(&format!("RandomOf{name}Spawn"))
-                .unwrap_or(def.random_hours),
+                .unwrap_or(def.random_hours);
+            assert!(
+                random_hours <= RespawnWindow::MAX_RANDOM_HOURS,
+                "RandomOf{name}Spawn = {random_hours} is out of range: it must be at most {}",
+                RespawnWindow::MAX_RANDOM_HOURS
+            );
+            RespawnWindow {
+                interval_hours: p.get_int(&format!("IntervalOf{name}Spawn"), def.interval_hours),
+                random_hours,
+            }
         };
         Self {
             anakim: EntryLimits {

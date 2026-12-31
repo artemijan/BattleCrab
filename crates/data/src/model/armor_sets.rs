@@ -11,6 +11,7 @@
 use crate::appearance_data::{AppearanceData, AppearanceType};
 use crate::armor_set_data::{ArmorSetData, ArmorSetStats};
 use crate::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
+use commons::number::ToNumber;
 
 /// Java `ArmorSet.ARMORSET_SLOTS` — the five slots `getLowestSetEnchant` walks.
 /// Deliberately *not* every paperdoll slot: the shield is an optional item and
@@ -39,7 +40,8 @@ fn pieces_count_by(inv: &Inventory, required: &[i32], id: impl Fn(&ItemInstance)
     inv.equipped_items()
         .iter()
         .filter(|it| required.contains(&id(it)))
-        .count() as i32
+        .count()
+        .to_i32()
 }
 
 /// Java `ArmorSet.getLowestSetEnchant` — 0 unless the set is complete, else the

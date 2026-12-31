@@ -4,7 +4,7 @@
 //! packets need a zero to write). Loaded once at boot (`DbEvent::
 //! ClansLoaded`), mutated only by `game_loop/clans.rs`.
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use enum_ordinalize::Ordinalize;
 use std::str::FromStr;
 
@@ -238,7 +238,11 @@ impl Clan {
         let end = self
             .variables
             .get_long(&format!("{CLAN_MASTERY_SKILL_TIME}{id}"));
-        if end == 0 { -1 } else { (end - now_ms) as i32 }
+        if end == 0 {
+            -1
+        } else {
+            (end - now_ms).to_i32()
+        }
     }
 }
 
@@ -659,7 +663,7 @@ impl ClanWar {
     /// as the war list shows them (negative once it has run out).
     #[must_use]
     pub fn remaining_time(&self, now_ms: i64) -> i32 {
-        ((self.start_time + WAR_TIMEOUT_MS - now_ms) / 1000) as i32
+        ((self.start_time + WAR_TIMEOUT_MS - now_ms) / 1000).to_i32()
     }
 
     /// Java `calculateWarProgress(clan).ordinal()` — this side's score banded

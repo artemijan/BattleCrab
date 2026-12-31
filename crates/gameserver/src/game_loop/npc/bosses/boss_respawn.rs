@@ -20,6 +20,7 @@ use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
 use data::spawn_data;
@@ -158,8 +159,10 @@ pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
         return;
     }
     let (min, max) = crate::game_loop::npc::death::respawn_window_secs(respawn, random);
-    let min = (f64::from(min) * world.cfg.npc.raid_min_respawn_multiplier) as i32;
-    let max = ((f64::from(max) * world.cfg.npc.raid_max_respawn_multiplier) as i32).max(min);
+    let min = (f64::from(min) * world.cfg.npc.raid_min_respawn_multiplier).to_i32();
+    let max = (f64::from(max) * world.cfg.npc.raid_max_respawn_multiplier)
+        .to_i32()
+        .max(min);
     let delay_secs = crate::game_loop::npc::death::schedule_line_respawn(
         world,
         spawn_ref,

@@ -12,7 +12,7 @@ use tracing::{info, warn};
 
 use super::item_data::ADENA_ID;
 use crate::xml;
-use crate::xml::attr_str;
+use crate::xml::{attr_i32, attr_str};
 
 pub const TELEPORTERS_DIR: &str = "data/teleporters";
 
@@ -216,21 +216,21 @@ fn parse_str(
                     }
                     "location" => {
                         if let Some(holder) = current.as_mut() {
-                            let num = |key: &str| attr(key).and_then(|v| v.parse::<i64>().ok());
+                            let num = |key: &str| attr_i32(&e, key);
                             let (Some(x), Some(y), Some(z)) = (num("x"), num("y"), num("z")) else {
                                 continue;
                             };
-                            current_zones.push(num("questZoneId").map(|v| v as i32));
+                            current_zones.push(num("questZoneId"));
                             holder.locations.push(TeleportLocation {
-                                x: x as i32,
-                                y: y as i32,
-                                z: z as i32,
+                                x,
+                                y,
+                                z,
                                 name: attr("name"),
-                                npc_string_id: num("npcStringId").unwrap_or(-1) as i32,
+                                npc_string_id: num("npcStringId").unwrap_or(-1),
                                 castle_ids: attr("castleId")
                                     .map_or_default(|v| parse_list(&v, ';')),
-                                fee_id: num("feeId").unwrap_or(i64::from(ADENA_ID)) as i32,
-                                fee_count: num("feeCount").unwrap_or(0),
+                                fee_id: num("feeId").unwrap_or(ADENA_ID),
+                                fee_count: xml::attr_i64(&e, "feeCount").unwrap_or(0),
                             });
                         }
                     }

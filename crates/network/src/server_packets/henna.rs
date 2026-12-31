@@ -4,6 +4,7 @@
 
 use super::opcodes;
 use commons::network::{Field::I32, Opcode, PacketWriter};
+use commons::number::ToNumber;
 
 use data::model::stats::BaseStat;
 
@@ -70,7 +71,7 @@ pub fn henna_equip_list(adena: i64, lines: &[HennaLine]) -> Vec<u8> {
     let mut w = opcodes::HENNA_EQUIP_LIST.writer();
     w.write_i64(adena);
     w.write_i32(3); // available equip slots
-    w.write_i32(lines.len() as i32);
+    w.write_i32(lines.len().to_i32());
     for &(dye_id, item_id, count, fee, allowed, duration) in lines {
         w.write_i32(dye_id);
         w.write_i32(item_id);

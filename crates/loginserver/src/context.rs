@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use commons::crypt::RawRsaKeyPair;
+use commons::number::ToNumber;
 use commons::tls::TlsAcceptor;
-use commons::unsigned::ToUnsigned;
 use commons::util::rnd;
 use entities::sea_orm::DatabaseConnection;
 use tracing::info;
@@ -84,6 +84,6 @@ impl LoginContext {
 
     #[must_use]
     pub fn random_gs_keypair(&self) -> Arc<RawRsaKeyPair> {
-        self.gs_keypairs[rnd::get(GS_KEYPAIRS as i32).to_usize()].clone()
+        self.gs_keypairs[rnd::get(GS_KEYPAIRS.to_i32()).to_usize()].clone()
     }
 }

@@ -4,7 +4,7 @@
 //! for two minutes while his detractors set upon him.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const DRAGON: i32 = 22267;
 const SHADES: [i32; 2] = [22268, 22269];

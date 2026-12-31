@@ -21,7 +21,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use commons::logsearch::{SearchRequest, StreamInfo};
 use commons::monitor::clients::ClientRecord;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use commons::util::lock;
 
 use crate::alerts::{Rules, Webhook};
@@ -360,7 +360,7 @@ impl Monitor {
     }
 
     pub async fn prune(&self) {
-        let cutoff = commons::util::now_millis() - self.retention_days as i64 * 86_400_000;
+        let cutoff = commons::util::now_millis() - self.retention_days.to_i64() * 86_400_000;
         match self.db.prune(cutoff).await {
             Ok(n) if n > 0 => tracing::info!("monitor: pruned {n} sample(s) past retention"),
             Ok(_) => {}

@@ -17,7 +17,7 @@ use crate::game_loop::npc::spawn_scripts;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::npc::Npc;
 use network::server_packets as sp;
 
@@ -191,7 +191,7 @@ impl HarnakUndergroundRuinsZone {
             tell(ctx.world, id, DEMONIC_SYSTEM_WILL_ACTIVATE);
             change_hands(ctx.world, id, true);
             for player in players(ctx.world, id) {
-                let seconds = (DEMONIC_MS / 1000) as i32;
+                let seconds = (DEMONIC_MS / 1000).to_i32();
                 let pkt = sp::ex_send_ui_event(
                     player,
                     false,

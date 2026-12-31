@@ -10,7 +10,7 @@
 #[cfg(unix)]
 #[must_use]
 pub fn cpu_micros() -> u64 {
-    use crate::unsigned::ToUnsigned;
+    use crate::number::ToNumber;
 
     let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
     // SAFETY: `usage` is a valid, writable `rusage`; RUSAGE_SELF is always a
@@ -60,7 +60,7 @@ pub fn cpu_micros() -> u64 {
 #[cfg(target_os = "linux")]
 #[must_use]
 pub fn rss_bytes() -> Option<u64> {
-    use crate::unsigned::ToUnsigned;
+    use crate::number::ToNumber;
 
     let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
     let pages: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;

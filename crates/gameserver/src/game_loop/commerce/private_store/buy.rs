@@ -14,7 +14,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::components::commerce::{PrivateBuyStore, WantedItem};
 use data::model::inventory::Inventory;
@@ -151,7 +151,7 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
             locked: false,
         },
     );
-    if lines.len() as i32 > buy_store_limit(world, owner) {
+    if lines.len().to_i32() > buy_store_limit(world, owner) {
         send_manage_buy_window(world, client_id);
         send_sm_bare_to_client(
             world,
@@ -189,7 +189,7 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
                 enchant: 0,
             });
         }
-        total += line.count * line.price;
+        total = total.saturating_add(line.count.saturating_mul(line.price));
         if total > max_adena {
             crate::game_loop::moderation::punishment::illegal_action(
                 world,

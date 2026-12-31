@@ -5,6 +5,7 @@ use super::*;
 use crate::game_loop::tests::npc_tests::{
     expect_selection, next_packet, second_click_walks_there, select,
 };
+use commons::number::ToNumber;
 
 /// `Action` on a monster tints `MyTargetSelected` with the level gap; a second
 /// click on the already-targeted (out-of-range) monster starts the attack and
@@ -66,7 +67,7 @@ fn a_swing_that_lands_by_day_misses_at_night() {
         };
         // `calcHitMiss` misses when `chance < roll`, so a roll one past the
         // night chance misses at night and lands by day.
-        let roll = chance(true) as i32 + 1;
+        let roll = chance(true).to_i32() + 1;
         assert!(
             chance(false) >= chance(true) + 2.0,
             "the two chances have to be far enough apart to sit a roll between"

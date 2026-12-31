@@ -7,6 +7,7 @@ use super::instance_id_set;
 use crate::model::skill;
 use crate::model::skill::effects::EscapeDest;
 use crate::model::skill::target::TargetType;
+use commons::number::ToNumber;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx {
@@ -25,9 +26,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // Coordinates are per *level*: skill 2213 alone carries
         // 22 towns, one per level.
         "Teleport" => vec![skill::effects::SkillEffect::Teleport {
-            x: param("x").unwrap_or(0.0) as i32,
-            y: param("y").unwrap_or(0.0) as i32,
-            z: param("z").unwrap_or(0.0) as i32,
+            x: param("x").unwrap_or(0.0).to_i32(),
+            y: param("y").unwrap_or(0.0).to_i32(),
+            z: param("z").unwrap_or(0.0).to_i32(),
         }],
         "TeleportToTarget" => vec![skill::effects::SkillEffect::TeleportToTarget],
         "EnableCloak" => vec![skill::effects::SkillEffect::EnableCloak],
@@ -74,34 +75,34 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // Java `params.getInt("sp", 0)` — an int on the XML, but the award
         // path takes the same i64 as every other SP grant.
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
-            sp: param("sp").unwrap_or(0.0) as i64,
+            sp: param("sp").unwrap_or(0.0).to_i64(),
         }],
         "PkCount" => vec![skill::effects::SkillEffect::PkCount {
-            amount: param("amount").unwrap_or(0.0) as i32,
+            amount: param("amount").unwrap_or(0.0).to_i32(),
         }],
         // Java's constructor throws on a mode other than DIFF/RESET; the
         // effect is dropped instead.
         "KarmaCount" => match value_at(params, "mode", level).unwrap_or("DIFF") {
             mode @ ("DIFF" | "RESET") => vec![skill::effects::SkillEffect::KarmaCount {
-                amount: param("amount").unwrap_or(0.0) as i32,
+                amount: param("amount").unwrap_or(0.0).to_i32(),
                 reset: mode == "RESET",
             }],
             _ => vec![],
         },
         "GiveXp" => vec![skill::effects::SkillEffect::GiveXp {
-            xp: param("xp").unwrap_or(0.0) as i64,
-            level: param("level").unwrap_or(0.0) as i32,
+            xp: param("xp").unwrap_or(0.0).to_i64(),
+            level: param("level").unwrap_or(0.0).to_i32(),
             percentage: param("percentage").unwrap_or(0.0),
         }],
         "ReuseSkillById" => vec![skill::effects::SkillEffect::ReuseSkillById {
-            skill_id: param("skillId").unwrap_or(0.0) as i32,
-            amount: param("amount").unwrap_or(0.0) as i32,
+            skill_id: param("skillId").unwrap_or(0.0).to_i32(),
+            amount: param("amount").unwrap_or(0.0).to_i32(),
         }],
         "RefuelAirship" => vec![skill::effects::SkillEffect::RefuelAirship {
-            value: param("value").unwrap_or(0.0) as i32,
+            value: param("value").unwrap_or(0.0).to_i32(),
         }],
         "VitalityPointUp" => vec![skill::effects::SkillEffect::VitalityPointUp {
-            value: param("value").unwrap_or(0.0) as i32,
+            value: param("value").unwrap_or(0.0).to_i32(),
         }],
         // `instanceId` is a `;` list; Java keeps it in a set.
         "ResetInstanceEntry" => {
@@ -114,7 +115,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "GiveRecommendation" => match param("amount") {
             Some(amount) if amount != 0.0 => {
                 vec![skill::effects::SkillEffect::GiveRecommendation {
-                    amount: amount as i32,
+                    amount: amount.to_i32(),
                 }]
             }
             _ => Vec::new(),
@@ -127,26 +128,33 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // The three appearance potions, one variant.
         "ChangeFace" => vec![skill::effects::SkillEffect::ChangeAppearance {
             part: skill::effects::AppearancePart::Face,
-            value: param("value").unwrap_or(0.0) as i32,
+            value: param("value").unwrap_or(0.0).to_i32(),
         }],
         "ChangeHairStyle" => vec![skill::effects::SkillEffect::ChangeAppearance {
             part: skill::effects::AppearancePart::HairStyle,
-            value: param("value").unwrap_or(0.0) as i32,
+            value: param("value").unwrap_or(0.0).to_i32(),
         }],
         "ChangeHairColor" => vec![skill::effects::SkillEffect::ChangeAppearance {
             part: skill::effects::AppearancePart::HairColor,
-            value: param("value").unwrap_or(0.0) as i32,
+            value: param("value").unwrap_or(0.0).to_i32(),
         }],
         "SendSystemMessageToClan" => {
-            vec![skill::effects::SkillEffect::SendSystemMessageToClan {
-                message_id: param("id").unwrap_or(0.0) as i16,
-            }]
+            // A number that is no message id sends nothing, not another message.
+            i16::try_from(param("id").unwrap_or(0.0).to_i32())
+                .ok()
+                .map(
+                    |message_id| skill::effects::SkillEffect::SendSystemMessageToClan {
+                        message_id,
+                    },
+                )
+                .into_iter()
+                .collect()
         }
         // Java's `chance` default is 0 — a door skill with no
         // `<chance>` never opens anything. Unlock declares one
         // at every level, so the default is only a guard.
         "OpenDoor" => vec![skill::effects::SkillEffect::OpenDoor {
-            chance: param("chance").unwrap_or(0.0) as i32,
+            chance: param("chance").unwrap_or(0.0).to_i32(),
             // `getBoolean` is `Boolean.parseBoolean`: any case of "true".
             is_item: value_at(params, "isItem", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
@@ -209,10 +217,10 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "CallSkill" => match param("skillId") {
             Some(sid) if sid > 0.0 => {
                 vec![skill::effects::SkillEffect::CallSkill {
-                    skill_id: sid as i32,
-                    skill_level: param("skillLevel").unwrap_or(1.0) as i32,
-                    skill_level_scale_to: param("skillLevelScaleTo").unwrap_or(0.0) as i32,
-                    chance: param("chance").unwrap_or(100.0) as i32,
+                    skill_id: sid.to_i32(),
+                    skill_level: param("skillLevel").unwrap_or(1.0).to_i32(),
+                    skill_level_scale_to: param("skillLevelScaleTo").unwrap_or(0.0).to_i32(),
+                    chance: param("chance").unwrap_or(100.0).to_i32(),
                 }]
             }
             _ => Vec::new(),

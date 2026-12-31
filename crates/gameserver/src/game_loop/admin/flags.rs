@@ -7,7 +7,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::player::AdminFlags;
 use network::server_packets;
@@ -432,8 +432,8 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
     let all = data::model::skill::abnormal::ABNORMAL_VISUAL_EFFECTS;
     // Java `PageBuilder.build()`: pages = ceil(n / size), render the pager only
     // past a single page, then clamp the page.
-    let pages =
-        (all.len() / AVE_PAGE_SIZE + usize::from(!all.len().is_multiple_of(AVE_PAGE_SIZE))) as i32;
+    let pages = (all.len() / AVE_PAGE_SIZE + usize::from(!all.len().is_multiple_of(AVE_PAGE_SIZE)))
+        .to_i32();
     let pager = if pages > 1 {
         super::spawn::default_pager("bypass -h admin_ave_abnormal", page, pages)
     } else {
@@ -444,7 +444,7 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
     // (`//ave_abnormal 3` of 3) runs off the end and lists nothing. No pager
     // button can reach it — they only ever link 0..pages-1.
     let current = if page > pages { pages - 1 } else { page.max(0) };
-    let start = (AVE_PAGE_SIZE as i32 * current).to_usize();
+    let start = (AVE_PAGE_SIZE.to_i32() * current).to_usize();
 
     // Java's body handler: one full-width button per effect, no table around
     // them — the htm's own `<center>` lays them out.

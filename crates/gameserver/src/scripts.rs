@@ -54,6 +54,12 @@ use std::sync::Arc;
 use crate::game_loop::quests::{QuestRegistry, QuestScript};
 use crate::game_loop::world::World;
 
+/// The object id a script stored in an instance's or a global variable. A
+/// number that does not fit is no object (0), never another one.
+pub(crate) fn object_id(stored: i64) -> i32 {
+    i32::try_from(stored).unwrap_or(0)
+}
+
 /// Put the scripts in a world fresh from `World::new`: the full registry
 /// ([`build_registry`]) and the engine's hooks (`hooks::HOOKS`). The boot
 /// passes it to `game_loop::spawn` (`GameThreadChannels::install_scripts`);

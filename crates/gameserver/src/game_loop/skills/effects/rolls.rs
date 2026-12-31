@@ -4,6 +4,7 @@
 use super::creature::{creature_level, creature_name};
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::stats::{BaseStats, CombatStats, StatModifiers};
 use data::model::formulas;
 use data::model::skill::Skill;
@@ -99,7 +100,7 @@ pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
         .unwrap_or(1.0);
     // The stored value is *this* enum's discriminant (see `BaseStat::from_name`
     // — Java's ordinal ordering differs and must not be copied across).
-    let Some(base_stat) = BaseStat::from_ordinal(ordinal as i32) else {
+    let Some(base_stat) = BaseStat::from_ordinal(ordinal.to_i32()) else {
         return false;
     };
     let Some(base) = world

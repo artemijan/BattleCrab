@@ -22,7 +22,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::castle::TaxType;
 use db::DbCommand;
 
@@ -102,7 +102,7 @@ pub(crate) fn add_to_treasury(world: &mut World, castle_id: i32, amount: i64) {
     let mut amount = amount;
     if let Some(liege_id) = liege_castle_id(world, castle_id) {
         // Java uses the *liege's* BUY rate, whatever the payer's side is.
-        let liege_tax = (amount as f64 * tax_rate(world, liege_id, TaxType::Buy)) as i64;
+        let liege_tax = (amount.to_f64() * tax_rate(world, liege_id, TaxType::Buy)).to_i64();
         if is_owned(world, liege_id) {
             add_to_treasury(world, liege_id, liege_tax);
         }
@@ -454,8 +454,9 @@ fn trap_upgrade_key(castle_id: i32, tower_index: i32) -> String {
 
 /// The door's upgrade HP ratio (Java `DoorStat.getUpgradeHpRatio`, 1 = base).
 pub(crate) fn door_upgrade_ratio(world: &World, door_id: i32) -> i32 {
-    crate::game_loop::upkeep::global_vars::get_i64(world, &door_upgrade_key(door_id), 1).max(1)
-        as i32
+    crate::game_loop::upkeep::global_vars::get_i64(world, &door_upgrade_key(door_id), 1)
+        .max(1)
+        .to_i32()
 }
 
 /// The door object carrying `door_id`, for the HP-upgrade stamp.
@@ -489,7 +490,7 @@ fn apply_door_upgrade(world: &mut World, door_id: i32, ratio: i32) {
             .objects
             .get_component_mut::<data::model::door::Door>(&oid)
     {
-        d.current_hp = base * ratio.max(1);
+        d.current_hp = base.saturating_mul(ratio.max(1));
     }
 }
 
@@ -517,7 +518,8 @@ pub(crate) fn trap_upgrade_level(world: &World, castle_id: i32, tower_index: i32
         world,
         &trap_upgrade_key(castle_id, tower_index),
         0,
-    ) as i32
+    )
+    .to_i32()
 }
 
 /// Java `Castle.setTrapUpgrade`. The level is stored and reported by the

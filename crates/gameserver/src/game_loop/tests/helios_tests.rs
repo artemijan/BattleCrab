@@ -10,6 +10,7 @@ use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
     PLAYER, RAID, SPOT, appear, casts, give_quest, open_chat, page_after, raid_before, strike,
 };
+use commons::number::ToNumber;
 use data::model::components::player::AdminFlags;
 
 const KEKROPUS: i32 = 34222;
@@ -40,7 +41,7 @@ fn helios_status(world: &World) -> i32 {
 fn to_throne(world: &mut World) {
     let (x, y, z) = PLACE;
     for (i, member) in RAID.into_iter().enumerate() {
-        let at = (x - 700, y - 60 * i as i32, z);
+        let at = (x - 700, y - 60 * i.to_i32(), z);
         stand(world, member, at);
     }
 }

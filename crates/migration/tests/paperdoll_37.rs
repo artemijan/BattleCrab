@@ -2,6 +2,7 @@
 //! from slot 17 up moves past the five new agathion slots, and nothing else
 //! moves.
 
+use commons::number::ToNumber;
 use sea_orm_migration::MigratorTrait;
 use sea_orm_migration::sea_orm::SqlxSqliteConnector;
 use sqlx::sqlite::SqlitePoolOptions;
@@ -28,7 +29,8 @@ async fn interlude_slots_from_17_move_past_the_agathions() {
     let paperdoll = migration::Migrator::migrations()
         .iter()
         .position(|m| m.name() == "m20261029_000001_paperdoll_37")
-        .unwrap() as u32;
+        .unwrap()
+        .to_u32();
     migration::Migrator::up(&db, Some(paperdoll)).await.unwrap();
 
     // Interlude indices: 16 RBracelet, 17 Deco1, 23 Cloak, 24 Belt,
@@ -70,7 +72,7 @@ async fn interlude_slots_from_17_move_past_the_agathions() {
     .await
     .unwrap();
     // Roll back through the paperdoll migration and every one after it.
-    let after = migration::Migrator::migrations().len() as u32 - paperdoll;
+    let after = migration::Migrator::migrations().len().to_u32() - paperdoll;
     migration::Migrator::down(&db, Some(after)).await.unwrap();
     assert_eq!(
         rows(&pool).await,

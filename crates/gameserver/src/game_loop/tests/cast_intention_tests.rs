@@ -8,6 +8,7 @@ use super::*;
 use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::skills::{abnormal, cast};
 use crate::game_loop::space::position;
+use commons::number::ToNumber;
 use data::model::components::combat::{
     AiTarget, AttackState, CastTargetLastSeen, Casting, Immobilized, Intent, QueuedAction,
 };
@@ -665,7 +666,7 @@ fn the_walk_to_a_gone_cast_target_is_a_follow_with_the_wider_band() {
     let own_radius = combat::combatant(&world, CASTER).unwrap().collision_radius;
     let reach = f64::from(cast_range) + own_radius + target_radius;
     position::stop_movement(&mut world, CASTER);
-    world.position_mut(CASTER).x = 700 - (reach + 50.0).ceil() as i32;
+    world.position_mut(CASTER).x = 700 - (reach + 50.0).ceil().to_i32();
     drain(&mut rx);
     combat::player_cast_think(&mut world, CASTER);
 

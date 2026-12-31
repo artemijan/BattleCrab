@@ -8,7 +8,7 @@ use crate::game_loop::npc::death::delete_me;
 use crate::game_loop::quests::QuestCtx;
 use crate::game_loop::space::zones::open_world_players_in_zone;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 pub(in crate::scripts) mod anais;
 pub(crate) mod anakim_and_lilith;

@@ -16,7 +16,7 @@
 
 mod image;
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use crate::game_loop::helpers;

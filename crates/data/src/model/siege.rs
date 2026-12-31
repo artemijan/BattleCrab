@@ -8,6 +8,7 @@
 //! flame towers, siege flags, siege guards, the siege zone and its `PvP`,
 //! teleport-to-siege, the scheduled window, and ownership-on-victory.
 
+use commons::number::ToNumber;
 use enum_ordinalize::Ordinalize;
 
 /// Java `Siege`'s `byte` type constants (the `siege_clans.type` column). These
@@ -175,7 +176,11 @@ impl Siege {
     /// How many HQ flags a clan has planted (`SiegeClan.getNumFlags`).
     #[must_use]
     pub fn flag_count(&self, clan_id: i32) -> i32 {
-        self.flags.iter().filter(|&&(c, _)| c == clan_id).count() as i32
+        self.flags
+            .iter()
+            .filter(|&&(c, _)| c == clan_id)
+            .count()
+            .to_i32()
     }
 
     /// A clan's HQ flag oid, if it has one (`getFlag(clan)` — the respawn point).

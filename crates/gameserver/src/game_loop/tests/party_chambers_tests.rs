@@ -7,7 +7,7 @@ use crate::game_loop::quests::dispatch::notify_attack;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, open_chat, strike, ti_world};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AdminFlags;
 use network::server_packets::sm_ids;

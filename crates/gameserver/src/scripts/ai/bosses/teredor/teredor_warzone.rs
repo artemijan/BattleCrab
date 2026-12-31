@@ -13,7 +13,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const TEMPLATE: i32 = 160;
 const MIN_PLAYERS: usize = 5;
@@ -364,7 +364,7 @@ impl QuestScript for TeredorWarzone {
         if ctx.instance_template(world) != TEMPLATE || ctx.npc_core_ai_disabled(npc) {
             return;
         }
-        let percent = (ctx.npc_hp_ratio() * 100.0) as i32;
+        let percent = (ctx.npc_hp_ratio() * 100.0).to_i32();
         let stage = STAGES.iter().filter(|&&s| percent <= s).count();
         // Java rolls for the far poison on every blow, before the stages and
         // apart from them (round 18: the port rolled it only in place of the
@@ -372,8 +372,8 @@ impl QuestScript for TeredorWarzone {
         if !within_3d(ctx.world, npc, ctx.player, 450.0) && ctx.roll(100) < 5 {
             poison(ctx, 1);
         }
-        if stage as i32 > ctx.npc_var_int(STATUS) {
-            ctx.set_npc_var_int(STATUS, stage as i32);
+        if stage.to_i32() > ctx.npc_var_int(STATUS) {
+            ctx.set_npc_var_int(STATUS, stage.to_i32());
             match stage {
                 3 => ctx.npc_set_display_effect(npc, 4),
                 4 => ctx.npc_set_display_effect(npc, 1),

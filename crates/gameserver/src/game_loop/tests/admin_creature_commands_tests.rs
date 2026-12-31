@@ -213,6 +213,14 @@ fn add_level_on_a_servitor_moves_its_stat() {
     assert_eq!(stat.exp, exp_for(&world, 4));
     let v = world.vitals(servitor);
     assert_eq!(v.cur_hp, f64::from(v.max_hp), "refilled");
+
+    gm_cmd(&mut world, "add_level -100");
+    gm_cmd(&mut world, "add_level -100");
+    assert_eq!(
+        world.comp::<ServitorStat>(servitor).level,
+        -96,
+        "-196 is not a byte, and not level 60 either"
+    );
 }
 
 /// A pet's owner, made a GM, with the pet targeted.

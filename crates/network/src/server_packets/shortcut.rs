@@ -2,6 +2,7 @@
 
 use super::opcodes;
 use commons::network::{Opcode, PacketWriter};
+use commons::number::ToNumber;
 use data::model::shortcut::{Shortcut, ShortcutType};
 
 /// The ITEM-arm tail shared by `ShortCutInit` and `ShortCutRegister`:
@@ -34,8 +35,8 @@ fn write_shortcut(
         }
         ShortcutType::Skill => {
             w.write_i32(sc.id);
-            w.write_i16(sc.level as i16);
-            w.write_i16(sc.sub_level as i16);
+            w.write_short(sc.level);
+            w.write_short(sc.sub_level);
             w.write_i32(sc.shared_reuse_group);
             w.write_u8(0); // `ShowCount`
             w.write_i32(character_type);
@@ -60,7 +61,7 @@ pub fn shortcut_init(
     item_tail: impl Fn(i32) -> [i32; 3],
 ) -> Vec<u8> {
     let mut w = opcodes::SHORT_CUT_INIT.writer();
-    w.write_i32(shortcuts.0.len() as i32);
+    w.write_i32(shortcuts.0.len().to_i32());
     for sc in shortcuts.0.values() {
         write_shortcut(&mut w, sc, 1, &item_tail);
     }
@@ -102,7 +103,7 @@ pub fn send_macro_list(
     } else {
         macro_.map_or(0, |m| m.id)
     });
-    w.write_u8(count.cast_unsigned() as u8);
+    w.write_byte(count);
     w.write_u8(u8::from(macro_.is_some()));
     if let Some(m) = macro_
         && update != MacroUpdateType::Delete
@@ -112,12 +113,12 @@ pub fn send_macro_list(
         w.write_string(&m.descr);
         w.write_string(&m.acronym);
         w.write_i32(m.icon);
-        w.write_u8(m.commands.len() as u8);
+        w.write_u8(m.commands.len().to_u8());
         for (i, cmd) in m.commands.iter().enumerate() {
-            w.write_u8((i + 1) as u8);
-            w.write_u8(cmd.kind.ordinal().cast_unsigned() as u8);
+            w.write_u8((i + 1).to_u8());
+            w.write_byte(cmd.kind.ordinal());
             w.write_i32(cmd.d1);
-            w.write_u8(cmd.d2.cast_unsigned() as u8);
+            w.write_byte(cmd.d2);
             w.write_string(&cmd.cmd);
         }
     }
@@ -133,7 +134,7 @@ pub fn send_all_macros(macros: &data::model::components::player::Macros) -> Vec<
     if macros.entries.is_empty() {
         vec![send_macro_list(0, None, MacroUpdateType::List)]
     } else {
-        let count = macros.entries.len() as i32;
+        let count = macros.entries.len().to_i32();
         macros
             .entries
             .iter()

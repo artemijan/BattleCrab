@@ -25,6 +25,7 @@ use super::record_unported_condition;
 use super::value_at;
 use crate::model::skill;
 use crate::model::skill::target::{AffectObject, AffectScope, TargetType};
+use commons::number::ToNumber;
 use commons::util::parse_list;
 
 use std::cell::RefCell;
@@ -49,7 +50,7 @@ pub(crate) fn build_skill(
                 .and_then(|v| {
                     v.parse::<i32>()
                         .ok()
-                        .or_else(|| v.parse::<f64>().ok().map(|f| f as i32))
+                        .or_else(|| v.parse::<f64>().ok().map(commons::number::ToNumber::to_i32))
                 })
                 .unwrap_or(default)
         };
@@ -359,8 +360,8 @@ pub(crate) fn build_skill(
             mp_per_channeling: get_i("mpPerChanneling", get_i("mpConsume", 0)),
             channeling_skill_id: get_i("channelingSkillId", 0),
             // XML values are seconds; Java stores ms (`getFloat × 1000`).
-            channeling_tick_ms: (get_f("channelingTickInterval", 0.0) * 1000.0) as i32,
-            channeling_start_ms: (get_f("channelingStart", 0.0) * 1000.0) as i32,
+            channeling_tick_ms: (get_f("channelingTickInterval", 0.0) * 1000.0).to_i32(),
+            channeling_start_ms: (get_f("channelingStart", 0.0) * 1000.0).to_i32(),
             // `<attributeType>FIRE</attributeType>` + `<attributeValue>20` — the skill's element for `calcAttributeBonus`. `NONE` and
             // unknown names read as no element, like Java's enum default.
             attribute_type: parsed_at(values, "attributeType", level),

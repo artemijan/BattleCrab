@@ -10,7 +10,7 @@ use crate::game_loop::helpers::{instance_of, nth_arg, send_message};
 use crate::game_loop::space::fences::{self, Fence};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::fence_data::{FenceState, FenceTemplate};
 use std::fmt::Write as _;
 
@@ -153,7 +153,7 @@ fn list(world: &World, client_id: u32, page: usize) {
     }
     let pager = if pages > 1 {
         let links =
-            super::spawn::default_pager("bypass -h admin_listfence", page as i32, pages as i32);
+            super::spawn::default_pager("bypass -h admin_listfence", page.to_i32(), pages.to_i32());
         format!("<table width=280 cellspacing=0><tr>{links}</tr></table>")
     } else {
         String::new()

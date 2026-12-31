@@ -8,6 +8,7 @@ use commons::network::{
     Field::{I32, I64, Str, U8},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 /// Port of `serverpackets/RecipeBookItemList` — the recipe window contents for
 /// one craft type. `is_dwarven` selects the book (Java `_isDwarvenCraft`); the
@@ -24,10 +25,10 @@ pub fn recipe_book_item_list(is_dwarven: bool, max_mp: i32, recipes: &[i32]) -> 
 
 /// A recipe book's list ids, counted and numbered in book order.
 fn write_book(w: &mut PacketWriter, recipes: &[i32]) {
-    w.write_i32(recipes.len() as i32);
+    w.write_i32(recipes.len().to_i32());
     for (i, &recipe_id) in recipes.iter().enumerate() {
         w.write_i32(recipe_id);
-        w.write_i32(i as i32 + 1); // 1-based slot index (Java `count++`)
+        w.write_i32(i.to_i32() + 1); // 1-based slot index (Java `count++`)
     }
 }
 
@@ -73,7 +74,7 @@ pub fn recipe_shop_manage_list(
     w.write_i32(adena);
     w.write_i32(i32::from(!is_dwarven));
     write_book(&mut w, recipes);
-    w.write_i32(store.len() as i32);
+    w.write_i32(store.len().to_i32());
     for &(recipe_id, cost) in store {
         w.write_i32(recipe_id);
         w.write_i32(0);

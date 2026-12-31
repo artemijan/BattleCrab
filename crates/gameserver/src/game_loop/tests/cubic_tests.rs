@@ -5,6 +5,7 @@
 //! **zero** (all 166 are off every skill tree). See `PLAN_G29_CUBICS.md`.
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::skills::cubic::{
     Cubics, handle_cubic_action, on_owner_leave_world, remove_cubic, summon_cubic,
@@ -79,7 +80,7 @@ fn selected_foe(world: &mut World) {
 const FOE_HP: f64 = 100_000.0;
 
 fn set_foe_hp(world: &mut World, cur: f64) {
-    set_hp_pool(world, FOE, cur, FOE_HP as i32);
+    set_hp_pool(world, FOE, cur, FOE_HP.to_i32());
 }
 
 /// The owner summons the cubic for itself.

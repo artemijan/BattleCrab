@@ -22,6 +22,7 @@ use super::mounts::ride_target;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::skills::{SkillBook, TransformGrantedSkills};
 use data::model::components::space::Collision;
@@ -332,7 +333,7 @@ fn raise_by(world: &mut World, oid: i32, height: f64) {
         .objects
         .get_component_mut::<data::model::components::space::Position>(&oid)
     {
-        pos.z = (f64::from(pos.z) + height) as i32;
+        pos.z = (f64::from(pos.z) + height).to_i32();
     }
 }
 
@@ -476,10 +477,10 @@ pub(crate) fn npc_transformed_template(
             out.base_crit_rate = v;
         }
         if let Some(v) = b.attack_range {
-            out.base_atk_range = v as i32;
+            out.base_atk_range = v.to_i32();
         }
         if let Some(v) = b.random_damage {
-            out.base_rnd_dam = v as i32;
+            out.base_rnd_dam = v.to_i32();
         }
         if let Some(v) = &b.attack_type {
             // `Transform.getBaseAttackType`, `getAttackType`'s fallback.

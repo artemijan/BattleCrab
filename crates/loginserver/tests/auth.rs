@@ -6,6 +6,7 @@ mod common;
 
 use common::{assert_login_fail, login, login_ok, start_server, test_config};
 use commons::crypt::{hash_password, password_needs_upgrade, sha1_password, verify_password};
+use commons::number::ToNumber;
 use loginserver::controller::AuthOutcome;
 
 #[tokio::test]
@@ -89,10 +90,11 @@ async fn temp_ban_via_account_data() {
     let server = start_server(test_config()).await;
     common::insert_account(&server.db, "tempban", &hash_password("pw"), 0).await;
     // ban_temp in the future → accessLevel reads as -1.
-    let future = (std::time::SystemTime::now()
+    let future = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
-        .as_millis() as i64)
+        .as_millis()
+        .to_i64()
         + 3_600_000;
     common::insert_account_data(&server.db, "tempban", "ban_temp", &future.to_string()).await;
 
@@ -148,7 +150,8 @@ async fn failed_attempts_ban_ip() {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
-        .as_millis() as i64;
+        .as_millis()
+        .to_i64();
     let block = i64::from(test_config().login_block_after_ban) * 1000;
     assert!(
         expires_at > now && expires_at <= now + block,
@@ -288,7 +291,8 @@ async fn an_ip_bans_row_refuses_the_address_until_it_expires() {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
-        .as_millis() as i64;
+        .as_millis()
+        .to_i64();
 
     // Expired: no effect.
     common::insert_ip_ban(&server.db, "127.0.0.0", now - 1000).await;

@@ -2,6 +2,7 @@
 //! modifiers, and the recalc each triggers.
 
 use crate::GameData;
+use commons::number::ToNumber;
 
 use super::Player;
 use super::components::skills::Buffs;
@@ -169,7 +170,12 @@ impl Player {
         // `_hiddenBuffs`), and is never the one dropped. Triggered buffs and
         // debuffs have pools of their own (`isLimitExceeded`'s TRIGGER and
         // DEBUFF arms, the latter a fixed 24).
-        let bonus_slots = mods.add.get(&Stat::MaxBuffSlots).copied().unwrap_or(0.0) as i32;
+        let bonus_slots = mods
+            .add
+            .get(&Stat::MaxBuffSlots)
+            .copied()
+            .unwrap_or(0.0)
+            .to_i32();
         let cap = match buff.slot {
             BuffSlot::Buff => Some(data.combat_caps.max_buff_count + bonus_slots),
             BuffSlot::Dance => Some(data.combat_caps.max_dance_count),
@@ -183,7 +189,7 @@ impl Player {
         // nothing.
         let cap = cap.filter(|_| counted(&buff));
         if let Some(cap) = cap.filter(|c| *c > 0) {
-            while buffs.0.iter().filter(|b| counted(b)).count() as i32 >= cap {
+            while buffs.0.iter().filter(|b| counted(b)).count().to_i32() >= cap {
                 let Some(oldest) = buffs.0.iter().position(|b| b.slot == slot && b.in_use) else {
                     break;
                 };

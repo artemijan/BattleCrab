@@ -2,6 +2,7 @@
 //! (Essence has none of them). `EnableCloak` is in `armor_set_tests`.
 
 use super::*;
+use commons::number::ToNumber;
 use data::model::components::stats::StatModifiers;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -122,6 +123,6 @@ fn fly_away_throws_to_the_radius_along_the_line() {
     let at = crate::game_loop::space::position::maybe_position(&world, VICTIM).unwrap();
     assert_eq!(
         (at.x, at.y),
-        ((n_radius * 0.6) as i32, (n_radius * 0.8) as i32)
+        ((n_radius * 0.6).to_i32(), (n_radius * 0.8).to_i32())
     );
 }

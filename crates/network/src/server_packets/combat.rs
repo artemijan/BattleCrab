@@ -5,6 +5,7 @@ use commons::network::{
     Field::{I32, Str, U8},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 /// One rolled hit inside an `Attack` packet (Java `model/Hit`): flag bits
 /// from `enums/AttackType` (miss 0x01 within flags... see `hit_flags`).
@@ -80,7 +81,7 @@ pub fn attack(
     w.write_i32(ax);
     w.write_i32(ay);
     w.write_i32(az);
-    w.write_i16((hits.len() - 1) as i16);
+    w.write_i16((hits.len() - 1).to_i16());
     for hit in &hits[1..] {
         w.write_i32(hit.target_object_id);
         w.write_i32(hit.damage);

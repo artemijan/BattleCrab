@@ -6,6 +6,7 @@
 //! 526 is Tyrr (13898 level 1), a special-slot option.
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::items::ensoul;
 use data::model::components::skills::{Buffs, SkillBook};
@@ -205,7 +206,7 @@ const HELIOS_SHAPER: i32 = 17416;
 pub(super) fn ensoul_body(item_oid: i32, entries: &[(u8, u8, i32, i32)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_i32(item_oid);
-    w.write_u8(entries.len() as u8);
+    w.write_u8(entries.len().to_u8());
     for &(slot_type, position, crystal, option) in entries {
         w.write_u8(slot_type);
         w.write_u8(position);
@@ -489,7 +490,7 @@ fn choose_with_options(regular: &[i32], special: &[i32]) -> Vec<u8> {
         w.write_i16(value);
     }
     for list in [regular, special] {
-        w.write_u8(list.len() as u8);
+        w.write_u8(list.len().to_u8());
         for &id in list {
             w.write_i32(id);
         }

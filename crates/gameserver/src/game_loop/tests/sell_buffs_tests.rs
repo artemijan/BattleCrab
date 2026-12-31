@@ -252,3 +252,22 @@ fn a_buff_seller_cannot_open_a_normal_store() {
         "the buff shop blocks the ordinary one"
     );
 }
+
+/// The page index comes from the client: the next page after the last possible
+/// one overflowed.
+#[test]
+fn the_buff_menu_takes_any_page_index() {
+    let (mut world, mut rx, _buyer) = sell_world();
+    for id in BUFF + 1..=BUFF + 12 {
+        world.data.sell_buff_data.insert_for_test(id);
+        let skill = Skill {
+            id,
+            level: 1,
+            ..Default::default()
+        };
+        learn_skill(&mut world, SELLER, &skill);
+    }
+    drain(&mut rx);
+    shop_bypass(&mut world, 1, &format!("sellbuffadd {}", usize::MAX));
+    assert!(!drain(&mut rx).is_empty(), "the menu still comes");
+}

@@ -7,6 +7,7 @@ use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::stats::{PlayerVitals, Vitals};
 use data::model::npc::Npc;
@@ -179,7 +180,7 @@ fn res_creature(world: &mut World, target: i32) {
             if mp_pct > 0.0 {
                 v.cur_mp = v.cur_mp.max(f64::from(v.max_mp) * mp_pct / 100.0);
             }
-            (v.max_hp, v.cur_hp as i32)
+            (v.max_hp, v.cur_hp.to_i32())
         };
         broadcast::broadcast_from(world, target, &server_packets::revive(target));
         broadcast::broadcast_from(
@@ -237,10 +238,10 @@ pub(super) fn set_vital(
                 if vital == Vital::Hp {
                     v.cur_hp = value.clamp(0.0, f64::from(v.max_hp));
                     v.dead = v.cur_hp < 0.5;
-                    (sut::CUR_HP, v.cur_hp as i32)
+                    (sut::CUR_HP, v.cur_hp.to_i32())
                 } else {
                     v.cur_mp = value.clamp(0.0, f64::from(v.max_mp));
-                    (sut::CUR_MP, v.cur_mp as i32)
+                    (sut::CUR_MP, v.cur_mp.to_i32())
                 }
             }
             Vital::Cp => {
@@ -249,7 +250,7 @@ pub(super) fn set_vital(
                     return;
                 };
                 pv.cur_cp = value.clamp(0.0, f64::from(pv.max_cp));
-                (sut::CUR_CP, pv.cur_cp as i32)
+                (sut::CUR_CP, pv.cur_cp.to_i32())
             }
         }
     };

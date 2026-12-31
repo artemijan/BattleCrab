@@ -11,7 +11,7 @@ use crate::game_loop::helpers::{self, player_name_or_empty, player_of, send_to_p
 use crate::game_loop::items::item_lock;
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::commerce::{StoreItem, Trade};
 use data::model::components::social::TransactionKind;
 use data::model::inventory::{Inventory, ItemInstance};

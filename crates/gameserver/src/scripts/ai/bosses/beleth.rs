@@ -24,7 +24,7 @@ use crate::game_loop::space::distance::within_2d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::open_world_players_in_zone;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::{Casting, Immobilized, SkillsDisabled};
 use data::model::components::player::AdminFlags;
 use data::model::skill::effects::SkillEffect;
@@ -319,8 +319,8 @@ fn music(world: &World, camera: i32, track: &str) {
 /// On a circle around (`SHOWN_AT.0`, `y`), as Java cuts it to whole units.
 fn on_circle(radius: f64, angle: f64, y: i32) -> (i32, i32) {
     (
-        (radius * angle.cos() + f64::from(SHOWN_AT.0)) as i32,
-        (radius * angle.sin() + f64::from(y)) as i32,
+        (radius * angle.cos() + f64::from(SHOWN_AT.0)).to_i32(),
+        (radius * angle.sin() + f64::from(y)).to_i32(),
     )
 }
 
@@ -489,7 +489,8 @@ fn set_heir(world: &mut World, heir: i32) {
 /// At the server's start: a ring nobody took is in its coffin again, for the
 /// same heir. Java forgets both (F270).
 pub(crate) fn restore_coffin(world: &mut World) {
-    let heir = crate::game_loop::upkeep::global_vars::get_i64(world, HEIR_VAR, 0) as i32;
+    let heir = crate::game_loop::upkeep::global_vars::get_i64(world, HEIR_VAR, 0);
+    let heir = crate::scripts::object_id(heir);
     if heir == 0 {
         return;
     }
@@ -547,7 +548,7 @@ fn go_on(ctx: &mut QuestCtx) {
                 .get_component::<data::model::components::stats::Speeds>(&npc)
                 .map_or(160.0, data::model::components::stats::Speeds::move_speed)
                 .max(1.0);
-            let ms = ((away / speed * 1000.0) as i64).to_u64();
+            let ms = (away / speed * 1000.0).to_u64();
             ctx.add_timer(CHASED, ms.max(100), npc, player);
         }
         return;
@@ -825,7 +826,7 @@ impl QuestScript for Wormhole {
         }
         let members = ctx.players_for_each(true, true);
         let cfg = &ctx.world.cfg.grand_boss;
-        let count = members.len() as i32;
+        let count = members.len().to_i32();
         if count < cfg.beleth_min_players {
             return Some(with_limits(ctx, "33901-2.html"));
         }

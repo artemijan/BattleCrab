@@ -10,6 +10,7 @@ use crate::game_loop::helpers::{player_and_fields, send_sm_to_player as send_sm,
 use crate::game_loop::items::item_lock;
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::inventory::ItemInstance;
 use data::model::mail::{MailListRow, Message};
 use network::server_packets::{self, MailListView, sm_ids};
@@ -88,7 +89,7 @@ fn refuse_attachments_outside_peace_zone(world: &World, player: i32) -> bool {
 }
 
 fn now_seconds() -> i32 {
-    (commons::util::now_millis() / 1000) as i32
+    (commons::util::now_millis() / 1000).to_i32()
 }
 
 /// Refresh the unread badge. Java sends it only at login (`EnterWorld`) and on

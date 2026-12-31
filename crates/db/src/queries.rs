@@ -12,6 +12,7 @@ pub(super) mod residences;
 pub(super) mod social;
 pub(super) mod world;
 
+use commons::number::ToNumber;
 use commons::util::now_millis;
 use data::model::char_data::ItemRow;
 use entities::entity;
@@ -228,7 +229,7 @@ pub(crate) async fn store_item_extras(
         for (element, elem_value) in it.attributes.iter() {
             let row = item_elementals::Model {
                 item_id: it.object_id,
-                elem_type: element.index() as i32,
+                elem_type: element.index().to_i32(),
                 elem_value,
             };
             insert(c, row).await?;
@@ -278,7 +279,7 @@ fn ensoul_rows(it: &ItemRow) -> std::collections::BTreeMap<i32, (i32, i32)> {
     let mut rows = std::collections::BTreeMap::new();
     for (position, &option_id) in it.ensoul_options.iter().enumerate() {
         if option_id != 0 {
-            rows.insert(option_id, (1, position as i32));
+            rows.insert(option_id, (1, position.to_i32()));
         }
     }
     if it.ensoul_special_option != 0 {

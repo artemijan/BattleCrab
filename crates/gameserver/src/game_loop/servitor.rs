@@ -40,7 +40,7 @@ pub(crate) use ai::{
 #[cfg(test)]
 pub(crate) use ai::{summon_attack_order, summon_toggle_follow, use_servitor_skill};
 use commons::network::PacketWriter;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::space::{Collision, Position};
 use data::model::components::stats::{CombatStats, Speeds, Vitals};
 use data::model::components::summons::ServitorOf;
@@ -252,7 +252,8 @@ pub(crate) fn max_summon_points(world: &World, owner_oid: i32) -> i32 {
         owner_oid,
         data::model::stats::Stat::MaxSummonPoints,
         0.0,
-    ) as i32
+    )
+    .to_i32()
 }
 
 /// The spawn both summon effects share: Java's `new Servitor(...)` through
@@ -382,8 +383,8 @@ fn copy_owner_buffs(world: &mut World, owner_oid: i32, servitor_oid: i32) {
         {
             continue;
         }
-        // `BuffInfo.getTime()`: whole seconds left.
-        let remaining = (expires_at_tick.saturating_sub(world.tick) / TICKS_PER_SECOND) as i32;
+        // `BuffInfo.getTime()`: whole seconds left; a buff with no end is skipped.
+        let remaining = crate::game_loop::net::buff_secs_left(expires_at_tick, world.tick);
         if remaining <= 0 {
             continue;
         }
@@ -770,7 +771,7 @@ fn fed_pair(
 /// `Servitor.getLifeTimeRemaining()`, milliseconds.
 pub(super) fn remaining_life_ms(world: &World, servitor: &ServitorOf) -> i32 {
     let ticks = servitor.expires_at_tick.saturating_sub(world.tick);
-    (ticks.saturating_mul(1000) / TICKS_PER_SECOND).min(i32::MAX as u64) as i32
+    (ticks.saturating_mul(1000) / TICKS_PER_SECOND).to_i32()
 }
 
 /// `getExpForThisLevel()` / `getExpForNextLevel()`: a pet's from its own
@@ -860,9 +861,9 @@ fn pet_status_view(
         title,
         cur_fed,
         max_fed,
-        cur_hp: vitals.cur_hp as i32,
+        cur_hp: vitals.cur_hp.to_i32(),
         max_hp: vitals.max_hp,
-        cur_mp: vitals.cur_mp as i32,
+        cur_mp: vitals.cur_mp.to_i32(),
         max_mp: vitals.max_mp,
         level,
         exp,
@@ -962,9 +963,9 @@ fn build_pet_info(
     w.write_i32(owner_reputation);
     w.write_i32(cur_fed);
     w.write_i32(max_fed);
-    w.write_i32(vitals.cur_hp as i32);
+    w.write_i32(vitals.cur_hp.to_i32());
     w.write_i32(vitals.max_hp);
-    w.write_i32(vitals.cur_mp as i32);
+    w.write_i32(vitals.cur_mp.to_i32());
     w.write_i32(vitals.max_mp);
     // `getStat().getSp()`, `getLevel()`, `getExp()`; then the bar's ends,
     // `getExpForThisLevel()` (the exp itself when below it) and
@@ -983,7 +984,7 @@ fn build_pet_info(
     );
     let (this_level, next_level) = exp_bar_ends(world, template.id, pet.is_some(), level);
     w.write_i64(sp);
-    w.write_u8(level.cast_unsigned() as u8);
+    w.write_byte(level);
     w.write_i64(exp);
     w.write_i64(if this_level > exp { exp } else { this_level });
     w.write_i64(next_level);
@@ -1001,32 +1002,32 @@ fn build_pet_info(
         ),
         None => (0, 0),
     };
-    w.write_i32(load as i32);
+    w.write_i32(load.to_i32());
     w.write_i32(max_load);
-    w.write_i32(cs.p_atk as i32);
-    w.write_i32(cs.p_def as i32);
+    w.write_i32(cs.p_atk.to_i32());
+    w.write_i32(cs.p_def.to_i32());
     w.write_i32(cs.accuracy);
     w.write_i32(cs.evasion);
-    w.write_i32(cs.crit_hit as i32);
-    w.write_i32(cs.m_atk as i32);
-    w.write_i32(cs.m_def as i32);
+    w.write_i32(cs.crit_hit.to_i32());
+    w.write_i32(cs.m_atk.to_i32());
+    w.write_i32(cs.m_def.to_i32());
     w.write_i32(cs.magic_accuracy);
     w.write_i32(cs.magic_evasion);
-    w.write_i32(cs.m_crit_hit as i32);
-    w.write_i32(speeds.move_speed() as i32);
+    w.write_i32(cs.m_crit_hit.to_i32());
+    w.write_i32(speeds.move_speed().to_i32());
     w.write_i32(cs.p_atk_spd);
     w.write_i32(cs.m_atk_spd);
     w.write_u8(0); // ride status
     w.write_u8(owner_team); // `Summon.getTeam()`: the owner's
     // `getSoulShotsPerHit()` / `getSpiritShotsPerHit()`.
-    w.write_u8(shots_per_hit(world, servitor_oid, true).cast_unsigned() as u8);
-    w.write_u8(shots_per_hit(world, servitor_oid, false).cast_unsigned() as u8);
+    w.write_byte(shots_per_hit(world, servitor_oid, true).to_i32());
+    w.write_byte(shots_per_hit(world, servitor_oid, false).to_i32());
     w.write_i32(0);
     w.write_i32(0); // transformation id
-    w.write_u8(summon_points_used(world, owner_oid).cast_unsigned() as u8);
-    w.write_u8(max_summon_points(world, owner_oid).cast_unsigned() as u8);
+    w.write_byte(summon_points_used(world, owner_oid));
+    w.write_byte(max_summon_points(world, owner_oid));
     let aves = crate::game_loop::skills::abnormal::visual_effects(world, servitor_oid);
-    w.write_i16(aves.len() as i16);
+    w.write_i16(aves.len().to_i16());
     for id in aves {
         w.write_i16(id);
     }

@@ -27,6 +27,7 @@
 
 use crate::game_loop::helpers::{player_name_or_empty, send_to_client, send_to_player};
 use commons::network::PacketReader;
+use commons::number::ToNumber;
 use data::model::clan::ClanVariables;
 use data::model::clan::MemberContribution;
 use data::model::inventory::Warehouse;
@@ -700,7 +701,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
     // `clan.broadcastToOnlineMembers(new ExPledgeCount(clan))`: the online
     // count, the newcomer included.
     let online = online_members(world, clan_id);
-    let count = server_packets::ex_pledge_count(online.len() as i32);
+    let count = server_packets::ex_pledge_count(online.len().to_i32());
     for &oid in &online {
         send_to_player(world, oid, count.clone());
     }
@@ -746,7 +747,7 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32, clan_id: i32) {
         .into_iter()
         .filter(|&oid| oid != object_id)
         .collect();
-    let count = server_packets::ex_pledge_count(online.len() as i32);
+    let count = server_packets::ex_pledge_count(online.len().to_i32());
     for &oid in &online {
         send_to_player(world, oid, count.clone());
     }
@@ -1152,5 +1153,6 @@ pub(crate) fn clan_rank(world: &World, clan_id: i32) -> i32 {
                 && (clan.level < c.level
                     || (clan.level == c.level && clan.reputation_score <= c.reputation_score))
         })
-        .count() as i32
+        .count()
+        .to_i32()
 }

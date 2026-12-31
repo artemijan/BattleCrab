@@ -18,10 +18,9 @@
 use super::general::general_ini;
 use rustc_hash::FxHashMap;
 
-use crate::config::common::parse_tuples_separated_by_semicolon;
 use crate::model::MAX_VITALITY_POINTS;
-use commons::config::PropertiesParser;
-use commons::unsigned::ToUnsigned;
+use commons::config::{PropertiesParser, list_entry};
+use commons::number::ToNumber;
 
 /// `HardinRemovedSkills`: `classId,skillId,…;classId,…`. Java's
 /// `Integer.parseInt` fails the whole load on a bad number; a bad row is
@@ -30,10 +29,11 @@ fn parse_hardin_removed_skills(raw: &str) -> FxHashMap<i32, Vec<i32>> {
     let mut out = FxHashMap::default();
     for row in raw.split(';') {
         let mut parts = row.split(',').map(str::trim);
-        let Some(Ok(class_id)) = parts.next().filter(|s| !s.is_empty()).map(str::parse) else {
+        let read = |id: &str| list_entry("HardinRemovedSkills", id);
+        let Some(class_id) = parts.next().and_then(read) else {
             continue;
         };
-        out.insert(class_id, parts.filter_map(|s| s.parse().ok()).collect());
+        out.insert(class_id, parts.filter_map(read).collect());
     }
     out
 }
@@ -945,9 +945,7 @@ fn cancel_by_hit(raw: &str) -> (bool, bool) {
 fn parse_id_list(raw: &str) -> Vec<i32> {
     let mut ids: Vec<i32> = raw
         .split(',')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .filter_map(|s| s.parse().ok())
+        .filter_map(|id| list_entry("a list of ids", id))
         .collect();
     ids.sort_unstable();
     ids.dedup();
@@ -1080,7 +1078,9 @@ impl CharacterConfig {
             auto_loot: p.get_bool("AutoLoot", d.auto_loot),
             auto_loot_raids: p.get_bool("AutoLootRaids", d.auto_loot_raids),
             disable_tutorial: p.get_bool("DisableTutorial", d.disable_tutorial),
-            raid_loot_rights_interval: p.get_int("RaidLootRightsInterval", 900).to_u64(),
+            raid_loot_rights_interval: u64::from(
+                p.get_number::<u32>("RaidLootRightsInterval", 900),
+            ),
             raid_loot_rights_cc_size: p.get_int("RaidLootRightsCCSize", 45),
             respawn_restore_cp: f64::from(p.get_float("RespawnRestoreCP", 0.0)),
             respawn_restore_hp: f64::from(p.get_float("RespawnRestoreHP", 65.0)),
@@ -1099,7 +1099,7 @@ impl CharacterConfig {
             delevel_minimum: p.get_int("DelevelMinimum", d.delevel_minimum),
             random_respawn_in_town: p
                 .get_bool("RandomRespawnInTownEnabled", d.random_respawn_in_town),
-            alt_party_max_members: p.get_int("AltPartyMaxMembers", 7).max(2).to_usize(),
+            alt_party_max_members: p.get_number::<usize>("AltPartyMaxMembers", 7).max(2),
             party_invite_timeout_secs: p
                 .get_int("PartyInviteTimeout", d.party_invite_timeout_secs)
                 .clamp(1, 600),
@@ -1117,11 +1117,9 @@ impl CharacterConfig {
             party_xp_cutoff_method: p.get_string("PartyXpCutoffMethod", "level").to_lowercase(),
             party_xp_cutoff_level: p.get_int("PartyXpCutoffLevel", 20),
             party_xp_cutoff_percent: f64::from(p.get_float("PartyXpCutoffPercent", 3.0)),
-            party_xp_cutoff_gaps: parse_tuples_separated_by_semicolon(
-                &p.get_string("PartyXpCutoffGaps", "0,9;10,14;15,99"),
-            ),
+            party_xp_cutoff_gaps: p.get_pairs("PartyXpCutoffGaps", "0,9;10,14;15,99"),
             party_xp_cutoff_gap_percents: p.get_list("PartyXpCutoffGapPercent", "100;30;0", ';'),
-            alt_weight_limit: f64::from(p.get_float("AltWeightLimit", d.alt_weight_limit as f32)),
+            alt_weight_limit: f64::from(p.get_float("AltWeightLimit", d.alt_weight_limit.to_f32())),
             inventory_max_no_dwarf: p.get_int("MaximumSlotsForNoDwarf", d.inventory_max_no_dwarf),
             inventory_max_dwarf: p.get_int("MaximumSlotsForDwarf", d.inventory_max_dwarf),
             inventory_max_gm: p.get_int("MaximumSlotsForGMPlayer", d.inventory_max_gm),
@@ -1135,18 +1133,12 @@ impl CharacterConfig {
             alt_dual_class_without_quest: p
                 .get_bool("AltDualClassWithoutQuest", d.alt_dual_class_without_quest),
             ability_points_reset_sp: p.get_long("AbilityPointsResetSP", d.ability_points_reset_sp),
-            fee_delete_transfer_skills: i64::from(p.get_int(
-                "FeeDeleteTransferSkills",
-                d.fee_delete_transfer_skills as i32,
-            )),
-            fee_delete_subclass_skills: i64::from(p.get_int(
-                "FeeDeleteSubClassSkills",
-                d.fee_delete_subclass_skills as i32,
-            )),
-            fee_delete_dualclass_skills: i64::from(p.get_int(
-                "FeeDeleteDualClassSkills",
-                d.fee_delete_dualclass_skills as i32,
-            )),
+            fee_delete_transfer_skills: p
+                .get_long("FeeDeleteTransferSkills", d.fee_delete_transfer_skills),
+            fee_delete_subclass_skills: p
+                .get_long("FeeDeleteSubClassSkills", d.fee_delete_subclass_skills),
+            fee_delete_dualclass_skills: p
+                .get_long("FeeDeleteDualClassSkills", d.fee_delete_dualclass_skills),
             awakening_enabled: p.get_bool("AwakeningEnabled", d.awakening_enabled),
             hardin_enable_all_races: p.get_bool("HardinEnableAllRaces", d.hardin_enable_all_races),
             hardin_enable_all_specs: p.get_bool("HardinEnableAllSpecs", d.hardin_enable_all_specs),
@@ -1177,11 +1169,11 @@ impl CharacterConfig {
             ),
             expertise_penalty: p.get_bool("ExpertisePenalty", d.expertise_penalty),
             decrease_skill_level: p.get_bool("DecreaseSkillOnDelevel", d.decrease_skill_level),
-            character_data_store_interval_ticks: general
-                .get_int("CharacterDataStoreInterval", 15)
-                .max(1)
-                .to_u64()
-                * 600,
+            character_data_store_interval_ticks: u64::from(
+                general
+                    .get_number::<u32>("CharacterDataStoreInterval", 15)
+                    .max(1),
+            ) * 600,
             run_spd_boost: f64::from(p.get_float("RunSpeedBoost", 35.0)),
             max_p_atk: f64::from(p.get_float("MaxPAtk", 999_999.0)),
             max_m_atk: f64::from(p.get_float("MaxMAtk", 999_999.0)),
@@ -1204,8 +1196,8 @@ impl CharacterConfig {
             ),
             warehouse_slots_dwarf: p.get_int("MaximumWarehouseSlotsForDwarf", 120),
             warehouse_slots_no_dwarf: p.get_int("MaximumWarehouseSlotsForNoDwarf", 100),
-            max_num_of_clans_in_ally: p.get_int("AltMaxNumOfClansInAlly", 3).to_usize(),
-            clan_members_for_war: p.get_int("AltClanMembersForWar", 15).to_usize(),
+            max_num_of_clans_in_ally: p.get_number("AltMaxNumOfClansInAlly", 3),
+            clan_members_for_war: p.get_number("AltClanMembersForWar", 15),
             max_buff_count: p.get_int("MaxBuffAmount", 24),
             max_subclass: p.get_int("MaxSubclass", 3).min(3),
             max_dance_count: p.get_int("MaxDanceAmount", 12),
@@ -1228,11 +1220,11 @@ impl CharacterConfig {
                 ),
             player_reflect_percent_limit: f64::from(p.get_float(
                 "PlayerReflectPercentLimit",
-                d.player_reflect_percent_limit as f32,
+                d.player_reflect_percent_limit.to_f32(),
             )),
             non_player_reflect_percent_limit: f64::from(p.get_float(
                 "NonPlayerReflectPercentLimit",
-                d.non_player_reflect_percent_limit as f32,
+                d.non_player_reflect_percent_limit.to_f32(),
             )),
             dance_consume_additional_mp: p
                 .get_bool("DanceConsumeAdditionalMP", d.dance_consume_additional_mp),
@@ -1334,9 +1326,7 @@ impl CharacterConfig {
             enable_modify_skill_reuse: p
                 .get_bool("EnableModifySkillReuse", d.enable_modify_skill_reuse),
             // Same `id,value;…` shape the Olympiad items list uses.
-            skill_reuse_list: parse_tuples_separated_by_semicolon(
-                &p.get_string("SkillReuseList", ""),
-            ),
+            skill_reuse_list: p.get_pairs("SkillReuseList", ""),
             subclass_store_skill_cooltime: p.get_bool(
                 "SubclassStoreSkillCooltime",
                 d.subclass_store_skill_cooltime,
@@ -1357,7 +1347,7 @@ impl CharacterConfig {
             auto_loot_slot_limit: p.get_bool("AutoLootSlotLimit", d.auto_loot_slot_limit),
             // `PLAYER_MAXIMUM_LEVEL = getByte("MaximumPlayerLevel", 90);
             // PLAYER_MAXIMUM_LEVEL++;` — the increment is part of the read.
-            maximum_player_level: p.get_int("MaximumPlayerLevel", 99) + 1,
+            maximum_player_level: i32::from(p.get_number::<u8>("MaximumPlayerLevel", 99)) + 1,
             base_subclass_level: p.get_int("BaseSubclassLevel", d.base_subclass_level),
             max_subclass_level: p.get_int("MaxSubclassLevel", d.max_subclass_level),
             base_dualclass_level: p.get_int("BaseDualclassLevel", d.base_dualclass_level),
@@ -1380,7 +1370,7 @@ impl CharacterConfig {
             max_bonus_exp: f64::from(p.get_float("MaxExpBonus", 0.0)),
             max_bonus_sp: f64::from(p.get_float("MaxSpBonus", 0.0)),
             // Java stores this one already in millis (`getInt(...) * 1000`).
-            player_movement_block_time_ms: p.get_int("NpcTalkBlockingTime", 0) * 1000,
+            player_movement_block_time_ms: p.get_int_times("NpcTalkBlockingTime", 0, 1000),
             silence_mode_exclude: p.get_bool("SilenceModeExclude", d.silence_mode_exclude),
             teleport_while_siege_in_progress: p.get_bool(
                 "TeleportWhileSiegeInProgress",
@@ -1402,7 +1392,7 @@ impl CharacterConfig {
             skill_duration_list: if p
                 .get_bool("EnableModifySkillDuration", d.enable_modify_skill_duration)
             {
-                parse_tuples_separated_by_semicolon(&p.get_string("SkillDurationList", ""))
+                p.get_pairs("SkillDurationList", "")
             } else {
                 FxHashMap::default()
             },
@@ -1449,8 +1439,9 @@ mod tests {
     fn skill_duration_list_parses_id_second_pairs() {
         // The multi-line dist form (backslash continuations are already joined
         // by the properties parser) with trailing `;` and stray whitespace.
-        let m: FxHashMap<i32, i32> =
-            parse_tuples_separated_by_semicolon("1078,7200;1085,7200; 264,3600 ;bad;309,");
+        let m: FxHashMap<i32, i32> = crate::config::common::parse_tuples_separated_by_semicolon(
+            "1078,7200;1085,7200; 264,3600 ;bad;309,",
+        );
         assert_eq!(m.get(&1078), Some(&7200));
         assert_eq!(m.get(&1085), Some(&7200));
         assert_eq!(m.get(&264), Some(&3600));

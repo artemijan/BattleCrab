@@ -19,7 +19,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::seven_signs::{self, alive, busy};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 pub const QUEST_NAME: &str = "Q00193_SevenSignsDyingMessage";
 

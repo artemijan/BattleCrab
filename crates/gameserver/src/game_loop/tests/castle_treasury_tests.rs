@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::game_loop::character::inventory;
+use commons::number::ToNumber;
 
 use crate::game_loop::commerce::multisell;
 use crate::game_loop::commerce::shop;
@@ -452,6 +453,18 @@ fn set_func_with_a_short_purse_takes_nothing() {
     );
 }
 
+/// Only the levels on the console's pages are for rent: the level is the percent
+/// of regeneration or of the exp given back, and a typed link named any.
+#[test]
+fn a_function_level_the_console_does_not_offer_is_refused() {
+    let (mut world, _db, _rx) = lord_at_chamberlain(5_000_000);
+    for link in ["set_func 2 2000000000", "set_func 4 -5", "set_func 99 1"] {
+        chamberlain(&mut world, link);
+        assert!(world.castle_functions.is_empty(), "{link}");
+    }
+    assert_eq!(adena_of(&world, 100), 5_000_000, "nothing was taken");
+}
+
 /// Java's `goto` gate requires two more tokens; a short bypass gets the
 /// refusal page, not the "not activated" one of a function not rented.
 #[test]
@@ -552,7 +565,10 @@ fn a_purchase_that_does_not_fit_is_refused_before_charging() {
     let (mut world, _db, _rx) = shop_world();
 
     // Squeeze the bag shut: one free slot short of what the buy needs.
-    let used = world.bag(3001).non_quest_size(&world.data.item_data) as i32;
+    let used = world
+        .bag(3001)
+        .non_quest_size(&world.data.item_data)
+        .to_i32();
     world.cfg.character.inventory_max_no_dwarf = used;
 
     let before = adena_of(&world, 3001);

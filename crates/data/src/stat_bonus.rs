@@ -2,7 +2,7 @@
 //! Each base stat (STR/DEX/CON/INT/WIT/MEN) maps a stat value to a multiplier;
 //! HP uses CON, MP uses MEN (see `MaxHpFinalizer`/`MaxMpFinalizer`).
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;

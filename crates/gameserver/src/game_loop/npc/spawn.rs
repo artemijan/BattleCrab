@@ -7,6 +7,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::space::RegionCell;
 use data::model::components::stats::Vitals;
 use data::model::npc::{AggroList, Npc, NpcAi};
@@ -601,9 +602,9 @@ fn build_npc_entity(
             Vitals {
                 // Java fills them from the whole `getMaxHp()`: a fraction above it
                 // would read as "over the maximum" and drop out of `NpcInfo`.
-                max_hp: max_hp as i32,
+                max_hp: max_hp.to_i32(),
                 cur_hp: max_hp.trunc(),
-                max_mp: max_mp as i32,
+                max_mp: max_mp.to_i32(),
                 cur_mp: max_mp.trunc(),
                 dead: false,
             },

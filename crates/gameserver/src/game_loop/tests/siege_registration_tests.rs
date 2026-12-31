@@ -2,6 +2,7 @@
 //! the register / approve / remove operations.
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::siege::{
     RegisterOutcome, check_can_register, is_registration_over, register,
@@ -403,7 +404,7 @@ fn only_the_owner_sets_the_siege_time_and_only_to_a_listed_hour() {
         crate::game_loop::siege::handle_request_set_castle_siege_time(
             &mut world,
             5,
-            &set_time_body(CASTLE, (chosen / 1000) as i32),
+            &set_time_body(CASTLE, (chosen / 1000).to_i32()),
         );
 
         let castle = world.castle(CASTLE).unwrap();

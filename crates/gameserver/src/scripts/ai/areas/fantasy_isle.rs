@@ -10,7 +10,7 @@
 pub(in crate::scripts) mod handys_block_checker;
 pub(crate) mod krateis_cube;
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use std::sync::LazyLock;
 
 use crate::game_loop::net::broadcast::broadcast_from;
@@ -192,7 +192,7 @@ impl QuestScript for Parade {
                 let (from, to) = files[file];
                 let left = PARADE_MS - row as u64 * ROW_MS;
                 if let Some(actor) = ctx.add_spawn(npc_id, from, false, left, 0) {
-                    ctx.set_npc_var_int_of(actor, GOAL, (leg * 3 + file) as i32);
+                    ctx.set_npc_var_int_of(actor, GOAL, (leg * 3 + file).to_i32());
                     ctx.npc_set_running(actor);
                     ctx.npc_move_to(actor, to);
                 }

@@ -8,6 +8,7 @@ use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position::{maybe_position, region_cell_of};
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::instance_data::TemplateParam;
 use data::model::components::space::Position;
 use data::model::region::RegionKey;
@@ -207,7 +208,7 @@ impl QuestCtx<'_> {
             .instances
             .get(instance_id)
             .and_then(|i| i.end_tick)
-            .map_or(-1, |end| end.saturating_sub(self.world.tick) as i64 * 100)
+            .map_or(-1, |end| end.saturating_sub(self.world.tick).to_i64() * 100)
     }
 
     /// `Instance.getAliveNpcs(id)`.

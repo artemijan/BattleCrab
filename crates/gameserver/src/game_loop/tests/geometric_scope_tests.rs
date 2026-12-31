@@ -3,6 +3,7 @@
 //! and the Range.java minion-buff fix folded into the same slice.
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::skills::affect::targets_affected;
 use data::model::skill::Skill;
@@ -35,7 +36,7 @@ fn geo_skill(scope: AffectScope, fan_range: [i32; 4], affect_range: i32) -> Skil
 fn swept(heading: i32, skill: &Skill, primary: usize, mobs: &[(i32, i32)]) -> Vec<usize> {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    let oid = |i: usize| NPC_OID + i as i32;
+    let oid = |i: usize| NPC_OID + i.to_i32();
     for (i, &(x, y)) in mobs.iter().enumerate() {
         add_test_npc(&mut world, oid(i), 20001, "Monster", 5, x, y, 0);
     }
@@ -46,7 +47,7 @@ fn swept(heading: i32, skill: &Skill, primary: usize, mobs: &[(i32, i32)]) -> Ve
 
 /// Heading units for a given degree bearing (Java divides by 182.044444444).
 fn heading_units(deg: f64) -> i32 {
-    (deg * 182.044_444_444).round() as i32
+    (deg * 182.044_444_444).round().to_i32()
 }
 
 // ---------------------------------------------------------------------------

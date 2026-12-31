@@ -5,6 +5,7 @@
 use crate::game_loop::World;
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::skill::effects::SkillEffect;
 use data::model::stats::Stat;
@@ -13,7 +14,7 @@ use network::server_packets::{self, SmParam, sm_ids};
 /// `(int) getStat().getValue(Stat.MAX_SOULS, 0)` — base 0, raised only by
 /// `SoulEating`'s pump.
 pub(crate) fn max_souls(world: &World, player_oid: i32) -> i32 {
-    helpers::stat_value(world, player_oid, Stat::MaxSouls, 0.0) as i32
+    helpers::stat_value(world, player_oid, Stat::MaxSouls, 0.0).to_i32()
 }
 
 pub(crate) fn charged_souls(world: &World, player_oid: i32) -> i32 {

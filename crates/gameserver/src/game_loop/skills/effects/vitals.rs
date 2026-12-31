@@ -8,6 +8,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal;
 use crate::game_loop::skills::instant::heal::is_dead_or_door;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::stats::StatModifiers;
 use data::model::components::stats::Vitals;
 use data::model::skill::Skill;
@@ -92,14 +93,14 @@ pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, am
         let pkt = if caster_oid == target_oid {
             server_packets::system_message_with(
                 sm_ids::S1_MP_HAS_BEEN_RESTORED,
-                &[SmParam::Int(restored as i32)],
+                &[SmParam::Int(restored.to_i32())],
             )
         } else {
             server_packets::system_message_with(
                 sm_ids::S2_MP_HAS_BEEN_RESTORED_BY_C1,
                 &[
                     SmParam::Text(caster_display_name(world, caster_oid)),
-                    SmParam::Int(restored as i32),
+                    SmParam::Int(restored.to_i32()),
                 ],
             )
         };
@@ -326,9 +327,10 @@ pub(crate) fn mp_restore(
             target_oid,
             data::model::stats::Stat::AdditionalPotionMp,
             world.skill_item_potion,
-        )) as i32;
+        ))
+    .to_i32();
     let amount = f64::from(if percent {
-        max_mp * basic_amount / 100
+        helpers::whole_percent(max_mp, basic_amount)
     } else {
         basic_amount
     });
@@ -353,7 +355,7 @@ pub(crate) fn hp_by_level(world: &mut World, caster_oid: i32, power: f64) {
     // written. The pool takes the untruncated `absorb`; only the message's
     // count is an int, and it goes out even when nothing was restored.
     let absorb = (v.cur_hp + power).min(f64::from(v.max_hp));
-    let restored = (absorb - v.cur_hp) as i32;
+    let restored = (absorb - v.cur_hp).to_i32();
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&caster_oid) {
         v.cur_hp = absorb.max(0.0);
     }
@@ -410,9 +412,10 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
             target_oid,
             data::model::stats::Stat::AdditionalPotionCp,
             world.skill_item_potion,
-        )) as i32;
+        ))
+    .to_i32();
     let basic = f64::from(if percent {
-        pv.max_cp * basic_amount / 100
+        helpers::whole_percent(pv.max_cp, basic_amount)
     } else {
         basic_amount
     });
@@ -445,7 +448,7 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
             world,
             target_oid,
             sm_ids::S1_CP_HAS_BEEN_RESTORED,
-            &[SmParam::Int(delta as i32)],
+            &[SmParam::Int(delta.to_i32())],
         );
     } else {
         helpers::send_sm_to_player(
@@ -454,7 +457,7 @@ pub(crate) fn cp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f6
             sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1,
             &[
                 SmParam::Text(caster_display_name(world, caster_oid)),
-                SmParam::Int(delta as i32),
+                SmParam::Int(delta.to_i32()),
             ],
         );
     }

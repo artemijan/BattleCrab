@@ -2,6 +2,7 @@
 //! direct trade, and the shop bypass.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// A heal on another player: Heal.java's `power + sqrt(2·mAtk)` amount and
 /// SM 1067 to the healed target; the next one stops at the maximum HP.
@@ -308,7 +309,7 @@ fn store_sell_body(store_player: i32, lines: &[(i32, i32, i64, i64)]) -> Vec<u8>
     let mut body = packet_body(&[
         &cop::REQUEST_PRIVATE_STORE_SELL,
         &store_player,
-        &(lines.len() as i32),
+        &lines.len().to_i32(),
     ]);
     lines.for_each(|line| body.extend(line));
     body

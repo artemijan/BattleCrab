@@ -6,6 +6,7 @@ use super::*;
 use crate::game_loop::character::{certification, subclass};
 use crate::game_loop::skills::acquire::handle_request_acquire_skill_info;
 use crate::game_loop::testutils::story::{PLAYER, at_folk};
+use commons::number::ToNumber;
 use data::model::components::player::{LastFolkNpc, Shortcuts};
 use data::model::shortcut::{Shortcut, ShortcutType};
 
@@ -283,7 +284,7 @@ pub(super) fn teach_with_shortcuts(world: &mut World, player: i32, skills: &[(i3
     for (slot, &(id, level)) in skills.iter().enumerate() {
         world.comp_mut::<SkillBook>(player).0.insert(id, level);
         let sc = Shortcut {
-            slot: slot as i32,
+            slot: slot.to_i32(),
             page: 0,
             kind: ShortcutType::Skill,
             id,

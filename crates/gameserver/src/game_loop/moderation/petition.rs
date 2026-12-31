@@ -8,6 +8,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::helpers::{is_gm, player_and_fields, player_fields_and_rest};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::enums::ChatType;
 use data::model::Player;
 use data::model::petition::{PetitionState, PetitionType};
@@ -132,7 +133,7 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         );
         return;
     }
-    let total = world.petitions.player_total_petition_count(sender) as i32 + 1;
+    let total = world.petitions.player_total_petition_count(sender).to_i32() + 1;
     if total > world.cfg.character.max_petitions_per_player {
         send_sm(
             world,
@@ -183,7 +184,7 @@ pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]
         world,
         sender,
         sm_ids::THERE_ARE_S1_PETITIONS_CURRENTLY_ON_THE_WAITING_LIST,
-        &[SmParam::Int(world.petitions.pending_count() as i32)],
+        &[SmParam::Int(world.petitions.pending_count().to_i32())],
     );
 }
 
@@ -206,7 +207,7 @@ pub(crate) fn on_request_petition_cancel(world: &mut World, client_id: u32) {
     } else if world.petitions.is_player_petition_pending(sender) {
         if cancel_pending(world, sender) {
             let remaining = world.cfg.character.max_petitions_per_player
-                - world.petitions.player_total_petition_count(sender) as i32;
+                - world.petitions.player_total_petition_count(sender).to_i32();
             send_sm(
                 world,
                 sender,

@@ -16,7 +16,7 @@ use crate::game_loop::space::distance::{within_2d, within_3d};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
@@ -35,7 +35,7 @@ fn max_cubics(world: &World, owner_oid: i32) -> usize {
                 * mods.mul.get(&Stat::MaxCubic).copied().unwrap_or(1.0)
         });
     // Java compares the count with the double; a fraction allows one more.
-    (allowed.ceil() as i64).to_usize()
+    allowed.ceil().to_usize()
 }
 
 /// One live cubic on a player.

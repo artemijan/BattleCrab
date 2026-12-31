@@ -6,6 +6,7 @@ use commons::network::{
     Field::{I32, Str, U8},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 /// `ServerPackets.EX_BLOCK_UP_SET_LIST` — Handy's Block Checker lobby.
 const EX_BLOCK_UP_SET_LIST: i16 = 0x98;
@@ -26,7 +27,7 @@ pub fn ex_cube_game_team_list(
     w.write_i32(arena - 1);
     w.write_i32(-1);
     for team in [blue, red] {
-        w.write_i32(team.len() as i32);
+        w.write_i32(team.len().to_i32());
         for (oid, name) in team {
             w.write_i32(*oid);
             w.write_string(name);
@@ -122,7 +123,7 @@ pub fn mon_race_info(
     w.write_i32(code2);
     w.write_i32(8);
     for (i, &(object_id, display_id, coll_h, coll_r)) in monsters.iter().enumerate() {
-        let y = 181_875 + 58 * (7 - i as i32);
+        let y = 181_875 + 58 * (7 - i.to_i32());
         w.write_i32(object_id);
         w.write_i32(display_id + 1_000_000);
         w.write_i32(14107); // origin X
@@ -135,11 +136,7 @@ pub fn mon_race_info(
         w.write_f64(coll_r);
         w.write_i32(120);
         for &step in &speeds[i] {
-            w.write_u8(if code1 == 0 {
-                step.cast_unsigned() as u8
-            } else {
-                0
-            });
+            w.write_byte(if code1 == 0 { step } else { 0 });
         }
     }
     w.into_bytes()
@@ -158,7 +155,7 @@ pub fn ex_cursed_weapon_list(item_ids: &[i32]) -> Vec<u8> {
 #[must_use]
 pub fn ex_cursed_weapon_location(entries: &[(i32, i32, i32, i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_CURSED_WEAPON_LOCATION.writer();
-    w.write_i32(entries.len() as i32);
+    w.write_i32(entries.len().to_i32());
     for (item_id, activated, x, y, z) in entries {
         w.write_i32(*item_id);
         w.write_i32(*activated);
@@ -212,10 +209,10 @@ pub fn ex_curious_house_member_list(max_players: i32, members: &[CuriousMember])
     let mut w = opcodes::EX_CURIOUS_HOUSE_MEMBER_LIST.writer();
     w.write_i32(0); // arena
     w.write_i32(max_players);
-    w.write_i32(members.len() as i32);
+    w.write_i32(members.len().to_i32());
     for (position, member) in members.iter().enumerate() {
         w.write_i32(member.object_id);
-        w.write_i32(position as i32);
+        w.write_i32(position.to_i32());
         member.write_bars(&mut w);
     }
     w.into_bytes()
@@ -249,10 +246,10 @@ pub fn ex_curious_house_result(
     w.write_i32(0); // arena
     w.write_i16(result);
     w.write_i32(max_players);
-    w.write_i32(winners.len() as i32);
+    w.write_i32(winners.len().to_i32());
     for (position, (object_id, class_id, score)) in winners.iter().enumerate() {
         w.write_i32(*object_id);
-        w.write_i32(position as i32);
+        w.write_i32(position.to_i32());
         w.write_i32(*class_id);
         w.write_i32(time);
         w.write_i32(*score);

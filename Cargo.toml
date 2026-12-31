@@ -213,12 +213,6 @@ mod_module_files = "warn"
 too_many_lines = "warn"
 cognitive_complexity = "warn"
 
-# TODO: handle these four properly later. Off for now, decided 2026-12-31:
-# the formulas round and cut numbers the way Java does, `try_from` at every
-# site would add a failure path to each, and `cur_hp` next to `cur_mp` is a good
-# pair of names. Look for a conversion helper or per-module `expect`s instead.
-cast_precision_loss = "allow" # 144
-cast_possible_wrap = "allow" # 725
-cast_possible_truncation = "allow" # 1851
-similar_names = "allow" # 190
+# `cur_hp` next to `cur_mp` is a good pair of names.
+similar_names = "allow"
 

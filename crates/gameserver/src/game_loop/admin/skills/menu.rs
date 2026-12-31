@@ -3,7 +3,7 @@
 
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::skill::Skill;
 use network::server_packets::sm_ids;
@@ -71,7 +71,7 @@ pub(in crate::game_loop::admin) fn admin_skill_menu(
         "admin_skill_race" => match args {
             [race] => {
                 if let Some(ordinal) = PLAYER_RACES.iter().position(|r| r == race) {
-                    skill_race_page(world, client_id, ordinal as i32);
+                    skill_race_page(world, client_id, ordinal.to_i32());
                 }
             }
             _ => skill_list_page(world, client_id),
@@ -187,9 +187,9 @@ const SKILL_PAGE_LIMIT: usize = 7;
 /// stripes them as the counter means to (J, fixed).
 fn paged(rows: &[String], page: i32, bypass: &str) -> (String, String) {
     let n = rows.len();
-    let pages = n.div_ceil(SKILL_PAGE_LIMIT) as i32;
+    let pages = n.div_ceil(SKILL_PAGE_LIMIT).to_i32();
     let current = if page > pages { pages - 1 } else { page.max(0) };
-    let start = (SKILL_PAGE_LIMIT as i32 * current).to_usize();
+    let start = (SKILL_PAGE_LIMIT.to_i32() * current).to_usize();
     let mut body = String::new();
     for (i, row) in rows.iter().skip(start).take(SKILL_PAGE_LIMIT).enumerate() {
         body.push_str(if i % 2 == 0 {

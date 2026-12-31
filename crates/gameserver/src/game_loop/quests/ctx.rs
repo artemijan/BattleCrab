@@ -7,6 +7,7 @@ use super::no_quest_html;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::social::Quests;
 use data::model::quest;
 use data::model::quest::COND_VAR;
@@ -65,21 +66,21 @@ pub(crate) fn add_quest_exp_and_sp(world: &mut World, player: i32, exp: i64, sp:
     if world.cfg.premium.enabled
         && crate::game_loop::admin::premium::has_premium_status(world, player)
     {
-        exp = (exp as f64 * world.cfg.premium.rate_quest_xp) as i64;
-        sp = i64::from((sp as f64 * world.cfg.premium.rate_quest_sp) as i32);
+        exp = (exp.to_f64() * world.cfg.premium.rate_quest_xp).to_i64();
+        sp = i64::from((sp.to_f64() * world.cfg.premium.rate_quest_sp).to_i32());
     }
     // `Stat.EXPSP_RATE` wraps both in Java, but no effect in this datapack
     // modifies it, so its value is the base passed in.
-    let exp = (exp as f64 * world.cfg.rates.rate_quest_reward_xp) as i64;
-    let sp = i64::from((sp as f64 * world.cfg.rates.rate_quest_reward_sp) as i32);
+    let exp = (exp.to_f64() * world.cfg.rates.rate_quest_reward_xp).to_i64();
+    let sp = i64::from((sp.to_f64() * world.cfg.rates.rate_quest_reward_sp).to_i32());
     // Java routes quest rewards through `Player.addExpAndSp(exp, sp)`, the
     // two-arg overload — `useBonuses = false`, so vitality neither boosts the
     // reward nor is spent on it.
-    crate::game_loop::death::add_exp_and_sp(world, player, exp as f64, sp as f64, false);
+    crate::game_loop::death::add_exp_and_sp(world, player, exp.to_f64(), sp.to_f64(), false);
     // `AbstractScript.addExpAndSp` closes with
     // `givePcCafePoint(player, addExp * RATE_QUEST_REWARD_XP)` — the premium-
     // and rate-multiplied value, which is exactly `exp` here.
-    crate::game_loop::character::pc_cafe::give_point(world, player, exp as f64);
+    crate::game_loop::character::pc_cafe::give_point(world, player, exp.to_f64());
 }
 
 impl<'w> QuestCtx<'w> {

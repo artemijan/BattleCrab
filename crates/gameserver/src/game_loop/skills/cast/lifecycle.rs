@@ -13,6 +13,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::bosses::common::maybe_distance_too_far;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
+use commons::number::ToNumber;
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::skills::effects::apply_skill_effects;
@@ -314,7 +315,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
                 vitals.cur_mp = (vitals.cur_mp - f64::from(scaled_mp_consume)).max(0.0);
                 updates.push((
                     server_packets::status_update_type::CUR_MP,
-                    vitals.cur_mp as i32,
+                    vitals.cur_mp.to_i32(),
                 ));
             }
         }
@@ -325,7 +326,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
                 vitals.cur_hp = (vitals.cur_hp - f64::from(skill.hp_consume)).max(0.0);
                 updates.push((
                     server_packets::status_update_type::CUR_HP,
-                    vitals.cur_hp as i32,
+                    vitals.cur_hp.to_i32(),
                 ));
             }
         }

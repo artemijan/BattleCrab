@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::game_loop;
+use commons::number::ToNumber;
 
 use crate::game_loop::npc::area;
 use crate::game_loop::quests;
@@ -443,7 +444,7 @@ fn forge_world<const N: usize>() -> (World, UnboundedReceiver<bytes::Bytes>, [i3
     // runtime allocator past its oid, so a fixture added *after* a runtime
     // spawn can land exactly on it and clobber it (the fixture/allocator
     // collision, third sighting).
-    let workers: [i32; N] = std::array::from_fn(|i| NPC_OID + 500 + i as i32);
+    let workers: [i32; N] = std::array::from_fn(|i| NPC_OID + 500 + i.to_i32());
     for oid in workers {
         add_test_npc(&mut world, oid, FORGE_WORKER, "Monster", 40, 100, 0, 0);
     }
@@ -886,9 +887,9 @@ pub(super) fn fs_party(world: &mut World, oids: [i32; 4]) -> Vec<UnboundedReceiv
     for (i, oid) in oids.into_iter().enumerate() {
         rxs.push(ingame_player(
             world,
-            10 + i as u32,
+            10 + i.to_u32(),
             oid,
-            100 + i as i32 * 30,
+            100 + i.to_i32() * 30,
             0,
             0,
         ));
@@ -896,7 +897,7 @@ pub(super) fn fs_party(world: &mut World, oids: [i32; 4]) -> Vec<UnboundedReceiv
         give_item(
             world,
             oid,
-            8_100_000 + i as i32,
+            8_100_000 + i.to_i32(),
             crate::game_loop::activities::four_sepulchers::ENTRANCE_PASS,
             1,
         );

@@ -2,15 +2,16 @@
 
 use super::opcodes;
 use commons::network::{Field::U8, Opcode};
+use commons::number::ToNumber;
 
 /// `ExMonsterBook`: `(card, rewards taken, kills)` of each card begun.
 #[must_use]
 pub fn ex_monster_book(cards: &[(i32, i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_MONSTER_BOOK.writer();
-    w.write_i16(cards.len() as i16);
+    w.write_i16(cards.len().to_i16());
     for &(card, taken, kills) in cards {
-        w.write_i16(card as i16);
-        w.write_u8(taken.cast_unsigned() as u8);
+        w.write_short(card);
+        w.write_byte(taken);
         w.write_i32(kills);
     }
     w.into_bytes()

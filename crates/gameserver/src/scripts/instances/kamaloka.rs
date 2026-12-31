@@ -19,7 +19,7 @@ use crate::game_loop::helpers::{instance_of, level_of, player_name_or_empty, sen
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
 use crate::scripts::ai::others::page_by;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::{SmParam, sm_ids};
 
 const TEMPLATE_IDS: [i32; 19] = [
@@ -336,7 +336,7 @@ fn enter(ctx: &mut QuestCtx, index: usize) {
         return;
     };
     instances::set_duration(ctx.world, instance, DURATION[index]);
-    ctx.set_instance_param(instance, INDEX, index as i64);
+    ctx.set_instance_param(instance, INDEX, index.to_i64());
     ctx.set_instance_status(instance, 0);
     spawn_kama(ctx, instance, index);
     for member in ctx.party_members() {
@@ -363,7 +363,7 @@ fn spawn_kama(ctx: &mut QuestCtx, instance: i32, index: usize) {
             if slot == shaman {
                 ctx.set_instance_param(instance, SHAMAN, i64::from(npc));
             } else {
-                ctx.set_npc_var_int_of(npc, SLOT, slot as i32 + 1);
+                ctx.set_npc_var_int_of(npc, SLOT, slot.to_i32() + 1);
             }
         }
         ctx.set_instance_param(instance, FIRST_ROOM, 1);
@@ -393,7 +393,7 @@ fn spawn_kama(ctx: &mut QuestCtx, instance: i32, index: usize) {
 
 /// The boss loses one of his defences.
 fn weaken_boss(ctx: &mut QuestCtx, instance: i32, (skill, level): (i32, i32)) {
-    let boss = ctx.instance_param(instance, BOSS_OID) as i32;
+    let boss = crate::scripts::object_id(ctx.instance_param(instance, BOSS_OID));
     if boss != 0 {
         ctx.apply_skill_effects(skill, level, boss, boss);
     }
@@ -598,7 +598,7 @@ impl QuestScript for Kamaloka {
             return;
         }
         if let Some(npc) = spawn_minion(ctx, instance, lab, slot - 1) {
-            ctx.set_npc_var_int_of(npc, SLOT, slot as i32);
+            ctx.set_npc_var_int_of(npc, SLOT, slot.to_i32());
         }
     }
 }

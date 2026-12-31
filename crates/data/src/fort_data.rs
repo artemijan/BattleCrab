@@ -2,7 +2,7 @@
 //! and, per fortress, the barracks commanders and the combat flags.
 
 use commons::config::PropertiesParser;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use crate::model::siege::SiegeSpawn;
 

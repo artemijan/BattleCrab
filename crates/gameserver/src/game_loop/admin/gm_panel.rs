@@ -2,6 +2,7 @@
 //! warehouse views of a player.
 
 use crate::game_loop::helpers::send_to_client;
+use commons::number::ToNumber;
 
 use super::lookup::find_online_player;
 use crate::game_loop::world::World;
@@ -128,7 +129,7 @@ fn send_character_info(world: &mut World, client_id: u32, target: i32) {
     // `(float) (exp - this) / (next - this)`: a float division, widened to
     // the double the packet writes.
     let exp_percent = if span > 0 {
-        f64::from((view.p.exp - this_level) as f32 / span as f32)
+        f64::from((view.p.exp - this_level).to_f32() / span.to_f32())
     } else {
         0.0
     };
@@ -168,7 +169,7 @@ fn send_henna_info(world: &mut World, client_id: u32, target: i32) {
         )
     });
     let pkt = server_packets::gm_henna_info(
-        server_packets::HENNA_STAT_ORDER.map(|s| sums.get(s) as i16),
+        server_packets::HENNA_STAT_ORDER.map(|s| sums.get(s).to_i16()),
         &dyes,
         premium,
     );

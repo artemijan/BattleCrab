@@ -540,3 +540,34 @@ fn charinfo_shows_an_idle_player_as_idle() {
     world.player_mut(PL).sitting = false;
     assert_eq!(charinfo_ai(&mut world, &mut gm), "IDLE");
 }
+
+/// A message id the packet cannot carry is the usage line, not another
+/// message.
+#[test]
+fn msg_refuses_an_id_that_does_not_fit() {
+    let (mut world, _db, mut gm, _pl) = gm_and_player();
+    for (line, usage) in [
+        ("msg 65537", "Command format: //msg "),
+        ("msgx 65537 str:'hi'", "Command format: //msgx "),
+    ] {
+        let lines = gm_answer(&mut world, &mut gm, line);
+        assert!(lines[0].starts_with(usage), "//{line}: {lines:?}");
+    }
+}
+
+/// The largest numbers stop at the limits instead of turning over.
+#[test]
+fn extreme_points_and_exp_stop_at_the_limits() {
+    let (mut world, _db, _gm, _pl) = gm_and_player();
+    aim(&mut world, PL);
+    world.player_mut(PL).pccafe_points = 100;
+    gm_cmd(&mut world, "pccafepoints decrease -2147483648");
+    let most = world.cfg.premium.pc_cafe_max_points;
+    assert_eq!(player(&world, PL).pccafe_points, most);
+
+    // One level to gain: exp stops one short of the next.
+    world.data.experience = data::ExperienceData::from_table(vec![0, 0, 5000, 10_000], 2).into();
+    world.player_mut(PL).exp = 1;
+    gm_cmd(&mut world, &format!("add_exp_sp {} 0", i64::MAX));
+    assert_eq!(player(&world, PL).exp, 4999);
+}

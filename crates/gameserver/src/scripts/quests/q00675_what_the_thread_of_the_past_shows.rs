@@ -11,7 +11,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::faction_daily::{CERIEL, Missions, NERUPA};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::enums::Faction;
 
 const MONSTERS: [i32; 5] = [24118, 24120, 24122, 24124, 24126];

@@ -66,6 +66,8 @@ impl BossThreat {
 }
 
 /// The shared `onAttack` weighting ladder. `is_melee` is Java's `skill == null`.
+/// Java's `int` product turns negative from 2,147,484 melee damage, which put
+/// the hardest hitter last; here it stops at the top.
 pub(crate) fn weighted_damage(
     world: &World,
     boss_oid: i32,
@@ -74,15 +76,15 @@ pub(crate) fn weighted_damage(
 ) -> Option<i32> {
     let (cur, max) = hp_pair(world, boss_oid)?;
     Some(if is_melee {
-        damage * 1000
+        damage.saturating_mul(1000)
     } else if cur < max * 0.25 {
-        (damage / 3) * 100
+        (damage / 3).saturating_mul(100)
     } else if cur < max * 0.5 {
-        damage * 20
+        damage.saturating_mul(20)
     } else if cur < max * 0.75 {
-        damage * 10
+        damage.saturating_mul(10)
     } else {
-        (damage / 3) * 20
+        (damage / 3).saturating_mul(20)
     })
 }
 
@@ -102,8 +104,8 @@ pub(crate) fn refresh_threat(
     damage: i32,
     aggro: i32,
 ) {
-    let new_val = damage + world.roll(THREAT_JITTER);
-    let floor = aggro + THREAT_FLOOR_BONUS;
+    let new_val = damage.saturating_add(world.roll(THREAT_JITTER));
+    let floor = aggro.saturating_add(THREAT_FLOOR_BONUS);
 
     if world
         .objects

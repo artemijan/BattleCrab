@@ -11,7 +11,7 @@
 
 use crate::game_loop::npc::spawn_scripts::{SpawnActivity, random_walk_enabled};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 pub const TEMPLATE_ID: i32 = 192;
 /// `anghel_waterfall_magmeld_teleport`.
@@ -169,7 +169,7 @@ impl QuestScript for TaintedDimension {
         }
         for (n, at) in WARDS_AT.into_iter().enumerate() {
             if let Some(ward) = ctx.spawn_in_instance(world, WARD, at) {
-                ctx.set_npc_script_value_of(ward, n as i32 + 1);
+                ctx.set_npc_script_value_of(ward, n.to_i32() + 1);
             }
         }
         // Between so many seconds and so many.

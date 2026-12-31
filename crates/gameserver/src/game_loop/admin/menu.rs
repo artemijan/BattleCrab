@@ -6,7 +6,7 @@
 
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets;
 
 /// `AdminAdmin.showMainPage`: `mode = parseInt(command.substring(11))` (the
@@ -140,7 +140,7 @@ fn help_page(
         .first()
         .and_then(|a| a.trim_start_matches("page=").parse::<i32>().ok())
         .unwrap_or(0);
-    let pages = rows.len().div_ceil(per_page) as i32;
+    let pages = rows.len().div_ceil(per_page).to_i32();
     let current = page.clamp(0, (pages - 1).max(0));
     let list: String = rows
         .iter()
@@ -257,6 +257,9 @@ pub(super) fn admin_teleport_character_to_menu(world: &mut World, client_id: u32
         let (Ok(x), Ok(y), Ok(z)) = (data[2].parse(), data[3].parse(), data[4].parse()) else {
             return;
         };
+        if !crate::game_loop::space::position::reported::in_world((x, y, z)) {
+            return;
+        }
         if player.is_some() {
             menu_teleport_character(
                 world,

@@ -3,6 +3,7 @@
 //! tax-zone NPC then wears.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// A level-5 clan holding `castle` (0 for none), led by a `leader` whose roster
 /// row passes the siege gates.
@@ -472,7 +473,7 @@ fn a_capture_moves_only_the_field() {
     ];
     let mut rxs = Vec::new();
     for (i, &(oid, clan, (x, y))) in players.iter().enumerate() {
-        rxs.push(ingame_player(&mut world, i as u32 + 1, oid, x, y, 0));
+        rxs.push(ingame_player(&mut world, i.to_u32() + 1, oid, x, y, 0));
         world.player_mut(oid).clan_id = clan;
     }
 

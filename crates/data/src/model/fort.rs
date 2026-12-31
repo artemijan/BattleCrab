@@ -2,6 +2,7 @@
 //! `CombatFlag` keep while its siege runs. The registered clans live in the
 //! siege map beside the castles' (`World::sieges`, keyed by residence id).
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 use std::collections::BTreeMap;
 
@@ -167,7 +168,7 @@ impl Fort {
         if self.last_owned_time == 0 {
             0
         } else {
-            ((now_millis - self.last_owned_time) / 1000) as i32
+            ((now_millis - self.last_owned_time) / 1000).to_i32()
         }
     }
 

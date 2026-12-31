@@ -1,4 +1,5 @@
 use crate::game_loop::helpers;
+use commons::number::ToNumber;
 
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position;
@@ -123,7 +124,7 @@ pub(crate) fn revive_request(
             .get_component::<Player>(&target_oid)
             .map_or(0, |p| p.lost_exp_on_death)
     };
-    let restore_exp = ((lost as f64 * restore_percent) / 100.0).round() as i64;
+    let restore_exp = ((lost.to_f64() * restore_percent) / 100.0).round().to_i64();
 
     if let Some(p) = world.objects.get_component_mut::<Player>(&target_oid) {
         p.revive_request = Some(data::model::ReviveRequest {
@@ -301,7 +302,9 @@ pub(crate) fn take_lost_exp(p: &mut Player, percent: f64) -> Option<i64> {
     if p.lost_exp_on_death <= 0 {
         return None;
     }
-    let restored = ((p.lost_exp_on_death as f64 * percent) / 100.0).round() as i64;
+    let restored = ((p.lost_exp_on_death.to_f64() * percent) / 100.0)
+        .round()
+        .to_i64();
     p.lost_exp_on_death = 0;
     Some(restored)
 }
@@ -369,15 +372,15 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
             &[
                 (
                     server_packets::status_update_type::CUR_HP,
-                    vitals.cur_hp as i32,
+                    vitals.cur_hp.to_i32(),
                 ),
                 (
                     server_packets::status_update_type::CUR_MP,
-                    vitals.cur_mp as i32,
+                    vitals.cur_mp.to_i32(),
                 ),
                 (
                     server_packets::status_update_type::CUR_CP,
-                    pvitals.cur_cp as i32,
+                    pvitals.cur_cp.to_i32(),
                 ),
             ],
         ),
@@ -493,7 +496,7 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     {
         return;
     }
-    let total = (t.raid_points * world.cfg.rates.rate_raidboss_points) as i32;
+    let total = (t.raid_points * world.cfg.rates.rate_raidboss_points).to_i32();
 
     // `broadcastPacket(CONGRATULATIONS_YOUR_RAID_WAS_SUCCESSFUL)` — everyone
     // present hears it, not just the earner.
@@ -529,12 +532,12 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
         return;
     }
     // `Math.max(points / size, 1)` — a split never rounds anyone down to zero.
-    let each = (total / members.len() as i32).max(1);
+    let each = (total / members.len().to_i32()).max(1);
     for m in members {
         // `× getValue(BONUS_RAID_POINTS, 1)`, each member's own.
         let each = (f64::from(each)
             * helpers::stat_value(world, m, data::model::stats::Stat::BonusRaidPoints, 1.0))
-            as i32;
+        .to_i32();
         // `increaseRaidbossPoints` → `setRaidbossPoints`: held to
         // 0..=2 000 000 000.
         if let Some(p) = world.objects.get_component_mut::<Player>(&m) {

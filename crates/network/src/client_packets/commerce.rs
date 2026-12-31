@@ -3,7 +3,7 @@
 
 use super::items::{read_item_line, read_item_lines};
 use commons::network::PacketReader;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// The `count` lines a packet ends with, `line_length` bytes each. `None` is
 /// Java's `_items == null`: a count under 1, lines that do not fill the rest
@@ -458,7 +458,7 @@ mod tests {
     #[test]
     fn a_store_sell_count_is_held_to_the_bytes_sent() {
         for tails in [&[0][..], &[0, 0], &[2, 0]] {
-            let lines = store_sell(tails.len() as i32, tails).unwrap().items;
+            let lines = store_sell(tails.len().to_i32(), tails).unwrap().items;
             assert_eq!(lines.unwrap().len(), tails.len());
         }
         for count in [2, i32::MAX, 0, -1] {

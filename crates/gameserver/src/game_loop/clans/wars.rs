@@ -17,7 +17,7 @@ use crate::game_loop::helpers::send_text;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use commons::util::now_millis;
 use data::model::Player;
 use data::model::clan::{CL_PLEDGE_WAR, Clan, ClanWar, ClanWarState, WAR_TIMEOUT_MS};

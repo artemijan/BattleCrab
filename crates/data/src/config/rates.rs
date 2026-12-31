@@ -1,10 +1,10 @@
 //! `Rates.ini` — port of the `RATES_CONFIG_FILE` block of `Config.java`,
 //! scoped to the keys the G9 combat/reward slice consumes.
 
-use commons::util::parse_list;
 use rustc_hash::FxHashMap;
 
-use commons::config::PropertiesParser;
+use commons::config::{PropertiesParser, list_entry};
+use commons::number::ToNumber;
 
 pub const RATES_CONFIG_FILE: &str = "config/Rates.ini";
 
@@ -335,10 +335,10 @@ impl RatesConfig {
                     let f: Vec<&str> = e.split(',').map(str::trim).collect();
                     match f[..] {
                         [id, lo, hi, ch] => Some((
-                            id.parse().ok()?,
-                            lo.parse().ok()?,
-                            hi.parse().ok()?,
-                            ch.parse().ok()?,
+                            list_entry("BossDropList", id)?,
+                            list_entry("BossDropList", lo)?,
+                            list_entry("BossDropList", hi)?,
+                            list_entry("BossDropList", ch)?,
                         )),
                         _ => None,
                     }
@@ -376,10 +376,10 @@ impl RatesConfig {
             drop_item_min_level_gap_chance: f64::from(p.get_float("DropItemMinLevelGapChance", 10.0)),
             rate_vitality_exp_multiplier: f64::from(p.get_float(
                 "RateVitalityExpMultiplier",
-                d.rate_vitality_exp_multiplier as f32,
+                d.rate_vitality_exp_multiplier.to_f32(),
             )),
-            rate_vitality_gain: f64::from(p.get_float("RateVitalityGain", d.rate_vitality_gain as f32)),
-            rate_vitality_lost: f64::from(p.get_float("RateVitalityLost", d.rate_vitality_lost as f32)),
+            rate_vitality_gain: f64::from(p.get_float("RateVitalityGain", d.rate_vitality_gain.to_f32())),
+            rate_vitality_lost: f64::from(p.get_float("RateVitalityLost", d.rate_vitality_lost.to_f32())),
             vitality_max_items_allowed: p
                 .get_int("VitalityMaxItemsAllowed", d.vitality_max_items_allowed),
             player_drop_limit: p.get_int("PlayerDropLimit", d.player_drop_limit),
@@ -419,7 +419,8 @@ pub(crate) fn parse_id_multiplier_list(raw: &str) -> FxHashMap<i32, f64> {
     for entry in raw.split(';') {
         let mut it = entry.split(',');
         if let (Some(id), Some(mult)) = (it.next(), it.next())
-            && let (Ok(id), Ok(mult)) = (id.trim().parse::<i32>(), mult.trim().parse::<f64>())
+            && let Some(id) = list_entry("a drop multiplier list", id)
+            && let Ok(mult) = mult.trim().parse()
         {
             out.insert(id, mult);
         }
@@ -432,7 +433,10 @@ pub(crate) fn parse_id_multiplier_list(raw: &str) -> FxHashMap<i32, f64> {
 /// Unparseable entries are skipped rather than failing the load; Java would
 /// throw and lose the whole config, which is a worse answer for a stray space.
 fn sorted_ids(raw: &str) -> Vec<i32> {
-    let mut ids: Vec<i32> = parse_list(raw, ',');
+    let mut ids: Vec<i32> = raw
+        .split(',')
+        .filter_map(|id| list_entry("ListOfPetItems / ListOfNonDroppableItems", id))
+        .collect();
     ids.sort_unstable();
     ids
 }

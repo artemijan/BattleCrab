@@ -110,9 +110,9 @@ pub struct GridLineIterator3D {
     dx: i64,
     dy: i64,
     dz: i64,
-    sx: i64,
-    sy: i64,
-    sz: i64,
+    sx: i32,
+    sy: i32,
+    sz: i32,
     error: i64,
     error2: i64,
     first: bool,
@@ -160,44 +160,44 @@ impl GridLineIterator3D {
         }
         if self.dx >= self.dy && self.dx >= self.dz {
             if self.src_x != self.dst_x {
-                self.src_x += self.sx as i32;
+                self.src_x += self.sx;
                 self.error += self.dy;
                 if self.error >= self.dx {
-                    self.src_y += self.sy as i32;
+                    self.src_y += self.sy;
                     self.error -= self.dx;
                 }
                 self.error2 += self.dz;
                 if self.error2 >= self.dx {
-                    self.src_z += self.sz as i32;
+                    self.src_z += self.sz;
                     self.error2 -= self.dx;
                 }
                 return true;
             }
         } else if self.dy >= self.dx && self.dy >= self.dz {
             if self.src_y != self.dst_y {
-                self.src_y += self.sy as i32;
+                self.src_y += self.sy;
                 self.error += self.dx;
                 if self.error >= self.dy {
-                    self.src_x += self.sx as i32;
+                    self.src_x += self.sx;
                     self.error -= self.dy;
                 }
                 self.error2 += self.dz;
                 if self.error2 >= self.dy {
-                    self.src_z += self.sz as i32;
+                    self.src_z += self.sz;
                     self.error2 -= self.dy;
                 }
                 return true;
             }
         } else if self.src_z != self.dst_z {
-            self.src_z += self.sz as i32;
+            self.src_z += self.sz;
             self.error += self.dx;
             if self.error >= self.dz {
-                self.src_x += self.sx as i32;
+                self.src_x += self.sx;
                 self.error -= self.dz;
             }
             self.error2 += self.dy;
             if self.error2 >= self.dz {
-                self.src_y += self.sy as i32;
+                self.src_y += self.sy;
                 self.error2 -= self.dz;
             }
             return true;

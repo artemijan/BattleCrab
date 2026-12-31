@@ -3,7 +3,7 @@
 //! title for a player who comes into view.
 
 use super::*;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::commerce::PrivateStore;
 use data::model::components::skills::{SkillBook, TransformGrantedSkills};
 use network::server_packets::opcodes;

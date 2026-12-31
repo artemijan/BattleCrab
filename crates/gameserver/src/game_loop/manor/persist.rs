@@ -10,7 +10,7 @@ use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 pub(super) fn save_after_action(world: &World, castle_id: i32) {
     if world.cfg.general.alt_manor_save_all_actions {
         store_manor(world, castle_id);

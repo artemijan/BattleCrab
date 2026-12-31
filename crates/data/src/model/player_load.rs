@@ -7,6 +7,7 @@ use crate::model::char_data::{CharData, ItemRow};
 use crate::model::components::skills::ItemReuses;
 use crate::model::components::stats::ExpertisePenalty;
 use crate::model::components::stats::WeightPenalty;
+use commons::number::ToNumber;
 
 use super::components::player::{Macros, Shortcuts};
 use super::components::skills::{Buffs, Reuses, SkillBook};
@@ -41,7 +42,7 @@ pub fn restore_item_ensoul(data: &GameData, row: &mut ItemRow) {
     };
     let equipable = template.body_part != crate::item_data::SLOT_NONE;
     for (position, option_id) in row.ensoul_options.iter_mut().enumerate() {
-        if !equipable || !keeps(*option_id, position as i32, template.ensoul_normal_slots) {
+        if !equipable || !keeps(*option_id, position.to_i32(), template.ensoul_normal_slots) {
             *option_id = 0;
         }
     }
@@ -287,9 +288,9 @@ impl Player {
         let max_mp = calc_max_mp(data, &t, &base_stats, level, Some(&inventory), &no_mods);
         let max_cp = calc_max_cp(data, &t, &base_stats, level, &no_mods);
         let mut vitals = Vitals {
-            max_hp: max_hp as i32,
+            max_hp: max_hp.to_i32(),
             cur_hp: c.cur_hp.min(max_hp),
-            max_mp: max_mp as i32,
+            max_mp: max_mp.to_i32(),
             cur_mp: c.cur_mp.min(max_mp),
             dead: c.cur_hp < 0.5,
         };
@@ -297,7 +298,7 @@ impl Player {
         // `curCp`, clamped to the freshly computed max — the same treatment
         // `curHp`/`curMp` get just above.
         let mut player_vitals = PlayerVitals {
-            max_cp: max_cp as i32,
+            max_cp: max_cp.to_i32(),
             cur_cp: c.cur_cp.min(max_cp),
         };
         let mut speeds = Speeds {
@@ -401,9 +402,9 @@ impl Player {
         // pass — recompute them now so the enter-world `UserInfo` carries the
         // boosted maxima. Java's Max{Hp,Mp,Cp}Finalizer run inside the same
         // `recalculateStats`; keep current values (clamp only on shrink).
-        vitals.max_hp = calc_max_hp(data, &t, &base_stats, level, Some(&inventory), &mods) as i32;
-        vitals.max_mp = calc_max_mp(data, &t, &base_stats, level, Some(&inventory), &mods) as i32;
-        player_vitals.max_cp = calc_max_cp(data, &t, &base_stats, level, &mods) as i32;
+        vitals.max_hp = calc_max_hp(data, &t, &base_stats, level, Some(&inventory), &mods).to_i32();
+        vitals.max_mp = calc_max_mp(data, &t, &base_stats, level, Some(&inventory), &mods).to_i32();
+        player_vitals.max_cp = calc_max_cp(data, &t, &base_stats, level, &mods).to_i32();
         vitals.cur_hp = vitals.cur_hp.min(f64::from(vitals.max_hp));
         vitals.cur_mp = vitals.cur_mp.min(f64::from(vitals.max_mp));
         player_vitals.cur_cp = player_vitals.cur_cp.min(f64::from(player_vitals.max_cp));

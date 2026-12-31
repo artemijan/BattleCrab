@@ -7,6 +7,7 @@
 
 use super::*;
 use crate::game_loop::skills::effects::handle_buff_expire;
+use commons::number::ToNumber;
 use data::model::components::space::Movement;
 use data::model::npc::{NpcAi, NpcIntention};
 use data::model::skill::Skill;
@@ -219,7 +220,7 @@ fn fear_moves_only_the_npcs_that_can_be_feared() {
     .into_iter()
     .enumerate()
     {
-        let (oid, npc_id) = (NPC_OID + i as i32, 90_010 + i as i32);
+        let (oid, npc_id) = (NPC_OID + i.to_i32(), 90_010 + i.to_i32());
         let mut t = data::npc_data::default_template(npc_id);
         t.type_name = type_name.into();
         t.race = race;

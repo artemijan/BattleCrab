@@ -7,7 +7,7 @@
 use crate::game_loop::character::certification;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::skill_tree::AcquireSkillType;
 
 const TRANDON: i32 = 33490;
@@ -187,7 +187,7 @@ impl QuestScript for Trandon {
                 }
                 let count_key = format!("{SUB_CERTIFICATE_COUNT_VAR}{}", s.class_id);
                 let count = ctx.player_var_int(&count_key, 0);
-                if count < SUB_SKILL_LEVELS.len() as i32 {
+                if count < SUB_SKILL_LEVELS.len().to_i32() {
                     ctx.set_player_var_int(&count_key, count + 1);
                     crate::game_loop::helpers::set_player_var(ctx.world, ctx.player, &key, "true");
                     ctx.give_items(SUB_CERTIFICATE, 1);
@@ -256,7 +256,7 @@ impl QuestScript for Trandon {
                     ctx.get_htm("33490-28.html")
                 } else {
                     let count = ctx.player_var_int(DUAL_CERTIFICATE_COUNT_VAR, 0);
-                    if count < DUAL_SKILL_LEVELS.len() as i32 {
+                    if count < DUAL_SKILL_LEVELS.len().to_i32() {
                         ctx.set_player_var_int(DUAL_CERTIFICATE_COUNT_VAR, count + 1);
                         crate::game_loop::helpers::set_player_var(
                             ctx.world, ctx.player, &key, "true",

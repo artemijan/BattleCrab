@@ -9,7 +9,7 @@ use super::summon_pet;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::stats::Vitals;
 use data::model::components::summons::ServitorOf;
 /// Java `CharSummonTable.restorePet` — bring back the pet that was out when the
@@ -111,12 +111,12 @@ fn summon_row(world: &World, servitor_oid: i32) -> Option<data::model::rows::Sum
     let remaining_secs = if link.expires_at_tick == u64::MAX {
         0
     } else {
-        ((link.expires_at_tick.saturating_sub(world.tick)) / TICKS_PER_SECOND) as i32
+        (link.expires_at_tick.saturating_sub(world.tick) / TICKS_PER_SECOND).to_i32()
     };
     let (cur_hp, cur_mp) = world
         .objects
         .get_component::<Vitals>(&servitor_oid)
-        .map_or((0, 0), |v| (v.cur_hp as i32, v.cur_mp as i32));
+        .map_or((0, 0), |v| (v.cur_hp.to_i32(), v.cur_mp.to_i32()));
     Some(data::model::rows::SummonRow {
         summon_skill_id: link.reference_skill,
         cur_hp,
@@ -326,7 +326,10 @@ fn buffs_to_store(world: &World, summon_oid: i32) -> Vec<data::model::rows::Skil
                 .map(|buf| data::model::rows::SkillBuffRow {
                     skill_id: buf.skill_id,
                     skill_level: buf.skill_level,
-                    remaining_time_secs: ((buf.expires_at_tick - now) / TICKS_PER_SECOND) as i32,
+                    remaining_time_secs: crate::game_loop::net::buff_secs_left(
+                        buf.expires_at_tick,
+                        now,
+                    ),
                     suppressed_secs: 0,
                 })
                 .collect()

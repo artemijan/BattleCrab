@@ -5,6 +5,7 @@ use commons::network::{
     Field::{I32, I64, Str, U8},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 /// The per-member fields the party-window packets write, gathered from the
 /// member's components by `game_loop/party.rs`.
@@ -46,7 +47,7 @@ pub struct PartySummonView {
 const SUMMON_TEMPLATE_OFFSET: i32 = 1_000_000;
 
 fn write_summons(w: &mut PacketWriter, summons: &[PartySummonView]) {
-    w.write_i32(summons.len() as i32);
+    w.write_i32(summons.len().to_i32());
     for s in summons {
         w.write_i32(s.object_id);
         w.write_i32(s.npc_id + SUMMON_TEMPLATE_OFFSET);
@@ -56,7 +57,7 @@ fn write_summons(w: &mut PacketWriter, summons: &[PartySummonView]) {
         w.write_i32(s.max_hp);
         w.write_i32(s.mp);
         w.write_i32(s.max_mp);
-        w.write_u8(s.level.cast_unsigned() as u8);
+        w.write_byte(s.level);
     }
 }
 
@@ -86,8 +87,8 @@ fn write_party_member(w: &mut PacketWriter, m: &PartyMemberView) {
     w.write_i32(m.mp);
     w.write_i32(m.max_mp);
     w.write_i32(m.vitality);
-    w.write_u8(m.level.cast_unsigned() as u8);
-    w.write_i16(m.class_id as i16);
+    w.write_byte(m.level);
+    w.write_short(m.class_id);
 }
 
 /// `serverpackets/PartySmallWindowAll` — the receiver's full party window
@@ -100,12 +101,14 @@ pub fn party_small_window_all(
 ) -> Vec<u8> {
     let mut w = opcodes::PARTY_SMALL_WINDOW_ALL.writer();
     w.write_i32(leader_object_id);
-    w.write_u8(loot_rule_id.cast_unsigned() as u8);
-    w.write_u8(others.len() as u8);
+    w.write_byte(loot_rule_id);
+    // `AltPartyMaxMembers` may be set past what the count's byte holds.
+    let others = &others[..others.len().min(255)];
+    w.write_u8(others.len().to_u8());
     for m in others {
         write_party_member(&mut w, m);
         w.write_u8(1); // unused: the client drops this byte and the race
-        w.write_i16(m.race as i16);
+        w.write_short(m.race);
         write_summons(&mut w, &m.summons);
     }
     w.into_bytes()
@@ -124,7 +127,7 @@ pub fn party_small_window_add(
     w.write_i32(loot_rule_id);
     write_party_member(&mut w, member);
     w.write_u8(0);
-    w.write_i16(member.race as i16);
+    w.write_short(member.race);
     w.into_bytes()
 }
 
@@ -166,7 +169,7 @@ pub fn party_small_window_update(m: &PartyMemberView, flags: u16) -> Vec<u8> {
     use party_window_flags as f;
     let mut w = opcodes::PARTY_SMALL_WINDOW_UPDATE.writer();
     w.write_i32(m.object_id);
-    w.write_i16(flags as i16);
+    w.write_i16(flags.cast_signed());
     for (flag, value) in [
         (f::CURRENT_CP, m.cp),
         (f::MAX_CP, m.max_cp),
@@ -180,10 +183,10 @@ pub fn party_small_window_update(m: &PartyMemberView, flags: u16) -> Vec<u8> {
         }
     }
     if flags & f::LEVEL != 0 {
-        w.write_u8(m.level.cast_unsigned() as u8);
+        w.write_byte(m.level);
     }
     if flags & f::CLASS_ID != 0 {
-        w.write_i16(m.class_id as i16);
+        w.write_short(m.class_id);
     }
     if flags & f::PARTY_SUBSTITUTE != 0 {
         w.write_u8(0);
@@ -232,11 +235,9 @@ pub fn ex_inzone_waiting(show: bool, current_template_id: i32, reuse: &[(i32, i3
     let mut w = opcodes::EX_INZONE_WAITING_INFO.writer();
     w.write_u8(u8::from(show)); // !hide
     w.write_i32(current_template_id);
-    w.write_i32(reuse.len() as i32);
-    for (template_id, seconds) in reuse {
-        w.write_i32(*template_id);
-        w.write_i32(*seconds);
-    }
+    w.write_rows(reuse, |&(template_id, seconds)| {
+        [I32(template_id), I32(seconds)]
+    });
     w.into_bytes()
 }
 
@@ -293,7 +294,7 @@ pub fn party_spelled(
     let mut w = opcodes::PARTY_SPELLED.writer();
     w.write_i32(kind);
     w.write_i32(object_id);
-    w.write_i32(buffs.len() as i32);
+    w.write_i32(buffs.len().to_i32());
     for buff in buffs {
         // Sub level 0 and the plain `getTime()`, aura or not.
         crate::enter_world::write_spelled_buff(&mut w, buff, now_tick, 0, false);

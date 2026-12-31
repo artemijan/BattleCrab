@@ -11,6 +11,7 @@ use commons::network::{
     Field::{I32, I64, Str},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 use crate::enter_world::write_item_entry;
 use data::item_data::template::ItemTemplate;
@@ -75,8 +76,8 @@ pub fn manage_list_sell(
     let mut w = opcodes::PRIVATE_STORE_MANAGE_LIST.writer();
     w.write_u8(send_type);
     if send_type == 2 {
-        w.write_i32(sellable.len() as i32);
-        w.write_i32(sellable.len() as i32);
+        w.write_i32(sellable.len().to_i32());
+        w.write_i32(sellable.len().to_i32());
         for line in sellable {
             line.write_entry(&mut w);
             w.write_i64(line.suggested_price()); // no price set yet, just the hint
@@ -112,7 +113,7 @@ pub fn list_sell(
     w.write_i32(i32::from(packaged));
     w.write_i64(buyer_adena);
     w.write_i32(0);
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     for line in items {
         line.write_entry(&mut w);
         line.write_prices(&mut w);
@@ -148,8 +149,8 @@ pub fn manage_list_buy(
     let mut w = opcodes::PRIVATE_STORE_BUY_MANAGE_LIST.writer();
     w.write_u8(send_type);
     if send_type == 2 {
-        w.write_i32(inventory.len() as i32);
-        w.write_i32(inventory.len() as i32);
+        w.write_i32(inventory.len().to_i32());
+        w.write_i32(inventory.len().to_i32());
         for line in inventory {
             line.write_inventory_entry(&mut w, owner);
             w.write_i64(line.suggested_price());
@@ -186,10 +187,10 @@ pub fn list_buy(owner_object_id: i32, viewer_adena: i64, items: &[(StoreLine, i6
     w.write_i32(owner_object_id);
     w.write_i64(viewer_adena);
     w.write_i32(0); // "viewer's item count?" — Java writes a hard 0
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     for (idx, (line, store_count)) in items.iter().enumerate() {
         line.write_entry(&mut w);
-        w.write_i32(idx as i32 + 1); // slot in shop, 1-based
+        w.write_i32(idx.to_i32() + 1); // slot in shop, 1-based
         line.write_prices(&mut w);
         w.write_i64(*store_count);
     }

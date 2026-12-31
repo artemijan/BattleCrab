@@ -20,6 +20,7 @@ use crate::model::attributes::ItemAttributes;
 use crate::model::stats::{Element, Stat};
 use crate::xml;
 use crate::xml::{attr_f64, attr_i32, attr_i64, attr_pairs, attr_parse, attr_str};
+use commons::number::ToNumber;
 use commons::util::lookup;
 use quick_xml::events::Event;
 use rustc_hash::FxHashMap;
@@ -127,13 +128,13 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                 let ty = cur_stat_type.as_deref().unwrap();
                 if let Ok(val) = t.trim().parse::<f64>() {
                     match ty {
-                        "pAtkRange" => cur_stats.atk_range = Some(val as i32),
-                        "randomDamage" => cur_stats.random_damage = Some(val as i32),
-                        "sDef" => cur_stats.shield_def = Some(val as i32),
-                        "rShld" => cur_stats.shield_rate = Some(val as i32),
+                        "pAtkRange" => cur_stats.atk_range = Some(val.to_i32()),
+                        "randomDamage" => cur_stats.random_damage = Some(val.to_i32()),
+                        "sDef" => cur_stats.shield_def = Some(val.to_i32()),
+                        "rShld" => cur_stats.shield_rate = Some(val.to_i32()),
                         _ => {
                             if let Some(element) = lookup(&ATTRIBUTE_STATS, ty) {
-                                cur_attributes.set(element, val as i32);
+                                cur_attributes.set(element, val.to_i32());
                             } else if let Some(stat) = lookup(&ITEM_STATS, ty) {
                                 cur_stats.bonuses.push((stat, val));
                             }
@@ -167,7 +168,7 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                         item_id,
                         min,
                         max,
-                        chance: (chance * 1000.0) as i32,
+                        chance: (chance * 1000.0).to_i32(),
                         min_enchant: attr_i32(&e, "minEnchant").unwrap_or(0),
                         max_enchant: attr_i32(&e, "maxEnchant").unwrap_or(0),
                     });

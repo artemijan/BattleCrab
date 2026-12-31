@@ -2,6 +2,7 @@
 //! (Essence has neither), and Salvation's grade-penalty rule.
 
 use super::*;
+use commons::number::ToNumber;
 use data::model::components::skills::OptionSkills;
 use data::model::components::stats::ExpertisePenalty;
 use data::model::inventory::{Inventory, OpenSlots};
@@ -69,7 +70,7 @@ fn wear(world: &mut World, items: &[i32]) {
         let World { objects, data, .. } = world;
         let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
         for (i, &item_id) in items.iter().enumerate() {
-            let oid = 70_000 + i as i32;
+            let oid = 70_000 + i.to_i32();
             inv.add_item(&data.item_data, oid, item_id, 1);
             inv.equip_item(&data.item_data, oid, OpenSlots::BEFORE_ENTER_WORLD);
         }

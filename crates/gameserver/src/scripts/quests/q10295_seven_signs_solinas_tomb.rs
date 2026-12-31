@@ -23,6 +23,7 @@ use crate::scripts::instances::ssq_library_of_sages::both_to;
 use crate::scripts::instances::ssq_monastery_of_silence::{
     ELCADIA, ERIS, monastery_of, set_barrier,
 };
+use commons::number::ToNumber;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10295_SevenSignsSolinasTomb";
@@ -366,7 +367,7 @@ impl QuestScript for Q10295SevenSignsSolinasTomb {
             }
         } else if progress < 2 {
             let kills = ctx.get_int(GUARDIAN_KILLS) + 1;
-            if kills >= RELICS.len() as i32 {
+            if kills >= RELICS.len().to_i32() {
                 ctx.set_var(PROGRESS, "2");
                 ctx.play_movie(player, TOMB_CLOSING);
             } else {

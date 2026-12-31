@@ -19,7 +19,7 @@
 
 use crate::config::common::parse_tuples_separated_by_semicolon;
 use commons::config::{IniSection, PropertiesParser};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// `OlympiadPeriod` — the calendar unit `Olympiad.setNewOlympiadEnd` adds
 /// `OlympiadPeriodMultiplier` of (`DAY_OF_MONTH`, `WEEK_OF_MONTH`, `MONTH`).
@@ -199,8 +199,8 @@ impl IniSection for OlympiadConfig {
         let restricted_items = p.get_list("OlympiadRestrictedItems", "", ',');
         Self {
             enabled: p.get_bool("OlympiadEnabled", d.enabled),
-            start_hour: i64::from(p.get_int("OlympiadStartTime", d.start_hour as i32)),
-            start_minute: i64::from(p.get_int("OlympiadMin", d.start_minute as i32)),
+            start_hour: i64::from(p.get_int("OlympiadStartTime", d.start_hour.to_i32())),
+            start_minute: i64::from(p.get_int("OlympiadMin", d.start_minute.to_i32())),
             comp_period_ms: p.get_long("OlympiadCPeriod", d.comp_period_ms),
             battle_ms: p.get_long("OlympiadBattle", d.battle_ms),
             weekly_period_ms: p.get_long("OlympiadWPeriod", d.weekly_period_ms),
@@ -209,16 +209,11 @@ impl IniSection for OlympiadConfig {
             weekly_points: p.get_int("OlympiadWeeklyPoints", d.weekly_points),
             max_points: p.get_int("OlympiadMaxPoints", d.max_points),
             classed_participants: p
-                .get_int("OlympiadClassedParticipants", d.classed_participants as i32)
-                .to_usize(),
+                .get_number("OlympiadClassedParticipants", d.classed_participants),
             nonclassed_participants: p
-                .get_int(
-                    "OlympiadNonClassedParticipants",
-                    d.nonclassed_participants as i32,
-                )
-                .to_usize(),
+                .get_number("OlympiadNonClassedParticipants", d.nonclassed_participants),
             comp_reward_item: p.get_int("OlympiadCompRewItem", d.comp_reward_item),
-            mark_per_point: i64::from(p.get_int("OlympiadMarkPerPoint", d.mark_per_point as i32)),
+            mark_per_point: i64::from(p.get_int("OlympiadMarkPerPoint", d.mark_per_point.to_i32())),
             min_matches_for_points: p
                 .get_int("OlympiadMinMatchesForPoints", d.min_matches_for_points),
             hero_points: p.get_int("OlympiadHeroPoints", d.hero_points),
@@ -239,9 +234,9 @@ impl IniSection for OlympiadConfig {
                 .parse()
                 .unwrap_or(OlympiadPeriod::Unknown),
             period_multiplier: i64::from(
-                p.get_int("OlympiadPeriodMultiplier", d.period_multiplier as i32),
+                p.get_int("OlympiadPeriodMultiplier", d.period_multiplier.to_i32()),
             ),
-            wait_time_secs: i64::from(p.get_int("OlympiadWaitTime", d.wait_time_secs as i32)),
+            wait_time_secs: i64::from(p.get_int("OlympiadWaitTime", d.wait_time_secs.to_i32())),
             announce_games: p.get_bool("OlympiadAnnounceGames", d.announce_games),
             show_monthly_winners: p.get_bool("OlympiadShowMonthlyWinners", d.show_monthly_winners),
             log_fights: p.get_bool("OlympiadLogFights", d.log_fights),

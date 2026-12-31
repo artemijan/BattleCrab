@@ -1477,3 +1477,23 @@ fn a_mailed_shadow_item_starts_with_its_mana() {
         .collect();
     assert_eq!(mana, [600]);
 }
+
+/// Two huge lines overflowed the sum of the attached adena.
+#[test]
+fn attached_counts_past_the_stack_refuse_the_mail() {
+    let (mut world, mut a_rx, _b, _db) = mail_world();
+    give_adena(&mut world, 3001, 10_000);
+    let adena = item_oid(&world, 3001, 57);
+    drain(&mut a_rx);
+
+    let huge = (adena, i64::MAX);
+    let body = send_post_body("P3002", true, "hi", "there", &[huge, huge], 500);
+    send_post(&mut world, &body);
+
+    assert!(world.mail.messages.is_empty());
+    assert_eq!(adena_of(&world, 3001), 10_000);
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        sm_ids::THE_ITEM_THAT_YOU_RE_TRYING_TO_SEND_CANNOT_BE_FORWARDED_BECAUSE_IT_ISN_T_PROPER
+    ));
+}

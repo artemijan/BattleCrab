@@ -189,7 +189,7 @@ fn bidding_world(player: i32, adena: i64) -> World {
 /// [`bidding_world`], keeping the bidder's (client 1) packet receiver.
 fn bidding_world_rx(player: i32, adena: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let mut world = world_with_instance(31113);
-    world.id_pool = 0x9000_0000..0x9000_0100;
+    world.id_pool = 0x4000_0000..0x4000_0100;
     insert_adena_template(&mut world);
     // A live auction of catalogue item 1 (init bid 100000), far from ending.
     let now = commons::util::now_millis();

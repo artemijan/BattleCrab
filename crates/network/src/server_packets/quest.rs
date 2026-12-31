@@ -5,6 +5,7 @@ use commons::network::{
     Field::{I32, Str, U8},
     Opcode,
 };
+use commons::number::ToNumber;
 
 /// `new PlaySound(type, soundFile, bind, objectId, x, y, z)`: `source` is the
 /// object the sound is bound to, and `at` where it plays (all 0: it plays
@@ -227,7 +228,7 @@ pub fn ex_send_ui_event_of_type(
 pub fn ex_quest_npc_log_list(quest_id: i32, entries: &[(i32, bool, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_QUEST_NPC_LOG_LIST.writer();
     w.write_i32(quest_id);
-    w.write_u8(entries.len() as u8);
+    w.write_u8(entries.len().to_u8());
     for &(id, is_npc_string, count) in entries {
         w.write_i32(if is_npc_string { id } else { id + 1_000_000 });
         w.write_u8(u8::from(is_npc_string));

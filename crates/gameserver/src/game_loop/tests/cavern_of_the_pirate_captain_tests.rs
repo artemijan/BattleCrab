@@ -5,6 +5,7 @@ use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
 use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{PLAYER, RAID, appear, npc_here, open_chat, raid};
+use commons::number::ToNumber;
 
 const SCRIPT: &str = "CavernOfThePirateCaptain";
 const ELAPSED_TIME: i32 = 1_911_119;
@@ -123,7 +124,7 @@ fn his_jewels_go_to_the_quick() {
     for (minutes, jewel) in [(3, 15763), (8, 15764), (13, 15763), (16, 0)] {
         let (mut world, mut rx, id) = inside("enter83", 7);
         let now = world.tick;
-        let begun = now as i64 - minutes * 600;
+        let begun = now.to_i64() - minutes * 600;
         world.instances.set_var(id, "begun", begun);
         for at in CORNERS {
             light(&mut world, at);

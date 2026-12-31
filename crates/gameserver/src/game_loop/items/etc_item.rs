@@ -8,6 +8,7 @@ use super::held_item;
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc, skills};
+use commons::number::ToNumber;
 use data::item_data::kinds::{ActionType, ItemHandler};
 
 use crate::game_loop::character::inventory;
@@ -420,8 +421,8 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     };
     let radian = f64::from(pos.heading) * (360.0 / 65536.0) * std::f64::consts::PI / 180.0;
     let course = std::f64::consts::PI;
-    let x = pos.x + ((std::f64::consts::PI + radian + course).cos() * 40.0) as i32;
-    let y = pos.y + ((std::f64::consts::PI + radian + course).sin() * 40.0) as i32;
+    let x = pos.x + ((std::f64::consts::PI + radian + course).cos() * 40.0).to_i32();
+    let y = pos.y + ((std::f64::consts::PI + radian + course).sin() * 40.0).to_i32();
     let (dx, dy, dz) = world
         .geo_of(object_id)
         .get_valid_location(pos.x, pos.y, pos.z, x, y, pos.z);
@@ -752,7 +753,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             .get_component::<data::model::components::skills::Reuses>(&object_id)
             .and_then(|r| r.0.get(&skill.reuse_key()))
             .filter(|r| r.until_tick > world.tick)
-            .map_or(0, |r| (r.until_tick - world.tick) as i64 * 100);
+            .map_or(0, |r| (r.until_tick - world.tick).to_i64() * 100);
         if skill_left_ms > 0 {
             let name = if skill.is_static() {
                 SmParam::ItemName(item_id)
@@ -977,7 +978,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
     let mut passes = 0;
     loop {
         for product in &capsules {
-            if count_max > 0 && extracted.len() as i32 == count_max {
+            if count_max > 0 && extracted.len().to_i32() == count_max {
                 break;
             }
             if world.roll(100_000) > product.chance {
@@ -985,12 +986,12 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             }
             // `(long) (expi.getMin() * RATE_EXTRACTABLE)`, and the same for
             // the max.
-            let min = (product.min as f64 * rate) as i64;
-            let max = (product.max as f64 * rate) as i64;
+            let min = (product.min.to_f64() * rate).to_i64();
+            let max = (product.max.to_f64() * rate).to_i64();
             let amount = if max == min {
                 min
             } else {
-                min + i64::from(world.roll((max - min + 1) as i32))
+                min + i64::from(world.roll((max - min + 1).to_i32()))
             };
             if amount == 0 {
                 continue;
@@ -998,7 +999,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             // "Do not extract the same item", only on the re-rolling branch.
             if count_min > 0
                 && extracted.iter().any(|e| e.1 == product.item_id)
-                && capsules.len() as i32 >= count_max
+                && capsules.len().to_i32() >= count_max
             {
                 continue;
             }
@@ -1042,7 +1043,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             inventory::send_inventory_update(world, object_id, &changes);
         }
         passes += 1;
-        if count_min <= 0 || extracted.len() as i32 >= count_min || passes >= 1000 {
+        if count_min <= 0 || extracted.len().to_i32() >= count_min || passes >= 1000 {
             break;
         }
     }

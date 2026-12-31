@@ -6,6 +6,7 @@ use commons::network::{
     Field::{I32, Str},
     Opcode,
 };
+use commons::number::ToNumber;
 
 /// One row of `ExMentorList`: object id, name, class, level, online.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,7 +25,7 @@ pub fn ex_mentor_list(kind: i32, rows: &[MentorListRow]) -> Vec<u8> {
     let mut w = opcodes::EX_MENTOR_LIST.writer();
     w.write_i32(kind);
     w.write_i32(0);
-    w.write_i32(rows.len() as i32);
+    w.write_i32(rows.len().to_i32());
     for r in rows {
         w.write_i32(r.object_id);
         w.write_string(&r.name);
@@ -47,7 +48,7 @@ pub fn ex_mentor_add(name: &str, class_id: i32, level: i32) -> Vec<u8> {
 pub fn list_mentee_waiting(total: usize, page: &[(String, i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::LIST_MENTEE_WAITING.writer();
     w.write_i32(1);
-    w.write_i32(total as i32);
+    w.write_i32(total.to_i32());
     w.write_rows(page, |(name, class_id, level)| {
         [Str(name), I32(*class_id), I32(*level)]
     });

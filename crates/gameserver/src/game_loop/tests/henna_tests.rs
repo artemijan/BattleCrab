@@ -1,4 +1,5 @@
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::character::henna;
 use data::henna_data::{Henna, HennaStats};
@@ -317,7 +318,7 @@ fn dye_previews_use_the_worn_total() {
         .expect("HennaItemDrawInfo");
     assert_eq!(
         columns(draw, header),
-        ((str_, (str_ + 5) as i16), (con, (con - 2) as i16))
+        ((str_, (str_ + 5).to_i16()), (con, (con - 2).to_i16()))
     );
 
     henna::handle_item_remove_info(&mut world, 1, DYE_ID + 1);
@@ -328,7 +329,7 @@ fn dye_previews_use_the_worn_total() {
         .expect("HennaItemRemoveInfo");
     assert_eq!(
         columns(remove, header),
-        ((str_, (str_ - 5) as i16), (con, (con + 2) as i16))
+        ((str_, (str_ - 5).to_i16()), (con, (con + 2).to_i16()))
     );
 }
 

@@ -5,6 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use commons::number::ToNumber;
 use entities::sea_orm::ConnectionTrait;
 use tokio::sync::mpsc;
 use tracing::{info, warn};
@@ -140,7 +141,7 @@ impl GameServerEntry {
             return false;
         }
         if self.status == server_status::STATUS_GM_ONLY
-            || (self.accounts.len() as i32) >= self.max_players
+            || self.accounts.len().to_i32() >= self.max_players
         {
             return access_level > 0;
         }

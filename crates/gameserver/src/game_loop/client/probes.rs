@@ -237,6 +237,7 @@ impl ProbeLog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use commons::number::ToNumber;
 
     fn refused<'a>(kind: &'static str, detail: &'a str) -> Probe<'a> {
         Probe::Refused { kind, detail }
@@ -320,14 +321,14 @@ mod tests {
         let mut log = ProbeLog::default();
         for op in 0..PROBE_LOG_CAP {
             assert!(
-                log.report(1, Probe::ExOpcode(op as u16, &[])),
+                log.report(1, Probe::ExOpcode(op.to_u16(), &[])),
                 "probe {op} is within the cap"
             );
         }
         // The one past the cap is the closing line…
-        assert!(log.report(1, Probe::ExOpcode(PROBE_LOG_CAP as u16, &[])));
+        assert!(log.report(1, Probe::ExOpcode(PROBE_LOG_CAP.to_u16(), &[])));
         // …and everything after it, new or repeated, is silent.
-        assert!(!log.report(1, Probe::ExOpcode(PROBE_LOG_CAP as u16 + 1, &[])));
+        assert!(!log.report(1, Probe::ExOpcode(PROBE_LOG_CAP.to_u16() + 1, &[])));
         assert!(!log.report(1, Probe::Opcode(0xff, &[])));
     }
 

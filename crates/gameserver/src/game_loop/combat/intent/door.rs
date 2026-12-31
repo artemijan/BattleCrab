@@ -10,6 +10,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::skills::effects::target_p_def;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components;
 use data::model::formulas;
 use data::model::movement;
@@ -69,7 +70,8 @@ pub(super) fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32)
             attacker_oid,
             data::model::stats::Stat::AutoAttackDamageBonus,
         ),
-    ) as i32;
+    )
+    .to_i32();
 
     // Face the gate (Java `doAttack` `setHeading`).
     crate::game_loop::space::position::face(

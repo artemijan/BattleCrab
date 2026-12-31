@@ -131,7 +131,8 @@ pub(crate) fn handle_request_magic_skill_use_ground(
     // caster turns toward it.
     let known = known_skill_level(world, object_id, pkt.skill_id)
         .is_some_and(|level| level > 0 && world.data.skill_data.get(pkt.skill_id, level).is_some());
-    if !known {
+    // Not Java: nor is a point off the map stored.
+    if !known || !position::reported::in_world((pkt.x, pkt.y, pkt.z)) {
         helpers::send_action_failed(world, client_id);
         return;
     }

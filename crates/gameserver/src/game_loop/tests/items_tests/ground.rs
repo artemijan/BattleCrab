@@ -5,6 +5,7 @@ use super::*;
 use crate::game_loop::items::ground_items::{
     DropSource, drop_item_from_npc, ground_item_view, pickup_ground_item, spawn_ground_item,
 };
+use commons::number::ToNumber;
 use data::item_data::kinds::ItemKind;
 use data::item_data::template::{ItemTemplate, TradeFlags};
 use data::model::components::commerce::GroundItem;
@@ -515,7 +516,7 @@ fn ground_items_are_swept_on_their_own_clocks() {
             item_id,
             true,
             false,
-            own.map(|s| s as i32 * 1000),
+            own.map(|s| s.to_i32() * 1000),
         );
         let ground = if by == By::Player {
             let oid = give(&mut world, item_id, 1);

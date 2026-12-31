@@ -16,6 +16,7 @@
 use crate::game_loop::clans::clan_of;
 use crate::game_loop::helpers::{send_message, send_sm_to_client as send_sm};
 use crate::game_loop::{helpers, npc, skills};
+use commons::number::ToNumber;
 use std::fmt::Write as _;
 
 use crate::game_loop::session::ClientSession;
@@ -115,9 +116,9 @@ fn loc(world: &World, client_id: u32, object_id: i32) {
     };
     let race = helpers::player_race_or_human(world, object_id);
     let loc_id = world.data.map_region.loc_id_at(pos.x, pos.y, pos.z, race);
-    let packet = if loc_id > 0 {
+    let packet = if let Some(message_id) = i16::try_from(loc_id).ok().filter(|&id| id > 0) {
         server_packets::system_message_with(
-            loc_id as i16,
+            message_id,
             &[
                 SmParam::Int(pos.x),
                 SmParam::Int(pos.y),
@@ -222,7 +223,7 @@ fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
     // Custom interval (30 s on this dist): Java forces the cast time via
     // `SkillCaster.castSkill(..., unstuckTimer)`. The skill is static
     // (`isMagic=2`), so the overridden hitTime is used verbatim.
-    let unstuck_ms = interval * 1000;
+    let unstuck_ms = interval.saturating_mul(1000);
     skill.hit_time = unstuck_ms;
     // The cast goes FIRST. Java's `SkillCaster.castSkill` runs phase 0
     // synchronously (`skillCaster.run()`), so `startCasting`'s YOU_USE_S1 +
@@ -472,7 +473,7 @@ fn channel_info(world: &World, client_id: u32, object_id: i32) {
                 .objects
                 .get_component::<data::model::Player>(&leader)
                 .map_or_default(|pl| pl.name.clone());
-            (name, leader, p.members.len() as i32)
+            (name, leader, p.members.len().to_i32())
         })
         .collect();
     let leader_name = world

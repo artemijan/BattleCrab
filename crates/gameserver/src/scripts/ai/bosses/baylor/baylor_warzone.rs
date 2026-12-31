@@ -11,6 +11,7 @@
 use crate::game_loop::party::command_channel::{cc_id_of_party, party_id_of};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
+use commons::number::ToNumber;
 use network::server_packets::{self, sm_ids};
 
 const TEMPLATE: i32 = 166;
@@ -95,7 +96,7 @@ fn play(ctx: &mut QuestCtx, world: i32, scene: i32) {
                 ctx.npc_disable_core_ai(baylor);
                 ctx.npc_stay_put(baylor);
                 ctx.npc_no_random_animation(baylor);
-                ctx.set_npc_var_int_of(baylor, "is_after_you", after as i32);
+                ctx.set_npc_var_int_of(baylor, "is_after_you", after.to_i32());
             }
             ctx.add_timer(&format!("{SCENE}13"), 300, eye, 0);
         }

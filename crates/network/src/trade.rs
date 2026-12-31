@@ -3,6 +3,7 @@
 //! leading int (0 = the buy tab, 1 = the sell tab).
 
 use commons::network::Opcode;
+use commons::number::ToNumber;
 
 use data::GameData;
 use data::buy_list_data::{BuyList, Product};
@@ -37,7 +38,7 @@ pub fn buy_list(
     w.write_i32(0); // type BUY
     w.write_i64(inventory.adena());
     w.write_i32(list.list_id);
-    w.write_i32(inventory.non_quest_size(&data.item_data) as i32);
+    w.write_i32(inventory.non_quest_size(&data.item_data).to_i32());
     let products: Vec<_> = list
         .products
         .iter()
@@ -47,29 +48,30 @@ pub fn buy_list(
         .filter(|&(p, left)| left > 0 || !p.has_limited_stock())
         .filter_map(|(p, left)| data.item_data.get(p.item_id).map(|t| (p, t, left)))
         .collect();
-    w.write_i16(products.len() as i16);
+    w.write_i16(products.len().to_i16());
     for (p, t, left) in products {
         w.write_u8(0); // mask
         w.write_i32(0); // object id
         w.write_i32(p.item_id);
         w.write_u8(if t.is_quest_item { 0xFF } else { 0 }); // T1
         w.write_i64(left); // `Product.getCount()` — 0 when unlimited
-        w.write_u8(t.type2.cast_unsigned() as u8);
+        w.write_byte(t.type2);
         // `ItemInfo(Product)` fills the custom types from the *template's*
         // type1/type2 and writes no mana (-1) and no time (-9999). Round 17:
         // the port wrote 0 for all four.
-        w.write_u8(t.type1.cast_unsigned() as u8); // custom type 1
+        w.write_byte(t.type1); // custom type 1
         w.write_i16(0); // equipped
         w.write_i64(t.body_part);
         w.write_u8(0); // enchant
-        w.write_u8(t.type2.cast_unsigned() as u8); // custom type 2
+        w.write_byte(t.type2); // custom type 2
         w.write_i32(-1); // mana
         w.write_i32(-9999); // time
         w.write_u8(1); // available
         w.write_i16(0); // security lock state: the client's `SecurityLock` (unsupported)
         w.write_i64(
-            (p.price_at(t, siege_guards_price_rate) as f64
-                * (1.0 + castle_tax_rate + f64::from(p.base_tax) / 100.0)) as i64,
+            (p.price_at(t, siege_guards_price_rate).to_f64()
+                * (1.0 + castle_tax_rate + f64::from(p.base_tax) / 100.0))
+                .to_i64(),
         );
     }
     w.into_bytes()
@@ -98,10 +100,10 @@ pub fn shop_preview_list(
     w.write_i32(5056);
     w.write_i64(money);
     w.write_i32(list.list_id);
-    w.write_i16(wearable.len() as i16);
+    w.write_i16(wearable.len().to_i16());
     for t in wearable {
         w.write_i32(t.item_id);
-        w.write_i16(t.type2 as i16);
+        w.write_short(t.type2);
         w.write_i64(if t.type1 == TYPE1_ITEM_QUESTITEM_ADENA {
             0
         } else {
@@ -143,7 +145,7 @@ pub fn ex_buy_sell_list_sell(
 ) -> Vec<u8> {
     let mut w = EX_BUY_SELL_LIST.writer();
     w.write_i32(1); // type SELL
-    w.write_i32(inventory.non_quest_size(&data.item_data) as i32);
+    w.write_i32(inventory.non_quest_size(&data.item_data).to_i32());
     let sellable: Vec<_> = inventory
         .items()
         .iter()
@@ -152,7 +154,7 @@ pub fn ex_buy_sell_list_sell(
         .filter_map(|i| data.item_data.get(i.item_id).map(|t| (i, t)))
         .filter(|(_, t)| t.is_sellable && !t.is_quest_item)
         .collect();
-    w.write_i16(sellable.len() as i16);
+    w.write_i16(sellable.len().to_i16());
     // `writeItem(Item)`: the available byte is `Item.isAvailable()` on the
     // owner, which the caller computes in `owner` (with `getVisualId()`).
     for (item, t) in sellable {
@@ -167,10 +169,10 @@ pub fn ex_buy_sell_list_sell(
         .enumerate()
         .filter_map(|(idx, i)| data.item_data.get(i.item_id).map(|t| (idx, i, t)))
         .collect();
-    w.write_i16(refundable.len() as i16);
+    w.write_i16(refundable.len().to_i16());
     for (idx, item, t) in refundable {
         super::enter_world::write_item_row(&mut w, item, t, false, owner);
-        w.write_i32(idx as i32);
+        w.write_i32(idx.to_i32());
         w.write_i64(t.sell_price() * item.count);
     }
     w.write_u8(u8::from(done));

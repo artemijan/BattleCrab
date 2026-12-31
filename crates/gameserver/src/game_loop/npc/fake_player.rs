@@ -26,7 +26,7 @@ use crate::game_loop::character::requests;
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::enums::ChatType;
 use data::fake_player_data::{ChatSearch, FakePlayerInfo};
 use data::model::components::space::{Collision, Position};
@@ -353,12 +353,12 @@ pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
         } else {
             pvp::calculate_karma_gain(pk_kills)
         };
-        pvp::set_reputation(world, player, reputation - gain);
+        pvp::set_reputation(world, player, reputation.saturating_sub(gain));
         if let Some(p) = world
             .objects
             .get_component_mut::<data::model::Player>(&player)
         {
-            p.pk_kills += 1;
+            p.pk_kills = p.pk_kills.saturating_add(1);
         }
         crate::game_loop::character::player_info::broadcast_user_info_of(
             world,
@@ -375,7 +375,7 @@ pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
             .objects
             .get_component_mut::<data::model::Player>(&player)
         {
-            p.pvp_kills += 1;
+            p.pvp_kills = p.pvp_kills.saturating_add(1);
         }
         crate::game_loop::character::player_info::broadcast_user_info_of(
             world,
@@ -420,7 +420,7 @@ pub(crate) fn on_player_killed(world: &mut World, player: i32, killer: i32) {
         .objects
         .get_component_mut::<data::model::npc::Npc>(&killer)
     {
-        n.reputation -= 150;
+        n.reputation = n.reputation.saturating_sub(150);
     }
 }
 
@@ -773,7 +773,7 @@ pub(crate) fn manage_response(world: &mut World, player: i32, fpc_name: &str, me
         .map(|row| row.answers.clone())
         .collect();
     for answers in rows {
-        let pick = world.draw(answers.len() as i32).to_usize();
+        let pick = world.draw(answers.len().to_i32()).to_usize();
         if let Some(answer) = answers.get(pick) {
             send_chat(world, player, fpc_name, answer);
         }

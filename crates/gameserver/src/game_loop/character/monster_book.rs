@@ -8,7 +8,7 @@ use crate::game_loop::helpers::{
 use crate::game_loop::party;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::monster_book::Card;
 use network::server_packets::{self, SmParam, opcodes, sm_ids};
 
@@ -77,7 +77,7 @@ fn send_book(world: &World, player: i32) {
         .cards
         .iter()
         .map(|c| {
-            let taken = rewarded(world, player, c.id) as i32;
+            let taken = rewarded(world, player, c.id).to_i32();
             (c.id, taken, kills(world, player, c.id))
         })
         .filter(|&(_, _, kills)| kills > 0)
@@ -131,12 +131,12 @@ pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
     let taken = rewarded(world, player, card.id);
     let reward = card.rewards[taken];
     let name = format!("MONSTER_BOOK_LEVEL_{}", card.id);
-    set_player_var_int(world, player, &name, taken as i32 + 1);
+    set_player_var_int(world, player, &name, taken.to_i32() + 1);
     crate::game_loop::death::add_exp_and_sp(
         world,
         player,
-        reward.exp as f64,
-        reward.sp as f64,
+        reward.exp.to_f64(),
+        reward.sp.to_f64(),
         false,
     );
     super::faction::add_points(world, player, card.faction, reward.points);

@@ -29,6 +29,7 @@ use crate::game_loop::space::position::{maybe_position, set_position};
 use crate::game_loop::space::{boats, visibility, zones};
 use crate::game_loop::world::World;
 use bevy_ecs::component::Component;
+use commons::number::ToNumber;
 use data::model::boat::InVehicle;
 use data::model::components::space::{Movement, Position, RegionCell};
 use data::model::region::region_of;
@@ -181,7 +182,7 @@ fn depart(world: &mut World, shuttle: i32, to: Point) {
             from,
             to,
             start,
-            ticks: ms_to_ticks((distance / f64::from(MOVE_SPEED) * 1000.0) as i64).max(1),
+            ticks: ms_to_ticks((distance / f64::from(MOVE_SPEED) * 1000.0).to_i64()).max(1),
         });
     }
     broadcast_near(world, shuttle, &moving(shuttle, to));
@@ -211,8 +212,8 @@ pub(crate) fn handle_step(world: &mut World, shuttle: i32) {
     let Some(way) = way(world, shuttle) else {
         return;
     };
-    let t = ((world.tick - way.start) as f64 / way.ticks as f64).min(1.0);
-    let along = |a: i32, b: i32| a + (f64::from(b - a) * t).round() as i32;
+    let t = ((world.tick - way.start).to_f64() / way.ticks.to_f64()).min(1.0);
+    let along = |a: i32, b: i32| a + (f64::from(b - a) * t).round().to_i32();
     let at = (
         along(way.from.0, way.to.0),
         along(way.from.1, way.to.1),
@@ -456,8 +457,8 @@ fn outside(world: &World, shuttle: i32, landing: Point) -> Option<Point> {
     }
     let k = (far + OUTSIDE) / far;
     Some((
-        landing.0 + (dx * k) as i32,
-        landing.1 + (dy * k) as i32,
+        landing.0 + (dx * k).to_i32(),
+        landing.1 + (dy * k).to_i32(),
         door.z,
     ))
 }

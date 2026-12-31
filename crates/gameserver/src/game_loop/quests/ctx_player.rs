@@ -2,6 +2,7 @@
 //! player variables, memo state, radar and teleports.
 
 use super::QuestCtx;
+use commons::number::ToNumber;
 use network::server_packets;
 impl QuestCtx<'_> {
     /// Java `isOwningClan` — the player's clan is `owner_id`.
@@ -20,7 +21,7 @@ impl QuestCtx<'_> {
         self.act(|ctx| {
             ctx.world
                 .comp_edit(ctx.player, |p: &mut data::model::Player| {
-                    p.pk_kills = (p.pk_kills - count).max(0);
+                    p.pk_kills = p.pk_kills.saturating_sub(count).max(0);
                 });
             crate::game_loop::space::visibility::refresh_char_info(ctx.world, ctx.player);
         });
@@ -321,7 +322,7 @@ impl QuestCtx<'_> {
                 inv.non_quest_size(&self.world.data.item_data)
             });
         let limit = crate::game_loop::stats::weight::inventory_limit(self.world, self.player);
-        size as f64 <= f64::from(limit) * 0.8
+        size.to_f64() <= f64::from(limit) * 0.8
     }
 
     /// `player.isInventoryUnder90(includeQuestInv)` / `isInventoryUnder80`:
@@ -338,7 +339,7 @@ impl QuestCtx<'_> {
                 }
             });
         let limit = crate::game_loop::stats::weight::inventory_limit(self.world, self.player);
-        size as f64 <= f64::from(limit) * ratio
+        size.to_f64() <= f64::from(limit) * ratio
     }
 
     /// `player.getWeightPenalty()`: the weight band, 0–4.

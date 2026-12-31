@@ -7,7 +7,7 @@
 //! page said so even to those refused.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const TEMPLATE: i32 = 43;
 const QUEST: &str = "Q00128_PailakaSongOfIceAndFire";

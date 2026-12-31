@@ -26,7 +26,7 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::{broadcast_to_zone, open_world_players_in_zone};
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::Casting;
 use data::model::components::player::AdminFlags;
 use network::enter_world;
@@ -183,7 +183,7 @@ fn end(world: &mut World) {
 
 /// Are there enough of them yet?
 fn gather(ctx: &mut QuestCtx) {
-    let players = raid(ctx.world).len() as i32;
+    let players = raid(ctx.world).len().to_i32();
     let controllers = crate::game_loop::npc::bosses::common::living_npcs(ctx.world, CONTROLLER);
     if players == 0 || controllers.is_empty() {
         ctx.cancel_timer(GATHER, 0, 0);
@@ -446,7 +446,7 @@ impl QuestScript for Ramona {
                 let Some(index) = GENERATORS.iter().position(|&(g, ..)| g == event) else {
                     return;
                 };
-                light(ctx.world, LIGHTS.start() + 2 * index as i32, true);
+                light(ctx.world, LIGHTS.start() + 2 * index.to_i32(), true);
                 if let Some(fight) = &mut ctx.world.ramona {
                     fight.generators = index + 1;
                     leak(ctx);

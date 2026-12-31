@@ -91,8 +91,8 @@ fn apply(world: &World, oid: i32) {
         world.geo.fences.close(FenceShape {
             object_id: oid,
             instance,
-            min: (at.x - w, at.y - l),
-            max: (at.x + w, at.y + l),
+            min: (at.x.saturating_sub(w), at.y.saturating_sub(l)),
+            max: (at.x.saturating_add(w), at.y.saturating_add(l)),
             z: at.z,
         });
     } else {

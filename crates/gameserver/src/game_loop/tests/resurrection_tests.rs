@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
+use commons::number::ToNumber;
 
 use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::TargetType;
@@ -131,7 +132,7 @@ fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
     assert!(!is_dead(&world, CORPSE), "back up");
     let v = pvit(&world, CORPSE);
     let cp = pcp(&world, CORPSE);
-    let share = |cur: f64, max: i32| (cur * 100.0 / f64::from(max)).round() as i32;
+    let share = |cur: f64, max: i32| (cur * 100.0 / f64::from(max)).round().to_i32();
     assert_eq!(
         (
             share(v.cur_hp, v.max_hp),
@@ -146,7 +147,9 @@ fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
         p.exp,
         level_floor(&world, CORPSE)
             + BASE_EXP
-            + (10_000.0 * request.restore_percent / 100.0).round() as i64,
+            + (10_000.0 * request.restore_percent / 100.0)
+                .round()
+                .to_i64(),
         "the proposal's share of the 10 000 lost XP is given back"
     );
     assert_eq!(p.lost_exp_on_death, 0, "and the debt is cleared");

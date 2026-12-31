@@ -242,6 +242,18 @@ fn summoning_flies_in_docks_and_leaves_after_five_minutes() {
     });
 }
 
+/// The client names its own seat. The square of this one does not fit an
+/// `i32`: it turned negative, which counted as near.
+#[test]
+fn the_helm_is_out_of_reach_from_a_forged_seat() {
+    let mut f = fixture();
+    let ship = summoned_and_docked(&mut f);
+    ask_controller(&mut f, "board");
+    walk_on_deck(&mut f, ship, (0x16e + 46_341, 0, 0x6b));
+    clan_airships::airship_action(&mut f.world, LEADER, 1);
+    assert_eq!(ship_state(&f.world, ship).captain, 0);
+}
+
 #[test]
 fn taking_the_helm() {
     let mut f = fixture();

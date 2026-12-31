@@ -14,7 +14,7 @@ use crate::game_loop::npc::minions::live_pack;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::{cast, skill_by_id};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::Immobilized;
 use data::model::components::stats::Vitals;
 use network::server_packets::ex_show_screen_message_npc_string;

@@ -5,6 +5,7 @@
 //! `EFFECT_REGISTRY` stat lookup and then to the gap record — the same order
 //! the single match had.
 
+use commons::number::ToNumber;
 use std::cell::RefCell;
 use std::str::FromStr;
 
@@ -143,7 +144,7 @@ pub(in crate::skill_data) fn of(
         modifier_mode,
         hp_percent: 0,
     };
-    let hp_percent = cx.param("hpPercent").unwrap_or(0.0) as i32;
+    let hp_percent = cx.param("hpPercent").unwrap_or(0.0).to_i32();
     let cx = Cx { hp_percent, ..cx };
     let param = |key: &str| cx.param(key);
     let stat_mod = |stat: Stat, amount: f64| cx.stat_mod(stat, amount);

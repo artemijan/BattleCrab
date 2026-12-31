@@ -33,6 +33,7 @@ use crate::game_loop::npc::{self, bosses::grand_boss::find_spawned};
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::arena_events::KrateisArena;
 use data::model::Player;
 use data::model::event::{KrateisArenaState, KrateisClock, KrateisStep};
@@ -521,8 +522,8 @@ fn reward(world: &mut World, i: usize, ranking: &[(i32, i32)]) {
         if points < t.min_points {
             continue;
         }
-        let rank = (ranking.len() / (pos + 1)) as f64;
-        let count = (f64::from(points) * share * (1.0 + rank * 0.04)) as i64;
+        let rank = (ranking.len() / (pos + 1)).to_f64();
+        let count = (f64::from(points) * share * (1.0 + rank * 0.04)).to_i64();
         share -= 0.0016;
         if count <= 0 {
             continue;
@@ -530,8 +531,8 @@ fn reward(world: &mut World, i: usize, ranking: &[(i32, i32)]) {
         death::add_exp_and_sp(
             world,
             player,
-            (count * t.exp_modifier) as f64,
-            (count * t.sp_modifier) as f64,
+            (count * t.exp_modifier).to_f64(),
+            (count * t.sp_modifier).to_f64(),
             false,
         );
         for &r in &t.rewards {
@@ -627,7 +628,7 @@ fn register(world: &mut World, player: i32, id: i32) -> Option<i32> {
     // `(getInventoryLimit() * 0.8) <= getInventory().getSize()`: every item,
     // quest items too, and refused at 80 % exactly (not `isInventoryUnder80`).
     let (size, limit) = crate::game_loop::olympiad::matches::inventory_fill(world, player);
-    if f64::from(limit) * 0.8 <= size as f64 {
+    if f64::from(limit) * 0.8 <= size.to_f64() {
         refuse(sm_ids::YOU_CAN_PROCEED_ONLY_WHEN_THE_INVENTORY_WEIGHT_IS_BELOW_80_PERCENT_AND_THE_QUANTITY_IS_BELOW_90_PERCENT);
         return Some(8);
     }

@@ -14,6 +14,7 @@
 //! sides until restart. Counting the live state is what the maps mean.
 
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 
 /// `FactionSystemConfig.FACTION_SYSTEM_ENABLED`.
@@ -88,7 +89,7 @@ pub(crate) fn balance_refuses(world: &World, good: bool) -> Option<(String, Stri
     let (goods, evils) = online_counts(world);
     let (mine, theirs) = if good { (goods, evils) } else { (evils, goods) };
     let limit = cfg.faction_balance_player_exceed_limit;
-    (mine as i64 >= theirs as i64 + i64::from(limit)).then(|| {
+    (mine.to_i64() >= theirs.to_i64() + i64::from(limit)).then(|| {
         if good {
             (
                 cfg.faction_good_team_name.clone(),
@@ -126,7 +127,7 @@ pub(crate) fn base_location(world: &World, oid: i32) -> Option<(i32, i32, i32)> 
 /// `Rnd.get(47, 64)` (inclusive bounds, so the odd neighbour character slips
 /// in, as in Java). Per UTF-16 unit, as Java's `toCharArray`.
 pub(crate) fn randomize(world: &World, text: &str) -> String {
-    let draw = |min, max| world.draw_range(min, max).cast_unsigned() as u16;
+    let draw = |min, max| world.draw_range(min, max).to_u16();
     let units: Vec<u16> = text
         .encode_utf16()
         .map(|c| match c {

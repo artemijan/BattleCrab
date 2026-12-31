@@ -8,7 +8,7 @@
 
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::enter_world::event_trigger;
 
 pub const ENTRANCE: i32 = 33522;
@@ -66,7 +66,7 @@ pub fn show_clock(ctx: &mut QuestCtx, world: i32) {
         .instance_templates
         .get(ctx.instance_template(world))
         .map_or(0, |t| t.duration_min);
-    let left = (ctx.instance_remaining_ms(world) / 1000) as i32;
+    let left = (ctx.instance_remaining_ms(world) / 1000).to_i32();
     ctx.send_ui_event(false, true, minutes * 60 - left, left, ELAPSED_TIME);
 }
 

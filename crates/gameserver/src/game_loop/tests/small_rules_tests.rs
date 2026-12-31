@@ -3,6 +3,7 @@
 //! a talk.
 
 use super::*;
+use commons::number::ToNumber;
 
 use commons::network::PacketReader;
 use data::model::SubClass;
@@ -243,7 +244,7 @@ fn the_saved_grid_slot_is_the_rows_t1() {
     let catalog = world.data.item_data.clone();
     let inv = world.bag_mut(ME);
     inv.equip_item(&catalog, sword, OpenSlots::BEFORE_ENTER_WORLD);
-    let worn = inv.paperdoll_slot_of(sword).expect("worn") as i32;
+    let worn = inv.paperdoll_slot_of(sword).expect("worn").to_i32();
     assert_eq!(inv.by_object_id(sword).unwrap().loc_data, worn);
     // A worn item is not the grid's: the order packet leaves it alone.
     inv.unequip_item(sword);

@@ -5,6 +5,7 @@ use super::{held_item, use_etc_item};
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_any_to_player, send_to_client};
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::inventory::Inventory;
 /// The equipable branch of `UseItem.runImpl`, entered from the packet handler
 /// and from the queued replay (`run_queued_action`): while busy, Java defers
@@ -914,7 +915,8 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
             player.level,
             Some(inventory),
             mods,
-        ) as i32;
+        )
+        .to_i32();
         vitals.max_mp = data::model::max_vitals::calc_max_mp(
             &world.data,
             &t,
@@ -922,7 +924,8 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
             player.level,
             Some(inventory),
             mods,
-        ) as i32;
+        )
+        .to_i32();
         vitals.cur_hp = vitals.cur_hp.min(f64::from(vitals.max_hp));
         vitals.cur_mp = vitals.cur_mp.min(f64::from(vitals.max_mp));
     }

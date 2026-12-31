@@ -16,12 +16,13 @@ use crate::game_loop::clans::hall_auction::{self, BidOutcome, bid_count, highest
 use crate::game_loop::clans::{clan_name_or_empty, clan_of};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::clan::CH_AUCTION;
 use data::model::clan_hall::ClanHallType;
 use network::server_packets::sm_ids;
 use std::fmt::Write as _;
+use std::str::FromStr;
 
 const AUCTIONEER: i32 = 30767;
 const HTML_DIR: &str = "ai/others/ClanHallAuctioneer";
@@ -74,9 +75,9 @@ impl QuestScript for ClanHallAuctioneer {
         // spaces around the value), so parse tolerantly rather than by token.
         let cleaned = event.replace(['\'', '"'], " ");
         let toks: Vec<&str> = cleaned.split_whitespace().collect();
-        let hall_id = field(&toks, "id=") as i32;
-        let page = field(&toks, "page=") as i32;
-        let bid = field(&toks, "bid=");
+        let hall_id: i32 = field(&toks, "id=");
+        let page: i32 = field(&toks, "page=");
+        let bid: i64 = field(&toks, "bid=");
 
         if event.starts_with("auctionList") {
             Self::on_auction_list(ctx, hall_id, page)
@@ -266,7 +267,7 @@ fn clan_bid(world: &World, hall_id: i32, clan_id: i32) -> i64 {
 /// `PageBuilder.build()`'s arithmetic: `(pages, current page, first index)`.
 /// A negative page is 0 and one past the end is the last.
 fn page_window(len: usize, per_page: usize, page: i32) -> (i32, i32, usize) {
-    let pages = len.div_ceil(per_page) as i32;
+    let pages = len.div_ceil(per_page).to_i32();
     let page = page.clamp(0, (pages - 1).max(0));
     (pages, page, page.to_usize() * per_page)
 }
@@ -438,21 +439,22 @@ fn owner_names(world: &World, owner_id: i32) -> (String, String) {
 
 /// The value after `key` (e.g. `id=`), tolerating the dist templates' quotes and
 /// spaces around the number (`bid=' 5000000 '` after quote-stripping becomes
-/// `bid=` then a separate `5000000` token).
-fn field(toks: &[&str], key: &str) -> i64 {
+/// `bid=` then a separate `5000000` token). 0 for a missing one and for one that
+/// is no such number: cut to size it would be another hall's id.
+fn field<T: FromStr + Default>(toks: &[&str], key: &str) -> T {
     for (i, t) in toks.iter().enumerate() {
         if let Some(v) = t.strip_prefix(key) {
             let v = v.trim();
             if !v.is_empty() {
-                return v.parse().unwrap_or(0);
+                return v.parse().unwrap_or_default();
             }
             return toks
                 .get(i + 1)
                 .and_then(|n| n.trim().parse().ok())
-                .unwrap_or(0);
+                .unwrap_or_default();
         }
     }
-    0
+    T::default()
 }
 
 /// Epoch-millis the current auction cycle closes (Java `currentTimeMillis() +

@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::game_loop::space::position::set_position;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use crate::game_loop::events::tvt;
 use crate::game_loop::scheduler::ScheduledTask;

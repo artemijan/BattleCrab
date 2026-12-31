@@ -12,7 +12,7 @@ use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
 use crate::game_loop::items::item_lock;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::components::commerce::{PrivateStore, StoreItem};
 use data::model::inventory::Inventory;
@@ -131,7 +131,7 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
         send_to_client(world, client_id, sp::action_failed());
         return;
     }
-    if lines.len() as i32 > sell_store_limit(world, owner) {
+    if lines.len().to_i32() > sell_store_limit(world, owner) {
         send_manage_sell_window(world, client_id, owner, packaged);
         send_sm_bare_to_client(
             world,

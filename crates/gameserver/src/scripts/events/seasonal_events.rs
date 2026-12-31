@@ -20,6 +20,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::servitor::servitors_of;
 use crate::game_loop::upkeep::daily_tasks::GIVE_DANDI_SCROLL;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::skills::Buffs;
 use network::server_packets::{self, SmParam, sm_ids};
 
@@ -213,8 +214,8 @@ fn still_waiting(ctx: &QuestCtx, variable: &str, what: SmParam) -> bool {
         sm_ids::S1_WILL_BE_AVAILABLE_FOR_RE_USE_AFTER_S2_HR_S3_MIN,
         &[
             what,
-            SmParam::Int((left / 3600) as i32),
-            SmParam::Int((left % 3600 / 60) as i32),
+            SmParam::Int((left / 3600).to_i32()),
+            SmParam::Int((left % 3600 / 60).to_i32()),
         ],
     );
     true
@@ -458,9 +459,9 @@ fn letter_collector(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     let (item, count) = if ctx.roll(100) < 1 {
         (*ctx.pick(&TAUTI), 1)
     } else if ctx.roll(100) < 3 {
-        (SPECTER.start + ctx.roll(SPECTER.len() as i32), 1)
+        (SPECTER.start + ctx.roll(SPECTER.len().to_i32()), 1)
     } else if ctx.roll(100) < 3 {
-        (SERAPH.start + ctx.roll(SERAPH.len() as i32), 1)
+        (SERAPH.start + ctx.roll(SERAPH.len().to_i32()), 1)
     } else {
         *ctx.pick(&OTHER)
     };
@@ -559,7 +560,7 @@ fn twenty_four_scrolls(ctx: &mut QuestCtx) -> &'static str {
         .unwrap_or(0);
     let left = (until - ctx.world.now_millis()) / 1000;
     if left > 0 {
-        let (hours, minutes) = ((left / 3600) as i32, (left % 3600 / 60) as i32);
+        let (hours, minutes) = ((left / 3600).to_i32(), (left % 3600 / 60).to_i32());
         let (message, params) = if hours > 0 {
             (
                 sm_ids::THERE_ARE_S1_HR_AND_S2_MIN_REMAINING_UNTIL_THE_ITEM_CAN_BE_OBTAINED_AGAIN,
@@ -806,7 +807,7 @@ impl QuestScript for FreyaCelebration {
             ctx.npc_creature_say(DEAR_S1_THINK_OF_THIS_AS_MY_APPRECIATION, &[&name]);
             ctx.give_items(FREYA_GIFT, 1);
         } else if ctx.roll(10) < 2 {
-            let line = LINES.start + ctx.roll(LINES.len() as i32);
+            let line = LINES.start + ctx.roll(LINES.len().to_i32());
             ctx.npc_creature_say(line, &[]);
         }
     }

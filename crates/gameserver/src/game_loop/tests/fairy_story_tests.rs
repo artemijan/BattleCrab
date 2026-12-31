@@ -6,6 +6,7 @@ use crate::game_loop::quests;
 use crate::game_loop::testutils::story::{
     MATE, PLAYER, complete, kill, kill_rolling, mate_on, new_day, npc_here, talk_page, ti_world,
 };
+use commons::number::ToNumber;
 
 const LADA: i32 = 33100;
 const SLASKI: i32 = 32893;
@@ -220,8 +221,8 @@ fn q10304_for_forgotten_heroes() {
     let (x, y, z) = (p.x, p.y, p.z);
     let mut members = vec![PLAYER];
     for i in 0..6 {
-        let _rx = ingame_player(&mut world, 20 + i, 7410 + i as i32, x, y, z);
-        members.push(7410 + i as i32);
+        let _rx = ingame_player(&mut world, 20 + i, 7410 + i.to_i32(), x, y, z);
+        members.push(7410 + i.to_i32());
     }
     make_party(&mut world, &members, LootRule::FindersKeepers);
     drain(&mut rx);

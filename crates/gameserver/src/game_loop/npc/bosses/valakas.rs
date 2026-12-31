@@ -18,7 +18,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::npc::bosses::common::players_in_lair_oids;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::TICKS_PER_SECOND;
@@ -184,7 +184,7 @@ pub(crate) fn handle_regen(world: &mut World, valakas_oid: i32) {
 
 /// The recovery level scales with missing health (Java's HP-band ladder).
 fn regen_level(cur: f64, max: f64) -> i32 {
-    super::combat::hp_quarter(cur, max) as i32 + 1
+    super::combat::hp_quarter(cur, max).to_i32() + 1
 }
 
 /// The level of the recovery buff he wears, or 0 (Java
@@ -301,7 +301,7 @@ fn choose_skill(world: &mut World, valakas_oid: i32) -> i32 {
     let (cur, max) = helpers::hp_pair(world, valakas_oid).unwrap_or((1.0, 1.0));
     // `(int) (hpRatio * 100)`: a whole percent, so 50.9 % is 50 and below the
     // regular band.
-    let hp_percent = ((cur / max) * 100.0) as i32;
+    let hp_percent = ((cur / max) * 100.0).to_i32();
 
     // Lava Skin has priority: below 75% HP, a 1-in-150 roll, not already active.
     if hp_percent < 75
@@ -467,7 +467,7 @@ pub(crate) fn begin_cinematic(world: &mut World, valakas_oid: i32) {
             world.tick + data::model::ticks::ms_to_ticks(*delay_ms).max(1),
             ScheduledTask::ValakasCinematic {
                 valakas_oid,
-                step: i as u8,
+                step: i.to_u8(),
             },
         );
     }
@@ -619,7 +619,7 @@ pub(crate) fn on_valakas_killed(world: &mut World, valakas_oid: i32) {
             world.tick + data::model::ticks::ms_to_ticks(*delay_ms).max(1),
             ScheduledTask::ValakasDeathCinematic {
                 valakas_oid,
-                step: i as u8,
+                step: i.to_u8(),
             },
         );
     }

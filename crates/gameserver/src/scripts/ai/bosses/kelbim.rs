@@ -21,7 +21,7 @@ use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::open_world_players_in_zone;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets as sp;
 
 const SINISTRA: i32 = 26126;
@@ -209,7 +209,7 @@ impl QuestScript for Kelbim {
         if !ctx.leads_group() {
             return Some("34052-3.html".to_string());
         }
-        if !(min..=max).contains(&(members.len() as i32)) {
+        if !(min..=max).contains(&members.len().to_i32()) {
             let page = ctx.get_htm("34052-2.html");
             return Some(page.replace("%min%", &min.to_string()));
         }
@@ -233,7 +233,7 @@ impl QuestScript for Kelbim {
         fight.idle = 0;
         if fight.marks < MARKS.len() && health < MARKS[fight.marks] {
             fight.marks += 1;
-            let stage = fight.marks as i32 + 1;
+            let stage = fight.marks.to_i32() + 1;
             call_guards(ctx, stage);
         }
     }

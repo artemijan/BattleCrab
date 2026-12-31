@@ -12,6 +12,7 @@
 //! [`expertise::refresh_expertise_penalty`], and it is built the same
 //! way — swap a passive buff, then resend `EtcStatusUpdate` + `UserInfo`.
 
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components;
 
@@ -76,7 +77,7 @@ fn max_load_for(world: &World, con: i32, mods: Option<&components::stats::StatMo
     // Holding 418, Super Haste 7029 all pump it as `PER`).
     let base_load =
         (bonus * BASE_LOAD_PER_CON_BONUS * world.cfg.character.alt_weight_limit).floor();
-    modified(mods, data::model::stats::Stat::WeightLimit, base_load) as i32
+    modified(mods, data::model::stats::Stat::WeightLimit, base_load).to_i32()
 }
 
 /// [`max_load`] for a character still being loaded (the `EnterWorld` burst
@@ -128,7 +129,8 @@ pub(crate) fn bonus_weight_penalty(world: &World, object_id: i32) -> i64 {
         object_id,
         data::model::stats::Stat::WeightPenalty,
         1.0,
-    ) as i64
+    )
+    .to_i64()
 }
 
 /// Java's band table in `refreshOverloaded`, extracted so it can be tested
@@ -185,7 +187,8 @@ pub(crate) fn apply_at_load(world: &World, bundle: &mut data::model::PlayerData)
         Some(&bundle.stat_modifiers),
         data::model::stats::Stat::WeightPenalty,
         1.0,
-    ) as i64;
+    )
+    .to_i64();
     let band = weight_band(load, max, bonus, false);
     // `_curWeightPenalty` starts at 0: an unpenalised band changes nothing.
     if band.level == 0 {
@@ -424,7 +427,8 @@ pub(crate) fn inventory_limit(world: &World, object_id: i32) -> i32 {
         mods,
         data::model::stats::Stat::InventoryNormal,
         f64::from(base),
-    ) as i32
+    )
+    .to_i32()
 }
 
 /// `Player.isInventoryUnder80(false)` — the **slot** check, not the weight one.
@@ -435,7 +439,7 @@ pub(crate) fn is_inventory_under_80(world: &World, object_id: i32) -> bool {
     let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
         return true;
     };
-    let used = inventory.non_quest_size(&world.data.item_data) as f64;
+    let used = inventory.non_quest_size(&world.data.item_data).to_f64();
     used <= f64::from(inventory_limit(world, object_id)) * 0.8
 }
 
@@ -473,7 +477,8 @@ pub(crate) fn validate_weight(world: &World, object_id: i32, added: i64) -> bool
     let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
         return false;
     };
-    total_load(inventory, &world.data) + added <= i64::from(max_load(world, object_id))
+    total_load(inventory, &world.data).saturating_add(added)
+        <= i64::from(max_load(world, object_id))
 }
 
 /// Java `PlayerInventory.validateCapacity(long slots)` — is there room for
@@ -497,11 +502,12 @@ pub(crate) fn validate_capacity_of(
         return false;
     };
     if quest_item || (slots == 0 && !world.cfg.character.auto_loot_slot_limit) {
-        let used = inventory.quest_size(&world.data.item_data) as i64;
-        return used + slots <= i64::from(world.cfg.character.inventory_max_quest_items);
+        let used = inventory.quest_size(&world.data.item_data).to_i64();
+        return used.saturating_add(slots)
+            <= i64::from(world.cfg.character.inventory_max_quest_items);
     }
-    let used = inventory.non_quest_size(&world.data.item_data) as i64;
-    used + slots <= i64::from(inventory_limit(world, object_id))
+    let used = inventory.non_quest_size(&world.data.item_data).to_i64();
+    used.saturating_add(slots) <= i64::from(inventory_limit(world, object_id))
 }
 
 /// The slot cost of adding `count` of `item_id`, as Java counts it when

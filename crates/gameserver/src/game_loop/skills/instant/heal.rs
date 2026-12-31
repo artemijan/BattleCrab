@@ -7,6 +7,7 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::{abnormal, effects};
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
+use commons::number::ToNumber;
 use data::model::components::stats::Vitals;
 use data::model::door::Door;
 use data::model::formulas;
@@ -61,7 +62,7 @@ pub(in crate::game_loop::skills) fn hp_drain(
             let cur = world
                 .objects
                 .get_component::<Vitals>(&caster_oid)
-                .map_or(0, |v| v.cur_hp as i32);
+                .map_or(0, |v| v.cur_hp.to_i32());
             helpers::send_to_client(
                 world,
                 client_id,
@@ -139,7 +140,7 @@ fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) 
             world,
             target_oid,
             sm_ids::S1_CP_HAS_BEEN_RESTORED,
-            &[SmParam::Int(amount as i32)],
+            &[SmParam::Int(amount.to_i32())],
         );
     } else {
         let caster_name = effects::caster_display_name(world, caster_oid);
@@ -147,7 +148,7 @@ fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) 
             world,
             target_oid,
             sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1,
-            &[SmParam::Text(caster_name), SmParam::Int(amount as i32)],
+            &[SmParam::Text(caster_name), SmParam::Int(amount.to_i32())],
         );
     }
 }
@@ -184,7 +185,7 @@ pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32, caster_oid: i
         let Some(hp) = world
             .objects
             .get_component::<Vitals>(&target_oid)
-            .map(|v| (v.cur_hp as i32, v.max_hp))
+            .map(|v| (v.cur_hp.to_i32(), v.max_hp))
         else {
             return;
         };
@@ -252,19 +253,19 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64,
             world,
             client_id,
             sm_ids::S2_HP_HAS_BEEN_RESTORED_BY_C1,
-            &[SmParam::Text(caster_name), SmParam::Int(healed as i32)],
+            &[SmParam::Text(caster_name), SmParam::Int(healed.to_i32())],
         ),
         HealLine::Restored => helpers::send_sm_to_client(
             world,
             client_id,
             sm_ids::S1_HP_HAS_BEEN_RESTORED,
-            &[SmParam::Int(healed as i32)],
+            &[SmParam::Int(healed.to_i32())],
         ),
     }
     let cur_hp = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map_or(0, |v| v.cur_hp as i32);
+        .map_or(0, |v| v.cur_hp.to_i32());
     helpers::send_to_client(
         world,
         client_id,
@@ -418,7 +419,7 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
                 sm_ids::S2_HP_HAS_BEEN_RESTORED_BY_C1,
                 &[
                     SmParam::Text(name),
-                    SmParam::Int((heal_amount + additional_hp) as i32),
+                    SmParam::Int((heal_amount + additional_hp).to_i32()),
                 ],
             );
         } else {
@@ -426,7 +427,7 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
                 world,
                 target_oid,
                 sm_ids::S1_HP_HAS_BEEN_RESTORED,
-                &[SmParam::Int((heal_amount + additional_hp) as i32)],
+                &[SmParam::Int((heal_amount + additional_hp).to_i32())],
             );
         }
     }
@@ -455,7 +456,7 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
                     world,
                     target_oid,
                     sm_ids::S1_CP_HAS_BEEN_RESTORED,
-                    &[SmParam::Int((cp_amount + additional_cp) as i32)],
+                    &[SmParam::Int((cp_amount + additional_cp).to_i32())],
                 );
             } else {
                 let name = effects::caster_display_name(world, caster_oid);
@@ -465,7 +466,7 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
                     sm_ids::S2_CP_HAS_BEEN_RESTORED_BY_C1,
                     &[
                         SmParam::Text(name),
-                        SmParam::Int((cp_amount + additional_cp) as i32),
+                        SmParam::Int((cp_amount + additional_cp).to_i32()),
                     ],
                 );
             }
@@ -627,9 +628,10 @@ pub(in crate::game_loop::skills) fn hp(
             target_oid,
             data::model::stats::Stat::AdditionalPotionHp,
             world.skill_item_potion,
-        )) as i32;
+        ))
+    .to_i32();
     let basic = if percent {
-        f64::from(v.max_hp * basic_amount / 100)
+        f64::from(helpers::whole_percent(v.max_hp, basic_amount))
     } else {
         f64::from(basic_amount)
     };
@@ -694,7 +696,7 @@ fn hp_effect_damage(
         world,
         caster_oid,
         target_oid,
-        damage as i32,
+        damage.to_i32(),
         hit,
     );
 }

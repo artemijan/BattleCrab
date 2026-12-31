@@ -5,6 +5,7 @@ use crate::{
     CommissionItemRow, DbCommand, DbEvent, EventTx, ManorRow, delete, insert, item_row_model,
     store_item_extras, update_by_id, upsert, warn_err,
 };
+use commons::number::ToNumber;
 use data::model::char_data::ItemRow;
 use data::model::manor::{CropProcure, SeedProduction};
 use entities::entity::{
@@ -22,8 +23,11 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
             commission_id,
             object_id,
         } => {
-            let row = commission_items::Entity::delete_by_id(commission_id as i32);
-            warn_err(row.exec(db).await);
+            // An id the column cannot hold was never written.
+            if let Ok(id) = i32::try_from(commission_id) {
+                let row = commission_items::Entity::delete_by_id(id);
+                warn_err(row.exec(db).await);
+            }
             let item = [
                 items::Column::ObjectId.eq(object_id),
                 items::Column::Loc.eq("COMMISSION"),
@@ -221,7 +225,7 @@ async fn add_freight_items(
             slots += 1;
         }
     }
-    if held.len() as i64 + slots > i64::from(max_slots) {
+    if held.len().to_i64() + slots > i64::from(max_slots) {
         let _ = event_tx.send(DbEvent::FreightRefused {
             sender_id,
             items,
@@ -297,9 +301,9 @@ async fn store_manor(
         let row = castle_manor_production::Model {
             castle_id: r.castle_id,
             seed_id: r.line.seed_id,
-            amount: r.line.amount as i32,
-            start_amount: r.line.start_amount as i32,
-            price: r.line.price as i32,
+            amount: r.line.amount.to_i32(),
+            start_amount: r.line.start_amount.to_i32(),
+            price: r.line.price.to_i32(),
             next_period: i32::from(r.next_period),
         };
         warn_err(insert(db, row).await);
@@ -310,9 +314,9 @@ async fn store_manor(
         let row = castle_manor_procure::Model {
             castle_id: r.castle_id,
             crop_id: r.line.crop_id,
-            amount: r.line.amount as i32,
-            start_amount: r.line.start_amount as i32,
-            price: r.line.price as i32,
+            amount: r.line.amount.to_i32(),
+            start_amount: r.line.start_amount.to_i32(),
+            price: r.line.price.to_i32(),
             reward_type: r.line.reward_type,
             next_period: i32::from(r.next_period),
         };
@@ -324,10 +328,13 @@ async fn insert_commission_item(
     db: &DatabaseConnection,
     row: CommissionItemRow,
 ) -> Result<(), DbErr> {
+    // Before the item moves: without its listing it could not be found again.
+    let commission_id = i32::try_from(row.commission_id)
+        .map_err(|e| DbErr::Custom(format!("commission id {}: {e}", row.commission_id)))?;
     let item = std::slice::from_ref(&row.item);
     super::store_items_at(db, row.owner_id, ("COMMISSION", 0), item).await;
     let listing = commission_items::Model {
-        commission_id: row.commission_id as i32,
+        commission_id,
         item_object_id: row.item.object_id,
         price_per_unit: row.price_per_unit,
         start_time: commons::util::format_datetime(row.start_millis),

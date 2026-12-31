@@ -11,6 +11,7 @@ use super::send_pet_info;
 use crate::game_loop::helpers::{is_dead, restore_hp_mp};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::summons::PetOf;
 use network::server_packets;
 use tracing::warn;
@@ -84,7 +85,7 @@ pub(crate) fn add_pet_exp(world: &mut World, owner_oid: i32, exp: f64, _sp: f64)
     } else {
         world.cfg.rates.pet_xp_rate
     };
-    let gained = (exp * rate).round() as i64;
+    let gained = (exp * rate).round().to_i64();
     if gained <= 0 {
         return;
     }
@@ -128,10 +129,11 @@ pub(super) fn add_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i
         );
         return false;
     };
-    if pet.exp + amount < 0 || (amount > 0 && pet.exp == exp_cap - 1) {
+    let exp = pet.exp.saturating_add(amount);
+    if exp < 0 || (amount > 0 && pet.exp == exp_cap - 1) {
         return true;
     }
-    let exp = (pet.exp + amount).min(exp_cap - 1);
+    let exp = exp.min(exp_cap - 1);
     // The level whose band holds `exp`, scanned from the species' first row.
     // A level with no row: `PetStat.getExpForLevel` logs and rethrows the
     // NPE, so Java's `addExp` dies there with the exp already set and the
@@ -226,7 +228,7 @@ pub(crate) fn admin_add_pet_level(world: &mut World, owner_oid: i32, pet_oid: i3
     let Some(level) = world
         .objects
         .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .map(|p| p.level + value)
+        .map(|p| p.level.saturating_add(value))
     else {
         return;
     };
@@ -287,16 +289,19 @@ pub(crate) fn admin_add_servitor_level(
         );
     let max_level = i32::from(world.data.experience.max_level);
     let mut value = amount;
-    if level + value > max_level - 1 {
+    if level.saturating_add(value) > max_level - 1 {
         if level < max_level - 1 {
             value = max_level - 1 - level;
         } else {
             return;
         }
     }
+    // J, fixed: `setLevel((byte) value)` cuts a level that is not a byte into
+    // another one; such a command does nothing.
+    let Ok(new_level) = i8::try_from(level.saturating_add(value)).map(i32::from) else {
+        return;
+    };
     let increased = value > 0;
-    // `setLevel((byte) value)`.
-    let new_level = i32::from((level + value) as i8);
     let exp_table = &world.data.experience;
     let exp = if exp >= exp_table.exp_for_level(new_level + 1)
         || exp_table.exp_for_level(new_level) > exp

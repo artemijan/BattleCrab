@@ -3,6 +3,7 @@
 //! [`handle_game_event`] routes each unified-channel event to its handler.
 
 use crate::game_loop::channel::GameEvent;
+use commons::number::ToNumber;
 
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
@@ -22,7 +23,7 @@ pub(crate) use db_events::handle_db_event;
 #[cfg(test)]
 pub(crate) use persistence::build_save_data;
 pub(crate) use persistence::{
-    autosave_tick, save_all_players, store_and_remove_player, store_linked_players,
+    autosave_tick, buff_secs_left, save_all_players, store_and_remove_player, store_linked_players,
     store_player_for_class_switch, store_player_now,
 };
 
@@ -109,7 +110,7 @@ pub(crate) fn refresh_session_gauges(world: &World) {
     g.lobby.set(lobby);
     g.entering.set(entering);
     g.in_game.set(in_game);
-    g.offline_traders.set(world.offline_traders.len() as u64);
+    g.offline_traders.set(world.offline_traders.len().to_u64());
 }
 
 /// Registers the metrics above at boot so they read `0` from the first snapshot

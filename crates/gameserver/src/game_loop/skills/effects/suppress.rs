@@ -21,7 +21,7 @@ use super::ticks::{FinishType, buff_message_rows, handle_buff_finish, notify_buf
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::skills::{Buffs, SuppressedBuff, SuppressedBuffs};
 use data::model::skill::active_buff::ActiveBuff;
 use data::model::skill::target::{OperateType, TargetType};
@@ -173,7 +173,7 @@ pub(crate) fn give_back(world: &mut World, object_id: i32) {
     for mut entry in due {
         let buff = &entry.buff;
         let permanent = buff.expires_at_tick == u64::MAX;
-        let left = (buff.expires_at_tick.saturating_sub(now) / TICKS_PER_SECOND) as i32;
+        let left = (buff.expires_at_tick.saturating_sub(now) / TICKS_PER_SECOND).to_i32();
         let skill = crate::game_loop::skills::skill_variant(
             world,
             buff.skill_id,

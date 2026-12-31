@@ -5,6 +5,7 @@
 
 use super::*;
 use crate::game_loop::quests;
+use commons::number::ToNumber;
 use std::sync::Mutex;
 
 const PLAYER: i32 = 3001;
@@ -218,7 +219,7 @@ fn creature_death_fires_for_an_npc_killer() {
 #[test]
 fn an_exp_gain_across_levels_reports_the_level_change() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
-    let exp = world.data.experience.exp_for_level(5) as f64;
+    let exp = world.data.experience.exp_for_level(5).to_f64();
     crate::game_loop::death::add_exp_and_sp(&mut world, PLAYER, exp, 0.0, false);
     assert_eq!(take(&log), ["level 1->5"]);
 }

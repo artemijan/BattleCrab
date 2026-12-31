@@ -30,7 +30,7 @@ use crate::game_loop::space::distance::within_3d;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::zones::{broadcast_to_zone, open_world_players_in_zone};
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::{Casting, Intent};
 use data::model::components::stats::{PlayerVitals, Vitals};
 use data::model::skill::effects::FlyTiming;
@@ -954,7 +954,7 @@ fn go_in(ctx: &mut QuestCtx, status: i32) -> Result<(), String> {
     let (min, max) = (cfg.lindvior_min_players, cfg.lindvior_max_players);
     let min_level = cfg.lindvior_min_level;
     let range = ctx.world.cfg.character.alt_party_range;
-    if !(min..=max).contains(&(members.len() as i32))
+    if !(min..=max).contains(&members.len().to_i32())
         || !members
             .iter()
             .all(|&member| ctx.in_range_of_npc(member, range, true))
@@ -1171,8 +1171,8 @@ fn throw(world: &mut World, vortex: i32, player: i32) {
         return;
     };
     let angle = f64::from(at.1 - from.1).atan2(f64::from(at.0 - from.0));
-    let x = at.0 + (600.0 * angle.cos()) as i32;
-    let y = at.1 + (600.0 * angle.sin()) as i32;
+    let x = at.0 + (600.0 * angle.cos()).to_i32();
+    let y = at.1 + (600.0 * angle.sin()).to_i32();
     let dest = world
         .geo_of(player)
         .get_valid_location(at.0, at.1, at.2, x, y, at.2);

@@ -16,7 +16,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::world::World;
 use commons::network::{PacketReader, ReadField};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::clan::CS_MANOR_ADMIN;
@@ -112,16 +112,15 @@ pub(crate) fn handle_request_set_seed(world: &mut World, client_id: u32, body: &
         .filter_map(|(seed_id, sales, price)| {
             let seed = world.data.manor.seed_by_id(seed_id)?;
             let ref_price = reference_price(world, seed_id);
-            let min = (f64::from(ref_price) * 0.6) as i64;
+            let min = (f64::from(ref_price) * 0.6).to_i64();
             let max = i64::from(ref_price) * 10;
-            (sales <= i64::from(seed.limit_seeds * rate) && price >= min && price <= max).then_some(
-                SeedProduction {
+            (sales <= i64::from(seed.limit_seeds) * i64::from(rate) && price >= min && price <= max)
+                .then_some(SeedProduction {
                     seed_id,
                     amount: sales,
                     price,
                     start_amount: sales,
-                },
-            )
+                })
         })
         .collect();
     world.manor.set_next_seed_production(manor_id, list);
@@ -164,17 +163,16 @@ pub(crate) fn handle_request_set_crop(world: &mut World, client_id: u32, body: &
                 .iter()
                 .find(|s| s.crop_id == crop_id)?;
             let ref_price = reference_price(world, crop_id);
-            let min = (f64::from(ref_price) * 0.6) as i64;
+            let min = (f64::from(ref_price) * 0.6).to_i64();
             let max = i64::from(ref_price) * 10;
-            (sales <= i64::from(seed.limit_crops * rate) && price >= min && price <= max).then_some(
-                CropProcure {
+            (sales <= i64::from(seed.limit_crops) * i64::from(rate) && price >= min && price <= max)
+                .then_some(CropProcure {
                     crop_id,
                     amount: sales,
                     price,
                     start_amount: sales,
                     reward_type,
-                },
-            )
+                })
         })
         .collect();
     world.manor.set_next_crop_procure(manor_id, list);
@@ -204,7 +202,7 @@ fn weight_and_slots(world: &World, player_oid: i32, item_id: i32, count: i64) ->
         .get(item_id)
         .map_or(0, |t| i64::from(t.weight));
     let slots = crate::game_loop::stats::weight::slots_needed(world, player_oid, item_id, count);
-    (count * weight, slots)
+    (count.saturating_mul(weight), slots)
 }
 
 /// `RequestBuySeed.readImpl`: `manorId, count, [seedId, cnt]*`, `None` for a
@@ -270,7 +268,7 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
             .manor
             .seed_product(manor_id, item_id, false)
             .map_or(0, |sp| sp.price);
-        total_price += price * cnt;
+        total_price = total_price.saturating_add(price.saturating_mul(cnt));
         if total_price > world.cfg.character.max_adena {
             crate::game_loop::moderation::punishment::illegal_action(
                 world,
@@ -284,8 +282,8 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
             return;
         }
         let (line_weight, line_slots) = weight_and_slots(world, player_oid, item_id, cnt);
-        total_weight += line_weight;
-        slots += line_slots;
+        total_weight = total_weight.saturating_add(line_weight);
+        slots = slots.saturating_add(line_slots);
     }
 
     // Java's order is weight, then slots, then adena — and it matters: an
@@ -462,8 +460,8 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         }
         if let Some(reward_id) = reward_id_of(world, crop_id, reward_type) {
             let (line_weight, line_slots) = weight_and_slots(world, player_oid, reward_id, cnt);
-            weight += line_weight;
-            slots += line_slots;
+            weight = weight.saturating_add(line_weight);
+            slots = slots.saturating_add(line_slots);
         }
     }
     if !crate::game_loop::stats::weight::validate_weight(world, player_oid, weight) {
@@ -481,7 +479,7 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         let (price, reward_type) = world
             .manor
             .crop_procure_for(item_manor, crop_id, false)
-            .map(|cp| (cnt * cp.price, cp.reward_type))
+            .map(|cp| (cnt.saturating_mul(cp.price), cp.reward_type))
             .expect("validated in loop 1");
         let Some(reward_id) = reward_id_of(world, crop_id, reward_type) else {
             continue;
@@ -504,7 +502,7 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         let fee = if castle_id == item_manor {
             0
         } else {
-            (price as f64 * 0.05) as i64
+            (price.to_f64() * 0.05).to_i64()
         };
         if fee > 0 && inventory::adena(world, player_oid) < fee {
             send_to_client(world, client_id, failed_line);

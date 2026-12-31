@@ -6,6 +6,7 @@ use commons::network::{
     Field::{F64, I32},
     Opcode,
 };
+use commons::number::ToNumber;
 
 /// `ExTrainingZone_Admission`: minutes trained so far, seconds left, and the
 /// exp and sp a minute of training is worth.
@@ -17,8 +18,8 @@ pub fn ex_training_zone_admission(
     max_sp: f64,
 ) -> Vec<u8> {
     opcodes::EX_TRAINING_ZONE_ADMISSION.packet(&[
-        I32(elapsed_minutes as i32),
-        I32(remaining_seconds as i32),
+        I32(elapsed_minutes.to_i32()),
+        I32(remaining_seconds.to_i32()),
         F64(max_exp),
         F64(max_sp),
     ])

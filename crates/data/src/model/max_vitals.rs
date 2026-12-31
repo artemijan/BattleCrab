@@ -3,6 +3,7 @@
 
 use crate::GameData;
 use crate::player_template::PlayerTemplate;
+use commons::number::ToNumber;
 
 use super::components::stats::{BaseStats, StatModifiers};
 use super::inventory::Inventory;
@@ -19,7 +20,7 @@ pub fn hp_percent_of(cur_hp: f64, max_hp: i32) -> i32 {
     if max_hp <= 0 {
         return 0;
     }
-    ((cur_hp * 100.0) / f64::from(max_hp)) as i32
+    ((cur_hp * 100.0) / f64::from(max_hp)).to_i32()
 }
 
 /// Sum of one `<stat>` across every equipped piece — the flat additive item

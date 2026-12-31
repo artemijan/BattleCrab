@@ -16,7 +16,7 @@
 
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::space::Movement;
 use data::model::npc::{NpcAi, NpcIntention};
 use data::route_data::RepeatStyle;
@@ -392,14 +392,14 @@ fn advance(
         }
         let mut next = current;
         while next == current {
-            next = world.draw(count as i32).to_usize();
+            next = world.draw(count.to_i32()).to_usize();
         }
         return Some(next);
     }
 
-    let mut node = current as i64 + if *forward { 1 } else { -1 };
+    let mut node = current.to_i64() + if *forward { 1 } else { -1 };
 
-    if node == count as i64 {
+    if node == count.to_i64() {
         // Ran past the last node.
         if !route.repeat {
             return None;
@@ -421,6 +421,6 @@ fn advance(
         *forward = true;
     }
 
-    let node = node.clamp(0, count as i64 - 1).to_usize();
+    let node = node.clamp(0, count.to_i64() - 1).to_usize();
     Some(node)
 }

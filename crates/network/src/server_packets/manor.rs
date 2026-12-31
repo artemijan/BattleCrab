@@ -6,6 +6,7 @@ use commons::network::{
     Field::{I32, U8},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 /// `ExSetCompassZoneCode` values this slice can produce (Java declares
 /// seven; the siege/PvP/altered codes wait for their zone types).
@@ -85,7 +86,7 @@ pub type CropSetting = (i64, i64, u8);
 pub fn ex_show_seed_setting(manor_id: i32, seeds: &[ManorSettingEntry<SeedSetting>]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_SEED_SETTING.writer();
     w.write_i32(manor_id);
-    w.write_i32(seeds.len() as i32);
+    w.write_i32(seeds.len().to_i32());
     for s in seeds {
         s.write_catalogue_fields(&mut w);
         let (cur_sales, cur_price) = s.current.unwrap_or((0, 0));
@@ -104,7 +105,7 @@ pub fn ex_show_seed_setting(manor_id: i32, seeds: &[ManorSettingEntry<SeedSettin
 pub fn ex_show_crop_setting(manor_id: i32, crops: &[ManorSettingEntry<CropSetting>]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_CROP_SETTING.writer();
     w.write_i32(manor_id);
-    w.write_i32(crops.len() as i32);
+    w.write_i32(crops.len().to_i32());
     for c in crops {
         c.write_catalogue_fields(&mut w);
         let (cur_buy, cur_price, cur_reward) = c.current.unwrap_or((0, 0, 0));
@@ -142,7 +143,7 @@ pub struct ManorDefaultEntry {
 pub fn ex_show_manor_default_info(crops: &[ManorDefaultEntry], hide_buttons: bool) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_MANOR_DEFAULT_INFO.writer();
     w.write_u8(u8::from(hide_buttons)); // hide "Seed Purchase" / "Crop Sales"
-    w.write_i32(crops.len() as i32);
+    w.write_i32(crops.len().to_i32());
     for crop in crops {
         w.write_i32(crop.crop_id);
         w.write_i32(crop.level);
@@ -189,7 +190,7 @@ pub fn ex_show_seed_info(
         w.write_i32(0);
         return w.into_bytes();
     };
-    w.write_i32(seeds.len() as i32);
+    w.write_i32(seeds.len().to_i32());
     for seed in seeds {
         w.write_i32(seed.seed_id);
         w.write_i64(seed.amount); // left to buy
@@ -240,7 +241,7 @@ pub fn ex_show_crop_info(
     w.write_i32(manor_id);
     w.write_i32(0);
     if let Some(crops) = crops {
-        w.write_i32(crops.len() as i32);
+        w.write_i32(crops.len().to_i32());
         for crop in crops {
             w.write_i32(crop.crop_id);
             w.write_i64(crop.amount); // buy residual
@@ -268,7 +269,7 @@ pub fn buy_list_seed(money: i64, manor_id: i32, seeds: &[SeedForSale]) -> Vec<u8
     w.write_i64(money);
     w.write_i32(0);
     w.write_i32(manor_id);
-    w.write_i16(seeds.len() as i16);
+    w.write_i16(seeds.len().to_i16());
     for &(seed_id, amount, price) in seeds {
         w.write_u8(0); // minimum item information
         w.write_i32(seed_id); // object id
@@ -308,7 +309,7 @@ pub struct SellCropEntry {
 pub fn ex_show_sell_crop_list(manor_id: i32, crops: &[SellCropEntry]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_SELL_CROP_LIST.writer();
     w.write_i32(manor_id);
-    w.write_i32(crops.len() as i32);
+    w.write_i32(crops.len().to_i32());
     for c in crops {
         w.write_i32(c.object_id);
         w.write_i32(c.crop_id);
@@ -339,7 +340,7 @@ pub fn ex_show_sell_crop_list(manor_id: i32, crops: &[SellCropEntry]) -> Vec<u8>
 pub fn ex_show_procure_crop_detail(crop_id: i32, castles: &[(i32, i64, i64, u8)]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_PROCURE_CROP_DETAIL.writer();
     w.write_i32(crop_id);
-    w.write_i32(castles.len() as i32);
+    w.write_i32(castles.len().to_i32());
     for &(castle_id, amount, price, reward) in castles {
         w.write_i32(castle_id);
         w.write_i64(amount);

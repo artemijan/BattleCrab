@@ -2,6 +2,7 @@
 //! two browse lists, and joining, leaving, kicking, disbanding and inviting.
 
 use super::*;
+use commons::number::ToNumber;
 
 use data::model::components::social::InMatchingRoom;
 use data::model::matching_room::MatchingMemberType;
@@ -12,10 +13,11 @@ use network::server_packets::sm_ids;
 /// their queues are empty.
 fn room_world<const N: usize>() -> (World, [UnboundedReceiver<bytes::Bytes>; N]) {
     let (mut world, ..) = test_world();
-    let mut rxs =
-        std::array::from_fn(|i| ingame_player(&mut world, i as u32 + 1, 3001 + i as i32, 0, 0, 0));
+    let mut rxs = std::array::from_fn(|i| {
+        ingame_player(&mut world, i.to_u32() + 1, 3001 + i.to_i32(), 0, 0, 0)
+    });
     for (i, rx) in rxs.iter_mut().enumerate() {
-        set_level(&mut world, 3001 + i as i32, 40);
+        set_level(&mut world, 3001 + i.to_i32(), 40);
         drain(rx);
     }
     for rx in &mut rxs {
@@ -53,7 +55,7 @@ fn waiting_list_body(
     w.write_i32(page);
     w.write_i32(min_level);
     w.write_i32(max_level);
-    w.write_i32(class_ids.len() as i32);
+    w.write_i32(class_ids.len().to_i32());
     for c in class_ids {
         w.write_i32(*c);
     }

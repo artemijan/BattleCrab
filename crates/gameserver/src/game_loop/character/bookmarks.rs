@@ -24,6 +24,7 @@ use crate::game_loop::helpers::{
     player_fields_and_rest, send_sm_bare_to_player, send_sm_to_player, send_to_player,
 };
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::{Player, TeleportBookmark};
 use network::enter_world::ex_get_bookmark_info;
 use network::server_packets::{SmParam, sm_ids};
@@ -206,7 +207,7 @@ pub(crate) fn add(
     let Some(p) = world.objects.get_component::<Player>(&oid) else {
         return;
     };
-    if p.bookmarks.len() as i32 >= p.bookmark_slot {
+    if p.bookmarks.len().to_i32() >= p.bookmark_slot {
         send_sm_bare_to_player(
             world,
             oid,

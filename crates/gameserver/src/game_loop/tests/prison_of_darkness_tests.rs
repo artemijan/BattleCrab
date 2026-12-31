@@ -7,6 +7,7 @@ use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{PLAYER, npc_here, open_chat, ti_world};
+use commons::number::ToNumber;
 
 const SCRIPT: &str = "PrisonOfDarkness";
 const FRAGMENT: i32 = 17612;
@@ -31,7 +32,7 @@ fn pass_for_the_party(world: &mut World, seconds: u64) {
 
 fn put(world: &mut World, player: i32, (x, y, z): (i32, i32, i32)) {
     game_loop::combat::death::teleport_player(world, player, x, y, z);
-    let client = PARTY.iter().position(|&p| p == player).unwrap() as u32 + 1;
+    let client = PARTY.iter().position(|&p| p == player).unwrap().to_u32() + 1;
     game_loop::death::handle_appearing(world, client);
 }
 
@@ -65,7 +66,7 @@ fn party_inside() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ti_world(92);
     let p = *world.position(PLAYER);
     for (i, &mate) in PARTY.iter().enumerate().skip(1) {
-        let _rx = ingame_player(&mut world, i as u32 + 1, mate, p.x, p.y, p.z);
+        let _rx = ingame_player(&mut world, i.to_u32() + 1, mate, p.x, p.y, p.z);
         set_level(&mut world, mate, 92);
     }
     make_party(&mut world, &PARTY, LootRule::FindersKeepers);
@@ -73,7 +74,7 @@ fn party_inside() -> (World, UnboundedReceiver<bytes::Bytes>) {
     for (i, &member) in PARTY.iter().enumerate() {
         event(&mut world, headstone, SCRIPT, "enterInstance");
         assert_eq!(instance_of(&world, PLAYER), 0, "{i}");
-        give_item(&mut world, member, 991_000 + i as i32, FRAGMENT, 2);
+        give_item(&mut world, member, 991_000 + i.to_i32(), FRAGMENT, 2);
     }
     give_item(&mut world, PLAYER, 991_050, CANNONBALL, 5);
     event(&mut world, headstone, SCRIPT, "enterInstance");

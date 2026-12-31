@@ -18,7 +18,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::{maybe_position, region_cell_of};
 use crate::game_loop::world::World;
 use crate::game_loop::{quests, servitor, siege};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::space::{Movement, RegionCell};
 use data::model::components::stats::Vitals;
 use data::model::npc::Npc;

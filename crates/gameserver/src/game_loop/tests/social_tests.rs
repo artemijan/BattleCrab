@@ -1302,7 +1302,7 @@ fn a_pvp_kill_pays_the_killer() {
     const VICTIM: i32 = 3002;
 
     let (mut world, ..) = test_world();
-    world.id_pool = 0x8000_0000..0x8000_0100;
+    world.id_pool = 0x4000_0000..0x4000_0100;
     insert_adena_template(&mut world);
     world.cfg.pvp_reward.reward_pvp = true;
     world.cfg.pvp_reward.pvp_item_id = ADENA;

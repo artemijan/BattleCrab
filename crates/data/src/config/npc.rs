@@ -3,10 +3,8 @@
 
 use super::character::CHARACTER_CONFIG_FILE;
 use super::general::general_ini;
-use crate::config::common::parse_tuples_separated_by_semicolon;
 use commons::config::PropertiesParser;
-use commons::unsigned::ToUnsigned;
-use commons::util::parse_list;
+use commons::number::ToNumber;
 
 pub const NPC_CONFIG_FILE: &str = "config/NPC.ini";
 /// The random-animation bounds live in `General.ini` in Java, not `NPC.ini`.
@@ -319,9 +317,7 @@ impl NpcConfig {
                 .get_int("VitalityConsumeByBoss", d.vitality_consume_by_boss),
             raid_minion_respawn_time: p
                 .get_int("RaidMinionRespawnTime", d.raid_minion_respawn_time),
-            custom_minions_respawn_time: parse_tuples_separated_by_semicolon(
-                &p.get_string("CustomMinionsRespawnTime", ""),
-            ),
+            custom_minions_respawn_time: p.get_pairs("CustomMinionsRespawnTime", ""),
             force_delete_minions: p.get_bool("ForceDeleteMinions", d.force_delete_minions),
             disable_raid_curse: p.get_bool("DisableRaidCurse", false),
             pet_hp_regen_multiplier: f64::from(p.get_int("PetHpRegenMultiplier", 100)) / 100.0,
@@ -347,7 +343,7 @@ impl NpcConfig {
             ),
             announce_mammon_spawn: p.get_bool("AnnounceMammonSpawn", d.announce_mammon_spawn),
             inventory_maximum_pet: p
-                .get_int("MaximumSlotsForPet", d.inventory_maximum_pet as i32)
+                .get_int("MaximumSlotsForPet", d.inventory_maximum_pet.to_i32())
                 .to_usize(),
             // Java stores these already divided by 100 — see the field docs.
             raid_p_atk_multiplier: f64::from(p.get_float("RaidPAttackMultiplier", 100.0)) / 100.0,
@@ -356,11 +352,11 @@ impl NpcConfig {
             raid_m_def_multiplier: f64::from(p.get_float("RaidMDefenceMultiplier", 100.0)) / 100.0,
             raid_min_respawn_multiplier: f64::from(p.get_float(
                 "RaidMinRespawnMultiplier",
-                d.raid_min_respawn_multiplier as f32,
+                d.raid_min_respawn_multiplier.to_f32(),
             )),
             raid_max_respawn_multiplier: f64::from(p.get_float(
                 "RaidMaxRespawnMultiplier",
-                d.raid_max_respawn_multiplier as f32,
+                d.raid_max_respawn_multiplier.to_f32(),
             )),
             spoiled_corpse_extend_time: p
                 .get_int("SpoiledCorpseExtendTime", d.spoiled_corpse_extend_time),
@@ -385,7 +381,10 @@ impl NpcConfig {
 /// would hand back an empty array; an empty penalty table is indistinguishable
 /// from "no penalty", which is the same outcome as the fallback on this dist).
 fn parse_config_line(raw: &str, fallback: Vec<f64>) -> Vec<f64> {
-    let parsed: Vec<f64> = parse_list(raw, ',');
+    let parsed: Vec<f64> = raw
+        .split(',')
+        .filter_map(|value| value.trim().parse().ok())
+        .collect();
     if parsed.is_empty() { fallback } else { parsed }
 }
 

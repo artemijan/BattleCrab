@@ -2,6 +2,7 @@
 //! `game_loop/party.rs`) and the pure party XP-split math from
 //! `Party.distributeXpAndSp`. Duels are out of scope — see `PLAN_G10_SOCIAL.md`.
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashSet;
 use std::collections::BTreeMap;
 
@@ -192,13 +193,13 @@ pub fn valid_members(
             members
                 .iter()
                 .filter(|&&(_, l)| {
-                    i64::from(l) * i64::from(l) * 100 >= sq_sum * cutoff_percent as i64
+                    i64::from(l) * i64::from(l) * 100 >= sq_sum * cutoff_percent.to_i64()
                 })
                 .map(|&(id, _)| id)
                 .collect()
         }
         "auto" => {
-            let n = members.len() as i64;
+            let n = members.len().to_i64();
             if n < 2 {
                 return members.iter().map(|&(id, _)| id).collect();
             }

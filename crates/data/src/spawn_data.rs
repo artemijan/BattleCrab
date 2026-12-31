@@ -11,6 +11,7 @@
 
 use crate::xml;
 use crate::xml::{attr_i32, attr_str};
+use commons::number::ToNumber;
 use quick_xml::events::{BytesStart, Event};
 use std::collections::HashMap;
 use tracing::info;
@@ -286,17 +287,18 @@ impl Territory {
                     let j = (i + 1) % n;
                     let cross = (i64::from(xs[i]) * i64::from(ys[j])
                         - i64::from(xs[j]) * i64::from(ys[i]))
-                        as f64;
+                    .to_f64();
                     area += cross;
                     cx += f64::from(xs[i] + xs[j]) * cross;
                     cy += f64::from(ys[i] + ys[j]) * cross;
                 }
                 area /= 2.0;
                 if area == 0.0 {
-                    let mean = |v: &[i32]| v.iter().map(|&c| f64::from(c)).sum::<f64>() / n as f64;
-                    (mean(xs) as i32, mean(ys) as i32)
+                    let mean =
+                        |v: &[i32]| v.iter().map(|&c| f64::from(c)).sum::<f64>() / n.to_f64();
+                    (mean(xs).to_i32(), mean(ys).to_i32())
                 } else {
-                    ((cx / (6.0 * area)) as i32, (cy / (6.0 * area)) as i32)
+                    ((cx / (6.0 * area)).to_i32(), (cy / (6.0 * area)).to_i32())
                 }
             }
             ZoneForm::Cuboid { x1, x2, y1, y2 } => ((x1 + x2) / 2, (y1 + y2) / 2),

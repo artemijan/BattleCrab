@@ -5,6 +5,7 @@ use commons::network::{
     Field::{I32, U8},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 use data::model::skill::effects::FlyTiming;
 
 /// Port of `serverpackets/ActionFailed.STATIC_PACKET` — the "request consumed"
@@ -169,7 +170,7 @@ pub fn ex_fly_move(
     w.write_i32(sayune_type);
     w.write_i32(0); // height (the client only logs it)
     w.write_i32(map_id);
-    w.write_i32(locations.len() as i32);
+    w.write_i32(locations.len().to_i32());
     for &(id, x, y, z) in locations {
         w.write_i32(id);
         w.write_i32(0); // unused: stored with the point, never read back
@@ -285,11 +286,10 @@ pub fn ex_server_primitive_with_points(
     w.write_i32(z);
     w.write_i32(65535); // display range/angle (Java constant)
     w.write_i32(65535);
-    w.write_i32((points.len() + lines.len()) as i32);
+    w.write_i32((points.len() + lines.len()).to_i32());
     let rgb_of = |w: &mut PacketWriter, rgb: u32| {
-        w.write_i32(((rgb >> 16) & 0xFF) as i32);
-        w.write_i32(((rgb >> 8) & 0xFF) as i32);
-        w.write_i32((rgb & 0xFF) as i32);
+        let [blue, green, red, _] = rgb.to_le_bytes();
+        w.write_i32s(&[red, green, blue].map(i32::from));
     };
     for p in points {
         w.write_u8(1); // type: point

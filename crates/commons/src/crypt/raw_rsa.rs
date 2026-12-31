@@ -109,8 +109,8 @@ mod tests {
     }
 
     fn commons_fill(buf: &mut [u8]) {
-        for (i, b) in buf.iter_mut().enumerate() {
-            *b = (i as u8).wrapping_mul(37).wrapping_add(11);
+        for (i, b) in (0..=u8::MAX).cycle().zip(buf) {
+            *b = i.wrapping_mul(37).wrapping_add(11);
         }
     }
 }

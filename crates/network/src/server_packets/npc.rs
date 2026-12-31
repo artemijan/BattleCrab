@@ -5,6 +5,7 @@ use commons::network::{
     Field::{I32, Str, U8},
     Opcode, PacketWriter,
 };
+use commons::number::ToNumber;
 
 use crate::masks;
 use data::enums::NpcInfoType;
@@ -216,10 +217,10 @@ impl<'a> Blocks<'a> {
     fn write_vitals(&self, w: &mut PacketWriter, vitals: &Vitals) {
         use NpcInfoType as T;
         if self.contains(T::CurrentHp) {
-            w.write_i32(vitals.cur_hp as i32);
+            w.write_i32(vitals.cur_hp.to_i32());
         }
         if self.contains(T::CurrentMp) {
-            w.write_i32(vitals.cur_mp as i32);
+            w.write_i32(vitals.cur_mp.to_i32());
         }
         if self.contains(T::MaxHp) {
             w.write_i32(vitals.max_hp);
@@ -233,7 +234,7 @@ impl<'a> Blocks<'a> {
     /// when selected, which way it faces.
     fn write_model_and_place(&self, w: &mut PacketWriter, t: &NpcTemplate, pos: &Position) {
         use NpcInfoType as T;
-        w.write_i16(self.block_size as i16);
+        w.write_short(self.block_size);
         w.write_i32(t.display_id + 1_000_000);
         w.write_i32(pos.x);
         w.write_i32(pos.y);
@@ -254,10 +255,12 @@ impl<'a> Blocks<'a> {
             // Java's `String.length()` counts UTF-16 units, not UTF-8 bytes —
             // a Korean or accented title would otherwise oversize the block.
             T::Title => {
-                self.init_size += ty.block_length() + self.title.encode_utf16().count() as i32 * 2;
+                self.init_size +=
+                    ty.block_length() + self.title.encode_utf16().count().to_i32() * 2;
             }
             T::Name => {
-                self.block_size += ty.block_length() + self.name.encode_utf16().count() as i32 * 2;
+                self.block_size +=
+                    ty.block_length() + self.name.encode_utf16().count().to_i32() * 2;
             }
             _ => self.block_size += ty.block_length(),
         }
@@ -343,9 +346,10 @@ pub fn npc_info(
     }
     // `getStat().getPAtkSpd()` / `getMAtkSpd()`: the live values, so a
     // hasted or champion mob swings at its real cadence on every client.
-    let (p_atk_spd, m_atk_spd) = combat.map_or((t.base_p_atk_spd as i32, t.base_m_atk_spd), |c| {
-        (c.p_atk_spd, c.m_atk_spd)
-    });
+    let (p_atk_spd, m_atk_spd) = combat
+        .map_or((t.base_p_atk_spd.to_i32(), t.base_m_atk_spd), |c| {
+            (c.p_atk_spd, c.m_atk_spd)
+        });
     if p_atk_spd > 0 || m_atk_spd > 0 {
         b.add(T::AtkCastSpeed);
     }
@@ -460,7 +464,7 @@ pub fn npc_info(
     w.write_bytes(&b.mask_bytes);
 
     // Block 1.
-    w.write_u8(b.init_size.cast_unsigned() as u8);
+    w.write_byte(b.init_size);
     w.write_u8(u8::from(t.is_attackable_class() && t.type_name != "Guard"));
     if b.contains(T::Title) {
         w.write_string(&title);
@@ -475,11 +479,15 @@ pub fn npc_info(
     if b.contains(T::SpeedMultiplier) {
         // `getMovementSpeedMultiplier()` / `getAttackSpeedMultiplier()`: the
         // client's leg and swing animation rates — a slowed or hasted mob.
-        w.write_f32(speeds.client_move_multiplier() as f32);
-        w.write_f32(combat.map_or(
-            1.0,
-            data::model::components::stats::CombatStats::client_atk_speed_multiplier,
-        ) as f32);
+        w.write_f32(speeds.client_move_multiplier().to_f32());
+        w.write_f32(
+            combat
+                .map_or(
+                    1.0,
+                    data::model::components::stats::CombatStats::client_atk_speed_multiplier,
+                )
+                .to_f32(),
+        );
     }
     if b.contains(T::Equipped) {
         w.write_i32(rhand);
@@ -542,7 +550,7 @@ pub fn npc_info(
     if b.contains(T::Abnormals) {
         // `_abnormalVisualEffects.size() + (isInvisible() ? 1 : 0)`, STEALTH
         // last.
-        w.write_i16((abnormal_visuals.len() + usize::from(*invisible)) as i16);
+        w.write_i16((abnormal_visuals.len() + usize::from(*invisible)).to_i16());
         for id in abnormal_visuals {
             w.write_i16(*id);
         }
@@ -786,7 +794,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     w.write_bytes(&b.mask_bytes);
 
     // Block 1.
-    w.write_u8(b.init_size.cast_unsigned() as u8);
+    w.write_byte(b.init_size);
     w.write_u8(u8::from(auto_attackable));
     w.write_i32(relation);
     w.write_string(owner_name);
@@ -799,8 +807,8 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     }
     if b.contains(T::SpeedMultiplier) {
         // `getMovementSpeedMultiplier()` / `getAttackSpeedMultiplier()`.
-        w.write_f32(speeds.client_move_multiplier() as f32);
-        w.write_f32(combat.client_atk_speed_multiplier() as f32);
+        w.write_f32(speeds.client_move_multiplier().to_f32());
+        w.write_f32(combat.client_atk_speed_multiplier().to_f32());
     }
     if b.contains(T::Equipped) {
         w.write_i32(weapon);
@@ -840,7 +848,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     }
     w.write_u8(status_mask); // VISUAL_STATE
     if b.contains(T::Abnormals) {
-        w.write_i16(abnormal_visuals.len() as i16);
+        w.write_i16(abnormal_visuals.len().to_i16());
         for &id in abnormal_visuals {
             w.write_i16(id);
         }
@@ -942,9 +950,9 @@ pub fn ex_party_pet_window(
         I32(display_id + 1_000_000),
         U8(summon_type),
         I32(owner_object_id),
-        I32(vitals.cur_hp as i32),
+        I32(vitals.cur_hp.to_i32()),
         I32(vitals.max_hp),
-        I32(vitals.cur_mp as i32),
+        I32(vitals.cur_mp.to_i32()),
         I32(vitals.max_mp),
     ])
 }
@@ -980,7 +988,7 @@ pub fn pet_item_list(
     let entries: Vec<_> = crate::enter_world::templated_items(inventory, data).collect();
 
     let mut w = 0xB3_u8.writer();
-    w.write_i16(entries.len() as i16);
+    w.write_i16(entries.len().to_i16());
     for (item, template) in &entries {
         let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
         crate::enter_world::write_item_row(&mut w, item, template, equipped, owner);
@@ -1048,7 +1056,7 @@ pub fn nickname_changed(object_id: i32, title: &str) -> Vec<u8> {
 pub fn shop_preview_info(slots: &rustc_hash::FxHashMap<PaperdollSlot, i32>) -> Vec<u8> {
     use PaperdollSlot as P;
     let mut w = opcodes::SHOP_PREVIEW_INFO.writer();
-    w.write_i32(data::model::inventory::PAPERDOLL_TOTAL_SLOTS as i32); // not the count that follows
+    w.write_i32(data::model::inventory::PAPERDOLL_TOTAL_SLOTS.to_i32()); // not the count that follows
     let at = |s: PaperdollSlot| slots.get(&s).copied().unwrap_or(0);
     for slot in [
         P::Under,
@@ -1092,7 +1100,7 @@ pub fn ex_raid_boss_spawn_info(ids: &[i32]) -> Vec<u8> {
 #[must_use]
 pub fn ex_get_crystalizing_estimation(items: &[data::item_crystallization::ChanceItem]) -> Vec<u8> {
     let mut w = opcodes::EX_GET_CRYSTALIZING_ESTIMATION.writer();
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     for i in items {
         w.write_i32(i.id);
         w.write_i64(i.count);
@@ -1107,7 +1115,7 @@ pub fn ex_get_premium_item_list(
     items: &std::collections::BTreeMap<i32, data::model::components::social::PremiumItem>,
 ) -> Vec<u8> {
     let mut w = opcodes::EX_GET_PREMIUM_ITEM_LIST.writer();
-    w.write_i32(items.len() as i32);
+    w.write_i32(items.len().to_i32());
     for (num, item) in items {
         w.write_i64(i64::from(*num));
         w.write_i32(item.item_id);
@@ -1150,7 +1158,7 @@ pub fn server_object_info(
     w.write_f64(collision.0);
     w.write_f64(collision.1);
     w.write_i32(if attackable {
-        v.vitals.cur_hp as i32
+        v.vitals.cur_hp.to_i32()
     } else {
         0
     });
@@ -1171,7 +1179,7 @@ pub fn npc_info_abnormal_visual_effect(
     let mut w = opcodes::NPC_INFO_ABNORMAL_VISUAL_EFFECT.writer();
     w.write_i32(object_id);
     w.write_i32(transformation_display_id);
-    w.write_i16(abnormal_visuals.len() as i16);
+    w.write_i16(abnormal_visuals.len().to_i16());
     for &id in abnormal_visuals {
         w.write_i16(id);
     }
@@ -1181,6 +1189,7 @@ pub fn npc_info_abnormal_visual_effect(
 #[cfg(test)]
 mod tests {
     use commons::network::PacketWriter;
+    use commons::number::ToNumber;
 
     /// What one `NpcInfo` is built of.
     struct Shown {
@@ -1382,7 +1391,7 @@ mod tests {
         assert_eq!(float(45), 1.5, "movement multiplier");
         assert_eq!(
             float(49),
-            (666.0f64 / 333.0) as f32,
+            (666.0f64 / 333.0).to_f32(),
             "attack speed multiplier"
         );
     }

@@ -10,6 +10,7 @@ use crate::game_loop::space::position::{pos_of, set_position};
 use crate::game_loop::testutils::story::{
     PLAYER, RAID, appear, give_quest, new_day, npc_here, raid, strike, talk_page,
 };
+use commons::number::ToNumber;
 
 const SCRIPT: &str = "TeredorWarzone";
 const FILAUR: i32 = 30535;
@@ -220,7 +221,7 @@ fn the_eggs_of_teredor_and_q460() {
         std::cmp::Reverse((p.0 - nest.0).pow(2) + (p.1 - nest.1).pow(2))
     });
     for (i, egg) in far.into_iter().take(3).enumerate() {
-        let x = nest.0 + 80 * (i as i32 + 1);
+        let x = nest.0 + 80 * (i.to_i32() + 1);
         game_loop::npc::relocate_npc(&mut world, egg, x, nest.1, nest.2, 0);
     }
     walk_in(&mut world, nest);

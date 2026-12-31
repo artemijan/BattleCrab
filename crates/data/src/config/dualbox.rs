@@ -10,7 +10,7 @@
 
 use rustc_hash::FxHashMap;
 
-use commons::config::{IniSection, PropertiesParser};
+use commons::config::{IniSection, PropertiesParser, list_entry};
 
 pub const DUALBOX_CHECK_CONFIG_FILE: &str = "config/Custom/DualboxCheck.ini";
 
@@ -71,7 +71,7 @@ fn parse_whitelist(raw: &str) -> FxHashMap<String, i32> {
             continue;
         }
         if let Some((addr, num)) = entry.split_once(',') {
-            if let Ok(extra) = num.trim().parse::<i32>() {
+            if let Some(extra) = list_entry("DualboxCheckWhitelist", num) {
                 out.insert(addr.trim().to_string(), extra);
             } else {
                 tracing::warn!("DualboxCheck: invalid whitelist count in '{entry}'.");

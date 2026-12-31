@@ -1,5 +1,6 @@
 use super::*;
 use crate::game_loop::net::broadcast::broadcast_to_others;
+use commons::number::ToNumber;
 
 /// Leaving the world (logout here; restart/disconnect share the path)
 /// broadcasts `DeleteObject` to everyone watching and drops their target
@@ -66,7 +67,7 @@ pub(super) fn players_at<const N: usize>(
 ) -> [UnboundedReceiver<bytes::Bytes>; N] {
     let mut rxs = std::array::from_fn(|i| {
         let (x, y, z) = spots[i];
-        ingame_player(world, i as u32 + 1, first + i as i32, x, y, z)
+        ingame_player(world, i.to_u32() + 1, first + i.to_i32(), x, y, z)
     });
     for rx in &mut rxs {
         drain(rx);

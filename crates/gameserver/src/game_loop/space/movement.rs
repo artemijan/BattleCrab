@@ -4,6 +4,7 @@
 //! sweep itself, and the Attackable layer-jump guard.
 
 use crate::game_loop::space::distance::collision_radius;
+use commons::number::ToNumber;
 use data::model::movement::{MoveData, advance_route};
 
 /// What a mover's step needs from outside its own components: the collision
@@ -91,7 +92,7 @@ fn step(
     delta = (delta - ctx.collision).max(0.00001);
     let mut dist_fraction = f64::MAX;
     if delta > 1.0 {
-        let dist_passed = speed * now.saturating_sub(last) as f64 / 10.0;
+        let dist_passed = speed * now.saturating_sub(last).to_f64() / 10.0;
         dist_fraction = dist_passed / delta;
     }
     m.speed = speed;
@@ -99,12 +100,12 @@ fn step(
         m.progress = Some((now, f64::from(m.dest_x), f64::from(m.dest_y)));
         return Some(((m.dest_x, m.dest_y, m.dest_z), true));
     }
-    let new_z = cur.2 + (dz * dist_fraction + 0.5) as i32;
+    let new_z = cur.2 + (dz * dist_fraction + 0.5).to_i32();
     x_acc += dx * dist_fraction;
     y_acc += dy * dist_fraction;
     m.progress = Some((now, x_acc, y_acc));
     // `(int) move.xAccurate`: truncated toward zero.
-    Some(((x_acc as i32, y_acc as i32, new_z), false))
+    Some(((x_acc.to_i32(), y_acc.to_i32(), new_z), false))
 }
 
 /// What `tick` observed, so the caller can fire the follow-up packets/events.

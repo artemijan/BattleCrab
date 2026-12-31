@@ -7,6 +7,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::GameData;
 use data::model::Player;
 use data::model::components::stats::{BaseStats, PlayerVitals, StatModifiers, Vitals};
@@ -528,7 +529,7 @@ pub(crate) fn regen_player(
         vitals.cur_hp = (vitals.cur_hp + regen).min(f64::from(vitals.max_hp));
         updates.push((
             server_packets::status_update_type::CUR_HP,
-            vitals.cur_hp as i32,
+            vitals.cur_hp.to_i32(),
         ));
     }
     if vitals.cur_mp < mp_cap {
@@ -546,7 +547,7 @@ pub(crate) fn regen_player(
         vitals.cur_mp = (vitals.cur_mp + regen).min(f64::from(vitals.max_mp));
         updates.push((
             server_packets::status_update_type::CUR_MP,
-            vitals.cur_mp as i32,
+            vitals.cur_mp.to_i32(),
         ));
     }
     if pvitals.cur_cp < cp_cap {
@@ -554,7 +555,7 @@ pub(crate) fn regen_player(
         pvitals.cur_cp = (pvitals.cur_cp + regen).min(f64::from(pvitals.max_cp));
         updates.push((
             server_packets::status_update_type::CUR_CP,
-            pvitals.cur_cp as i32,
+            pvitals.cur_cp.to_i32(),
         ));
     }
     if updates.is_empty() {
@@ -657,7 +658,7 @@ fn npc_regen_beat(world: &mut World, oid: i32, npc_id: i32) {
             return;
         }
         let before_hp = v.cur_hp;
-        let before_mp = v.cur_mp as i32;
+        let before_mp = v.cur_mp.to_i32();
         v.cur_hp = (v.cur_hp + hp_regen).min(f64::from(v.max_hp));
         v.cur_mp = (v.cur_mp + mp_regen).min(f64::from(v.max_mp));
         // `setCurrentHpMp`: HP compares the doubles, MP the old `(int)`
@@ -698,7 +699,7 @@ pub(crate) fn npc_status_updates(world: &mut World, oid: i32) -> Vec<(u8, i32)> 
     let Some(v) = world.objects.get_component::<Vitals>(&oid).copied() else {
         return Vec::new();
     };
-    let (max_mp, cur_mp) = (v.max_mp, v.cur_mp as i32);
+    let (max_mp, cur_mp) = (v.max_mp, v.cur_mp.to_i32());
     let sent = world
         .objects
         .get_component::<data::model::components::stats::MpStatusSent>(&oid)
@@ -709,7 +710,10 @@ pub(crate) fn npc_status_updates(world: &mut World, oid: i32) -> Vec<(u8, i32)> 
         });
     let mut updates = vec![
         (server_packets::status_update_type::MAX_HP, v.max_hp),
-        (server_packets::status_update_type::CUR_HP, v.cur_hp as i32),
+        (
+            server_packets::status_update_type::CUR_HP,
+            v.cur_hp.to_i32(),
+        ),
     ];
     if sent.max_mp != max_mp {
         updates.push((server_packets::status_update_type::MAX_MP, max_mp));

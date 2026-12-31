@@ -1,7 +1,7 @@
 //! The magic path: `calcMagicDam`, the magic-crit roll, and the
 //! `calcMagicSuccess` land check for an offensive magic skill.
 
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// The outcome of `calcMagicDam`'s `ALT_GAME_MAGICFAILURES` block — how a
 /// failed [`calc_magic_success`] roll reshapes the damage. Rolled by the
@@ -392,7 +392,7 @@ pub fn calc_magic_success(i: &MagicSuccess, roll: i32) -> bool {
 /// past `f32::MAX` around n = 330, where both languages saturate the cast to
 /// `Integer.MAX_VALUE` / `i32::MAX`.
 fn java_round_float(v: f64) -> i32 {
-    ((v as f32) + 0.5f32).floor() as i32
+    (v.to_f32() + 0.5f32).floor().to_i32()
 }
 
 #[cfg(test)]

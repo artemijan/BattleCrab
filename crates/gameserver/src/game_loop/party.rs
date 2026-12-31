@@ -5,6 +5,7 @@
 //!   Out of scope (`PLAN_G10_SOCIAL.md)`: duels, block list.
 
 use crate::game_loop::helpers::send_to_player;
+use commons::number::ToNumber;
 
 use crate::game_loop::space::distance::within_2d_xy;
 
@@ -68,11 +69,11 @@ pub(crate) fn member_view(world: &World, object_id: i32) -> Option<PartyMemberVi
     Some(PartyMemberView {
         object_id,
         name: p.name.clone(),
-        cp: pv.cur_cp as i32,
+        cp: pv.cur_cp.to_i32(),
         max_cp: pv.max_cp,
-        hp: v.cur_hp as i32,
+        hp: v.cur_hp.to_i32(),
         max_hp: v.max_hp,
-        mp: v.cur_mp as i32,
+        mp: v.cur_mp.to_i32(),
         max_mp: v.max_mp,
         vitality: p.vitality_points,
         level: p.level,
@@ -119,9 +120,9 @@ fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummo
                 npc_id: npc.npc_id,
                 summon_type,
                 name,
-                hp: v.cur_hp as i32,
+                hp: v.cur_hp.to_i32(),
                 max_hp: v.max_hp,
-                mp: v.cur_mp as i32,
+                mp: v.cur_mp.to_i32(),
                 max_mp: v.max_mp,
                 level,
             })

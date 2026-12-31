@@ -23,7 +23,8 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
     // resolved the same way effect params are.
     let params = patched_condition_params(c, level, sub);
     let num = |key: &str| -> Option<i32> {
-        value_at(&params, key, level).and_then(|v| v.parse::<f64>().ok().map(|f| f as i32))
+        value_at(&params, key, level)
+            .and_then(|v| v.parse::<f64>().ok().map(commons::number::ToNumber::to_i32))
     };
     let flag = |key: &str, default: bool| -> bool {
         value_at(&params, key, level).map_or(default, |v| v.eq_ignore_ascii_case("true"))

@@ -15,6 +15,7 @@
 
 use crate::game_loop::helpers;
 use crate::game_loop::space::position::maybe_position;
+use commons::number::ToNumber;
 
 use crate::game_loop::space::instances;
 use crate::game_loop::world::World;
@@ -166,7 +167,7 @@ const DEWDROP_ITEM: i32 = 8556;
 /// Java sets `monstersCount = getAliveNpcs().size() - 1`; right after a
 /// `spawnGroup` the alive NPCs are exactly the group just spawned.
 fn set_monsters_count(world: &mut World, instance_id: i32, spawned: usize) {
-    let count = (spawned as i64 - 1).max(0);
+    let count = (spawned.to_i64() - 1).max(0);
     world.instances.set_var(instance_id, "monstersCount", count);
 }
 
@@ -375,7 +376,7 @@ fn set_paralyzed(world: &mut World, player_oid: i32, on: bool) {
 
 /// Read an object-ref parameter stored as an object id (0 when unset).
 fn var_oid(world: &World, instance_id: i32, key: &str) -> i32 {
-    world.instances.get_var(instance_id, key) as i32
+    world.instances.get_var(instance_id, key).to_i32()
 }
 
 // ---------------------------------------------------------------------------

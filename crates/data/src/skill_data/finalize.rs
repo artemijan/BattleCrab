@@ -2,6 +2,7 @@
 //! pairs, the ranged `<value>` rows resolved per instance, and the enchant
 //! routes.
 
+use commons::number::ToNumber;
 use std::collections::{BTreeMap, BTreeSet};
 
 use rustc_hash::FxHashMap;
@@ -143,7 +144,7 @@ fn resolve_row(
 /// readers both work: whole values print bare (`214`, not `214.0`).
 fn fmt_num(v: f64) -> String {
     if v.fract() == 0.0 && v.abs() < 1e15 {
-        format!("{}", v as i64)
+        format!("{}", v.to_i64())
     } else {
         v.to_string()
     }

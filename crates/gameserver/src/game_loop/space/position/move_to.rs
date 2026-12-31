@@ -2,7 +2,7 @@
 //! starting the move and arriving or being blocked.
 
 use crate::game_loop::helpers;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components;
 
 use data::model::Player;
@@ -105,9 +105,9 @@ pub(crate) fn intention_move_to(
     if in_water && distance > 700.0 {
         let divider = 700.0 / distance;
         let dz = f64::from(target_z - cur.z);
-        target_x = cur.x + (divider * dx) as i32;
-        target_y = cur.y + (divider * dy) as i32;
-        target_z = cur.z + (divider * dz) as i32;
+        target_x = cur.x + (divider * dx).to_i32();
+        target_y = cur.y + (divider * dy).to_i32();
+        target_z = cur.z + (divider * dz).to_i32();
         dx = f64::from(target_x - cur.x);
         dy = f64::from(target_y - cur.y);
         distance = (dx * dx + dy * dy).sqrt();
@@ -376,7 +376,7 @@ pub(crate) fn start_move(
     };
     // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`.
     let total_ticks = if speed > 0.0 {
-        ((10.0 * distance / speed) as i64).to_u64()
+        (10.0 * distance / speed).to_u64()
     } else {
         0
     };

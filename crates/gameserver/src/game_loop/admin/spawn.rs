@@ -19,7 +19,7 @@ use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::space::Position;
 use data::model::npc::{Npc, RuntimeSpawn};
 use data::npc_data::NpcTemplate;
@@ -338,7 +338,7 @@ pub(super) fn admin_spawnat(world: &mut World, client_id: u32, object_id: i32, a
         super::menu::show_admin_html(world, client_id, "spawns.htm");
         return;
     };
-    if world.data.npc_data.get(npc_id).is_none() {
+    if world.data.npc_data.get(npc_id).is_none() || !position::reported::in_world((x, y, z)) {
         super::menu::show_admin_html(world, client_id, "spawns.htm");
         return;
     }
@@ -393,8 +393,12 @@ pub(super) fn admin_circlespawn(world: &mut World, client_id: u32, object_id: i3
     };
     for i in 0..count.max(0) {
         let angle = (2.0 * std::f64::consts::PI * f64::from(i)) / f64::from(count);
-        let x = center.x + (f64::from(radius) * angle.cos()) as i32;
-        let y = center.y + (f64::from(radius) * angle.sin()) as i32;
+        let x = center
+            .x
+            .saturating_add((f64::from(radius) * angle.cos()).to_i32());
+        let y = center
+            .y
+            .saturating_add((f64::from(radius) * angle.sin()).to_i32());
         let spawn = runtime_spawn(
             world,
             object_id,
@@ -893,7 +897,8 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
     // `PageBuilder.build()`: pages = ceil(n / 15); the pager renders only past
     // one page; a `page` beyond the end is clamped to the last page.
     let pages = (list.len() / SCAN_PAGE_SIZE
-        + usize::from(!list.len().is_multiple_of(SCAN_PAGE_SIZE))) as i32;
+        + usize::from(!list.len().is_multiple_of(SCAN_PAGE_SIZE)))
+    .to_i32();
     let pager = if pages > 1 {
         next_prev_pager(
             &format!("bypass -h admin_scan{filter_params}"),
@@ -905,7 +910,7 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
         String::new()
     };
     let current = if page > pages { pages - 1 } else { page };
-    let start = (SCAN_PAGE_SIZE as i32 * current).to_usize();
+    let start = (SCAN_PAGE_SIZE.to_i32() * current).to_usize();
 
     let mut rows = String::new();
     for row in list.iter().skip(start).take(SCAN_PAGE_SIZE) {
@@ -924,7 +929,7 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
             row.x,
             row.y,
             row.z,
-            helpers::format_amount(row.dist_2d.round() as i64),
+            helpers::format_amount(row.dist_2d.round().to_i64()),
             row.oid
         );
     }

@@ -6,7 +6,7 @@ use super::super::EventTx;
 use super::account::{load_account_var, load_account_vars};
 use super::character_store::delete_char;
 use super::{load, load_or_empty};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use commons::util::now_millis;
 use data::model::char_data::CharData;
 use data::model::char_data::FriendInfo;
@@ -109,7 +109,7 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
             delete_char(db, object_id).await; // restoreChar: purge expired
             continue;
         }
-        match char_data_of(db, row, slot as i32, prime_points, &account_vars).await {
+        match char_data_of(db, row, slot.to_i32(), prime_points, &account_vars).await {
             Ok(c) => out.push(c),
             Err(e) => error!("DB thread: character {object_id} left off the list: {e}"),
         }
@@ -118,7 +118,7 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
     // deletion included where it stands. Slots are the list positions the
     // client will send back, so renumber past the purged ones.
     for (slot, c) in out.iter_mut().enumerate() {
-        c.char_slot = slot as i32;
+        c.char_slot = slot.to_i32();
     }
     out
 }
@@ -369,13 +369,14 @@ async fn load_recipe_book(
     let mut active = Vec::new();
     let mut banked: rustc_hash::FxHashMap<i32, Vec<i32>> = rustc_hash::FxHashMap::default();
     for row in rows {
+        let Ok(id) = i32::try_from(row.id) else {
+            warn!("character {owner_id}: {} is no recipe id, skipped", row.id);
+            continue;
+        };
         if row.r#type != 1 || row.class_index == class_index {
-            active.push(row.id as i32);
+            active.push(id);
         } else {
-            banked
-                .entry(row.class_index)
-                .or_default()
-                .push(row.id as i32);
+            banked.entry(row.class_index).or_default().push(id);
         }
     }
     Ok((active, banked))
@@ -632,13 +633,17 @@ async fn load_shortcuts(
     let mut out: rustc_hash::FxHashMap<i32, Vec<data::model::shortcut::Shortcut>> =
         rustc_hash::FxHashMap::default();
     for row in rows {
+        let Ok(id) = i32::try_from(row.shortcut_id.unwrap_or(0)) else {
+            warn!("character {owner_id}: a shortcut's id is out of range, skipped");
+            continue;
+        };
         out.entry(row.class_index)
             .or_default()
             .push(data::model::shortcut::Shortcut {
                 slot: row.slot,
                 page: row.page,
                 kind: data::model::shortcut::ShortcutType::from_ordinal(row.r#type.unwrap_or(0)),
-                id: row.shortcut_id.unwrap_or(0) as i32,
+                id,
                 level: row.level,
                 sub_level: row.sub_level,
                 character_type: 1,

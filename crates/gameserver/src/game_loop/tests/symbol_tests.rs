@@ -441,3 +441,15 @@ fn plain_summon_spawns_folk_with_despawn() {
         "the despawnDelay removed the tree"
     );
 }
+
+/// A point off the map is refused before the line of sight is walked to it:
+/// 134 million cells would hold the game loop.
+#[test]
+fn a_ground_cast_off_the_map_is_refused() {
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    learn_skill(&mut world, CASTER, &symbol_skill());
+    let body = ground_body(i32::MAX, 0, 0, SYMBOL_SKILL);
+    handle_request_magic_skill_use_ground(&mut world, CID, &body);
+    assert!(!world.objects.has_component::<Casting>(&CASTER));
+}

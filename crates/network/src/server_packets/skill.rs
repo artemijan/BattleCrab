@@ -4,9 +4,10 @@
 use super::effect::magic_skill_use_with_action;
 use super::opcodes;
 use commons::network::{
-    Field::{I16, I32, I64},
+    Field::{I32, I64, Short},
     Opcode,
 };
+use commons::number::ToNumber;
 
 use data::model::Player;
 
@@ -62,7 +63,7 @@ pub fn magic_skill_launched(
     w.write_i32(caster_object_id);
     w.write_i32(skill_id);
     w.write_i32(skill_level);
-    w.write_i32(targets.len() as i32);
+    w.write_i32(targets.len().to_i32());
     for &t in targets {
         w.write_i32(t);
     }
@@ -127,14 +128,14 @@ pub fn skill_cool_time(
                 r.total_ms / 1000,
                 // `Math.max(1, remaining / 1000)`: a reuse with under a
                 // second left still shows one.
-                ((remaining_ticks / 10) as i32).max(1),
+                (remaining_ticks / 10).to_i32().max(1),
             ))
         })
         .collect();
     // A stable order for the same map (Java's is its own map's).
     entries.sort_unstable_by_key(|e| e.0);
     let mut w = opcodes::SKILL_COOL_TIME.writer();
-    w.write_i32(entries.len() as i32);
+    w.write_i32(entries.len().to_i32());
     for (skill_id, level, total_secs, remaining_secs) in entries {
         w.write_i32(skill_id);
         w.write_i32(level);
@@ -162,12 +163,12 @@ pub fn ex_acquirable_skill_list_by_class(
 ) -> Vec<u8> {
     let mut w = opcodes::EX_ACQUIRABLE_SKILL_LIST_BY_CLASS.writer();
     w.write_i16(type_id);
-    w.write_i16(skills.len() as i16);
+    w.write_i16(skills.len().to_i16());
     for &(id, level, get_level, sp, items) in skills {
         w.write_i32(id);
-        w.write_i16(level as i16);
-        w.write_i16(level as i16);
-        w.write_u8(get_level.cast_unsigned() as u8);
+        w.write_short(level);
+        w.write_short(level);
+        w.write_byte(get_level);
         w.write_i64(sp);
         w.write_u8(items);
     }
@@ -211,14 +212,14 @@ pub fn ex_acquire_skill_info(
     w.write_i32(skill_id);
     w.write_i32(skill_level);
     w.write_i64(sp_cost);
-    w.write_i16(min_level as i16);
-    w.write_i16(dual_class_level as i16);
-    w.write_i32(items.len() as i32);
+    w.write_short(min_level);
+    w.write_short(dual_class_level);
+    w.write_i32(items.len().to_i32());
     for &(item_id, count) in items {
         w.write_i32(item_id);
         w.write_i64(count);
     }
-    w.write_i32(removed.len() as i32);
+    w.write_i32(removed.len().to_i32());
     for &(id, level) in removed {
         w.write_i32(id);
         w.write_i32(level);
@@ -232,7 +233,7 @@ pub fn ex_acquire_skill_info(
 pub fn ex_alchemy_skill_list(known: &[(i32, i32)]) -> Vec<u8> {
     const ALCHEMY_CUBE: i32 = 17943;
     let mut w = opcodes::EX_ALCHEMY_SKILL_LIST.writer();
-    w.write_i32(known.len() as i32 + 1);
+    w.write_i32(known.len().to_i32() + 1);
     for &(id, level) in known.iter().chain(std::iter::once(&(ALCHEMY_CUBE, 1))) {
         w.write_i32(id);
         w.write_i32(level);
@@ -258,7 +259,7 @@ pub fn ex_acquire_ap_skill_list(
     w.write_i64(reset_sp);
     w.write_i32(points);
     w.write_i32(used);
-    w.write_i32(skills.len() as i32);
+    w.write_i32(skills.len().to_i32());
     for &(id, level) in skills {
         w.write_i32(id);
         w.write_i32(level);
@@ -304,7 +305,7 @@ pub fn ex_use_shared_group_item(
     opcodes::EX_USE_SHARED_GROUP_ITEM.ints(&[
         item_id,
         group,
-        (remaining_ms / 1000) as i32,
+        (remaining_ms / 1000).to_i32(),
         total_ms / 1000,
     ])
 }
@@ -320,8 +321,8 @@ pub fn short_buff_status_update(
 ) -> Vec<u8> {
     opcodes::SHORT_BUFF_STATUS_UPDATE.packet(&[
         I32(skill_id),
-        I16(skill_level as i16),
-        I16(skill_sub_level as i16),
+        Short(skill_level),
+        Short(skill_sub_level),
         I32(duration),
     ])
 }

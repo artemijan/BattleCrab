@@ -13,7 +13,7 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position::maybe_position;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::Immobilized;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
@@ -386,8 +386,8 @@ impl QuestScript for FleeMonsters {
         // `Util.calculateAngleFrom(attacker, npc)` — the direction that points
         // from the attacker to the mob, i.e. straight away.
         let radians = f64::from(npc_pos.y - att_pos.y).atan2(f64::from(npc_pos.x - att_pos.x));
-        let dest_x = (f64::from(npc_pos.x) + FLEE_DISTANCE * radians.cos()) as i32;
-        let dest_y = (f64::from(npc_pos.y) + FLEE_DISTANCE * radians.sin()) as i32;
+        let dest_x = (f64::from(npc_pos.x) + FLEE_DISTANCE * radians.cos()).to_i32();
+        let dest_y = (f64::from(npc_pos.y) + FLEE_DISTANCE * radians.sin()).to_i32();
         let (vx, vy, vz) = ctx
             .world
             .geo_of(npc)

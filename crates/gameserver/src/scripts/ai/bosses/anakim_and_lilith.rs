@@ -26,7 +26,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::siege::next_siege_millis;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::combat::Casting;
 
 const REMNANT: i32 = 19490;
@@ -196,7 +196,7 @@ impl Necropolis {
         }
         let leader = ctx.player;
         let members = ctx.players_for_each(true, true);
-        let count = members.len() as i32;
+        let count = members.len().to_i32();
         if count < min {
             return Some(ctx.get_htm(&few).replace("%min%", &min.to_string()));
         }

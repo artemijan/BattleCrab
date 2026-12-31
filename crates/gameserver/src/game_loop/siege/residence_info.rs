@@ -4,6 +4,7 @@
 //! Both carry live data, and the fortress' two pages show its barracks.
 
 use commons::network::PacketWriter;
+use commons::number::ToNumber;
 
 use crate::game_loop::world::World;
 use data::model::castle::TaxType;
@@ -27,7 +28,7 @@ pub(crate) fn ex_show_castle_info(world: &World) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_SHOW_CASTLE_INFO);
-    w.write_i32(world.castles.len() as i32);
+    w.write_i32(world.castles.len().to_i32());
     for castle in &world.castles {
         w.write_i32(castle.id);
         // `ClanTable.getClan(castle.getOwnerId()).getName()`, via the clan's
@@ -41,7 +42,7 @@ pub(crate) fn ex_show_castle_info(world: &World) -> Vec<u8> {
         w.write_string(owner);
         w.write_i32(castle.tax_percent(&world.cfg.feature, TaxType::Buy));
         // `getSiegeDate().getTimeInMillis() / 1000`.
-        w.write_i32((castle.siege_date / 1000) as i32);
+        w.write_i32((castle.siege_date / 1000).to_i32());
         w.write_u8(u8::from(
             world.sieges.get(&castle.id).is_some_and(|s| s.in_progress),
         ));
@@ -57,7 +58,7 @@ pub(crate) fn ex_show_fortress_info(world: &World) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_SHOW_FORTRESS_INFO);
-    w.write_i32(world.forts.len() as i32);
+    w.write_i32(world.forts.len().to_i32());
     for fort in world.forts.values() {
         w.write_i32(fort.id);
         w.write_string(
@@ -89,7 +90,7 @@ pub(crate) fn ex_show_fortress_siege_info(world: &World, fort: &Fort) -> Vec<u8>
             w.write_i32(0);
         }
     } else {
-        w.write_i32(size - fort.commanders().len() as i32);
+        w.write_i32(size - fort.commanders().len().to_i32());
     }
     w.into_bytes()
 }

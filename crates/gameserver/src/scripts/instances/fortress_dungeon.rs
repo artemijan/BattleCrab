@@ -8,6 +8,7 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::others::fortress_services::fort_id;
 use crate::scripts::quest_kinds::residence_dungeon::ResidenceDungeon;
+use commons::number::ToNumber;
 use data::model::fort::{STATE_CONTRACTED, STATE_UNDECIDED};
 
 const FIRST_TEMPLATE: i32 = 22;
@@ -79,7 +80,7 @@ impl QuestScript for FortressDungeon {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let at = WARDENS.iter().position(|&id| id == ctx.npc_id)?;
-        DUNGEON.on_talk(ctx, FIRST_TEMPLATE + at as i32)
+        DUNGEON.on_talk(ctx, FIRST_TEMPLATE + at.to_i32())
     }
 
     /// `spawnTask`, named by its instance, whose status is the gangs beaten.

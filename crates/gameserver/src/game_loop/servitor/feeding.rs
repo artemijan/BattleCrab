@@ -109,7 +109,8 @@ pub(crate) fn apply_feed(world: &mut World, pet_oid: i32, normal: i32) {
     let Some(fed) = world.comp_opt::<PetOf>(pet_oid).map(|p| p.fed) else {
         return;
     };
-    set_current_fed(world, pet_oid, fed + normal * rate);
+    let fed = fed.saturating_add(normal.saturating_mul(rate));
+    set_current_fed(world, pet_oid, fed);
 }
 
 /// The Owl Monk: when it leaves its starving owner it takes `Rnd.get(1, 6)`
@@ -472,7 +473,8 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
         return;
     }
     let weight = amount.saturating_mul(i64::from(template.weight));
-    if pet_load + weight > i64::from(crate::game_loop::stats::weight::max_load(world, pet_oid)) {
+    let max_load = i64::from(crate::game_loop::stats::weight::max_load(world, pet_oid));
+    if pet_load.saturating_add(weight) > max_load {
         notify_owner(
             world,
             owner,

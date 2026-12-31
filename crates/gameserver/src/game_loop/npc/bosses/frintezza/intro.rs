@@ -2,6 +2,7 @@
 //! until the fight starts.
 
 use crate::game_loop::space::position::maybe_position;
+use commons::number::ToNumber;
 
 use super::fight::{hold_weapon, play_song, schedule_demons, schedule_song};
 use super::{
@@ -573,7 +574,7 @@ fn intro_fight_starts(world: &mut World, instance_id: i32) {
     // The four intro demons seed the count; the portraits emit the rest.
     world
         .instances
-        .set_var(instance_id, "demonCount", PORTRAIT_SPAWNS.len() as i64);
+        .set_var(instance_id, "demonCount", PORTRAIT_SPAWNS.len().to_i64());
     // The song itself already started at INTRO_18; this only arms the
     // 90 s repeat.
     schedule_song(world, instance_id);

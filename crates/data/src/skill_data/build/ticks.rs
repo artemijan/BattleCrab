@@ -4,6 +4,7 @@ use super::super::value_at;
 use super::effect::Cx;
 use super::semicolon_list;
 use crate::model::skill;
+use commons::number::ToNumber;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx {
@@ -28,7 +29,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }
         "DamOverTime" => vec![skill::effects::SkillEffect::DamOverTime {
             power: param("power").unwrap_or(0.0),
-            ticks: param("ticks").unwrap_or(0.0) as i32,
+            ticks: param("ticks").unwrap_or(0.0).to_i32(),
             can_kill: value_at(params, "canKill", level) == Some("true"),
         }],
         // `power` and `ticks` are mandatory, and an `amount` throws.
@@ -100,8 +101,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             ) {
                 (Some(skill_id), Some(ticks)) if skill_id > 0.0 && ticks > 0 => {
                     vec![skill::effects::SkillEffect::CallSkillOnActionTime {
-                        skill_id: skill_id as i32,
-                        skill_level: param("skillLevel").unwrap_or(1.0) as i32,
+                        skill_id: skill_id.to_i32(),
+                        skill_level: param("skillLevel").unwrap_or(1.0).to_i32(),
                         skill_sub_level: cx.int_param("skillSubLevel", 0),
                         ticks,
                     }]

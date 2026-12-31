@@ -18,6 +18,7 @@
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::space::{InstanceId, Position};
 use data::model::components::summons::Decoy;
 use data::model::ticks::ms_to_ticks;
@@ -100,11 +101,11 @@ pub(crate) fn handle_tick(world: &mut World, oid: i32) {
         let template = super::npc_template(world, oid);
         let wait_ms = if d.skill_casts == 0 {
             template.map_or(4900, |t| {
-                (t.ai_param_f64("cast_time", 5.0) * 1000.0) as i32 - 100
+                (t.ai_param_f64("cast_time", 5.0) * 1000.0).to_i32() - 100
             })
         } else {
             template.map_or(2000, |t| {
-                (t.ai_param_f64("skill_delay", 2.0) * 1000.0) as i32
+                (t.ai_param_f64("skill_delay", 2.0) * 1000.0).to_i32()
             })
         };
         d.skill_casts += 1;

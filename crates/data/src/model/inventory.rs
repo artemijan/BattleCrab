@@ -9,6 +9,7 @@
 use crate::item_data::{self, ItemData};
 use crate::model::attributes::ItemAttributes;
 use crate::model::char_data::ItemRow;
+use commons::number::ToNumber;
 
 mod contents;
 mod paperdoll;
@@ -167,7 +168,7 @@ impl OpenSlots {
         if !entered_world {
             return Self::BEFORE_ENTER_WORLD;
         }
-        let count = |v: f64| usize::try_from(v as i32).unwrap_or(0);
+        let count = |v: f64| usize::try_from(v.to_i32()).unwrap_or(0);
         let stat = |s| count(crate::model::stat_finalize::finalize(mods, s, 0.0));
         Self {
             // A counter rather than a stat in Java: no multiplier or
@@ -352,7 +353,7 @@ impl ItemInstance {
     #[must_use]
     pub fn packet_time(&self, now_ms: i64) -> i32 {
         if self.is_time_limited() {
-            ((self.time - now_ms) / 1000) as i32
+            ((self.time - now_ms) / 1000).to_i32()
         } else {
             -9999
         }
@@ -526,9 +527,9 @@ pub fn total_load(inventory: &Inventory, data: &crate::GameData) -> i64 {
         .map(|item| {
             data.item_data
                 .get(item.item_id)
-                .map_or(0, |t| i64::from(t.weight) * item.count)
+                .map_or(0, |t| i64::from(t.weight).saturating_mul(item.count))
         })
-        .sum()
+        .fold(0, i64::saturating_add)
 }
 
 impl Inventory {
@@ -661,7 +662,7 @@ impl Inventory {
             .map(|i| {
                 let (loc, loc_data) =
                     match self.paperdoll.iter().position(|p| *p == Some(i.object_id)) {
-                        Some(slot) => ("PAPERDOLL".to_string(), slot as i32),
+                        Some(slot) => ("PAPERDOLL".to_string(), slot.to_i32()),
                         None => ("INVENTORY".to_string(), i.loc_data),
                     };
                 i.to_row(loc, loc_data)
@@ -773,7 +774,7 @@ impl Inventory {
     /// checks before granting reward items.
     #[must_use]
     pub fn is_under_80_percent(&self, catalog: &ItemData, normal_limit: i32) -> bool {
-        (self.non_quest_size(catalog) as f64) <= (f64::from(normal_limit) * 0.8)
+        self.non_quest_size(catalog).to_f64() <= (f64::from(normal_limit) * 0.8)
     }
 }
 

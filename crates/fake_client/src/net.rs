@@ -1,6 +1,7 @@
 //! The wire: login server, lobby, and a connection split into a reader task and
 //! a writer, the way the real client talks to both servers.
 
+use commons::number::ToNumber;
 use std::net::SocketAddr;
 use std::time::Duration;
 
@@ -237,7 +238,7 @@ fn server_address(list: &[u8], id: u8) -> Result<SocketAddr, String> {
         if row[0] == id {
             let ip: [u8; 4] = row[1..5].try_into().unwrap();
             let port = u32::from_le_bytes(row[5..9].try_into().unwrap());
-            return Ok((ip, port as u16).into());
+            return Ok((ip, port.to_u16()).into());
         }
     }
     Err(format!("server {id} is not in the server list"))

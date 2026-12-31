@@ -3,6 +3,7 @@
 //! the file; every other crystallizable weapon and armor gets its grade's
 //! template with the chances scaled by its crystal count.
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
@@ -110,7 +111,7 @@ impl ItemCrystallizationData {
                         if chance > 100.0 {
                             let mul = (chance / 100.0).ceil();
                             chance /= mul;
-                            count *= mul as i64;
+                            count *= mul.to_i64();
                         }
                         ChanceItem {
                             id: r.id,

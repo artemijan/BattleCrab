@@ -37,7 +37,7 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::visibility;
 use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::combat::Immobilized;
 use data::model::components::space::InstanceId;
@@ -110,7 +110,7 @@ pub(crate) fn start(world: &mut World) {
 /// The next registration: `delay_ms` from now, or when the hours begin.
 fn open_next(world: &mut World, delay_ms: u64) {
     let cfg = &world.cfg.ceremony_of_chaos;
-    let now = world.now_millis() + delay_ms as i64;
+    let now = world.now_millis() + delay_ms.to_i64();
     if let Some(left) = until_open(&cfg.competition_days, cfg.start_hour, now) {
         step_in(world, delay_ms + left.to_u64(), CeremonyStep::Open);
     }
@@ -461,7 +461,7 @@ fn open_arena(world: &mut World, players: Vec<i32>) {
         death::teleport_player_headed(world, player, x, y, z, heading);
     }
     let list = server_packets::ex_curious_house_member_list(
-        world.cfg.ceremony_of_chaos.max_players as i32,
+        world.cfg.ceremony_of_chaos.max_players.to_i32(),
         &players.iter().map(|&p| bars(world, p)).collect::<Vec<_>>(),
     );
     for &player in &players {
@@ -524,11 +524,11 @@ fn bars(world: &World, player: i32) -> CuriousMember {
     let (max_hp, cur_hp) = world
         .objects
         .get_component::<Vitals>(&player)
-        .map_or((0, 0), |v| (v.max_hp, v.cur_hp as i32));
+        .map_or((0, 0), |v| (v.max_hp, v.cur_hp.to_i32()));
     let (max_cp, cur_cp) = world
         .objects
         .get_component::<PlayerVitals>(&player)
-        .map_or((0, 0), |v| (v.max_cp, v.cur_cp as i32));
+        .map_or((0, 0), |v| (v.max_cp, v.cur_cp.to_i32()));
     CuriousMember {
         object_id: player,
         max_hp,
@@ -637,7 +637,7 @@ fn update(world: &mut World, id: u32) {
     let Some(m) = match_of(world, id).filter(|m| m.phase == CeremonyPhase::Fighting) else {
         return;
     };
-    let left = (m.ends_at_tick.saturating_sub(world.tick) / 10) as i32;
+    let left = (m.ends_at_tick.saturating_sub(world.tick) / 10).to_i32();
     let all = challengers(world, id);
     let mut packets = vec![server_packets::ex_curious_house_remain_time(left)];
     packets.extend(
@@ -746,7 +746,7 @@ fn stop_fight(world: &mut World, id: u32, time: i32) {
             (c.player, class, c.score)
         })
         .collect();
-    let max = world.cfg.ceremony_of_chaos.max_players as i32;
+    let max = world.cfg.ceremony_of_chaos.max_players.to_i32();
     for c in &all {
         let result = match winner {
             None => 0,
@@ -767,14 +767,14 @@ fn stop_fight(world: &mut World, id: u32, time: i32) {
 }
 
 fn reward_winner(world: &mut World, winner: i32) {
-    let mut marks = 0;
+    let mut marks = 0i32;
     for (item, count) in world.cfg.ceremony_of_chaos.winner_rewards.clone() {
         arena::give(world, winner, item, count);
         if item == MARK_OF_BATTLE {
-            marks += count as i32;
+            marks = marks.saturating_add(count.to_i32());
         }
     }
-    let total = helpers::player_var_int(world, winner, MARKS_VAR, 0) + marks;
+    let total = helpers::player_var_int(world, winner, MARKS_VAR, 0).saturating_add(marks);
     helpers::set_player_var_int(world, winner, MARKS_VAR, total);
     if i64::from(total) > global_vars::get_i64(world, TOP_MARKS, 0) {
         global_vars::set(world, TOP_MARKS, &total);

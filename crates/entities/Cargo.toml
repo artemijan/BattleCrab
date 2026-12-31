@@ -6,6 +6,7 @@ license.workspace = true
 description = "SeaORM entities for the shared game/login database, plus the thin repositories over them"
 
 [dependencies]
+commons = { path = "../commons" }
 sea-orm.workspace = true
 
 [dev-dependencies]

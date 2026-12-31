@@ -3,6 +3,7 @@
 use super::super::value_at;
 use super::effect::Cx;
 use crate::model::skill;
+use commons::number::ToNumber;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx {
@@ -18,19 +19,19 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // of Doom 1422, Anti-summoning Field 1424; PLAN_G19_SYMBOLS.md).
         // The Kamael traps (`game_loop::skills::trap`).
         "SummonTrap" => vec![skill::effects::SkillEffect::SummonTrap {
-            npc_id: param("npcId").unwrap_or(0.0) as i32,
-            despawn_ms: param("despawnTime").unwrap_or(0.0) as i32,
+            npc_id: param("npcId").unwrap_or(0.0).to_i32(),
+            despawn_ms: param("despawnTime").unwrap_or(0.0).to_i32(),
         }],
         // Java throws on an empty param set; no `power`, no effect.
         "TrapDetect" => match param("power") {
             Some(power) => vec![skill::effects::SkillEffect::TrapDetect {
-                power: power as i32,
+                power: power.to_i32(),
             }],
             None => vec![],
         },
         "TrapRemove" => match param("power") {
             Some(power) => vec![skill::effects::SkillEffect::TrapRemove {
-                power: power as i32,
+                power: power.to_i32(),
             }],
             None => vec![],
         },
@@ -43,9 +44,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // carriers give it `40`, which parses as `false`; `aggressive` is
         // the unported Decoy branch's.
         "SummonNpc" => vec![skill::effects::SkillEffect::SummonNpc {
-            npc_id: param("npcId").unwrap_or(0.0) as i32,
-            npc_count: param("npcCount").unwrap_or(1.0) as i32,
-            despawn_delay: param("despawnDelay").unwrap_or(0.0) as i32,
+            npc_id: param("npcId").unwrap_or(0.0).to_i32(),
+            npc_count: param("npcCount").unwrap_or(1.0).to_i32(),
+            despawn_delay: param("despawnDelay").unwrap_or(0.0).to_i32(),
             single_instance: value_at(params, "singleInstance", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             summon_spawn: value_at(params, "isSummonSpawn", level)
@@ -113,13 +114,13 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             npc_id: cx.int_param("npcId", 0),
         }],
         "SummonCubic" => vec![skill::effects::SkillEffect::SummonCubic {
-            cubic_id: param("cubicId").unwrap_or(-1.0) as i32,
-            cubic_level: param("cubicLvl").unwrap_or(0.0) as i32,
+            cubic_id: param("cubicId").unwrap_or(-1.0).to_i32(),
+            cubic_level: param("cubicLvl").unwrap_or(0.0).to_i32(),
         }],
         // Java's default here is **-1**, not 100: a negative
         // chance means "always", which is what Erase relies on.
         "Unsummon" => vec![skill::effects::SkillEffect::Unsummon {
-            chance: param("chance").unwrap_or(-1.0) as i32,
+            chance: param("chance").unwrap_or(-1.0).to_i32(),
         }],
         // `CallPc.java`. `itemId`/`itemCount` are the Summon
         // Friend toll, charged to the **target**; the monster

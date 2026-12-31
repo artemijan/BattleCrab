@@ -12,7 +12,7 @@ use crate::game_loop::skills::abnormal;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::space::Movement;
 use data::model::components::space::Position;
 use data::model::components::stats::Speeds;
@@ -121,7 +121,7 @@ pub(crate) fn chase(world: &mut World, npc_oid: i32, target_oid: i32, reach: f64
         return;
     };
     // `moveToPawn`: `if (offset < 10) offset = 10`.
-    let offset = (reach as i32).max(10);
+    let offset = reach.to_i32().max(10);
     let pawn = PawnRef {
         target_oid,
         offset,
@@ -271,9 +271,9 @@ fn npc_geo_move(world: &mut World, npc_oid: i32, dest: (i32, i32, i32), pawn: Op
         let distance = dx.hypot(dy);
         if distance > 700.0 {
             let divider = 700.0 / distance;
-            x = start.0 + (divider * dx) as i32;
-            y = start.1 + (divider * dy) as i32;
-            z = start.2 + (divider * dz) as i32;
+            x = start.0 + (divider * dx).to_i32();
+            y = start.1 + (divider * dy).to_i32();
+            z = start.2 + (divider * dz).to_i32();
         }
     }
 
@@ -496,10 +496,10 @@ fn begin_npc_move(
     } else {
         distance
     };
-    let total_ticks = ((10.0 * travel / speed).round() as i64).to_u64().max(1);
+    let total_ticks = (10.0 * travel / speed).round().to_u64().max(1);
     // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`, which only
     // the `ARRIVED_REVALIDATE` check reads.
-    let revalidate_ticks = ((10.0 * travel / speed) as i64).to_u64();
+    let revalidate_ticks = (10.0 * travel / speed).to_u64();
     let heading = data::model::movement::calculate_heading(dx, dy);
     let start_tick = world.tick;
     if let Some(pos) = world.objects.get_component_mut::<Position>(&npc_oid) {

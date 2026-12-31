@@ -6,7 +6,7 @@ use super::send_cb_html;
 use crate::game_loop::clans;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use std::fmt::Write as _;
 
 /// The `<a>` to a clan's home page that `RegionBoard` puts in its owning-clan
@@ -58,7 +58,7 @@ pub(super) fn show_region_board(world: &mut World, client_id: u32, object_id: i3
     };
     let mut rows = String::new();
     for (i, name) in REGIONS.iter().enumerate() {
-        let castle_id = i as i32 + 1;
+        let castle_id = i.to_i32() + 1;
         let (clan_cell, ally_cell, tax) = region_cells(world, castle_id);
         rows.push_str(
             &row_tpl
@@ -100,7 +100,7 @@ fn show_region(world: &mut World, client_id: u32, object_id: i32, command: &str,
         );
         return;
     };
-    let castle_id = region_id as i32 + 1;
+    let castle_id = region_id.to_i32() + 1;
     let Some((castle_name, siege_date)) = world
         .castles
         .iter()
@@ -315,8 +315,11 @@ pub(super) fn clan_list(world: &mut World, client_id: u32, object_id: i32, page:
          <td FIXWIDTH=100 align=center>CLAN LEVEL</td><td FIXWIDTH=100 align=center>CLAN MEMBERS</td>\
          <td FIXWIDTH=5></td></tr></table><img src=\"L2UI.Squareblank\" width=\"1\" height=\"5\">",
     );
-    let first = (page - 1).to_usize() * CLANS_PER_PAGE as usize;
-    for (id, name, leader, level, members) in clans.iter().skip(first).take(CLANS_PER_PAGE as usize)
+    let first = (page - 1)
+        .to_usize()
+        .saturating_mul(CLANS_PER_PAGE.to_usize());
+    for (id, name, leader, level, members) in
+        clans.iter().skip(first).take(CLANS_PER_PAGE.to_usize())
     {
         let _ = write!(
             html,
@@ -346,7 +349,7 @@ pub(super) fn clan_list(world: &mut World, client_id: u32, object_id: i32, page:
         );
     }
     // The page count: the clans over the page size, rounded up.
-    let pages = (clans.len() as i32 + CLANS_PER_PAGE - 1) / CLANS_PER_PAGE;
+    let pages = (clans.len().to_i32() + CLANS_PER_PAGE - 1) / CLANS_PER_PAGE;
     for i in 1..=pages {
         if i == page {
             let _ = write!(html, "<td> {i} </td>");

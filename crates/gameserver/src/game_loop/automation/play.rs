@@ -14,6 +14,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::commerce::GroundItem;
 use data::model::components::player::AutoPlaySettings;
@@ -622,8 +623,8 @@ fn nudge(world: &mut World, player_oid: i32, target: i32, ranged: bool) {
     } * 2.0;
     let angle = (f64::from(t.y) - f64::from(p.y)).atan2(f64::from(t.x) - f64::from(p.x));
     let (x1, y1) = (
-        (angle.cos() * distance) as i32,
-        (angle.sin() * distance) as i32,
+        (angle.cos() * distance).to_i32(),
+        (angle.sin() * distance).to_i32(),
     );
     let dest = if ranged {
         (p.x + x1, p.y + y1, p.z)

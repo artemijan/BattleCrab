@@ -11,6 +11,7 @@ use crate::game_loop::combat;
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::helpers::{self, send_sm_bare_to_client, send_sm_to_client, send_to_client};
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::social::{CoupleAskNext, MultiSocial};
 use data::model::components::space::Position;
@@ -30,7 +31,7 @@ fn bad_location(world: &World, a: i32, b: i32) -> bool {
     let (Some(pa), Some(pb)) = (position(world, a), position(world, b)) else {
         return true;
     };
-    let distance = pa.distance_2d(&pb) as i32;
+    let distance = pa.distance_2d(&pb).to_i32();
     !(MIN_DISTANCE..=MAX_DISTANCE).contains(&distance) || a == b
 }
 

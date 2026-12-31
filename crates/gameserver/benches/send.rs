@@ -16,6 +16,7 @@
 //!
 //! Run: `cargo bench -p gameserver --bench send`. It needs two open files per
 //! client; raise `ulimit -n` if connecting fails.
+use commons::number::ToNumber;
 use std::io::Write;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -45,7 +46,7 @@ struct Case {
 
 fn case(clients: usize, spread: bool) -> Case {
     // `mass_pvp`: 160, 457 and 745 packets a second to each player.
-    let packets = (clients as u32 * 15).div_ceil(100);
+    let packets = (clients.to_u32() * 15).div_ceil(100);
     let alone = if spread { packets / 2 } else { 0 };
     Case {
         clients,

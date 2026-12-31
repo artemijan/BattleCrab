@@ -11,7 +11,7 @@
 //! them unchecked; a level past the table throws there, and answers 0 here.
 
 use crate::xml;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use quick_xml::events::Event;
 use tracing::info;
 
@@ -53,7 +53,7 @@ impl ClanLevelData {
                     let exp = xml::attr_i32(&e, "exp").unwrap_or(0);
                     let common = xml::attr_i32(&e, "commonMembers").unwrap_or(0);
                     let elite = xml::attr_i32(&e, "eliteMembers").unwrap_or(0);
-                    if !(0..EXPECTED_CLAN_LEVEL_DATA as i32).contains(&level) {
+                    if !(0..EXPECTED_CLAN_LEVEL_DATA.to_i32()).contains(&level) {
                         continue;
                     }
                     d.max_level = d.max_level.max(level);

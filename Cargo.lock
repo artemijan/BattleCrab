@@ -1414,6 +1414,7 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 name = "entities"
 version = "0.1.0"
 dependencies = [
+ "commons",
  "migration",
  "sea-orm",
  "tokio",
@@ -1680,6 +1681,7 @@ dependencies = [
 name = "geo"
 version = "0.1.0"
 dependencies = [
+ "commons",
  "data",
  "memmap2",
  "rustc-hash 2.1.5",

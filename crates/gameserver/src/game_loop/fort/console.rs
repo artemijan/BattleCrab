@@ -10,7 +10,7 @@ use crate::game_loop::helpers::{send_action_failed, send_to_client};
 use crate::game_loop::npc::{self, teleporter};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::config::feature::FortFee;
 use data::item_data::ADENA_ID;
 use data::model::clan::{CL_VIEW_WAREHOUSE, CS_DISMISS, CS_OPEN_DOOR, CS_SET_FUNCTIONS};
@@ -709,7 +709,7 @@ fn support_page(world: &World, talk: Talk) {
         0 => "fortress/foreman-nac.htm".to_string(),
         n => format!("fortress/support{n}.htm"),
     };
-    let mp = (mana(world, talk.npc) as i32).to_string();
+    let mp = mana(world, talk.npc).to_i32().to_string();
     send_page(world, talk, &page, &[("%mp%", mp)]);
 }
 
@@ -747,7 +747,7 @@ fn support(world: &mut World, talk: Talk, args: &[&str]) {
     } else {
         "fortress/support-no_mana.htm"
     };
-    let mp = (mana(world, talk.npc) as i32).to_string();
+    let mp = mana(world, talk.npc).to_i32().to_string();
     send_page(world, talk, page, &[("%mp%", mp)]);
 }
 

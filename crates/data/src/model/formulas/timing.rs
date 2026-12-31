@@ -5,6 +5,7 @@ use crate::GameData;
 use crate::model::Player;
 use crate::model::skill::Skill;
 use crate::model::stats::{BaseStat, Stat};
+use commons::number::ToNumber;
 
 /// `Formulas.SKILL_LAUNCH_TIME` — the floor on the launch→finish phase.
 const SKILL_LAUNCH_TIME_MS: f64 = 500.0;
@@ -133,9 +134,9 @@ pub fn calc_atk_spd(
     skill_time: f64,
 ) -> i32 {
     if skill.magic_type == 1 {
-        (skill_time / f64::from(combat.m_atk_spd.max(1)) * 333.0) as i32
+        (skill_time / f64::from(combat.m_atk_spd.max(1)) * 333.0).to_i32()
     } else {
-        (skill_time / f64::from(combat.p_atk_spd.max(1)) * 300.0) as i32
+        (skill_time / f64::from(combat.p_atk_spd.max(1)) * 300.0).to_i32()
     }
 }
 
@@ -180,13 +181,15 @@ pub fn calc_cast_times(
     // cancel term does not scale either: `calcSkillTimeFactor` returns 1 for a
     // channeling skill, which this comment used to claim the opposite of.
     if skill.operate_type == crate::model::skill::target::OperateType::Channeling {
-        let hit = (f64::from(skill.hit_time) - cancel).max(0.0) as i32;
+        let hit = (f64::from(skill.hit_time) - cancel).max(0.0).to_i32();
         let cool = calc_atk_spd(combat, skill, f64::from(skill.cool_time));
         return (hit, 2866, cool);
     }
-    let hit = (f64::from(skill.hit_time) / factor - cancel).max(0.0) as i32;
+    let hit = (f64::from(skill.hit_time) / factor - cancel)
+        .max(0.0)
+        .to_i32();
     let cool = calc_atk_spd(combat, skill, f64::from(skill.cool_time));
-    (hit, cancel as i32, cool)
+    (hit, cancel.to_i32(), cool)
 }
 
 /// `Formulas.calculateTimeBetweenAttacks`: full swing period in ms.
@@ -219,7 +222,7 @@ pub fn calculate_time_to_hit(
         _ if two_handed => 0.735,
         _ => 0.644,
     };
-    (f64::from(total_attack_time) * fraction) as i32
+    (f64::from(total_attack_time) * fraction).to_i32()
 }
 
 #[cfg(test)]

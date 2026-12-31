@@ -27,7 +27,7 @@ use crate::game_loop::combat::target;
 use crate::game_loop::community_board;
 use crate::game_loop::helpers::{format_amount, send_to_client};
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::npc_data::{DropHolder, NpcTemplate};
 use network::server_packets;
 use std::fmt::Write as _;
@@ -69,7 +69,7 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
         "%hpGauge%",
         &gauge(
             250,
-            vitals.cur_hp as i64,
+            vitals.cur_hp.to_i64(),
             i64::from(vitals.max_hp),
             GaugeKind::Hp,
         ),
@@ -78,7 +78,7 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
         "%mpGauge%",
         &gauge(
             250,
-            vitals.cur_mp as i64,
+            vitals.cur_mp.to_i64(),
             i64::from(vitals.max_mp),
             GaugeKind::Mp,
         ),
@@ -86,16 +86,16 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     set("%respawn%", &respawn_text(npc));
     set("%atktype%", &attack_type_name(t));
     set("%atkrange%", &stats.atk_range.to_string());
-    set("%patk%", &(stats.p_atk as i64).to_string());
-    set("%pdef%", &(stats.p_def as i64).to_string());
-    set("%matk%", &(stats.m_atk as i64).to_string());
-    set("%mdef%", &(stats.m_def as i64).to_string());
+    set("%patk%", &stats.p_atk.to_i64().to_string());
+    set("%pdef%", &stats.p_def.to_i64().to_string());
+    set("%matk%", &stats.m_atk.to_i64().to_string());
+    set("%mdef%", &stats.m_def.to_i64().to_string());
     set("%atkspd%", &stats.p_atk_spd.to_string());
     set("%castspd%", &stats.m_atk_spd.to_string());
-    set("%critrate%", &(stats.crit_hit as i64).to_string());
+    set("%critrate%", &stats.crit_hit.to_i64().to_string());
     set("%evasion%", &stats.evasion.to_string());
     set("%accuracy%", &stats.accuracy.to_string());
-    set("%speed%", &(speeds.move_speed() as i64).to_string());
+    set("%speed%", &speeds.move_speed().to_i64().to_string());
     let (ele_atk, ele_atk_value, ele_def) =
         crate::game_loop::skills::effects::damage::element_readout(world, npc_object_id);
     set("%attributeatktype%", ele_atk);
@@ -233,7 +233,8 @@ fn send_aggro_list_view(world: &World, client_id: u32, npc_object_id: i32) {
                  <tr><td width=110>{name}</td>\
                  <td width=60 align=center>{}</td>\
                  <td width=60 align=center>{}</td></tr></table>",
-                info.hate as i64, info.damage as i64
+                info.hate.to_i64(),
+                info.damage.to_i64()
             );
         }
     }
@@ -369,13 +370,13 @@ fn send_npc_drop_list(
     // Java's arithmetic, a negative page included: `start` is 0 unless the
     // page is positive, and `end` runs from the page itself, so page -1 shows
     // nothing.
-    let page = page_value.min(pages as i32 - 1);
-    let per_page = DROP_LIST_ITEMS_PER_PAGE as i32;
+    let page = page_value.min(pages.to_i32() - 1);
+    let per_page = DROP_LIST_ITEMS_PER_PAGE.to_i32();
     let first = page.saturating_mul(per_page);
     let start = first.to_usize();
     let end = first
         .saturating_add(per_page)
-        .clamp(0, drop_list.len() as i32)
+        .clamp(0, drop_list.len().to_i32())
         .to_usize();
 
     // Two balanced columns, like Java (`leftHeight`/`rightHeight`).
@@ -396,8 +397,8 @@ fn send_npc_drop_list(
             .get(d.item_id)
             .map_or("Unknown item", |i| i.name.as_str());
 
-        let min = (d.min as f64 * rate_amount) as i64;
-        let max = (d.max as f64 * rate_amount) as i64;
+        let min = (d.min.to_f64() * rate_amount).to_i64();
+        let max = (d.max.to_f64() * rate_amount).to_i64();
         let amount = if min == max {
             format_amount(min)
         } else {
@@ -540,7 +541,7 @@ pub(crate) fn gauge(width: i64, current_value: i64, max: i64, kind: GaugeKind) -
     // A door has no MP: Java's `(long) (0.0 / 0 * width)` is NaN cast to 0,
     // and the label still reads `0 / 0`.
     let fill = if max > 0 {
-        ((current as f64 / max as f64) * width as f64) as i64
+        ((current.to_f64() / max.to_f64()) * width.to_f64()).to_i64()
     } else {
         0
     };

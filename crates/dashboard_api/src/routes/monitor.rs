@@ -8,6 +8,7 @@
 //! All of them answer 503 when monitoring is off (`MonitorTargets` empty, or
 //! `metrics.db` would not open), so the SPA can tell "disabled" from "broken".
 
+use commons::number::ToNumber;
 use std::sync::Arc;
 
 use axum::extract::{Query, State};
@@ -113,7 +114,7 @@ fn window(q: &RangeQuery, now: i64, retention_days: u64) -> ApiResult<Window> {
     }
     // A day past retention, so "the whole retained week" is always a valid
     // request whatever the clock skew; anything beyond is a client bug.
-    let max_range = (retention_days as i64 + 1) * 86_400_000;
+    let max_range = (retention_days.to_i64() + 1) * 86_400_000;
     if to - from > max_range {
         return Err(ApiError::BadRequest(format!(
             "range is limited to {} days",

@@ -6,7 +6,7 @@
 
 use crate::xml;
 use crate::xml::attr_i32_trimmed as attr_i32;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use quick_xml::events::{BytesStart, Event};
 use tracing::info;
 

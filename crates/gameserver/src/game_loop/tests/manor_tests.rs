@@ -7,6 +7,7 @@ use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::manor::advance_manor_mode;
 use crate::game_loop::siege::treasury::{add_to_treasury_no_tax, treasury};
+use commons::number::ToNumber;
 
 use data::item_data::ADENA_ID;
 use data::manor_data::Seed;
@@ -1376,7 +1377,7 @@ fn buy_seeds(world: &mut World, lines: &[(i32, i64)]) {
 /// A `RequestProcureCropList` body: `count, [objectId, cropId, manorId, count]*`.
 fn procure_body(lines: &[(i32, i32, i32, i64)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
-    w.write_i32(lines.len() as i32);
+    w.write_i32(lines.len().to_i32());
     for &(object_id, crop_id, manor_id, count) in lines {
         w.write_i32(object_id);
         w.write_i32(crop_id);

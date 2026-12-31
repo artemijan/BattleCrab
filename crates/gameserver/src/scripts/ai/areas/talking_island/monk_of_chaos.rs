@@ -4,6 +4,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
+use commons::number::ToNumber;
 use data::skill_tree::AcquireSkillType;
 
 const MONK_OF_CHAOS: i32 = 33880;
@@ -75,7 +76,11 @@ impl QuestScript for MonkOfChaos {
                 } else {
                     acquire::REVELATION_VARS
                 };
-                let count = vars.iter().filter(|v| ctx.player_var_int(v, 0) > 0).count() as i64;
+                let count = vars
+                    .iter()
+                    .filter(|v| ctx.player_var_int(v, 0) > 0)
+                    .count()
+                    .to_i64();
                 if ctx.player_level() < MIN_LEVEL
                     || !ctx.is_in_category("SIXTH_CLASS_GROUP")
                     || count == 0

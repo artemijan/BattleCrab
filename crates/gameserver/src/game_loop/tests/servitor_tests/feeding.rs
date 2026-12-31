@@ -319,6 +319,32 @@ fn a_dead_pet_takes_nothing() {
     assert_eq!(pet_item_count(&world, WOLF_FOOD), 0);
 }
 
+/// A load past the number limit is too heavy; it must not wrap into a light one.
+#[test]
+fn a_pet_refuses_a_load_past_the_number_limit() {
+    const HEAVY: i32 = 9669;
+    let (mut world, _db, _l) = servitor_world();
+    let (_pet_oid, _food_oid, mut rx) = pet_with_food(&mut world);
+    let mut heavy = world.data.item_data.get(WOLF_FOOD).unwrap().clone();
+    heavy.item_id = HEAVY;
+    heavy.weight = 2;
+    world.data.item_data.insert_for_test(heavy);
+    give_pet_item(&mut world, 7_200_002, HEAVY, 1);
+    give_item(&mut world, OWNER, 7_300_002, HEAVY, i64::MAX);
+    drain(&mut rx);
+    world.tick += 20;
+    crate::game_loop::servitor::handle_give_item_to_pet(
+        &mut world,
+        CID,
+        &item_count_body(7_300_002, i64::MAX),
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOUR_PET_CANNOT_CARRY_ANY_MORE_ITEMS_2
+    ));
+    assert_eq!(pet_item_count(&world, HEAVY), 1);
+}
+
 #[test]
 fn giving_to_the_pet_too_fast_says_so() {
     let (mut world, _db, _l) = servitor_world();

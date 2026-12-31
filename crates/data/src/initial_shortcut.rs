@@ -4,6 +4,7 @@
 //! Applied at character creation (`game_loop/client/lobby.rs`); persistence only —
 //! there's no in-world session to echo packets to at that point.
 
+use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
@@ -130,7 +131,7 @@ impl InitialShortcutData {
                                 MacroType::Text | MacroType::None => (0, 0),
                             };
                             let cmd = MacroCmd {
-                                entry: m.commands.len() as i32,
+                                entry: m.commands.len().to_i32(),
                                 kind,
                                 d1,
                                 d2,

@@ -2,6 +2,7 @@
 //! despawning and listing NPCs, and the scan/show-quests panels.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// `//list_spawns` lists the live spawns of an NPC named by its id, by its
 /// name (`NpcData.getTemplateByName`, GitHub #4) or by the GM's target. None
@@ -37,7 +38,7 @@ fn list_spawns_takes_an_id_a_name_or_the_target() {
     .into_iter()
     .enumerate()
     {
-        let npc_oid = NPC_OID + 61 + i as i32;
+        let npc_oid = NPC_OID + 61 + i.to_i32();
         add_test_npc(&mut world, npc_oid, npc_id, "Monster", 1, at.0, at.1, at.2);
         if target {
             set_target(&mut world, 1, 7205, Some(npc_oid));

@@ -4,6 +4,7 @@ use super::effect::Cx;
 use super::instance_id_set;
 use crate::model::skill;
 use crate::model::stats::{Stat, StatModifierType};
+use commons::number::ToNumber;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx {
@@ -100,7 +101,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TeleportToPlayer" => vec![skill::effects::SkillEffect::TeleportToPlayer],
         "CallTargetParty" => vec![skill::effects::SkillEffect::CallTargetParty],
         "GiveItemByExp" => vec![skill::effects::SkillEffect::GiveItemByExp {
-            exp: param("exp").unwrap_or(0.0) as i64,
+            exp: param("exp").unwrap_or(0.0).to_i64(),
             item_id: cx.int_param("itemId", 0),
         }],
         "CreateItem" => vec![skill::effects::SkillEffect::CreateItem {
@@ -124,9 +125,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // Pet food (Wolf Food 2048, etc.). Without this arm the
         // food item was consumed and restored nothing.
         "Feed" => vec![skill::effects::SkillEffect::Feed {
-            normal: param("normal").unwrap_or(0.0) as i32,
-            ride: param("ride").unwrap_or(0.0) as i32,
-            wyvern: param("wyvern").unwrap_or(0.0) as i32,
+            normal: param("normal").unwrap_or(0.0).to_i32(),
+            ride: param("ride").unwrap_or(0.0).to_i32(),
+            wyvern: param("wyvern").unwrap_or(0.0).to_i32(),
         }],
         "Resurrection" => {
             vec![skill::effects::SkillEffect::Resurrection {
@@ -139,19 +140,19 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "ResurrectionSpecial" => {
             let instance_ids = instance_id_set(params, level);
             vec![skill::effects::SkillEffect::ResurrectionSpecial {
-                power: param("power").unwrap_or(0.0) as i32,
-                hp_percent: param("hpPercent").unwrap_or(0.0) as i32,
-                mp_percent: param("mpPercent").unwrap_or(0.0) as i32,
-                cp_percent: param("cpPercent").unwrap_or(0.0) as i32,
+                power: param("power").unwrap_or(0.0).to_i32(),
+                hp_percent: param("hpPercent").unwrap_or(0.0).to_i32(),
+                mp_percent: param("mpPercent").unwrap_or(0.0).to_i32(),
+                cp_percent: param("cpPercent").unwrap_or(0.0).to_i32(),
                 instance_ids,
             }]
         }
         "Restoration" => match (param("itemId"), param("itemCount")) {
             (Some(item_id), Some(item_count)) => {
                 vec![skill::effects::SkillEffect::GiveItem {
-                    item_id: item_id as i32,
-                    item_count: item_count as i64,
-                    item_enchant_level: param("itemEnchantmentLevel").unwrap_or(0.0) as i32,
+                    item_id: item_id.to_i32(),
+                    item_count: item_count.to_i64(),
+                    item_enchant_level: param("itemEnchantmentLevel").unwrap_or(0.0).to_i32(),
                 }]
             }
             _ => Vec::new(),

@@ -9,6 +9,7 @@ use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::combat::{AttackState, Intent};
 use data::model::components::space::Movement;
@@ -587,8 +588,8 @@ fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
         degrees -= 360.0;
     }
     let radians = degrees.to_radians();
-    let x = (f64::from(to.x) + 25.0 * radians.cos()) as i32;
-    let y = (f64::from(to.y) + 25.0 * radians.sin()) as i32;
+    let x = (f64::from(to.x) + 25.0 * radians.cos()).to_i32();
+    let y = (f64::from(to.y) + 25.0 * radians.sin()).to_i32();
     let dest = world
         .geo_of(caster_oid)
         .get_valid_location(from.x, from.y, from.z, x, y, to.z);

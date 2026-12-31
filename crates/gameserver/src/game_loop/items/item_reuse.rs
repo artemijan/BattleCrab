@@ -4,11 +4,12 @@
 //! casts keep their own reuse besides (`skills::cast::reuse`).
 
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::skills::{ItemReuse, ItemReuses};
 use network::server_packets::{self as sp, SmParam, sm_ids};
 
 fn remaining(world: &World, stamp: &ItemReuse) -> i64 {
-    stamp.until_tick.saturating_sub(world.tick) as i64 * 100
+    stamp.until_tick.saturating_sub(world.tick).to_i64() * 100
 }
 
 /// Java `getItemRemainingReuseTime(itemObjId)`: ms left, 0 when none.
@@ -90,9 +91,9 @@ pub(crate) fn send_remaining_message(
     name: SmParam,
     remaining_ms: i64,
 ) {
-    let hours = (remaining_ms / 3_600_000) as i32;
-    let minutes = ((remaining_ms % 3_600_000) / 60_000) as i32;
-    let seconds = ((remaining_ms / 1000) % 60) as i32;
+    let hours = (remaining_ms / 3_600_000).to_i32();
+    let minutes = ((remaining_ms % 3_600_000) / 60_000).to_i32();
+    let seconds = ((remaining_ms / 1000) % 60).to_i32();
     let (id, params) = if hours > 0 {
         (
             sm_ids::THERE_ARE_S2_HR_S3_MIN_AND_S4_SEC_REMAINING_IN_S1_S_RE_USE_TIME,

@@ -18,6 +18,7 @@ use crate::game_loop::moderation::bot_report;
 use crate::game_loop::skills::abnormal::buff_from;
 use crate::game_loop::skills::has_effect;
 use crate::game_loop::{helpers, skills};
+use commons::number::ToNumber;
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
@@ -405,7 +406,7 @@ fn gain_vitality(world: &mut World, player_oid: i32, amount: f64) {
     use crate::game_loop::character::vitality;
     let points = (f64::from(vitality::vitality_points(world, player_oid)) + amount)
         .min(f64::from(data::model::MAX_VITALITY_POINTS));
-    vitality::set_vitality_points(world, player_oid, points as i32, true);
+    vitality::set_vitality_points(world, player_oid, points.to_i32(), true);
 }
 
 /// `ManaHealOverTime.onActionTime` — the mirror of the MP-drain arm of

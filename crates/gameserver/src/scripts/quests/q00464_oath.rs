@@ -7,6 +7,7 @@
 //! named the friend and swapped the books at any NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use commons::number::ToNumber;
 use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q00464_Oath";
@@ -100,7 +101,7 @@ impl QuestScript for Q00464Oath {
                 if ctx.quest_items_count(BOOK) == 0 {
                     return Some(ctx.no_quest_html());
                 }
-                let cond = 2 + ctx.roll(FRIENDS.len() as i32);
+                let cond = 2 + ctx.roll(FRIENDS.len().to_i32());
                 let &(npc, suffix, ..) = friend(cond)?;
                 ctx.set_var("npc", npc.to_string());
                 ctx.set_cond(cond, true);

@@ -31,6 +31,7 @@
 //! the port's entity is despawned, taking [`FallingDamage`] with it. So the
 //! two lifetimes already agree and there is no logout hook to write.
 
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components;
 use data::zone_data::ZoneKind;
@@ -138,7 +139,7 @@ pub(crate) fn is_falling(world: &mut World, object_id: i32, client_z: i32) -> bo
     else {
         return false;
     };
-    let delta_z = pos.z - client_z;
+    let delta_z = pos.z.saturating_sub(client_z);
 
     // Within the safe height: not a fall at all, and the latch clears.
     if delta_z <= safe_fall {
@@ -161,7 +162,7 @@ pub(crate) fn is_falling(world: &mut World, object_id: i32, client_z: i32) -> bo
         .get_component::<components::space::FallingDamage>(&object_id)
         .map_or(0, |f| f.damage);
     let damage = if existing == 0 {
-        calc_fall_dam(world, object_id, delta_z) as i32
+        calc_fall_dam(world, object_id, delta_z).to_i32()
     } else {
         existing
     };
@@ -274,7 +275,7 @@ pub(super) fn damage_self(world: &mut World, oid: i32, amount: f64) {
         world,
         oid,
         oid,
-        amount as i32,
+        amount.to_i32(),
         crate::game_loop::combat::DamageHit::default(),
     );
 }

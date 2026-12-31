@@ -22,7 +22,7 @@ use crate::game_loop::npc::{death::despawn_npc_by_oid, minions};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::space::position::pos_of;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const NPC_SHOUT: i32 = 23;
 const TOP_CENTER: i32 = 2;

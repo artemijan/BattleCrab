@@ -10,6 +10,7 @@ use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::items::ground_items;
 use crate::game_loop::stats::passive_skills;
 use crate::game_loop::{admin, npc};
+use commons::number::ToNumber;
 use commons::util::now_millis;
 
 const ZARICHE: i32 = 8190; // Demonic Sword Zariche
@@ -352,7 +353,7 @@ fn the_cursed_weapon_window_lists_and_locates() {
         .expect("the list packet");
     assert_eq!(
         i32::from_le_bytes([list[3], list[4], list[5], list[6]]),
-        world.cursed_weapons.len() as i32,
+        world.cursed_weapons.len().to_i32(),
         "every known cursed weapon is listed"
     );
 
@@ -959,14 +960,14 @@ fn cursed_weapon_moves_max_cp_and_gives_it_back() {
 
     let idx = wield(&mut world, AKAMANAH, PICKER_OID);
 
-    let expected = (3.0 * f64::from(base_cp) + 70.0) as i32;
+    let expected = (3.0 * f64::from(base_cp) + 70.0).to_i32();
     let cursed_cp = pcp(&world, PICKER_OID).max_cp;
     assert_eq!(
         cursed_cp, expected,
         "the skill pumps MaxCp ×3 +70 the moment the weapon is taken"
     );
     assert_eq!(
-        pcp(&world, PICKER_OID).cur_cp as i32,
+        pcp(&world, PICKER_OID).cur_cp.to_i32(),
         cursed_cp,
         "and Java's `setCurrentCp(getMaxCp())` fills the grown bar"
     );
@@ -979,7 +980,7 @@ fn cursed_weapon_moves_max_cp_and_gives_it_back() {
         "losing the weapon takes the whole pump back with it"
     );
     assert!(
-        pcp(&world, PICKER_OID).cur_cp as i32 <= base_cp,
+        pcp(&world, PICKER_OID).cur_cp.to_i32() <= base_cp,
         "and the current value is clamped into the shrunk bar"
     );
 }
@@ -1036,7 +1037,7 @@ fn enter_world_scrubs_a_cursed_skill_with_no_curse_behind_it() {
     passive_skills::refresh_conditioned_passives(&mut world, PICKER_OID);
     assert_eq!(
         pcp(&world, PICKER_OID).max_cp,
-        (3.0 * f64::from(base_cp) + 70.0) as i32,
+        (3.0 * f64::from(base_cp) + 70.0).to_i32(),
         "the stale row really does re-arm the cursed CP pump"
     );
     assert!(

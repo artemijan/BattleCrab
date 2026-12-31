@@ -421,7 +421,11 @@ fn parse_str(
                                 // `(long) set.getDouble("exp")`: every species'
                                 // top rows carry a fraction (`35216482660.8`),
                                 // which an integer parse read as 0.
-                                "exp" => row.exp = val.parse::<f64>().map_or(0, |v| v as i64),
+                                "exp" => {
+                                    row.exp = val
+                                        .parse::<f64>()
+                                        .map_or(0, commons::number::ToNumber::to_i64);
+                                }
                                 "speed_on_ride" => {
                                     row.ride_walk_spd = ride[0];
                                     row.ride_run_spd = ride[1];

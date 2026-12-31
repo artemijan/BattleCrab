@@ -11,7 +11,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::space::Position;
 use data::model::npc::Npc;
 use data::model::ticks::ms_to_ticks;
@@ -334,7 +334,7 @@ const GUARD_WALK_MAX_TICKS: u64 = 450;
 /// NPC-anchored timer with no player, so it rides the scheduler directly like
 /// this module's other beats.
 pub(crate) fn arm_guard_walk(world: &mut World, npc_oid: i32) {
-    let span = (GUARD_WALK_MAX_TICKS - GUARD_WALK_MIN_TICKS) as i32;
+    let span = (GUARD_WALK_MAX_TICKS - GUARD_WALK_MIN_TICKS).to_i32();
     let delay = GUARD_WALK_MIN_TICKS + world.roll(span + 1).to_u64();
     world.scheduler.schedule(
         world.tick + delay,
@@ -359,8 +359,8 @@ pub(crate) fn handle_guard_random_walk(world: &mut World, npc_oid: i32) {
         let drift = world.cfg.npc.max_drift_range;
         let (rx, ry) = (world.roll(drift + 1), world.roll(drift + 1));
         let angle = f64::from(world.roll(360)).to_radians();
-        let dest_x = spawn.0 + (f64::from(rx) * angle.cos()) as i32;
-        let dest_y = spawn.1 + (f64::from(ry) * angle.sin()) as i32;
+        let dest_x = spawn.0 + (f64::from(rx) * angle.cos()).to_i32();
+        let dest_y = spawn.1 + (f64::from(ry) * angle.sin()).to_i32();
         let (vx, vy, vz) = world
             .geo_of(npc_oid)
             .get_valid_location(spawn.0, spawn.1, spawn.2, dest_x, dest_y, spawn.2);

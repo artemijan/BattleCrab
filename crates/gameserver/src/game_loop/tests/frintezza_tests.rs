@@ -1,6 +1,7 @@
 //! Frintezza (Last Imperial Tomb) slice 1: entry + the room-crawl status machine.
 
 use super::*;
+use commons::number::ToNumber;
 use std::collections::HashMap;
 
 use crate::game_loop::helpers::instance_of;
@@ -234,7 +235,7 @@ fn the_intro_freezes_players_then_spawns_the_ensemble_and_hands_control_back() {
         paralyzed(&world, 100),
         "players are frozen during the cinematic"
     );
-    let frintezza_oid = world.instances.get_var(iid, "frintezza") as i32;
+    let frintezza_oid = world.instances.get_var(iid, "frintezza").to_i32();
     assert!(
         frintezza_oid != 0
             && world
@@ -248,7 +249,7 @@ fn the_intro_freezes_players_then_spawns_the_ensemble_and_hands_control_back() {
     for step in 3..=20 {
         frintezza::intro::handle_intro_step(&mut world, iid, step);
     }
-    let scarlet = world.instances.get_var(iid, "activeScarlet") as i32;
+    let scarlet = world.instances.get_var(iid, "activeScarlet").to_i32();
     assert!(
         scarlet != 0
             && world
@@ -277,7 +278,7 @@ fn arena_with_scarlet(world: &mut World) -> (i32, i32, UnboundedReceiver<bytes::
     for step in 0..=20 {
         frintezza::intro::handle_intro_step(world, iid, step);
     }
-    let scarlet1 = world.instances.get_var(iid, "activeScarlet") as i32;
+    let scarlet1 = world.instances.get_var(iid, "activeScarlet").to_i32();
     (iid, scarlet1, rx)
 }
 
@@ -400,7 +401,7 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
         "and is gone"
     );
     frintezza::fight::handle_fight_step(&mut world, iid, camera + 7);
-    let scarlet2 = world.instances.get_var(iid, "activeScarlet") as i32;
+    let scarlet2 = world.instances.get_var(iid, "activeScarlet").to_i32();
     assert_ne!(scarlet2, scarlet1, "a new actor took the field");
     assert_eq!(
         npc_id_of(&world, scarlet2),
@@ -574,7 +575,7 @@ fn each_standing_portrait_emits_a_demon_capped_at_the_maximum() {
 fn a_downed_portrait_stops_feeding_demons() {
     let (mut world, _tx, _db, _l) = test_world();
     let (iid, _scarlet1, _arena_rx) = arena_with_scarlet(&mut world);
-    let portrait0 = world.instances.get_var(iid, "portrait0") as i32;
+    let portrait0 = world.instances.get_var(iid, "portrait0").to_i32();
 
     frintezza::fight::on_portrait_killed(&mut world, 100, portrait0);
     assert_eq!(
@@ -592,7 +593,7 @@ fn a_downed_portrait_stops_feeding_demons() {
 fn the_dewdrop_of_destruction_makes_a_portrait_suicide() {
     let (mut world, _tx, _db, _l) = test_world();
     let (iid, _scarlet1, _arena_rx) = arena_with_scarlet(&mut world);
-    let portrait0 = world.instances.get_var(iid, "portrait0") as i32;
+    let portrait0 = world.instances.get_var(iid, "portrait0").to_i32();
 
     // A normal skill seen does nothing; the Dewdrop (2276) seen kills it
     // (Java `onSkillSee`, whatever the cast's target).
@@ -704,9 +705,14 @@ fn killing_the_final_form_runs_the_finish_cinematic() {
     // Java's `DefaultFinishTime`, so the instance outlives the cinematic.
     world.cfg.general.instance_finish_time_min = 5;
     let (iid, _scarlet1, mut arena_rx) = arena_with_scarlet(&mut world);
-    let frintezza_oid = world.instances.get_var(iid, "frintezza") as i32;
+    let frintezza_oid = world.instances.get_var(iid, "frintezza").to_i32();
     let portraits: Vec<i32> = (0..4)
-        .map(|i| world.instances.get_var(iid, &format!("portrait{i}")) as i32)
+        .map(|i| {
+            world
+                .instances
+                .get_var(iid, &format!("portrait{i}"))
+                .to_i32()
+        })
         .collect();
     let demons = |world: &World| {
         [29050, 29051]
@@ -816,7 +822,7 @@ fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
             "{key} was spawned for the cinematic"
         );
     }
-    let overhead = world.instances.get_var(iid, "overheadDummy") as i32;
+    let overhead = world.instances.get_var(iid, "overheadDummy").to_i32();
 
     // INTRO_2's own two shots, both anchored on the overhead dummy. The second
     // is the order's witness: written `(…, 6500, 7000, 0, …)`, it must reach the

@@ -16,7 +16,7 @@
 
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::model::components::stats::Vitals;
 
 pub const TEMPLATE_ID: i32 = 200;

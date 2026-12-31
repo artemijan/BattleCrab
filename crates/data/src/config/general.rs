@@ -21,7 +21,7 @@
 //! re-deriving it, while prose keeps the unread count honest. Prefer prose.)
 
 use commons::config::PropertiesParser;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 /// `GlobalChat` / `TradeChat` — Java compares the raw string case-insensitively
 /// at every use, so an unrecognised value simply matches no branch and the
@@ -719,7 +719,7 @@ impl GeneralConfig {
             gm_give_special_aura_skills: p
                 .get_bool("GMGiveSpecialAuraSkills", d.gm_give_special_aura_skills),
             autodestroy_item_after: p.get_int("AutoDestroyDroppedItemAfter", 0).to_u64(),
-            herb_auto_destroy_time: p.get_int("AutoDestroyHerbTime", 60).to_u64(),
+            herb_auto_destroy_time: u64::from(p.get_number::<u32>("AutoDestroyHerbTime", 60)),
             destroy_dropped_player_item: p
                 .get_bool("DestroyPlayerDroppedItem", d.destroy_dropped_player_item),
             destroy_equipable_player_item: p

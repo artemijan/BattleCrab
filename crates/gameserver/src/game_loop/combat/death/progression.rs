@@ -2,6 +2,7 @@ use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::enchant_sub_level;
+use commons::number::ToNumber;
 use data::model::components;
 use data::npc_data::NpcTemplate;
 
@@ -149,7 +150,7 @@ pub(crate) fn add_exp_and_sp(
     add_exp *= owner_ratio;
     add_sp *= owner_ratio;
 
-    let (exp, sp) = (add_exp.round() as i64, add_sp.round() as i64);
+    let (exp, sp) = (add_exp.round().to_i64(), add_sp.round().to_i64());
 
     // `PlayableStat.addExp`: `.expoff`'s listener terminates the gain before
     // anything else hears of it.
@@ -169,7 +170,7 @@ pub(crate) fn add_exp_and_sp(
             return;
         };
         if exp_added {
-            p.exp = (p.exp + exp.max(0)).min(cap);
+            p.exp = p.exp.saturating_add(exp.max(0)).min(cap);
         }
         // `PlayableStat.addSp`: false for a negative amount or at `MAX_SP`;
         // a gain that would cross it is trimmed to land exactly on it. A
@@ -203,9 +204,9 @@ pub(crate) fn add_exp_and_sp(
             sm_ids::YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4,
             &[
                 SmParam::Long(exp),
-                SmParam::Long((add_exp - base_exp).round() as i64),
+                SmParam::Long((add_exp - base_exp).round().to_i64()),
                 SmParam::Long(sp),
-                SmParam::Long((add_sp - base_sp).round() as i64),
+                SmParam::Long((add_sp - base_sp).round().to_i64()),
             ],
         );
     }
@@ -285,10 +286,11 @@ pub(crate) fn add_exp(world: &mut World, player_oid: i32, value: i64) {
             return;
         };
         // `(getExp() + amount) < 0` changes nothing.
-        if p.exp + value < 0 {
+        let sum = p.exp.saturating_add(value);
+        if sum < 0 {
             return;
         }
-        p.exp = (p.exp + value).min(cap.max(p.exp));
+        p.exp = sum.min(cap.max(p.exp));
         (p.level, p.exp)
     };
     reduce_karma_for_exp(world, player_oid, value);
@@ -333,7 +335,7 @@ fn reduce_karma_for_exp(world: &mut World, player_oid: i32, exp: i64) {
     {
         return;
     }
-    let karma_lost = calculate_karma_lost(world, level, exp as f64);
+    let karma_lost = calculate_karma_lost(world, level, exp.to_f64());
     if karma_lost <= 0 {
         return;
     }
@@ -379,7 +381,7 @@ pub(crate) fn calculate_karma_lost(world: &World, level: i32, final_exp: f64) ->
     } else {
         final_exp.abs()
     };
-    ((scaled / mul) / 30.0) as i32
+    ((scaled / mul) / 30.0).to_i32()
 }
 
 /// Java `PlayerStat.removeExpAndSp(exp, sp, sendMessage)`: `removeExp` when
@@ -583,11 +585,12 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level
             .unwrap_or_default();
         vitals.max_hp =
             data::model::max_vitals::calc_max_hp(data, &t, base, p.level, Some(inventory), mods)
-                as i32;
+                .to_i32();
         vitals.max_mp =
             data::model::max_vitals::calc_max_mp(data, &t, base, p.level, Some(inventory), mods)
-                as i32;
-        pvitals.max_cp = data::model::max_vitals::calc_max_cp(data, &t, base, p.level, mods) as i32;
+                .to_i32();
+        pvitals.max_cp =
+            data::model::max_vitals::calc_max_cp(data, &t, base, p.level, mods).to_i32();
         if leveled_up && refill_hp_mp {
             vitals.cur_hp = f64::from(vitals.max_hp);
             vitals.cur_mp = f64::from(vitals.max_mp);
@@ -649,17 +652,17 @@ fn apply_level(world: &mut World, player_oid: i32, new_level: i32, via_add_level
                 (server_packets::status_update_type::MAX_HP, vitals.max_hp),
                 (
                     server_packets::status_update_type::CUR_HP,
-                    vitals.cur_hp as i32,
+                    vitals.cur_hp.to_i32(),
                 ),
                 (server_packets::status_update_type::MAX_MP, vitals.max_mp),
                 (
                     server_packets::status_update_type::CUR_MP,
-                    vitals.cur_mp as i32,
+                    vitals.cur_mp.to_i32(),
                 ),
                 (server_packets::status_update_type::MAX_CP, pvitals.max_cp),
                 (
                     server_packets::status_update_type::CUR_CP,
-                    pvitals.cur_cp as i32,
+                    pvitals.cur_cp.to_i32(),
                 ),
             ],
         ),

@@ -4,6 +4,7 @@ use super::monster_race_tests::race_world_db;
 use super::*;
 use crate::game_loop::activities::monster_race;
 use crate::game_loop::character::inventory;
+use commons::number::ToNumber;
 use data::model::monster_race::{HistoryInfo, RaceState};
 use network::server_packets::{opcodes, sm_ids};
 
@@ -24,7 +25,7 @@ fn the_winning_lane_is_the_fastest_monsters_index_plus_one() {
         .collect();
     let best = *totals.iter().max().unwrap();
     let index = totals.iter().rposition(|&t| t == best).unwrap();
-    assert_eq!(world.monster_race.first, (index as i32 + 1, best));
+    assert_eq!(world.monster_race.first, (index.to_i32() + 1, best));
 }
 
 /// The race track hears the race through system messages (816, 824, …) and

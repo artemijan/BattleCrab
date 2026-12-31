@@ -100,6 +100,13 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         return;
     }
 
+    // Not Java: a keyboard step or a click past 3000 units takes the z as it
+    // was sent, so a forged one would put the player there.
+    if !reported::in_world((pkt.target_x, pkt.target_y, pkt.target_z)) {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+
     // "Check if target location is obstructed."
     if world.path_finding > 0 && {
         let geo = world.geo_of(object_id);
@@ -458,7 +465,7 @@ pub(crate) fn handle_validate_position(world: &mut World, client_id: u32, body: 
         if refused.is_none()
             && dz.abs() > 200.0
             && dz.abs() < 1500.0
-            && (pkt.z - client.z).abs() < 800
+            && (i64::from(pkt.z) - i64::from(client.z)).abs() < 800
         {
             // Plausible stairs/slope climb: trust the client's z.
             pos.z = pkt.z;

@@ -2,6 +2,7 @@
 //! terms that scale them, plus the force charges an energy attack spends.
 
 use super::*;
+use commons::number::ToNumber;
 
 /// Give `oid` a million HP, so that no hit under test meets the clamp.
 fn deep_pool(world: &mut World, oid: i32) {
@@ -699,6 +700,6 @@ fn a_half_failed_nuke_says_the_attack_failed() {
     assert!(has_sm(&out, server_packets::sm_ids::YOUR_ATTACK_HAS_FAILED));
     assert!(!has_sm(
         &out,
-        DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::ID as i16
+        DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::ID.to_i16()
     ));
 }

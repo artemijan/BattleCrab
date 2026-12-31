@@ -17,7 +17,7 @@ use crate::game_loop::helpers::{
 };
 use crate::game_loop::moderation::punishment;
 use crate::game_loop::net::broadcast;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::components::combat::Casting;
 use data::model::components::commerce::{ManufactureStore, RecipeBook};
@@ -247,7 +247,9 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
             .objects
             .get_component::<components::stats::StatModifiers>(&object_id)
         {
-            Some(mods) => data::model::stat_finalize::finalize(mods, stat, f64::from(base)) as i32,
+            Some(mods) => {
+                data::model::stat_finalize::finalize(mods, stat, f64::from(base)).to_i32()
+            }
             None => base,
         };
         (limit, len)
@@ -270,7 +272,7 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
         );
         return;
     }
-    if book_len as i32 >= limit {
+    if book_len.to_i32() >= limit {
         send(
             world,
             sm_ids::UP_TO_S1_RECIPES_CAN_BE_REGISTERED,
@@ -376,7 +378,7 @@ pub(crate) fn send_manage_list(world: &mut World, client_id: u32, oid: i32, is_d
         client_id,
         sp::recipe_shop_manage_list(
             oid,
-            inventory::adena(world, oid) as i32,
+            inventory::adena(world, oid).to_i32(),
             is_dwarven,
             &recipes,
             &store,
@@ -597,7 +599,7 @@ fn mp_gauge(world: &World, oid: i32) -> (i32, i32) {
     world
         .objects
         .get_component::<components::stats::Vitals>(&oid)
-        .map_or((0, 0), |v| (v.cur_mp as i32, v.max_mp))
+        .map_or((0, 0), |v| (v.cur_mp.to_i32(), v.max_mp))
 }
 
 // --- crafting --------------------------------------------------------------
@@ -862,7 +864,7 @@ pub(crate) fn handle_shop_make_item(
             ),
         )
     } else if product.count > 1 {
-        let count = SmParam::Int(product.count as i32);
+        let count = SmParam::Int(product.count.to_i32());
         (
             (
                 sm_ids::S3_S2_S_HAVE_BEEN_CREATED_FOR_C1_AT_THE_PRICE_OF_S4_ADENA,
@@ -949,14 +951,14 @@ fn stat_use_value(world: &World, oid: i32, stat: &str) -> i32 {
         .get_component::<components::stats::Vitals>(&oid);
     let player = world.objects.get_component::<data::model::Player>(&oid);
     match stat {
-        "CUR_HP" => vitals.map_or(0, |v| v.cur_hp as i32),
-        "CUR_MP" => vitals.map_or(0, |v| v.cur_mp as i32),
+        "CUR_HP" => vitals.map_or(0, |v| v.cur_hp.to_i32()),
+        "CUR_MP" => vitals.map_or(0, |v| v.cur_mp.to_i32()),
         "CUR_CP" => world
             .objects
             .get_component::<components::stats::PlayerVitals>(&oid)
-            .map_or(0, |v| v.cur_cp as i32),
-        // Java's `(int)` of the long, wrapping included.
-        "EXP" => player.map_or(0, |p| p.exp as i32),
+            .map_or(0, |v| v.cur_cp.to_i32()),
+        // Java's `(int)` of the long wraps; more than an `i32` stays the most.
+        "EXP" => player.map_or(0, |p| p.exp.to_i32()),
         "REPUTATION" => player.map_or(0, |p| p.reputation),
         _ => 0,
     }
@@ -1049,7 +1051,7 @@ fn spend_stat(world: &mut World, oid: i32, stat: &str, amount: f64) {
                 .objects
                 .get_component_mut::<components::stats::PlayerVitals>(&oid)
                 .map(|v| {
-                    v.cur_cp = (v.cur_cp - f64::from(amount as i32)).max(0.0);
+                    v.cur_cp = (v.cur_cp - f64::from(amount.to_i32())).max(0.0);
                     v.cur_cp
                 })
             else {
@@ -1058,10 +1060,10 @@ fn spend_stat(world: &mut World, oid: i32, stat: &str, amount: f64) {
             send_to_player(
                 world,
                 oid,
-                sp::status_update(oid, true, 0, &[(status_update_type::CUR_CP, cp as i32)]),
+                sp::status_update(oid, true, 0, &[(status_update_type::CUR_CP, cp.to_i32())]),
             );
         }
-        "EXP" => crate::game_loop::death::remove_exp_and_sp(world, oid, amount as i64, 0, false),
+        "EXP" => crate::game_loop::death::remove_exp_and_sp(world, oid, amount.to_i64(), 0, false),
         "REPUTATION" => {
             let Some(current) = world
                 .objects
@@ -1070,7 +1072,7 @@ fn spend_stat(world: &mut World, oid: i32, stat: &str, amount: f64) {
             else {
                 return;
             };
-            crate::game_loop::combat::pvp::set_reputation(world, oid, current - amount as i32);
+            crate::game_loop::combat::pvp::set_reputation(world, oid, current - amount.to_i32());
         }
         _ => {}
     }
@@ -1118,7 +1120,8 @@ fn offerings_are_legit(
                 .get(item.item_id)
                 .is_some_and(|t| t.trade_flags.destroyable)
                 && (!item.is_augmented() || allow_augment_destroy);
-            item.count >= count && destroyable
+            // A negative count would add to the stack when it is destroyed.
+            count > 0 && item.count >= count && destroyable
         })
     })
 }
@@ -1149,9 +1152,9 @@ fn take_offerings(
         inventory::send_inventory_update(world, player, &[change]);
         send_disappeared(world, client_id, item_id, count);
         let price = world.data.item_data.get(item_id).map_or(0, |t| t.price);
-        worth += price * count;
+        worth = worth.saturating_add(price.saturating_mul(count));
     }
-    ((worth / recipe.max_offering) as f64 * recipe.max_offering_bonus)
+    ((worth / recipe.max_offering).to_f64() * recipe.max_offering_bonus)
         .min(recipe.max_offering_bonus)
 }
 

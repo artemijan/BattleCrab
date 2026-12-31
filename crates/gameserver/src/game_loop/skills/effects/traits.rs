@@ -3,6 +3,7 @@ use crate::game_loop::npc::npc_name_or_empty;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::skills::abnormal::find_buff;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::skills::Buffs;
 use data::model::components::stats::{AttackTraits, BaseStats};
 use data::model::formulas;
@@ -56,12 +57,15 @@ pub(crate) fn level_mod_of(world: &World, oid: i32) -> f64 {
 /// `getSTR()` & co. return for one (an NPC has no CHA or LUC, so 0).
 pub(crate) fn skill_crit_stat_bonus(world: &World, oid: i32) -> f64 {
     use data::model::stats::BaseStat;
-    let stat = BaseStat::from_java_ordinal(i32::from(crate::game_loop::helpers::stat_value(
-        world,
-        oid,
-        data::model::stats::Stat::StatBonusSkillCritical,
-        0.0,
-    ) as i8))
+    let stat = BaseStat::from_java_ordinal(i32::from(
+        crate::game_loop::helpers::stat_value(
+            world,
+            oid,
+            data::model::stats::Stat::StatBonusSkillCritical,
+            0.0,
+        )
+        .to_i8(),
+    ))
     .unwrap_or(BaseStat::Str);
     let value = match world.objects.get_component::<BaseStats>(&oid) {
         Some(b) => Some(b.get(stat)),
@@ -699,10 +703,10 @@ pub(crate) fn mp_consume_for(world: &World, caster_oid: i32, skill: &Skill) -> i
                 b.0.iter().filter(|x| x.slot == BuffSlot::Dance).count()
             });
         if dances > 0 {
-            mp_consume += dances as f64 * (f64::from(skill.mp_consume) / 2.0).ceil();
+            mp_consume += dances.to_f64() * (f64::from(skill.mp_consume) / 2.0).ceil();
         }
     }
-    (mp_consume * skill_rate(world, caster_oid, skill, RateKind::MpConsume)) as i32
+    (mp_consume * skill_rate(world, caster_oid, skill, RateKind::MpConsume)).to_i32()
 }
 
 /// Java `CreatureStat.getReuseTime(skill)` — the raw delay scaled by the
@@ -713,7 +717,7 @@ pub(crate) fn reuse_time_for(world: &World, caster_oid: i32, skill: &Skill) -> i
     if skill.static_reuse || skill.is_static() {
         return skill.reuse_delay;
     }
-    (f64::from(skill.reuse_delay) * skill_rate(world, caster_oid, skill, RateKind::Reuse)) as i32
+    (f64::from(skill.reuse_delay) * skill_rate(world, caster_oid, skill, RateKind::Reuse)).to_i32()
 }
 
 /// `getMpConsumeTypeValue` / `getReuseTypeValue`: the bearer's factor for the

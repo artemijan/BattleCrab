@@ -2,6 +2,7 @@
 //! gentler drop a monster kill can cause.
 
 use super::*;
+use commons::number::ToNumber;
 
 use crate::game_loop::character::inventory::get_inventory_items_oids;
 use data::item_data::template::ItemTemplate;
@@ -214,7 +215,7 @@ fn undroppable_items_stay_with_a_dying_pk() {
         ("a reskinned item", LOOT_ITEM + 5, true),
         ("a plain item", LOOT_ITEM + 6, false),
     ];
-    let oid_of = |i: usize| 0x6200_0000 + i as i32;
+    let oid_of = |i: usize| 0x6200_0000 + i.to_i32();
     for (i, (_, item_id, _)) in items.into_iter().enumerate() {
         give_item(&mut world, VICTIM, oid_of(i), item_id, 1);
     }

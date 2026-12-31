@@ -9,7 +9,7 @@ use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::time::MILLIS_PER_MINUTE;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::npc::Npc;
 use tracing::{error, info};
@@ -371,7 +371,7 @@ fn create_auction(world: &mut World, instance_id: i32, after: i64) -> i32 {
         return world.item_auctions.alloc_auction_id();
     };
     let sched = cfg.schedule;
-    let item = &cfg.items[world.draw(cfg.items.len() as i32).to_usize()];
+    let item = &cfg.items[world.draw(cfg.items.len().to_i32()).to_usize()];
     let (auction_item_id, length_min) = (item.auction_item_id, item.auction_length_min);
 
     let starting_time = data::model::item_auction::next_date(
@@ -867,7 +867,7 @@ fn build_info_packet(
     let highest = cur.highest_bid().map(|b| b.last_bid);
     w.write_i64(highest.unwrap_or_else(|| init_bid_of(world, current_id)));
     let time_remaining = if cur.state == AuctionState::Started {
-        ((cur.ending_time - commons::util::now_millis()).max(0) / 1000) as i32
+        ((cur.ending_time - commons::util::now_millis()).max(0) / 1000).to_i32()
     } else {
         0
     };
@@ -877,7 +877,7 @@ fn build_info_packet(
         && let Some(next) = world.item_auctions.auctions.get(&next_id)
     {
         w.write_i64(init_bid_of(world, next_id));
-        w.write_i32((next.starting_time / 1000) as i32);
+        w.write_i32((next.starting_time / 1000).to_i32());
         write_auction_item(world, &mut w, next_id);
     }
     w.into_bytes()

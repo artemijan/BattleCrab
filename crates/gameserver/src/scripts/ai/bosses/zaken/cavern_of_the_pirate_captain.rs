@@ -10,7 +10,7 @@
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 
 const PATHFINDER: i32 = 32713;
 const CANDLE: i32 = 32705;
@@ -150,7 +150,7 @@ impl QuestScript for CavernOfThePirateCaptain {
         let now = ctx.world.tick;
         if ctx.instance_param(world, READY) == 0 {
             ctx.set_instance_param(world, READY, 1);
-            ctx.set_instance_param(world, BEGUN, now as i64);
+            ctx.set_instance_param(world, BEGUN, now.to_i64());
             let room = ctx.roll(15);
             ctx.set_instance_param(world, ROOM, i64::from(room));
             for z in FLOORS {
@@ -162,7 +162,7 @@ impl QuestScript for CavernOfThePirateCaptain {
         let elapsed = now.saturating_sub(ctx.instance_param(world, BEGUN).to_u64()) / 10;
         let ends = ctx.world.instances.get(world).and_then(|i| i.end_tick);
         let left = ends.map_or(0, |end| end.saturating_sub(now) / 10);
-        ctx.send_ui_event(false, true, elapsed as i32, left as i32, ELAPSED_TIME);
+        ctx.send_ui_event(false, true, elapsed.to_i32(), left.to_i32(), ELAPSED_TIME);
     }
 
     fn on_instance_leave(&self, ctx: &mut QuestCtx, _world: i32) {
@@ -263,7 +263,7 @@ impl QuestScript for CavernOfThePirateCaptain {
         {
             return;
         }
-        let elapsed = ctx.world.tick as i64 - ctx.instance_param(world, BEGUN);
+        let elapsed = ctx.world.tick.to_i64() - ctx.instance_param(world, BEGUN);
         let jewel = VORPAL_JEWELS
             .iter()
             .find(|&&(minutes, ..)| elapsed <= minutes * TICKS_A_MINUTE);

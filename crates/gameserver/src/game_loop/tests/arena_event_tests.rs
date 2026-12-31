@@ -8,6 +8,7 @@ use crate::game_loop::helpers::{is_dead, player_var_int};
 use crate::game_loop::npc::{death::npc_do_die, spawn::spawn_npc_at};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::upkeep::global_vars;
+use commons::number::ToNumber;
 use data::model::components::player::LastFolkNpc;
 use data::model::event::{
     CeremonyPhase, CeremonyStep, Challenger, ColiseumFighter, ColiseumStep, KrateisClock,
@@ -92,7 +93,7 @@ pub(super) fn cube(n: i32) -> (World, i32, Vec<i32>, Vec<Rx>) {
     krateis_cube::start(&mut world);
     let (who, mut rx) = people(&mut world, n, 72, 88, CUBE);
     for (i, &oid) in who.iter().enumerate() {
-        press(&mut world, 1 + i as u32, oid, manager, "Register 1");
+        press(&mut world, 1 + i.to_u32(), oid, manager, "Register 1");
         drain(&mut rx[i]);
     }
     (world, manager, who, rx)
@@ -510,7 +511,7 @@ fn make_clan(world: &mut World, id: i32, members: &[i32], level: i32) {
 }
 
 fn join(world: &mut World, n: usize) {
-    for client in 1..=n as u32 {
+    for client in 1..=n.to_u32() {
         ceremony_of_chaos::handle_join(world, client);
     }
 }

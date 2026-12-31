@@ -43,6 +43,7 @@ use crate::game_loop::space::distance::collision_radius;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::Player;
 use data::model::components::space::{Position, RegionCell};
 use data::model::region::regions_adjacent;
@@ -273,7 +274,7 @@ fn sweep_radius(
 
     // `affected` counts the primary target when Range's filter took it.
     // PointBlank starts from zero because it never adds one.
-    let mut affected = out.len() as i32;
+    let mut affected = out.len().to_i32();
     for candidate in candidates(world, centre_oid) {
         // Already in `out` for Range; excluded by `forEachVisibleObjectInRange`
         // for PointBlank, whose reference object is the target.
@@ -607,7 +608,7 @@ fn sweep_summons(
         .into_iter()
         .chain(crate::game_loop::servitor::pet_of(world, owner));
 
-    let radius = |oid: i32| collision_radius(world, oid) as i32;
+    let radius = |oid: i32| collision_radius(world, oid).to_i32();
     let mut out = Vec::new();
     for summon in summons {
         if is_dead(world, summon) {
@@ -623,7 +624,7 @@ fn sweep_summons(
             continue;
         }
         out.push(summon);
-        if limit > 0 && out.len() as i32 >= limit {
+        if limit > 0 && out.len().to_i32() >= limit {
             break;
         }
     }
@@ -659,7 +660,7 @@ fn sweep_static_objects(
     statics.extend(world.statics_visible_from(region));
     statics.retain(|&d| d != target_oid);
     for candidate in std::iter::once(target_oid).chain(statics) {
-        if limit > 0 && out.len() as i32 >= limit {
+        if limit > 0 && out.len().to_i32() >= limit {
             break;
         }
         if !is_static(candidate) || creature_dead(world, candidate) {
@@ -812,7 +813,9 @@ fn sweep_square(
     let width = skill.fan_range[3];
     // Java: `(int) Math.sqrt(len² + w²)` — the radius handed to the world
     // sweep, truncated.
-    let radius = f64::from((length * length) + (width * width)).sqrt() as i32;
+    let radius = f64::from((length * length) + (width * width))
+        .sqrt()
+        .to_i32();
     let rect_x = origin.x;
     let rect_y = origin.y - (width / 2);
     let heading = (f64::from(skill.fan_range[1]) + heading_to_degree(origin.heading)).to_radians();
@@ -821,8 +824,8 @@ fn sweep_square(
     sweep_shape(world, caster_oid, target_oid, skill, limit, radius, |pos| {
         let xp = f64::from(pos.x - origin.x);
         let yp = f64::from(pos.y - origin.y);
-        let xr = (f64::from(origin.x) + (xp * cos) - (yp * sin)) as i32;
-        let yr = (f64::from(origin.y) + (xp * sin) + (yp * cos)) as i32;
+        let xr = (f64::from(origin.x) + (xp * cos) - (yp * sin)).to_i32();
+        let yr = (f64::from(origin.y) + (xp * sin) + (yp * cos)).to_i32();
         xr > rect_x && xr < rect_x + length && yr > rect_y && yr < rect_y + width
     })
 }
@@ -857,7 +860,7 @@ fn sweep_shape(
             .filter(|&c| c != caster_oid),
     );
     for candidate in pool {
-        if limit > 0 && out.len() as i32 >= limit {
+        if limit > 0 && out.len().to_i32() >= limit {
             break;
         }
         if creature_dead(world, candidate) && (pb || !corpse_skill(skill)) {

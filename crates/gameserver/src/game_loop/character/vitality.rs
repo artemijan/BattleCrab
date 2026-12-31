@@ -26,6 +26,7 @@
 
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::social::PartyRef;
 use data::model::stats::Stat;
 use data::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
@@ -224,7 +225,7 @@ pub(crate) fn update_vitality_points(
     if (target - f64::from(current)).abs() <= 1e-6 {
         return false;
     }
-    set_vitality_points(world, object_id, target as i32, quiet)
+    set_vitality_points(world, object_id, target.to_i32(), quiet)
 }
 
 /// `Attackable.getVitalityPoints(level, exp, isBoss)` — what a kill costs, as a
@@ -255,7 +256,7 @@ pub(crate) fn kill_vitality_delta(
     };
     // Java: `Math.max((int) ((exp / divisor) * levelGap), 1)` — the int cast
     // truncates before the max, so any sub-1 result still costs 1 point.
-    let points = ((exp / divisor) * level_gap) as i32;
+    let points = ((exp / divisor) * level_gap).to_i32();
     -points.max(1)
 }
 

@@ -2,6 +2,7 @@
 //! starting items and shortcuts.
 
 use crate::game_loop::helpers::send_to_client;
+use commons::number::ToNumber;
 
 use super::INTRO_VIDEO_VAR;
 use crate::game_loop::session::ClientSession;
@@ -224,10 +225,10 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let stats = data::model::components::stats::BaseStats::from_template(template);
     let max_hp =
         data::model::max_vitals::calc_max_hp(&world.data, template, &stats, level, None, &no_mods)
-            as i32;
+            .to_i32();
     let max_mp =
         data::model::max_vitals::calc_max_mp(&world.data, template, &stats, level, None, &no_mods)
-            as i32;
+            .to_i32();
     // Initial skills for the class (Java: getAvailableSkills at its level).
     let skills = world.data.skill_trees.initial_skills(pkt.class_id);
     let items = resolve_initial_items(world, pkt.class_id);

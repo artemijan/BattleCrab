@@ -6,6 +6,7 @@
 
 use crate::fake_player_data::FakePlayerData;
 use crate::xml;
+use commons::number::ToNumber;
 use commons::util::parsed_or;
 use rustc_hash::FxHashMap;
 use std::str::FromStr;
@@ -1134,7 +1135,7 @@ fn parse_str(
                 if let (Some(t), Some(ty)) = (cur.as_mut(), attr_str(&e, "type"))
                     && let Ok(el) = ty.parse::<crate::model::stats::Element>()
                 {
-                    let v = attr_parse::<f64>(&e, "value").unwrap_or(0.0) as i32;
+                    let v = (attr_parse::<f64>(&e, "value").unwrap_or(0.0)).to_i32();
                     t.base_attack_element = Some((el, v));
                 }
             }
@@ -1364,7 +1365,7 @@ fn read_element_defence(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) 
         .enumerate()
     {
         if let Some(v) = attr_parse::<f64>(e, key) {
-            t.base_element_res[i] = v as i32;
+            t.base_element_res[i] = v.to_i32();
         }
     }
 }
@@ -1386,9 +1387,9 @@ fn read_base_attack(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) {
 /// `<mpReward value type ticks affects/>`.
 fn read_mp_reward(t: &mut NpcTemplate, e: &quick_xml::events::BytesStart) {
     t.mp_reward = Some(MpReward {
-        value: attr_parse::<f64>(e, "value").unwrap_or(0.0) as i32,
+        value: (attr_parse::<f64>(e, "value").unwrap_or(0.0)).to_i32(),
         percent: attr_str(e, "type").as_deref() == Some("PER"),
-        ticks: attr_parse::<f64>(e, "ticks").unwrap_or(0.0) as i32,
+        ticks: (attr_parse::<f64>(e, "ticks").unwrap_or(0.0)).to_i32(),
         party: attr_str(e, "affects").as_deref() == Some("PARTY"),
     });
 }

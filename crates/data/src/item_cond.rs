@@ -154,11 +154,13 @@ pub(crate) fn message_from(
     if let Some(text) = msg {
         return CondMessage::Text(text);
     }
-    let Some(id) = msg_id.and_then(decode_i32) else {
+    // A number that is no message id counts as no message, not as another one.
+    let id = msg_id.and_then(decode_i32).map(i16::try_from);
+    let Some(Ok(id)) = id else {
         return CondMessage::Silent;
     };
     CondMessage::Sm {
-        id: id as i16,
+        id,
         add_name: add_name.is_some() && id > 0,
     }
 }

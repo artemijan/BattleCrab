@@ -3,9 +3,10 @@
 //! so existing call sites keep working.
 
 use commons::network::{
-    Field::{I32, Str, U8},
+    Field::{Byte, I32, Str, U8},
     Opcode,
 };
+use commons::number::ToNumber;
 
 pub use commons::crypt::gs_link::{GS_STATIC_BLOWFISH_KEY, gs_decrypt, gs_encrypt};
 
@@ -16,7 +17,7 @@ use crate::session::SessionKey;
 pub fn init_ls(protocol_rev: i32, modulus_java_bytes: &[u8]) -> Vec<u8> {
     let mut w = 0x00_u8.writer();
     w.write_i32(protocol_rev);
-    w.write_i32(modulus_java_bytes.len() as i32);
+    w.write_i32(modulus_java_bytes.len().to_i32());
     w.write_bytes(modulus_java_bytes);
     w.into_bytes()
 }
@@ -30,7 +31,7 @@ pub fn login_server_fail(reason: u8) -> Vec<u8> {
 /// `AuthResponse`: assigned id + server name.
 #[must_use]
 pub fn auth_response(server_id: i32, server_name: &str) -> Vec<u8> {
-    0x02_u8.packet(&[U8(server_id.cast_unsigned() as u8), Str(server_name)])
+    0x02_u8.packet(&[Byte(server_id), Str(server_name)])
 }
 
 /// `PlayerAuthResponse`, with the session key the question was about behind

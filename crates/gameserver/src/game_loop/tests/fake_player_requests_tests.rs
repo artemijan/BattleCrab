@@ -8,6 +8,7 @@ use super::*;
 use crate::game_loop::combat::duel;
 use crate::game_loop::npc::fake_player;
 use crate::game_loop::scheduler::ScheduledTask;
+use commons::number::ToNumber;
 use data::NpcData;
 use network::server_packets::{SmParam, sm_ids};
 
@@ -159,7 +160,7 @@ fn a_fake_player_is_drawn_as_a_player() {
     assert_eq!(r.read_i32(), Some(EVI_OID));
     assert_eq!(r.read_string().as_deref(), Some("Evi"));
     let t = world.data.npc_data.get(EVI).unwrap().clone();
-    assert_eq!(r.read_i16(), Some(t.race.unwrap() as i16));
+    assert_eq!(r.read_i16(), Some(t.race.unwrap().to_i16()));
     assert_eq!(r.read_u8(), Some(1), "FEMALE");
     assert_eq!(
         r.read_i32(),

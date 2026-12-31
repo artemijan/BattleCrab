@@ -17,6 +17,7 @@
 //! other consumers (nothing in this Mobius version reads `ZoneId.NO_RESTART`
 //! after it's set), so the zone only tracks membership for now.
 
+use commons::number::ToNumber;
 use quick_xml::events::Event;
 use std::collections::HashMap;
 use tracing::info;
@@ -538,7 +539,7 @@ impl ZoneData {
             let (x1, x2, y1, y2) = zone.territory.bounds();
             for cx in (x1 >> ZONE_SHIFT)..=(x2 >> ZONE_SHIFT) {
                 for cy in (y1 >> ZONE_SHIFT)..=(y2 >> ZONE_SHIFT) {
-                    self.grid.entry((cx, cy)).or_default().push(i as u32);
+                    self.grid.entry((cx, cy)).or_default().push(i.to_u32());
                 }
             }
         }
@@ -653,8 +654,8 @@ impl ZoneData {
         let (mut best, mut max_distance) = (None, i64::MAX);
         for zn in zones {
             let distance = zn.territory.distance_to_zone_2d(x, y);
-            if (max_distance as f64) > distance {
-                max_distance = distance as i64;
+            if max_distance.to_f64() > distance {
+                max_distance = distance.to_i64();
                 best = Some(zn.castle_id);
             }
         }

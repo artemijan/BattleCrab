@@ -1685,6 +1685,16 @@ fn ask_auctioneer(world: &mut World, event: &str) -> Option<String> {
     script.on_event(&mut ctx, event)
 }
 
+/// A typed hall id past `i32` is no hall; cut to size it was Onyx Hall.
+#[test]
+fn a_hall_id_that_does_not_fit_is_no_hall() {
+    let mut world = two_bids_for_onyx();
+    let list = |id: i64| format!("listBidder id={id}");
+    let onyx = i64::from(ONYX);
+    assert!(ask_auctioneer(&mut world, &list(onyx)).is_some());
+    assert_eq!(ask_auctioneer(&mut world, &list(onyx + (1 << 32))), None);
+}
+
 /// **The auctions close Wednesday 11:00 and start Wednesday 19:00**, counted
 /// from the wall clock and not from boot; booting opens them at once over the
 /// free halls only.

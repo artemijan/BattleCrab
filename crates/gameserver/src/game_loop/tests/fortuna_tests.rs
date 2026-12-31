@@ -4,6 +4,7 @@ use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
 use crate::game_loop::testutils::story::{PLAYER, npc_here, open_chat, ti_world};
+use commons::number::ToNumber;
 use data::model::components::player::AdminFlags;
 
 const SCRIPT: &str = "Fortuna";
@@ -28,7 +29,7 @@ fn party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     world.cfg.general.instance_finish_time_min = 5;
     let p = game_loop::space::position::pos_of(&world, PLAYER).unwrap();
     for (i, &mate) in PARTY.iter().enumerate().skip(1) {
-        let _rx = ingame_player(&mut world, i as u32 + 1, mate, p.0, p.1, p.2);
+        let _rx = ingame_player(&mut world, i.to_u32() + 1, mate, p.0, p.1, p.2);
         set_level(&mut world, mate, 92);
     }
     for member in PARTY {
@@ -53,7 +54,7 @@ fn twenty_seven_waves_and_ron() {
     for (client, &member) in PARTY.iter().enumerate() {
         assert_eq!(instance_of(&world, member), id);
         game_loop::combat::death::teleport_player(&mut world, member, 42104, -175_320, -7974);
-        game_loop::death::handle_appearing(&mut world, client as u32 + 1);
+        game_loop::death::handle_appearing(&mut world, client.to_u32() + 1);
     }
     let mut quests = model::components::social::Quests::default();
     let qs = quests.0.entry(Q10304.to_string()).or_default();

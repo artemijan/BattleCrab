@@ -21,7 +21,7 @@ use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 /// Shared guard chain for the three attachment flows. `peace_sm` differs per
 /// packet in Java, so the caller supplies its trio of messages.
 use data::item_data::ADENA_ID;
@@ -94,16 +94,16 @@ fn inventory_has_room(world: &World, player: i32, message_id: i32) -> bool {
                 .items()
                 .iter()
                 .map(|it| {
-                    it.count
-                        * world
-                            .data
-                            .item_data
-                            .get(it.item_id)
-                            .map_or(0, |t| i64::from(t.weight))
+                    let unit = world
+                        .data
+                        .item_data
+                        .get(it.item_id)
+                        .map_or(0, |t| i64::from(t.weight));
+                    it.count.saturating_mul(unit)
                 })
-                .sum()
+                .fold(0, i64::saturating_add)
         });
-    crate::game_loop::stats::weight::validate_capacity(world, player, slots as i64)
+    crate::game_loop::stats::weight::validate_capacity(world, player, slots.to_i64())
         && crate::game_loop::stats::weight::validate_weight(world, player, weight)
 }
 

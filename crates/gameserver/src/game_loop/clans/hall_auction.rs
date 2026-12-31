@@ -22,6 +22,7 @@
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
 use data::model::clan_hall::{ClanHallBid, ClanHallType};
 use db::DbCommand;
@@ -487,7 +488,7 @@ pub(crate) fn send_overdue_reminder(world: &World, clan_id: i32, player_oid: i32
         player_oid,
         network::server_packets::system_message_with(
             network::server_packets::sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW,
-            &[commons::system_messages::SmParam::Int(lease as i32)],
+            &[commons::system_messages::SmParam::Int(lease.to_i32())],
         ),
     );
 }
@@ -543,7 +544,7 @@ pub(crate) fn handle_lease_check(world: &mut World, hall_id: i32) {
                 owner_id,
                 &network::server_packets::system_message_with(
                     network::server_packets::sm_ids::PAYMENT_FOR_YOUR_CLAN_HALL_HAS_NOT_BEEN_MADE_PLEASE_MAKE_PAYMENT_TO_YOUR_CLAN_WAREHOUSE_BY_S1_TOMORROW,
-                    &[commons::system_messages::SmParam::Int(lease as i32)],
+                    &[commons::system_messages::SmParam::Int(lease.to_i32())],
                 ),
             );
             schedule_lease_check(world, hall_id, DAY_MS);
@@ -642,7 +643,7 @@ fn arm_auction_start(world: &mut World) {
 
 /// Milliseconds until the auctions close (Java `getRemainingTime`).
 pub(crate) fn auction_remaining_millis(world: &World) -> i64 {
-    (world.auction_end_tick.saturating_sub(world.tick) * 100) as i64
+    (world.auction_end_tick.saturating_sub(world.tick) * 100).to_i64()
 }
 
 /// How many clans have a standing bid on a hall (Java `getBidCount`).

@@ -9,6 +9,7 @@ use super::{
     warn_err,
 };
 use crate::health::write_failed;
+use commons::number::ToNumber;
 use commons::util::now_millis;
 use data::model::rows::SkillBuffRow;
 use data::model::shortcut::Macro;
@@ -92,7 +93,8 @@ pub(crate) async fn create_checks(
         .filter(characters::Column::AccountName.eq(account))
         .count(db)
         .await
-        .unwrap_or(0) as i64;
+        .unwrap_or(0)
+        .to_i64();
     if max_characters > 0 && count >= i64::from(max_characters) {
         return Err(CreateResult::TooMany);
     }
@@ -113,8 +115,15 @@ pub(crate) async fn create_character(
         Err(refusal) => return refusal,
     };
 
-    let char_id = *next_id as i32;
-    *next_id += 1;
+    // The character takes an object id and each of its items the next one. None
+    // may go past the last there is: it would come out negative.
+    let item_count = data.items.len();
+    let Ok(last_id) = i32::try_from(*next_id + item_count.to_i64()) else {
+        error!("IdManager: Ran out of valid ids.");
+        return CreateResult::Fail;
+    };
+    let char_id = last_id - item_count.to_i32();
+    *next_id = i64::from(last_id) + 1;
     // Columns the template does not set keep their DDL defaults, exactly as the
     // old INSERT's column list did. `createDate` is SQLite's `date('now')`.
     let row = characters::ActiveModel {
@@ -146,7 +155,7 @@ pub(crate) async fn create_character(
         title: Set(Some(String::new())),
         accesslevel: Set(Some(0)),
         online: Set(Some(0)),
-        char_slot: Set(Some(count as i32)),
+        char_slot: Set(Some(count.to_i32())),
         last_access: Set(now_millis()),
         create_date: Set(today()),
         vitality_points: Set(data.vitality_points),
@@ -183,20 +192,18 @@ pub(crate) async fn create_character(
     // Initial equipment + starting adena. The item_id → object_id map feeds
     // ITEM shortcut resolution below (first occurrence wins, like Java
     // `getItemByItemId`).
-    let mut item_object_ids: rustc_hash::FxHashMap<i32, i64> = rustc_hash::FxHashMap::default();
-    for item in &data.items {
-        let item_object_id = *next_id;
-        *next_id += 1;
+    let mut item_object_ids: rustc_hash::FxHashMap<i32, i32> = rustc_hash::FxHashMap::default();
+    for (item, item_object_id) in data.items.iter().zip((char_id..=last_id).skip(1)) {
         item_object_ids
             .entry(item.item_id)
             .or_insert(item_object_id);
         let (loc, loc_data) = match item.paperdoll_index {
-            Some(slot) => ("PAPERDOLL", slot as i32),
+            Some(slot) => ("PAPERDOLL", slot.to_i32()),
             None => ("INVENTORY", 0),
         };
         let row = items::ActiveModel {
             owner_id: Set(Some(char_id)),
-            object_id: Set(item_object_id as i32),
+            object_id: Set(item_object_id),
             item_id: Set(Some(item.item_id)),
             count: Set(item.count),
             enchant_level: Set(Some(0)),
@@ -219,7 +226,7 @@ pub(crate) async fn create_character(
             // ITEM entries reference an item id; skip ones the new character
             // didn't actually receive (Java `continue`s).
             match item_object_ids.get(&sc.id) {
-                Some(&object_id) => object_id as i32,
+                Some(&object_id) => object_id,
                 None => continue,
             }
         } else {
@@ -602,7 +609,7 @@ async fn store_summons(tx: &DatabaseTransaction, s: &PlayerSaveData) {
     for (index, summon) in s.summons.iter().enumerate() {
         let row = character_summons::Model {
             owner_id: char_id,
-            summon_id: index as i32,
+            summon_id: index.to_i32(),
             summon_skill_id: summon.summon_skill_id,
             cur_hp: Some(summon.cur_hp),
             cur_mp: Some(summon.cur_mp),
@@ -627,7 +634,7 @@ async fn store_summons(tx: &DatabaseTransaction, s: &PlayerSaveData) {
                 skill_level: buff.skill_level,
                 skill_sub_level: 0,
                 remaining_time: buff.remaining_time_secs,
-                buff_index: i as i32 + 1,
+                buff_index: i.to_i32() + 1,
             };
             let _ = insert(tx, row).await;
         }
@@ -650,7 +657,7 @@ async fn store_summons(tx: &DatabaseTransaction, s: &PlayerSaveData) {
                 skill_level: buff.skill_level,
                 skill_sub_level: 0,
                 remaining_time: buff.remaining_time_secs,
-                buff_index: i as i32 + 1,
+                buff_index: i.to_i32() + 1,
             };
             let _ = insert(tx, row).await;
         }

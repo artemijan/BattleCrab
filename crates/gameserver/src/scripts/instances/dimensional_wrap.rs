@@ -19,7 +19,7 @@ use crate::game_loop::helpers::{is_dead, player_name_or_empty, send_sm_to_player
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use network::server_packets::{SmParam, npc_html_message, sm_ids};
 
 pub const TEMPLATE_ID: i32 = 250;
@@ -222,7 +222,7 @@ fn pay(ctx: &mut QuestCtx, world: i32, crystals: i64, chance: i64) {
         return;
     }
     let players = ctx.instance_players(world);
-    let each = crystals / players.len().max(1) as i64;
+    let each = crystals / players.len().max(1).to_i64();
     let short: Vec<i32> = players
         .iter()
         .copied()

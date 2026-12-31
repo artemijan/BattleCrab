@@ -56,7 +56,7 @@ impl HardwareInfo {
         let cpu_name = r.read_string()?;
         let cpu_speed = r.read_i32()?;
         // `readByte()`: Java's signed byte.
-        let cpu_core_count = i32::from(r.read_u8()? as i8);
+        let cpu_core_count = i32::from(r.read_u8()?.cast_signed());
         r.read_i32()?;
         r.read_i32()?; // vgaCount
         r.read_i32()?; // vgaPcxSpeed

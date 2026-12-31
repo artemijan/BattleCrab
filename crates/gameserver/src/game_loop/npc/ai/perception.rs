@@ -11,6 +11,7 @@ use crate::game_loop::space::position::can_see_object;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
 use data::model::npc::AggroList;
@@ -328,7 +329,7 @@ pub(super) fn guard_aggro_scan(
         npc_oid,
         region,
         (nx, ny, nz),
-        GUARD_AGGRO_RANGE as i32,
+        GUARD_AGGRO_RANGE.to_i32(),
     ) {
         let Some(owner) = crate::game_loop::servitor::owner_of(world, summon) else {
             continue;

@@ -9,6 +9,7 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{
     PLAYER, SPOT, complete, give_quest, npc_here, open_chat, page_after, ti_world,
 };
+use commons::number::ToNumber;
 
 const WARP: &str = "DimensionalWrap";
 const CRYSTAL: i32 = 39597;
@@ -27,14 +28,14 @@ fn squad(n: i32) -> (World, Vec<Rx>, i32) {
         .collect();
     for (i, &id) in ids.iter().enumerate() {
         if i > 0 {
-            let client = 1 + i as u32;
+            let client = 1 + i.to_u32();
             all.push(ingame_player(
                 &mut world, client, id, SPOT.0, SPOT.1, SPOT.2,
             ));
         }
         world.player_mut(id).class_id = 148;
         set_level(&mut world, id, 99);
-        give_item(&mut world, id, 992_000 + i as i32, CRYSTAL, 100);
+        give_item(&mut world, id, 992_000 + i.to_i32(), CRYSTAL, 100);
     }
     if n > 1 {
         make_party(&mut world, &ids, LootRule::FindersKeepers);
@@ -131,7 +132,7 @@ fn a_floor_of_the_warp() {
 
     let before = left(&world, id);
     pass_with_sweeps(&mut world, 8);
-    let gained = left(&world, id) as i64 - before as i64 + 80;
+    let gained = left(&world, id).to_i64() - before.to_i64() + 80;
     assert_eq!(gained, 1800, "F250: to the second");
     assert_eq!(status(&world, id), 2);
     commons::assert_empty!(alive(&world, id, 19556));

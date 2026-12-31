@@ -13,7 +13,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::npc::doors;
 use crate::game_loop::space::position::maybe_position;
-use commons::unsigned::ToUnsigned;
+use commons::number::ToNumber;
 use data::zone_data::ZoneKind;
 use std::fmt::Write as _;
 
@@ -317,8 +317,8 @@ fn border_points(form: &data::spawn_data::ZoneForm, out: &mut Vec<(i32, i32)>) {
                 let mut o = 1.0;
                 while o <= length {
                     out.push((
-                        xs[i] + (o / length * f64::from(vx)) as i32,
-                        ys[i] + (o / length * f64::from(vy)) as i32,
+                        xs[i] + (o / length * f64::from(vx)).to_i32(),
+                        ys[i] + (o / length * f64::from(vy)).to_i32(),
                     ));
                     o += 1.0;
                 }
@@ -339,15 +339,15 @@ fn border_points(form: &data::spawn_data::ZoneForm, out: &mut Vec<(i32, i32)>) {
             }
         }
         ZoneForm::Cylinder { x, y, rad } => {
-            let count = ((2.0 * std::f64::consts::PI * f64::from(*rad)) / f64::from(STEP)) as i32;
+            let count = ((2.0 * std::f64::consts::PI * f64::from(*rad)) / f64::from(STEP)).to_i32();
             if count <= 0 {
                 return;
             }
             let angle = (2.0 * std::f64::consts::PI) / f64::from(count);
             for i in 0..count {
                 out.push((
-                    x + ((angle * f64::from(i)).cos() * f64::from(*rad)) as i32,
-                    y + ((angle * f64::from(i)).sin() * f64::from(*rad)) as i32,
+                    x + ((angle * f64::from(i)).cos() * f64::from(*rad)).to_i32(),
+                    y + ((angle * f64::from(i)).sin() * f64::from(*rad)).to_i32(),
                 ));
             }
         }
@@ -548,7 +548,7 @@ const SHUTDOWN_MARKS: &[u64] = &[
 fn send_server_quit(world: &World, seconds: u64) {
     let packet = server_packets::system_message_with(
         server_packets::sm_ids::THE_SERVER_WILL_BE_COMING_DOWN_IN_S1_SEC_PLEASE_FIND_A_SAFE_PLACE_TO_LOG_OUT,
-        &[server_packets::SmParam::Int(seconds as i32)],
+        &[server_packets::SmParam::Int(seconds.to_i32())],
     );
     world.broadcast_to_all_online(&packet);
 }

@@ -12,7 +12,9 @@ use crate::game_loop::npc;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::instances;
 use crate::game_loop::space::position;
+use crate::game_loop::space::position::reported::in_world;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::enums::AdminTeleportType;
 use data::model::Player;
 use data::model::components::stats::Speeds;
@@ -142,21 +144,29 @@ pub(super) fn admin_move_to(world: &mut World, client_id: u32, object_id: i32, a
                 if let Ok(v) = tok.parse::<i32>() {
                     *slot = v;
                 } else {
-                    send_message(world, client_id, "Usage: //move_to <x> <y> <z>");
-                    super::menu::show_admin_html(world, client_id, "teleports.htm");
+                    refuse_move_to(world, client_id);
                     return;
                 }
             }
         }
     }
-    crate::game_loop::space::instances::teleport_out(
-        world, object_id, coords[0], coords[1], coords[2],
-    );
+    let [x, y, z] = coords;
+    if !in_world((x, y, z)) {
+        refuse_move_to(world, client_id);
+        return;
+    }
+    instances::teleport_out(world, object_id, x, y, z);
     send_message(
         world,
         client_id,
         &format!("You have been teleported to {}", args.join(" ")),
     );
+}
+
+/// `//move_to` with coordinates that name no point of the map.
+fn refuse_move_to(world: &World, client_id: u32) {
+    send_message(world, client_id, "Usage: //move_to <x> <y> <z>");
+    super::menu::show_admin_html(world, client_id, "teleports.htm");
 }
 
 /// `AdminTeleport`'s coordinate form (`//teleport <x> <y> [z]`) — send the GM
@@ -178,23 +188,23 @@ pub(super) fn admin_teleport_coords(
     let float = |i: usize| {
         args.get(i)
             .and_then(|t| t.parse::<f32>().ok())
-            .map(|v| v as i32)
+            .map(ToNumber::to_i32)
     };
-    let z = match args.get(2) {
-        None => None,
-        Some(_) => float(2).map_or(Some(i32::MIN), Some),
-    };
-    let (Some(x), Some(y)) = (float(0), float(1)) else {
+    // Off the map is no better than unreadable: Java would send the GM there.
+    let spot = float(0)
+        .zip(float(1))
+        .filter(|&(x, y)| in_world((x, y, 0)))
+        .and_then(|(x, y)| {
+            let z = match args.get(2) {
+                None => world.geo_of(object_id).get_height(x, y, 10000),
+                Some(_) => float(2)?,
+            };
+            Some((x, y, z))
+        })
+        .filter(|&at| in_world(at));
+    let Some((x, y, z)) = spot else {
         send_message(world, client_id, "Wrong coordinates!");
         return;
-    };
-    let z = match z {
-        Some(i32::MIN) => {
-            send_message(world, client_id, "Wrong coordinates!");
-            return;
-        }
-        Some(z) => z,
-        None => world.geo_of(object_id).get_height(x, y, 10000),
     };
     super::death::teleport_player(world, object_id, x, y, z);
 }
@@ -398,32 +408,33 @@ pub(super) fn admin_go(
         None => Some(150),
         Some(t) => t.parse::<i32>().ok(),
     };
+    let usage = "Usage: //go<north|south|east|west|up|down> [offset] (default 150)";
     let Some(offset) = offset else {
-        send_message(
-            world,
-            client_id,
-            "Usage: //go<north|south|east|west|up|down> [offset] (default 150)",
-        );
+        send_message(world, client_id, usage);
         return;
     };
     let Some(mut pos) = position::maybe_position(world, object_id) else {
         return;
     };
     match dir {
-        "east" => pos.x += offset,
-        "west" => pos.x -= offset,
-        "north" => pos.y -= offset,
-        "south" => pos.y += offset,
-        "up" => pos.z += offset,
-        _ => pos.z -= offset,
+        "east" => pos.x = pos.x.saturating_add(offset),
+        "west" => pos.x = pos.x.saturating_sub(offset),
+        "north" => pos.y = pos.y.saturating_sub(offset),
+        "south" => pos.y = pos.y.saturating_add(offset),
+        "up" => pos.z = pos.z.saturating_add(offset),
+        _ => pos.z = pos.z.saturating_sub(offset),
+    }
+    if !in_world((pos.x, pos.y, pos.z)) {
+        send_message(world, client_id, usage);
+        return;
     }
     super::death::teleport_player(world, object_id, pos.x, pos.y, pos.z);
     super::menu::show_admin_html(world, client_id, "move.htm");
 }
 
-/// The `<x> <y> <z>` a command opens with.
+/// The `<x> <y> <z>` a command opens with, when it is a point of the map.
 fn coordinates(args: &[&str]) -> Option<(i32, i32, i32)> {
-    Some((nth_arg(args, 0)?, nth_arg(args, 1)?, nth_arg(args, 2)?))
+    Some((nth_arg(args, 0)?, nth_arg(args, 1)?, nth_arg(args, 2)?)).filter(|&at| in_world(at))
 }
 
 /// `AdminTeleport`'s `//walk <x> <y> <z>` — the "Walk" button next to "Tele" on

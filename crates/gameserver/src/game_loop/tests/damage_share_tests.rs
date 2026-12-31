@@ -195,3 +195,15 @@ fn a_dot_tick_sends_no_damage_line() {
         server_packets::sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2
     ));
 }
+
+/// 60 % of this hit does not fit an `i32` before the division: the share
+/// turned negative and the shield stood aside.
+#[test]
+fn arcane_shield_takes_its_part_of_a_huge_hit() {
+    let (mut world, mut rx) = shielded_with_mp(10.0);
+    combat::player_receive_damage(&mut world, PLAYER, MOB, 40_000_000.0);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::MP_BECAME_0_AND_THE_ARCANE_SHIELD_IS_DISAPPEARING
+    ));
+}

@@ -3,6 +3,7 @@
 
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use tracing::info;
 /// Take the player out of the world and persist them — Java
 /// `Disconnection.storeMe().deleteMe()`. Shared by restart, logout, and
@@ -464,7 +465,7 @@ pub(super) fn item_reuses_to_save(
                 item_id: s.item_id,
                 item_object_id,
                 reuse_delay: s.total_ms,
-                systime_ms: now_ms + remaining_ticks as i64 * 100,
+                systime_ms: now_ms + remaining_ticks.to_i64() * 100,
             })
         })
         .collect()
@@ -476,7 +477,7 @@ pub(super) fn henna_rows(henna: &data::model::components::skills::HennaSlots) ->
         .0
         .iter()
         .enumerate()
-        .filter_map(|(i, dye)| dye.map(|id| (i as i32 + 1, id)))
+        .filter_map(|(i, dye)| dye.map(|id| (i.to_i32() + 1, id)))
         .collect()
 }
 
@@ -503,7 +504,7 @@ pub(super) fn reuses_to_save(
                 reuse_key,
                 skill_level: sr.skill_level,
                 reuse_delay: sr.total_ms,
-                systime_ms: now_ms + remaining_ticks as i64 * 100,
+                systime_ms: now_ms + remaining_ticks.to_i64() * 100,
             })
         })
         .collect()
@@ -572,13 +573,7 @@ fn buffs_to_save(
             !skipped_toggle && !skill.is_some_and(|s| s.is_mentoring || s.delete_abnormal_on_leave)
         })
         .filter_map(|(b, suppressed_secs)| {
-            // `u64::MAX` is the no-expiry sentinel: there is no remaining time,
-            // and Java's `getTime()` is negative for such a buff.
-            let remaining_time_secs = if b.expires_at_tick == u64::MAX {
-                -1
-            } else {
-                (b.expires_at_tick.saturating_sub(now_tick) / 10) as i32
-            };
+            let remaining_time_secs = buff_secs_left(b.expires_at_tick, now_tick);
             if (remaining_time_secs == 0 && suppressed_secs == 0) || !seen.insert(b.skill_id) {
                 return None;
             }
@@ -590,6 +585,17 @@ fn buffs_to_save(
             })
         })
         .collect()
+}
+
+/// The whole seconds a buff has left. `u64::MAX` is the no-expiry sentinel:
+/// there is no remaining time, and Java's `getTime()` is negative for such a
+/// buff.
+pub(crate) fn buff_secs_left(expires_at_tick: u64, now_tick: u64) -> i32 {
+    if expires_at_tick == u64::MAX {
+        -1
+    } else {
+        (expires_at_tick.saturating_sub(now_tick) / 10).to_i32()
+    }
 }
 
 /// Flush a player who stays in the world — the periodic autosave and changes

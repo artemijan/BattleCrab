@@ -9,6 +9,7 @@ use super::set_pet_link;
 use super::sync_pet_row;
 use crate::game_loop::character::inventory;
 use crate::game_loop::world::World;
+use commons::number::ToNumber;
 use data::model;
 use data::model::inventory::Inventory;
 /// Java `Pet.doDie` — the pet-specific half, called from the NPC death path
@@ -68,9 +69,9 @@ fn pet_death_penalty(world: &mut World, owner: i32, pet_oid: i32) {
         };
         (t.exp_for_level(pet.level), t.exp_for_level(pet.level + 1))
     };
-    let band = (next_level - this_level).max(0) as f64;
+    let band = (next_level - this_level).max(0).to_f64();
     let percent_lost = (-0.07 * f64::from(pet.level)) + 6.5;
-    let lost = ((band * percent_lost) / 100.0).round() as i64;
+    let lost = ((band * percent_lost) / 100.0).round().to_i64();
 
     if let Some(p) = world
         .objects
@@ -98,8 +99,9 @@ pub(crate) fn pet_restore_exp(world: &mut World, pet_oid: i32, restore_percent: 
     if pet.exp_before_death <= 0 {
         return;
     }
-    let regained =
-        (((pet.exp_before_death - pet.exp) as f64 * restore_percent) / 100.0).round() as i64;
+    let regained = (((pet.exp_before_death - pet.exp).to_f64() * restore_percent) / 100.0)
+        .round()
+        .to_i64();
     // `getStat().addExp(...)`: a level lost to the penalty comes back with
     // the exp.
     if let Some(owner) = super::owner_of(world, pet_oid) {
